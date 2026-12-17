@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rose stage check</title>
+    <link rel="icon" href="data:," />
+    <!-- A stand-in for the game: its own #sun and its own bare-element
+         styles, to show that neither crosses into the Rose or out of it. -->
+    <style>
+      body {
+        margin: 0;
+        background: rgb(0, 0, 255);
+        font: 31px serif;
+      }
+      button {
+        color: rgb(0, 128, 0);
+      }
+    </style>
+  </head>
+  <body>
+    <button id="sun">The game's own sun</button>
+    <script type="module">
+      import { openRose } from '/src/rose/stage.js'
+      window.openRose = openRose
+      // Keys the game beneath would have seen.
+      window.seen = []
+      addEventListener('keydown', (e) => window.seen.push(e.code))
+      document.addEventListener('keyup', (e) => window.seen.push('up ' + e.code))
+      addEventListener('pointerdown', () => window.seen.push('pointer'))
+    </script>
+  </body>
+</html>

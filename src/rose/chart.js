@@ -350,7 +350,7 @@ export function chart(element, plan, visit, swap) {
   ]
   const previous = element.querySelector('.roseChart')
   const layer = previous?.dataset.layer || 'map'
-  const focus = previous?.querySelector('.rcSwap') === element.ownerDocument.activeElement
+  const focus = previous?.querySelector('.rcSwap') === element.getRootNode().activeElement
   const source = cite(chapter + '5-1-alterations-to-the-playhouse/', 'MOLA plans in Clegg, fig. 78')
   const measureSource = cite(chapter + '5-8-the-stage/', '§5.8')
   const pillarSource = cite(chapter + '5-8-4-stage-pillars/', '§5.8.4')
