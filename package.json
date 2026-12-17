@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test:web": "node tests/web.mjs",
     "play": "node tests/play.mjs",
-    "test": "node tests/walk.mjs"
+    "test": "node tests/walk.mjs",
+    "check": "node tests/all.mjs"
   },
   "dependencies": {
     "three": "0.182.0"
