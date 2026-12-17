@@ -28,11 +28,12 @@ use
 wait 2
 expect s.p[1] < 0.1
 
+# Cicely keeps the clothier's stall, so E opens her counter.
 goto Cicely 1.3
-expect prompt === 'Talk to Cicely'
+expect prompt === 'Trade with Cicely · Clothier'
 use
 step 10
-expect panel.includes('Cicely')
+see document.body.dataset.sitting === 'shop'
 shot city-5-talk
 key Escape
 sheet city city-1-start city-2-held city-3-throw city-4-deck city-5-talk cols=3

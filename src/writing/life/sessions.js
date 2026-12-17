@@ -87,7 +87,7 @@ export function sessions({
     const context = { root, state: s, place, close, collect, save, spend, sound, chime, notify, record }
     const dispose =
       view === 'conversation'
-        ? conversation({ ...context, id: target.id, reaction: model.react, present: model.present })
+        ? conversation({ ...context, id: target.id, reaction: model.react, present: model.present, voice: model.say })
         : counter({
             ...context,
             target: person ? null : target,

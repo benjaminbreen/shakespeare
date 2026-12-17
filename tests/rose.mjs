@@ -122,6 +122,8 @@ try {
   await key('h')
   await click('#return')
   await page.waitForSelector('#world')
+  // The page exists before the walk has started listening for keys.
+  await page.waitForFunction(() => document.getElementById('start')?.style.opacity === '0')
   await key('h')
   await click('button:has-text("Enter the Rose")')
   await page.waitForSelector('#scene')

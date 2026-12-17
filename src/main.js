@@ -1451,7 +1451,7 @@ const tips = tooltips({
     const r = world.getBoundingClientRect()
     return picture.depthAt?.(px - r.left, py - r.top) ?? null
   },
-  blocked: () => !!mode || !!composition || !ready,
+  blocked: () => !!mode || !!composition || !ready || !!writing?.active(),
 })
 // For scripts and the console: what the game says a point of the window is,
 // what the note is showing, and the titles the books are drawn from.
@@ -1465,6 +1465,8 @@ let last = 0,
 function render(now) {
   if (writing?.active()) {
     last = now
+    // A note left open on the street would lie over the book.
+    tips.update(now / 1000, false)
     sound()
     if (repaintBook && writing.reading() && !window.skipDrawing) {
       draw(t, 0, cam, period, boat, stroke, inRoom() && !ride, lite, district, weather)
@@ -1631,7 +1633,12 @@ if (location.search.includes('check')) {
     },
     thingAt: (x, y) => tips.at(x, y),
     // Whose mouth is following the line on show, if anyone's.
-    speaking: () => (speaker ? { text: spoken?.text, figure: !!speaker.update } : null),
+    // In a trade or language conversation the portrait speaks instead.
+    speaking() {
+      if (speaker) return { text: spoken?.text, figure: !!speaker.update }
+      const sitter = roster().find(([actor]) => actor.say)
+      return sitter ? { text: sitter[0].say.text, figure: true, portrait: true } : null
+    },
     // Will's carriage, for checks: how far he leans and where the satchel hangs.
     carriage: () => ({
       lean: +will.spine.rotation.x.toFixed(3),

@@ -33,6 +33,7 @@ export function conversation(context) {
     const kept = visit.kept.includes(page)
     const offered = gift && visit.skill >= gift.required && !visit.packet
     context.present?.(!!offered)
+    context.voice?.(line[1])
     const invitation = who.date && visit.talks >= 2 && !visit.date
     const clue = message || (ask ? hint : '')
     panel.innerHTML = `<style>${styles}</style>

@@ -130,7 +130,8 @@ export function portraitStudio() {
       lens.position.set(0, y + (closeUp ? 0.08 : 0.19), distance * (1.36 - 0.36 * zoom))
       lens.lookAt(0, y, 0)
       const smile = Math.max(0, 1 - Math.abs(t - beat - 0.42) * 1.28)
-      person.update(t, dt, 0, closeUp && t % 5 < 1.42 ? 'talk' : 'idle', undefined, {
+      // With a line on show the mouth follows its words, then rests.
+      person.update(t, dt, 0, person.say || (closeUp && t % 5 < 1.42) ? 'talk' : 'idle', undefined, {
         smile: 0.13 + smile * 0.64,
         gaze: Math.sin(t * 1.21) * 0.14,
       })
@@ -182,12 +183,17 @@ export function portraitStudio() {
         goal += (dir * Math.PI) / 4
       },
       present,
+      // The words this person is saying, or nothing.
+      say(text) {
+        if ((person.say?.text || '') !== (text || '')) person.say = text ? { text } : null
+      },
       react(response = 'agree') {
         mood = response
         beat = (last - begin) * 0.001
       },
       close() {
         cancelAnimationFrame(frame)
+        person.say = null
         observer.disconnect()
         book?.free()
         canvas.remove()

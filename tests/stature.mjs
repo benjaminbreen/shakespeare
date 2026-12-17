@@ -36,10 +36,11 @@ function measure(d) {
   }
   for (let j = 0; j < 40; j++) {
     actor.update(0.1 * j, 0.1, 0, 'idle')
-    for (const { ankle } of actor.limbs) {
-      const sole = ankle.localToWorld(new Vector3(0, -0.079, 0.057))
-      assert(Math.abs(sole.y) < 0.004, d.name + ' standing sole height ' + sole.y)
-    }
+    // The leg that carries the weight stands flat. The other eases at the
+    // knee and lets its heel rise a little, and never goes into the ground.
+    const soles = actor.limbs.slice(0, 2).map(({ ankle }) => ankle.localToWorld(new Vector3(0, -0.079, 0.057)).y)
+    assert(Math.abs(Math.min(...soles)) < 0.004, d.name + ' standing sole height ' + Math.min(...soles))
+    assert(Math.max(...soles) < 0.026, d.name + ' resting sole height ' + Math.max(...soles))
   }
   return shape
 }

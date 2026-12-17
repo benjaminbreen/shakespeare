@@ -46,10 +46,23 @@ over cask
 over pigeons
 over bread seller
 shot things-3-person
-goto Nan
+# A street conversation: the speaker's mouth follows the line and the
+# background goes soft.
+goto Margery
 use
 wait 0.6
 see window.playtest.speaking().figure && window.finishCheck.lens.amount > 0.5
 shot things-4-talk
+key Escape
+# A language conversation in the portrait: the same mouth, the same words.
+goto 0.5 -29 run
+goto Marco 1.6
+expect prompt === 'Talk to Marco'
+use
+pause 0.4
+step 20
+see window.playtest.speaking()?.portrait && window.playtest.speaking().text.length > 3
+shot things-5-portrait
+key Escape
 errors
 sheet things things-1-marigold things-2-book things-3-person things-4-talk cols=2
