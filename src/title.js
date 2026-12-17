@@ -19,15 +19,20 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export function title(host) {
   const { save } = host
-  const style = document.createElement('style')
-  style.textContent = css
-  document.head.append(style)
-  const root = document.createElement('div')
-  root.id = 'title'
-  root.hidden = true
-  root.setAttribute('role', 'dialog')
-  root.setAttribute('aria-label', 'Shakespeare in Trouble')
-  document.body.append(root)
+  // The game's own prompts are hidden while it is open.
+  const hide = document.createElement('style')
+  hide.textContent = 'body[data-title] :is(#hud,#wash,#thingNote){visibility:hidden}'
+  document.head.append(hide)
+  // It keeps its markup in a shadow root, as the writing desk and the Rose
+  // do, so its styles and the game's never meet.
+  const box = document.createElement('div')
+  box.id = 'title'
+  box.hidden = true
+  box.setAttribute('role', 'dialog')
+  box.setAttribute('aria-label', 'Shakespeare in Trouble')
+  document.body.append(box)
+  const root = box.attachShadow({ mode: 'open' })
+  const sheet = '<style>' + css + '</style>'
 
   // view: main or saves. asked: a choice waiting for a second press.
   let view = 'main',
@@ -93,8 +98,8 @@ export function title(host) {
   }
 
   function draw(focus) {
-    root.dataset.view = view
-    root.innerHTML = `<div class="col">${view === 'saves' ? saves() : main()}<p class="said" aria-live="polite">${esc(message)}</p></div>`
+    box.dataset.view = view
+    root.innerHTML = `${sheet}<div class="col">${view === 'saves' ? saves() : main()}<p class="said" aria-live="polite">${esc(message)}</p></div>`
     const target =
       (focus && root.querySelector(`[data-act="${CSS.escape(focus)}"]`)) ||
       root.querySelector('input[name=name]') ||
@@ -186,9 +191,9 @@ export function title(host) {
   // The overlay takes every key while it is open, so the street beneath
   // does not move. Arrow keys step through the choices.
   function key(e) {
-    if (root.hidden) return
+    if (box.hidden) return
     e.stopImmediatePropagation()
-    const typing = e.target instanceof HTMLInputElement
+    const typing = e.composedPath()[0] instanceof HTMLInputElement
     if (e.code === 'Escape') {
       e.preventDefault()
       if (naming || asked) return show(view)
@@ -201,26 +206,26 @@ export function title(host) {
     if (!step) return
     e.preventDefault()
     const all = [...root.querySelectorAll('button:not([hidden]), input[name=name]')]
-    const at = all.indexOf(document.activeElement)
+    const at = all.indexOf(root.activeElement)
     all[(at + step + all.length) % all.length]?.focus({ preventScroll: true })
   }
   const swallow = (e) => {
-    if (!root.hidden) e.stopImmediatePropagation()
+    if (!box.hidden) e.stopImmediatePropagation()
   }
   window.addEventListener('keydown', key, true)
   window.addEventListener('keyup', swallow, true)
 
   function open(next = 'main') {
-    root.hidden = false
+    box.hidden = false
     document.body.dataset.title = '1'
     show(next)
   }
   function close(quiet) {
-    if (root.hidden) return
-    root.hidden = true
+    if (box.hidden) return
+    box.hidden = true
     delete document.body.dataset.title
     first = false
     if (!quiet) host.resume()
   }
-  return { open, close, active: () => !root.hidden }
+  return { open, close, active: () => !box.hidden }
 }

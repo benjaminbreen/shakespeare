@@ -36,6 +36,7 @@ const groups = {
     ['light', node('light.mjs')],
     ['hearing', node('hearing.mjs')],
     ['web', node('web.mjs')],
+    ['title', node('title.mjs')],
   ],
   // The City's people, market and chase.
   city: [

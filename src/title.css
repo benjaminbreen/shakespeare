@@ -1,6 +1,9 @@
 /* The title and pause screen. Type over the live street, shaded from the
-   left so it reads against any view. No panel, two colours. */
-#title {
+   left so it reads against any view. No panel, two colours. These rules
+   live in the overlay's own shadow root, so the game's rules for nav,
+   h1 and small do not reach it. */
+:host {
+  all: initial;
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -10,10 +13,20 @@
   color: #fff4d7;
   background: linear-gradient(90deg, #120d0bd9, #120d0b8c 34%, #120d0b00 66%);
   text-shadow: 0 1px 3px #000, 0 2px 16px #0b0705c9;
+  font: 18px Fell, Georgia, serif;
   animation: title-in 0.5s both;
   user-select: none;
 }
-#title[hidden] {
+* {
+  box-sizing: border-box;
+}
+button {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+:host([hidden]) {
   display: none;
 }
 @keyframes title-in {
@@ -21,40 +34,37 @@
     opacity: 0;
   }
 }
-body[data-title] :is(#hud, #wash, #thingNote) {
-  visibility: hidden;
-}
-#title .col {
+.col {
   width: min(31em, 100%);
 }
-#title h1,
-#title h2 {
+h1,
+h2 {
   margin: 0;
   font: 400 clamp(30px, 4.4vw, 62px)/1.08 Fell, Georgia, serif;
 }
-#title h2 {
+h2 {
   font-size: clamp(24px, 2.6vw, 36px);
 }
-#title h1 i {
+h1 i {
   font: italic 1em Quill, serif;
   color: #f6d593;
 }
-#title .date {
+.date {
   margin: 0.5em 0 0;
   color: #e9dec5c9;
   font-size: clamp(15px, 1.25vw, 19px);
   letter-spacing: 0.04em;
 }
-#title nav {
+nav {
   display: grid;
   justify-items: start;
   gap: 0.1em;
   margin-top: clamp(20px, 4.2vh, 52px);
 }
-#title nav:empty {
+nav:empty {
   display: none;
 }
-#title button {
+button {
   display: flex;
   align-items: baseline;
   gap: 0.9em;
@@ -67,22 +77,22 @@ body[data-title] :is(#hud, #wash, #thingNote) {
     color 0.16s,
     transform 0.16s;
 }
-#title button small,
-#title li small {
+button small,
+li small {
   color: #e9dec59e;
   font-size: 0.66em;
   letter-spacing: 0.02em;
 }
-#title button b,
-#title li b {
+button b,
+li b {
   font-weight: 400;
 }
-#title button:is(:hover, :focus-visible) {
+button:is(:hover, :focus-visible) {
   color: #f6d593;
   outline: none;
   transform: translateX(0.3em);
 }
-#title ul {
+ul {
   max-height: 42vh;
   margin: 1.1em 0 0;
   padding: 0;
@@ -91,7 +101,7 @@ body[data-title] :is(#hud, #wash, #thingNote) {
   scrollbar-width: thin;
   scrollbar-color: #f6d59370 transparent;
 }
-#title li {
+li {
   display: grid;
   grid-template-columns: 1fr auto auto;
   align-items: baseline;
@@ -99,28 +109,28 @@ body[data-title] :is(#hud, #wash, #thingNote) {
   padding: 0.42em 0;
   border-top: 1px solid #f6d5932b;
 }
-#title li span {
+li span {
   display: grid;
   min-width: 0;
 }
-#title li b {
+li b {
   overflow: hidden;
   font-size: clamp(17px, 1.4vw, 21px);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#title li button {
+li button {
   font-size: clamp(15px, 1.2vw, 18px);
 }
-#title li button:is(:hover, :focus-visible) {
+li button:is(:hover, :focus-visible) {
   transform: none;
 }
-#title form {
+form {
   display: flex;
   gap: 1em;
   align-items: baseline;
 }
-#title input[name='name'] {
+input[name='name'] {
   width: min(19em, 62vw);
   padding: 0.2em 0;
   border: 0;
@@ -132,46 +142,46 @@ body[data-title] :is(#hud, #wash, #thingNote) {
   font-size: clamp(18px, 1.6vw, 24px);
   text-shadow: inherit;
 }
-#title input[name='name']:focus {
+input[name='name']:focus {
   border-color: #f6d593;
 }
-#title nav.foot {
+nav.foot {
   grid-auto-flow: column;
   justify-content: start;
   gap: 1.8em;
   margin-top: 1.1em;
 }
-#title nav.foot button {
+nav.foot button {
   font-size: clamp(15px, 1.25vw, 19px);
 }
-#title nav.foot button:is(:hover, :focus-visible) {
+nav.foot button:is(:hover, :focus-visible) {
   transform: none;
 }
-#title :is(.said, .none, .warn) {
+:is(.said, .none, .warn) {
   min-height: 1.4em;
   margin: 1em 0 0;
   color: #e9dec5c9;
   font-size: clamp(14px, 1.1vw, 17px);
 }
-#title .warn {
+.warn {
   color: #f6d593;
 }
 @media (max-width: 640px) {
-  #title {
+  :host {
     align-items: end;
     padding-bottom: 12vh;
     background: linear-gradient(0deg, #120d0be6, #120d0b8c 58%, #120d0b00);
   }
-  #title li {
+  li {
     grid-template-columns: 1fr auto;
   }
-  #title li span {
+  li span {
     grid-column: 1 / -1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #title,
-  #title button {
+  :host,
+  button {
     animation: none;
     transition: none;
   }

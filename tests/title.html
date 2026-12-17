@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Title screen check</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <!-- A stand-in for the game: a still of the street where the live scene
+         would be, a HUD to hide, and a save kept in memory. -->
+    <style>
+      body {
+        background: #19191b url('/release/Goldsmiths%20Row.jpg') center / cover;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="hud"><header><div><h1>Shakespeare<span><em>in</em> Trouble</span></h1></div></header></main>
+    <script type="module">
+      import { title } from '/src/title.js'
+      import { makeSave, memoryStore } from '/src/world/save.js'
+      const save = makeSave(memoryStore())
+      const writing = save.section('writing')
+      // What the overlay asked the game to do, in order.
+      window.calls = []
+      window.seen = []
+      addEventListener('keydown', (e) => window.seen.push(e.code))
+      window.play = (minutes, place) => {
+        writing.write({ minutes })
+        save.note({ minutes, place })
+      }
+      window.save = save
+      window.screen1 = title({
+        save,
+        describe: (e) => [e.place === 'city' ? 'Cheapside' : e.place || '', e.minutes == null ? '' : 'minute ' + e.minutes].filter(Boolean).join(' · '),
+        flush: () => window.calls.push('flush'),
+        resume: () => window.calls.push('resume'),
+        reload: () => window.calls.push('reload'),
+        settings: () => window.calls.push('settings'),
+      })
+    </script>
+  </body>
+</html>
