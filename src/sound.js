@@ -123,7 +123,9 @@ export function listen(readScene, debug = false) {
     if (
       e.type === 'keydown' &&
       (e.repeat ||
-        !/^(Key[WASDEGJVTXBH]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Digit[0-9]|Space)$/.test(e.code))
+        !/^(Key[WASDEGJVTXBHUNLYIZ]|Enter|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Digit[0-9]|Space)$/.test(
+          e.code,
+        ))
     )
       return
     if (e.target.closest?.('#audio,#mixToggle')) return
@@ -379,4 +381,8 @@ export function streetSound(name, amount, pan, source) {
       play(865, 306, 0.61, 0.179, t, 'noise', 3)
     }
   } else play(3120, 1397, 0.61, 0.28, 0, 'noise')
+}
+
+export function findTone() {
+  return active() ? { ctx, output: channels.steps } : null
 }

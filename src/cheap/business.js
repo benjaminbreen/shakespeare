@@ -106,7 +106,8 @@ export function business(actor, job = 'local', slot = actor.profile.slot) {
   const { spine, head, hips, profile, limbs, height } = actor
   const cargo = wares(actor, job, slot)
   const sings = job === 'ballad' || profile.name === 'Rose'
-  const single = job === 'carrier' || job === 'goldsmith' || job === 'ballad'
+  const vessel = job === 'goldsmith' || job === 'apothecary'
+  const single = job === 'carrier' || vessel || job === 'ballad'
   const fruit = job === 'apple' || job === 'bread'
   const sweep = job === 'sweep'
   const drag = job === 'porter'
@@ -338,7 +339,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot) {
     const upright = -0.65 * spine.rotation.x
     if (single) {
       const sheet = job === 'ballad',
-        cup = job === 'goldsmith'
+        cup = vessel
       const x = -hand * (sheet ? 0.186 : 0.199)
       const z = (sheet ? 0.357 : 0.341) + reach + 0.104 * offer * work + 0.032 * call - 0.049 * hit
       const y =

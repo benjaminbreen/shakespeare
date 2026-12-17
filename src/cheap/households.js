@@ -1,6 +1,7 @@
 // Invented households. Skin, age and stature belong to the individual.
 // Place of origin describes a journey, not a rule for drawing a face.
 import { colors } from '../people.js'
+import { visitorHomes } from '../writing/life/world-roster.js'
 
 const homes = [
   [
@@ -150,6 +151,7 @@ const homes = [
       ['Elias', 'Lodges with Tobias', 'Southwark', 2],
     ],
   ],
+  ...visitorHomes,
 ]
 export const households = new Map()
 export const citizens = new Map()

@@ -49,6 +49,9 @@ try {
 } catch {
   permanent = false
 }
+export function keptVoices() {
+  return page.kept.map((key) => voices[key])
+}
 function save() {
   try {
     localStorage.setItem(storage, JSON.stringify(page))
@@ -121,6 +124,7 @@ function write(ui) {
       '<button id="seeLeaf">Look at the page</button></div>',
     [
       ['Download the leaf', exportText],
+      ['Sleep until morning', ui.sleep],
       ['Leave the desk', close],
     ],
   )
@@ -172,7 +176,8 @@ function keep(ui, key) {
   if (!page.kept.includes(key)) page.kept.unshift(key)
   save()
   ui.close()
-  ui.say('Line kept · at your desk')
+  ui.rememberLine(voices[key][0], voices[key][2])
+  ui.say('Line kept · at your desk and in the commonplace book')
 }
 function washing(ui) {
   const { district, close } = ui
@@ -216,6 +221,7 @@ export function atHome(ui) {
   const { room, stops, well } = district.close
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z)
   if (room.has(p.x, p.z)) {
+    if (dist(room.x + 1.051, room.z - 2.5) < 1.68) return offer('Go to bed', ui.sleep)
     if (dist(...room.door) < 1.47) return offer('Down to the close', () => place(-27, -2.12, 2.04, -0.04))
     if (dist(...room.desk) < 2.17) return offer('Sit down to write', () => write(ui))
     if (dist(...room.window) < 1.28)

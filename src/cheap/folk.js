@@ -1,4 +1,5 @@
 import { citizens } from './households.js'
+import { visitorRows, visitorDress } from '../writing/life/world-roster.js'
 import { roll, redraw, clone } from '../people.js'
 import { figure } from '../lab/encounter.js'
 import { point, distance as distanceTo } from './course.js'
@@ -720,9 +721,11 @@ const neighbours = [
       work(2.23, -114.91, 0, 6),
     ],
   ],
+  ...visitorRows,
 ]
 // Fixed occupational dress and age. Faces and builds vary by seed.
 const westDress = {
+  ...visitorDress,
   Peter: { hat: 'flat', hatColor: '#214b51', hairStyle: 'curl', hair: '#573322' },
   Ralph: { hat: 'bonnet', hatColor: '#754831', hairStyle: 'wave', hair: '#aa7141' },
   Simon: { age: 39, hat: 'flat', hair: '#573322' },

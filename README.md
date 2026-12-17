@@ -43,6 +43,20 @@ Before going up, talk to Alice near the linen. Keep her line, or look at the was
 
 The tax records associate Shakespeare with St Helen’s in 1597–98. His whereabouts in October 1593 are unknown. We follow Geoffrey Marsh’s proposed site and invent the household, room and conversations. See the evidence for the [lodgings](src/helens/Lodgings.md), [church](src/helens/Church.md) and [gate and Crosby Place](src/helens/Gate.md).
 
+## Will and the market
+
+On [The Western Walk](<release/The Western Walk.html>), press **I** or tap **Will**. Drag to turn the figure. Select an item to wear, study or use it. The left column shows energy, intoxication and skills. On phones choose **Skills** below the portrait. Use **O → Interface** in the street to choose Overlay, Candle or Paper.
+
+Find the letter sign by the fruit cart in Cheapside. Sneak with **Z** and listen from the side. Press **E** to talk to Marco. Learn Italian, keep a line and see it change as you understand more. Look for the mortar for the apothecary, scissors for the clothier, a pear for the grocer, a loaf for the bread seller and a book near St Paul’s. Select **Work** for earnings. Try for a tip by catching three stars with a tap or Space. See [Will and the market](src/writing/README.md#will-and-the-market) for the full route.
+
+## Commonplace Book and Almanack
+
+**N** opens the Commonplace Book over your current view. Search and sort Inspirations, choose a line or gesture, then use any arrow key or swipe to leaf through the results. The book symbol switches the detail to paper. **U** opens Muse. Choose **New play** or resume a draft. Confirm title, genre, setting, then the question and predicament. The five acts and **Scenes** follow. Give a scene an action and name a role to open **Lines**.
+
+Inside Muse, click Will’s portrait for more room. Hover or use Space to inspect an Inspiration. Filter by rarity and subject. Shift-click or tap **+** to combine up to three entries. **?** shows clues to Special finds. Rare material can improve your rehearsal forecast.
+
+**Y → Sleep until morning** closes the day. You can also sleep by the bed in [Will at Home](<release/Will at Home.html>). The Almanack opens with Will’s account, a wheel of the Sun and Moon, and a dated, linked news item. Choose **Events** to check the account. Open **N → Almanack** to revisit it. The game works offline. See [the writing guide](src/writing/README.md) for sources, optional model settings and save behaviour.
+
 ## Sound on the London walks
 
 Walk, turn or tap the game to start the audio. **M** or the note icon mutes and resumes it. **H** opens the Guide. The Sound section has sliders for **Footsteps & actions**, **Surroundings** and **Music**. Use **Next song** to preview another piece. The browser remembers the sliders and mute setting where storage is available. Browser storage can differ between offline files.
@@ -92,7 +106,7 @@ Jumps and sprint reversals work on the ordinary walks, including Bankside. The t
 
 Head west towards St Michael’s. A loose sheet blows towards the conduit. Get close and press **E** to catch it or pick it up. You can return it to Peter in the churchyard. Watch Luke fill his tankard and follow him back to the shop. Take either fork at the conduit. The arch underneath the church tower is a public passage.
 
-Look for Paul’s Cross in front of the cathedral and listen for a memory of last month’s sermon. Across the yard a white greyhound on a red sign marks the shop. Walk inside, press **E** and try the phrase in the dedication as a plot, character or line. **N → Ideas** keeps your selection. This is a small hand-written experiment with the future writing interface.
+Look for Paul’s Cross in front of the cathedral and listen for a memory of last month’s sermon. Across the yard a white greyhound on a red sign marks the shop. Walk inside, press **E** and try the phrase in the dedication as a plot, character or line. **N → Ideas** keeps your selection. Choose an entry to use it in Muse.
 
 **G** opens travel, including the conduit, yard, cathedral and shop shortcuts. The City saves automatically in the current browser where local storage is available. The game resumes that layout on your next visit. File URLs may have separate storage for each standalone page. **G → New morning** lets you restart that layout. Gestures have their own notebook.
 
@@ -119,7 +133,7 @@ A few things to try away from the crowd
 | M | Mute or resume sound. H opens the mixer. Speech is subtitled. |
 | T | Switch between market morning, sundown and moonlight |
 
-The morning cast now includes the 28 original townspeople and 22 more on the western route. There are 16 households. Friends stop and talk, remember visits and spread rumours. The street book keeps up to 64 distinct lines. The incident pauses when you leave the City or open a panel. It continues while you walk between the market and the cathedral. The older film shows the original market.
+The morning cast now includes the 28 original townspeople and 26 more on the western route. There are 19 households. Friends stop and talk, remember visits and spread rumours. The city save keeps up to 64 distinct lines. The Commonplace Book also preserves the lines it has collected across walks. The incident pauses when you leave the City or open a panel. It continues while you walk between the market and the cathedral. The older film shows the original market.
 
 Gestures use browser storage where available. To carry them to the lab, open N → Gestures and save a copy. Open The Street and use Load notebook. File URLs can have separate storage. Replays use the recorded movement of the pair on a clear section of the street. Occupational props and the rest of the crowd are left out.
 

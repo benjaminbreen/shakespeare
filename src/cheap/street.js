@@ -622,13 +622,13 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
               '<p>' + idea + '</p><p class="aside">An imagined use for the phrase in the dedication.</p>',
               [
                 [
-                  'Keep in my street book',
+                  'Keep in my commonplace book',
                   () => {
                     if (!book.leaves.some((q) => q.kind === kind))
                       book.leaves.push({ kind, idea, source: 'dedication', id: 'greyhound.' + kind })
                     close()
                     effect('pen', will)
-                    say(kind + ' saved · N opens the street book')
+                    say(kind + ' saved · N opens the commonplace book')
                   },
                 ],
                 ['Try another use', dedication],
@@ -685,7 +685,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
             book.save({ name: 'Adam Hill', title: 'Sermon at Paul’s Cross' }, { line, source: 'hill' })
             close()
             effect('pen', will)
-            say('A sermon kept · N opens the street book')
+            say('A sermon kept · N opens the commonplace book')
           },
         ],
         ['The printed sermon', () => evidence('hill')],
@@ -708,123 +708,14 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
         credit +
         ' ↗</a></div>',
       [
-        ['Back to the street book', () => notes()],
+        ['Back to the commonplace book', () => notes()],
         ['Return to the street', close],
       ],
     )
   }
-  function notes(page = 'words') {
+  function notes(page) {
     if (film) leaveFilm()
-    const lines = book.lines,
-      acts = clips.saved
-    const title =
-      page === 'leaves'
-        ? 'For a play'
-        : page === 'words'
-          ? 'Overheard'
-          : page === 'moves'
-            ? 'Gestures'
-            : 'Sources'
-    const tabs = [
-      ['words', 'Voices', lines.length],
-      ['moves', 'Gestures', acts.length],
-      ['leaves', 'Ideas', book.leaves.length],
-      ['sources', 'Evidence', Object.keys(records).length],
-    ]
-    const strip = tabs
-      .map(
-        ([id, label, n]) =>
-          '<button data-shelf="' +
-          id +
-          '" aria-pressed="' +
-          (page === id) +
-          '">' +
-          label +
-          ' <i>' +
-          n +
-          '</i></button>',
-      )
-      .join('')
-    let html = ''
-    if (page === 'leaves')
-      html = book.leaves.length
-        ? book.leaves
-            .map(
-              (q) =>
-                '<button data-read="dedication"><small>White Greyhound · ' +
-                esc(q.kind) +
-                '</small><i>“first heire of my inuention”</i><br>' +
-                esc(q.idea) +
-                '</button>',
-            )
-            .join('')
-        : '<p>Visit the White Greyhound and try a phrase from the dedication as a plot, a character or a line of dialogue.</p>'
-    else if (page === 'words')
-      html = lines.length
-        ? lines
-            .map(
-              (q) =>
-                '<button data-read="' +
-                q.source +
-                '"><small>' +
-                esc(q.name) +
-                ' · ' +
-                esc(q.title) +
-                '</small>“' +
-                esc(q.line) +
-                '”</button>',
-            )
-            .join('')
-        : '<p>Stand close to someone speaking. Walk away and the words fade. Return here to read the lines you caught.</p>'
-    else if (page === 'moves')
-      html = acts.length
-        ? acts
-            .map(
-              (q, i) =>
-                '<button data-replay="' +
-                i +
-                '"><small>' +
-                esc(q.cheapside || q.cast[1].name) +
-                ' · ' +
-                (q.done ? 'Replay' : 'Recording') +
-                '</small>' +
-                gestures[q.kind][0] +
-                '</button>',
-            )
-            .join('')
-        : '<p>Brush shoulders with someone. Press K or tap the quill while their reaction is still fresh. Keep a gentle sidestep as well as a full rebuke.</p>'
-    else
-      html = Object.entries(records)
-        .map(
-          ([id, [title, credit]]) =>
-            '<button data-read="' + id + '"><small>' + credit + '</small>' + title + '</button>',
-        )
-        .join('')
-    const actions = []
-    if (page === 'moves' && acts.length) actions.push(['Save gestures for the Street lab ↓', file])
-    if (page === 'leaves') actions.push(['Find the White Greyhound', bookTrail])
-    actions.push(['The ballad and the purse', brief], ['Return to the street', close])
-    display(
-      'leaves',
-      'City of London &nbsp; · &nbsp; Street book',
-      title,
-      '<div class="shelves">' +
-        strip +
-        '</div><p class="aside">' +
-        (page === 'leaves'
-          ? 'The phrase comes from the printed poem. The ideas are fiction.'
-          : page === 'moves'
-            ? 'Replays use the recorded steps and reactions. Loose goods are left aside.'
-            : 'Street talk is imagined. Quoted texts are identified in the evidence for each entry.') +
-        '</p><div class="notesList">' +
-        html +
-        '</div>',
-      actions,
-    )
-    const panel = $('panel')
-    for (const b of panel.querySelectorAll('[data-shelf]')) b.onclick = () => notes(b.dataset.shelf)
-    for (const b of panel.querySelectorAll('[data-read]')) b.onclick = () => evidence(b.dataset.read)
-    for (const b of panel.querySelectorAll('[data-replay]')) b.onclick = () => replay(acts[+b.dataset.replay])
+    ui.openNotes(page)
   }
   function brief() {
     const stage = score.stage
@@ -993,7 +884,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     }
     collect.hidden = !clips.latest || clips.latest.keeping || sim.clock - selectTime >= 8.6
     if (!collect.hidden) $('movement').textContent = bumped
-    $('scraps').textContent = book.lines.length + clips.saved.length + book.leaves.length
+    $('scraps').textContent = ui.countNotes() ?? 0
     for (const a of onStreet) {
       if (!figures[a.index]) continue
       const root = figures[a.index].actor.root
@@ -1066,8 +957,17 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     day,
     run,
     near,
+    // Trade and conversation can follow the same person through a crowd.
+    // Never fetch a new actor for a resident who is out of range or at home.
+    actorFor: (s) => (!s.away && distance(s, will) < detail ? figures[s.index]?.actor : null),
+    talkTo(s) {
+      if (onStreet.includes(s) && distance(s, will) <= 2.56 && world.road.line(s, will, 0.018)) talk(s)
+    },
     keep,
     notes,
+    replay,
+    exportGestures: file,
+    bookTrail,
     brief,
     lens,
     update,

@@ -1,5 +1,6 @@
 // Lines are written for this cast. References describe the historical
 // detail behind a line, never the invented speaker or outcome.
+import { visitorChat, visitorCalls, visitorPairs } from '../writing/life/world-roster.js'
 export const records = {
   hill: [
     'The cry of England',
@@ -129,6 +130,7 @@ export const records = {
   ],
 }
 export const chat = {
+  ...visitorChat,
   Maud: [
     'water',
     'I sent my girl to fetch water. The pail came back full of songs.',
@@ -432,6 +434,7 @@ export const chat = {
   ],
 }
 export const calls = {
+  ...visitorCalls,
   Ned: ['A new song! The king that pawned his breeches!', 'A pennyworth of sorrow, with a merry end!'],
   Rose: ['Buy the song and carry home the tune!', 'A ballad, a ballad! Lend us an ear!'],
   Joan: ['Pippins! Try one before you take the lot!', 'Fine pippins! Herbs for the pot!'],
@@ -657,6 +660,7 @@ export const pairs = [
     'Somewhere near the pulpit.',
     'There’s a whole goose’s worth of them in my sweepings.',
   ],
+  ...visitorPairs,
 ]
 export const relay = [
   'Will says a king may play in his shirt.',

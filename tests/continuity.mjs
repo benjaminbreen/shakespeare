@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { roll, clone } from '../src/people.js'
 import { community } from '../src/cheap/clock.js'
 import { households } from '../src/cheap/households.js'
+import { createLifeWorld, services } from '../src/writing/life/world.js'
+import { shops } from '../src/writing/life/goods.js'
 
 const solids = JSON.parse(readFileSync('review/cheap-map.json'))
 const none = () => {}
@@ -26,12 +28,35 @@ const edited = roll.map((d) => clone(d))
 edited.find((d) => d.name === 'John').skin = '#8e532a'
 const game = street(edited)
 assert.equal(game.sim.byName.John.d.skin, '#8e532a')
-assert.equal(households.size, 16)
-assert.equal(new Set(game.sim.people.map((p) => p.id)).size, 51)
+assert.equal(households.size, 19)
+assert.equal(new Set(game.sim.people.map((p) => p.id)).size, 55)
 for (const p of game.folk) {
   assert(p.resident.home.members.includes(p.id))
   assert(game.sim.byName[p.friend])
 }
+// Headless targeting exercises the real navigation map. In the browser
+// actorFor resolves the streamed rig instead of the profile.
+const markers = createLifeWorld({ scene: { add: none } })
+const city = { world: game, actorFor: (s) => !s.away && s.d }
+const counters = new Set()
+for (const service of services) {
+  const s = game.sim.byName[service.name]
+  const sign = Math.sign(s.x)
+  const p = { x: s.x - sign * 1.26, z: s.z }
+  assert(game.road.clear(p, game.will.r), 'No approach to ' + service.id)
+  markers.update({ city, p, yaw: (sign * Math.PI) / 2, hidden: true })
+  const target = markers.near()
+  assert.equal(target?.id, service.id)
+  assert.equal(target.citizen, s)
+  if (target.kind === 'shop') counters.add(target.id)
+  if (service.with) assert.equal(target.partner?.citizen, game.sim.byName[service.with])
+}
+assert.deepEqual(counters, new Set(Object.keys(shops)))
+markers.update({ city: null })
+assert.equal(markers.near(), null)
+assert(services.every(({ id }) => markers.at(id) === null))
+markers.dispose()
+
 const advance = (g, n) => {
   for (let i = 0; i < n; i++) g.step({ x: 0, z: 0 })
 }
@@ -56,9 +81,15 @@ copy.resolve()
 const next = street()
 const withPurse = copy.snapshot()
 delete withPurse.actors['citizen.elias']
+for (const name of ['marco', 'matteo', 'walter', 'colette']) delete withPurse.actors['citizen.' + name]
 next.restore(withPurse)
 assert.equal(next.score.stage, 'return')
 assert.equal(next.sim.byName.Elias.id, 'citizen.elias')
+for (const name of ['Marco', 'Matteo', 'Walter', 'Colette']) {
+  const person = next.sim.byName[name]
+  assert.equal(person.id, 'citizen.' + name.toLowerCase())
+  for (const stop of person.stops) assert(next.road.clear(stop, person.r), name + ' has an obstructed stop')
+}
 next.finish()
 assert.equal(next.score.stage, 'done')
 next.day(2)

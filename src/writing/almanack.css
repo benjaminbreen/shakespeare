@@ -1,0 +1,480 @@
+.alm {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  --cover: #ffdfa3;
+  --r: #87271e;
+  --k: #231910;
+  --dim: #69432c;
+  --thin: #77321366;
+  --f: Fell, Georgia, serif;
+  --rim: clamp(72px, 14dvh, 148px);
+  --letter: clamp(16px, 1.84cqw, 28px);
+  --cap: clamp(11px, 1.12cqw, 18px);
+  color: var(--cover);
+  background: #0d1327;
+  font: 19px/1.42 var(--f);
+}
+.alm[data-paper='dark'] {
+  --r: #ffc37f;
+  --k: #fff0cc;
+  --dim: #d6bb9b;
+  --thin: #f3bb7770;
+}
+.alm.alm-large {
+  --letter: clamp(19px, 2.1cqw, 32px);
+  --cap: clamp(13px, 1.23cqw, 22px);
+}
+.alm button {
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.25em 0.5em;
+}
+.alm button:hover:enabled,
+.alm button:focus-visible {
+  color: #fff0c7;
+  background: #c3924926;
+}
+.alm .alm-i {
+  width: 1.12em;
+  height: 1.12em;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.alm-rose {
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+}
+.alm-landscape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.alm-star {
+  position: absolute;
+  filter: drop-shadow(0 0 4px #ffb151);
+  z-index: -1;
+}
+.alm-star svg {
+  display: block;
+}
+.alm:not([data-motion='still']) .alm-star {
+  animation: glimmer 4s ease-in-out infinite alternate;
+}
+@keyframes glimmer {
+  from {
+    opacity: 0.15;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+.alm-mast {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--rim);
+  padding: 0 4vw;
+}
+.alm-mast h1 {
+  color: var(--cover);
+  text-transform: capitalize !important;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font: clamp(37px, 5.7vh, 96px) / 1 var(--f) !important;
+  margin: 0;
+  text-shadow: 0 2px 20px #0008;
+  letter-spacing: 0.025em !important;
+}
+.alm-flourish {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
+  font-size: 0.41em;
+}
+.alm-flourish:before,
+.alm-flourish:after {
+  content: '';
+  height: 1px;
+  width: clamp(18px, 2.28vw, 52px);
+  background: currentColor;
+}
+.alm-options {
+  position: absolute;
+  right: 4%;
+  display: flex;
+  gap: 12px;
+}
+.alm-options button {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2px #121428,
+    inset 0 0 0 3px #edc48888;
+  background: #1411259a;
+}
+.alm-volume {
+  position: relative;
+  perspective: 1650px;
+  isolation: isolate;
+  container-type: size;
+  margin: 0 auto;
+  width: min(87vw, 127dvh, 1440px);
+  height: min(76dvh, 60vw, 870px);
+  color: var(--k);
+}
+.alm-paper,
+.alm-leaves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.alm-paper {
+  filter: drop-shadow(0 16px 19px #0009);
+}
+.alm-ribbon {
+  position: absolute;
+  z-index: -1;
+  left: 52%;
+  top: 93%;
+  width: 2.4%;
+  height: 16%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 87%, 0 100%);
+  background:
+    linear-gradient(#150300, transparent),
+    linear-gradient(90deg, #92120a, #ffad66 7%, #ac1311 10%, #841619 82%, #c22f13 94%, #590406);
+}
+.alm article {
+  position: absolute;
+  top: 7.6%;
+  bottom: 18%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--thin) transparent;
+  user-select: text;
+  overflow-wrap: anywhere;
+  font: var(--letter) / 1.42 var(--f);
+  padding: 0 0.18em;
+}
+.alm-left {
+  left: 7%;
+  right: 53%;
+}
+.alm-right {
+  left: 53%;
+  right: 7%;
+}
+.alm-rubric {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  text-align: center;
+  font: 600 var(--cap) / 1.5 var(--f);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--r);
+  border-bottom: 4px double currentColor;
+  padding-bottom: 0.55em;
+}
+.alm .alm-date {
+  text-align: center;
+  font: 1.72em/1.2 var(--f);
+  margin: 0.45em 0 0.24em;
+}
+.alm .alm-date label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12em;
+  color: var(--k);
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+.alm-date .alm-i {
+  font-size: 0.5em;
+  color: var(--r);
+}
+.alm-date select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+}
+.alm-date label:focus-within {
+  outline: 1px solid var(--r);
+}
+.alm .alm-left h3 {
+  font: italic 1.07em var(--f);
+  text-align: center;
+  color: var(--r);
+  margin: 0.1em auto 0.9em;
+}
+.alm-account p {
+  font: 1.08em/1.48 var(--f);
+  margin: 0.4em 0;
+  text-wrap: pretty;
+}
+.alm-account p:first-letter {
+  float: left;
+  font: 3.2em/0.88 var(--f);
+  color: var(--r);
+  padding: 0.11em 0.08em 0 0;
+}
+.alm-caption,
+.alm-cite {
+  font: calc(0.98 * var(--cap)) / 1.44 var(--sans);
+  letter-spacing: 0.01em;
+  color: var(--dim);
+}
+.alm .alm-account button {
+  display: block;
+  margin: 0.65em auto;
+  color: var(--r);
+  border-block: 3px double currentColor;
+  font: italic 1em var(--f);
+}
+.alm .alm-account button:hover:enabled,
+.alm .alm-account button:focus-visible {
+  color: var(--r);
+  text-decoration: underline;
+}
+.alm-caption {
+  text-align: center;
+  margin: 1.25em auto 0;
+}
+.alm-mark {
+  text-align: center;
+  color: var(--r);
+}
+.alm-mark svg {
+  width: 22%;
+  margin-top: 0.65em;
+}
+.alm-news h3 {
+  font: 1.28em var(--f);
+  margin: 0.45em 0 0.14em;
+}
+.alm-news p {
+  margin: 0.18em 0 0.52em;
+  font-size: 0.95em;
+  line-height: 1.33;
+}
+.alm a {
+  color: var(--r);
+  text-underline-offset: 0.18em;
+}
+.alm-cite .alm-i {
+  display: inline-block;
+  vertical-align: -0.12em;
+  margin-left: 0.23em;
+}
+.alm-chart {
+  display: grid;
+  grid-template-columns: 43% 1fr;
+  gap: 5%;
+  align-items: center;
+  margin: 0.55em 0 0.35em;
+}
+.alm-wheel svg {
+  display: block;
+  width: 100%;
+  max-height: 28cqh;
+}
+.alm-positions dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15em 0.5em;
+  margin: 0;
+}
+.alm-positions dt {
+  color: var(--r);
+}
+.alm-positions dd {
+  margin: 0;
+}
+.alm-positions {
+  font-size: 0.88em;
+  line-height: 1.25;
+}
+.alm-positions p {
+  margin: 0.46em 0 0;
+}
+.alm-news {
+  margin-top: 0.78em;
+}
+.alm .alm-events ol {
+  padding-left: 1.5em;
+  font-size: 0.87em;
+}
+.alm-events li {
+  margin: 0.34em auto;
+}
+.alm-foot {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 9.6%;
+  height: 6.8%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr 1fr auto;
+  gap: 4%;
+  border-top: 4px double var(--r);
+  color: var(--r);
+  font: italic calc(var(--letter) * 0.92) var(--f);
+}
+.alm-foot button {
+  display: flex;
+  gap: 0.2em;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+}
+.alm .alm-foot button:hover:enabled,
+.alm .alm-foot button:focus-visible {
+  color: var(--r);
+  text-decoration: underline;
+}
+.alm-pagecount {
+  text-align: center;
+  font-style: normal;
+  font-size: 0.91em;
+  color: var(--k);
+}
+.alm-turn {
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  pointer-events: none;
+  z-index: 2;
+}
+.alm-turn canvas {
+  width: 100%;
+  height: 100%;
+}
+.alm-forward {
+  left: 50%;
+  transform-origin: left center;
+}
+.alm-backward {
+  transform-origin: right center;
+}
+.alm-turn .alm-left {
+  left: 14%;
+  right: 6%;
+}
+.alm-turn .alm-right {
+  right: 14%;
+  left: 6%;
+}
+@media (max-width: 1000px), (max-height: 620px) {
+  .alm-volume {
+    width: min(95vw, 145dvh);
+    height: min(77dvh, 75vw);
+  }
+  .alm-options button {
+    height: 36px;
+    width: 36px;
+    padding: 6px;
+  }
+  .alm-mast h1 {
+    font-size: 36px !important;
+  }
+}
+@media (max-width: 760px) {
+  .alm {
+    --rim: clamp(59px, 10vh, 100px);
+    --letter: 17px;
+    --cap: 11px;
+  }
+  .alm.alm-large {
+    --letter: 20px;
+    --cap: 12px;
+  }
+  .alm-mast {
+    justify-content: flex-start;
+    padding-left: 6vw;
+  }
+  .alm-mast h1 {
+    font-size: 32px !important;
+  }
+  .alm-flourish {
+    display: none;
+  }
+  .alm-volume {
+    width: min(95vw, 560px);
+    height: calc(94dvh - var(--rim));
+  }
+  .alm-leaves {
+    inset: 6% 8.7% 18%;
+    width: auto;
+    height: auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .alm article {
+    position: static;
+    padding: 1px;
+    overflow: visible;
+  }
+  .alm-mark svg {
+    width: 60px;
+  }
+  .alm-right {
+    margin-top: 12px;
+  }
+  .alm-foot {
+    gap: 0.1em;
+    left: 8%;
+    right: 8%;
+  }
+  .alm-foot button span {
+    display: none;
+  }
+  .alm-foot button {
+    min-height: 33px;
+    padding: 0;
+  }
+  .alm-foot .alm-i {
+    width: 1.3em;
+    height: 1.3em;
+  }
+  .alm-ribbon {
+    left: 80%;
+    width: 4%;
+    height: 13%;
+  }
+}
+@media (max-height: 540px) and (min-width: 761px) {
+  .alm {
+    --rim: 55px;
+  }
+  .alm-volume {
+    width: min(93vw, 215dvh);
+    height: 76dvh;
+  }
+  .alm-foot {
+    font-size: 15px;
+  }
+  .alm-foot button {
+    padding: 0;
+  }
+}

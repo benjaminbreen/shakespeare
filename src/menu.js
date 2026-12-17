@@ -43,7 +43,7 @@ const icons = {
 const icon = (id) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${icons[id] || ''}</svg>`
 
 // A candle in a brass chamberstick, for the Candle theme.
-const candle = `<svg viewBox="0 0 220 460" aria-hidden="true">
+export const candle = `<svg viewBox="0 0 220 460" aria-hidden="true">
   <defs>
     <radialGradient id="cdl-flame" cx="50%" cy="78%" r="76%" fx="50%" fy="88%">
       <stop offset="0" stop-color="#fffbe6"/><stop offset=".3" stop-color="#ffe29a"/>
