@@ -1,0 +1,126 @@
+// The keyboard, dragging to look, the wheel, the touch stick and the HUD buttons.
+import { S } from '../settings.js'
+import { G, $, hypot, max, clamp } from './session.js'
+import { world } from './stage.js'
+import { close, roam } from './panels.js'
+import { action } from './interact.js'
+import { tips } from './pointer.js'
+
+let stick, knob
+
+export function releaseStick() {
+  G.stickX = G.stickY = 0
+  knob.style.transform = ''
+}
+function moveStick(e) {
+  const rect = stick.getBoundingClientRect(),
+    x = e.clientX - rect.left - rect.width / 2,
+    y = rect.height * 0.5 - e.clientY + rect.top
+  const f = max(rect.width * 0.33, hypot(x, y))
+  G.stickX = x / f
+  G.stickY = y / f
+  knob.style.transform = 'translate(' + G.stickX * 29 + 'px,' + -G.stickY * 29 + 'px)'
+}
+
+export function startInput() {
+  const { keys } = G
+  for (const [id, k] of Object.entries({
+    atlas: 'G',
+    view: 'V',
+    sun: 'T',
+    audio: 'M',
+    cog: 'O',
+    folio: 'H',
+    use: 'E',
+  }))
+    $(id).onclick = (e) => {
+      e.currentTarget.blur()
+      action('Key' + k)
+    }
+  for (const [id, key] of [
+    ['leap', 'Space'],
+    ['toss', 'KeyQ'],
+    ['putDown', 'KeyC'],
+  ]) {
+    $(id).onclick = (e) => {
+      e.currentTarget.blur()
+      action(key)
+    }
+  }
+  $('scrim').onclick = (e) => {
+    if (e.target === $('scrim')) close()
+  }
+  window.addEventListener('keydown', (e) => {
+    if (G.writing?.active()) return
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (
+      (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) &&
+      e.code !== 'Escape'
+    )
+      return
+    // A slider takes no letters, so O still closes the settings from one.
+    if (e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.code !== 'Escape') {
+      if (e.code === 'Enter' && e.target.id === 'planNo') $('changePlan').click()
+      return
+    }
+    if (
+      ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(e.code) &&
+      !G.mode
+    )
+      e.preventDefault()
+    // Will can still walk while the settings are open, to try a change.
+    if (!G.mode || (G.mode === 'settings' && /^(Key[WASD]|Shift(Left|Right))$/.test(e.code))) keys.add(e.code)
+    if (!e.repeat) action(e.code)
+  })
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('blur', () => {
+    keys.clear()
+    G.drag = null
+    releaseStick()
+  })
+  const busy = () => G.mode && G.mode !== 'settings'
+  world.addEventListener('pointerdown', (e) => {
+    if (G.drag || busy()) return
+    G.drag = { x: e.clientX, y: e.clientY, id: e.pointerId, travel: 0, start: e.timeStamp }
+    world.setPointerCapture(e.pointerId)
+  })
+  world.addEventListener('pointermove', (e) => {
+    const { drag } = G
+    if (!drag || e.pointerId !== drag.id || busy()) return
+    const k = (e.pointerType === 'touch' ? 0.006 : 0.0047) * S.camera.sensitivity
+    G.yaw += (e.clientX - drag.x) * k
+    G.pitch = clamp(G.pitch + (e.clientY - drag.y) * k * 0.63 * (S.camera.invertY ? -1 : 1), -0.98, 1.25)
+    drag.travel += hypot(e.clientX - drag.x, e.clientY - drag.y)
+    drag.x = e.clientX
+    drag.y = e.clientY
+    roam()
+  })
+  world.onlostpointercapture =
+    world.onpointerup =
+    world.onpointercancel =
+      (e) => {
+        const { drag } = G
+        if (drag?.id === e.pointerId) {
+          if (e.type === 'pointerup' && drag.travel < 7 && e.button === 0 && !G.mode) {
+            // A press that does not move, on a named thing, keeps its note
+            // open. Otherwise a quick click swings or throws what Will holds.
+            const taken = !G.city?.props.held && tips.click(e)
+            if (!taken && e.timeStamp - drag.start < 350) G.city?.props.act()
+          }
+          G.drag = null
+        }
+      }
+  world.onwheel = (e) => {
+    G.zoom = clamp(G.zoom + 0.004 * e.deltaY, 1.62, 5.44)
+  }
+  stick = $('stick')
+  knob = stick.firstChild
+  stick.onpointerdown = (e) => {
+    stick.setPointerCapture(e.pointerId)
+    moveStick(e)
+  }
+  stick.onpointermove = (e) => {
+    if (stick.hasPointerCapture(e.pointerId)) moveStick(e)
+  }
+  stick.onlostpointercapture = releaseStick
+}
