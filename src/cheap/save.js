@@ -1,41 +1,40 @@
-// One offline save per city layout. File URL storage varies by browser.
-// Keep a live copy for journeys made with storage disabled.
-const sessions = new Map()
+// The City walk's part of the save: one record for each street layout.
+// The save itself keeps a copy in memory where the browser gives no storage.
+import { save } from '../world/save.js'
+
 const prefix = 'sit-london-v1-'
+const valid = (data, seed) =>
+  data?.world?.seed === seed &&
+  !!data.world.actors?.will &&
+  [0, 1, 2].includes(data.world.period) &&
+  Array.isArray(data.lines) &&
+  Array.isArray(data.leaves) &&
+  Number.isFinite(data.camera?.yaw)
+const part = save.section('city', {
+  version: 1,
+  // Walks kept under the old keys, and the layout last walked.
+  legacy: (old) => ({
+    items: old
+      .keys(prefix)
+      .filter((k) => /^\d+$/.test(k.slice(prefix.length)))
+      .map((k) => ({ sub: k.slice(prefix.length), data: old.parse(k) })),
+    note: { seed: Number(old.get(prefix + 'latest')) || undefined },
+  }),
+})
 export function lastLayout() {
-  try {
-    const n = Number(localStorage.getItem(prefix + 'latest'))
-    if (Number.isInteger(n) && n > 0 && n <= 999999 && readWalk(n)) return n
-  } catch {}
+  part.adopt()
+  const n = Number(save.meta()?.seed)
+  if (Number.isInteger(n) && n > 0 && n <= 999999 && readWalk(n)) return n
   return 1593
 }
 export function readWalk(seed) {
-  if (sessions.has(seed)) return sessions.get(seed)
-  try {
-    const data = JSON.parse(localStorage.getItem(prefix + seed))
-    if (
-      data?.world.seed === seed &&
-      data.world.actors?.will &&
-      [0, 1, 2].includes(data.world.period) &&
-      Array.isArray(data.lines) &&
-      Array.isArray(data.leaves) &&
-      Number.isFinite(data.camera.yaw)
-    ) {
-      sessions.set(seed, data)
-      return data
-    }
-  } catch {}
-  return null
+  const data = part.read(seed)
+  return valid(data, seed) ? data : null
 }
 export function saveWalk(city, book, camera) {
   const world = city.world.snapshot()
   const data = { world, lines: book.lines.slice(), leaves: book.leaves.slice(), camera }
-  sessions.set(world.seed, data)
-  try {
-    localStorage.setItem(prefix + world.seed, JSON.stringify(data))
-    localStorage.setItem(prefix + 'latest', String(world.seed))
-    return true
-  } catch {
-    return false
-  }
+  const ok = part.write(data, world.seed)
+  save.note({ seed: world.seed, place: 'city' })
+  return ok && save.lasting
 }

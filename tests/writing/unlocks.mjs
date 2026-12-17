@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { initial, packText, key } from '../../src/writing/ledger.js'
+import { ledgerIn } from './stored.mjs'
 import { tier } from '../../src/writing/inspirations.js'
 const browser = await chromium.launch({
   channel: 'chromium',
@@ -31,7 +32,7 @@ try {
   const node = (sel) => p.locator('#writingLab ' + sel).first()
   const click = (sel) => node(sel).click()
   const go = (cmd) => click('[data-do="' + cmd + '"]')
-  const get = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const get = () => ledgerIn(p)
   const file = pathToFileURL('release/The Writing Lab.html')
   await p.goto(file.href, { timeout: 60000 })
   await go('go:day')

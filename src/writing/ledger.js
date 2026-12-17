@@ -58,6 +58,7 @@ export const patterns = {
     'The condemned man returns and moves the tyrant.',
   ],
 }
+// Where the ledger was kept before the game had one save. Read once, never written.
 export const key = 'sit-writing-projects-1'
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2)
@@ -462,6 +463,8 @@ export function readLedger(raw) {
 export function packText(s) {
   return JSON.stringify(portableLedger(s), null, 2)
 }
+// The same checked record as an object, for the game's own save.
+export const portable = (s) => portableLedger(s)
 
 export const stolen = {
   id: 'stolen',

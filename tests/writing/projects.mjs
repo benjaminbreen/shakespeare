@@ -2,6 +2,7 @@ import { chromium, webkit } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { key } from '../../src/writing/ledger.js'
+import { ledgerIn } from './stored.mjs'
 
 const browser = process.argv.includes('--webkit')
   ? await webkit.launch()
@@ -20,7 +21,7 @@ try {
   const el = (selector) => page.locator('#writingLab ' + selector).first()
   const button = (cmd) => el('[data-do="' + cmd + '"]:visible')
   const field = (name) => el('[data-input="' + name + '"]')
-  const get = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const get = () => ledgerIn(page)
   const openMuse = async () => {
     await page.waitForFunction(() => window.debugGame?.().ready)
     await page.keyboard.press('u')

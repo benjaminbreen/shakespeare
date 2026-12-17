@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { key, initial, packText, stolen } from '../../src/writing/ledger.js'
+import { ledgerIn } from './stored.mjs'
 import { discoverSpecials } from '../../src/writing/specials.js'
 import { subjects, tier, catalogue } from '../../src/writing/inspirations.js'
 import { deterministic } from '../../src/writing/muse.js'
@@ -111,7 +112,7 @@ try {
   const el = (sel) => p.locator('#writingLab ' + sel)
   const tap = (sel) => el(sel).first().click()
   const click = (action) => tap('[data-do="' + action + '"]')
-  const get = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const get = () => ledgerIn(p)
   const press = (k) => p.keyboard.press(k)
   const shot = async (n) => {
     if (!process.argv.includes('--inspect')) return

@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { key } from '../../src/writing/ledger.js'
+import { ledgerIn } from './stored.mjs'
 
 // Exercise the real release and its shared world controls. Step the display
 // clock so a software-rendered frame cannot make a timed jump flaky.
@@ -36,7 +36,7 @@ try {
   const step = (n = 1, show = false) => page.evaluate(([n, show]) => window.fieldStep(n, show), [n, show])
   const go = (x, z, yaw, pitch) => page.evaluate((p) => window.inspectView(...p), [x, z, yaw, pitch])
   const press = (code) => page.keyboard.press(code)
-  const read = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key))?.book || [], key)
+  const read = async () => (await ledgerIn(page))?.book || []
   const has = async (id) => (await read()).some((e) => e.id === id)
   const app = page.locator('#writingLab #app')
   const snap = async (label) => {

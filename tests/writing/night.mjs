@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { strict as assert } from 'node:assert'
-import { key } from '../../src/writing/ledger.js'
+import { ledgerIn } from './stored.mjs'
 
 const browser = await chromium.launch({
   channel: 'chromium',
@@ -15,7 +15,7 @@ try {
   const el = (sel) => page.locator('#writingLab ' + sel).first()
   const click = (cmd) => el('[data-do="' + cmd + '"]').click()
   const press = (code) => page.keyboard.press(code)
-  const get = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const get = () => ledgerIn(page)
   await page.addInitScript(() => {
     window.skipDrawing = true
     localStorage.setItem(

@@ -52,6 +52,7 @@ import {
   script,
   readLedger,
   packText,
+  portable,
 } from './ledger.js'
 import { installField } from './field/index.js'
 import { library } from './library.js'
@@ -60,6 +61,8 @@ import { encounters } from './encounters.js'
 import { platt } from './platt.js'
 import { rehearse } from './run.js'
 import { street } from './street.js'
+import { save as gameSave } from '../world/save.js'
+import { clock } from '../world/clock.js'
 
 const esc = (x) =>
   String(x ?? '').replace(
@@ -132,12 +135,34 @@ export function installWriting(host) {
     s.book = []
     s.plays = [blankPlay()]
   }
+  // The writing part of the game's save. An earlier ledger is adopted once.
+  const store = gameSave.section('writing', {
+    legacy(old) {
+      const text = old.get(key)
+      return text ? [{ data: readLedger(text) }] : []
+    },
+  })
   try {
-    const data = localStorage.getItem(key)
-    if (data) s = readLedger(data)
+    const data = store.read()
+    if (data) s = portable(data)
   } catch {
     error = true
   }
+  // The ledger's minutes are the game's clock. Everything that adds to
+  // them, here or in the modules that take the ledger, moves the one clock.
+  function keepTime(state) {
+    if (Number.isFinite(state.minutes)) clock.minutes = state.minutes
+    Object.defineProperty(state, 'minutes', {
+      get: () => clock.minutes,
+      set(value) {
+        clock.minutes = value
+      },
+      enumerable: true,
+      configurable: true,
+    })
+    return state
+  }
+  keepTime(s)
   let view = '',
     id = s.book[0]?.id,
     inspection = null,
@@ -231,9 +256,14 @@ export function installWriting(host) {
   function save() {
     markPlace()
     if (error) return
+    let kept = false
     try {
-      localStorage.setItem(key, packText(s))
+      kept = store.write(portable(s))
+      gameSave.note({ minutes: s.minutes })
     } catch {
+      kept = false
+    }
+    if (!kept) {
       error = true
       notify('Local save unavailable. Export an archive in Settings.')
     }
@@ -1056,7 +1086,7 @@ export function installWriting(host) {
             if (cmd !== 'restoreNow') return
             nightJob?.abort()
             allowAccount = false
-            s = next
+            s = keepTime(next)
             market.restore()
             id = s.book[0]?.id
             token = ''

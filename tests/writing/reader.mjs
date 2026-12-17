@@ -1,6 +1,7 @@
 import { chromium, webkit } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { initial, key, packText } from '../../src/writing/ledger.js'
+import { ledgerIn } from './stored.mjs'
 import assert from 'node:assert/strict'
 
 const mac = process.argv.includes('--webkit')
@@ -52,7 +53,7 @@ try {
     el('[data-do="' + cmd + '"]')
       .first()
       .click()
-  const book = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const book = () => ledgerIn(page)
   const offset = () => el('.cb-list').evaluate((node) => node.scrollTop)
   await page.goto(url.href, { timeout: 60000 })
   await el('.cb-list').waitFor()

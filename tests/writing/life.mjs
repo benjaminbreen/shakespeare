@@ -2,7 +2,7 @@ import { chromium, webkit } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { key } from '../../src/writing/ledger.js'
+import { ledgerIn, ledgerKey } from './stored.mjs'
 
 const inspect = process.argv.includes('--inspect')
 const wk = process.argv.includes('--webkit')
@@ -27,7 +27,7 @@ try {
   })
   page.setDefaultTimeout(10000)
   const game = () => page.evaluate(() => window.debugGame())
-  const data = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const data = () => ledgerIn(page)
   const press = (k) => page.keyboard.press(k)
   const app = page.locator('#writingLab #app')
   const btn = (op) => app.locator('[data-life="' + op + '"]')
@@ -122,8 +122,8 @@ try {
   await press('z')
   await snap('sneak')
   await page.waitForFunction(
-    (k) => JSON.parse(localStorage.getItem(k)).book.some((e) => e.id === 'visit-marco-0'),
-    key,
+    (k) => JSON.parse(localStorage.getItem(k)).d.book.some((e) => e.id === 'visit-marco-0'),
+    ledgerKey,
     { timeout: 25000 },
   )
   await press('z')
@@ -159,7 +159,7 @@ try {
     await pause(300)
     await press('Space')
   }
-  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).life.market.bookseller.worked, key)
+  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).d.life.market.bookseller.worked, ledgerKey)
   await press('Escape')
   await visit('Cicely')
   await click('pick:green')

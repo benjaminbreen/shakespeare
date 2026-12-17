@@ -1,4 +1,5 @@
 import { marsh, roll } from './close.js'
+import { save } from '../world/save.js'
 import { deskNoise } from '../sound.js'
 import { takeSeat } from './desk.js'
 import churchFile from './Church.md?raw'
@@ -39,27 +40,22 @@ const voices = {
 }
 export const neighbour = (key) => voices[key]?.[0]
 export const trade = (key) => voices[key]?.[1]
-const storage = 'sit-st-helen-folio-1'
+// The lodging's part of the save: the page on the desk, the neighbours'
+// remarks Will kept, and whether the washing was settled.
+const part = save.section('home', { legacy: (old) => [{ data: old.parse('sit-st-helen-folio-1') }] })
 const page = { draft: '', kept: [], resolved: false }
-let permanent = true
-try {
-  const data = JSON.parse(localStorage.getItem(storage))
+let permanent = save.lasting
+{
+  const data = part.read()
   if (typeof data?.draft === 'string') page.draft = data.draft
   if (Array.isArray(data?.kept)) page.kept = data.kept.filter((k) => Object.hasOwn(voices, k))
   page.resolved = data?.resolved === true
-} catch {
-  permanent = false
 }
 export function keptVoices() {
   return page.kept.map((key) => voices[key])
 }
-function save() {
-  try {
-    localStorage.setItem(storage, JSON.stringify(page))
-    permanent = true
-  } catch {
-    permanent = false
-  }
+function store() {
+  permanent = part.write(page) && save.lasting
 }
 export function prepareHome(h) {
   h.laundry.visible = !page.resolved
@@ -155,7 +151,7 @@ function write(ui) {
   leaf.oninput = () => {
     page.draft = leaf.value
     h.room.write(page.draft)
-    save()
+    store()
     status()
   }
   insert.onclick = () => {
@@ -175,7 +171,7 @@ function write(ui) {
 
 function keep(ui, key) {
   if (!page.kept.includes(key)) page.kept.unshift(key)
-  save()
+  store()
   ui.close()
   ui.rememberLine(voices[key][0], voices[key][2])
   ui.say('Line kept · at your desk and in the commonplace book')

@@ -2,7 +2,7 @@ import { chromium, webkit } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { key } from '../../src/writing/ledger.js'
+import { ledgerIn } from './stored.mjs'
 const wk = process.argv.includes('--webkit')
 const browser = wk
   ? await webkit.launch()
@@ -31,7 +31,7 @@ try {
     await mkdir('review', { recursive: true })
     await page.screenshot({ path: 'review/lab-' + k + '.jpg', quality: 89 })
   }
-  const get = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const get = () => ledgerIn(page)
   const url = pathToFileURL('release/The Writing Lab.html')
   url.search = '?check'
   await page.addInitScript(() => (window.skipDrawing = true))

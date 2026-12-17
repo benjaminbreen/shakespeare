@@ -13,22 +13,27 @@ const save = makeSave(store)
 const city = save.section('city', {
   version: 2,
   migrate: (d, v) => (v === 1 ? { ...d, upgraded: true } : null),
-  legacy: (old) =>
-    old
+  legacy: (old) => ({
+    items: old
       .keys('sit-london-v1-')
       .filter((k) => /-\d+$/.test(k))
       .map((k) => ({ sub: k.split('-').pop(), data: old.parse(k) })),
+    note: { seed: Number(old.get('sit-london-v1-latest')) },
+  }),
 })
 const home = save.section('home', { legacy: (old) => [{ data: old.parse('sit-st-helen-folio-1') }] })
 const writing = save.section('writing', { legacy: () => [{ data: null }] })
 assert.throws(() => save.section('Bad Name'))
 
 assert.equal(save.meta(), null)
-assert.equal(save.adopt(), true)
-assert.equal(save.adopt(), false, 'adoption runs once')
-assert.equal(save.meta().format, FORMAT)
-assert.equal(save.meta().adopted, 2)
+// Each part adopts its own old save the first time it is used.
 assert.deepEqual(city.subs(), ['1593'])
+assert.equal(save.meta().format, FORMAT)
+assert.equal(save.meta().seed, 1593)
+assert.deepEqual(save.meta().adopted, ['city'])
+assert.equal(save.adopt(), true, 'the rest are adopted together')
+assert.equal(save.adopt(), false, 'adoption runs once')
+assert.deepEqual(save.meta().adopted.sort(), ['city', 'home', 'writing'])
 assert.deepEqual(city.read('1593').lines, ['a'])
 assert.equal(home.read().draft, 'To be')
 assert.equal(writing.read(), null)
@@ -86,6 +91,11 @@ assert.equal(writing.read(), null)
 assert.equal(city.subs().length, 0)
 assert.ok(save.kept().some((e) => e.id === 'before-new'))
 assert.equal(save.adopt(), false, 'a new game does not adopt the old keys again')
+// Nor does a page opened later on that new game.
+const later = makeSave(store)
+const city2 = later.section('city', { version: 2, legacy: () => [{ sub: '1593', data: { stale: true } }] })
+assert.deepEqual(city2.subs(), [])
+assert.equal(city2.read('1593'), null)
 save.forget(id)
 assert.ok(!save.kept().some((e) => e.id === id))
 

@@ -15,11 +15,14 @@
 // Settings, the sound mix and saved gestures belong to the device, not to
 // a game. They stay under their own keys and are not copied here.
 //
-// Saves made before this file existed are adopted once, into the live save.
-// The old keys are left exactly as they were.
+// Saves made before this file existed are adopted once, into the live save,
+// each part the first time it is used. The old keys are left exactly as
+// they were.
 
 export const FORMAT = 2
 const ROOT = 'sit2/'
+// Where a part's record is kept in the browser, for tests that look there.
+export const liveKey = (name, sub) => ROOT + 'live/' + name + (sub === undefined ? '' : '/' + sub)
 const LIVE = ROOT + 'live/'
 const KEPT = ROOT + 'kept/'
 const INDEX = ROOT + 'index'
@@ -121,16 +124,39 @@ export function makeSave(storage = browserStore()) {
 
   // A part of the game. `version` is the shape it writes today. `migrate`
   // brings an older shape up to it. `legacy(old)` returns what the part
-  // saved before this file existed, as [{ sub, data }].
+  // saved before this file existed, already in today's shape: a list of
+  // { sub, data }, or { items, note } to add to the note beside the save.
   function section(name, { version = 1, migrate = null, legacy = null } = {}) {
     if (!/^[a-z][a-z0-9-]*$/.test(name)) throw Error('Bad section name: ' + name)
     const base = LIVE + name
-    const key = (sub) => (sub === undefined || sub === '' ? base : base + '/' + sub)
+    const key = (sub) => (sub === undefined || sub === null || sub === '' ? base : base + '/' + sub)
+    let looked = false
+    // Bring this part's old save into a game that has never held one. A
+    // new game and a loaded game never look at the old keys.
+    function adopt() {
+      if (looked) return false
+      looked = true
+      const m = meta()
+      if (!legacy || m?.fresh || m?.adopted?.includes(name)) return false
+      let found = null
+      try {
+        found = legacy(old)
+      } catch {
+        found = null
+      }
+      const items = Array.isArray(found) ? found : found?.items || []
+      let count = 0
+      for (const { sub, data } of items)
+        if (data !== null && data !== undefined && put(key(sub), JSON.stringify({ v: version, d: data }))) count++
+      note({ ...(found?.note || {}), adopted: [...(meta()?.adopted || []), name] })
+      return count > 0
+    }
     const part = {
       name,
       version,
-      legacy,
+      adopt,
       read(sub) {
+        adopt()
         const raw = parse(get(key(sub)))
         if (!raw || typeof raw.v !== 'number' || raw.v > version) return null
         if (raw.v === version) return raw.d
@@ -142,13 +168,17 @@ export function makeSave(storage = browserStore()) {
         }
       },
       write(data, sub) {
+        adopt()
         const ok = put(key(sub), JSON.stringify({ v: version, d: data }))
         if (ok && !meta()) note()
         return ok
       },
       remove: (sub) => drop(key(sub)),
       // The names of the separate records this part keeps, such as one per street layout.
-      subs: () => keysUnder(base + '/').map((k) => k.slice(base.length + 1)),
+      subs() {
+        adopt()
+        return keysUnder(base + '/').map((k) => k.slice(base.length + 1))
+      },
       // True when a record exists but was written by a newer game.
       newer(sub) {
         const raw = parse(get(key(sub)))
@@ -159,23 +189,11 @@ export function makeSave(storage = browserStore()) {
     return part
   }
 
-  // Bring saves from the old keys into an empty live save. Runs once.
+  // Adopt every part's old save now. True if anything was found.
   function adopt() {
-    if (meta()) return false
-    let found = 0
-    for (const part of sections.values()) {
-      if (!part.legacy) continue
-      let items = []
-      try {
-        items = part.legacy(old) || []
-      } catch {
-        items = []
-      }
-      for (const { sub, data } of items)
-        if (data !== null && data !== undefined && part.write(data, sub)) found++
-    }
-    note({ adopted: found })
-    return found > 0
+    let found = false
+    for (const part of sections.values()) found = part.adopt() || found
+    return found
   }
 
   const index = () => {
@@ -253,7 +271,7 @@ export function makeSave(storage = browserStore()) {
   function begin() {
     if (meta()) keep('Before the new game', 'before-new')
     for (const k of keysUnder(LIVE)) drop(k)
-    return note()
+    return note({ fresh: true })
   }
 
   // One file holding the game in play.
