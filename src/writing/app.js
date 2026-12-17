@@ -364,7 +364,6 @@ export function installWriting(host) {
     const entry = finishDay(s, index)
     // A new day: the light follows the clock again.
     clock.hold(null)
-    host.period(clock.period())
     save()
     nightJob?.abort()
     const remote = allowAccount && s.settings.provider !== 'off'
@@ -409,7 +408,6 @@ export function installWriting(host) {
       return true
     }
     clock.hold(null)
-    host.period(clock.period())
     save()
     if ($('#clock')) $('#clock').textContent = timeOf(s)
     return false

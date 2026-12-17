@@ -165,13 +165,13 @@ export function makeClock({ minutes = START, dayLength = 60 } = {}) {
       watchers.add(fn)
       return () => watchers.delete(fn)
     },
-    snapshot: () => ({ minutes: whole, part: +part.toFixed(3) }),
+    snapshot: () => ({ minutes: whole, part: +part.toFixed(3), held }),
     restore(data) {
       if (!data || !Number.isFinite(data.minutes)) return false
       const was = mark()
       whole = max(0, floor(data.minutes))
       part = data.part > 0 && data.part < 1 ? data.part : 0
-      held = null
+      held = [0, 1, 2].includes(data.held) ? data.held : null
       moved('restore', was)
       return true
     },

@@ -176,7 +176,7 @@ export function openSettings({ display, say, panel, apply, preview, scene, tab: 
           g.id === 'figures' || g.id === 'look'
             ? segment('Look at', 'look', [['', 'The street'], ['body', 'Will'], ['face', 'His face']], looking, 'Brings Will or his face close, to judge a change.', i++)
             : g.id === 'light'
-              ? segment('Hour', 'hour', [[0, 'Morning'], [1, 'Sundown'], [2, 'Moonlight']], now.period, 'The time of day, to judge the light by.', i++) +
+              ? segment('Hour', 'hour', [[0, 'Morning'], [1, 'Sundown'], [2, 'Moonlight'], ['clock', 'By the clock']], now.held ? now.period : 'clock', 'The time of day, to judge the light by. By the clock lets it follow the hour.', i++) +
                 segment('Sky', 'sky', [[0, 'Clear'], [1, 'Mist'], [2, 'Rain']], now.weather, 'The weather, to judge the light by.', i++)
               : g.id === 'interface'
                 ? segment(
@@ -594,7 +594,7 @@ gameSettings.apply()           // rebuild the figures now</pre>
       say(settings.presets[d.preset].label)
     } else if ('look' in d) look(d.look)
     else if ('hour' in d || 'sky' in d) {
-      scene.set('hour' in d ? { period: +d.hour } : { weather: +d.sky })
+      scene.set('hour' in d ? { period: d.hour === 'clock' ? null : +d.hour } : { weather: +d.sky })
       for (const other of b.parentNode.children) other.setAttribute('aria-checked', other === b)
       rove()
       peek()

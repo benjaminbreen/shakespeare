@@ -11,6 +11,10 @@ import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
 import { assignCast } from './crowd.js'
 import { bank, endRide } from '../places/bankside.js'
+import { clock } from '../world/clock.js'
+import { restoreClock, keepClock } from '../world/time.js'
+import { save } from '../world/save.js'
+import { S, settings } from '../settings.js'
 
 // When the City walk is next saved, and whether saving has already failed once.
 export let deadline = 0,
@@ -18,6 +22,11 @@ export let deadline = 0,
 
 export function remember() {
   const { city } = G
+  deadline = G.t + 6
+  // The hour and the place are kept wherever Will is. Only the City has a
+  // walk of its own to keep.
+  keepClock()
+  save.note({ place: G.place.id })
   if (!city) return
   const ok = saveWalk(city, G.bookOfCheap, {
     yaw: G.yaw,
@@ -30,7 +39,6 @@ export function remember() {
     warned = true
     say('Storage unavailable. This walk will last until you close the page.')
   }
-  deadline = G.t + 6
 }
 
 // What a generated walk may ask of the game.
@@ -91,7 +99,8 @@ export function visit(id, shop = null, fresh = false) {
       const book = (G.bookOfCheap = journal(say, G.bookOfCheap?.clips))
       saved = fresh ? null : readWalk(G.seed)
       if (saved) {
-        G.period = saved.world.period
+        // A walk kept before the clock was saved carries its own hour.
+        if (saved.world.period !== G.period) G.period = saved.world.period
         book.lines = saved.lines.filter((q) => q && typeof q.line === 'string')
         book.leaves = saved.leaves || []
         ;({ first: G.first, weather: G.weather, yaw: G.yaw, pitch: G.pitch, zoom: G.zoom } = saved.camera)
@@ -129,6 +138,14 @@ export function visit(id, shop = null, fresh = false) {
 // Save the City walk when the page is hidden, then go to the first place:
 // Bankside, a fitting from the Character Lab, or the walk the page names.
 export function startTravel() {
+  // The hour first, so the first place opens in its light. In the checks
+  // time stands still unless the address sets the length of a day.
+  restoreClock()
+  const stepped = params.has('check') && !/light\.dayLength/.test(params.get('set') || '')
+  clock.dayLength = stepped ? 0 : S.light.dayLength
+  settings.on((key, value) => {
+    if (key === 'light.dayLength') clock.dayLength = value
+  })
   addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) remember()

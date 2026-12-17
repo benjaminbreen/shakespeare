@@ -213,6 +213,9 @@ export const groups = [
     title: 'Light & weather',
     note: 'Sun, sky, lanterns and bad weather. These change at once.',
     items: [
+      range('light.dayLength', 'Length of a day', 60, 0, 180, 5, 'Minutes of play for one day in London. At 0 the hour moves only when Will works, trades or sleeps.', {
+        unit: ' min',
+      }),
       range('light.sun', 'Sunlight', 1, 0.4, 1.6, 0.05, '', { unit: '×' }),
       range('light.sky', 'Light from the sky', 1, 0.4, 1.6, 0.05, 'Fills the shadows.', { unit: '×' }),
       range('light.shadowSoftness', 'Shadow softness', 2.7, 1, 7, 0.1, ''),

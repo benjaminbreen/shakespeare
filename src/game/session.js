@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { lastLayout } from '../cheap/save.js'
 import { S } from '../settings.js'
+import { clock } from '../world/clock.js'
 
 export const $ = (id) => document.getElementById(id),
   { sin, cos, PI, atan2, hypot, abs, min, max } = Math
@@ -35,7 +36,16 @@ export const G = {
   // The world: hour and weather (each 0 to 2), the street layout number,
   // the place Will is in, the City simulation (only in the City), the
   // townspeople cast here, and the City's street book.
-  period: 0,
+  // The hour is read from the game's clock in src/world/clock.js: 0 from
+  // the morning bell, 1 from the evening bell, 2 at night. Setting it holds
+  // that light whatever the clock says, until time is spent or Will
+  // sleeps. Setting null lets the light follow the clock again.
+  get period() {
+    return clock.period()
+  },
+  set period(value) {
+    clock.hold(value)
+  },
   weather: 0,
   seed: Math.max(1, Math.min(999999, parseInt(params.get('seed'), 10) || lastLayout())),
   // Bankside or a generated walk, as described in src/places/place.js.

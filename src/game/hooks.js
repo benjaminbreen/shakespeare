@@ -8,6 +8,7 @@ import { wardrobe, inRoom, place, roamMoves } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
 import { tips } from './pointer.js'
 import { cast, ferryman, words, heard, read } from '../places/bankside.js'
+import { clock } from '../world/clock.js'
 
 export function startHooks() {
   if (location.search.includes('check')) {
@@ -35,6 +36,9 @@ export function startHooks() {
       first: G.first,
       mode: G.mode,
       period: G.period,
+      // The clock: minutes since the start of 1 October, the hour of the
+      // day, whether a light is held, and the minutes of play in a day.
+      clock: { minutes: clock.minutes, hour: clock.hour(), held: clock.held, dayLength: clock.dayLength },
       heard,
       read,
       draws: renderer.info.render.calls,
@@ -160,6 +164,8 @@ export function startHooks() {
       },
       set(o) {
         if (o.period !== undefined) G.period = o.period
+        if (o.minutes !== undefined) clock.minutes = o.minutes
+        if (o.dayLength !== undefined) clock.dayLength = o.dayLength
         if (o.weather !== undefined) G.weather = o.weather
         if (o.first !== undefined) G.first = o.first
         if (o.zoom !== undefined) G.boom = G.zoom = clamp(o.zoom, 1.62, 5.44)

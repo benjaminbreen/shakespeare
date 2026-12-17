@@ -14,6 +14,7 @@ import { lite, refit } from './stage.js'
 import { fitting, place } from './player.js'
 import { visit, reset, remember, warned } from './travel.js'
 import { heard, read } from '../places/bankside.js'
+import { clock, reading } from '../world/clock.js'
 
 export const guide = $('panel')
 export const skies = ['Clear', 'River mist', 'Rain']
@@ -222,7 +223,7 @@ export function menu(tab) {
     apply: applySettings,
     preview,
     scene: {
-      now: () => ({ period: G.period, weather: G.weather }),
+      now: () => ({ period: G.period, held: clock.held !== null, weather: G.weather }),
       set(o) {
         if ('period' in o) G.period = o.period
         if ('weather' in o) G.weather = o.weather
@@ -334,7 +335,7 @@ export function atlas() {
     'London <i>&amp;</i> environs',
     `<div class="routes">${rows}</div>
   <div class="edition"><button data-stop="west">Little Conduit</button><button data-stop="yard">Paul’s Cross</button><button data-stop="sermon">Cathedral</button></div>
-  <div class="hours">${options([city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'], G.period, 'hour')}</div>
+  <div class="hours">${options([city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'], G.period, 'hour')}<button aria-pressed="${clock.held === null}" data-hour="clock" title="Let the light follow the hour">By the clock · ${reading()}</button></div>
   <div class="hours">${options(skies, G.weather, 'sky')}</div>
   <div class="edition"><label>Layout № <input id="planNo" type="number" required inputmode="numeric" min="1" max="999999" value="${seed}"></label><button id="changePlan">Vary the streets</button>${seed === 1593 ? '' : '<button id="restorePlan">Original</button>'}</div>
   ${city ? '<div class="edition"><button id="saveWalk">Save walk</button><button id="newWalk">New morning…</button></div>' : ''}
@@ -378,7 +379,8 @@ export function atlas() {
   )
   for (const button of guide.querySelectorAll('.hours button'))
     button.onclick = () => {
-      if (button.dataset.hour !== undefined) G.period = Number(button.dataset.hour)
+      if (button.dataset.hour === 'clock') G.period = null
+      else if (button.dataset.hour !== undefined) G.period = Number(button.dataset.hour)
       else G.weather = Number(button.dataset.sky)
       close()
     }

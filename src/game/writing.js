@@ -31,9 +31,6 @@ export function startWriting() {
       if (G.place.id !== 'helen') visit('helen')
       place(x, z, a, -0.11)
     },
-    period(value) {
-      G.period = value
-    },
     live: () => ({ district: G.district, p: G.p, mode: G.mode, heard: G.bookOfCheap, city: G.city, seed: G.seed }),
     fromHome: keptVoices,
     fromCity: () => readWalk(G.seed),

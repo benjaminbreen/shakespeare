@@ -4,15 +4,18 @@ import { G, $, params, min } from './session.js'
 import { cam, draw, lite } from './stage.js'
 import { inRoom, walk, pose } from './player.js'
 import { camera } from './camera.js'
-import { voice, hideToast } from './panels.js'
+import { voice, hideToast, say } from './panels.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
 import { people } from './crowd.js'
 import { remember, deadline } from './travel.js'
 import { boat } from '../places/bankside.js'
+import { clock } from '../world/clock.js'
 
 let last = 0,
   frames = 0
+// What the player is told when the clock brings on the evening or the night.
+const bells = ['Six in the morning', 'Four in the afternoon', 'Eight at night']
 
 function render(now) {
   const { writing } = G
@@ -22,7 +25,7 @@ function render(now) {
     tips.update(now / 1000, false)
     sound()
     if (G.repaintBook && writing.reading() && !window.skipDrawing) {
-      draw(G.t, 0, cam, G.period, boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
+      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
       G.repaintBook = false
     }
     requestAnimationFrame(render)
@@ -31,11 +34,19 @@ function render(now) {
   const dt = last ? min(0.065, (now - last) / 1000) : 0.016
   last = now
   G.t += dt
+  // Time passes while Will is out in the world. The writing desk and the
+  // Rose stop this loop, and a played-back scene is outside time.
+  const hour = G.period
+  const gone = G.mode === 'playback' ? 0 : clock.pass(dt)
+  if (gone) {
+    G.writing?.drift(gone)
+    if (G.period !== hour) say(bells[G.period])
+  }
   hideToast()
   voice()
   walk(dt)
   G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
-  if (G.city && G.t >= deadline) remember()
+  if (G.t >= deadline) remember()
   if (!G.city) {
     people(dt)
     G.place.carry(dt)
@@ -83,7 +94,7 @@ function render(now) {
     city: G.city,
   })
   if (!params.has('check') || !window.skipDrawing)
-    draw(G.t, dt, cam, G.period, boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
+    draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
   if (!G.ready && ++frames >= 2) {
     G.ready = true
     $('start').style.opacity = '0'

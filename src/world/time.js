@@ -7,8 +7,10 @@ const part = save.section('clock')
 
 // Put the saved hour on the clock. False when the save holds none, as in a
 // game begun before the clock was saved: the writing ledger's hour is used.
+let found
 export function restoreClock() {
-  return clock.restore(part.read())
+  // Only once: a second caller must not turn the clock back.
+  return (found ??= clock.restore(part.read()))
 }
 export function keepClock() {
   save.note({ minutes: clock.minutes })

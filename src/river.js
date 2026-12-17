@@ -177,8 +177,11 @@ export function day(scene, renderer) {
     weather = 0,
   ) {
     let blend = 1 - Math.exp(-dt * 2.9)
-    dusk += ((period === 1 ? 0.94 : period === 2 ? 0 : 0.12) - dusk) * blend
-    moon += ((period === 2 ? 1 : 0) - moon) * blend
+    // period is a number, 0 to 2, or the sky the clock gives for the
+    // hour: { dusk, moon } as skyAt() in src/world/clock.js describes.
+    const aim = typeof period === 'object' ? period : { dusk: period === 1 ? 0.94 : period === 2 ? 0 : 0.12, moon: period === 2 ? 1 : 0 }
+    dusk += (aim.dusk - dusk) * blend
+    moon += (aim.moon - moon) * blend
     shadeInside += ((room && district ? 1 : 0) - shadeInside) * blend
     const cloud = weather === 1 ? 1 : weather === 2 ? 0.48 : 0
     mist += (cloud - mist) * blend

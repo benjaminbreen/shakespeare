@@ -1,0 +1,40 @@
+# A day by the clock on Cheapside.
+# In the checks time stands still unless a check asks, so this script sets
+# the length of a day itself.
+open city
+expect s.clock.minutes === 570 && s.clock.dayLength === 0 && s.period === 0
+wait 5
+expect s.clock.minutes === 570
+
+# A day of two minutes: one second of play is twelve minutes of the day.
+see (window.playtest.set({ dayLength: 2 }), true)
+wait 10
+expect s.clock.minutes >= 688 && s.clock.minutes <= 692 && s.period === 0
+shot day-1-morning
+
+# The evening bell at four, the night bell at eight. Nothing is held.
+wait 23
+expect s.period === 1 && s.clock.held === null
+shot day-2-evening
+wait 20
+expect s.period === 2 && s.clock.held === null
+shot day-3-night
+
+# Walking never carries the day past midnight.
+wait 30
+expect s.clock.minutes === 1439 && s.period === 2
+
+# T holds each light in turn, then gives the hour back to the clock.
+key t
+expect s.period === 0 && s.clock.held === 0
+key t
+expect s.period === 1 && s.clock.held === 1
+key t
+expect s.period === 2 && s.clock.held === null
+
+# The hour is kept with the walk.
+see (window.playtest.set({ dayLength: 0, minutes: 800 }), true)
+wait 7
+open city keep
+expect s.clock.minutes === 800 && s.period === 0
+errors

@@ -6,6 +6,7 @@ import { G, $ } from './session.js'
 import { roamMoves } from './player.js'
 import { say, close, help, atlas, menu, toRose, skies } from './panels.js'
 import { visit, reset } from './travel.js'
+import { clock, periodAt, reading } from '../world/clock.js'
 
 export function nearby() {
   const { city, ride } = G
@@ -100,8 +101,15 @@ export function action(key) {
     say(on ? 'Sound on' : 'Sound off')
   }
   if (key === 'KeyT') {
-    G.period = (G.period + 1) % 3
-    say([G.city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'][G.period])
+    // Morning, sundown and moonlight in turn, then back to the hour the clock shows.
+    const natural = periodAt(clock.hour()),
+      next = ((clock.held ?? natural) + 1) % 3
+    G.period = next === natural ? null : next
+    say(
+      clock.held === null
+        ? 'By the clock · ' + reading()
+        : [G.city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'][G.period],
+    )
   }
   if (key === 'KeyH' || key === 'Escape') {
     G.hidden = false
