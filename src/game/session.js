@@ -33,15 +33,20 @@ export const G = {
   composition: null,
 
   // The world: hour and weather (each 0 to 2), the street layout number,
-  // the generated district (null on Bankside), the City simulation (only in
-  // the City), the solid boxes in force, the townspeople cast here, and the
-  // City's street book.
+  // the place Will is in, the City simulation (only in the City), the
+  // townspeople cast here, and the City's street book.
   period: 0,
   weather: 0,
   seed: Math.max(1, Math.min(999999, parseInt(params.get('seed'), 10) || lastLayout())),
+  // Bankside or a generated walk, as described in src/places/place.js.
+  // Never null once the game has started.
+  place: null,
+  // The generated district from settlement(), or null on Bankside. It is
+  // kept for the modules that are given it and test it for null: draw() in
+  // river.js, listen() in sound.js, writing.frame(), writing.live() and
+  // atHome(). New code should use place.
   district: null,
   city: null,
-  blocks: null,
   residents: [],
   bookOfCheap: null,
 

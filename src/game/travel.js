@@ -1,17 +1,16 @@
 // Going from one walk to another, the views of Bankside, and keeping the
 // City walk in the browser.
-import { prepareHome } from '../helens/home.js'
-import { westViews } from '../west/walk.js'
 import { readWalk, saveWalk } from '../cheap/save.js'
 import { prune } from '../things/labels.js'
 import { settlement, walks } from '../places/settlements.js'
+import { generated } from '../places/place.js'
 import { journal, street } from '../cheap/street.js'
 import { G, $, params } from './session.js'
 import { scene } from './stage.js'
 import { fitting, wardrobe, place } from './player.js'
-import { say, display, close, roam } from './panels.js'
+import { say, display, close, roam, record, inspect } from './panels.js'
 import { assignCast } from './crowd.js'
-import { bankside, quayBlocks, endRide } from '../places/bankside.js'
+import { bank, endRide } from '../places/bankside.js'
 
 // When the City walk is next saved, and whether saving has already failed once.
 export let deadline = 0,
@@ -34,36 +33,34 @@ export function remember() {
   deadline = G.t + 6
 }
 
+// What a generated walk may ask of the game.
+const game = { say, display, close, record, inspect, visit, place, roam }
+// Bankside's views, in the order of the number keys 1 to 6.
+const views = ['lane', 'inn', 'stairs', 'bridge', 'back', 'will']
+
 // Back to Bankside, at one of its six views.
 export function reset(n = 1) {
-  if (G.district) {
+  if (G.place !== bank) {
     remember()
     G.city?.dispose()
     G.city = null
-    G.district.dispose()
+    G.place.dispose()
     G.district = null
-    bankside.visible = true
-    $('county').textContent = 'London'
-    G.blocks = quayBlocks
+    G.place = bank
+    bank.root.visible = true
+    $('county').textContent = bank.label
     assignCast()
   }
   G.inspecting = n === 6
   close()
   if (G.ride) endRide()
-  if (n === 1) place(-0.29, 14.6, 0.033, 0.091)
-  if (n === 2) place(-6.71, 12.03, -1.16, 0.12)
-  if (n === 3) {
-    G.dock = 0
-    place(0.02, -4.44, 0.04, 0.089)
-  }
-  if (n === 4) {
-    G.dock = 1
-    place(28.87, -4, 1.03, 0.138)
-  }
-  if (n === 5) place(-0.15, 4.21, 3.25, 0.11)
+  // The wherry waits at the stairs Will is sent to.
+  if (n === 3) G.dock = 0
+  if (n === 4) G.dock = 1
+  if (n === 6) G.first = false
+  const at = bank.starts[views[n - 1]]
+  if (at) place(...at)
   if (n === 6) {
-    G.first = false
-    place(-0.72, 8.51, 0.11, 0.047)
     G.will.root.rotation.y = 0.25
     G.boom = 1.55
   }
@@ -84,13 +81,11 @@ export function visit(id, shop = null, fresh = false) {
     const next = settlement(id, G.seed)
     G.city?.dispose()
     G.city = null
-    G.district?.dispose()
+    G.place.dispose()
     G.district = next
-    if (next.close) prepareHome(next.close)
+    G.place = generated(next, game)
     scene.add(next.root)
     prune()
-    bankside.visible = false
-    G.blocks = next.blocks
     assignCast()
     if (id === 'city') {
       const book = (G.bookOfCheap = journal(say, G.bookOfCheap?.clips))
@@ -112,27 +107,21 @@ export function visit(id, shop = null, fresh = false) {
         portrait: (a) => (G.focus = a),
         heading: () => G.yaw,
       })
-      G.blocks = G.city.day(G.period)
+      G.place.blocks = G.city.day(G.period)
       deadline = G.t + 6
       if (!fresh && !G.city.restored && saved) saved = null
     }
   }
-  const { district, city, p } = G
-  $('county').textContent = district.recipe.label
-  const door = district.rooms.find((q) => q.key === shop)
+  const { place: here, city, p } = G
+  $('county').textContent = here.label
+  const door = G.district.rooms.find((q) => q.key === shop)
   if (saved && !shop && city.restored) {
     const w = city.world.will
-    p.set(w.x, district.roomAt(w.x, w.z) ? 0.036 : 0.001, w.z)
+    p.set(w.x, here.roomAt(w.x, w.z) ? 0.036 : 0.001, w.z)
     G.will.root.rotation.y = w.angle
-    district.stream.update(p, true)
+    here.stream.update(p, true)
     say('Walk resumed · G opens travel')
-  } else
-    place(
-      ...(district.close?.stops[shop] ||
-        door?.approach ||
-        (city && Object.hasOwn(westViews, shop) && westViews[shop]) ||
-        district.recipe.start),
-    )
+  } else place(...(Object.hasOwn(here.starts, shop) ? here.starts[shop] : here.starts.start))
   if (city) city.day(G.period)
   if (door) roam()
 }

@@ -13,7 +13,7 @@ import { G, $, sin, cos, atan2, max, vec } from './session.js'
 import { lite, refit } from './stage.js'
 import { fitting, place } from './player.js'
 import { visit, reset, remember, warned } from './travel.js'
-import { heard, read, sources } from '../places/bankside.js'
+import { heard, read } from '../places/bankside.js'
 
 export const guide = $('panel')
 export const skies = ['Clear', 'River mist', 'Rain']
@@ -80,12 +80,12 @@ export function toRose() {
   location.href = (location.protocol === 'file:' ? 'The Rose.html' : 'rose.html') + location.hash
 }
 export function help() {
-  const { district, city } = G
+  const { city, place } = G
   display(
     'help',
     'Shakespeare in Trouble',
-    district?.recipe.name || 'A walk on Bankside',
-    `<p>${city ? 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the commonplace book. At the Little Conduit, climb the scaffold on the left or pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.' : district?.close ? 'Look for the green door on the north side of the close. E takes you upstairs. At the table you can write your own lines and copy remarks from neighbours or Cheapside. Visit the pump, both doors of the church and the washing by the little garden. Press J to return to the close.' : district ? 'Walk through a signed doorway and press E to examine the work inside. G opens the travel book. Look for an entry beside the local landmark.' : 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.'}</p>
+    place.guide.title,
+    `<p>${place.guide.text}</p>
  ${mixerHTML()}
  <div class="grid">${[
    ['WASD', 'Walk'],
@@ -121,7 +121,7 @@ export function help() {
  <p>Views on Bankside</p><div class="views">${['Lane', 'Inn', 'Stairs', 'Bridge view', 'Look back', fitting?.name || 'Will'].map((s, i) => '<button data-go="' + (i + 1) + '">' + (i + 1) + ' · ' + s + '</button>').join('')}</div>
  ${heard || read ? '<p>In mind &nbsp; ' + [heard ? 'A king at his own gate' : '', read ? 'A private word through a wall' : ''].filter(Boolean).join(' · ') + '</p>' : ''}`,
     [
-      ['Historical sources', district ? () => record(G.district.recipe) : sources],
+      ['Historical sources', place.guide.sources],
       [
         lite ? 'Restore fine detail' : 'Use lighter graphics',
         () => {
@@ -180,7 +180,7 @@ export function applySettings(tab) {
     sessionStorage.setItem(
       resumeKey,
       JSON.stringify({
-        walk: G.district?.id || 'bank',
+        walk: G.place.id,
         seed: G.seed,
         at: [G.p.x, G.p.z, G.yaw, G.pitch],
         period: G.period,
@@ -201,7 +201,7 @@ export function resume() {
   try {
     const resume = JSON.parse(sessionStorage.getItem(resumeKey) || 'null')
     sessionStorage.removeItem(resumeKey)
-    if (resume && resume.walk === (G.district?.id || 'bank') && resume.seed === G.seed) {
+    if (resume && resume.walk === G.place.id && resume.seed === G.seed) {
       ;({ period: G.period, weather: G.weather, first: G.first, zoom: G.zoom } = resume)
       place(...resume.at)
       if (resume.tab) menu(resume.tab)
@@ -280,7 +280,7 @@ export function record(item, object = false) {
   G.focus = object ? item : null
   display(
     object ? 'object' : 'evidence',
-    G.district.recipe.name + ' &nbsp; · &nbsp; ' + (object ? item.name : 'October 1593'),
+    G.place.name + ' &nbsp; · &nbsp; ' + (object ? item.name : 'October 1593'),
     item.title || item.subject,
     '<p>' +
       (item.detail || item.text) +
@@ -318,7 +318,7 @@ export function atlas() {
   ]
   const rows = entries
     .map(
-      ([id, name, key, rooms], i) => `<div class="route ${(G.district?.id || 'bank') === id ? 'here' : ''}">
+      ([id, name, key, rooms], i) => `<div class="route ${G.place.id === id ? 'here' : ''}">
  <button data-id="${id}"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="${seals[i]}"/></svg><span>${name}</span><kbd>${key}</kbd></button>
  <div>${rooms.map((s, j) => `<button data-id="${id}" data-room="${j}">${s}</button>`).join('')}</div></div>`,
     )
@@ -384,8 +384,9 @@ export function atlas() {
     }
   function vary(n) {
     G.seed = n
-    visit(G.district?.id || 'city')
-    say('Layout № ' + n + ' · ' + G.district.recipe.name)
+    // Only the generated walks have layouts. From Bankside, go to the City.
+    visit(Object.hasOwn(walks, G.place.id) ? G.place.id : 'city')
+    say('Layout № ' + n + ' · ' + G.place.name)
   }
   const number = $('planNo')
   number.oninput = () => {
@@ -397,6 +398,6 @@ export function atlas() {
     vary(seed === number.valueAsNumber ? ((seed * 101 + 137) % 999999) + 1 : number.valueAsNumber)
   }
   if ($('restorePlan')) $('restorePlan').onclick = () => vary(1593)
-  $('entry').onclick = () => (G.district ? record(G.district.recipe) : sources())
+  $('entry').onclick = () => G.place.guide.sources()
   $('playhouse').onclick = toRose
 }

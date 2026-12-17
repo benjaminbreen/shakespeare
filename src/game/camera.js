@@ -4,7 +4,7 @@ import * as picture from '../finish.js'
 import { S } from '../settings.js'
 import { G, $, PI, sin, cos, atan2, abs, min, max, clamp, damp, smoothstep, vec } from './session.js'
 import { cam } from './stage.js'
-import { inRoom, groundAt, free } from './player.js'
+import { inRoom } from './player.js'
 
 const eye = vec(),
   anchor = vec(),
@@ -54,29 +54,12 @@ const swings = [
   [-0.5, 0.5],
 ]
 // True where a wall, lintel or ceiling would hide Will from the camera.
-export function walled(e) {
-  const { p } = G
-  return (
-    (inRoom() && (e.y > groundAt(p.x, p.z) + 2.79 || e.y < groundAt(p.x, p.z) + 0.12)) ||
-    (!G.district && e.y > 2.33 && abs(e.x + 4) < 0.43 && abs(e.z - 12) < 1.3) ||
-    G.blocks.some(
-      (b) =>
-        b.high &&
-        (!b.top || e.y < b.top + 0.08) &&
-        (b.high !== 'lintel' || e.y > 2.22) &&
-        e.x > b.x - 0.21 &&
-        e.x < b.X + 0.21 &&
-        e.z > b.z - 0.21 &&
-        e.z < b.Z + 0.21,
-    )
-  )
-}
+export const walled = (e) => G.place.walled(e, G.p)
 export function camera(dt) {
   const { will, p, city, avatarShade, mode, focus, composition, ride, first, inspecting, yaw, pitch, zoom, t } =
     G
   picture.lens.amount = damp(picture.lens.amount, focusPull, 5, dt)
   focusPull = 0
-  G.district?.close?.writer?.update(t, mode === 'object' && !!focus?.writing && !focus.paper)
   const aboveLeaf = !composition && mode === 'object' && focus?.writing && mobilePortrait()
   if (!aboveLeaf && cam.view?.enabled) cam.clearViewOffset()
   if (composition) {
@@ -144,7 +127,7 @@ export function camera(dt) {
       if (overShoulder > 0.002) {
         const dx = overShoulder * cos(yaw),
           dz = overShoulder * sin(yaw)
-        if (free(anchor.x + dx, anchor.z + dz, 0.24)) {
+        if (G.place.free(anchor.x + dx, anchor.z + dz, 0.24)) {
           anchor.x += dx
           anchor.z += dz
         }
@@ -250,5 +233,5 @@ export function camera(dt) {
     cam.fov = fov
     cam.updateProjectionMatrix()
   }
-  $('compass').setAttribute('transform', 'rotate(' + (((G.district?.recipe.north || 0) - yaw) * 180) / PI + ')')
+  $('compass').setAttribute('transform', 'rotate(' + ((G.place.north - yaw) * 180) / PI + ')')
 }

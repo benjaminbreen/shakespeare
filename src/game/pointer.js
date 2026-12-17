@@ -1,5 +1,4 @@
 // The notes that name what the pointer is over.
-import { neighbour, trade } from '../helens/home.js'
 import { tooltips } from '../things/tooltip.js'
 import { titles as bookTitles } from '../things/books.js'
 import { watch } from '../things/labels.js'
@@ -36,10 +35,10 @@ export function startPointer() {
     for (const m of G.residents) {
       if (!m.root.visible) continue
       if (!cards.has(m)) {
-        const own = G.district?.close && neighbour(m.story)
+        const own = G.place.who(m)
         cards.set(m, {
-          kind: (own ? trade(m.story) : words[m.line]?.[1]) || 'Londoner',
-          name: own || words[m.line]?.[0] || 'A passer-by',
+          kind: (own ? own.trade : words[m.line]?.[1]) || 'Londoner',
+          name: own?.name || words[m.line]?.[0] || 'A passer-by',
         })
       }
       stand(m.root.position, m.height, cards.get(m))

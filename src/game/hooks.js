@@ -1,7 +1,6 @@
 // What scripts and the console can reach: gameSettings always, and with
 // ?check in the address the hooks the tests drive the game through.
 import { all as allThings } from '../things/labels.js'
-import { neighbour } from '../helens/home.js'
 import { settings } from '../settings.js'
 import { G, sin, cos, atan2, abs, max, clamp, vec } from './session.js'
 import { world, cam, renderer, lite } from './stage.js'
@@ -23,7 +22,7 @@ export function startHooks() {
       stream: G.district?.stream?.stats(),
       yaw: G.yaw,
       pitch: G.pitch,
-      walk: G.district?.id || 'bank',
+      walk: G.place.id,
       doors: G.district?.rooms.map((q) => [q.key, ...q.approach]),
       seed: G.seed,
       weather: G.weather,
@@ -77,7 +76,7 @@ export function startHooks() {
         ? G.city.portraits()
         : G.residents.map((m) => [
             m,
-            (G.district?.close && neighbour(m.story)) || words[m.line]?.[0] || m.kind,
+            G.place.who(m)?.name || words[m.line]?.[0] || m.kind,
             m.story || m.line,
           ])),
     ]

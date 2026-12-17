@@ -5,7 +5,6 @@ import { day } from '../river.js'
 import { listen } from '../sound.js'
 import { S } from '../settings.js'
 import { G, $, params, min } from './session.js'
-import { inRoom } from './player.js'
 
 export const world = $('world')
 export let scene, cam, renderer, draw
@@ -71,7 +70,7 @@ export function startHearing() {
       period: G.period,
       weather: G.weather,
       ride: !!G.ride,
-      room: G.district ? G.district.roomAt(G.p.x, G.p.z)?.key : inRoom() ? 'inn' : null,
+      room: G.place.roomAt(G.p.x, G.p.z)?.key,
       deck: G.city && G.city.moves.floor() > 0.08,
       writing: G.mode === 'object' && !!G.focus?.writing,
     }),

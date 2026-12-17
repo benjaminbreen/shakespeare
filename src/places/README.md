@@ -14,7 +14,7 @@ For Will’s upper chamber see [the room](../helens/lodging-room.js) and [door a
 
 ## A new district
 
-Add a walk record for the title, county, starting position and heading, shop names, local north, fixed landmark and historical note. Add a layout function alongside city, edge, village and hamlet, register it in settlement, and assign the facade style and walkable boundary. Extend the shortcuts and drawn emblems in main.js when adding a district. St Helen’s uses J.
+Add a walk record for the title, county, starting position and heading, shop names, local north, fixed landmark and historical note. Add a layout function alongside city, edge, village and hamlet, register it in settlement, assign the facade style, and add the walkable boundary to the table in [place.js](place.js). Extend the number-key shortcuts in src/game/interact.js and the drawn emblems in the travel book in src/game/panels.js when adding a district. St Helen’s uses J.
 
 Lay down the street centre lines before placing houses. Use land.way for traffic, plot for a house, enclosure or hedge for boundaries, and garden and tree for vegetation. Use multiples of a quarter turn for houses and straight orthogonal boundaries. The current collision bounds are axis-aligned. The ground stays level in the playable area. Only the horizon rolls.
 

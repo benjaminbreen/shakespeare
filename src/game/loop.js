@@ -9,7 +9,7 @@ import { nearby } from './interact.js'
 import { tips } from './pointer.js'
 import { people } from './crowd.js'
 import { remember, deadline } from './travel.js'
-import { boat, lane, reach, room, wherry } from '../places/bankside.js'
+import { boat } from '../places/bankside.js'
 
 let last = 0,
   frames = 0
@@ -34,24 +34,20 @@ function render(now) {
   hideToast()
   voice()
   walk(dt)
-  G.district?.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
+  G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
   if (G.city && G.t >= deadline) remember()
   if (!G.city) {
     people(dt)
-    wherry(dt)
+    G.place.carry(dt)
     pose(dt)
   }
-  if (G.district) G.district.update(G.t, G.p)
-  else {
-    lane(G.t, dt)
-    reach(G.t, dt, G.period)
-  }
+  G.place.update(G.t, dt, G)
   camera(dt)
   if (G.city) {
     cam.updateMatrixWorld()
     G.city.update(cam, G.mode, G.hidden || !!G.composition)
   }
-  if (!G.district) room(G.t, cam)
+  G.place.light(G.t, cam)
   G.writing?.streetUpdate({
     city: G.city,
     p: G.p,

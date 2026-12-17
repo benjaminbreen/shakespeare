@@ -3,24 +3,25 @@
 import { streetSound } from '../sound.js'
 import { S } from '../settings.js'
 import { G, sin, cos, atan2, hypot, abs, min, max, smoothstep, turn } from './session.js'
-import { cast, locals } from '../places/bankside.js'
+import { cast } from '../places/bankside.js'
 
+// Give each resident of the place a figure of the same kind.
 export function assignCast() {
-  const { district } = G
+  const { place } = G
   const available = cast.slice()
   for (const m of cast) m.root.visible = m.shade.visible = false
-  G.residents = (district?.people || locals).map((data) => {
-    const which = district ? available.findIndex((m) => m.kind === data.kind) : 0
+  G.residents = place.people.map((data) => {
+    const which = available.findIndex((m) => m.kind === data.kind)
     const [m] = available.splice(max(which, 0), 1)
     Object.assign(m, { x: data.x, z: data.z, a: data.a, path: data.path, story: data.story })
-    m.root.position.set(m.x, district ? 0.003 : 0.046, m.z)
+    m.root.position.set(m.x, place.footing.body, m.z)
     m.root.rotation.y = m.a
     return m
   })
 }
 
 export function people(dt) {
-  const { residents, p, t, ride, focus, district, yaw } = G
+  const { residents, p, t, ride, focus, place, yaw } = G
   for (let m of residents) {
     const a = m.root.position
     let speed = 0,
@@ -52,10 +53,9 @@ export function people(dt) {
     const nearby = hypot(a.x - p.x, a.z - p.z)
     if ((focus === m || (!m.path && nearby < 3.6)) && !ride) goal = atan2(p.x - a.x, p.z - a.z)
     m.root.rotation.y = turn(m.root.rotation.y, goal, 6.5, dt)
-    const isInn = !district && a.x < -4 && a.z > 8
-    m.root.visible = m.shade.visible = nearby < 44 && (!isInn || p.z > 3)
+    m.root.visible = m.shade.visible = nearby < 44 && place.shown(a, p)
     if (m.root.visible) {
-      m.shade.position.set(a.x, district ? 0.006 : 0.057, a.z)
+      m.shade.position.set(a.x, place.footing.shade, a.z)
       // A passer-by turns their head to Will as he comes near.
       const toWill = atan2(p.x - a.x, p.z - a.z) - m.root.rotation.y
       const sees = atan2(sin(toWill), cos(toWill))

@@ -28,7 +28,7 @@ export function startWriting() {
     },
     walkTo(x, z, a) {
       if (G.ride) endRide()
-      if (G.district?.id !== 'helen') visit('helen')
+      if (G.place.id !== 'helen') visit('helen')
       place(x, z, a, -0.11)
     },
     period(value) {

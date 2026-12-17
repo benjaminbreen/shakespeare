@@ -1,33 +1,162 @@
 // Bankside: the lane, the Crow, the quay and the river reach, the wherry
 // and its ferryman, and the thirteen people who live here. The figures of
 // the cast are also lent to the other walks outside the City.
+//
+// Bankside is a place like the others (see place.js). It is built once at
+// the start and hidden, not disposed, when Will leaves.
 import * as T from 'three'
 import { footrest, pull } from '../rowing.js'
 import { makeReach, makeWherry } from '../reach.js'
 import { makeLane } from '../lane.js'
 import { quay, inn, contact } from '../inn.js'
-import { G, PI, sin, cos, atan2, min, vec } from '../game/session.js'
+import { G, PI, sin, cos, atan2, hypot, abs, min, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
 import { townsperson, place } from '../game/player.js'
-import { say, display, close, help } from '../game/panels.js'
+import { say, display, close, help, toRose } from '../game/panels.js'
+import { blocked, screened, underRoof } from './place.js'
 
-export const quayBlocks = [],
-  cast = []
-export let bankside, reach, lane, room, boat, ferryman, passenger, locals
-let row, feet
+// Bankside keeps its own numbers. These turn a point of the world into
+// Bankside's numbers and back. Today the two are the same; a later step
+// will set Bankside down in the City's coordinates. Headings would then
+// need turning as well if Bankside were turned.
+export function toLocal(x, z) {
+  return [x, z]
+}
+export function toWorld(x, z) {
+  return [x, z]
+}
+
+// The solid boxes of the lane, the inn and the quay, in Bankside's numbers.
+const quayBlocks = []
+export const cast = []
+export let boat, ferryman
+let bankside, reach, lane, room, row, feet, passenger
 // What Will has taken to heart on Bankside: Ned's king, and the book in the inn.
 export let heard = false,
   read = false
 
+// The Crow is the one roofed room. People inside count as in the inn by a
+// looser line than the walls.
+const crow = { key: 'inn', name: 'The Crow' }
+const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
+const inInn = (x, z) => x < -4 && z > 8
+// May Will stand at a point, in Bankside's numbers.
+function open(x, z, r) {
+  if (abs(x) > 33.55 || z > 34.4 || z < -7.69) return false
+  if (z < 0.25 && min(abs(x), abs(x - 29)) > 1.17) return false
+  return !blocked(quayBlocks, x, z, r)
+}
+// A starting point, from Bankside's numbers to the world's.
+function start(x, z, a, v) {
+  return [...toWorld(x, z), a, v]
+}
+
+export const bank = {
+  id: 'bank',
+  name: 'Bankside',
+  label: 'London',
+  north: 0,
+  guide: {
+    title: 'A walk on Bankside',
+    text: 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.',
+    sources: () => sources(),
+  },
+  root: null,
+  blocks: quayBlocks,
+  people: [],
+  footing: { body: 0.046, shade: 0.057 },
+  // The six views of Bankside, in the order of the number keys. The last
+  // stands close on Will, for a figure made in the Character Lab.
+  starts: {
+    lane: start(-0.29, 14.6, 0.033, 0.091),
+    inn: start(-6.71, 12.03, -1.16, 0.12),
+    stairs: start(0.02, -4.44, 0.04, 0.089),
+    bridge: start(28.87, -4, 1.03, 0.138),
+    back: start(-0.15, 4.21, 3.25, 0.11),
+    will: start(-0.72, 8.51, 0.11, 0.047),
+  },
+  stream: undefined,
+  free(x, z, r) {
+    const [lx, lz] = toLocal(x, z)
+    return open(lx, lz, r)
+  },
+  groundAt(x, z) {
+    const [lx, lz] = toLocal(x, z)
+    return lz < 0 ? 0.063 : inCrow(lx, lz) ? 0.045 : 0.028
+  },
+  setDown: () => 0.052,
+  roomAt(x, z) {
+    const [lx, lz] = toLocal(x, z)
+    return inCrow(lx, lz) ? crow : null
+  },
+  walled(e, p) {
+    const [x, z] = toLocal(e.x, e.z)
+    return (
+      underRoof(bank, e, p) ||
+      // The beam over the inn door.
+      (e.y > 2.33 && abs(x + 4) < 0.43 && abs(z - 12) < 1.3) ||
+      screened(quayBlocks, x, e.y, z)
+    )
+  },
+  // The people inside the Crow are drawn only while Will is up from the water.
+  shown(a, p) {
+    const [x, z] = toLocal(a.x, a.z)
+    return !inInn(x, z) || toLocal(p.x, p.z)[1] > 3
+  },
+  who: () => null,
+  placeName(p) {
+    const [x, z] = toLocal(p.x, p.z)
+    if (G.ride) return 'On the Thames'
+    return inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside'
+  },
+  offers(s, offer) {
+    if (s.ride) {
+      if (s.ride.elapsed > 1.2) offer('Land now', endRide)
+      return
+    }
+    const { p } = s
+    const [x, z] = toLocal(p.x, p.z)
+    const indoors = inCrow(x, z)
+    let best = 2.54
+    for (const m of cast) {
+      const a = m.root.position,
+        d = hypot(p.x - a.x, p.z - a.z)
+      if (
+        !s.inspecting &&
+        d < best &&
+        indoors === inInn(...toLocal(a.x, a.z)) &&
+        bank.free((p.x + a.x) / 2, (p.z + a.z) / 2, 0.02)
+      ) {
+        best = d
+        offer('Talk to ' + words[m.line][0], () => speak(m))
+      }
+    }
+    if (z > 29.6) offer('Go to the Rose playhouse', toRose)
+    if (indoors && hypot(x + 9.55, z - 9.73) < 2.24) offer('Read Ovid', book)
+    if (z < -2.75) offer(x < 14 ? 'Take the wherry east' : 'Take the wherry west', boardBoat)
+  },
+  carry: (dt) => wherry(dt),
+  update(t, dt, s) {
+    lane(t, dt)
+    reach(t, dt, s.period)
+  },
+  // The fires and candles of the inn, and whether its inside is worth drawing.
+  light: (t, cam) => room(t, cam),
+  // Leaving Bankside only hides it.
+  dispose() {
+    bankside.visible = false
+  },
+}
+
 function block(x, z, X, Z, high = true) {
-  G.blocks.push({ x, z, X, Z, high })
+  quayBlocks.push({ x, z, X, Z, high })
 }
 
 // Bankside's group joins the scene before the sky, as it always has.
 export function openBankside() {
-  bankside = new T.Group()
+  bankside = bank.root = new T.Group()
   scene.add(bankside)
-  G.blocks = quayBlocks
+  G.place = bank
 }
 
 export function buildBankside() {
@@ -67,11 +196,12 @@ export function finishBankside() {
   member('porter', 10, 2.64, 0, 64, 'apprentice', { x: 17, z: 0, phase: 2.87 })
   member('player', 1.26, 20.7, 0, 66, 'reader', { x: 0, z: 10.5, phase: 2.3 })
   member('porter', -1.51, 19.4, 0, 157, 'bailiff', { x: 0, z: 12.8, phase: 2.92 })
-  locals = cast.map((m) => ({ x: m.x, z: m.z, a: m.a, path: m.path }))
+  bank.people = cast.map((m) => ({ kind: m.kind, x: m.x, z: m.z, a: m.a, path: m.path }))
   G.residents = cast
 }
 
 function member(kind, x, z, a, seed, line, path) {
+  ;[x, z] = toWorld(x, z)
   const npc = townsperson(kind, seed)
   npc.root.position.set(x, 0.046, z)
   npc.root.rotation.y = a
@@ -88,14 +218,16 @@ function member(kind, x, z, a, seed, line, path) {
   return npc
 }
 
-export function boardBoat() {
+function boardBoat() {
   const { will, p } = G
-  const from = p.x > 14 ? 1 : 0
+  const from = toLocal(p.x, p.z)[0] > 14 ? 1 : 0
   G.dock = from
   const s = from ? -1 : 1
   G.ride = {
     from,
     elapsed: 0,
+    // Will's feet on the boards, once his pose for the frame is set.
+    seat: passenger,
     path: new T.CatmullRomCurve3([
       vec(from ? 26.5 : 2.5, 0, -4.9),
       vec(from ? 25.8 : 3.2, 0, -10.6),
@@ -120,11 +252,11 @@ export function endRide() {
   scene.add(G.will.root)
   G.ride = null
   G.will.update(G.t, 0.55, 0, 'idle')
-  place(G.dock ? 29 : 0, -4.94, G.dock ? 1.24 : 0, 0.105)
+  place(...toWorld(G.dock ? 29 : 0, -4.94), G.dock ? 1.24 : 0, 0.105)
 }
 
 // The wherry rocks at its stairs or carries Will across, and the ferryman rows.
-export function wherry(dt) {
+function wherry(dt) {
   const { ride, t } = G
   let angle = G.dock === 1 ? 0 : PI,
     pace = 0
@@ -242,7 +374,7 @@ export const words = {
     'Right at the end of the wooden pier.',
   ],
 }
-export function speak(m, reply = false) {
+function speak(m, reply = false) {
   G.focus = m
   const [name, job, a, b, c] = words[m.line]
   const responses = reply
@@ -263,7 +395,7 @@ export function speak(m, reply = false) {
   }
   display('speech', job, name, '<p>“' + (reply ? c : a) + '”</p>', responses)
 }
-export function book() {
+function book() {
   display(
     'book',
     'Ovid   ·   Metamorphoses IV',
@@ -282,7 +414,7 @@ export function book() {
     ],
   )
 }
-export function sources() {
+function sources() {
   display(
     'sources',
     'The historical record',
