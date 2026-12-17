@@ -320,6 +320,15 @@ export const goods = {
 
 // A commission can ask for an item from another stall. All can be repeated
 // the next day. Free work is available even with an empty purse.
+// The printed edition a study book stands for, where the catalogue in
+// src/things/booklist.js has one that fits. The other books are inventions.
+const editions = {
+  italian: 'florio-second-fruits-1591',
+  latin: 'lily-grammar-1585',
+  etiquette: 'hoby-courtier-1588',
+}
+for (const [key, id] of Object.entries(editions)) goods[key].edition = 'book:' + id
+
 export const shops = {
   bookseller: {
     name: 'Bookseller',

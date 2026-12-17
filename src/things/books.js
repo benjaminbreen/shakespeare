@@ -2,6 +2,11 @@
 // from the list by its place, so the same book stays in the same spot, and
 // by its height, so a tall spine is a folio and a small one an octavo.
 import list from './booklist.js'
+import { register } from '../world/registry.js'
+
+// Each edition has one id, `book:<id>`, that a stall's stock, a pointer
+// note and a save can all use for the same book.
+for (const book of list) register('book', book.id, book)
 
 const made = new Map()
 const title = (s) => s.charAt(0).toUpperCase() + s.slice(1)

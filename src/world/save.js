@@ -109,11 +109,15 @@ export function makeSave(storage = browserStore()) {
     const m = parse(get(LIVE + 'meta'))
     return m && m.format === FORMAT ? m : null
   }
-  function note(patch = {}) {
+  function mark(patch = {}) {
     const now = new Date().toISOString()
     const next = { format: FORMAT, created: now, ...(meta() || {}), ...patch, saved: now }
     return put(LIVE + 'meta', JSON.stringify(next))
   }
+  // After a load or a new game the page reloads. Until it does, the game
+  // still running must not write itself over the one just put in play.
+  let settled = false
+  const note = (patch) => settled || mark(patch)
 
   // Read-only access to the keys that parts of the game used before.
   const old = {
@@ -148,7 +152,7 @@ export function makeSave(storage = browserStore()) {
       let count = 0
       for (const { sub, data } of items)
         if (data !== null && data !== undefined && put(key(sub), JSON.stringify({ v: version, d: data }))) count++
-      note({ ...(found?.note || {}), adopted: [...(meta()?.adopted || []), name] })
+      mark({ ...(found?.note || {}), adopted: [...(meta()?.adopted || []), name] })
       return count > 0
     }
     const part = {
@@ -168,12 +172,13 @@ export function makeSave(storage = browserStore()) {
         }
       },
       write(data, sub) {
+        if (settled) return true
         adopt()
         const ok = put(key(sub), JSON.stringify({ v: version, d: data }))
-        if (ok && !meta()) note()
+        if (ok && !meta()) mark()
         return ok
       },
-      remove: (sub) => drop(key(sub)),
+      remove: (sub) => settled || drop(key(sub)),
       // The names of the separate records this part keeps, such as one per street layout.
       subs() {
         adopt()
@@ -265,13 +270,15 @@ export function makeSave(storage = browserStore()) {
     clear()
     // A failed copy leaves nothing in play. Put back what was there.
     if (!ok) copy(KEPT + 'before-load/', LIVE)
+    settled = ok
     return ok
   }
   // Clear the game in play for a new one. The old one is kept first.
   function begin() {
     if (meta()) keep('Before the new game', 'before-new')
     for (const k of keysUnder(LIVE)) drop(k)
-    return note({ fresh: true })
+    settled = mark({ fresh: true })
+    return settled
   }
 
   // One file holding the game in play.
@@ -321,6 +328,10 @@ export function makeSave(storage = browserStore()) {
     begin,
     pack,
     unpack,
+    // True once a load or a new game has been put in play and the page should reload.
+    get settled() {
+      return settled
+    },
     // False when the browser gives no storage: the game lasts until the page closes.
     get lasting() {
       return lasting && !failed

@@ -70,6 +70,13 @@ const safety = save.kept().find((e) => e.id === 'before-load')
 assert.ok(safety?.safety)
 assert.ok(save.load('before-load'))
 assert.equal(writing.read().minutes, 900)
+// The page reloads after a load. Until then the game still running may try
+// to save as it closes, and must not write over what was loaded.
+assert.equal(save.settled, true)
+writing.write({ minutes: 5 })
+save.note({ minutes: 5 })
+assert.equal(makeSave(store).section('writing').read().minutes, 900)
+assert.equal(makeSave(store).meta().minutes, 900)
 
 // A file carries a whole game. Reading one never touches the game in play.
 const file = save.pack()
