@@ -572,7 +572,10 @@ function groundFront(b, m) {
   const doorW = min(1.27, w * 0.215)
   const doorX = (r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551))
   const shop =
-    m.near && !farm && (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387))
+    m.near &&
+    !farm &&
+    m.trade !== 'house' &&
+    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387))
   const start = doorX > 0 ? l + 0.363 : doorX + doorW * 0.5 + 0.327
   const end = doorX > 0 ? doorX - doorW * 0.5 - 0.327 : h - 0.363
   const W = end - start,

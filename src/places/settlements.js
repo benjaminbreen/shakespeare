@@ -1,3 +1,4 @@
+import { greatHelens, parishWalk } from '../helens/close.js'
 import { westWalk } from '../west/walk.js'
 import * as T from 'three'
 import { rng } from '../motion.js'
@@ -14,6 +15,7 @@ const sides = [-1, 1],
   east = PI / 2,
   west = -east
 export const shops = Object.fromEntries(Object.entries(roomTypes).map(([key, room]) => [key, room.name]))
+Object.assign(shops, { chamber: 'Will’s room', yard: 'Churchyard', gate: 'Bishopsgate' })
 export const walks = {
   city: {
     name: 'Cheapside',
@@ -63,6 +65,7 @@ export const walks = {
     url: 'https://consultation.hackney.gov.uk/planning/shacklewell-green-ca/supporting_documents/Draft%20Shacklewell%20Green%20Conservation%20Area%20Appraisal.pdf#page=14',
     credit: 'Hackney · Shacklewell Green appraisal, p. 14',
   },
+  helen: parishWalk,
 }
 // Streets are planned in metres. Separate random streams keep a new detail
 // on one facade from changing the fields or the street plan.
@@ -84,13 +87,25 @@ export function settlement(id, seed) {
     people = [],
     plots = []
   let stream,
+    close,
     number = 0,
     water = null
   const pick = (a) => a[floor(r() * a.length)]
   function block(x, z, w, d, high = true) {
     blocks.push({ x: x - w / 2, z: z - d / 2, X: x + w / 2, Z: z + d / 2, high })
   }
-  function plot(x, z, a, width, depth, levels, room = null, far = false, style = district) {
+  function plot(
+    x,
+    z,
+    a,
+    width,
+    depth,
+    levels,
+    room = null,
+    far = false,
+    style = district,
+    residential = false,
+  ) {
     const c = cos(a),
       s = sin(a),
       u = abs(c),
@@ -112,7 +127,7 @@ export function settlement(id, seed) {
       depth,
       levels,
       room,
-      trade: room || ['bakehouse', 'weaver', 'mercer', ''][floor(detail() * 4)],
+      trade: residential ? 'house' : room || ['bakehouse', 'weaver', 'mercer', ''][floor(detail() * 4)],
       material: (k, m) => frame.material(k, m),
       block: (i, k, w, d) => {
         solids.push([i, k, w, d])
@@ -124,11 +139,11 @@ export function settlement(id, seed) {
       side = z - (c * depth) / 2
     plots.push([front, side, width, depth, levels])
     if (!far) land.plot(front, side, width, depth, a)
-    if (style === 'city' && !room && x < 0 && z > -11 && z < 24) design.trade = 'goldsmith'
+    if (id === 'city' && style === 'city' && !room && x < 0 && z > -11 && z < 24) design.trade = 'goldsmith'
     frame.local(x, 0, z, a, () => {
       const { chimney } = building(frame, design)
       if (chimney && !far && (room || detail() < 0.38)) chimneys.push(transform(chimney))
-      if (!far && (room || (style === 'city' && detail() < 0.68))) {
+      if (!far && !residential && (room || (style === 'city' && detail() < 0.68))) {
         const device = roomTypes[room]?.device ?? (design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6))
         sign(frame, -width * 0.301, device)
       }
@@ -170,7 +185,7 @@ export function settlement(id, seed) {
       })
     })
     if (urban && room) frame.complete()
-    if (!far && !urban)
+    if (!far && !urban && id !== 'helen')
       land.way(
         [
           [x, z],
@@ -596,14 +611,33 @@ export function settlement(id, seed) {
         plants.hedge(x, z, x, z + 19, 1.41 + r() * 0.51)
       }
   }
-  ;({ city, edge, village, hamlet })[id]()
+  if (id === 'helen')
+    close = greatHelens({
+      root,
+      b,
+      horizon,
+      seed,
+      blocks,
+      block,
+      land,
+      plot,
+      tree,
+      plants,
+      lamps,
+      chimneys,
+      people,
+      rooms,
+      enclosure,
+      goods,
+    })
+  else ({ city, edge, village, hamlet })[id]()
   if (!urban) {
-    fringe()
+    if (!close) fringe()
     plants.finish()
   }
   // Gravel, bruised leaves and straw gather where foot traffic is lighter.
   const litter = rng(seed + 734)
-  for (let i = 0; i < (urban ? 6740 : 1930); i++) {
+  for (let i = 0; i < (close ? 0 : urban ? 6740 : 1930); i++) {
     const span = urban ? 7.82 : id === 'edge' ? 4.74 : 3.8
     const yard = urban && i >= 3820
     const x = yard ? -17 + 44 * litter() : (i >= 1930 ? 11 : span) * litter() ** 0.58 * (i % 2 ? -1 : 1),
@@ -646,6 +680,7 @@ export function settlement(id, seed) {
   land.finish()
   const light = fires(root, chimneys, lamps)
   function dispose() {
+    close?.writer?.dispose()
     const shared = new Set(Object.values(stocks()))
     for (const m of [...shared]) if (m.map) shared.add(m.map)
     const dispose = new Set()
@@ -666,6 +701,7 @@ export function settlement(id, seed) {
     id,
     root,
     recipe,
+    close,
     rooms,
     water,
     blocks,
@@ -678,8 +714,10 @@ export function settlement(id, seed) {
     plots,
     update: (t, p) => {
       plants.update(t)
+      close?.update(t, p)
       stream?.detail?.(t, p)
     },
+    surface: land.surface,
     roomAt: (x, z) => rooms.find((q) => q.has(x, z)),
   }
 }

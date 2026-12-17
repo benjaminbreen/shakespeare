@@ -8,6 +8,8 @@ import { portrait } from './players/portrait.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
 import { aimShoe, restingHeading, restingLead, restingStance } from './players/footing.js'
+import { S } from './settings.js'
+import { look, kinds, addLook, lookUniforms } from './players/surface.js'
 
 const { sin, cos, PI, abs, pow, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -25,24 +27,77 @@ import { headwear } from './players/caps.js'
 import { top, sleeve, hose, skirt } from './players/wardrobe.js'
 import { forGame } from './people.js'
 
+// One material dresses the whole figure. Each vertex carries what it is
+// made of and how deep it sits in a fold. Velvet catches light at its edges,
+// leather and metal take a highlight, linen and wool show their weave.
 dressMaterial.onBeforeCompile = (s) => {
+  addLook(s)
   s.vertexShader =
-    'varying vec3 fabric;\n' +
-    s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfabric=position;')
+    'attribute vec2 surface;\nvarying vec2 vSurface;\nvarying vec3 fabric;\n' +
+    s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfabric=position;vSurface=surface;')
   s.fragmentShader =
-    'varying vec3 fabric;\n' +
-    s.fragmentShader.replace(
-      '#include <color_fragment>',
-      `
+    'varying vec2 vSurface;\nvarying vec3 fabric;\n' +
+    lookUniforms +
+    s.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `
    #include <color_fragment>
-   vec2 stitch=vec2(fabric.x+fabric.z*.72,fabric.y)*930.;
+   float kind=floor(vSurface.x+.5);
+   float isVelvet=float(kind==1.), isLinen=float(kind==2.), isLeather=float(kind==3.);
+   float isMetal=float(kind==4.), isSkin=float(kind==5.), isKnit=float(kind==6.);
+   float woven=1.-isLeather-isMetal-isSkin;
+   vec2 stitch=vec2(fabric.x+fabric.z*.72,fabric.y)*mix(930.,1500.,isVelvet);
    float thread=sin(stitch.x)*cos(stitch.y)+sin(stitch.y*.51)*.75;
    float aa=1.-smoothstep(.42,2.7,length(fwidth(stitch)));
    float grain=sin(dot(floor(stitch*.175),vec2(93.7,29.3)));
-   diffuseColor.rgb*=1.+.041*thread*aa+.043*grain*(1.-smoothstep(1.,7.,length(fwidth(stitch))));
+   diffuseColor.rgb*=1.+woven*lookWeave*(1.+.7*isLinen-.45*isVelvet)*(.041*thread*aa+.043*grain*(1.-smoothstep(1.,7.,length(fwidth(stitch)))));
+   // Fine pores of hide, coarser than cloth and without a thread direction.
+   float hide=sin(fabric.x*410.+sin(fabric.y*370.))*sin(fabric.z*390.+fabric.y*210.);
+   diffuseColor.rgb*=1.+.05*isLeather*hide*(1.-smoothstep(.5,3.,length(fwidth(fabric*400.))));
+   diffuseColor.rgb=mix(diffuseColor.rgb,skinTone(diffuseColor.rgb),isSkin);
+   diffuseColor.rgb*=1.-clamp((1.-vSurface.y)*lookCreases,0.,.85);
  `,
-    )
-  fibres(s, 0.86)
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+   #include <roughnessmap_fragment>
+   roughnessFactor=mix(roughnessFactor,.96,isVelvet);
+   roughnessFactor=mix(roughnessFactor,mix(.86,.4,min(1.,lookLeather)),isLeather);
+   roughnessFactor=mix(roughnessFactor,mix(.8,.3,min(1.,lookMetal)),isMetal);
+   roughnessFactor=mix(roughnessFactor,mix(.86,.5,lookSkinGlow),isSkin);
+ `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+    #if NUM_DIR_LIGHTS > 0
+      vec3 towardEye=normalize(vViewPosition);
+      vec3 keyLight=directionalLights[0].direction;
+      float facing=clamp(dot(normal,towardEye),0.,1.);
+      float grazing=pow(1.-facing,3.);
+      float topEdge=smoothstep(-.32,.87,dot(normal,viewMatrix[1].xyz));
+      float back=.24+.76*max(0.,-dot(towardEye,keyLight));
+      float gloss=back*smoothstep(-.6,.83,dot(normal,keyLight));
+      vec3 tint=mix(vec3(.18),sqrt(max(diffuseColor.rgb,vec3(0.))),.64);
+      // The share of direct light that reaches this point, shadows included.
+      float lit=clamp(dot(reflectedLight.directDiffuse,vec3(.4))/max(.03,dot(diffuseColor.rgb,vec3(.33))),0.,1.);
+      // Velvet pile is dark face on and pale where it turns from the eye.
+      float pile=isVelvet*lookVelvet;
+      outgoingLight*=1.-clamp(pile,0.,1.)*.3*facing*facing;
+      float sheen=.86*(1.+1.7*pile-.35*isLinen-.6*isLeather-.8*isMetal-.5*isSkin);
+      outgoingLight+=sheen*grazing*tint*(vec3(.035,.053,.096)*topEdge+directionalLights[0].color*gloss*.21);
+      outgoingLight+=pile*tint*directionalLights[0].color*pow(1.-facing,1.6)*(.05+.2*lit);
+      // A plain highlight on hide, a tighter one and a share of sky on metal.
+      float shine=max(0.,dot(normal,normalize(keyLight+towardEye)));
+      outgoingLight+=isLeather*lookLeather*directionalLights[0].color*lit*(.1*pow(shine,26.)+.035*grazing);
+      float sky=smoothstep(-.3,.9,reflect(-towardEye,normal).y);
+      outgoingLight+=isMetal*lookMetal*(diffuseColor.rgb*(.35*sky+.25*grazing)+directionalLights[0].color*lit*diffuseColor.rgb*1.6*pow(shine,60.));
+      outgoingLight+=isSkin*diffuseColor.rgb*vec3(.14,.066,.04)*grazing;
+    #endif
+    #include <opaque_fragment>`,
+      )
 }
 function band(b, y, x, z, h, c, offset = 0) {
   rings(
@@ -64,6 +119,7 @@ function carved(b, c, levels, count = 12, folds = 6, depth = 0.03) {
 }
 
 function palm(b, d, skin) {
+  b.kind = kinds.skin
   carved(
     b,
     skin,
@@ -76,17 +132,23 @@ function palm(b, d, skin) {
     ],
     10,
   )
+  // Tailored hands have slimmer fingers that part toward the tips, so each
+  // one reads from the side.
+  const slim = S.figures.build === 'tailored'
   for (let i = 0; i < 4; i++) {
     const z = 0.031 - 0.02 * i,
       h = 0.156 - 0.008 * abs(i - 1) - 0.009 * (i === 3)
+    const fan = slim ? (1.5 - i) * 0.0042 : 0,
+      r = slim ? 0.0096 : 0.011,
+      curl = slim ? 0.004 * i : 0
     sweep(
       b,
       [
-        [0, -0.076, z, 0.011],
-        [0.001, -0.1, z, 0.011],
-        [-d * 0.008, -0.129, z - 0.002, 0.01],
-        [-d * 0.021, -h, z - 0.004, 0.008],
-        [-d * 0.026, -h - 0.002, z - 0.004, 0.002],
+        [0, -0.076, z, r, slim ? 0.82 : 1],
+        [0.001, -0.1, z + 0.25 * fan, r],
+        [-d * (0.008 + curl), -0.129, z - 0.002 + 0.6 * fan, r - 0.001],
+        [-d * (0.021 + 1.6 * curl), -h, z - 0.004 + fan, r - 0.003],
+        [-d * (0.026 + 1.9 * curl), -h - 0.002, z - 0.004 + fan, 0.002],
       ],
       skin,
       6,
@@ -109,6 +171,7 @@ function palm(b, d, skin) {
 function calf(b, c, style, side) {
   const high = style === 'boots'
   if (high) c = 0x503223
+  b.kind = high ? kinds.leather : kinds.knit
   rings(
     b,
     18,
@@ -154,25 +217,48 @@ function calf(b, c, style, side) {
     band(b, -0.129, 0.073, 0.082, 0.055, tint(c, 1.19))
     band(b, -0.152, 0.074, 0.083, 0.007, tint(c, 0.55))
     for (let i = 0; i < 3; i++) band(b, -0.38 + i * 0.021, 0.054, 0.067, 0.011, tint(c, 0.77))
-  } else band(b, -0.072, 0.058, 0.064, 0.017, tint(c, 0.77), -0.004)
+  } else if (S.figures.build === 'tailored') band(b, -0.072, 0.0563, 0.0622, 0.008, tint(c, 0.87), -0.004)
+  else band(b, -0.072, 0.058, 0.064, 0.017, tint(c, 0.77), -0.004)
 }
 function shoe(b, style) {
+  b.kind = kinds.leather
+  // A turned shoe has a thin sole and a low, rounded toe. The vamp rises
+  // to the ankle. The padded cut keeps the older square last.
+  const slim = S.figures.build === 'tailored'
+  const ramp = T.MathUtils.smoothstep
+  const narrow = [1, 1, 0.75, 0.3, 0, 0],
+    lower = [0.004, 0.015, 0.011, 0.003, 0, 0]
+  const last = slim
+    ? ([x, y, z, l], a, sn, c, j) => {
+        const toe = ramp(c, 0.1, 1),
+          heel = ramp(-c, 0.45, 1)
+        return [x * (1 - 0.24 * toe * narrow[j] - 0.09 * heel), y - toe * lower[j], z, l]
+      }
+    : undefined
   rings(
     b,
     18,
-    [
-      [-0.079, 0, 0, 0, 0.049],
-      [-0.079, 0.054, 0.133, 0, 0.057],
-      [-0.063, 0.057, 0.136, 0, 0.057],
-      [-0.059, 0.056, 0.135, 0, 0.057],
-    ],
+    slim
+      ? [
+          [-0.079, 0, 0, 0, 0.049],
+          [-0.079, 0.052, 0.131, 0, 0.057],
+          [-0.07, 0.055, 0.134, 0, 0.057],
+          [-0.067, 0.054, 0.133, 0, 0.057],
+        ]
+      : [
+          [-0.079, 0, 0, 0, 0.049],
+          [-0.079, 0.054, 0.133, 0, 0.057],
+          [-0.063, 0.057, 0.136, 0, 0.057],
+          [-0.059, 0.056, 0.135, 0, 0.057],
+        ],
     sole,
+    slim ? ([x, y, z, l], a, sn, c) => [x * (1 - 0.24 * ramp(c, 0.1, 1) - 0.09 * ramp(-c, 0.45, 1)), y, z, l] : undefined,
   )
   rings(
     b,
     18,
     [
-      [-0.062, 0.056, 0.135, 0, 0.057],
+      [slim ? -0.069 : -0.062, 0.056, 0.135, 0, 0.057],
       [-0.036, 0.055, 0.131, 0, 0.057],
       [-0.022, 0.052, 0.099, 0, 0.034],
       [0.009, 0.047, 0.072, 0, 0.011],
@@ -180,41 +266,50 @@ function shoe(b, style) {
       [0.039, 0.033, 0.043],
     ],
     boot,
+    last,
   )
   if (style !== 'ties') return
   band(b, 0.026, 0.045, 0.053, 0.011, 0x66382a)
   for (const d of sides) b.rod([0, 0.005, 0.076], [d * 0.038, 0.013, 0.089], 0.007, 0x795037)
+  b.kind = kinds.metal
   b.ball(0, 0.007, 0.076, 0.019, 0.019, 0.02, 0xb98946)
 }
 
 function bag(b) {
   // Saddle leather, a pressed flap, brass rivets, papers and a cut goose quill.
+  b.kind = kinds.leather
   b.box(0, 0, 0, 0.258, 0.208, 0.084, 0x874127)
+  b.kind = kinds.linen
   b.box(0, 0.087, -0.005, 0.234, 0.056, 0.053, 0xffedbc)
+  b.kind = kinds.leather
   b.box(0, 0.021, -0.049, 0.262, 0.151, 0.021, saddle)
   b.box(0, 0.086, 0, 0.261, 0.032, 0.092, saddle)
   b.box(0, -0.055, -0.065, 0.032, 0.091, 0.011, boot)
   for (const d of sides) {
     b.rod([d * 0.119, -0.048, -0.061], [d * 0.119, 0.093, -0.061], 0.0037, 0xf4bc75)
+    b.kind = kinds.metal
     b.ball(d * 0.115, -0.035, -0.064, 0.012, 0.012, 0.012, brass)
+    b.kind = kinds.leather
   }
   b.rod([-0.117, -0.044, -0.061], [0.117, -0.044, -0.061], 0.0035, 0xf4bc75)
+  b.kind = kinds.metal
   b.box(0, -0.059, -0.073, 0.041, 0.028, 0.009, brass)
+  b.kind = kinds.leather
   b.box(0, -0.059, -0.079, 0.028, 0.016, 0.006, boot)
-  b.rod([-0.07, 0.061, -0.005], [-0.189, 0.448, -0.055], 0.0039, linen)
+  // A writing quill is a hand and a half long, with most of the barbs cut away.
+  const q = S.figures.build === 'tailored' ? 0.66 : 1
+  const along = (t) => [-0.07 - 0.119 * q * t, 0.061 + 0.387 * q * t, -0.005 - 0.05 * q * t]
+  b.kind = kinds.linen
+  b.rod(along(0), along(1), 0.0039 * (q < 1 ? 0.85 : 1), linen)
   for (const d of sides) {
     sheet(
       b,
       3,
       28,
       (u, v, i, j) => {
-        const r = 0.028 * u * d * sin(PI * v) ** 0.66 * (j % 6 === 3 ? 0.64 : 1)
-        return [
-          -0.108 - 0.079 * v + r,
-          0.181 + 0.267 * v + 0.31 * r + 0.022 * u,
-          -0.02 - 0.035 * v + 0.022 * r + 0.006 * u,
-          d === 1 ? 0.94 : 0.78,
-        ]
+        const r = 0.028 * (q < 1 ? 0.6 : 1) * u * d * sin(PI * v) ** 0.66 * (j % 6 === 3 ? 0.64 : 1)
+        const [x, y, z] = along(0.31 + 0.69 * v)
+        return [x + r, y + 0.31 * r + 0.022 * u * q, z + 0.022 * r + 0.006 * u, d === 1 ? 0.94 : 0.78]
       },
       0xfff4ca,
     )
@@ -222,6 +317,7 @@ function bag(b) {
 }
 
 function strap(b) {
+  b.kind = kinds.leather
   for (const front of [1, -1]) {
     const path =
       front === 1
@@ -256,7 +352,9 @@ function strap(b) {
       saddle,
     )
   }
+  b.kind = kinds.metal
   b.box(0.065, 0.356, 0.147, 0.052, 0.035, 0.012, brass, [0, 0, 0.72])
+  b.kind = kinds.leather
   b.box(0.065, 0.356, 0.154, 0.04, 0.022, 0.005, boot, [0, 0, 0.72])
 }
 
@@ -274,10 +372,14 @@ function rig(root, fit) {
     const k = bones.push(n) - 1
     const pos = n.getWorldPosition(new T.Vector3())
     b.frame.makeTranslation(pos.x, pos.y, pos.z)
+    b.kind = kinds.cloth
     draw(b)
     const bin = b.bins.get('base')
     const count = (bin?.pos.length || 0) / 3
-    if (count > last) fit(name, bin, pos, last * 3)
+    if (count > last) {
+      creases(name, bin, pos, last * 3)
+      fit(name, bin, pos, last * 3)
+    }
     // Keep the waist of a long garment on the torso as its hem swings.
     const upper = name === 'Skirt' ? bones.findIndex((bone) => bone.name === 'Doublet') : -1
     for (; last < count; last++) {
@@ -291,6 +393,12 @@ function rig(root, fit) {
     const bin = b.bins.get('base')
     const geo = raw(bin.pos, bin.uv, bin.index, bin.norm)
     geo.setAttribute('color', new T.Float32BufferAttribute(bin.color, 3))
+    const surface = new Float32Array(bin.kind.length * 2)
+    for (let i = 0; i < bin.kind.length; i++) {
+      surface[2 * i] = bin.kind[i]
+      surface[2 * i + 1] = bin.shade[i]
+    }
+    geo.setAttribute('surface', new T.BufferAttribute(surface, 2))
     geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
     geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
     const mesh = new T.SkinnedMesh(geo, dressMaterial)
@@ -302,6 +410,49 @@ function rig(root, fit) {
     mesh.name = 'Costume'
   }
   return { part, finish }
+}
+
+// Shade the places light does not reach: under the jaw, the armpit, the
+// inside of the thigh, the hose under the doublet skirt. Measured in the
+// pattern's own units, before the figure is graded to its wearer.
+function creases(name, g, pos, first) {
+  const { pos: q, shade, kind } = g
+  const side = Math.sign(pos.x) || 1
+  const ramp = T.MathUtils.smoothstep
+  const bell = (t) => Math.exp(-t * t)
+  for (let k = first, i = first / 3; k < q.length; k += 3, i++) {
+    const x = q[k] - pos.x,
+      y = q[k + 1] - pos.y,
+      z = q[k + 2] - pos.z
+    const inner = -side * x
+    let a = 1
+    if (name === 'Doublet') {
+      const r = Math.hypot(x, z)
+      // The throat under the jaw and inside a collar.
+      if (kind[i] === kinds.skin) a -= 0.42 * ramp(y, 0.5, 0.6)
+      else if (y > 0.5 && r < 0.085) a -= 0.25
+      a -= 0.34 * bell((y - 0.36) / 0.07) * ramp(abs(x), 0.13, 0.19)
+      a -= 0.22 * (1 - ramp(y, -0.03, 0.05))
+    } else if (name === 'Shoulder') {
+      a -= 0.34 * ramp(inner, 0.015, 0.06) * ramp(y, -0.24, -0.05)
+      a -= 0.2 * bell((y + 0.105) / 0.022)
+    } else if (name === 'Elbow') {
+      a -= 0.16 * bell(y / 0.03) + 0.2 * bell((y + 0.262) / 0.012)
+    } else if (name === 'Wrist') {
+      // Between the fingers and in the palm.
+      a -= 0.22 * ramp(-y, 0.07, 0.1) * bell((abs(z - 0.001) % 0.02 - 0.01) / 0.004)
+    } else if (name === 'Thigh') {
+      a -= 0.3 * ramp(y, -0.07, 0.06)
+      a -= 0.3 * ramp(inner, 0.03, 0.085) * ramp(y, -0.3, -0.06)
+      if (kind[i] === kinds.knit) a -= 0.3 * bell((y + 0.3) / 0.04)
+    } else if (name === 'Knee') {
+      a -= 0.18 * ramp(y, 0.0, 0.05) + 0.12 * ramp(inner, 0.02, 0.06) * ramp(y, -0.2, 0)
+    } else if (name === 'Ankle') {
+      a -= 0.3 * ramp(y, 0.012, 0.04)
+    } else if (name === 'Hips') a -= 0.3
+    else if (name === 'Satchel') a -= 0.2 * ramp(z, -0.02, 0.04)
+    shade[i] = Math.max(0.3, a)
+  }
 }
 
 function tailor(d, shape) {
@@ -423,9 +574,11 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   )
   const shoulderX = 0.197 * breadth
   const allowance = d.outfit === 'gown' ? 0.095 : d.outfit === 'waistcoat' ? 0.038 : 0
-  const armOut =
-    allowance +
-    max(0.091, min(0.42, (max(0.165 * waist, 0.194 * hipSpan) + arm * 0.042 - shoulderX) / 0.41 + 0.073))
+  // The least angle that clears the hips, and the margin over it. The
+  // margin is a setting, so the arms can hang nearer the body.
+  const armClear = (max(0.165 * waist, 0.194 * hipSpan) + arm * 0.042 - shoulderX) / 0.41
+  const armOutAt = (rest) =>
+    allowance + max(0.03 + 0.061 * rest, min(0.42, armClear + 0.073 * rest - 0.035 * (1 - rest)))
   const limbs = sides.map((side) => {
     const shoulder = part(spine, shoulderX * side, 0.45 * torso, 0, 'Shoulder', (b) =>
       sleeve(b, d, false, side),
@@ -478,6 +631,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     rowing = lerp(rowing, +(action === 'row'), f)
     gait = lerp(gait, walking ? Math.min(1, Math.max(0.2, speed / 0.85)) : 0, f)
     const rate = walking ? min(2.15, (0.801 + speed * 0.209 - 0.16 * run) / Math.sqrt(height)) : 0.925
+    const wasLeft = phase < PI
     phase = (previewPhase ?? phase + dt * rate * tau) % tau
     const q = t + offset,
       rock = sin(q * 1.24),
@@ -491,6 +645,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       talk = sin(q * 5.6) * speech
     const smile = actor ? 0.25 : will ? 0.14 : 0.06
     const still = (1 - gait) * (1 - seated)
+    const rest = S.figures.armRest,
+      armOut = armOutAt(rest),
+      tuck = max(0, 1 - rest) * (1 - seated) * (1 - rowing)
     const balance = Math.tanh(1.7 * sin(q * 0.64 + 0.3 * sin(q * 1.08)))
     const shift = still * (poise * 0.023 + 0.024 * balance)
     // The farthest foot limits pelvis height. Keep that knee nearly
@@ -591,7 +748,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         -d * (0.134 + 0.384 * say + 0.2 * seated + gait * forward * (0.087 + 0.151 * run)),
         d *
           (armOut +
-            still * (0.026 + 0.031 * poise * d) +
+            still * (0.026 * rest + 0.031 * poise * d) +
             (0.057 + 0.101 * run) * gait * (1 - forward) +
             0.29 * say +
             0.069 * rowing +
@@ -601,6 +758,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       // A previous solver can have rotated the elbow off its hinge.
       elbow.rotation.set(
         -0.245 -
+          0.2 * tuck * (1 - 0.6 * gait) -
           still * (0.083 + 0.057 * ease + 0.076 * d * plant) -
           0.858 * say -
           gait * (0.039 + 0.274 * bend + run * (0.855 + 0.463 * bend)) -
@@ -638,6 +796,10 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       nextFace = t + 1 / (will || speech > 0.1 ? 30 : 17)
     }
     previous = true
+    // Free gait lands at the end of each half turn. The City uses the
+    // independent heel contact reported by its planted-foot solver.
+    if (walking && speed > 0.15 && wasLeft !== (phase < PI)) return wasLeft ? 1 : -1
+    return 0
   }
   update(0, 0)
   previous = false

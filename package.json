@@ -9,6 +9,7 @@
     "build:web": "vite build",
     "preview": "vite preview",
     "test:web": "node tests/web.mjs",
+    "play": "node tests/play.mjs",
     "test": "node tests/walk.mjs"
   },
   "dependencies": {

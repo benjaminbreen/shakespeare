@@ -12,6 +12,8 @@ The first complete journey starts at Cheapside. Follow talk of a poem past Golds
 
 ## Scale and travel
 
+St Helen’s is a separate eastern destination reached with J or Travel. The exits to Spital Fields and Cheapside change scenes. For the eventual walk east, check Cornhill and the turn north into Bishopsgate Street against the street plans. Enter the close from the west under the belfry. Preserve the view from the desk to the twin church fronts. Will’s upper chamber currently uses a doorway transfer. The [lodging notes](src/helens/Lodgings.md) explain what is known about the site.
+
 Build a continuous City and Bankside. The game loads short adjacent stretches in advance. Ordinary streets and shop doors have no loading screen. Use the river as a playable link, with an optional abbreviated journey. Explicit illustrated travel with elapsed time and possible encounters can serve the outlying villages, Westminster when distant, Hampton Court, Greenwich and Richmond. Keep the travel menu as a development and accessibility shortcut.
 
 Keep human proportions, doors, key buildings, streets and important architectural groups near actual size. Compress less significant distance between them. Fix the order of junctions, orientation, crossings, slopes and landmark sightlines. Preserve an alternate way around an obstacle. Do not tile the old standalone districts. A place needs a consistent position and persistent identity on every visit.

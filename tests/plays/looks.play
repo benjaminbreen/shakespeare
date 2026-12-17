@@ -1,0 +1,61 @@
+# Reference pictures for work on figures and light.
+# Run it before and after a change and compare the sheets in review/play.
+open city west
+hud off
+
+# Will from every side, then close on head, hand and shoe.
+size 700 900
+wait 1
+orbit Will body 8
+orbit Will bust 4
+size 620 620
+look Will face
+shot will-face
+look Will hands 60 1.0
+shot will-hand
+look Will feet 30 1.0
+shot will-feet
+
+# The people of the street at speaking distance.
+look Ellen face
+shot f-Ellen
+look Wat face
+shot f-Wat
+look Francis face
+shot f-Francis
+look Lionel face
+shot f-Lionel
+look Stephen face
+shot f-Stephen
+look Cicely face
+shot f-Cicely
+look Nick face
+shot f-Nick
+sheet faces will-face will-hand will-feet f-Ellen f-Wat f-Francis f-Lionel f-Stephen f-Cicely f-Nick cols=5
+
+# Walk and run from the side.
+size 520 760
+at 3.65 -5 180
+look Will body 90 3.6
+strip walk w 6 3
+at 3.65 -5 180
+look Will body 90 3.6
+strip run Shift+w 6 3
+
+# The street in each light and weather.
+size 1360 820
+free
+at 3.65 -25.4 195
+shot light-morning
+time dusk
+shot light-dusk
+time night
+shot light-night
+weather rain
+shot light-night-rain
+time morning
+shot light-rain
+weather mist
+shot light-mist
+weather clear
+sheet light light-morning light-dusk light-night light-mist light-rain light-night-rain cols=3

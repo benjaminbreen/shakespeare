@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { S } from './settings.js'
 
 // Perspective depth is the distance along the view axis. The ray for each
 // pixel has its forward component set to one in camera space.
@@ -55,6 +56,7 @@ const shade =
   common +
   `
 uniform float focus, weight, sunPower;
+uniform float exposure, contrast, saturation, shafts, bloom, mirror, vignette, grainAmount;
 uniform sampler2D veil;
 uniform vec3 sunColour;
 uniform vec3 sunView;
@@ -119,7 +121,7 @@ void main(){
   vec4 sampleColour=texture2D(picture,tex);
   vec3 daylight=sampleColour.rgb;
   vec3 view=vec3((tex*2.-1.)*frustum,-1.);
-  if(street>.5 && sampleColour.a<.96) daylight=paving(daylight,view,d,1.-sampleColour.a);
+  if(street>.5 && mirror>.5 && sampleColour.a<.96) daylight=paving(daylight,view,d,1.-sampleColour.a);
   float occlusion=0.;
   if(d<clipRange.y*.97){
     float r=clamp(.26/(d*pixel.y*focus),2.3,13.);
@@ -147,11 +149,12 @@ void main(){
   // foreground can never pick up a long shaft from the street behind it.
   float path=min(29.,d)*length(view);
   float falloff=1.-smoothstep(56.,160.,d);
-  float extinction=path*.0035*sunPower*falloff;
+  float extinction=min(.9,path*.0035*sunPower*falloff*shafts);
   daylight*=1.-extinction;
   daylight+=extinction*(vec3(.057,.106,.204)+sunColour*phase*light.a);
-  vec3 glare=(.066*light.rgb+.043*broad);
+  vec3 glare=(.066*light.rgb+.043*broad)*bloom;
   daylight+=glare*(1.-.62*daylight);
+  daylight*=exposure;
   // Roll off the top of the curve before display conversion. Leave the
   // pigments in cloth and signs intact and gently pull bright reds in.
   vec3 excess=max(daylight-.765,vec3(0.));
@@ -159,11 +162,12 @@ void main(){
   vec3 c=sRGBTransferOETF(vec4(max(daylight,vec3(0.)),1.)).rgb;
   float l=dot(c,vec3(.24,.68,.08));
   c+=vec3(.012,.022,.041)*(1.-smoothstep(.06,.43,l));
-  c+=.53*c*(1.-c)*(c-.40);
+  c+=.53*contrast*c*(1.-c)*(c-.40);
+  c=max(vec3(0.),mix(vec3(dot(c,vec3(.24,.68,.08))),c,saturation));
   vec2 q=tex-.5;
-  c*=1.-.39*dot(q,q)*dot(q,q);
+  c*=1.-min(1.,.39*vignette*dot(q,q)*dot(q,q));
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
-  c+=vec3(.011,.010,.009)*grain;
+  c+=vec3(.011,.010,.009)*grain*grainAmount;
   gl_FragColor=vec4(c,1.);
 }`
 
@@ -188,6 +192,14 @@ export function finishingPass(renderer, light) {
     origin: { value: new T.Vector3() },
     sunView: { value: new T.Vector3() },
     frustum: { value: new T.Vector2() },
+    exposure: { value: 1 },
+    contrast: { value: 1 },
+    saturation: { value: 1 },
+    shafts: { value: 1 },
+    bloom: { value: 1 },
+    mirror: { value: 1 },
+    vignette: { value: 1 },
+    grainAmount: { value: 1 },
   }
   const geometry = new T.PlaneGeometry(2, 2)
   function makePass(fragmentShader) {
@@ -246,7 +258,16 @@ export function finishingPass(renderer, light) {
     scale.set(1 / lens[0], 1 / lens[5], -1)
     uniforms.frustum.value.set(scale.x, scale.y)
     uniforms.focus.value = 2 * scale.y
-    uniforms.weight.value = strength
+    const P = S.picture
+    uniforms.weight.value = strength * P.shade
+    uniforms.exposure.value = P.exposure
+    uniforms.contrast.value = P.contrast
+    uniforms.saturation.value = P.saturation
+    uniforms.shafts.value = P.shafts
+    uniforms.bloom.value = P.bloom
+    uniforms.mirror.value = P.reflections ? 1 : 0
+    uniforms.vignette.value = P.vignette
+    uniforms.grainAmount.value = P.grain
     const reset = renderer.info.autoReset
     try {
       renderer.setRenderTarget(target)

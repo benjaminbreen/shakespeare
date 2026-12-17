@@ -1,0 +1,311 @@
+import { marsh, roll } from './close.js'
+import { deskNoise } from '../sound.js'
+import { takeSeat } from './desk.js'
+import churchFile from './Church.md?raw'
+import gateFile from './Gate.md?raw'
+import parishFile from './Lodgings.md?raw'
+export const lodgingsNote = [parishFile, churchFile, gateFile].join('\n\n')
+const annals =
+  'https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page='
+const order = annals + '155'
+const voices = {
+  pump: ['Nan', 'At the pump', 'The handle will mind you, if you mind it first.'],
+  keys: [
+    'Giles',
+    'A keeper of keys',
+    'One key for the gate, one for the hall. The woman who lets the rooms keeps a key to them all.',
+  ],
+  book: [
+    'Hugh',
+    'A parish clerk',
+    'When you have done with your pen, master, lend it me. I have more names than nibs.',
+  ],
+  cloth: ['Alice', 'A laundress', 'He would hang me for hanging a sheet.'],
+  errand: ['Simon', 'A porter', 'North to the fields empty. South to the river bent double.'],
+  silk: ['Judith', 'A mercer’s maid', 'My mistress buys by the yard and pays me by the inch.'],
+  pack: ['Rob', 'A carrier', 'You may know a gentleman by how little he can carry.'],
+  bill: ['Walter', 'At Crosby Place', 'A man might have his dinner in that window and never know it rained.'],
+  note: ['Isabel', 'A neighbour', 'My sister keeps a room as well. It comes with a view of the wall.'],
+  key: [
+    'Edmund',
+    'A serving man',
+    'Mind the gate at the lower end. They have mended the lock and lost the key.',
+  ],
+  player: [
+    'Edward',
+    'A player',
+    'I know a part of six hundred words. Find me a supper and I’ll speak it backwards.',
+  ],
+}
+export const neighbour = (key) => voices[key]?.[0]
+const storage = 'sit-st-helen-folio-1'
+const page = { draft: '', kept: [], resolved: false }
+let permanent = true
+try {
+  const data = JSON.parse(localStorage.getItem(storage))
+  if (typeof data?.draft === 'string') page.draft = data.draft
+  if (Array.isArray(data?.kept)) page.kept = data.kept.filter((k) => Object.hasOwn(voices, k))
+  page.resolved = data?.resolved === true
+} catch {
+  permanent = false
+}
+function save() {
+  try {
+    localStorage.setItem(storage, JSON.stringify(page))
+    permanent = true
+  } catch {
+    permanent = false
+  }
+}
+export function prepareHome(h) {
+  h.laundry.visible = !page.resolved
+  h.room.write(page.draft)
+}
+const proof = (url, title) =>
+  '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + title + ' ↗</a>'
+const showSource = (ui) =>
+  ui.display(
+    'evidence',
+    'Bishopsgate · The evidence',
+    'Was this Will’s room?',
+    '<p><b>October 1593</b> &nbsp; We don’t know where Shakespeare slept that month.</p>' +
+      '<p><b>1597–98</b> &nbsp; The parish tax lists connect him with St Helen’s. Neither gives a street number or a moving date.</p>' +
+      '<p><b>A possible site</b> &nbsp; Geoffrey Marsh suggests lodgings in a group of former priory properties near today’s 35 Great St Helen’s. We have imagined the green door and the room above it.</p>' +
+      '<div class="notes">' +
+      proof(roll, 'See the 1597 default roll') +
+      '<br>' +
+      proof(marsh, 'Find 9 on the parish plan') +
+      '</div>',
+    [
+      [
+        ui.district.close.room.has(ui.p.x, ui.p.z) ? 'Sit at the desk' : 'Find the green door',
+        () => {
+          ui.close()
+          if (ui.district.close.room.has(ui.p.x, ui.p.z)) write(ui)
+          else ui.place(-27, -1.09, 0, -0.135)
+        },
+      ],
+      ['Return', ui.close],
+    ],
+  )
+
+function write(ui) {
+  const { district, profile, inspect, close, lines } = ui
+  const h = district.close
+  h.writer ??= takeSeat(district.root, profile, h.room.x, h.room.z)
+  const side = { view: [-23.34, 4.58, -4.72], focus: [-22.15, 4.23, -6.2], writing: true }
+  let onPaper = false
+  function swap() {
+    deskNoise('page')
+    onPaper = !onPaper
+    side.paper = onPaper
+    if (onPaper) Object.assign(side, { view: [-21.85, 4.72, -6.235], focus: [-21.72, 4.034, -6.228] })
+    else Object.assign(side, { view: [-23.34, 4.58, -4.72], focus: [-22.15, 4.23, -6.2] })
+    document.querySelector('#seeLeaf').textContent = onPaper ? 'Watch Will' : 'Look at the page'
+  }
+  function exportText() {
+    const url = URL.createObjectURL(new Blob([leaf.value], { type: 'text/plain;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'A leaf from St Helens.txt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+  }
+  inspect(
+    side,
+    'A loose leaf',
+    '<div class="quarto"><label for="folioDraft">Write a speech or a scene</label>' +
+      '<textarea id="folioDraft" spellcheck="false" placeholder="Enter …"></textarea>' +
+      '<small id="inkState" aria-live="polite"></small><label for="overheard">From the street</label>' +
+      '<select id="overheard"></select><button id="takeLine">Copy into the draft</button>' +
+      '<button id="seeLeaf">Look at the page</button></div>',
+    [
+      ['Download the leaf', exportText],
+      ['Leave the desk', close],
+    ],
+  )
+  const leaf = document.querySelector('#folioDraft')
+  const select = document.querySelector('#overheard')
+  const insert = document.querySelector('#takeLine')
+  const note = document.querySelector('#inkState')
+  const entries = [
+    ...page.kept.map((k) => ({ name: voices[k][0], line: voices[k][2] })),
+    ...lines.filter((q) => typeof q?.line === 'string'),
+  ]
+  // A real local order and the player's kept lines can sit side by side.
+  entries.push({
+    name: 'Vestry, 1565',
+    line: 'It is ordered that none shall drye any clothes in the Church Yard.',
+  })
+  entries.forEach(({ name, line }, i) => select.add(new Option(name + ' · ' + line, String(i))))
+  leaf.value = page.draft
+  function status() {
+    note.textContent = permanent
+      ? page.draft
+        ? 'Saved in this browser'
+        : 'Saves as you write'
+      : 'Kept in this tab only · download to keep a copy'
+  }
+  status()
+  leaf.oninput = () => {
+    page.draft = leaf.value
+    h.room.write(page.draft)
+    save()
+    status()
+  }
+  insert.onclick = () => {
+    const line = entries[select.selectedIndex].line
+    const pos = leaf.selectionStart
+    leaf.setRangeText(
+      (pos && !/\s/.test(leaf.value[pos - 1]) ? ' ' : '') + line,
+      pos,
+      leaf.selectionEnd,
+      'end',
+    )
+    leaf.oninput()
+    leaf.focus()
+  }
+  document.querySelector('#seeLeaf').onclick = swap
+}
+
+function keep(ui, key) {
+  if (!page.kept.includes(key)) page.kept.unshift(key)
+  save()
+  ui.close()
+  ui.say('Line kept · at your desk')
+}
+function washing(ui) {
+  const { district, close } = ui
+  const taken = page.resolved
+  ui.display(
+    'evidence',
+    'The vestry · 4 November 1565',
+    'A sheet in the sun',
+    '<blockquote>“It is ordered that none shall drye any clothes in the Church Yard.”</blockquote>' +
+      '<p>The little gardens about the cross came with a duty. Let a neighbour dry linen here and you could lose your garden.</p><p>Our laundress and her quarrel are imagined.</p>' +
+      '<div class="notes">' +
+      proof(order, 'Read the order on page 105') +
+      '</div>',
+    taken
+      ? [['Leave the garden', close]]
+      : [
+          [
+            'Bring down the linen',
+            () => {
+              district.close.laundry.visible = false
+              page.resolved = true
+              keep(ui, 'cloth')
+            },
+          ],
+          ['Let it dry', close],
+        ],
+  )
+}
+function speak(ui, person) {
+  const key = person.story
+  const [name, trade, line] = voices[key]
+  ui.talk(person, trade, name, '<p>“' + line + '”</p>', [
+    [page.kept.includes(key) ? 'Return to the walk' : 'Keep that line', () => keep(ui, key)],
+    ...(key === 'cloth' ? [['Why this quarrel?', () => washing(ui)]] : []),
+    ...(key === 'keys' ? [['Who lived here?', () => showSource(ui)]] : []),
+    ['Fare you well', ui.close],
+  ])
+}
+export function atHome(ui) {
+  const { district, p, residents, offer, record, inspect, close, place, visit } = ui
+  const { room, stops, well } = district.close
+  const dist = (x, z) => Math.hypot(p.x - x, p.z - z)
+  if (room.has(p.x, p.z)) {
+    if (dist(...room.door) < 1.47) return offer('Down to the close', () => place(-27, -2.12, 2.04, -0.04))
+    if (dist(...room.desk) < 2.17) return offer('Sit down to write', () => write(ui))
+    if (dist(...room.window) < 1.28)
+      return offer('Look out over the close', () => {
+        inspect(
+          { view: [-23.5, 4.78, -4.09], focus: [-18.72, 0.92, 10.44] },
+          'Across the yard',
+          '<p>The ten houses opposite stood on the Crane estate. The parish pump was on this side of the row.</p>',
+          [
+            ['See the evidence', () => showSource(ui)],
+            ['Step back', close],
+          ],
+        )
+      })
+    return offer('Who lived here?', () => showSource(ui))
+  }
+  if (dist(room.x, room.z) < 3.15) return offer('Go up to Will’s room', () => place(...stops.chamber))
+  if (dist(-18.77, 10.44) < 2.17)
+    return offer('Work the parish pump', () => {
+      deskNoise('pump')
+      well.draw()
+      inspect(
+        { view: [-17.25, 1.67, 8.29], focus: [-18.72, 1.14, 10.47] },
+        'A burial by the pump',
+        '<p>Where do you find a grave without a stone? The parish recorded burials by landmarks, including the pump and ash trees.</p><p>Peter, son of Baldwyn Eightshilling, was buried on 23 October 1593. The printed extract gives no grave location.</p><div class="notes">' +
+          proof(annals + '146', 'Burial entry · printed selection, p. 96') +
+          '</div>',
+        [
+          [
+            'Work the handle again',
+            () => {
+              deskNoise('pump')
+              well.draw()
+            },
+          ],
+          ['Step back', close],
+        ],
+      )
+    })
+  if (dist(-10.86, -5.64) < 2.67)
+    return offer(page.resolved ? 'Read the order' : 'Whose linen?', () => washing(ui))
+  if (dist(-3.48, -7) < 2.71)
+    return offer('The physician’s door', () =>
+      record({
+        subject: 'Dr Peter Turner',
+        text: 'Turner lived here from 1589. His house, called the Cloister, occupied part of the former nunnery. This red brick front is our reading of the site.',
+        url: marsh,
+        credit: 'Marsh · figures I.5 and I.11',
+      }),
+    )
+  if (dist(-53, 0) < 3.45)
+    return offer('The gatehouse bells', () =>
+      record({
+        subject: 'Bells over the street',
+        text: 'Four bells hung here. A vestry agreement of 1696 preserves measurements for the passage, long after Will’s day. We use them as a guide to its width.',
+        url: annals + '164',
+        credit: 'St Helen’s vestry · June 1696',
+      }),
+    )
+  if (dist(-56, 25) < 4.06)
+    return offer('Peer into Crosby Place', () =>
+      record({
+        subject: 'Crosby Place',
+        text: 'The stone and timber mansion stood behind the street houses. In Richard III, Gloucester tells Lady Anne to meet him at Crosby Place.',
+        url: 'https://mapoflondon.uvic.ca/stow_1598_BISH1.htm',
+        credit: 'John Stow · Bishopsgate Ward, 1598',
+      }),
+    )
+  if (dist(0, -4.32) < 3.12 || dist(0, 4.3) < 3.28 || dist(12.2, 8.6) < 3.15)
+    return offer('Read the church', () =>
+      record({
+        subject: 'One parish, two naves',
+        text: 'Look east at the paired doors. The parishioners used the right-hand nave. Benedictine nuns once used the left. After the convent was dissolved the parish gained both halves. The belfry stood at the gate.',
+        url: marsh,
+        credit: 'Marsh · parish plan and west front',
+      }),
+    )
+  if (p.z < -32 && p.x < -56) return offer('North to Spital Fields', () => visit('edge'))
+  if ((p.z > 32 && p.x < -56) || (p.z > 32 && p.x > 10))
+    return offer('Return to Cheapside', () => visit('city'))
+  let near = 2.2,
+    who
+  for (const person of residents) {
+    const { x, z } = person.root.position
+    const d = dist(x, z)
+    if (person.story && d < near) {
+      near = d
+      who = person
+    }
+  }
+  if (who) return offer('Talk to ' + voices[who.story][0], () => speak(ui, who))
+  if (dist(-27, -4) < 11.25) return offer('Where did Will live?', () => showSource(ui))
+}

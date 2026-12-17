@@ -3,6 +3,12 @@
   src: url('/art/im-fell-english.woff2');
 }
 @font-face {
+  font-family: Archivo;
+  src: url('/art/archivo-latin-standard-normal.woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+}
+@font-face {
   font-family: Quill;
   src: url('/art/cormorant-latin-500-italic.woff2');
   font-style: italic;
@@ -12,6 +18,18 @@
   --gold: #f6d593;
   --ink: #291d1b;
   --milk: #fff4d7;
+  /* Panel colours. A theme changes these for its own panels. The plain
+     values are those of paper and ink. */
+  --p-ground: #efe7d3;
+  --p-ink: #201a15;
+  --p-accent: #7a4a25;
+  --p-note: #6c6156;
+  --p-rule: #2a1f1426;
+  --p-rule-strong: #2a1f14a6;
+  --p-wash: #7a4a2512;
+  /* The fibre of the paper, and its uneven tone. */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .13 .55 0 0 0 -.21'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+  --paper-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .16 .42 0 0 0 -.17'/%3E%3C/filter%3E%3Crect width='640' height='640' filter='url(%23c)'/%3E%3C/svg%3E");
   --edge: clamp(17px, 2.5vw, 54px);
 }
 * {
@@ -308,21 +326,22 @@ body:has(#scrim.speech) #legend {
 }
 #panel {
   position: relative;
-  background-color: #f6ebd0;
-  background-image: radial-gradient(ellipse at 20% 30%, #fff9e4bf, transparent), url('/art/plaster.webp');
-  background-blend-mode: normal, soft-light;
-  color: var(--ink);
+  background:
+    linear-gradient(158deg, #fffbf03d, transparent 42%, #4c351c1f),
+    var(--paper-grain), var(--paper-cloud),
+    var(--p-ground);
+  color: var(--p-ink);
+  color-scheme: light;
   width: min(590px, 92vw);
   max-height: 90dvh;
   overflow: auto;
-  padding: 30px 42px 29px;
+  padding: 34px 44px 31px;
   box-shadow:
-    0 14px 80px #120a08a3,
-    inset 0 0 0 6px #ede0bb,
-    inset 0 0 0 7px #9a663f,
-    inset 0 0 0 10px #ede0bb,
-    inset 0 0 0 10.5px #956644;
+    0 0 0 0.5px #5b43242e,
+    0 1px 2px #0006,
+    0 22px 60px -12px #0d0907d9;
   user-select: text;
+  zoom: var(--menu-scale, 1);
 }
 #panel h2 {
   font-size: 36px;
@@ -335,19 +354,19 @@ body:has(#scrim.speech) #legend {
   line-height: 1.35;
 }
 #panel .label {
-  color: #842f22;
+  color: var(--p-accent);
 }
 #panel .x {
   position: absolute;
   right: 16px;
   top: 10px;
   font-size: 32px;
-  color: #702c22;
+  color: var(--p-accent);
 }
 #panel .choose {
   display: block;
-  border-top: 1px solid #8d654842;
-  color: #863322;
+  border-top: 1px solid var(--p-rule);
+  color: var(--p-accent);
   width: 100%;
   padding: 10px 0 5px;
   text-align: left;
@@ -355,14 +374,14 @@ body:has(#scrim.speech) #legend {
 #panel .choose:hover,
 #panel .x:hover,
 #panel a:hover {
-  color: black;
+  color: var(--p-ink);
 }
 #panel .choose:before {
   content: '☞';
   margin-right: 9px;
 }
 #panel a {
-  color: #813b27;
+  color: var(--p-accent);
   text-underline-offset: 3px;
 }
 #panel .notes {
@@ -387,7 +406,7 @@ body:has(#scrim.speech) #legend {
 }
 .grid b {
   font-weight: normal;
-  color: #823622;
+  color: var(--p-accent);
   display: inline-block;
   min-width: 56px;
 }
@@ -637,10 +656,10 @@ body:has(#scrim.speech) #legend {
   margin: 7px 0 18px;
 }
 #scrim.atlas h2 i {
-  color: #8d4831;
+  color: var(--p-accent);
 }
 .routes {
-  border-block: 3px double #956644;
+  border-block: 1px solid var(--p-rule-strong);
 }
 .route,
 .route button,
@@ -653,7 +672,7 @@ body:has(#scrim.speech) #legend {
 .route {
   justify-content: space-between;
   padding: 5px 0;
-  border-bottom: 1px solid #95664461;
+  border-bottom: 1px solid var(--p-rule);
 }
 .route:last-child {
   border: 0;
@@ -680,8 +699,8 @@ body:has(#scrim.speech) #legend {
 .route kbd {
   background: none;
   box-shadow: none;
-  border: 1px solid #9f7759;
-  color: #80523b;
+  border: 1px solid var(--p-rule);
+  color: var(--p-note);
   font-size: 13px;
   min-width: 18px;
   padding: 2px;
@@ -692,7 +711,7 @@ body:has(#scrim.speech) #legend {
 }
 .route > div button,
 .edition button {
-  border-bottom: 1px solid #8c664d99;
+  border-bottom: 1px solid var(--p-rule);
   padding: 3px 0;
 }
 .route.here > button,
@@ -700,7 +719,7 @@ body:has(#scrim.speech) #legend {
 .hours button:hover,
 .edition button:hover,
 #panel .hours button[aria-pressed='true'] {
-  color: #913824;
+  color: var(--p-accent);
 }
 .hours {
   justify-content: space-evenly;
@@ -712,8 +731,8 @@ body:has(#scrim.speech) #legend {
   font-size: 18px;
 }
 .hours button[aria-pressed='true'] {
-  background: #99402214;
-  box-shadow: inset 0 -2px #903521;
+  background: var(--p-wash);
+  box-shadow: inset 0 -2px var(--p-accent);
 }
 .edition {
   gap: 17px;
@@ -724,7 +743,7 @@ body:has(#scrim.speech) #legend {
 #panel .fine {
   font-size: 16px;
   line-height: 1.25;
-  color: #704b34;
+  color: var(--p-note);
   margin: 10px 0;
 }
 #scrim.object {
@@ -859,12 +878,11 @@ body:has(#scrim.object) #hud {
 
 #planNo {
   color: inherit;
-  background: #fff8e0a3;
-  color-scheme: light;
+  background: var(--p-wash);
   font: inherit;
   width: 78px;
   border: 0;
-  border-bottom: 1px solid #955c38;
+  border-bottom: 1px solid var(--p-rule-strong);
   padding: 3px;
 }
 .edition label {
@@ -1030,7 +1048,7 @@ body:has(#scrim.playback) #hud {
   color: #8c522e;
 }
 #panel p.aside {
-  color: #745339;
+  color: var(--p-note);
   font-size: 16px;
 }
 .notesList {
@@ -1038,18 +1056,17 @@ body:has(#scrim.playback) #hud {
   overflow: auto;
   overscroll-behavior: contain;
   padding-right: 8px;
-  color-scheme: light;
 }
 .notesList button {
   display: block;
   text-align: left;
   font-size: 20px;
   padding: 10px 0;
-  border-top: 1px solid #a5724755;
+  border-top: 1px solid var(--p-rule);
   width: 100%;
 }
 .notesList small {
-  color: #8c472a;
+  color: var(--p-accent);
   margin-bottom: 3px;
   line-height: 1.4;
 }
@@ -1141,9 +1158,9 @@ body:has(#scrim.playback) #hud {
   padding: 0.38em 0;
   text-align: center;
   font-size: 1.25em;
-  color: #88352a;
+  color: var(--p-accent);
   font-style: italic;
-  border-block: 3px double #ab7f54;
+  border-block: 3px double var(--p-rule);
 }
 @media (max-width: 480px) {
   .shelves {
@@ -1258,5 +1275,1797 @@ body[data-hold]:not([data-hold='']) #legend .empty {
     top: 16%;
     width: 48%;
     font-size: 18px;
+  }
+}
+
+/* The leaf uses the existing parchment and leaves the desk in view. */
+#scrim.object #panel:has(.quarto) {
+  width: min(413px, 37vw);
+  padding: 27px 32px;
+}
+.quarto {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+.quarto textarea,
+.quarto select {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--p-ink);
+  border: 1px solid var(--p-rule);
+  border-radius: 2px;
+  background: var(--p-wash);
+  padding: 7px;
+}
+.quarto textarea {
+  font:
+    italic 23px/1.4 Quill,
+    Georgia,
+    serif;
+  height: clamp(104px, 24vh, 260px);
+  background: repeating-linear-gradient(transparent 0 31px, var(--p-rule) 31px 32px);
+  padding: 4px 8px;
+  resize: vertical;
+}
+#panel .quarto small {
+  font:
+    14px/1.35 Georgia,
+    serif;
+  color: var(--p-accent);
+  text-transform: none;
+  letter-spacing: normal;
+  opacity: 1;
+  margin-bottom: 6px;
+}
+.quarto select {
+  font-size: 17px;
+}
+.quarto button {
+  padding: 4px;
+  text-align: left;
+  color: var(--p-accent);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 18px;
+}
+.quarto button:hover {
+  color: #452412;
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  #scrim.object #panel:has(.quarto) {
+    width: min(404px, 96vw);
+    max-height: 58svh;
+    padding: 18px 21px;
+  }
+  .quarto {
+    gap: 5px;
+    margin: 8px 0;
+  }
+  .quarto textarea {
+    height: 115px;
+    font-size: 20px;
+  }
+}
+
+#panel .mix {
+  min-width: 0;
+  margin: 12px 0 18px;
+  padding: 8px 17px 12px;
+  border: 1px solid var(--p-rule);
+}
+.mix legend {
+  padding: 0 8px;
+  font-size: 23px;
+}
+.mix label {
+  display: grid;
+  grid-template-columns: minmax(128px, 1fr) 1.25fr;
+  align-items: center;
+  line-height: 1.3;
+  font-size: clamp(16px, 2vw, 19px);
+  margin-bottom: 3px;
+}
+.mix input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  accent-color: var(--p-accent);
+  cursor: pointer;
+}
+.mix > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--p-rule);
+  font-size: 17px;
+}
+.mix #playing {
+  font-style: italic;
+  text-align: center;
+}
+#panel .mix button {
+  padding: 5px;
+  flex: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--p-accent);
+}
+#panel .mix button:hover {
+  color: var(--p-ink);
+}
+@media (max-width: 480px) {
+  #panel .mix {
+    padding: 6px 8px;
+  }
+  .mix > div {
+    font-size: 15px;
+  }
+}
+
+/* ───────────────────────── Menus ─────────────────────────────────────────────
+   Three themes, chosen by data-theme on the body. Each dresses the settings
+   menu and the Travel, Guide and conversation panels.
+   Overlay: the game's own signs. Text over the street, no panels.
+   Candle: the screen goes dark but for one flame, and the lines sit in its light.
+   Paper: a printed sheet with the values written in by hand. */
+@property --flick {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+/* Shared structure of the settings menu. */
+#scrim.settings {
+  display: block;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+#scrim.settings #panel {
+  position: absolute;
+  margin: 0;
+  max-height: none;
+  overflow: visible;
+  pointer-events: auto;
+  user-select: none;
+}
+/* The game's own heading stays for screen readers. Each theme sets its own. */
+#scrim.settings #panel > :is(.label, h2) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+body:has(#scrim.settings) :is(#actions, #legend, #cheap) {
+  visibility: hidden;
+}
+/* The game's title would show through the dark of the candle. */
+[data-theme='candle']:has(#scrim.settings) header {
+  visibility: hidden;
+}
+#panel .settings [hidden] {
+  display: none !important;
+}
+#panel .settings button,
+#panel .settings button:hover {
+  color: inherit;
+}
+#panel .settings .scene {
+  display: none;
+}
+#panel .settings .ico {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Focus from the keyboard. No box is drawn: the name of the line steps in
+   behind a short dash, and a word that stands alone is underlined. */
+#panel .settings :focus-visible {
+  outline: none;
+}
+#panel .settings .name {
+  background: linear-gradient(currentColor, currentColor) 0 0.66em / 0 1px no-repeat;
+  transition:
+    padding-left 0.18s var(--ease, ease-out),
+    background-size 0.18s var(--ease, ease-out),
+    color 0.2s;
+}
+#panel .settings .row:has(:focus-visible) .name {
+  padding-left: 17px;
+  background-size: 10px 1px;
+}
+#panel .settings :is(.tabs button, .plain, .next, .back, summary):focus-visible {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.32em;
+}
+@media (prefers-reduced-motion: reduce) {
+  #panel .settings .name {
+    transition: none;
+  }
+}
+#panel .settings .row {
+  position: relative;
+}
+#panel .settings h3 {
+  margin: 0;
+  font-weight: normal;
+}
+#panel .settings .find input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+#panel .settings .find input::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+#panel .settings .find input::-webkit-search-cancel-button {
+  display: none;
+}
+#panel .settings .num {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  text-align: right;
+}
+#panel .settings .num::-webkit-inner-spin-button,
+#panel .settings .num::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+#panel .settings .read {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+#panel .settings .unit {
+  font-style: inherit;
+}
+#panel .settings input[type='range'] {
+  --tw: 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  outline-offset: 2px;
+  background: none;
+  cursor: pointer;
+  /* Where the slider stands and where it usually stands, as lengths along
+     the track that allow for the width of the thumb. */
+  --here: calc(var(--tw) / 2 + (100% - var(--tw)) * var(--at));
+  --usual: calc(var(--tw) / 2 + (100% - var(--tw)) * var(--default));
+}
+#panel .settings .back {
+  padding: 0;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#panel .settings .back:disabled {
+  visibility: hidden;
+}
+#panel .settings .row.changed:is(:hover, :focus-within) .back {
+  opacity: 0.6;
+}
+#panel .settings .row.changed .back:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+#panel .settings .status {
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+#panel .settings .status.on {
+  opacity: 1;
+}
+#panel .settings .status b {
+  display: none;
+}
+body.nohints #panel .settings .status {
+  display: none;
+}
+#panel .settings .script {
+  margin-top: 14px;
+  user-select: text;
+  text-shadow: none;
+}
+#panel .settings .script summary {
+  cursor: pointer;
+}
+#panel .settings :is(pre, code, textarea) {
+  font:
+    12px/1.5 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+#panel .settings pre {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--p-rule);
+  overflow-x: auto;
+  white-space: pre;
+}
+#panel .settings textarea {
+  display: block;
+  width: 100%;
+  margin: 10px 0 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--p-rule-strong);
+  background: none;
+  color: inherit;
+  resize: vertical;
+  user-select: text;
+}
+/* Lines arrive one after another when a page opens. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #panel .settings .page :is(.row, .acts) {
+    animation: settle 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 24ms);
+  }
+}
+
+/* ───────────────────────── Overlay ───────────────────────────────────────────
+   The language of the title, the round buttons and the prompt at the foot of
+   the screen: cream Fell with a soft shadow, gold only for labels and for
+   what is chosen. Nothing has a panel behind it. */
+[data-theme='overlay'] {
+  --p-ground: transparent;
+  --p-ink: #fff4d7;
+  --p-accent: #f6d593;
+  --p-note: #e9dec5c9;
+  --p-rule: #f6d5932b;
+  --p-rule-strong: #f6d59370;
+  --p-wash: #f6d59317;
+  --hair: linear-gradient(90deg, transparent, #d5af69 28%, #d5af69 72%, transparent);
+}
+[data-theme='overlay'] #scrim:not(.settings, .speech, .object, .playback) {
+  background: #110c0ab8;
+  backdrop-filter: blur(10px) saturate(0.8);
+}
+[data-theme='overlay'] #scrim.speech {
+  background: linear-gradient(0deg, #100b09f2 0, #100b09cc 26%, transparent 60%);
+}
+[data-theme='overlay'] #panel {
+  background: none;
+  box-shadow: none;
+  color: var(--p-ink);
+  color-scheme: dark;
+  text-shadow:
+    0 1px 2px #0b0705,
+    0 1px 7px #0b0705b0;
+}
+[data-theme='overlay'] #scrim.speech #panel {
+  background: var(--hair) 50% 0 / 86% 1px no-repeat;
+}
+[data-theme='overlay'] #panel kbd {
+  text-shadow: none;
+}
+[data-theme='overlay'] #panel .hours button[aria-pressed='true'] {
+  background: var(--hair) 50% 100% / 70% 1px no-repeat;
+  box-shadow: none;
+  color: var(--p-ink);
+}
+[data-theme='overlay'] #panel .hours button {
+  color: var(--p-note);
+}
+[data-theme='overlay'] #panel .mix input {
+  accent-color: var(--p-accent);
+}
+[data-theme='overlay'] #scrim.settings {
+  background: radial-gradient(ellipse 62% 150% at 100% 42%, #0d0a0ceb 0, #0d0a0cb3 40%, #0d0a0c59 60%, transparent 76%);
+}
+[data-theme='overlay'] #scrim.settings #panel {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(516px, 100vw);
+  padding: var(--edge) var(--edge) calc(var(--edge) * 0.74) 6px;
+  display: flex;
+  flex-direction: column;
+  font:
+    18px/1.25 Fell,
+    serif;
+}
+[data-theme='overlay'] #panel .settings {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+[data-theme='overlay'] #panel .settings .index {
+  display: contents;
+}
+/* The pages are round buttons, like the game's own along the top. */
+[data-theme='overlay'] #panel .settings .tabs button {
+  position: relative;
+}
+[data-theme='overlay'] #panel :is(.x, .settings .tabs button) {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #201c1bc9;
+  color: #ffebb7;
+  box-shadow:
+    0 0 0 1px currentColor,
+    inset 0 0 0 2px #2c201b,
+    inset 0 0 0 2.8px #e7c1839c;
+  text-shadow: none;
+  transition:
+    transform 0.2s,
+    background 0.2s,
+    color 0.2s;
+}
+[data-theme='overlay'] #panel :is(.x, .settings .tabs button):hover {
+  transform: translateY(-2px);
+  background: #63331e;
+  color: #ffebb7;
+}
+[data-theme='overlay'] #scrim.settings #panel .x {
+  top: var(--edge);
+  right: var(--edge);
+  font-size: 26px;
+  line-height: 1;
+  padding: 0 0 3px;
+}
+[data-theme='overlay'] #panel .settings .tabs {
+  display: flex;
+  gap: 12px;
+  margin-right: 60px;
+  filter: drop-shadow(0 1px 4px #160e0b96);
+}
+[data-theme='overlay'] #panel .settings .tabs span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-theme='overlay'] #panel .settings .tabs [aria-selected='true'],
+[data-theme='overlay'] #panel .settings .tabs [aria-selected='true']:hover {
+  background: var(--gold);
+  color: #271912;
+  box-shadow:
+    0 0 0 1px var(--gold),
+    inset 0 0 0 2px #271912,
+    inset 0 0 0 2.8px #f6d593;
+}
+[data-theme='overlay'] #panel .settings .tabs b {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px #201c1b;
+  overflow: hidden;
+  text-indent: 20px;
+}
+[data-theme='overlay'] #panel .settings .sheet {
+  order: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 30px;
+}
+[data-theme='overlay'] #panel .settings .pages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  padding-bottom: 26px;
+  -webkit-mask: linear-gradient(#000 calc(100% - 30px), transparent);
+  mask: linear-gradient(#000 calc(100% - 30px), transparent);
+}
+[data-theme='overlay'] #panel .settings h3 {
+  margin: 0 0 14px;
+  font-size: clamp(30px, 2.5vw, 38px);
+  line-height: 1.1;
+}
+[data-theme='overlay'] #panel .settings h3:before {
+  content: 'Settings';
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+[data-theme='overlay'] #panel .settings.finding .page + .page h3 {
+  margin-top: 22px;
+}
+[data-theme='overlay'] #panel .settings.finding h3:before {
+  content: 'Found in';
+}
+[data-theme='overlay'] #panel .settings .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 14px;
+  gap: 0 10px;
+  align-items: center;
+  min-height: 39px;
+}
+[data-theme='overlay'] #panel .settings .name {
+  color: #fff4d7d9;
+  white-space: nowrap;
+}
+/* The round page buttons take a ring, as the game's own buttons do. */
+[data-theme='overlay'] #panel .settings .tabs button:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 4px;
+}
+[data-theme='overlay'] #panel .settings .row:is(:hover, :focus-within) .name {
+  color: #fffaea;
+}
+/* A setting that has been changed carries a small gold point. */
+[data-theme='overlay'] #panel .settings .row.changed .name:after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  vertical-align: 3px;
+}
+[data-theme='overlay'] #panel .settings .ctl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+[data-theme='overlay'] #panel .settings .pick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 15px;
+}
+/* The chosen word is bright, over the hairline the game's prompt uses. */
+[data-theme='overlay'] #panel .settings .pick button {
+  padding: 4px 0 3px;
+  font-size: 17px;
+  color: #fff4d7;
+  opacity: 0.46;
+  background: var(--hair) 50% 100% / 0 1px no-repeat;
+  transition:
+    opacity 0.2s,
+    background-size 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-theme='overlay'] #panel .settings .pick button:hover {
+  opacity: 0.85;
+}
+[data-theme='overlay'] #panel .settings .pick [aria-checked='true'] {
+  opacity: 1;
+  background-size: 100% 1px;
+}
+[data-theme='overlay'] #panel .settings .read {
+  min-width: 52px;
+  font-size: 17px;
+}
+[data-theme='overlay'] #panel .settings .unit {
+  margin-left: 1px;
+  opacity: 0.7;
+}
+[data-theme='overlay'] #panel .settings .num:focus {
+  box-shadow: 0 1px var(--gold);
+}
+[data-theme='overlay'] #panel .settings input[type='range'] {
+  --tw: 11px;
+  width: 118px;
+  --track:
+    linear-gradient(var(--gold), var(--gold)) 0 50% / var(--here) 2px no-repeat,
+    linear-gradient(#fff4d7, #fff4d7) var(--usual) calc(50% - 5px) / 1px 4px no-repeat,
+    linear-gradient(#fff4d766, #fff4d766) 0 50% / 100% 1px no-repeat;
+  filter: drop-shadow(0 1px 2px #0b0705);
+}
+[data-theme='overlay'] #panel .settings input[type='range']::-webkit-slider-runnable-track {
+  height: 20px;
+  background: var(--track);
+}
+[data-theme='overlay'] #panel .settings input[type='range']::-moz-range-track {
+  height: 20px;
+  background: var(--track);
+}
+[data-theme='overlay'] #panel .settings input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: 4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff4d7;
+  box-shadow: 0 0 0 2px #201c1b;
+  transition: transform 0.15s;
+}
+[data-theme='overlay'] #panel .settings input[type='range']::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff4d7;
+  box-shadow: 0 0 0 2px #201c1b;
+}
+[data-theme='overlay'] #panel .settings input[type='range']:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+[data-theme='overlay'] #panel .settings .back {
+  font-size: 15px;
+  color: var(--gold);
+}
+[data-theme='overlay'] #panel .settings .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 14px;
+}
+[data-theme='overlay'] #panel .settings .plain {
+  padding: 3px 0;
+  font-size: 15.5px;
+  color: #fff4d7;
+  opacity: 0.56;
+  transition: opacity 0.2s;
+}
+[data-theme='overlay'] #panel .settings .plain:hover {
+  opacity: 1;
+}
+[data-theme='overlay'] #panel .settings .next {
+  display: none;
+}
+/* The note for the setting under the pointer, in the hand of the game's
+   passing messages. */
+[data-theme='overlay'] #panel .settings .status {
+  order: 2;
+  min-height: 3.5em;
+  padding-top: 4px;
+  font:
+    italic 20px/1.16 Quill,
+    serif;
+  color: #fff8db;
+}
+[data-theme='overlay'] #panel .settings .status i {
+  opacity: 0.66;
+}
+[data-theme='overlay'] #panel .settings .find {
+  order: 3;
+  display: block;
+  margin-top: 6px;
+  font-size: 15.5px;
+  background: var(--hair) 0 100% / 0 1px no-repeat;
+  transition: background-size 0.3s;
+}
+[data-theme='overlay'] #panel .settings .find:focus-within {
+  background-size: 100% 1px;
+}
+[data-theme='overlay'] #panel .settings .none {
+  color: var(--p-note);
+}
+/* A change that waits for a rebuild is asked for where the game asks for
+   everything else: in the prompt at the foot of the screen. */
+[data-theme='overlay'] #panel .settings .pending {
+  position: fixed;
+  left: calc((100vw - 516px) / 2);
+  bottom: max(11%, calc(var(--edge) * 0.74 + 70px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 46px 9px;
+  white-space: nowrap;
+  font-size: 19px;
+  background:
+    var(--hair) 50% 0 / 84% 1px no-repeat,
+    var(--hair) 50% 100% / 84% 1px no-repeat,
+    linear-gradient(90deg, transparent, #140f0df5 12%, #15110ef5 88%, transparent);
+}
+[data-theme='overlay'] #panel .settings .pending button,
+[data-theme='overlay'] #panel .settings .pending button:hover {
+  padding: 4px 10px 2px;
+  border-radius: 3px;
+  background: var(--gold);
+  color: #271912;
+  font-size: 15px;
+  letter-spacing: 0.045em;
+  text-shadow: none;
+}
+
+/* ───────────────────────── Candle ────────────────────────────────────────────
+   The whole screen goes to the dark of a de La Tour, with one candle on a
+   table. The pages stand to its left and the settings to its right, each
+   line as bright as it is near the flame. The line in hand is lit fully.
+   While a value changes, the dark draws back so the street can be seen. */
+[data-theme='candle'] {
+  --p-ground: #0b0603;
+  --p-ink: #f7dfba;
+  --p-accent: #ffcd90;
+  --p-note: #bd9268;
+  --p-rule: #ffcd9024;
+  --p-rule-strong: #ffcd9061;
+  --p-wash: #ffcd9012;
+}
+[data-theme='candle'] #scrim:not(.settings, .speech, .object, .playback) {
+  background: radial-gradient(ellipse 60% 74% at 50% 30%, #2a1508d9 0, #120904ee 46%, #060302f7 78%, #030201fa 100%);
+  backdrop-filter: blur(3px);
+}
+[data-theme='candle'] #scrim.speech {
+  background: linear-gradient(0deg, #060302f7 0, #0b0603db 30%, transparent 64%);
+}
+[data-theme='candle'] #panel {
+  background: none;
+  box-shadow: none;
+  color: var(--p-ink);
+  color-scheme: dark;
+  text-shadow: 0 0 26px #ff9a3c2e;
+}
+[data-theme='candle'] #panel kbd {
+  background: none;
+  border-color: var(--p-rule-strong);
+  color: var(--p-accent);
+}
+[data-theme='candle'] #panel .hours button {
+  color: var(--p-note);
+}
+[data-theme='candle'] #panel .hours button[aria-pressed='true'] {
+  background: none;
+  box-shadow: none;
+  color: #fff0d2;
+  text-shadow: 0 0 20px #ffb45a8c;
+}
+[data-theme='candle'] #panel .mix input {
+  accent-color: var(--p-accent);
+}
+[data-theme='candle'] #scrim.settings {
+  pointer-events: auto;
+}
+[data-theme='candle'] #scrim.settings #panel {
+  inset: 0;
+  width: auto;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  text-shadow: none;
+  font:
+    20px/1.25 Fell,
+    serif;
+}
+[data-theme='candle'] #scrim.settings #panel .x {
+  top: calc(var(--edge) * 0.7);
+  right: var(--edge);
+  z-index: 2;
+  font-size: 30px;
+  color: #b98d63;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+[data-theme='candle'] #scrim.settings #panel .x:hover {
+  opacity: 1;
+  color: #ffe6c0;
+}
+[data-theme='candle'] #panel .settings {
+  position: absolute;
+  inset: 0;
+  --fx: 40%;
+  --fy: 52%;
+  --side: 124px;
+  animation: gutter 4.7s infinite linear;
+}
+@keyframes gutter {
+  0%,
+  100% {
+    --flick: 1;
+  }
+  8% {
+    --flick: 0.9;
+  }
+  14% {
+    --flick: 0.97;
+  }
+  30% {
+    --flick: 0.84;
+  }
+  37% {
+    --flick: 1;
+  }
+  56% {
+    --flick: 0.93;
+  }
+  62% {
+    --flick: 0.8;
+  }
+  69% {
+    --flick: 0.98;
+  }
+  87% {
+    --flick: 0.9;
+  }
+}
+[data-theme='candle'] #panel .settings .scene {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+[data-theme='candle'] #panel .settings .scene i {
+  position: absolute;
+  display: block;
+}
+[data-theme='candle'] #panel .settings .dark {
+  inset: 0;
+  background: radial-gradient(ellipse 64% 78% at var(--fx) var(--fy), #1b0d05d6 0, #0c0603ee 40%, #040201fc 100%);
+  transition: opacity 0.9s;
+}
+/* While a value changes, the dark thins to dusk so the change can be
+   judged, and every line but the one in hand steps back. */
+[data-theme='candle'] #panel .settings.peek .dark {
+  opacity: 0.56;
+  transition-duration: 0.4s;
+}
+[data-theme='candle'] #panel .settings.peek :is(.row, .acts, .tabs button, .find, .next):not(:hover, :focus-within) {
+  --shown: 0.1;
+}
+[data-theme='candle'] #panel .settings :is(.status, .record, .script, h3) {
+  transition: opacity 0.5s;
+}
+[data-theme='candle'] #panel .settings.peek :is(.status, .record, .script, h3) {
+  opacity: 0.1;
+}
+[data-theme='candle'] #panel .settings.peek .row:is(:hover, :focus-within) {
+  text-shadow:
+    0 1px 2px #0a0503,
+    0 0 14px #0a0503;
+}
+[data-theme='candle'] #panel .settings .table {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(9vh + 34px);
+  background:
+    radial-gradient(ellipse 40% 150% at var(--fx) 0, #6a3c18d9 0, #2d180a8f 34%, transparent 74%),
+    linear-gradient(transparent, #060302f5 60%);
+  -webkit-mask: linear-gradient(transparent, #000 30px);
+  mask: linear-gradient(transparent, #000 30px);
+  opacity: calc(0.84 + 0.16 * var(--flick));
+}
+[data-theme='candle'] #panel .settings .glow {
+  left: var(--fx);
+  top: var(--fy);
+  width: 168vmin;
+  height: 168vmin;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, #ffae5233 0, #ff8a2e1a 24%, #ff6a1a0a 50%, transparent 74%);
+  mix-blend-mode: screen;
+  opacity: calc(0.76 + 0.24 * var(--flick));
+}
+[data-theme='candle'] #panel .settings .candle {
+  position: absolute;
+  left: 40%;
+  bottom: 9vh;
+  width: clamp(120px, 21vh, 178px);
+  translate: -50% 0;
+}
+[data-theme='candle'] #panel .settings .candle svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+[data-theme='candle'] #panel .settings .halo {
+  left: 50%;
+  top: 21%;
+  width: 290%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, #ffe2a66b 0, #ffb0522b 30%, #ff8a2e0f 56%, transparent 74%);
+  mix-blend-mode: screen;
+  opacity: calc(0.7 + 0.3 * var(--flick));
+}
+[data-theme='candle'] #panel .settings .flame,
+[data-theme='candle'] #panel .settings .flame .core {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: flame 3.3s infinite ease-in-out;
+}
+[data-theme='candle'] #panel .settings .flame .core {
+  animation-duration: 2.1s;
+  animation-direction: reverse;
+}
+@keyframes flame {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(0);
+  }
+  17% {
+    transform: scale(0.97, 1.05) skewX(-1.7deg);
+  }
+  36% {
+    transform: scale(1.03, 0.96) skewX(1.2deg);
+  }
+  54% {
+    transform: scale(0.98, 1.07) skewX(-0.6deg);
+  }
+  71% {
+    transform: scale(1.02, 0.98) skewX(2deg);
+  }
+  86% {
+    transform: scale(0.99, 1.03) skewX(-1deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='candle'] #panel .settings,
+  [data-theme='candle'] #panel .settings .flame,
+  [data-theme='candle'] #panel .settings .flame .core {
+    animation: none;
+  }
+}
+/* Each line takes its light from --near, which the menu sets from the
+   line's distance to the flame. The line in hand is lit fully. */
+[data-theme='candle'] #panel .settings :is(.row, .acts, .tabs button, .find, .next) {
+  --lit: var(--near, 0.5);
+  color: color-mix(in srgb, #ffe9c6 calc(var(--lit) * 100%), #8f4d22);
+  opacity: calc((0.1 + 0.9 * var(--lit)) * (0.91 + 0.09 * var(--flick)) * var(--shown, 1));
+  transition:
+    opacity 0.5s,
+    color 0.5s,
+    text-shadow 0.5s;
+}
+[data-theme='candle'] #panel .settings .tabs button {
+  --lit: min(var(--near, 0.5), 0.56);
+}
+[data-theme='candle'] #panel .settings .row:is(:hover, :focus-within),
+[data-theme='candle'] #panel .settings .tabs button:is(:hover, :focus-visible, [aria-selected='true']),
+[data-theme='candle'] #panel .settings :is(.acts, .find):is(:hover, :focus-within) {
+  --lit: 1;
+  text-shadow: 0 0 24px #ffb45a66;
+  transition-duration: 0.18s;
+}
+[data-theme='candle'] #panel .settings .index {
+  position: absolute;
+  right: calc(100% - var(--fx) + var(--side));
+  top: var(--fy);
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+[data-theme='candle'] #panel .settings .tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+[data-theme='candle'] #panel .settings .tabs button {
+  padding: 0;
+  font-size: clamp(22px, 3.5vh, 31px);
+  line-height: 1.58;
+  white-space: nowrap;
+}
+[data-theme='candle'] #panel .settings .tabs .ico,
+[data-theme='candle'] #panel .settings .tabs b {
+  display: none;
+}
+[data-theme='candle'] #panel .settings .find {
+  display: block;
+  width: 150px;
+  margin-top: 18px;
+  font:
+    italic 21px/1.3 Quill,
+    serif;
+}
+[data-theme='candle'] #panel .settings .sheet {
+  position: absolute;
+  left: calc(var(--fx) + var(--side));
+  top: 6vh;
+  bottom: calc(9vh + 64px);
+  width: min(480px, calc(100% - var(--fx) - var(--side) - var(--edge)));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+[data-theme='candle'] #panel .settings .pages {
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 10px 0;
+}
+[data-theme='candle'] #panel .settings h3 {
+  display: none;
+}
+[data-theme='candle'] #panel .settings.finding h3 {
+  display: block;
+  margin: 12px 0 2px;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #b98d63;
+}
+[data-theme='candle'] #panel .settings .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 14px;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 0.44em 0 0.5em;
+}
+[data-theme='candle'] #panel .settings .ctl {
+  text-align: right;
+  white-space: nowrap;
+}
+[data-theme='candle'] #panel .settings .select .ctl {
+  cursor: pointer;
+}
+/* Only the value shows. A click on it moves to the next. */
+[data-theme='candle'] #panel .settings .pick button {
+  display: none;
+  padding: 0;
+}
+[data-theme='candle'] #panel .settings .pick [aria-checked='true'] {
+  display: inline-block;
+}
+[data-theme='candle'] #panel .settings .pick:after {
+  content: '›';
+  display: inline-block;
+  width: 0;
+  opacity: 0;
+  transform: translateX(-2px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+[data-theme='candle'] #panel .settings .row:is(:hover, :focus-within) .pick:after {
+  opacity: 0.7;
+  transform: translateX(7px);
+}
+[data-theme='candle'] #panel .settings .unit {
+  margin-left: 1px;
+  opacity: 0.75;
+}
+[data-theme='candle'] #panel .settings .num:focus {
+  box-shadow: 0 1px currentColor;
+}
+/* A slider is a thread of light under its line, with an ember on it. */
+[data-theme='candle'] #panel .settings input[type='range'] {
+  --tw: 9px;
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  width: calc(100% - 26px);
+  height: 18px;
+  opacity: 0.6;
+  transition: opacity 0.3s;
+  --track:
+    linear-gradient(currentColor, currentColor) 0 50% / var(--here) 1px no-repeat,
+    linear-gradient(currentColor, currentColor) var(--usual) calc(50% - 4px) / 1px 3px no-repeat,
+    linear-gradient(#ffcd9038, #ffcd9038) 0 50% / 100% 1px no-repeat;
+}
+[data-theme='candle'] #panel .settings .row:is(:hover, :focus-within) input[type='range'] {
+  opacity: 1;
+}
+[data-theme='candle'] #panel .settings input[type='range']::-webkit-slider-runnable-track {
+  height: 18px;
+  background: var(--track);
+}
+[data-theme='candle'] #panel .settings input[type='range']::-moz-range-track {
+  height: 18px;
+  background: var(--track);
+}
+[data-theme='candle'] #panel .settings input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffe3b0;
+  box-shadow:
+    0 0 9px 2px #ff9a3ca6,
+    0 0 0 3px #0c0603;
+}
+[data-theme='candle'] #panel .settings input[type='range']::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffe3b0;
+  box-shadow:
+    0 0 9px 2px #ff9a3ca6,
+    0 0 0 3px #0c0603;
+}
+[data-theme='candle'] #panel .settings .back {
+  font-size: 15px;
+  align-self: center;
+}
+[data-theme='candle'] #panel .settings .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: 16px;
+  font-size: 16px;
+}
+[data-theme='candle'] #panel .settings .plain {
+  padding: 2px 0;
+  opacity: 0.7;
+}
+[data-theme='candle'] #panel .settings .plain:hover {
+  opacity: 1;
+}
+[data-theme='candle'] #panel .settings .next {
+  display: none;
+}
+[data-theme='candle'] #panel .settings .status {
+  position: absolute;
+  left: calc(var(--fx) + var(--side));
+  bottom: calc(9vh - 18px);
+  width: min(480px, calc(100% - var(--fx) - var(--side) - var(--edge)));
+  min-height: 2.5em;
+  font:
+    italic 21px/1.18 Quill,
+    serif;
+  color: #e3b07c;
+}
+[data-theme='candle'] #panel .settings .status i {
+  opacity: 0.62;
+}
+[data-theme='candle'] #panel .settings .none {
+  color: #b98d63;
+}
+[data-theme='candle'] #panel .settings .pending {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--edge) * 0.8);
+  translate: -50% 0;
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  white-space: nowrap;
+  font-size: 18px;
+  color: #f1cfa2;
+}
+[data-theme='candle'] #panel .settings .pending button {
+  padding: 5px 14px 3px;
+  box-shadow: 0 0 0 1px #ffcd9080;
+  color: #ffe9c6;
+}
+[data-theme='candle'] #panel .settings .pending button:hover {
+  background: #ffcd901f;
+}
+[data-theme='candle'] #panel .settings :is(pre, textarea) {
+  color: #d9b78d;
+}
+[data-theme='candle'] #panel .settings .script {
+  font-size: 15px;
+  color: #b98d63;
+}
+
+/* ───────────────────────── Paper ─────────────────────────────────────────────
+   One sheet from a printer's stack, lying on others. The names are printed.
+   The values are written in by hand in brown ink, and a ruled line under a
+   name is its slider, with a pen stroke for the mark. A page turns on its
+   left edge. */
+[data-theme='paper'] #scrim.settings {
+  background: radial-gradient(ellipse 50% 110% at 100% 50%, #0d0a0c7a, transparent 72%);
+}
+[data-theme='paper'] #scrim.settings #panel {
+  --hand: #4a3019;
+  top: 50%;
+  right: calc(var(--edge) * 1.15);
+  width: min(540px, 100vw - 24px);
+  height: min(770px, 100dvh - var(--edge));
+  padding: 0;
+  translate: 0 -50%;
+  rotate: -0.4deg;
+  background: none;
+  box-shadow: none;
+  perspective: 1900px;
+  perspective-origin: 30% 50%;
+  font:
+    18px/1.25 Fell,
+    serif;
+  animation: laid 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes laid {
+  from {
+    opacity: 0;
+    translate: 22px -48%;
+    rotate: 1.6deg;
+  }
+}
+/* The sheets beneath. */
+[data-theme='paper'] #scrim.settings #panel:before,
+[data-theme='paper'] #scrim.settings #panel:after {
+  content: '';
+  position: absolute;
+  inset: 2px -3px -4px 3px;
+  rotate: 0.95deg;
+  background: var(--paper-grain), #e6dcc4;
+  box-shadow:
+    0 1px 2px #0006,
+    0 18px 40px -10px #000b;
+}
+[data-theme='paper'] #scrim.settings #panel:after {
+  inset: 1px -1px -2px 1px;
+  rotate: 0.4deg;
+  background: var(--paper-grain), #ece3cd;
+  box-shadow: 0 1px 2px #0004;
+}
+[data-theme='paper'] #panel .settings,
+[data-theme='paper'] #panel .settings .face {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'tabs tabs' 'pages pages' 'status status' 'find next';
+  padding: 34px 48px 24px 52px;
+  color: var(--p-ink);
+  background:
+    linear-gradient(transparent calc(50% - 1px), #fffdf55c calc(50% - 1px), transparent 50%, #5b432414 50%, transparent calc(50% + 2px)),
+    linear-gradient(158deg, #fffbf03d, transparent 42%, #4c351c1f),
+    var(--paper-grain), var(--paper-cloud),
+    #efe7d3;
+  box-shadow:
+    0 0 0 0.5px #5b43242e,
+    0 1px 1.5px #0005,
+    0 10px 22px -12px #0009;
+}
+[data-theme='paper'] #panel .settings :is(.index, .sheet) {
+  display: contents;
+}
+[data-theme='paper'] #scrim.settings #panel .x {
+  top: 9px;
+  right: 14px;
+  z-index: 3;
+  font-size: 25px;
+  color: #6c6156;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+[data-theme='paper'] #scrim.settings #panel .x:hover {
+  opacity: 1;
+  color: var(--p-ink);
+}
+/* The running head: every page by name, the open one upright. */
+[data-theme='paper'] #panel .settings .tabs {
+  grid-area: tabs;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 4px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #2a1f1438;
+}
+[data-theme='paper'] #panel .settings .tabs button {
+  padding: 0;
+  font:
+    italic 17px/1.3 Quill,
+    serif;
+  color: #6c6156;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+[data-theme='paper'] #panel .settings .tabs button:hover {
+  color: var(--p-ink);
+}
+[data-theme='paper'] #panel .settings .tabs [aria-selected='true'] {
+  font:
+    14.5px/1.5 Fell,
+    serif;
+  color: var(--p-ink);
+}
+[data-theme='paper'] #panel .settings .tabs .ico {
+  display: none;
+}
+/* A page with changes carries a pen dot. */
+[data-theme='paper'] #panel .settings .tabs b {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--hand);
+  overflow: hidden;
+  text-indent: 9px;
+  vertical-align: 7px;
+}
+[data-theme='paper'] #panel .settings .pages {
+  grid-area: pages;
+  overflow: auto;
+  scrollbar-width: none;
+  padding-bottom: 18px;
+  -webkit-mask: linear-gradient(#000 calc(100% - 22px), transparent);
+  mask: linear-gradient(#000 calc(100% - 22px), transparent);
+}
+[data-theme='paper'] #panel .settings h3 {
+  margin: 20px 0 5px;
+  font-size: 38px;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  font-variant-ligatures: common-ligatures discretionary-ligatures;
+}
+[data-theme='paper'] #panel .settings.finding h3 {
+  margin: 18px 0 2px;
+  font-size: 24px;
+}
+/* Each line stands on a ruled line. */
+[data-theme='paper'] #panel .settings .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: baseline;
+  padding: 0.4em 0 0.26em;
+  border-bottom: 1px solid #2a1f1424;
+}
+[data-theme='paper'] #panel .settings .name {
+  color: #2b231c;
+}
+[data-theme='paper'] #panel .settings .ctl {
+  text-align: right;
+  white-space: nowrap;
+}
+[data-theme='paper'] #panel .settings .select .ctl {
+  cursor: pointer;
+}
+/* The value, in the hand. A click on it writes the next. */
+[data-theme='paper'] #panel .settings .pick button {
+  display: none;
+  padding: 0 1px;
+}
+[data-theme='paper'] #panel .settings .pick [aria-checked='true'] {
+  display: inline-block;
+}
+[data-theme='paper'] #panel .settings :is(.pick button, .read) {
+  font:
+    italic 23px/0.9 Quill,
+    serif;
+  color: var(--hand);
+}
+[data-theme='paper'] #panel .settings .unit {
+  margin-left: 1px;
+}
+[data-theme='paper'] #panel .settings .num:focus {
+  box-shadow: 0 1.5px var(--hand);
+}
+@keyframes written {
+  from {
+    clip-path: inset(-20% 100% -20% 0);
+  }
+  to {
+    clip-path: inset(-20% -6% -20% 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-theme='paper'] #panel .settings .pick [aria-checked='true'] {
+    animation: written 0.42s cubic-bezier(0.4, 0.1, 0.3, 1) backwards;
+  }
+  [data-theme='paper'] #panel .settings .page .row {
+    animation: none;
+  }
+  [data-theme='paper'] #panel .settings .page .row :is(.pick [aria-checked='true'], .read) {
+    animation: written 0.38s cubic-bezier(0.4, 0.1, 0.3, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 24ms + 90ms);
+  }
+  /* A page that came back under a sheet already filled in is not written a
+     second time: its writing starts as if long finished. */
+  [data-theme='paper'] #panel .settings .page.still .row :is(.pick [aria-checked='true'], .read) {
+    animation-delay: -2s;
+  }
+  [data-theme='paper'] #panel .settings .leaf * {
+    animation: none !important;
+  }
+}
+/* The ruled line is the slider. The pen has drawn along it as far as the
+   value and left a stroke there. A printer's tick marks the usual place. */
+[data-theme='paper'] #panel .settings input[type='range'] {
+  --tw: 3px;
+  position: absolute;
+  left: 0;
+  bottom: -10px;
+  width: 100%;
+  height: 19px;
+  --track:
+    linear-gradient(var(--hand), var(--hand)) 0 50% / var(--here) 1.5px no-repeat,
+    linear-gradient(#2a1f1499, #2a1f1499) var(--usual) calc(50% + 4px) / 1px 4px no-repeat;
+}
+[data-theme='paper'] #panel .settings input[type='range']::-webkit-slider-runnable-track {
+  height: 19px;
+  background: var(--track);
+}
+[data-theme='paper'] #panel .settings input[type='range']::-moz-range-track {
+  height: 19px;
+  background: var(--track);
+}
+[data-theme='paper'] #panel .settings input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 3px;
+  height: 15px;
+  margin-top: 2px;
+  border: 0;
+  border-radius: 2px 1px 2px 1px;
+  background: var(--hand);
+  transform: rotate(9deg);
+  transition: transform 0.15s;
+}
+[data-theme='paper'] #panel .settings input[type='range']::-moz-range-thumb {
+  width: 3px;
+  height: 15px;
+  border: 0;
+  border-radius: 2px 1px 2px 1px;
+  background: var(--hand);
+  transform: rotate(9deg);
+}
+[data-theme='paper'] #panel .settings input[type='range']:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  transform: rotate(9deg) scale(1.3, 1.2);
+}
+[data-theme='paper'] #panel .settings .back {
+  position: absolute;
+  left: -24px;
+  top: 0.62em;
+  font-size: 15px;
+  color: var(--hand);
+}
+[data-theme='paper'] #panel .settings .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 14px 0 4px;
+}
+[data-theme='paper'] #panel .settings .plain {
+  padding: 2px 0;
+  font:
+    italic 18.5px/1.2 Quill,
+    serif;
+  color: #6c6156;
+  transition: color 0.2s;
+}
+[data-theme='paper'] #panel .settings .plain:hover {
+  color: var(--hand);
+}
+/* The note, in the hand, at the foot. */
+[data-theme='paper'] #panel .settings .status {
+  grid-area: status;
+  min-height: 2.4em;
+  padding-top: 8px;
+  font:
+    italic 19px/1.15 Quill,
+    serif;
+  color: var(--hand);
+}
+[data-theme='paper'] #panel .settings .status i {
+  opacity: 0.68;
+}
+[data-theme='paper'] #panel .settings .find {
+  grid-area: find;
+  align-self: end;
+  max-width: 170px;
+  font:
+    italic 18.5px/1.2 Quill,
+    serif;
+  color: #6c6156;
+}
+[data-theme='paper'] #panel .settings .find input {
+  color: var(--hand);
+}
+/* The catchword: the name of the next page, set at the foot as printers
+   set the first word of the page to come. */
+[data-theme='paper'] #panel .settings .next {
+  grid-area: next;
+  align-self: end;
+  padding: 0;
+  font-size: 16px;
+  color: #2b231c;
+  transition: color 0.2s;
+}
+[data-theme='paper'] #panel .settings .next:hover {
+  color: var(--hand);
+}
+/* The corner lifts when the catchword is pointed at. */
+[data-theme='paper'] #panel .settings:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  background: linear-gradient(135deg, #f8f2e3 0, #e9dfc7 40%, #c2b392 49.5%, #d3c7aa 50%, #e8dfc9 62%, #ece3cd 100%);
+  border-top-left-radius: 4px;
+  box-shadow: -3px -3px 7px -3px #0006;
+  transition:
+    width 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-theme='paper'] #panel .settings:has(.next:is(:hover, :focus-visible)):after {
+  width: 34px;
+  height: 34px;
+}
+[data-theme='paper'] #panel .settings .none {
+  font:
+    italic 20px Quill,
+    serif;
+  color: #6c6156;
+}
+[data-theme='paper'] #panel .settings .pending {
+  position: absolute;
+  left: 54px;
+  right: 50px;
+  bottom: 58px;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0 6px;
+  border-block: 1px solid var(--hand);
+  background: var(--paper-grain), #efe7d3;
+  font:
+    italic 19px/1.15 Quill,
+    serif;
+  color: var(--hand);
+}
+[data-theme='paper'] #panel .settings .pending span {
+  flex: 1;
+}
+[data-theme='paper'] #panel .settings .pending button {
+  flex: none;
+  font:
+    16px Fell,
+    serif;
+  color: var(--p-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hand);
+  text-underline-offset: 4px;
+}
+[data-theme='paper'] #panel .settings .script {
+  font-size: 15px;
+  color: #6c6156;
+}
+/* A sheet in the turn. */
+[data-theme='paper'] #panel .settings .leaf {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+[data-theme='paper'] #panel .settings .leaf .face {
+  z-index: auto;
+  box-shadow:
+    0 0 0 0.5px #5b43242e,
+    14px 8px 30px -8px #0009;
+}
+[data-theme='paper'] #panel .settings .leaf .face:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 30%, #3a281666);
+  opacity: 0;
+  animation: shaded 0.66s both;
+}
+[data-theme='paper'] #panel .settings .leaf.away {
+  animation: away 0.66s cubic-bezier(0.5, 0, 0.75, 0.5) both;
+}
+[data-theme='paper'] #panel .settings .leaf.home {
+  animation: away 0.6s cubic-bezier(0.5, 0, 0.75, 0.5) both reverse;
+}
+[data-theme='paper'] #panel .settings .leaf.home .face:after {
+  animation-direction: reverse;
+  animation-duration: 0.6s;
+}
+@keyframes away {
+  0% {
+    transform: rotateY(0);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotateY(-97deg);
+    opacity: 0;
+  }
+}
+@keyframes shaded {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Small screens. */
+/* A window too narrow for the full candle table: the flame moves left and
+   the page names grow smaller. The overlay's column covers most of such a
+   window, so the shade behind it is fuller and the title gives way. */
+@media (min-width: 701px) and (max-width: 1040px) {
+  [data-theme='overlay'] #scrim.settings {
+    background: linear-gradient(270deg, #0d0a0ce8 0, #0d0a0cd6 440px, #0d0a0c7a 620px, transparent 800px);
+  }
+  [data-theme='overlay']:has(#scrim.settings) header {
+    visibility: hidden;
+  }
+  [data-theme='candle'] #panel .settings {
+    --side: 66px;
+  }
+  [data-theme='candle'] #panel .settings .candle {
+    left: 37%;
+    width: clamp(96px, 15vh, 132px);
+  }
+  [data-theme='candle'] #panel .settings .tabs button {
+    font-size: 22px;
+  }
+  [data-theme='candle'] #panel .settings .find {
+    width: 120px;
+    font-size: 19px;
+  }
+  [data-theme='candle'] #panel .settings {
+    font-size: 18px;
+  }
+}
+@media (max-width: 700px) {
+  [data-theme='overlay'] #scrim.settings {
+    background: linear-gradient(0deg, #0d0a0cf5 0, #0d0a0ce6 50%, transparent 68%);
+  }
+  [data-theme='overlay'] #scrim.settings #panel {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: 60dvh;
+    padding: 12px 18px 12px;
+  }
+  [data-theme='overlay'] #scrim.settings #panel .x {
+    top: 12px;
+    right: 18px;
+  }
+  [data-theme='overlay'] #panel :is(.x, .settings .tabs button) {
+    width: 36px;
+    height: 36px;
+    padding: 7px;
+  }
+  [data-theme='overlay'] #panel .settings .tabs {
+    gap: 8px;
+    margin-right: 46px;
+  }
+  [data-theme='overlay'] #panel .settings .sheet {
+    margin-top: 14px;
+  }
+  [data-theme='overlay'] #panel .settings h3 {
+    margin-bottom: 6px;
+    font-size: 26px;
+  }
+  [data-theme='overlay'] #panel .settings .status,
+  [data-theme='overlay'] #panel .settings .find {
+    display: none;
+  }
+  [data-theme='overlay'] #panel .settings input[type='range'] {
+    width: 104px;
+  }
+  [data-theme='overlay'] #panel .settings .name {
+    white-space: normal;
+  }
+  [data-theme='overlay'] #panel .settings .row.select {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 14px;
+  }
+  [data-theme='overlay'] #panel .settings .pending {
+    left: 50%;
+    bottom: auto;
+    top: 12%;
+    white-space: normal;
+    width: 92%;
+    padding-inline: 18px;
+  }
+  [data-theme='candle'] #panel .settings {
+    --side: 0px;
+  }
+  [data-theme='candle'] #panel .settings .candle {
+    left: 50%;
+    bottom: 1.5vh;
+    width: 92px;
+  }
+  [data-theme='candle'] #panel .settings .index {
+    left: 18px;
+    right: 56px;
+    top: 16px;
+    translate: none;
+    align-items: stretch;
+  }
+  [data-theme='candle'] #panel .settings .tabs {
+    flex-direction: row;
+    gap: 18px;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  [data-theme='candle'] #panel .settings .tabs button {
+    font-size: 21px;
+  }
+  [data-theme='candle'] #panel .settings .find,
+  [data-theme='candle'] #panel .settings .status {
+    display: none;
+  }
+  [data-theme='candle'] #panel .settings .sheet {
+    left: 22px;
+    right: 22px;
+    top: 66px;
+    bottom: 216px;
+    width: auto;
+    justify-content: flex-start;
+  }
+  [data-theme='candle'] #panel .settings .pending {
+    top: auto;
+    bottom: 12px;
+    white-space: normal;
+    width: 90%;
+  }
+  [data-theme='paper'] #scrim.settings #panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 62dvh;
+    translate: none;
+    rotate: none;
+  }
+  [data-theme='paper'] #scrim.settings #panel:before,
+  [data-theme='paper'] #scrim.settings #panel:after {
+    display: none;
+  }
+  [data-theme='paper'] #panel .settings,
+  [data-theme='paper'] #panel .settings .face {
+    padding: 22px 26px 14px 30px;
+  }
+  [data-theme='paper'] #panel .settings .tabs {
+    flex-wrap: nowrap;
+    gap: 14px;
+    overflow: auto;
+    scrollbar-width: none;
+    margin-right: 22px;
+  }
+  [data-theme='paper'] #panel .settings h3 {
+    margin: 14px 0 2px;
+    font-size: 30px;
+  }
+  [data-theme='paper'] #panel .settings .status {
+    display: none;
+  }
+  [data-theme='paper'] #panel .settings .back {
+    left: -18px;
   }
 }

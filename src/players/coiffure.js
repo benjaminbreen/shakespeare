@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { group, tau, tint } from './geometry.js'
 import { random } from './random.js'
+import { S } from '../settings.js'
 
 const { sin, cos, PI, pow, abs, min, max } = Math
 const col = (h) => new T.Color(h)
@@ -24,6 +25,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
   const locks = traits.locks || 0
   const worn = traits.weather || 0
   const loose = []
+  const stranded = S.figures.hair === 'strands'
   const fall = group(parent)
   fall.name = 'Hair'
   function lock(pts, depth, seed, pale = 1) {
@@ -44,34 +46,51 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
     const pick = base.clone().multiplyScalar(pale * (0.87 + roll() * 0.32))
     const temple = abs(q.at(-1)[0]) > 0.13
     if (roll() < (temple ? grey : grey * 0.24)) pick.lerp(col(0xb7a998), grey * (0.52 + roll() * 0.32))
-    const offset = b.bins.get('hair').pos.length
-    panel(
-      fine ? 11 : 5,
-      q.length - 1,
-      (u, v, i, j) => {
-        const [up, right] = frames[j],
-          a = u * tau,
-          h = cos(a),
-          s = sin(a)
-        const [x, y, z, r] = q[j]
-        const streak = cos(6 * a + 2 * v + seed) * 0.72 + sin(8 * a + 2 * v + seed) * 0.47
-        const k = r * (1 + 0.012 * streak),
-          D = k * depth * h,
-          S = k * s
-        if (v > 0.58 && (bare || y < 0.206))
-          loose.push([offset + 3 * (j * (fine ? 12 : 6) + i), ss((v - 0.58) / 0.42), seed])
-        return [
-          x + up.x * D + right.x * S,
-          y + up.y * D + right.y * S,
-          z + up.z * D + right.z * S,
-          pick,
-          (0.74 + 0.39 * h + 0.17 * streak) * (0.79 + 0.26 * sin(PI * v)),
-        ]
-      },
-      'hair',
-      true,
-      true,
-    )
+    // One lock is either a single round rope or a few flat strands lying
+    // side by side. Strands differ a little in length, lift and colour, so
+    // the hair has a broken edge and no lock reads as a tube.
+    const strands = stranded ? (fine ? 5 : 3) : 1
+    const columns = stranded ? (fine ? 4 : 3) : fine ? 11 : 5
+    for (let n = 0; n < strands; n++) {
+      const across = stranded ? ((n + 0.5) / strands - 0.5) * 1.75 + 0.2 * (roll() - 0.5) : 0,
+        lift = stranded ? 0.42 * (1 - abs(across)) + 0.55 * (roll() - 0.5) : 0,
+        stop = stranded ? 0.74 + 0.26 * roll() : 1,
+        wide = stranded ? 0.34 : 1,
+        deep = stranded ? 0.42 : 1
+      const shade = stranded ? pick.clone().multiplyScalar(0.9 + 0.22 * roll()) : pick
+      const offset = b.bins.get('hair').pos.length
+      panel(
+        columns,
+        q.length - 1,
+        (u, v, i, j) => {
+          const [up, right] = frames[j],
+            a = u * tau,
+            h = cos(a),
+            s = sin(a)
+          const [x, y, z, r] = q[j]
+          const streak = cos(6 * a + 2 * v + seed) * 0.72 + sin(8 * a + 2 * v + seed) * 0.47
+          // A strand that stops short tapers to its own tip.
+          const taper = stop < 1 ? ss((stop - v) / 0.16) : 1
+          const k = r * (1 + 0.012 * streak) * (0.04 + 0.96 * taper),
+            D = k * depth * deep * h + r * depth * lift,
+            W = k * wide * s + r * across
+          if (v > 0.58 && (bare || y < 0.206))
+            loose.push([offset + 3 * (j * (columns + 1) + i), ss((v - 0.58) / 0.42), seed + n])
+          return [
+            x + up.x * D + right.x * W,
+            y + up.y * D + right.y * W,
+            z + up.z * D + right.z * W,
+            shade,
+            stranded
+              ? (0.8 + 0.3 * h + 0.07 * streak) * (0.82 + 0.22 * sin(PI * v)) * (1 - 0.16 * abs(across))
+              : (0.74 + 0.39 * h + 0.17 * streak) * (0.79 + 0.26 * sin(PI * v)),
+          ]
+        },
+        'hair',
+        true,
+        true,
+      )
+    }
   }
   panel(
     fine ? 42 : 20,
@@ -88,7 +107,9 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
         0.895 * c -
         0.007 * c * c +
         0.041 * Math.sin(4 * a) +
-        0.027 * sin(a * 9)
+        0.027 * sin(a * 9) +
+        // An uneven edge, so the hairline is not a drawn curve.
+        (stranded ? 0.022 * sin(a * 23 + id) * sin(a * 7 + 1.3 * id) : 0)
       const t = v * max(0.017, end),
         r = sin(t) * (1 + 0.013 * sin(a * 16 - 2 * v))
       return [
@@ -123,7 +144,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
       const r =
         0.161 * sin(u) +
         0.023 +
-        (traits.will ? 0.039 : 0.015) * f * f -
+        (traits.will ? (stranded ? 0.027 : 0.039) : 0.015) * f * f -
         0.013 * cos(6 * f + t * 5) -
         (bare ? 0 : 0.012 * f * f)
       points.push([
@@ -131,7 +152,9 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
         0.188 +
           0.192 * cos(u) -
           (traits.will
-            ? 0.134
+            ? stranded
+              ? 0.098
+              : 0.134
             : (bare ? 0.061 : 0.03) + locks * (bare ? 0.071 : 0.039) - (thin ? 0.014 : 0)) *
             f *
             f +

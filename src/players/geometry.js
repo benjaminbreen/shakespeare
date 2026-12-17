@@ -23,6 +23,9 @@ export class Batch {
   constructor() {
     this.bins = new Map()
     this.frame = new T.Matrix4()
+    // What the next pieces are made of. A figure's shader reads this to
+    // tell velvet from linen, leather, metal and skin.
+    this.kind = 0
   }
   local(x, y, z, angle, build) {
     const saved = this.frame
@@ -36,7 +39,8 @@ export class Batch {
     else if (rotation) q.setFromEuler(new T.Euler(...rotation, 'YXZ'))
     const mat = new T.Matrix4().compose(vec(x, y, z), q, vec(w, h, d)).premultiply(this.frame)
     const norm = new T.Matrix3().getNormalMatrix(mat)
-    if (!this.bins.has(skin)) this.bins.set(skin, { pos: [], norm: [], color: [], uv: [], index: [] })
+    if (!this.bins.has(skin))
+      this.bins.set(skin, { pos: [], norm: [], color: [], uv: [], index: [], kind: [], shade: [] })
     const b = this.bins.get(skin),
       a = geometry.attributes,
       offset = b.pos.length / 3
@@ -50,6 +54,9 @@ export class Batch {
       const ao = 0.86 + 0.14 * Math.min(1, Math.max(0, a.position.getY(i) + 0.55))
       b.color.push(c.r * ao, c.g * ao, c.b * ao)
       b.uv.push(a.uv.getX(i) * uv[0], a.uv.getY(i) * uv[1])
+      // Scenery makes its own bins without these two lists.
+      b.kind?.push(this.kind)
+      b.shade?.push(1)
     }
     if (geometry.index) for (let i of geometry.index.array) b.index.push(i + offset)
     else for (let i = 0; i < a.position.count; i++) b.index.push(i + offset)

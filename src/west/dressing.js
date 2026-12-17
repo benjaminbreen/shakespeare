@@ -1,3 +1,5 @@
+export { sweepings, drift, washing, lantern, ivy, herbPot, silks, weeds }
+
 // Shop fittings for the walk from Cheap to the bookstalls. These are
 // conjectural details. The plot walls supply positions for the brackets.
 import * as T from 'three'
@@ -250,7 +252,7 @@ function washing(b, x, z, X, Z, height, r) {
 }
 
 // Triangular creases catch the light as leaves turn over in flight.
-function drift(root, r) {
+function drift(root, r, clusters) {
   const g = new T.BufferGeometry()
   g.setAttribute(
     'position',
@@ -266,7 +268,7 @@ function drift(root, r) {
   for (let i = 0; i < 8; i++) index.push(8, i, (i + 1) % 8)
   g.setIndex(index)
   g.computeVertexNormals()
-  const count = 75
+  const count = clusters ? clusters.reduce((sum, q) => sum + q[4], 0) : 75
   const mesh = new T.InstancedMesh(g, new T.MeshLambertMaterial({ side: T.DoubleSide }), count)
   root.add(mesh)
   mesh.name = 'October gusts'
@@ -274,7 +276,7 @@ function drift(root, r) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const dummy = new T.Object3D(),
     colour = new T.Color()
-  const groups = [
+  const groups = clusters || [
     [0, -32, 11, 15, 14],
     [-0.2, -4, 12, 30, 14],
     [0.7, 18, 10, 17, 7],

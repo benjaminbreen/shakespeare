@@ -5,6 +5,8 @@ import { sheet, sweep } from './sculpt.js'
 import { random } from './random.js'
 import { complexion } from './likeness.js'
 import { coiffure } from './coiffure.js'
+import { S } from '../settings.js'
+import { look } from './surface.js'
 
 const { sin, cos, sqrt, exp, pow, abs, min, max, PI } = Math
 const mix = (a, b, t) => a + (b - a) * t
@@ -62,6 +64,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     .multiplyScalar(0.66 + 0.32 * warmth)
   const lipLower = lipUpper.clone().lerp(skin, 0.47).multiplyScalar(1.08)
   const browColor = tint(hair, 0.75)
+  const softHair = S.figures.faceHair === 'soft'
   const crevice = tint(undertone, 0.62)
   const freckles = random(id + 41)
   const base = group(parent)
@@ -98,7 +101,7 @@ export function portrait(parent, mats, traits, kit, fine) {
             const axis = 0.131 + (x > 0 ? 0.001 : 0) + (traits.tilt * (dx - eye)) / traits.eyeWidth
             blink = (axis - y) * (lid ? 1 - ss(v) : 1)
             if (edge) blink += (v - 0.35) * (top ? 0.0026 : -0.001) * sin(PI * u)
-            if (pupil) pupils.push([(k / 3) * 2, tu, tv])
+            if (pupil) pupils.push([(k / 3) * 2, tu, tv, x > 0 ? 1 : -1, 2 * u - 1, v])
           }
           const corner = ss((0.084 - dx) / 0.035) * ss((0.05 - abs(y - line(x))) / 0.035)
           const jaw = ss((0.026 - y) / 0.066)
@@ -242,6 +245,9 @@ export function portrait(parent, mats, traits, kit, fine) {
       q = x / mouth
     let k = 0.98 + 0.055 * sin(y * 9 + x * 4)
     let color = skin.clone()
+    // Extra colour over the plain complexion: 0 leaves the face as it was.
+    const more = S.figures.skinDetail,
+      soft = min(1, more)
     if (c > 0) {
       const w = ss(c * 2.5)
       const cheek = g((u - 0.092) / 0.055, (y - 0.088) / 0.033)
@@ -250,34 +256,39 @@ export function portrait(parent, mats, traits, kit, fine) {
       k +=
         w *
         (0.095 * cheek -
-          0.34 * socket -
+          (0.34 - 0.12 * soft) * socket -
           0.25 * g(x / (0.036 * noseWidth), (y - 0.06 + noseDrop) / 0.007) -
           0.14 * g((u - 0.051) / 0.012, (v - 0.001) / 0.009) -
           0.16 * g(x / 0.036, (y + 0.006) / 0.007) -
           (0.12 - (0.065 * traits.cheekWidth) / 0.079) * g((u - 0.095) / 0.032, (y - 0.035) / 0.034) -
-          0.41 * ss((y - 0.145) / 0.081) * g(x / 0.194))
+          (0.41 - 0.13 * soft) * ss((y - 0.145) / 0.081) * g(x / 0.194))
       k -=
         w *
         (0.39 * ageLines * g((u - eye) / 0.037, (y - 0.11) / 0.011) +
           0.19 * ageLines * g((u - 0.048 + 0.42 * (y - 0.057)) / 0.008, (y - 0.036) / 0.032) +
           0.08 * exposure * g((u - 0.127) / 0.026, (y - 0.096) / 0.082))
-      if (traits.beard !== 'clean' && traits.beard !== 'moustache' && traits.beard !== 'pointed') {
+      const trimmed = traits.beard === 'pointed' || traits.beard === 'moustache'
+      if (traits.beard !== 'clean' && (!trimmed || softHair)) {
         const shadow =
           ss((0.022 - y + 0.055 * (u / 0.14) ** 2) / 0.037) * ss((abs(x) + abs(v) - 0.021) / 0.04)
-        color.lerp(hair, (traits.beard === 'shadow' ? 0.61 : 0.47) * shadow)
+        // A shaved jaw still shows where the beard grows.
+        color.lerp(hair, (trimmed ? 0.16 : traits.beard === 'shadow' ? 0.61 : 0.47) * shadow)
       }
       if (ageLines > 0.21) {
         k -= 0.054 * w * gauss((y - 0.208 - 0.002 * cos(x * 49)) / 0.003, x / 0.092)
         k -= 0.042 * w * gauss((y - 0.219 - 0.002 * cos(x * 38)) / 0.003, x / 0.087)
       }
       const red =
-        ((0.178 + traits.sun) * cheek +
+        ((0.178 + traits.sun + 0.07 * more) * cheek +
           0.16 * wing +
-          0.17 * g(x / 0.027, (y - 0.084) / 0.019) +
+          (0.17 + 0.09 * more) * g(x / 0.027, (y - 0.084) / 0.019) +
+          0.06 * more * g(x / 0.05, (y + 0.05) / 0.022) +
           0.14 * socket) *
         w
       color.lerp(blush, red)
-      color.lerp(undertone, 0.19 * g((u - 0.056) / 0.066, (y + 0.026) / 0.05))
+      color.lerp(undertone, (0.19 + 0.07 * more) * g((u - 0.056) / 0.066, (y + 0.026) / 0.05))
+      // A paler brow and bridge, where the skin lies close over bone.
+      k += 0.05 * more * w * g(x / 0.07, (y - 0.2) / 0.03) + 0.04 * more * w * g(x / 0.012, (y - 0.115) / 0.03)
       const lipW = 0.84 * ss((1 - abs(q)) / 0.34) * w
       const lip =
         ss((0.0135 * traits.lipFullness + 0.003 * g((u - 0.015) / 0.01) - 0.006 * q * q - abs(v)) / 0.006) *
@@ -285,6 +296,8 @@ export function portrait(parent, mats, traits, kit, fine) {
       color.lerp(v > 0 ? lipUpper : lipLower, lip)
       k -= 0.53 * g(v / 0.0017) * lipW
     }
+    // Ears run redder than the cheek.
+    if (more) color.lerp(blush, 0.2 * more * g((u - 0.172) / 0.03, (y - 0.105) / 0.045))
     return [color, max(0.17, k) * (0.68 + 0.32 * ss((y + 0.09) / 0.073))]
   }
   // Each crease follows the local curvature, including the lid bags and
@@ -366,7 +379,10 @@ export function portrait(parent, mats, traits, kit, fine) {
           x = sin(ang) * w
         const z = (f + r) / 2 + (c * (f - r)) / 2 + (c > 0 ? detail(x, y, c) : 0)
         const [h, k] = tone(x, y, c)
-        return [x, y, z, h, k * (0.988 + 0.025 * rand())]
+        // Broad, soft mottling in place of a different brightness at every point.
+        const speck = 0.988 + 0.025 * rand(),
+          mottle = 1 + 0.016 * sin(x * 83 + id) * sin(y * 71 + 1.7 * id) + 0.01 * sin(x * 37 - y * 53 + id)
+        return [x, y, z, h, k * mix(speck, mottle, min(1, S.figures.skinDetail))]
       },
       'base',
       false,
@@ -409,7 +425,7 @@ export function portrait(parent, mats, traits, kit, fine) {
       (u, v) => {
         const x = (u - 0.5) * mouth * 1.96,
           y = line(x) + (v - 0.5) * 0.004 * max(0.03, 1 - (x / mouth) ** 2)
-        return [x, y, surface(x, y) + (fine ? 0.0064 : 0.0068), crevice, 0.57]
+        return [x, y, surface(x, y) + (fine ? 0.0064 : 0.0068), crevice, S.figures.skinDetail ? 0.36 : 0.57]
       },
       'base',
     )
@@ -525,8 +541,19 @@ export function portrait(parent, mats, traits, kit, fine) {
     const lid = (t) => mid + traits.tilt * t
     const upper = (t) => lid(t) + 0.0119 * traits.lid * pow(p(t), 0.82) * (1 - 0.17 * t)
     const lower = (t) => lid(t) - 0.0083 * traits.lid * pow(p(t), 0.88) * (1 + 0.14 * t)
-    const globe = (t, y) =>
-      surface(d * (eye + t * w), y) + p(t) * (0.013 - 0.004 * pow((y - lid(t)) / 0.014, 2))
+    // The eyeball is a ball that faces forward. Lying it along the slope of
+    // the cheek turns each iris outward and the pair looks wall-eyed. Only
+    // the corners follow the face, so the lids still meet the skin.
+    const forward = S.figures.eyes === 'forward',
+      ballRadius = 0.027,
+      apex = surface(d * eye, mid) + 0.013
+    const globe = (t, y) => {
+      const lying = surface(d * (eye + t * w), y) + p(t) * (0.013 - 0.004 * pow((y - lid(t)) / 0.014, 2))
+      if (!forward) return lying
+      const ball =
+        apex - ballRadius + sqrt(max(1e-6, ballRadius ** 2 - (t * w) ** 2 - (y - lid(t)) ** 2))
+      return mix(ball, lying, pow(abs(t), 3))
+    }
     part = 'eye'
     panel(
       fine ? 22 : 10,
@@ -585,7 +612,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     part = 'brow'
     panel(
       fine ? 23 : 12,
-      fine ? 4 : 2,
+      softHair ? (fine ? 6 : 4) : fine ? 4 : 2,
       (u, v) => {
         const x = d * (eye - 0.038 + u * 0.093),
           y =
@@ -595,18 +622,25 @@ export function portrait(parent, mats, traits, kit, fine) {
             0.005 * u ** 3 +
             0.0014 * d +
             (traits.browWeight || 1) * (v - 0.5) * 0.012 * pow(sin(PI * u), 0.48) * (1.42 - 0.87 * u)
+        const shade = 0.74 + v * 0.32 + 0.18 * cos(u * 38 - v * 2)
+        if (!softHair) return [x, y, surface(x, y) + 0.00185 + 0.002 * sin(PI * v), browColor, shade]
+        // Fade the brow into the skin at its edges and toward the temple.
+        const [under, k] = tone(x, y, 1)
+        // Full through the middle, soft at the upper and lower edge, and
+        // thinner toward the temple.
+        const thick = ss(min(v, 1 - v) / 0.2) * ss(u / 0.1) * (1 - 0.4 * ss((u - 0.6) / 0.4))
         return [
           x,
           y,
           surface(x, y) + 0.00185 + 0.002 * sin(PI * v),
-          browColor,
-          0.74 + v * 0.32 + 0.18 * cos(u * 38 - v * 2),
+          under.multiplyScalar(k).lerp(browColor.clone().multiplyScalar(0.8 + 0.2 * v + 0.1 * cos(u * 38 - v * 2)), 0.95 * thick),
+          1,
         ]
       },
       'base',
       d < 0,
     )
-    for (let i = 0; i < (fine ? 17 : 0); i++) {
+    for (let i = 0; i < (fine ? (softHair ? 30 : 17) : 0); i++) {
       const u = rand() * 0.95,
         t = eye - 0.038 + 0.092 * u,
         y =
@@ -661,10 +695,16 @@ export function portrait(parent, mats, traits, kit, fine) {
             0.023 * u -
             0.45 * noseDrop +
             curl * u ** 3 +
-            (0.004 * sin(PI * u) + (v - 0.53) * (long ? 0.035 : 0.025)) * t +
+            (0.004 * sin(PI * u) + (v - 0.53) * (long ? 0.035 : 0.025) * (softHair ? 0.8 : 1)) * t +
             0.0007 * sin(17 * u + d)
-          const z = surface(x, y) + 0.0028 + 0.009 * sin(v * PI) * t + max(0, curl) * u ** 5 * 0.62
-          const light = 0.88 + 0.19 * sin(37 * u - v * 5) + 0.12 * cos(13 * u + v * 5)
+          const z =
+            surface(x, y) +
+            0.0028 +
+            (softHair ? 0.0068 : 0.009) * sin(v * PI) * t +
+            max(0, curl) * u ** 5 * 0.62
+          const light = softHair
+            ? 0.9 + 0.08 * sin(37 * u - v * 5) + 0.06 * cos(13 * u + v * 5) + 0.07 * sin(PI * v)
+            : 0.88 + 0.19 * sin(37 * u - v * 5) + 0.12 * cos(13 * u + v * 5)
           return [x, y, z, color, light]
         },
         'base',
@@ -702,9 +742,21 @@ export function portrait(parent, mats, traits, kit, fine) {
       (u, v) => {
         const a = (u - 0.5) * span * 2
         const [x, y, z] = tuft(a, v)
-        const fibre = 0.13 * cos(58 * a + v * 3) + 0.071 * sin(28 * a - 2 * v)
+        const fibre = (softHair ? 0.45 : 1) * (0.13 * cos(58 * a + v * 3) + 0.071 * sin(28 * a - 2 * v))
         const wiggle = 0.0017 * cos(23 * a + id * 0.03)
-        return [x, y + wiggle * (1 + v * 2), z + fibre * 0.013, color, 0.88 + fibre + 0.095 * sin(v * PI)]
+        const light = 0.88 + fibre + 0.095 * sin(v * PI)
+        if (!softHair) return [x, y + wiggle * (1 + v * 2), z + fibre * 0.013, color, light]
+        // Thin the top of the beard into the skin, so it grows from the jaw
+        // and does not sit on it like a mask.
+        const [under, k] = tone(x, y, 1)
+        const rooted = ss(v / 0.3) * (0.55 + 0.45 * ss(v / 0.7))
+        return [
+          x,
+          y + wiggle * (1 + v * 2),
+          z + fibre * 0.013 - 0.002 * (1 - ss(v / 0.25)),
+          under.multiplyScalar(k).lerp(color.clone().multiplyScalar(light), 0.25 + 0.75 * rooted),
+          1,
+        ]
       },
       'base',
       true,
@@ -775,6 +827,12 @@ export function portrait(parent, mats, traits, kit, fine) {
   const { position, uv, color } = base.children[0].geometry.attributes
   position.setUsage(T.DynamicDrawUsage)
   uv.setUsage(T.DynamicDrawUsage)
+  // The iris moves with the gaze. The catchlight and the shade of the upper
+  // lid stay where they are, so each eye keeps its place on the ball: the
+  // unmoved iris coordinate, how far along the eye, and how far up it.
+  const rest = new Float32Array(uv.count * 4)
+  for (const [k, u, v, , along, up] of pupils) rest.set([u, v, along, up], k * 2)
+  base.children[0].geometry.setAttribute('eyeRest', new T.BufferAttribute(rest, 4))
   cache.clear()
   const hairMotion = coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape)
   const wear = group(parent)
@@ -798,6 +856,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     narrow = 0.018,
     lastTime
   const toothColor = teeth.map((k) => color.array.slice(k, k + 3))
+  const ivory = S.figures.skinDetail ? [0.78, 0.7, 0.57] : [0.55, 0.38, 0.26]
 
   return (t, blink, gaze, brow, speak, smile, close, emotion, pose, stride) => {
     if (!close && !wasClose) return
@@ -818,7 +877,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     const showTeeth = open > 0.005
     if (showTeeth !== lastOpen) {
       for (const [i, k] of teeth.entries()) {
-        if (showTeeth) color.setXYZ(k / 3, 0.55, 0.38, 0.26)
+        if (showTeeth) color.setXYZ(k / 3, ...ivory)
         else color.array.set(toothColor[i], k)
       }
       color.needsUpdate = true
@@ -834,8 +893,9 @@ export function portrait(parent, mats, traits, kit, fine) {
     position.needsUpdate = true
     const glance = close ? gaze * 0.58 : 0,
       down = tired ? 0.38 : 0
-    for (const [k, x, y] of pupils) {
-      uv.array[k] = x - glance
+    const inward = 0.3 * look.eyesIn.value
+    for (const [k, x, y, side] of pupils) {
+      uv.array[k] = x - glance + side * inward
       uv.array[k + 1] = y + down - 0.18 * raise * 60 - 0.16 * shut
     }
     uv.clearUpdateRanges()

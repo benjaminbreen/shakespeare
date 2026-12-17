@@ -15,6 +15,8 @@ Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repositor
 | `/` | The Western Walk, or the last saved City walk |
 | `/?place=city&room=west` | Little Conduit |
 | `/?place=city&room=yard` | Paul’s Churchyard |
+| `/?place=helen` | Great St Helen’s, Bishopsgate |
+| `/?place=helen&room=chamber` | Will’s room |
 | `/?place=bank` | Bankside |
 | `/rose.html` | The Rose |
 | `/lab.html` | Character Lab |
@@ -27,7 +29,36 @@ Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repositor
 
 ## Offline copies
 
-`npm run build` also generates eight self-contained HTML files in `release/`. Open `The Western Walk.html` there for the current route or `Shakespeare in Trouble.html` for Bankside. Keep the HTML files together for links between scenes. Generated pages, large recordings and local test captures stay out of Git. The game imports the [Rose measurement register](<release/Rose measurements.csv>) at build time.
+`npm run build` also generates nine self-contained HTML files in `release/`. Open `The Western Walk.html` there for the current route or `Shakespeare in Trouble.html` for Bankside. Keep the HTML files together for links between scenes. Generated pages, large recordings and local test captures stay out of Git. The game imports the [Rose measurement register](<release/Rose measurements.csv>) at build time.
+
+## Will at home
+
+Open `release/Will at Home.html`, press **J** on a London walk, or use **Travel → St Helen’s**. At the start press **E** to examine the evidence for the lodging. Choose **Find the green door** and press **E** again to go upstairs. The door stands in for the stairs. The church and Crosby Place can be seen from outside.
+
+![Great St Helen’s with the lodging on the left](<release/Great St Helens.jpg>)
+
+Before going up, talk to Alice near the linen. Keep her line, or look at the washing itself to read the parish order. Try the pump opposite. Walk up to the writing table upstairs and press **E**. Write your own lines or copy a remark from the street into the draft. **Look at the page** shows the last few lines on the table. **Download the leaf** saves the full text. Press **Esc** to get up. The draft, local lines and washing choice stay in this browser when it allows local storage. Separate offline files can have separate saves.
+
+![Will with his quill at the casement](<release/Will writing.jpg>)
+
+The tax records associate Shakespeare with St Helen’s in 1597–98. His whereabouts in October 1593 are unknown. We follow Geoffrey Marsh’s proposed site and invent the household, room and conversations. See the evidence for the [lodgings](src/helens/Lodgings.md), [church](src/helens/Church.md) and [gate and Crosby Place](src/helens/Gate.md).
+
+## Sound on the London walks
+
+Walk, turn or tap the game to start the audio. **M** or the note icon mutes and resumes it. **H** opens the Guide. The Sound section has sliders for **Footsteps & actions**, **Surroundings** and **Music**. Use **Next song** to preview another piece. The browser remembers the sliders and mute setting where storage is available. Browser storage can differ between offline files.
+
+Four new instrumental pieces use the recordings and sampler from Monsoon. The first choice depends on where Will is and the hour. Each piece finishes even if he goes through a door. The streets remain audible for another 38–80 seconds before the next tune. The game plays all four before repeating one. The singers in Cheapside have a separate local ballad.
+
+| Piece | First heard in |
+| --- | --- |
+| The Green Casement | St Helen’s, other interiors or after dark |
+| The Draper’s Galliard | The City |
+| Two Oars to Bankside | Bankside and the Thames |
+| The Last Swallow | The fields and villages |
+
+Try **G → St Helen’s → Bishopsgate**. Walk east under the belfry, head across the grass and return to the green door. Compare a walking step with a run, jump, or a sudden reversal. Upstairs the boards and the mat sound different. At the desk the nib follows Will’s hand. Try **B** twice for rain and **T** for changes of hour.
+
+These are new compositions and interpretations of the environment. The [instrument list](public/art/instruments.txt) and [recording credits](public/art/footwork.txt) describe the sources, including the recordings shared with Young Darwin. The Rose and the Character Lab have separate controls.
 
 ## Street life and movement
 
@@ -85,7 +116,7 @@ A few things to try away from the crowd
 | X | Whistle for Patch |
 | K | Keep a gesture during the brief prompt after a bump |
 | N | Read overheard lines, replay gestures, consult sources |
-| M | Turn on the instrumental music and street sounds. Speech is subtitled. |
+| M | Mute or resume sound. H opens the mixer. Speech is subtitled. |
 | T | Switch between market morning, sundown and moonlight |
 
 The morning cast now includes the 28 original townspeople and 22 more on the western route. There are 16 households. Friends stop and talk, remember visits and spread rumours. The street book keeps up to 64 distinct lines. The incident pauses when you leave the City or open a panel. It continues while you walk between the market and the cathedral. The older film shows the original market.
@@ -96,7 +127,7 @@ Gestures use browser storage where available. To carry them to the lab, open N �
 
 [Read the location and object notes](London-sources.md)
 
-Both the original game and the Cheapside start include all five walks. Press **G** or tap **Travel**. Choose the name of a place to visit its street, or a trade to start facing its door. Walk through or use **E**. Inside, **E** examines an object and opens its source note. At a landmark the same key opens the historical entry. The link in each entry uses the web. The walk and downloadable location notes work offline.
+Both the original game and the Cheapside start include all six walks. Press **G** or tap **Travel**. Choose the name of a place to visit its street, or a trade to start facing its door. Walk through or use **E**. Inside, **E** examines an object and opens its source note. At a landmark the same key opens the historical entry. The link in each entry uses the web. The walk and downloadable location notes work offline.
 
 | Key | Destination or action |
 | --- | --- |
@@ -105,10 +136,11 @@ Both the original game and the Cheapside start include all five walks. Press **G
 | 8 | Spital Fields, weaver and bakehouse |
 | 9 | Stoke Newington, alehouse and dairy |
 | 0 | Shacklewell, dairy and bakehouse |
+| J | St Helen’s, Will’s room, churchyard and Bishopsgate |
 | T | Daylight, sundown, moonlight |
 | B | Clear weather, mist, rain |
 
-**Vary the streets** changes the four new locations. To revisit a layout, type its number and choose **Use layout**. **Original** restores 1593. A layout number controls the parcel widths, building designs, stock and planting where the plan allows them to vary. It leaves the historical landmarks, routes to the doors and the original Bankside walk in place. The places are separate scenes. The streets do not connect at their outer limits. Use Travel to move between them. Only the named rooms are open.
+**Vary the streets** varies the scenery in the five locations outside the original Bankside walk. To revisit a layout, type its number and choose **Use layout**. **Original** restores 1593. A layout number controls the parcel widths, building designs, stock and planting where the plan allows them to vary. It leaves the historical landmarks, routes to the doors and the original Bankside walk in place. The places are separate scenes. The streets do not connect at their outer limits. Use Travel to move between them. Only the named rooms are open.
 
 ## The Rose
 
@@ -211,7 +243,7 @@ At the end of the pier, ask for a wherry. The boat carries you to a second landi
 | V | Switch between first and third person |
 | E | Talk, read, board or skip to the landing |
 | T | Cycle afternoon, sunset and moonlight |
-| M | Toggle sound, initially off |
+| M | Mute or resume sound |
 | H or Esc | Guide, historical sources and graphics setting |
 | F | Hide or restore the interface |
 | 1–6 | Lane, inn, pier, bridge view, reverse view, Will’s portrait |
@@ -226,9 +258,17 @@ The London skyline is an interpretation. The river is narrow, the buildings on t
 - [Henslowe to Alleyn, 28 September 1593](https://henslowe-alleyn.org.uk/catalogue/mss-1/article-014/) is the source for the report about Pembroke’s Men pawning their clothes. Ned’s proposed scene is invented.
 - [Golding’s Ovid, printed in London in 1593](https://catalog.folger.edu/record/400620) is represented by a newly drawn book. The brief quotation from Book IV follows the [modernized extract printed by Shakespeare’s Globe](https://cdn.shakespearesglobe.com/uploads/2020/06/AMSND-Programme-for-digital-release-2.pdf#page=5).
 
-Bankside tests movement, art direction, lighting and encounters. The two memories last for the current session. Writing is confined to the short scene in the Workshop. There is no live language model, combat, staging or play export. There is no unpublished archival material in the game.
+Bankside tests movement, art direction, lighting and encounters. The two memories last for the current session. The Workshop plays a short writing scene. At St Helen’s you can write and export a draft. There is no live language model, combat or staging of a player’s text. There is no unpublished archival material in the game.
 
 ## Development
+
+For a quick playtest without a build, run `npm run play -- tests/plays/home.play`, `tests/plays/city.play` or `tests/plays/looks.play`. Each script starts the dev server, plays with the ordinary keys and mouse at fixed time steps, checks what it expects and saves stills and contact sheets in `review/play`. The first two take a few seconds. `looks.play` makes reference sheets of Will, the street faces, the walk and run, and each light and weather. To try things by hand, run `npm run play -- serve` in one terminal and send commands from another, for example `npm run play -- do "open city west; goto Cicely; use; shot talk"`. `npm run play -- help` lists the commands. Add `--built` to play the production build in `dist`, `--file "release/Will at Home.html"` for a standalone page, or `--webkit`. The commands live in [tests/play.mjs](tests/play.mjs). [tests/kit.mjs](tests/kit.mjs) holds the browser session for other test scripts to import.
+
+Press O in the game, or the cog, for the settings: camera, figures, skin and cloth, light and weather, picture, and the look of the menus. Changes show at once and are kept in the browser. A change to how figures are modelled waits for “Rebuild now”, which reloads the walk and puts Will back where he stood. The menu has three themes, chosen on its General page, which also dress the Travel, Guide and conversation panels. Overlay sets the lines over the street in the manner of the game’s own signs. Candle darkens the screen to one flame, and thins the dark while a value changes. Paper is a printed sheet with the values written in. In each, the arrow keys move between lines and change a choice, and Page Up and Page Down change the page. The settings are listed in [src/settings.js](src/settings.js) and the menu is [src/menu.js](src/menu.js). Scripts can use `gameSettings.describe()`, `gameSettings.set('camera.fov', 60)`, `gameSettings.preset('classic')` and `gameSettings.apply()` in the page, or put `?set=camera.fov=60;light.lamps=2` in the address. In a playtest, the commands are `setting`, `settings`, `preset` and `menu`; `hover`, `focus`, `press` and `pause` work the menu as a player would, and `see` checks an expression in the page. `npm run play -- tests/plays/settings.play` photographs the menu in each theme.
+
+Run `node tests/score.mjs` to render each piece, check its level and test the rests and sequence. Add `export` for the four recordings. After a build, run `node tests/hearing.mjs` to render a 42-second listening test with the game’s movement and writing animations. Add `live` to test the sound controls in a running browser, or `webkit` to select WebKit. The listening test uses fixed time steps and moves Will between locations. It needs FFmpeg. Local recordings go in `review/`.
+
+Run `node tests/home.mjs` after building to check the gate, room, neighbours, parish evidence, writing desk, download and saved draft. Add `webkit` to use WebKit. The test writes stills to `review/`.
 
 Read the [plan](London-plan.md) and [current log](Continuity.md) before making changes. After a build, run `node tests/west.mjs flow` and `node tests/west.mjs flow webkit` to test the passage, printed sheet, pursuit, saved walk, shop, sermon, repeated trips and phone views. Each writes the active collision map to review. Then run `node tests/continuity.mjs` for saved game state and `node tests/west-paths.mjs --bounds` to traverse the roads from Cheapside on foot. `node tests/west.mjs` captures street views. `node tests/west-film.mjs video` makes the short film with sound.
 
@@ -238,7 +278,7 @@ Run `node tests/light.mjs` to compare lighting at several positions and check th
 
 Run `node tests/cheap.mjs` after building to check market conversations, the chase, gestures, time changes, navigation and phone views. That test records the active collision bounds in review. Run `node tests/cheap-flow.mjs` next for five simulated minutes of pedestrian traffic and five additional chase variations on that plan. Use `node tests/cheap-film.mjs video` with FFmpeg to render the tour with staged cameras and the game’s audio. The market scripts live in [src/cheap](src/cheap/). They share the Street lab’s fixed-step collisions, foot placement, costume motion and gesture format.
 
-Run `npm ci` and `npm run dev`. Run `npm run build` for the web build and all eight standalone HTML files. The browser checks use Playwright with its installed browsers. Run `npm test`, `node tests/walk.mjs route` or `node tests/walk.mjs webkit`. Run `node tests/lab.mjs` or `node tests/lab.mjs webkit` to check the lab and the transfer to Bankside. These write images into `review`. Run `node tests/preview.mjs` with FFmpeg installed to record the preview using fixed frame steps and staged camera positions. Run `node tests/lab-preview.mjs` for a recording of the lab.
+Run `npm ci` and `npm run dev`. Run `npm run build` for the web build and all nine standalone HTML files. The browser checks use Playwright with its installed browsers. Run `npm test`, `node tests/walk.mjs route` or `node tests/walk.mjs webkit`. Run `node tests/lab.mjs` or `node tests/lab.mjs webkit` to check the lab and the transfer to Bankside. These write images into `review`. Run `node tests/preview.mjs` with FFmpeg installed to record the preview using fixed frame steps and staged camera positions. Run `node tests/lab-preview.mjs` for a recording of the lab.
 
 Use `node tests/street.mjs` and `node tests/street.mjs webkit` for Street in Chromium and WebKit. Use `node tests/encounters.mjs`, `node tests/footing.mjs` and `node tests/drape.mjs` for the movement checks. `node tests/street-preview.mjs` records the Street study using Chromium and FFmpeg.
 

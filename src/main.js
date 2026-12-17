@@ -1,3 +1,4 @@
+import { atHome, lodgingsNote, neighbour, prepareHome } from './helens/home.js'
 import { agility, actionPose } from './play/agility.js'
 import { westViews, districtName, landmarks } from './west/walk.js'
 import { readWalk, saveWalk, lastLayout } from './cheap/save.js'
@@ -15,7 +16,9 @@ import conduitNotes from './west/Conduit.md?raw'
 import cathedralNotes from './west/Cathedral.md?raw'
 import { journal, street } from './cheap/street.js'
 import { day } from './river.js'
-import { toggleSound, sound, streetSound } from './sound.js'
+import { toggleSound, sound, streetSound, footfall, listen, mixerHTML, wireMixer } from './sound.js'
+import { S, settings } from './settings.js'
+import { clearing, openSettings } from './menu.js'
 
 const $ = (id) => document.getElementById(id),
   { sin, cos, PI, atan2, hypot, abs, min, max } = Math
@@ -45,11 +48,13 @@ const renderer = new T.WebGLRenderer({
 })
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
-let lite = false
+let lite = S.picture.quality === 'light'
 function resize() {
   const w = innerWidth,
     h = innerHeight
-  renderer.setPixelRatio(min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))))
+  renderer.setPixelRatio(
+    min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) * S.picture.scale,
+  )
   renderer.setSize(w, h, false)
   cam.aspect = w / h
   cam.updateProjectionMatrix()
@@ -137,7 +142,7 @@ function assignCast() {
   residents = (district?.people || locals).map((data) => {
     const which = district ? available.findIndex((m) => m.kind === data.kind) : 0
     const [m] = available.splice(max(which, 0), 1)
-    Object.assign(m, { x: data.x, z: data.z, a: data.a, path: data.path })
+    Object.assign(m, { x: data.x, z: data.z, a: data.a, path: data.path, story: data.story })
     m.root.position.set(m.x, district ? 0.003 : 0.046, m.z)
     m.root.rotation.y = m.a
     return m
@@ -151,8 +156,9 @@ let period = 0,
   vx = 0,
   vz = 0,
   moving = 0,
-  zoom = 3.93,
-  boom = 3.93
+  zoom = S.camera.distance,
+  boom = S.camera.distance
+let composition = null
 let mode = '',
   focus = null,
   target = null,
@@ -168,10 +174,23 @@ const eye = vec(),
   direction = vec()
 const inRoom = () =>
   district ? !!district.roomAt(p.x, p.z) : p.x < -4 && p.x > -13 && p.z > 7.96 && p.z < 16.04
-const isWater = () => !district && (p.z < 2.3 || !!ride)
+function groundAt(x, z) {
+  if (district) {
+    const room = district.roomAt(x, z)
+    return room ? (room.floor ?? 0.036) : 0.001
+  }
+  return z < 0 ? 0.063 : inRoom() ? 0.045 : 0.028
+}
 function free(x, z, r) {
   if (district) {
-    if (city ? x < -31.6 || x > 36 || z < -165 || z > 36.3 : abs(x) > 37 || abs(z) > 36) return false
+    if (
+      district.close
+        ? x < -68.18 || x > 44.9 || z < -36.2 || z > 36.7
+        : city
+          ? x < -31.6 || x > 36 || z < -165 || z > 36.3
+          : abs(x) > 37 || abs(z) > 36
+    )
+      return false
   } else {
     if (abs(x) > 33.55 || z > 34.4 || z < -7.69) return false
     if (z < 0.25 && min(abs(x), abs(x - 29)) > 1.17) return false
@@ -181,15 +200,40 @@ function free(x, z, r) {
   return true
 }
 const traveller = { vx: 0, vz: 0, speed: 0, angle: 0 }
-const roamMoves = agility(traveller, false, (name) => streetSound(name, 1, 0), inRoom)
+const roamMoves = agility(traveller, false, footfall, inRoom)
+listen(
+  () => ({
+    district,
+    p,
+    yaw,
+    t,
+    period,
+    weather,
+    ride: !!ride,
+    room: district ? district.roomAt(p.x, p.z)?.key : inRoom() ? 'inn' : null,
+    deck: city && city.moves.floor() > 0.08,
+    writing: mode === 'object' && !!focus?.writing,
+  }),
+  params.has('check'),
+)
 let cameraLift = 0,
   runView = 0,
   overShoulder = 0
+// Where the camera has swung to clear a wall, and how far it has moved
+// into Will's own eyes when no clear place is left.
+let swingYaw = 0,
+  swingLift = 0,
+  swungTo = null,
+  cramped = false,
+  through = 0
 function place(x, z, a, tilt) {
   cameraLift = runView = overShoulder = 0
+  swingYaw = swingLift = through = 0
+  swungTo = null
+  cramped = false
   roamMoves.reset()
   Object.assign(traveller, { vx: 0, vz: 0, angle: PI - a, speed: 0 })
-  p.set(x, district ? (district.roomAt(x, z) ? 0.04 : 0.001) : 0.052, z)
+  p.set(x, district ? groundAt(x, z) : 0.052, z)
   yaw = a
   pitch = tilt
   will.root.rotation.y = PI - a
@@ -265,6 +309,7 @@ function visit(id, shop = null, fresh = false) {
     city = null
     district?.dispose()
     district = next
+    if (district.close) prepareHome(district.close)
     scene.add(next.root)
     bankside.visible = false
     blocks = next.blocks
@@ -302,7 +347,8 @@ function visit(id, shop = null, fresh = false) {
     say('Walk resumed · G opens travel')
   } else
     place(
-      ...(door?.approach ||
+      ...(district.close?.stops[shop] ||
+        door?.approach ||
         (city && Object.hasOwn(westViews, shop) && westViews[shop]) ||
         district.recipe.start),
     )
@@ -355,7 +401,23 @@ function people(dt) {
     m.root.visible = m.shade.visible = nearby < 44 && (!isInn || p.z > 3)
     if (m.root.visible) {
       m.shade.position.set(a.x, district ? 0.006 : 0.057, a.z)
-      m.update(t, dt, speed, focus === m || (!m.path && sin(t * 0.85 + m.seed) > 0.85) ? 'talk' : 'idle')
+      const foot = m.update(
+        t,
+        dt,
+        speed,
+        focus === m || (!m.path && sin(t * 0.85 + m.seed) > 0.85) ? 'talk' : 'idle',
+      )
+      if (foot && !ride) {
+        const dx = a.x - p.x,
+          dz = a.z - p.z,
+          d = hypot(dx, dz)
+        if (d < 5)
+          streetSound('step', 1 / (1 + 0.3 * d), Math.tanh((dx * cos(yaw) + dz * sin(yaw)) * 0.31), {
+            x: a.x,
+            z: a.z,
+            speed,
+          })
+      }
     }
   }
 }
@@ -411,7 +473,7 @@ function walk(dt) {
     roam()
   }
   traveller.speed = moving
-  p.y = traveller.y + (district ? (inRoom() ? 0.036 : 0.001) : p.z < 0 ? 0.063 : inRoom() ? 0.045 : 0.028)
+  p.y = traveller.y + groundAt(p.x, p.z)
 }
 function boardBoat() {
   const from = p.x > 14 ? 1 : 0
@@ -468,7 +530,8 @@ function travel(dt) {
   stroke = pace
   feet()
   row(t, pace)
-  will.update(t, dt, moving, ride ? 'sit' : 'idle')
+  const side = will.update(t, dt, moving, ride ? 'sit' : 'idle')
+  if (side && !ride && !mode) footfall('step', traveller, side)
   if (ride) passenger()
   else if (!city) actionPose(will, traveller)
   avatarShade.visible = !ride
@@ -476,9 +539,40 @@ function travel(dt) {
   avatarShade.material.opacity = 0.9 / (1 + traveller.y * 2.5)
 }
 const mobilePortrait = () => innerWidth < 680 && innerWidth < innerHeight
-let composition
+// Directions the camera may swing to, as [turn, lift] in radians.
+const swings = [
+  [0, 0.3],
+  [0.5, 0.1],
+  [-0.5, 0.1],
+  [0, 0.6],
+  [0.9, 0.2],
+  [-0.9, 0.2],
+  [0.5, 0.5],
+  [-0.5, 0.5],
+]
+// True where a wall, lintel or ceiling would hide Will from the camera.
+function walled(e) {
+  return (
+    (inRoom() && (e.y > groundAt(p.x, p.z) + 2.79 || e.y < groundAt(p.x, p.z) + 0.12)) ||
+    (!district && e.y > 2.33 && abs(e.x + 4) < 0.43 && abs(e.z - 12) < 1.3) ||
+    blocks.some(
+      (b) =>
+        b.high &&
+        (!b.top || e.y < b.top + 0.08) &&
+        (b.high !== 'lintel' || e.y > 2.22) &&
+        e.x > b.x - 0.21 &&
+        e.x < b.X + 0.21 &&
+        e.z > b.z - 0.21 &&
+        e.z < b.Z + 0.21,
+    )
+  )
+}
 function camera(dt) {
+  district?.close?.writer?.update(t, mode === 'object' && !!focus?.writing && !focus.paper)
+  const aboveLeaf = !composition && mode === 'object' && focus?.writing && mobilePortrait()
+  if (!aboveLeaf && cam.view?.enabled) cam.clearViewOffset()
   if (composition) {
+    if (composition.track) Object.assign(composition, composition.track())
     const { eye, aim, fov } = composition
     will.root.visible = !!composition.subject
     avatarShade.visible = !!composition.subject && !city?.world.will.motion.climb
@@ -491,17 +585,26 @@ function camera(dt) {
   if (city?.lens(cam)) return
   let portrait = mode === 'speech'
   if (mode === 'object') {
+    avatarShade.visible = false
     cam.position.set(...focus.view)
     cam.lookAt(...focus.focus)
     will.root.visible = false
     if (!mobilePortrait()) cam.translateX(cam.position.distanceTo(vec(...focus.focus)) * 0.223)
   } else if (portrait) {
+    // Stand back along the line from the speaker to Will and use a longer
+    // lens. Stop short of any wall behind Will.
     const v = focus.root.position
     const a = atan2(p.x - v.x, p.z - v.z)
-    const r = clamp(hypot(p.x - v.x, p.z - v.z), 1.65, 1.99)
-    const gap = city ? min(r, max(0.94, hypot(p.x - v.x, p.z - v.z))) : r
-    cam.position.set(v.x + sin(a) * gap, 1.57 * focus.root.scale.y, v.z + cos(a) * gap)
-    cam.lookAt(v.x, (city ? 1.42 : mobilePortrait() ? 1.25 : 1.3) * focus.root.scale.y, v.z)
+    const face = 1.5 * focus.root.scale.y
+    let gap = 0.9
+    for (; gap < S.camera.talkDistance; gap += 0.08) {
+      eye.set(v.x + sin(a) * (gap + 0.16), face, v.z + cos(a) * (gap + 0.16))
+      if (walled(eye)) break
+    }
+    const lens = S.camera.talkLens + max(0, 1.23 - cam.aspect) * 19
+    const half = gap * Math.tan((lens * PI) / 360)
+    cam.position.set(v.x + sin(a) * gap, face + 0.05, v.z + cos(a) * gap)
+    cam.lookAt(v.x, face - S.camera.talkHeight * half * (mobilePortrait() ? 1.5 : 1), v.z)
     will.root.visible = false
   } else {
     if (ride) will.root.getWorldPosition(anchor)
@@ -537,7 +640,6 @@ function camera(dt) {
         }
       }
       const h = clamp(pitch + 0.079 * overShoulder, -0.185, 0.93)
-      direction.set(-sin(yaw) * cos(h), sin(h), cos(yaw) * cos(h))
       const desired = inspecting
         ? 1.55
         : ride
@@ -545,50 +647,94 @@ function camera(dt) {
           : inRoom()
             ? min(2.81, zoom)
             : max(1.53, zoom - 0.42 * overShoulder)
-      let len = desired
-      // Shorten the orbit in a doorway, restoring it smoothly in open space.
-      if (!ride) {
+      const aimBoom = (a, v) => direction.set(-sin(a) * cos(v), sin(v), cos(a) * cos(v))
+      // How far the camera can go along the present direction before a wall.
+      const clearTo = () => {
+        if (ride) return desired
         for (let d = 0.08; d < desired; d += 0.067) {
           eye.copy(anchor).addScaledVector(direction, d)
-          if (
-            (eye.y > 2.79 && inRoom()) ||
-            (!district && eye.y > 2.33 && abs(eye.x + 4) < 0.43 && abs(eye.z - 12) < 1.3) ||
-            blocks.some(
-              (b) =>
-                b.high &&
-                (!b.top || eye.y < b.top + 0.08) &&
-                (b.high !== 'lintel' || eye.y > 2.22) &&
-                eye.x > b.x - 0.21 &&
-                eye.x < b.X + 0.21 &&
-                eye.z > b.z - 0.21 &&
-                eye.z < b.Z + 0.21,
-            )
-          ) {
-            len = max(0.15, d - 0.095)
-            break
+          if (walled(eye)) return max(0.15, d - 0.095)
+        }
+        return desired
+      }
+      aimBoom(yaw, h)
+      let len = clearTo(),
+        open = len,
+        choice = null
+      if (S.camera.walls === 'swing' && !ride && !inspecting && len < desired - 0.3) {
+        // Look for a clearer line beside or above Will before moving in.
+        // Stay with the present choice unless another is clearly better.
+        let best = len + (swungTo ? 0 : 0.4)
+        for (const side of swings) {
+          const v = clamp(h + side[1], -0.185, 1.05)
+          aimBoom(yaw + side[0], v)
+          const reach = clearTo()
+          const score = reach - 0.3 * abs(side[0]) - 0.45 * side[1] + (side === swungTo ? 0.4 : 0)
+          if (score > best) {
+            best = score
+            choice = side
+            open = reach
           }
         }
       }
+      const eyes = S.camera.closeUp === 'eyes' && !ride && !inspecting
+      const least = S.camera.minimum * (inRoom() ? 0.8 : 1)
+      cramped = eyes && (cramped ? open < least + 0.35 : open < least)
+      // Through Will's eyes the view has to match the way he walks.
+      if (cramped) choice = null
+      swungTo = choice
+      swingYaw = damp(swingYaw, choice ? choice[0] : 0, 5, dt)
+      swingLift = damp(swingLift, choice ? clamp(h + choice[1], -0.185, 1.05) - h : 0, 5, dt)
+      through = damp(through, cramped ? 1 : 0, 8, dt)
+      aimBoom(yaw + swingYaw, h + swingLift)
+      // Shorten the orbit in a doorway, restoring it smoothly in open space.
+      len = clearTo()
       boom = min(len, damp(boom, len, 7, dt))
       eye.copy(anchor).addScaledVector(direction, boom)
-      const fade = clamp((1.28 - boom) / 0.52, 0, 1)
-      eye.y += 0.32 * fade
+      if (!eyes) eye.y += 0.32 * clamp((1.28 - boom) / 0.52, 0, 1)
       cam.position.copy(eye)
       cam.position.y = max(0.17, cam.position.y)
-      const aimOffset = overShoulder * 0.201
+      const near = smoothstep(through, 0, 1)
+      if (near > 0.001) {
+        // Travel along the line of sight to Will's eyes.
+        eye.copy(anchor)
+        eye.y += 1.64 * will.root.scale.y - 1.32
+        cam.position.lerp(eye, near)
+      }
+      const aimOffset = overShoulder * 0.201 * (1 - near)
       cam.lookAt(
         direction
           .multiplyScalar(-2)
           .add(cam.position)
           .addScaledVector(eye.set(cos(yaw), 0.26, sin(yaw)), -aimOffset),
       )
-      will.root.visible = boom > 0.85
+      will.root.visible = eyes ? near < 0.3 : boom > 0.85
     }
   }
+  const wide = S.camera.fov
   let fov =
-    mode === 'object' ? 49 : portrait ? 41 : first ? 68 : inspecting ? 42 : ride ? 55 : inRoom() ? 62 : 53
-  if (!mode && !inspecting) fov += runView * (first ? 3.4 : 4.8)
+    mode === 'object'
+      ? 49
+      : portrait
+        ? S.camera.talkLens
+        : first
+          ? wide + 15
+          : inspecting
+            ? 42
+            : ride
+              ? wide + 2
+              : inRoom()
+                ? wide + 9
+                : wide
+  if (!portrait && mode !== 'object' && !first) fov += (wide + 15 - fov) * smoothstep(through, 0, 1)
+  if (!mode && !inspecting && S.camera.runWiden) fov += runView * (first ? 3.4 : 4.8)
   fov += max(0, 1.23 - cam.aspect) * 19
+  if (aboveLeaf) {
+    // Put the desk in the visible area above the editor on a narrow phone.
+    fov = focus.paper ? 80 : 91
+    if (!cam.view?.enabled || cam.view.fullWidth !== innerWidth || cam.view.fullHeight !== innerHeight)
+      cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.302, innerWidth, innerHeight)
+  }
   if (abs(fov - cam.fov) > 0.01) {
     cam.fov = fov
     cam.updateProjectionMatrix()
@@ -604,12 +750,14 @@ function say(s) {
   toastUntil = t + 2.3
 }
 function close() {
+  if ($('scrim').contains(document.activeElement)) document.activeElement.blur()
   if (mode === 'playback') city?.leaveFilm()
   mode = ''
   focus = null
   keys.clear()
   $('scrim').hidden = true
   $('scrim').className = ''
+  if (composition?.menu) composition = null
 }
 function display(type, label, title, body, buttons = []) {
   mode = type
@@ -786,7 +934,8 @@ function help() {
     'help',
     'Shakespeare in Trouble',
     district?.recipe.name || 'A walk on Bankside',
-    `<p>${city ? 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the street book. At the Little Conduit, climb the scaffold on the left or pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.' : district ? 'Walk through a signed doorway and press E to examine the work inside. G opens the travel book. Look for an entry beside the local landmark.' : 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.'}</p>
+    `<p>${city ? 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the street book. At the Little Conduit, climb the scaffold on the left or pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.' : district?.close ? 'Look for the green door on the north side of the close. E takes you upstairs. At the table you can write your own lines and copy remarks from neighbours or Cheapside. Visit the pump, both doors of the church and the washing by the little garden. Press J to return to the close.' : district ? 'Walk through a signed doorway and press E to examine the work inside. G opens the travel book. Look for an entry beside the local landmark.' : 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.'}</p>
+ ${mixerHTML()}
  <div class="grid">${[
    ['WASD', 'Walk'],
    ['Shift', 'Run'],
@@ -804,9 +953,11 @@ function help() {
    ['E', 'Interact'],
    ['T', 'Time of day'],
    ['G', 'Travel'],
+   ['J', 'St Helen’s'],
    ['B', 'Weather'],
    ['M', 'Sound'],
    ['F', 'Hide interface'],
+   ['O', 'Settings'],
    ['H', 'Guide'],
    ['R', 'The Rose'],
  ]
@@ -819,12 +970,12 @@ function help() {
       [
         lite ? 'Restore fine detail' : 'Use lighter graphics',
         () => {
-          lite = !lite
-          resize()
+          settings.set('picture.quality', lite ? 'fine' : 'light')
           close()
           say(lite ? 'Light graphics' : 'Fine detail')
         },
       ],
+      ['Settings', () => menu()],
       ...(city ? [['Street book', () => city.notes()]] : []),
       ['Enter the Rose ↗', toRose],
       [
@@ -839,7 +990,12 @@ function help() {
       ['Return', close],
     ],
   )
+  wireMixer(guide)
   guide.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => reset(+b.dataset.go)))
+}
+function inspect(item, title, body, buttons) {
+  focus = item
+  display('object', 'St Helen’s &nbsp; · &nbsp; October 1593', title, body, buttons)
 }
 function nearby() {
   let best = 2.54,
@@ -856,7 +1012,29 @@ function nearby() {
     const facingDoor = door && cos(atan2(door.x - p.x, p.z - door.z) - yaw) > 0.9
     const conversation = city?.near()
     const site = city && !city.world.will.motion.climb && city.world.will.y < 0.12 && landmarks(p)
-    if (q?.key === 'greyhound')
+    if (district.close)
+      atHome({
+        district,
+        p,
+        residents,
+        offer,
+        record,
+        display,
+        close,
+        say,
+        visit,
+        place,
+        inspect,
+        talk: (actor, trade, name, line, buttons) => {
+          focus = actor
+          display('speech', trade, name, line, buttons)
+        },
+        profile: will.profile,
+        get lines() {
+          return bookOfCheap?.lines || readWalk(seed)?.lines || []
+        },
+      })
+    else if (q?.key === 'greyhound')
       offer('Read the dedication', () => {
         focus = q
         city.dedication()
@@ -912,7 +1090,9 @@ function nearby() {
     $('use').dataset.s = label
   }
   const placeLabel = district
-    ? district.roomAt(p.x, p.z)?.name || (city ? districtName(p) : district.recipe.name)
+    ? district.roomAt(p.x, p.z)?.name ||
+      district.close?.name(p) ||
+      (city ? districtName(p) : district.recipe.name)
     : ride
       ? 'On the Thames'
       : inRoom()
@@ -932,6 +1112,15 @@ function action(key) {
     else atlas()
     return
   }
+  if (key === 'KeyM' && mode === 'help') {
+    toggleSound()
+    return
+  }
+  if (key === 'KeyO') {
+    if (mode === 'settings') close()
+    else if (!mode || mode === 'help') menu()
+    return
+  }
   if (key === 'KeyN' && city) {
     if (mode === 'leaves') close()
     else city.notes()
@@ -943,6 +1132,10 @@ function action(key) {
   }
   if (key === 'Space' && !ride) {
     ;(city?.moves || roamMoves).jump()
+    return
+  }
+  if (key === 'KeyJ') {
+    visit('helen')
     return
   }
   if (key === 'KeyQ') city?.props.act()
@@ -971,7 +1164,6 @@ function action(key) {
   }
   if (key === 'KeyM') {
     const on = toggleSound()
-    $('audio').setAttribute('aria-pressed', String(on))
     say(on ? 'Sound on' : 'Sound off')
   }
   if (key === 'KeyT') {
@@ -989,7 +1181,7 @@ function action(key) {
   }
   if (/^Digit[1-6]$/.test(key)) reset(+key.slice(-1))
 }
-for (const [id, k] of Object.entries({ atlas: 'G', view: 'V', sun: 'T', audio: 'M', folio: 'H', use: 'E' }))
+for (const [id, k] of Object.entries({ atlas: 'G', view: 'V', sun: 'T', audio: 'M', cog: 'O', folio: 'H', use: 'E' }))
   $(id).onclick = (e) => {
     e.currentTarget.blur()
     action('Key' + k)
@@ -1009,8 +1201,14 @@ $('scrim').onclick = (e) => {
 }
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
-  if (e.target instanceof HTMLInputElement && e.code !== 'Escape') {
-    if (e.code === 'Enter') $('changePlan').click()
+  if (
+    (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) &&
+    e.code !== 'Escape'
+  )
+    return
+  // A slider takes no letters, so O still closes the settings from one.
+  if (e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.code !== 'Escape') {
+    if (e.code === 'Enter' && e.target.id === 'planNo') $('changePlan').click()
     return
   }
   if (
@@ -1018,7 +1216,8 @@ window.addEventListener('keydown', (e) => {
     !mode
   )
     e.preventDefault()
-  if (!mode) keys.add(e.code)
+  // Will can still walk while the settings are open, to try a change.
+  if (!mode || (mode === 'settings' && /^(Key[WASD]|Shift(Left|Right))$/.test(e.code))) keys.add(e.code)
   if (!e.repeat) action(e.code)
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
@@ -1028,16 +1227,17 @@ window.addEventListener('blur', () => {
   drag = null
   releaseStick()
 })
+const busy = () => mode && mode !== 'settings'
 world.addEventListener('pointerdown', (e) => {
-  if (drag || mode) return
+  if (drag || busy()) return
   drag = { x: e.clientX, y: e.clientY, id: e.pointerId, travel: 0, start: e.timeStamp }
   world.setPointerCapture(e.pointerId)
 })
 world.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.id || mode) return
-  const k = e.pointerType === 'touch' ? 0.006 : 0.0047
+  if (!drag || e.pointerId !== drag.id || busy()) return
+  const k = (e.pointerType === 'touch' ? 0.006 : 0.0047) * S.camera.sensitivity
   yaw += (e.clientX - drag.x) * k
-  pitch = clamp(pitch + (e.clientY - drag.y) * k * 0.63, -0.98, 1.25)
+  pitch = clamp(pitch + (e.clientY - drag.y) * k * 0.63 * (S.camera.invertY ? -1 : 1), -0.98, 1.25)
   drag.travel += hypot(e.clientX - drag.x, e.clientY - drag.y)
   drag.x = e.clientX
   drag.y = e.clientY
@@ -1137,7 +1337,7 @@ function render(now) {
   }
   if (!district) room(t, cam)
   nearby()
-  sound(t, moving, inRoom() && !ride, isWater(), !!ride)
+  sound()
   if (!params.has('check') || !window.skipDrawing)
     draw(t, dt, cam, period, boat, stroke, inRoom() && !ride, lite, district, weather)
   if (!ready && ++frames >= 2) {
@@ -1151,6 +1351,7 @@ if (location.search.includes('check')) {
     p: will.root.getWorldPosition(vec()).toArray(),
     room: inRoom(),
     city: city?.debug(),
+    writing: district?.close?.writer?.group.visible,
     motion: city?.moves.debug() || roamMoves.debug(),
     stream: district?.stream?.stats(),
     yaw,
@@ -1187,13 +1388,201 @@ if (location.search.includes('check')) {
     first = f
     place(x, z, a, v)
   }
+  // Playtest hooks for tests/play.mjs. Each person reports an eye-level point
+  // and the way the head faces, so a script can frame anyone by name.
+  const sighted = (person, name, extra) => {
+    person.root.updateWorldMatrix(true, true)
+    return {
+      name,
+      kind: person.root.name,
+      x: person.root.position.x,
+      z: person.root.position.z,
+      height: person.height,
+      eyes: person.head.localToWorld(vec(0, 0.075, 0.03)).toArray(),
+      facing: vec(0, 0, 1).transformDirection(person.head.matrixWorld).toArray(),
+      shown: person.root.visible,
+      ...extra,
+    }
+  }
+  const roster = () => [
+    [will, 'Will'],
+    ...(city
+      ? city.portraits()
+      : residents.map((m) => [
+          m,
+          (district?.close && neighbour(m.story)) || words[m.line]?.[0] || m.kind,
+          m.story || m.line,
+        ])),
+  ]
+  const framing = {
+    face: [0.075, 0, 0.82, 27],
+    bust: [0, -0.13, 1.45, 30],
+    body: [0, -0.74, 3.3, 34],
+    hands: [0, -0.72, 1.25, 30],
+    feet: [0, -1.45, 1.3, 30],
+  }
+  window.playtest = {
+    people: () => roster().map(([actor, name, job]) => sighted(actor, name, { job })),
+    // Keep a camera on one person as they move. `around` turns the camera
+    // about them, measured from the direction the head faces.
+    follow(name, part = 'face', o = {}) {
+      const entry = roster().find((q) => q[1] === name)
+      if (!entry) return false
+      const [right, drop, away, fov] = framing[part] || framing.face
+      composition = {
+        subject: true,
+        track() {
+          const q = sighted(entry[0], name)
+          const k = q.height
+          const a = atan2(q.facing[0], q.facing[2]) + (o.around || 0)
+          const d = (o.distance || away) * k
+          const aim = [q.eyes[0], q.eyes[1] + drop * k, q.eyes[2]]
+          return {
+            eye: [
+              aim[0] + sin(a) * d + cos(a) * right * k,
+              max(0.12, aim[1] + (o.rise || 0) * k),
+              aim[2] + cos(a) * d - sin(a) * right * k,
+            ],
+            aim,
+            fov: o.fov || fov,
+          }
+        },
+      }
+      return true
+    },
+    set(o) {
+      if (o.period !== undefined) period = o.period
+      if (o.weather !== undefined) weather = o.weather
+      if (o.first !== undefined) first = o.first
+      if (o.zoom !== undefined) boom = zoom = clamp(o.zoom, 1.62, 5.44)
+      if (o.yaw !== undefined) yaw = o.yaw
+      if (o.pitch !== undefined) pitch = o.pitch
+      if (o.lite !== undefined) settings.set('picture.quality', o.lite ? 'light' : 'fine')
+      if (o.hud !== undefined) {
+        hidden = !o.hud
+        document.body.classList.toggle('hide', hidden)
+      }
+    },
+    view: () => ({ yaw, pitch, zoom, boom, first, lite, hidden, period, weather, mode, target: !!target }),
+  }
 }
 requestAnimationFrame(render)
+
+// Settings. Most take effect at once. A change to how figures are built
+// reloads the page and returns Will to the same spot.
+settings.on((key, value) => {
+  if (key === 'picture.quality' || key === 'picture.scale') {
+    lite = S.picture.quality === 'light'
+    resize()
+  }
+  if (key === 'camera.distance') zoom = value
+  if (key.startsWith('interface.')) dressMenus()
+})
+// The theme and text size of every panel.
+function dressMenus() {
+  document.body.dataset.theme = S.interface.theme
+  document.body.classList.toggle('nohints', !S.interface.hints)
+  document.documentElement.style.setProperty('--menu-scale', S.interface.textSize)
+}
+dressMenus()
+const resumeKey = 'shakespeare-resume'
+function applySettings(tab) {
+  if (!settings.pending().length) return false
+  remember()
+  try {
+    sessionStorage.setItem(
+      resumeKey,
+      JSON.stringify({
+        walk: district?.id || 'bank',
+        seed,
+        at: [p.x, p.z, yaw, pitch],
+        period,
+        weather,
+        first,
+        zoom,
+        tab,
+      }),
+    )
+  } catch {
+    // Without session storage the walk reopens at its usual start.
+  }
+  location.reload()
+  return true
+}
+function menu(tab) {
+  hidden = false
+  document.body.classList.remove('hide')
+  openSettings({
+    display,
+    close,
+    say,
+    panel: guide,
+    tab,
+    apply: applySettings,
+    preview,
+    scene: {
+      now: () => ({ period, weather }),
+      set(o) {
+        if ('period' in o) period = o.period
+        if ('weather' in o) weather = o.weather
+      },
+    },
+  })
+}
+// Let the menu put the camera on Will while the player adjusts him.
+function preview(part) {
+  if (!part) {
+    composition = null
+    return
+  }
+  const [drop, away, lens] = part === 'face' ? [-0.01, 1.02, 27] : [-0.74, 3.5, 34]
+  const from = yaw
+  composition = {
+    subject: true,
+    menu: true,
+    track() {
+      will.root.updateWorldMatrix(true, true)
+      const k = will.height
+      const aim = will.head.localToWorld(vec(0, 0.075, 0.03)).toArray()
+      const facing = vec(0, 0, 1).transformDirection(will.head.matrixWorld)
+      const a = atan2(facing.x, facing.z) + (yaw - from)
+      // Stand Will in the part of the screen the menu leaves clear: beside
+      // it, or above it on a narrow screen and from further off.
+      const { across, open } = clearing()
+      const d = (away * k * (zoom / 3.93)) / open
+      const half = Math.tan((lens * Math.PI) / 360) * d
+      const shift = (0.5 - across) * 2 * half * (innerWidth / innerHeight)
+      aim[0] += cos(a) * shift
+      aim[1] += drop * k
+      aim[2] -= sin(a) * shift
+      const eye = [aim[0] + sin(a) * d, max(0.12, aim[1]), aim[2] + cos(a) * d]
+      aim[1] -= (1 - open) * half
+      return { eye, aim, fov: lens }
+    },
+  }
+}
+window.gameSettings = {
+  ...settings,
+  // Reload now if a figure setting is waiting. Returns false when nothing is.
+  apply: () => applySettings(),
+  open: (tab) => menu(tab),
+}
+try {
+  const resume = JSON.parse(sessionStorage.getItem(resumeKey) || 'null')
+  sessionStorage.removeItem(resumeKey)
+  if (resume && resume.walk === (district?.id || 'bank') && resume.seed === seed) {
+    ;({ period, weather, first, zoom } = resume)
+    place(...resume.at)
+    if (resume.tab) menu(resume.tab)
+  }
+} catch {
+  // Nothing to resume.
+}
 
 const skies = ['Clear', 'River mist', 'Rain']
 function saveNotes() {
   const url = URL.createObjectURL(
-    new Blob([[locationNotes, goldNotes, conduitNotes, cathedralNotes].join('\n\n')], {
+    new Blob([[locationNotes, goldNotes, conduitNotes, cathedralNotes, lodgingsNote].join('\n\n')], {
       type: 'text/markdown;charset=utf-8',
     }),
   )
@@ -1230,7 +1619,7 @@ function atlas() {
     ...Object.entries(walks).map(([id, r], i) => [
       id,
       r.name,
-      String((i + 7) % 10),
+      id === 'helen' ? 'J' : String((i + 7) % 10),
       r.shops.map((k) => shops[k]),
     ]),
   ]
@@ -1240,6 +1629,7 @@ function atlas() {
     'M1 29h41M4 29V16h13v13m5 0V15h16v14m-18 -15L30 4l10 10ZM26 15v10m8 -10v10m-12 0h16M10 16V4M5 9l5 -7 5 7 -2 4H7z',
     'M1 30h41M4 29V6h3v3h4V6h4v23M7 16h4v-3H7zM15 18l15 -7 11 8 -26 -1m1 11h23V18m-18 2v6m6 -6v6m6 -6v6',
     'M1 29h40M6 29V16l9 -7 9 7v13m-20 -12h22m-15 12v-8h5v8m3 -8h2m10 7V15L27 9l3 -5 4 -2 5 3 3 5 -2 6 -6 2v10m-4 -19 4 5 4 -5',
+    'M2 29h40M6 29V15L18 4l12 11v14M3 15 18 2l15 13M15 29V19q3-4 6 0v10m12 0V9l4-6 4 6v20M9 16h3v5H9zM24 16h3v5h-3z',
   ]
   const rows = entries
     .map(

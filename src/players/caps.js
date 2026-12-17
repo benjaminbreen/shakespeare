@@ -1,17 +1,49 @@
 import { tint, tau } from './geometry.js'
 import { rings, sheet, sweep } from './sculpt.js'
+import { kinds as K } from './surface.js'
+import { S } from '../settings.js'
 
 const { sin, cos, max, PI } = Math
+// Pass a smooth curve through the rows of a crown so it rounds over
+// without visible bands.
+function round(profile, steps = 3) {
+  if (S.figures.hats !== 'smooth') return profile
+  const rows = profile.map(([y, x, z = x, o = 0, w = 0, l = 1]) => [y, x, z, o, w, l])
+  const out = []
+  for (let i = 0; i < rows.length - 1; i++) {
+    const a = rows[Math.max(0, i - 1)],
+      p = rows[i],
+      q = rows[i + 1],
+      c = rows[Math.min(rows.length - 1, i + 2)]
+    // Keep the closing point of a crown exact.
+    const n = q[1] === 0 ? Math.max(steps, 4) : steps
+    for (let k = 0; k < n; k++) {
+      const t = k / n
+      out.push(
+        p.map((v, j) => {
+          const m = (q[j] - a[j]) * 0.5,
+            e = (c[j] - v) * 0.5
+          return v + (m + (3 * (q[j] - v) - 2 * m - e + (2 * (v - q[j]) + m + e) * t) * t) * t
+        }),
+      )
+    }
+  }
+  out.push(rows.at(-1))
+  for (const row of out) row[1] = Math.max(0, row[1])
+  return out
+}
 export function headwear(b, d) {
   const { hat, hatColor, colors } = d
   if (hat === 'none') return
   const cloth = hat === 'coif' ? 0xe5d7b7 : hatColor
   const edge = tint(cloth, 0.59)
+  b.kind = hat === 'coif' ? K.linen : K.cloth
 
   if (hat === 'coif' || hat === 'hood') {
     // Fitted linen front with gathered fabric at the nape. The hood
     // hangs over this linen layer and widens behind the jaw.
     const c = 0xf1e4c9
+    b.kind = K.linen
     const panel = ([x, y, z, l], a, s, k, j, v) => [
       x * (1 + 0.021 * (1 - v) * sin(20 * a)),
       y + 0.089 * (1 - v) * k,
@@ -47,6 +79,7 @@ export function headwear(b, d) {
       )
     }
     if (hat === 'hood') {
+      b.kind = K.cloth
       sheet(
         b,
         48,
@@ -120,7 +153,7 @@ export function headwear(b, d) {
     rings(
       b,
       36,
-      [
+      round([
         [0.133, 0.113, 0.125, 0, -0.012],
         [0.146, 0.122, 0.139, 0, -0.014],
         [0.165, 0.122, 0.138, 0, -0.014],
@@ -128,8 +161,8 @@ export function headwear(b, d) {
         [0.251, 0.094, 0.105, 0, -0.015],
         [0.256, 0.082, 0.091, 0, -0.015],
         [0.248, 0.025, 0.026, 0, -0.015],
-        [0.246, 0],
-      ],
+        [0.246, 0, 0, 0, -0.015],
+      ]),
       cloth,
     )
     rings(
@@ -141,6 +174,7 @@ export function headwear(b, d) {
       ],
       tint(colors[2], 0.72),
     )
+    b.kind = K.metal
     b.box(0.094, 0.162, 0.084, 0.035, 0.026, 0.008, colors[3], [0, 0.76, 0])
     b.box(0.097, 0.162, 0.088, 0.024, 0.014, 0.008, edge, [0, 0.76, 0])
     return
@@ -149,15 +183,15 @@ export function headwear(b, d) {
     rings(
       b,
       44,
-      [
+      round([
         [0.074, 0.088, 0.112, 0, -0.014],
         [0.098, 0.111, 0.129, 0, -0.014],
         [0.135, 0.116, 0.131, 0, -0.01],
         [0.173, 0.11, 0.125, 0, -0.012],
         [0.215, 0.078, 0.088, 0, -0.014],
         [0.232, 0.042, 0.05, 0, -0.018],
-        [0.239, 0],
-      ],
+        [0.239, 0, 0, 0, -0.018],
+      ]),
       cloth,
       ([x, y, z, l], a, s, k, j, v) => [
         x * (1 + 0.013 * sin(a * 16)),
@@ -183,15 +217,15 @@ export function headwear(b, d) {
   rings(
     b,
     44,
-    [
+    round([
       [0.114, 0.109, 0.119, 0, -0.012],
       [0.138, 0.137, 0.149, 0, -0.012],
       [0.15, 0.158, 0.175, 0.006, -0.012],
       [0.18, 0.164, 0.18, 0.013, -0.013],
       [0.201, 0.149, 0.164, 0.021, -0.015],
       [0.217, 0.097, 0.113, 0.023, -0.014],
-      [0.224, 0],
-    ],
+      [0.224, 0, 0, 0.023, -0.014],
+    ]),
     cloth,
     ([x, y, z, l], a, s, k, j, v) => [
       x,

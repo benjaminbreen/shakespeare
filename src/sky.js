@@ -33,7 +33,8 @@ vec3 distanceSky(vec3 base, vec3 ray, float gold, float night, float rain) {
 export const skyFragment =
   `
 varying vec3 d;
-uniform float grade,storm,dusk,darkness;
+uniform float grade,storm,dusk,darkness,overcast;
+uniform vec3 haze;
 uniform sampler2D chop;
 ` +
   atmosphere +
@@ -81,12 +82,17 @@ void main(){
   col=mix(col,distant,.77*bank.r*smoothstep(.0,.049,y)*(1.-smoothstep(.1,.19,y))*(1.-night));
   vec3 flare=mix(vec3(1.,.771,.397),vec3(.61,.706,1.),night);
   float h=exp(-halo*4.3)+.46*exp(-halo*11.);
-  col+=flare*h*(.69-.46*edge);
+  col+=flare*h*(.69-.46*edge)*(1.-.85*overcast);
   col=mix(col,mix(vec3(.54,.58,.706),vec3(.087,.14,.265),smoothstep(.01,.51,y))*(.74+.44*shade),storm*.89);
+  // A closed sky is the colour of the air below it, a little brighter
+  // overhead and faintly mottled, with no blue left between the clouds.
+  vec3 pall=haze*(1.04+.2*smoothstep(0.,.6,y)-.07*y+.08*(shade-.5));
+  col=mix(col,pall,overcast*.97);
   col=mix(horizon,col,smoothstep(.012,.34,y));
   float disc=mix(.041,.027,night);
-  col+=flare*(1.-smoothstep(disc-.002,disc+.002,halo))*(1.-.92*storm)*1.27;
-  col+=flare*(.19*exp(-abs(p.y-sunDir.y)*69.)+.64*exp(-halo*24.))*pow(facing,14.)*(1.-storm);
+  col+=flare*(1.-smoothstep(disc-.002,disc+.002,halo))*(1.-.92*storm)*1.27*(1.-overcast);
+  col+=flare*(.19*exp(-abs(p.y-sunDir.y)*69.)+.64*exp(-halo*24.))*pow(facing,14.)*(1.-storm)*(1.-overcast);
+  col+=flare*exp(-halo*1.6)*.1*overcast*(1.-darkness);
   col=distanceSky(col,p,gold,night,storm);
   col+=.0035*(hash(gl_FragCoord.xy)-.5);
   gl_FragColor=vec4(col,1.);

@@ -1,0 +1,29 @@
+# St Helen’s, Bishopsgate
+
+The two west doors tell a story. Seen from the churchyard, the door on the right belonged to the parish church. The wider nave on the left once served the nuns. The convent closed in the sixteenth century. A visitor in 1593 would have found one parish using both parts of the building. The game models the exterior.
+
+## The footprint
+
+[Geoffrey Marsh, *Living with Shakespeare*, fig. I.11](https://edinburghuniversitypress.com/media/resources/9781474479738_Living_with_Shakespeare_Introduction.pdf#page=29) locates the church within the close around 1596. The former convent buildings abut its north side. The churchyard extends to the west and south. The parish plan marks the belfry at the street gate. In fig. I.5 Marsh distinguishes the later clock turret above the church from this earlier arrangement.
+
+[A. E. Daniell, *London City Churches*, p. 75](https://upload.wikimedia.org/wikipedia/commons/d/de/London_city_churches_%28IA_londoncitychurch00dani%29.pdf#page=93) gives a length of 122 ft for each nave. He gives the nuns’ side as 26 ft 6 in wide and the parish side as 24 ft. Those spans convert to 37.19, 8.08 and 7.32 m. [The church’s history](https://www.st-helens.org.uk/about/history-building/) gives a difference of four feet in the two widths. Both sources place the wider space to the north. The measurements differ enough to rule out an exact fit.
+
+In [church.js](church.js) the west wall stands on X = 0. The line between the naves follows Z = 0. East is positive X and south is positive Z. The outside walls run 39 m from west to east. Their distances from the centre divider are 9.5 m north and 8.6 m south. These estimates include wall thickness and space for the arcade. The transept and chapels extend south to Z = 18.45 over the easternmost 14.6 m of the building. The model straightens the alignment on Marsh’s plan. Heights, including a main roof ridge about 11.2 m above the yard, are estimates.
+
+## What survives
+
+- [Historic England, entry 1286458](https://historicengland.org.uk/listing/the-list/list-entry/1286458) identifies medieval masonry, two early west doorways, lead roofs, low gables and extensive later repairs. Its description informs the contrast between the rubble, pale dressed stone and remnants of render. The blocked lancets and changes of roof line suggest several phases of building.
+- [John Schofield, “Saxon and medieval parish churches in the City of London”, entry 44, pp. 104–107](https://colat.org.uk/wp-content/uploads/2023/08/saxon-and-medieval-parish-churches.pdf#page=81) dates the parish west entrance to the fourteenth century and the entrance to the former nuns’ choir to the fifteenth. The two small openings on the west face of the transept are squints, angled sightlines into the building. They survive at two heights. Schofield relates them to a possible two-storey structure shown on the Copperplate map. Its continued presence in 1593 is uncertain. We leave that corner open, following Marsh. The model also includes two blocked lancets and the projecting stair turret beside the former chapels. See Richard Lea’s reconstructions in fig. 68.
+- [John Edmund Cox, *The Annals of St. Helen’s*, pp. 38–39](https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page=68) describes two five-light windows on the west front and three windows of three lights on the parish nave’s south side. The game follows those divisions and places the south entrance under the middle window. Cox saw a much altered building. The window heads, masonry profiles, door leaves, ironwork and amount of surviving coloured glass in the game are interpretations.
+
+The [parish vestry of 10 July 1564, printed by Cox, p. 103](https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page=153) granted Thomas Parker a burial in the church porch. Schofield offers two readings of the projection on the Copperplate view, a porch or corner buttresses. The game uses the buttresses. The record establishes that there was a porch somewhere in the church, but gives no position or shape.
+
+## Clock and bells
+
+[Cox, p. 101](https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page=151) records 13s 4d for Thomas Parker, the parish clerk, to wash the church linen and keep the clock. [The parish vestry, 20 March 1568 as printed by Cox, p. 105](https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page=155) contracted for repairs to the lead-covered west end of the roof. The carpenter was to move the clock housing onto a corner so the wall could take its weight. Marsh, chapter 8, note 20, describes a single hour hand and cites an earlier payment to a clockmaker in 1563. A dial attached to the southwest corner would have been visible from the close. The choice of that corner, the exposed face, size, painted case and gilding are conjecture. The hand stays at half past two as the lighting changes. The parish bells are at the gate.
+
+## Later alterations
+
+The south entrance has a rounded head in the Copperplate view discussed by Schofield. The surrounding classical stonework dated 1633, the decorated seventeenth-century west doors, the clock turret over the west front and the nineteenth-century roof dormers are omitted. The shallow double roof and simple parapet are a proposed treatment. Cox describes the battlements he saw as replacements. The east tracery and glazing have changed several times, so their profiles here are conjectural.
+
+None of these architectural sources identifies Shakespeare’s room or establishes his presence in this parish in October 1593.

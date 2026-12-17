@@ -1,0 +1,26 @@
+# Lodgings at Great St Helen’s
+
+## Where to put Will in October 1593
+
+St Helen’s, Bishopsgate, is a plausible London base. We do not know where Shakespeare spent October 1593. We have given him rented rooms in the former priory precinct within the City, east of Bishopsgate Street. The green door, the timber front and the upstairs chamber are inventions.
+
+- [15 November 1597, London lay subsidy default roll, The National Archives, via Shakespeare Documented](https://shakespearedocumented.folger.edu/node/372). The record links Shakespeare to this parish as a current or recent householder. The assessment on which the default list was based has been lost. It supplies no house, landlord or arrival date.
+- [1 October 1598, London lay subsidy roll, E 179/146/369, via Shakespeare Documented](https://shakespearedocumented.folger.edu/resource/document/london-lay-subsidy-roll-st-helen-s-bishopsgate-naming-william-shakespeare). The parish list gives further evidence for the association with St Helen’s. It cannot put him in the parish four or five years earlier.
+- [Geoffrey Marsh, *Living with Shakespeare*, introduction, pp. 4–7 and fig. I.11](https://edinburghuniversitypress.com/media/resources/9781474479738_Living_with_Shakespeare_Introduction.pdf#page=29). Marsh argues for a possible move around late 1593 or 1594. Item 9 on his plan of the parish around 1596 groups properties 7–9, possibly the former steward’s lodging. His proposed site is on the north side of the approach to the church, west of the old convent buildings. The marker on his map is a group of tenements, not a house number.
+- [Gabriel Egan, review of Marsh, *London Journal*, 2021](https://www.gabrielegan.com/publications/Egan2021a.pdf). The identification with the site of modern 35 Great St Helen’s and the suggestion that Shakespeare lodged with John Hatton, clerk to the Leathersellers, are deductions. We leave the identity of Will’s landlord open.
+- [The 1593 *Venus and Adonis*](https://shakespearedocumented.folger.edu/node/114) identifies Richard Field and the White Greyhound by St Paul’s. A printing or sales address is no evidence for a bedroom nearby.
+
+## From the gate to the room
+
+We used Marsh’s fig. I.11 to position the passage, Crosby Place on its south, the proposed lodgings to the north of the close, the parish water point, ten houses belonging to the Crane estate, Dr Peter Turner’s house at the south end of the former west cloister range, and the twin church fronts to the east. Figure I.5 dates Turner’s occupancy from 1589. East is positive X and south is positive Z. The church’s west wall is at X = 0 and the two naves meet at Z = 0. We straightened the street and shortened the approach. The turn to the south, the side lanes, roofscape, gardens and play boundaries are approximations. The model covers part of the parish.
+
+The room looks south across the yard and east to the church. The door moves the player between street and upper floor at 3.2 m. This is a game measurement. No inventory, elevation or room plan for Shakespeare in this place survives in the evidence used here. The colour of the joinery, glass, contents of the writing table, bedding, clothing, hearth and view through the open leaf of the casement are our design. A manuscript on the table has pen trials above space for the player’s own text. It is not a facsimile. Extra lines live in the draft and its text download.
+
+## What the neighbours know
+
+- [St Helen’s vestry, 4 November 1565, printed in J. E. Cox, *The Annals of St. Helen’s, Bishopsgate, London* (1876), p. 105](https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page=155). The order reads “It is ordered that none shall drye any clothes in the Church Yard.” The people keeping the little gardens about the cross could lose them for failing to enforce the order. The laundry, Alice, her phrase and the player’s intervention are fictional. We do not know whether this rule was still enforced in October 1593.
+- [Cox, selected burials, p. 96](https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page=146). Peter, son of Baldwyn Eightshilling, appears under 23 October 1593. The printed extract gives no cause of death or burial position. The note at the pump uses the date as a point of reference for the month.
+- [Marsh, introduction, note 24](https://edinburghuniversitypress.com/media/resources/9781474479738_Living_with_Shakespeare_Introduction.pdf). Burial records use the pump, the well and ash trees as landmarks. The churchyard in the model has grass, worn paths and trees, with no field of upright memorial stones. Individual trees and the pump mechanism are a visual interpretation.
+- [*Richard III*, act 1, scene 2, Folger edition](https://www.folger.edu/explore/shakespeares-works/richard-iii/read/1/2/). Richard asks Anne to go to Crosby House. Our note at the entrance identifies the local allusion without dating the scene’s composition to this stay.
+
+All eleven people you can meet in this walk have invented lines. The [church record](Church.md) and [gate and hall record](Gate.md) discuss the buildings, changes after 1593 and supporting sources separately.

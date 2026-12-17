@@ -8,7 +8,9 @@ export { mul, texture } from '../rose/fabric.js'
 const { cos, sin, PI, abs, max, min, sqrt, floor } = Math
 export const glow = { value: 0 },
   wet = { value: 0 },
-  wind = { value: 0 }
+  wind = { value: 0 },
+  // 1 while Will stands in a room.
+  indoors = { value: 0 }
 function stroke(g, x, y, u, v, c, w = 1) {
   g.strokeStyle = c
   g.lineWidth = w

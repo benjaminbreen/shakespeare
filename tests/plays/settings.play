@@ -1,0 +1,126 @@
+# The settings menu in each of its three themes, and the panels they dress.
+# Run with: npm run play -- tests/plays/settings.play
+open city west
+size 1360 820
+wait 1
+
+# Overlay: the game's own signs, over the street.
+key o
+pause 1
+see document.body.dataset.theme === 'overlay'
+hover [data-row='camera.walls']
+pause 0.4
+shot overlay-camera
+click #tab-light
+pause 0.6
+click [data-sky="2"]
+step 20
+pause 0.4
+shot overlay-light
+click [data-sky="0"]
+click #tab-figures
+click [data-look=body]
+step 14
+pause 0.6
+shot overlay-figures
+click [data-look=""]
+
+# The keyboard: down two lines, then right to the next choice.
+click #tab-camera
+pause 0.5
+focus #set-camera-fov
+press ArrowDown 2
+press ArrowRight
+see window.gameSettings.get('camera.walls') === 'pull'
+press ArrowLeft
+see window.gameSettings.get('camera.walls') === 'swing'
+press PageDown
+see document.querySelector('[role=tab][aria-selected=true]').id === 'tab-figures'
+
+# Candle: the screen goes dark round one flame.
+click #set-interface-theme-candle
+pause 1.2
+see document.body.dataset.theme === 'candle'
+click #tab-camera
+pause 0.6
+hover [data-row='camera.talkDistance']
+pause 0.4
+shot candle-camera
+click #tab-interface
+pause 0.6
+shot candle-general
+type #set-find lantern
+pause 0.5
+shot candle-find
+type #set-find
+focus #tab-interface
+pause 0.3
+
+# Paper: a printed sheet, filled in by hand.
+click #set-interface-theme-paper
+pause 1.2
+see document.body.dataset.theme === 'paper'
+click #tab-camera
+pause 1.1
+shot paper-camera
+click #tab-picture
+pause 0.3
+shot paper-turning
+pause 1
+hover [data-row='picture.bloom']
+pause 0.4
+shot paper-picture
+click #tab-figures
+pause 1
+click [data-look=face]
+step 14
+pause 0.5
+shot paper-face
+click [data-look=""]
+key o
+step 3
+
+# The other panels, in each theme.
+key g
+pause 0.7
+shot paper-travel
+key g
+step 3
+goto Cicely 1.3
+use
+step 10
+pause 0.5
+shot paper-talk
+key Escape
+step 3
+setting interface.theme candle
+key h
+pause 0.7
+shot candle-guide
+key h
+step 3
+key g
+pause 0.7
+shot candle-travel
+key g
+step 3
+setting interface.theme overlay
+key g
+pause 0.7
+shot overlay-travel
+key g
+step 3
+key h
+pause 0.7
+shot overlay-guide
+key h
+step 3
+use
+step 10
+pause 0.5
+shot overlay-talk
+key Escape
+
+sheet settings-themes overlay-camera overlay-light overlay-figures candle-camera candle-general candle-find paper-camera paper-turning paper-picture paper-face cols=2
+sheet settings-panels overlay-travel overlay-guide overlay-talk candle-travel candle-guide paper-travel paper-talk cols=2
+errors

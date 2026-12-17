@@ -1,105 +1,288 @@
-// Quiet synthetic waterfront, footfalls, bells and a lute inside the inn.
+import { acoustics, between, bus, footwork, voices } from './audio/foley.js'
+import { floorAt, surroundings } from './audio/environment.js'
+import { ambience } from './audio/ambience.js'
+import { musicians } from './audio/music.js'
+import { play as pluck } from './audio/instruments.js'
+
+const storage = 'sit-london-sound-v1'
+const defaults = { music: 65, steps: 76, world: 68 }
+const levels = { ...defaults }
+let muted = false
+try {
+  const saved = JSON.parse(localStorage.getItem(storage))
+  muted = saved?.muted === true
+  for (const k of Object.keys(levels)) {
+    if (Number.isFinite(saved?.[k])) levels[k] = Math.max(0, Math.min(100, saved[k]))
+  }
+} catch {}
+function save() {
+  try {
+    localStorage.setItem(storage, JSON.stringify({ ...levels, muted }))
+  } catch {}
+}
+
+const samples = {}
+const channels = {}
 let ctx,
-  mix,
-  air,
-  hearth,
-  next = 0,
-  step = 0,
-  bar = 0,
-  on = false
-function noiseLoop() {
-  const b = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate)
-  let prev = 0
-  for (let i = 0; i < b.length; i++) {
-    prev = 0.88 * prev + 0.12 * (2 * Math.random() - 1)
-    b.getChannelData(0)[i] = prev
-  }
-  return b
+  master,
+  stage,
+  score,
+  movement,
+  exterior,
+  action,
+  noise,
+  enabled = false,
+  stopTimer
+let scene, last, capture, title
+function active() {
+  return enabled && !document.hidden
 }
-let noise
-function hush(f) {
-  const src = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter(),
-    g = ctx.createGain()
-  g.gain.value = 0
-  src.buffer = noise
-  src.loop = true
-  filter.type = 'bandpass'
-  filter.frequency.value = f
-  filter.Q.value = 0.6
-  src.connect(filter).connect(g).connect(mix)
-  src.start()
-  return g.gain
-}
-function note(f, v, len, t = 0, hit = false) {
-  const src = hit ? ctx.createBufferSource() : ctx.createOscillator(),
-    g = ctx.createGain()
-  if (hit) {
-    src.buffer = noise
-    src.playbackRate.value = f
-  }
-  const now = ctx.currentTime + t
-  if (!hit) src.frequency.value = f
-  g.gain.value = 0
-  g.gain.setValueAtTime(0, now)
-  g.gain.linearRampToValueAtTime(v, now + 0.012)
-  g.gain.exponentialRampToValueAtTime(0.00001, now + len)
-  src.connect(g).connect(mix)
-  src.start(now, hit ? Math.random() * 2 : 0)
-  src.stop(now + len)
-}
-export function toggleSound() {
-  if (!ctx) {
-    ctx = new AudioContext()
-    mix = ctx.createGain()
-    mix.gain.value = 0
-    mix.connect(ctx.destination)
-    noise = noiseLoop()
-    air = hush(620)
-    hearth = hush(1840)
-  }
-  on = !on
-  ctx.resume()
-  mix.gain.setTargetAtTime(on ? 0.52 : 0, ctx.currentTime, 0.1)
-  return on
-}
-export function sound(t, speed, room, river, ride) {
-  if (!on) return
-  const now = ctx.currentTime
-  air.setTargetAtTime(
-    (room ? 0.034 : river ? 0.34 : 0.155) * (0.82 + 0.22 * Math.sin(t * 2) + 0.09 * Math.sin(t * 3.2)),
-    now,
-    0.07,
-  )
-  hearth.setTargetAtTime((room ? 0.083 : river ? 0.065 : 0.028) * (0.84 + 0.21 * Math.sin(t * 6)), now, 0.06)
-  if (speed > 0.08 && step < t) {
-    step = t + 0.53 / Math.min(1.81, 0.69 + speed * 0.26)
-    note(room ? 0.26 : 0.48, 0.25, 0.19, 0, true)
-    note(room ? 106 : 74, 0.073, 0.104)
-  }
-  if (t > next) {
-    if (room) {
-      const f = [
-        146.83, 220, 293.66, 349.23, 329.63, 293.66, 220, 196, 164.81, 246.94, 329.63, 392, 349.23, 329.63,
-        293.66, 220,
-      ][bar % 16]
-      for (let j = 1; j < 6; j++) note(f * j, 0.084 / j, 1.27 / Math.sqrt(j))
-      if (bar % 4 === 0) note(bar % 16 === 8 ? 123.47 : 110, 0.055, 2)
-      next = t + (bar++ % 4 === 3 ? 0.92 : 0.39)
-    } else {
-      if (ride) note(0.35, 0.22, 0.84, 0, true)
-      if (bar++ % 6 === 0) {
-        for (let j of [1, 2, 2.77, 4.08, 5.4]) note(220 * j, 0.036 / j, 4.1 / Math.sqrt(j))
-      }
-      next = t + (ride ? 2.66 : 3.8)
-    }
+async function load(name) {
+  try {
+    const file = name + '.mp3'
+    const url = window.art?.[file] || '/art/' + file
+    const r = await fetch(url)
+    if (!r.ok) throw Error(r.statusText)
+    samples[name] = await ctx.decodeAudioData(await r.arrayBuffer())
+  } catch (err) {
+    console.warn('Could not load ' + name, err)
+    samples[name] = null
   }
 }
 
-// Short foley voices are mixed through the game's existing mute control.
-// The ballad has a new tune. The two voices in the street answer one another.
-export function streetSound(name, amount, pan) {
-  if (!on) return
+function init() {
+  ctx = new AudioContext()
+  const limit = ctx.createDynamicsCompressor()
+  limit.threshold.value = -4
+  limit.knee.value = 4
+  limit.ratio.value = 12
+  limit.attack.value = 0.002
+  limit.release.value = 0.13
+  limit.connect(ctx.destination)
+  master = bus(ctx, limit, 0)
+  for (const k of Object.keys(levels)) channels[k] = bus(ctx, master, levels[k] / 75)
+  noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 4.71), ctx.sampleRate)
+  const v = noise.getChannelData(0)
+  let prev = 0
+  for (let i = 0; i < v.length; i++) {
+    prev = 0.69 * prev + 0.31 * between(-1, 1)
+    v[i] = prev
+  }
+  stage = acoustics(ctx, channels.steps)
+  action = voices(ctx, samples, noise, stage.input)
+  movement = footwork(ctx, action)
+  exterior = ambience(ctx, noise, channels.world, voices(ctx, samples, noise, channels.world))
+  score = musicians(ctx, channels.music, samples)
+  load('footwork')
+  load('instruments')
+}
+
+function resume() {
+  if (ctx.state !== 'running') ctx.resume().catch(() => {})
+}
+function respond() {
+  clearTimeout(stopTimer)
+  if (active()) resume()
+  master.gain.setTargetAtTime(active() ? 0.98 : 0, ctx.currentTime, 0.019)
+  if (!active())
+    stopTimer = setTimeout(() => {
+      if (ctx.state === 'running' && !active()) ctx.suspend().catch(() => {})
+    }, 125)
+}
+function start(on) {
+  if (on && !ctx) {
+    if (!window.AudioContext) return false
+    try {
+      init()
+    } catch (e) {
+      console.warn('Could not start sound', e)
+      ctx?.close?.().catch(() => {})
+      ctx = null
+      return false
+    }
+  }
+  enabled = on
+  if (ctx) respond()
+  const button = document.getElementById('audio')
+  button.setAttribute('aria-pressed', String(enabled))
+  button.title = enabled ? 'Mute (M) · Mixer in Guide (H)' : 'Sound on (M) · Mixer in Guide (H)'
+  nowPlaying()
+  return enabled
+}
+export function toggleSound() {
+  muted = enabled
+  save()
+  return start(!enabled)
+}
+export function listen(readScene, debug = false) {
+  scene = readScene
+  // No sound before an intentional game input. M and the note icon
+  // handle their own first gesture. A saved mute survives the next walk.
+  function unlock(e) {
+    if (muted || document.hidden || e.metaKey || e.ctrlKey || e.altKey) return
+    if (
+      e.type === 'keydown' &&
+      (e.repeat ||
+        !/^(Key[WASDEGJVTXBH]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Digit[0-9]|Space)$/.test(e.code))
+    )
+      return
+    if (e.target.closest?.('#audio,#mixToggle')) return
+    if (!enabled) start(true)
+    else if (ctx.state !== 'running') resume()
+  }
+  for (const event of ['keydown', 'pointerdown', 'touchend'])
+    window.addEventListener(event, unlock, { capture: true, passive: true })
+  document.addEventListener('visibilitychange', () => {
+    if (enabled) respond()
+  })
+  if (debug) {
+    capture = []
+    window.soundCheck = () => ({
+      enabled,
+      muted,
+      levels: { ...levels },
+      clock: ctx?.currentTime,
+      context: ctx?.state,
+      samples: Object.keys(samples).filter((k) => samples[k]),
+      events: capture.slice(-128),
+      env: surroundings(scene()),
+      music: score?.state(),
+    })
+  }
+}
+function log(event, data = {}) {
+  if (!capture) return
+  if (capture.length > 128) capture.splice(0, 64)
+  capture.push({ event, time: ctx.currentTime, ...data })
+}
+function nowPlaying() {
+  if (!title?.isConnected) return
+  const status = !enabled
+    ? 'Sound off'
+    : !levels.music
+      ? 'Music off'
+      : samples.instruments === null
+        ? 'Instruments missing'
+        : !samples.instruments
+          ? 'Tuning up…'
+          : score.state().title || 'Between songs'
+  if (title.textContent !== status) title.textContent = status
+  const button = document.getElementById('mixToggle')
+  const label = enabled ? 'Mute' : 'Sound on'
+  if (button.textContent !== label) button.textContent = label
+}
+export function mixerHTML() {
+  const labels = { steps: 'Footsteps & actions', world: 'Surroundings', music: 'Music' }
+  return (
+    '<fieldset class="mix"><legend>Sound</legend>' +
+    Object.entries(labels)
+      .map(
+        ([key, label]) =>
+          '<label>' +
+          label +
+          '<input type="range" min="0" max="100" value="' +
+          levels[key] +
+          '" data-level="' +
+          key +
+          '"></label>',
+      )
+      .join('') +
+    '<div><button id="mixToggle"></button><span id="playing"></span><button id="nextAir">Next song</button></div></fieldset>'
+  )
+}
+export function wireMixer(panel) {
+  title = panel.querySelector('#playing')
+  nowPlaying()
+  panel.querySelector('#mixToggle').onclick = toggleSound
+  panel.querySelector('#nextAir').onclick = () => {
+    if (!enabled && !toggleSound()) return
+    if (!levels.music) {
+      const slide = panel.querySelector('[data-level="music"]')
+      slide.value = defaults.music
+      slide.oninput()
+    }
+    score.skip()
+    nowPlaying()
+  }
+  for (const slider of panel.querySelectorAll('[data-level]')) {
+    slider.oninput = () => {
+      const name = slider.dataset.level
+      levels[name] = slider.valueAsNumber
+      if (ctx) channels[name].gain.setTargetAtTime(levels[name] / 75, ctx.currentTime, 0.035)
+      save()
+      nowPlaying()
+    }
+  }
+}
+export function sound() {
+  if (!active()) return
+  const e = surroundings(scene())
+  stage.update(e)
+  if (last && e.id === last.id && !!last.room !== !!e.room) {
+    if (e.id === 'helen') action.play('door', 0.31, -0.21, between(0.86, 1.04))
+    else action.play('wood', 0.165, 0.21, 0.65)
+    log('threshold')
+  }
+  if (last && e.writing !== last.writing) {
+    action.play('page', 0.22, 0.22)
+    action.play('wood', 0.22, -0.23, 0.68)
+  }
+  last = e
+  exterior(e)
+  score.tick(e)
+  nowPlaying()
+}
+
+export function footfall(event, s, side, point) {
+  if (!active()) return
+  if (
+    event === 'step' &&
+    (s.freeFeet || s.motion?.air || s.motion?.climb || s.motion?.skid || s.motion?.squat || s.speed < 0.16)
+  )
+    return
+  const state = scene()
+  if (state.ride) return
+  const e = surroundings(state)
+  const surface = point ? floorAt(state.district, e.room, point.x, point.z, e.deck) : e.surface
+  const sign = side || s.motion?.side || 1
+  stage.update(e)
+  if (movement(event, e, surface, s.speed, sign, (s.motion?.impact || 1) + (s.carryingBarrel ? 0.13 : 0))) {
+    log(event, { surface, side: sign, speed: s.speed, arch: e.arch, wet: e.rain && !e.room })
+  }
+}
+export function deskNoise(name) {
+  if (!active()) return
+  if (name === 'dip') action.play('clink', 0.108, 0.3, 0.88)
+  if (name === 'quill') action.play('quill', 0.17, 0.12, between(0.88, 1.21))
+  if (name === 'cross') action.play('quill', 0.25, 0.24, 1.55)
+  if (name === 'page') action.play('page', 0.23, -0.23)
+  if (name === 'pump') {
+    action.play('door', 0.33, 0.15, 0.84)
+    action.play('river', 0.31, 0.04, 1.2, 0.35)
+    action.play('drop', 0.24, 0.1, 0.87, 1.46)
+  }
+  log(name)
+}
+
+// Signals from nearby people, trades, animals and props.
+export function streetSound(name, amount, pan, source) {
+  if (!active()) return
+  const env = last || surroundings(scene())
+  if (name === 'step') {
+    const { district } = scene()
+    const key = district?.roomAt(source.x, source.z)?.key
+    const material = floorAt(district, key, source.x, source.z, false)
+    // A lifted barrel or broom reports a step with no speed of its own.
+    movement(name, env, material, source.speed || 0, 1, 1, amount * (env.room ? 0.108 : 0.29), pan)
+    return
+  }
+  const effect = ['bump', 'wood', 'hurl', 'swish', 'paper', 'coin', 'whistle'].includes(name)
+  const mix = effect ? stage.input : channels.world
+  amount *= effect ? 0.91 : env.room ? 0.29 : 0.84
+  if (name === 'bump') action.play('cloth', amount * 0.33, pan)
+  if (name === 'paper') action.play('page', amount * 0.29, pan)
+  if (name === 'song') score.ballad()
+  log(name)
   const bus = ctx.createStereoPanner()
   bus.pan.value = pan
   bus.connect(mix)
@@ -141,20 +324,6 @@ export function streetSound(name, amount, pan) {
     play(410, 1830, 0.29, 0.16, 0, 'noise', 0.69)
     play(1950, 298, 0.48, 0.23, 0.088, 'noise', 0.76)
     if (name === 'hurl') play(184, 92, 0.108, 0.26, 0.09)
-  } else if (name === 'launch') {
-    play(430, 1400, 0.28, 0.21, 0, 'noise', 0.95)
-    play(144, 78, 0.074, 0.105)
-  } else if (name === 'land') {
-    for (const t of [0, 0.064]) {
-      play(183, 50, 0.148, 0.148, t)
-      play(1300, 165, 0.41, 0.171, t, 'noise', 0.93)
-    }
-  } else if (name === 'scuff') {
-    play(2500, 479, 0.44, 0.34, 0, 'noise', 1.12)
-    play(351, 205, 0.13, 0.24, 0, 'noise', 2.8)
-  } else if (name === 'rung') {
-    play(211, 167, 0.071, 0.129)
-    play(1102, 305, 0.29, 0.09, 0, 'noise')
   } else if (name === 'paper') {
     for (let k = 0; k < 7; k++) play(1120 + k * 203, 4900 - k * 241, 0.36, 0.21, k * 0.18, 'noise', 0.92)
   } else if (name === 'water') {
@@ -176,6 +345,20 @@ export function streetSound(name, amount, pan) {
     song.forEach((v, i) => {
       if (v === 0) return
       const t = 0.35 * i
+      if (samples.instruments) {
+        pluck(
+          bus,
+          samples,
+          i < 11 ? 'harp' : 'zither',
+          Math.round(69 + 12 * Math.log2(v / 440)),
+          start + t,
+          1.19,
+          amount * 0.35,
+          0,
+        )
+        if (i % 4 === 0) pluck(bus, samples, 'harp', i % 8 ? 55 : 50, start + t, 1.62, amount * 0.34, -0.1)
+        return
+      }
       for (let h = 1; h <= 4; h++) play(v * h, v * h * 0.997, 0.135 / h, 0.87 / Math.sqrt(h), t)
       if (i % 4 === 0) play(i % 8 ? 196 : 146.83, i % 8 ? 195.7 : 146.65, 0.114, 1.42, t)
     })
@@ -185,9 +368,9 @@ export function streetSound(name, amount, pan) {
     play(1270, 2060, 0.28, 0.197)
     play(1800, 1288, 0.26, 0.28, 0.165)
     play(1381, 1907, 0.12, 0.225, 0.368)
-  } else if (name === 'step' || name === 'bump') {
-    play(127, 66, name === 'step' ? 0.031 : 0.19, 0.17)
-    play(1465, 487, name === 'step' ? 0.23 : 0.73, 0.21, 0, 'noise')
+  } else if (name === 'bump') {
+    play(127, 66, 0.19, 0.17)
+    play(1465, 487, 0.73, 0.21, 0, 'noise')
   } else if (name === 'flurry') {
     for (let i = 0; i < 12; i++) play(1720, 328, 0.29, 0.21, i * 0.083, 'noise')
   } else if (name === 'bark') {

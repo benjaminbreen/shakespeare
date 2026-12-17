@@ -20,12 +20,13 @@ for (const [source, script, cssSource, dest] of [
   const images = {}
   let licenses = readFileSync('node_modules/three/LICENSE', 'utf8')
   for (const name of readdirSync('public/art')) {
+    if (name.endsWith('.mp3') && source !== 'index.html') continue
     const file = readFileSync('public/art/' + name)
     if (name.endsWith('.txt')) licenses += '\n' + file.toString()
     else
       images[name] =
         'data:' +
-        (name.endsWith('.woff2') ? 'font/woff2' : 'image/webp') +
+        (name.endsWith('.woff2') ? 'font/woff2' : name.endsWith('.mp3') ? 'audio/mpeg' : 'image/webp') +
         ';base64,' +
         file.toString('base64')
   }
@@ -66,6 +67,13 @@ for (const [source, script, cssSource, dest] of [
       page
         .replace('<body>', '<body data-tour="city" data-stop="west">')
         .replace('Shakespeare in Trouble · London, 1593', 'The Western Walk · October 1593'),
+    )
+  if (source === 'index.html')
+    writeFileSync(
+      'release/Will at Home.html',
+      page
+        .replace('<body>', '<body data-tour="helen">')
+        .replace('Shakespeare in Trouble · London, 1593', 'Will at Home · St Helen’s, October 1593'),
     )
   if (source === 'lab.html')
     writeFileSync('release/The Street.html', page.replace('<body>', '<body data-street>'))

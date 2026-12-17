@@ -3,6 +3,8 @@
 import { Color } from 'three'
 import { tau, tint } from './geometry.js'
 import { sheet, rings, sweep } from './sculpt.js'
+import { kinds as K } from './surface.js'
+import { S } from '../settings.js'
 
 const { sin, cos, abs, max, min, PI } = Math
 const sides = [-1, 1]
@@ -49,6 +51,27 @@ function cut(b, d, profile, color, folds = 9, depth = 0.015, n = 36) {
   sheet(b, n, profile.length - 1, (u, v, i, j) => at(u * tau, profile[j][0]), color, { wrap: true })
   return at
 }
+// Add shallow rings where cloth bunches at a joint: above the elbow, below
+// it and at the wrist. Each ring is a ridge with a shaded valley beside it.
+function gather(profile, from, to, count, depth) {
+  if (!S.figures.folds) return profile
+  const at = (y) => {
+    let i = 0
+    while (i < profile.length - 2 && profile[i + 1][0] < y) i++
+    const [h, x, z = x, o = 0, c = 1] = profile[i],
+      [k, u, v = u, w = 0, d = 1] = profile[i + 1]
+    const t = max(0, min(1, (y - h) / (k - h)))
+    return [mix(x, u, t), mix(z, v, t), mix(o, w, t), mix(c, d, t)]
+  }
+  const rows = profile.filter(([y]) => y < from - 0.004 || y > to + 0.004)
+  for (let k = 0; k <= 2 * count; k++) {
+    const y = mix(from, to, k / (2 * count))
+    const [x, z, o, c] = at(y)
+    const ridge = k % 2 ? 1 + depth : 1 - 0.5 * depth
+    rows.push([y, x * ridge, z * ridge, o, c * (k % 2 ? 1.07 : 0.74)])
+  }
+  return rows.sort((a, b) => a[0] - b[0])
+}
 function seam(b, at, angle, ys, color, r = 0.002, offset = 0.0024) {
   const path = ys.map((y, i) => {
     const a = typeof angle === 'function' ? angle(y, i) : angle
@@ -86,6 +109,7 @@ function patch(b, at, a, y, w, h, color) {
 }
 function neck(b, d, at) {
   const white = stain(linen, d)
+  b.kind = K.skin
   rings(
     b,
     22,
@@ -105,6 +129,7 @@ function neck(b, d, at) {
       c,
     ],
   )
+  b.kind = K.linen
   if (d.collar === 'ruff') {
     rings(
       b,
@@ -117,6 +142,60 @@ function neck(b, d, at) {
       white,
     )
     const dress = d.outfit === 'velvet' || d.outfit === 'gown'
+    if (S.figures.ruff === 'setts') {
+      // A starched ruff is a long band set in figure-of-eight folds. Two
+      // layers, half a fold apart, give the edge its depth.
+      const outer = dress ? 0.122 : 0.096,
+        n = dress ? 19 : 14
+      // Rounded crests with steep sides read as tubes of linen side by side.
+      const crest = (t) => {
+        const w = sin(t)
+        return Math.sign(w) * abs(w) ** 0.6
+      }
+      const bin = () => b.bins.get('base')
+      for (const [lift, phase, tone, reach] of [
+        [-0.0085, 0, 0.9, 1],
+        [0.0085, PI, 1, 0.97],
+      ]) {
+        const first = bin()?.norm.length || 0,
+          around = []
+        sheet(
+          b,
+          n * 14,
+          6,
+          (u, v) => {
+            const a = u * tau,
+              t = a * n + phase,
+              open = v ** 0.75
+            // Each sett curls back on itself at top and bottom.
+            const angle = a + (0.5 * sin(2 * t) * open) / n
+            const radius = mix(0.06, outer * reach, v) + 0.003 * cos(2 * t) * open
+            around.push(sin(a), cos(a))
+            return [
+              sin(angle) * radius,
+              0.574 + lift * (0.3 + 0.7 * v) + 0.0105 * crest(t) * open - 0.012 * cos(a) - 0.01 * v,
+              cos(angle) * radius + 0.01,
+              (0.6 + 0.36 * v) * (0.86 + 0.14 * crest(t) * open) * tone,
+            ]
+          },
+          white,
+          { wrap: true },
+        )
+        // Starched linen scatters light. Turn the normals most of the way
+        // toward a plain collar so the folds shade softly, not as facets.
+        const normal = bin().norm
+        for (let k = first, i = 0; k < normal.length; k += 3, i += 2) {
+          const x = mix(normal[k], 0.8 * around[i], 0.62),
+            y = mix(normal[k + 1], 0.6, 0.62),
+            z = mix(normal[k + 2], 0.8 * around[i + 1], 0.62)
+          const l = Math.hypot(x, y, z) || 1
+          normal[k] = x / l
+          normal[k + 1] = y / l
+          normal[k + 2] = z / l
+        }
+      }
+      return
+    }
     const r = dress ? 0.139 : 0.099,
       n = dress ? 31 : 20
     sheet(
@@ -182,6 +261,7 @@ function neck(b, d, at) {
   // Open neckline with a narrow facing and soft folded corners.
   if (d.outfit === 'shirt' || d.outfit === 'jerkin') {
     const start = d.outfit === 'shirt' ? 0.401 : 0.439
+    b.kind = K.skin
     sheet(
       b,
       12,
@@ -189,6 +269,7 @@ function neck(b, d, at) {
       (u, v) => at((u - 0.5) * (0.021 + 0.84 * v), mix(start, 0.543, v), 0.005),
       tint(d.skin, 0.76),
     )
+    b.kind = d.outfit === 'shirt' ? K.linen : K.cloth
     for (const s of sides) {
       sheet(
         b,
@@ -219,6 +300,7 @@ function neck(b, d, at) {
     },
     stain(0xd7c6a5, d),
   )
+  b.kind = K.skin
   sheet(
     b,
     12,
@@ -227,6 +309,7 @@ function neck(b, d, at) {
       at((u - 0.5) * (0.026 + 0.623 * v), mix(0.459, 0.557, v), 0.014 - 0.028 * max(0, (v - 0.86) / 0.14)),
     tint(d.skin, 0.8),
   )
+  b.kind = K.linen
   sheet(
     b,
     36,
@@ -277,13 +360,16 @@ function neck(b, d, at) {
 function belt(b, d, at) {
   const c = d.outfit === 'coat' ? 0x3e2a24 : leather
   const width = d.outfit === 'jerkin' ? 0.046 : 0.035
+  b.kind = K.leather
   line(b, at, 0.09, width, c, PI, 0, 0.008)
   line(b, at, 0.088 - width * 0.31, 0.0024, tint(c, 1.8), PI, 0, 0.009)
   const z = at(0, 0.09, 0.012)[2]
   const clasp = d.outfit === 'velvet' ? gold : pewter
+  b.kind = K.metal
   b.box(0, 0.09, z, 0.055, width * 0.94, 0.008, clasp)
-  b.box(0, 0.09, z + 0.005, 0.044, width * 0.64, 0.005, c)
   b.box(0.011, 0.09, z + 0.008, 0.028, 0.004, 0.004, clasp)
+  b.kind = K.leather
+  b.box(0, 0.09, z + 0.005, 0.044, width * 0.64, 0.005, c)
   if (d.kind === 'will' || d.apron !== 'none' || d.outfit === 'shirt') return
   const s = d.seed % 3 === 1 ? -1 : 1
   const p = at(s * 0.878, 0.088, 0.008)
@@ -322,6 +408,8 @@ export function top(b, d) {
     jacket = d.outfit === 'waistcoat'
   const prim = d.female ? 0.142 : 0.154
   const fullness = shirt ? 0.019 : coat ? 0.015 : 0
+  const stuff = fine ? K.velvet : shirt ? K.linen : K.cloth
+  b.kind = shirt ? K.cloth : stuff
   const profile = [
     [-0.019, 0.14, 0.108, 0.003, 0.57],
     [0.027, 0.166, 0.116, 0.004, 0.9],
@@ -356,6 +444,23 @@ export function top(b, d) {
       d.colors[2],
     )
   }
+  const tailored = S.figures.build === 'tailored'
+  if (tailored && !d.female && !shirt && !coat) {
+    // A padded front that swells over the belt and comes to a point there.
+    const swell = [
+      [2, 0.006, 0.017],
+      [3, 0.011, 0.029],
+      [4, 0.014, 0.032],
+      [5, 0.012, 0.025],
+      [6, 0.006, 0.013],
+      [7, 0.002, 0.004],
+    ]
+    for (const [row, deep, forward] of swell) {
+      profile[row][2] += deep
+      profile[row][3] = (profile[row][3] || 0) + forward
+    }
+  }
+  b.kind = stuff
   const at = cut(b, d, profile, body, shirt ? 15 : 10, shirt ? 0.036 : coat ? 0.021 : 0.008, shirt ? 48 : 34)
   if (d.wear > 0.39) {
     const s = d.seed % 2 === 0 ? 1 : -1
@@ -365,6 +470,7 @@ export function top(b, d) {
   const heights = profile.map((row) => row[0])
   if (kirtle || gown) {
     // Square-necked outer bodice over the linen smock.
+    b.kind = K.linen
     sheet(
       b,
       28,
@@ -372,6 +478,7 @@ export function top(b, d) {
       (u, v) => at((u - 0.5) * 2.16, mix(0.37 + 0.018 * abs(2 * u - 1), 0.543, v), 0.004),
       stain(linen, d),
     )
+    b.kind = stuff
     for (const s of sides) {
       const cordColor = gown ? trim : tint(body, 1.75)
       seam(b, at, s * 1.067, heights.slice(7), cordColor, 0.004, 0.007)
@@ -411,7 +518,9 @@ export function top(b, d) {
       const y = mix(0.138, to, i / (count - 1))
       const r = coat ? 0.019 : fine ? 0.014 : 0.011
       if (coat) line(b, at, y, 0.006, trim, 0.26, 0, 0.004)
+      b.kind = fine || jerkin ? K.metal : stuff
       b.ball(0, y, at(0, y, 0.006)[2], r, r, r * 0.92, fine ? gold : jerkin ? pewter : trim)
+      b.kind = stuff
     }
   }
   if (!d.female && (fine || jerkin || d.outfit === 'doublet')) {
@@ -455,10 +564,13 @@ export function sleeve(b, d, fore, side) {
     shirt || (blouse && (d.seed % 3 !== 0 || d.wear > 0.55)) || (d.outfit === 'waistcoat' && d.seed % 2 === 1)
   const pale = stain(linen, d)
   const color = shirt ? body : coat ? lerp(body, accent, 0.18) : accent
+  const stuff = fine ? K.velvet : blouse ? K.linen : K.cloth
+  b.kind = stuff
   if (!fore) {
-    const sw = fine ? 0.078 : coat ? 0.076 : blouse ? 0.071 : 0.065
+    const tailored = S.figures.build === 'tailored'
+    const sw = fine ? (tailored ? 0.068 : 0.078) : coat ? (tailored ? 0.071 : 0.076) : blouse ? 0.071 : 0.065
     const rx = blouse ? 0.072 : fine ? 0.068 : 0.064
-    const shaft = [
+    const shaft = gather([
       [-0.355, 0.002],
       [-0.343, 0.035],
       [-0.319, 0.052],
@@ -473,10 +585,10 @@ export function sleeve(b, d, fore, side) {
       [0.027, sw * 0.741],
       [0.047, sw * 0.45],
       [0.055, 0.003],
-    ]
+    ], -0.292, -0.205, 3, blouse ? 0.06 : 0.045)
     const at = cut(b, d, shaft, color, 8, blouse ? 0.055 : 0.019, 24)
     if (fine || jerkin || d.outfit === 'waistcoat') {
-      const w = fine ? 0.089 : 0.079
+      const w = tailored ? (fine ? 0.076 : 0.072) : fine ? 0.089 : 0.079
       cut(
         b,
         d,
@@ -511,7 +623,9 @@ export function sleeve(b, d, fore, side) {
             },
             i % 2 ? tint(body, 1.23) : body,
           )
-          b.ball(0.092 * sin(a), -0.049, 0.092 * cos(a), 0.009, 0.009, 0.009, gold)
+          b.kind = K.metal
+          b.ball(1.034 * w * sin(a), -0.049, 1.034 * w * cos(a), 0.009, 0.009, 0.009, gold)
+          b.kind = stuff
         }
       }
     }
@@ -540,6 +654,7 @@ export function sleeve(b, d, fore, side) {
       stripe(b, -0.302, 0.075, 0.075, 0.004, tint(color, 0.64))
     }
   } else if (rolled) {
+    b.kind = K.skin
     rings(
       b,
       16,
@@ -554,6 +669,7 @@ export function sleeve(b, d, fore, side) {
       ],
       d.skin,
     )
+    b.kind = stuff
     cut(
       b,
       d,
@@ -574,18 +690,30 @@ export function sleeve(b, d, fore, side) {
     const at = cut(
       b,
       d,
-      [
-        [-0.261, 0.029],
-        [-0.237, 0.037],
-        [-0.214, broad ? 0.057 : 0.041],
-        [-0.191, broad ? 0.059 : 0.043],
-        [-0.137, broad ? 0.066 : 0.049],
-        [-0.076, broad ? 0.07 : 0.057],
-        [-0.026, broad ? 0.066 : 0.056],
-        [0.012, 0.054],
-        [0.045, 0.031],
-        [0.049, 0.003],
-      ],
+      gather(
+        gather(
+          [
+            [-0.261, 0.029],
+            [-0.237, 0.037],
+            [-0.214, broad ? 0.057 : 0.041],
+            [-0.191, broad ? 0.059 : 0.043],
+            [-0.137, broad ? 0.066 : 0.049],
+            [-0.076, broad ? 0.07 : 0.057],
+            [-0.026, broad ? 0.066 : 0.056],
+            [0.012, 0.054],
+            [0.045, 0.031],
+            [0.049, 0.003],
+          ],
+          -0.062,
+          -0.006,
+          2,
+          broad ? 0.055 : 0.045,
+        ),
+        -0.196,
+        -0.15,
+        2,
+        broad ? 0.05 : 0.04,
+      ),
       color,
       9,
       blouse ? 0.054 : 0.024,
@@ -611,6 +739,7 @@ export function sleeve(b, d, fore, side) {
     } else {
       const cuff = fine || blouse ? pale : tint(color, 1.22)
       const w = blouse ? 0.061 : 0.045
+      b.kind = fine || blouse ? K.linen : stuff
       cut(
         b,
         d,
@@ -631,8 +760,10 @@ export function sleeve(b, d, fore, side) {
       if (fine) {
         for (let i = 0; i < 4; i++) {
           const [x, y, z] = at((side * PI) / 2, -0.195 + i * 0.027, 0.004)
+          b.kind = K.metal
           b.ball(x, y, z, 0.008, 0.008, 0.008, gold)
         }
+        b.kind = K.linen
         cut(
           b,
           d,
@@ -673,8 +804,10 @@ export function hose(b, d, side) {
       [-0.267, 0],
     )
   } else leg.push([-0.404, 0.054, 0.056], [-0.38, 0.048], [-0.35, 0])
+  b.kind = d.shoes === 'boots' ? K.leather : K.knit
   rings(b, 16, leg, d.shoes === 'boots' ? 0x57331e : stocking)
   const costly = d.outfit === 'velvet'
+  b.kind = costly ? K.velvet : K.cloth
   const levels = trunk
     ? [
         [-0.308, 0.067],
@@ -749,7 +882,9 @@ export function hose(b, d, side) {
       )
       if (costly) {
         const [x, y, z] = at(a, -0.285, 0.004)
+        b.kind = K.metal
         b.ball(x, y, z, 0.007, 0.007, 0.007, gold)
+        b.kind = K.velvet
       }
     }
   } else {
@@ -800,6 +935,7 @@ function apron(b, d, at, hem) {
   const from = uv.length
   const hide = d.apron === 'leather'
   const cloth = hide ? stain(0x8e5030, d) : stain(0xe0d3b6, d)
+  b.kind = hide ? K.leather : K.linen
   const span = d.female ? 0.79 : 0.953
   const bias = seedAngle(d) * 0.01
   const yTop = 0.079
@@ -835,7 +971,9 @@ function apron(b, d, at, hem) {
   waistband(b, at, hide ? leather : cloth, 0.025)
   if (hide) {
     const z = at(0, 0.076, 0.031)[2]
+    b.kind = K.metal
     b.box(0, 0.077, z, 0.048, 0.034, 0.01, pewter)
+    b.kind = K.leather
     b.box(0, 0.077, z + 0.007, 0.037, 0.021, 0.008, leather)
   } else {
     for (let s of sides) {
@@ -863,6 +1001,7 @@ export function skirt(b, d) {
   const coat = d.outfit === 'coat',
     gown = d.outfit === 'gown'
   const phase = seedAngle(d)
+  b.kind = gown ? K.velvet : K.cloth
   if (!d.female) {
     if (coat) {
       const edge = pattern(
@@ -954,6 +1093,7 @@ export function skirt(b, d) {
         }
     }
   }
+  b.kind = gown ? K.velvet : K.cloth
   if (covered) apron(b, d, at, hem + 0.103)
   else waistband(b, at, lerp(body, trim, 0.27), gown ? 0.03 : 0.013)
 }

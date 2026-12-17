@@ -1,6 +1,7 @@
 // Adapted from the Plague Simulator V2 portrait renderer.
 import { Color, DoubleSide } from 'three'
 import { random, pick } from './random.js'
+import { addLook, lookUniforms } from './surface.js'
 
 // Kin share a bone structure and colouring. Individual variation never consumes a
 // draw from the simulation or depends on which clothes or mesh resolution we use.
@@ -172,36 +173,58 @@ export function complexion(mats) {
   const m = (mats.complexion = mats.base.clone())
   m.roughness = 0.7
   m.onBeforeCompile = (shader) => {
+    addLook(shader)
     shader.vertexShader =
-      'varying vec2 vPortrait;\n' +
-      shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvPortrait=uv;')
+      'attribute vec4 eyeRest;\nvarying vec2 vPortrait;\nvarying vec4 vEyeRest;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvPortrait=uv;vEyeRest=eyeRest;')
     shader.fragmentShader =
-      'varying vec2 vPortrait;\n' +
+      'varying vec2 vPortrait;\nvarying vec4 vEyeRest;\n' +
+      lookUniforms +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
           `
       #include <color_fragment>
-      if(vPortrait.x>4.){
+      float onEye=step(4.,vPortrait.x);
+      if(onEye>.5){
         vec2 p=vPortrait-vec2(10.,0.);
+        // Where this point sits on the eye whatever the gaze.
+        vec2 fixedAt=vEyeRest.xy-vec2(10.,0.);
+        float along=vEyeRest.z, up=vEyeRest.w;
+        // The new shading of the ball comes in as the whites brighten.
+        float fresh=clamp((lookEyeWhite-.7)/.12,0.,1.);
         float r=length(p);
         float aa=clamp(fwidth(r),.025,.35);
         float fibres=sin(atan(p.y,p.x)*31.+r*4.);
         vec3 iris=diffuseColor.rgb*(.91-.48*p.y+.14*fibres);
         iris*=1.-.74*smoothstep(.72,.97,r);
         iris=mix(vec3(.009,.005,.009),iris,smoothstep(.57-aa,.57+aa,r));
-        vec3 eye=mix(iris,vec3(.67,.58,.50),smoothstep(.96-aa,.96+aa,r));
-        eye*=clamp(.79-.48*p.y-.075*p.x*p.x,.24,1.);
-        eye+=vec3(1.3,1.13,.96)*(1.-smoothstep(.051,.113+aa,length(p-vec2(-.28,.14))));
-        eye+=vec3(.51,.35,.18)*(1.-smoothstep(.04,.14+aa,length(p-vec2(.39,-.42))));
+        vec3 white=mix(vec3(.67,.58,.50),vec3(.93,.895,.85),clamp((lookEyeWhite-.7)/.3,0.,1.3));
+        // The white reddens and dims toward each corner.
+        white*=mix(vec3(1.),vec3(.86,.74,.72),smoothstep(.45,1.,abs(along))*fresh);
+        vec3 eye=mix(iris,white,smoothstep(.96-aa,.96+aa,r));
+        float oldShade=clamp(.79-.48*p.y-.075*p.x*p.x,.24,1.);
+        // The upper lid and its lashes shade the top third of the ball.
+        float lidShade=(1.-.5*smoothstep(.5,1.,up))*(1.-.12*smoothstep(.25,0.,up))*(1.-.2*along*along);
+        eye*=mix(oldShade,lidShade,fresh);
+        vec2 glint=fixedAt-vec2(-.28,.16);
+        eye+=lookCatchlight*vec3(1.3,1.13,.96)*(1.-smoothstep(.051,.113+aa,length(glint)));
+        eye+=min(1.,lookCatchlight)*vec3(.51,.35,.18)*(1.-smoothstep(.04,.14+aa,length(p-vec2(.39,-.42))));
         diffuseColor.rgb=eye;
-      }`,
+      } else diffuseColor.rgb=skinTone(diffuseColor.rgb);`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+      #include <roughnessmap_fragment>
+      // A wet eye is glossy. Skin takes a soft highlight.
+      roughnessFactor=mix(mix(.86,.5,lookSkinGlow),mix(.7,.28,clamp((lookEyeWhite-.7)/.12,0.,1.)),onEye);`,
         )
         .replace(
           '#include <opaque_fragment>',
           `
       float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-      outgoingLight+=diffuseColor.rgb*vec3(.14,.066,.04)*grazing;
+      outgoingLight+=diffuseColor.rgb*vec3(.14,.066,.04)*grazing*(1.-onEye);
       #include <opaque_fragment>`,
         )
   }
@@ -238,11 +261,13 @@ export function lockMaterial(mats, player) {
   m.roughness = 0.63
   m.side = DoubleSide
   m.onBeforeCompile = (shader) => {
+    addLook(shader)
     shader.vertexShader =
       'varying vec2 lockUV;\n' +
       shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nlockUV=uv;')
     shader.fragmentShader =
       'varying vec2 lockUV;\n' +
+      lookUniforms +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -251,7 +276,7 @@ export function lockMaterial(mats, player) {
      float fade=1.-smoothstep(.03,.16,fwidth(w));
      float fibre=.18*sin(w*17.)+.12*cos(w*26.+lockUV.y*2.)+.14*cos(w*9.-.5);
      float sheen=pow(max(0.,sin(7.*lockUV.y+.42*sin(w*2.)-.7)),6.);
-     diffuseColor.rgb*=1.+fade*(fibre+.23*sheen);
+     diffuseColor.rgb*=1.+fade*(fibre*mix(.6,1.,min(1.,lookHairGloss))+.23*sheen*lookHairGloss);
    `,
       )
     fibres(shader, 1.12)

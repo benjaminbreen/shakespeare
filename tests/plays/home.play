@@ -1,0 +1,58 @@
+# Will at Home, played with the ordinary controls.
+# Start in the close, find the green door, write at the desk, meet the neighbours.
+open helen
+expect s.walk === 'helen' && prompt === 'Where did Will live?'
+shot home-1-start
+use
+expect panel.includes('1597')
+click Find the green door
+expect prompt === 'Go up to Will’s room'
+shot home-2-door
+use
+step 20
+expect s.room && s.p[1] > 3
+shot home-3-arrive
+
+goto -23.55 -6.25
+expect prompt === 'Sit down to write'
+use
+step 30
+expect s.writing
+type #folioDraft 'KING. Open, I say. I am the king. PORTER. And I the Pope of Rome.'
+wait 4
+shot home-4-writing
+click Look at the page
+wait 1
+shot home-5-page
+click Watch Will
+key Escape
+step 6
+expect !s.writing
+
+# Back down by the door, then across the close on foot.
+goto -25.5 -9.2
+expect prompt === 'Down to the close'
+use
+step 10
+expect !s.room
+goto Alice
+expect prompt === 'Talk to Alice'
+use
+shot home-6-alice
+click Why this quarrel?
+expect panel.includes('1565')
+click Let it dry
+goto -18.8 10.4 2
+expect prompt === 'Work the parish pump'
+use
+step 20
+shot home-7-pump
+key Escape
+goto 0 -4.3 3
+expect prompt === 'Read the church'
+shot home-8-church
+time dusk
+shot home-9-dusk
+time night
+shot home-10-night
+sheet home home-1-start home-2-door home-3-arrive home-4-writing home-5-page home-6-alice home-7-pump home-8-church home-9-dusk home-10-night cols=5

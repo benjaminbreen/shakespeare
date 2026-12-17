@@ -16,7 +16,8 @@ import { distance, point } from './course.js'
 import { market } from './market.js'
 import { business } from './business.js'
 import { chat, records } from './tales.js'
-import { streetSound } from '../sound.js'
+import { streetSound, footfall } from '../sound.js'
+import { S } from '../settings.js'
 const { sin, cos, hypot, abs, min, max, atan2 } = Math
 const $ = (id) => document.getElementById(id)
 const esc = (s) =>
@@ -109,9 +110,11 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const leaf = looseSheet(animals, world, book, ui, effect)
   const farWalkers = distant(group, folk.length)
   const detail = 21
+  // Faces near enough to read are built at the same detail as Will's.
+  const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
   function fetchActor(s) {
     if (figures[s.index]) return figures[s.index]
-    const f = performer(group, s.d, s.carry, false)
+    const f = performer(group, s.d, s.carry, fineFaces)
     f.task = s.job === 'water' ? waterBearer(f.actor) : business(f.actor, s.job, s.d.slot)
     f.hide()
     return (figures[s.index] = f)
@@ -142,12 +145,16 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   function effect(name, s) {
     if ((name === 'launch' || name === 'scuff' || name === 'land') && !place.roomAt(s.x, s.z))
       trail.strike(name, s)
+    if (name === 'launch' || name === 'land' || name === 'scuff' || name === 'rung') {
+      footfall(name, s)
+      return
+    }
     const d = distance(s, actor.root.position)
     const x = s.x - actor.root.position.x,
       z = s.z - actor.root.position.z
     const yaw = ui.heading()
     if (d < 17)
-      streetSound(name, 1 / (1 + 0.188 * d), clamp((x * cos(yaw) + z * sin(yaw)) * 0.22, -0.89, 0.89))
+      streetSound(name, 1 / (1 + 0.188 * d), clamp((x * cos(yaw) + z * sin(yaw)) * 0.22, -0.89, 0.89), s)
   }
   function warp(x, z, a) {
     props.warp()
@@ -192,6 +199,13 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     const y = place.roomAt(s.x, s.z) ? 0.016 : 0.001
     f.actor.root.position.y = y
     f.shadow.position.y = y + 0.007
+    if (madeStep && !s.index)
+      footfall(
+        'step',
+        s,
+        madeStep,
+        f.body.feet.legs.find((leg) => leg.side === madeStep),
+      )
     if (madeStep && s.index && s.speed > 0.22 && distance(s, will) < 4.29) effect('step', s)
     s.feet = f.body.feet
   }
@@ -843,7 +857,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       say('Let the gesture finish, then open your book.')
       return
     }
-    const cast = item.cast.map((d, j) => performer(place.root, d, j === 1 && item.carry, false))
+    const cast = item.cast.map((d, j) => performer(place.root, d, j === 1 && item.carry, fineFaces))
     const at = item.frames[item.first].map(readFrame)
     const origin = point((at[0].x + at[1].x) / 2, (at[0].z + at[1].z) / 2)
     const a = atan2(at[0].x - at[1].x, at[0].z - at[1].z)
@@ -1023,6 +1037,9 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       })),
     }
   }
+  // The detailed figures currently on the street, for playtest cameras.
+  const portraits = () =>
+    onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job])
   function dispose() {
     if (film) leaveFilm()
     clips.reset()
@@ -1057,5 +1074,6 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     leaveFilm,
     dispose,
     debug,
+    portraits,
   }
 }

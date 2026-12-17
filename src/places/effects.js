@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { rng } from '../motion.js'
-import { texture, glow, wet, wind } from './craft.js'
+import { texture, glow, wet, wind, indoors } from './craft.js'
+import { S } from '../settings.js'
 const { sin, cos, PI, floor } = Math
 // Graphic shop devices remain legible across a street. Raised edges and a
 // separate gilded line keep them distinct from printed type at close range.
@@ -137,10 +138,44 @@ export function fires(root, smoking, fixtures) {
       new T.SpriteMaterial({ map: flare, depthWrite: false, blending: T.AdditiveBlending }),
     )
     mesh.position.set(...pos)
-    mesh.scale.setScalar(0.325 * Math.sqrt(power))
     root.add(mesh)
-    return { power, mesh, pos: mesh.position, dist: 0 }
+    return { power, mesh, pos: mesh.position, dist: 0, size: 0.325 * Math.sqrt(power) }
   })
+  // Paint a warm pool on the paving under each street lantern. Four real
+  // lights cannot cover a street, and a lamp that lights nothing looks
+  // switched off. Candles and hearths indoors are left out by their height.
+  const lanterns = fixtures.filter(([[, y], power]) => y > 1.9 && y < 3.1 && power > 1)
+  const pools = new T.Mesh(
+    new T.BufferGeometry(),
+    new T.MeshBasicMaterial({
+      map: disk('255,158,74'),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      fog: true,
+    }),
+  )
+  {
+    const pos = [],
+      uv = [],
+      index = []
+    lanterns.forEach(([[x, , z], power], i) => {
+      const r = 2.7 * Math.sqrt(power / 2.15)
+      pos.push(x - r, 0.035, z - r, x + r, 0.035, z - r, x + r, 0.035, z + r, x - r, 0.035, z + r)
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1)
+      index.push(4 * i, 4 * i + 2, 4 * i + 1, 4 * i, 4 * i + 3, 4 * i + 2)
+    })
+    pools.geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    pools.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    pools.geometry.setIndex(index)
+    pools.renderOrder = 2
+    pools.visible = false
+    if (lanterns.length) root.add(pools)
+  }
   // Four fixed light slots shared with the quay, exchanged by distance.
   return (t, cam, lights) => {
     for (let {
@@ -161,20 +196,34 @@ export function fires(root, smoking, fixtures) {
       mesh.material.opacity = 0.39 * (1 - a) ** 1.16 * (1 + wet.value * 0.4)
       mesh.material.color.setScalar(0.8 - glow.value * 0.65)
     }
+    const L = S.light
+    // A smaller, fainter halo stays on its flame. At full size it reads as
+    // a disc hanging in front of the fire.
+    const halo = Math.min(1, L.flare),
+      spread = 0.5 + 0.5 * Math.min(1.5, L.flare)
     for (const pt of points) {
       pt.dist = pt.pos.distanceToSquared(cam.position)
-      pt.mesh.material.opacity = (0.52 + 0.36 * glow.value) * (0.96 + 0.09 * sin(7 * t + pt.pos.z))
+      pt.mesh.material.opacity = (0.52 + 0.36 * glow.value) * (0.96 + 0.09 * sin(7 * t + pt.pos.z)) * halo
+      pt.mesh.scale.setScalar(pt.size * spread)
+      pt.mesh.visible = halo > 0.01
     }
+    const pooled = L.pools * (0.04 + 0.5 * glow.value) * (1 - 0.3 * wet.value)
+    pools.visible = pooled > 0.012
+    pools.material.opacity = Math.min(1, pooled * (0.97 + 0.03 * sin(9 * t)))
+    // Lanterns and candles count for more after dark and inside a room.
+    const boost = 1 + (L.lamps - 1) * Math.max(glow.value, indoors.value)
     points.sort((a, b) => a.dist - b.dist)
     lights.forEach((l, i) => {
       const f = points[i]
       l.intensity = 0
       if (!f) return
       l.position.copy(f.pos)
+      l.distance = L.lampReach
       l.intensity =
         f.power *
         (1.36 + glow.value * 1.03 + sin(10 * t + i) * 0.11) *
-        (1 - T.MathUtils.smoothstep(f.dist, 47, 116))
+        (1 - T.MathUtils.smoothstep(f.dist, 47, 116)) *
+        boost
     })
   }
 }

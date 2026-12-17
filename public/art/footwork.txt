@@ -1,0 +1,83 @@
+Shakespeare in Trouble
+Footsteps and other field recordings
+
+The file footwork.mp3 groups 107 short sounds into one mono track. The
+start times and durations in src/audio/takes.js are in seconds. Sound
+sources are the CC0 recordings credited in Young Darwin's audio ledger
+(docs/audio-soundscape.md). The source links are listed below.
+
+Creative Commons CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+We selected individual sounds from the edited Young Darwin recordings,
+trimmed the attacks and tails, filtered, mixed and levelled them, separated
+them with silence and encoded the result as a 48 kHz, 112 kb/s MP3.
+The recordings stand in for sounds in the game. The pen uses a pencil
+recording. The river combines slowed stream and shallow-water recordings.
+
+Recordings by cue
+
+Stone footsteps, jumps and landings. Quieter filtered heel contacts under
+the dirt, grass and leaf sounds come from the same recording.
+Nox_Sound, Footsteps Mountain Boots Rock Sequence
+https://freesound.org/people/Nox_Sound/sounds/558812/
+
+Wood footsteps
+Vrymaa, Footsteps Boots - Hardwood, walk
+https://freesound.org/people/Vrymaa/sounds/734600/
+
+Dirt and gravel
+SamuelGremaud, Footsteps Gravel
+https://freesound.org/people/SamuelGremaud/sounds/429182/
+
+Grass
+jonccox, Footsteps-Mud&Grass
+https://freesound.org/people/jonccox/sounds/231317/
+alegemaate, Rustling Grass
+https://freesound.org/people/alegemaate/sounds/364712/
+
+Leaves
+soundofsong, walking on crunchy ground.wav
+https://freesound.org/people/soundofsong/sounds/679956/
+
+Splashes and the river
+ryansitz, Walking Through Shallow Water
+https://freesound.org/people/ryansitz/sounds/342932/
+lukabea, Trickle Stream_1
+https://freesound.org/people/lukabea/sounds/660506/
+
+Cloth and leather
+trettfilms, Clothing rustles
+https://freesound.org/people/trettfilms/sounds/128233/
+Vrymaa, Soft Leather
+https://freesound.org/people/Vrymaa/sounds/734598/
+
+Bird calls and wings
+haulaway, Dove cooing
+https://freesound.org/people/haulaway/sounds/735366/
+henner1964, Seagull
+https://freesound.org/people/henner1964/sounds/699979/
+IENBA, Bird Wings
+https://freesound.org/people/IENBA/sounds/832945/
+
+Door
+soundofsong, Door creak
+https://freesound.org/people/soundofsong/sounds/647646/
+
+Quill and paper
+Joao_Janz, Pencil Writing
+https://freesound.org/people/Joao_Janz/sounds/485312/
+OwlStorm, Page turn
+https://freesound.org/people/OwlStorm/sounds/151220/
+
+Small clink
+Nightflame, Glass Clink
+https://freesound.org/people/Nightflame/sounds/397597/
+
+Hoof
+BorzSounds, Horse Hooves Foley
+https://freesound.org/people/BorzSounds/sounds/843303/
+
+Water drops
+Legnalegna55, Water Droplets
+https://freesound.org/people/Legnalegna55/sounds/543649/

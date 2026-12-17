@@ -43,8 +43,15 @@ try {
   assert(Math.abs(start.p[2] + 25.4) < 0.3 && start.draws > 0)
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.debugGame().motion.y > 0.1)
+  await page.waitForFunction(() => window.soundCheck().samples.length === 2)
+  await page.waitForFunction(() => window.soundCheck().events.some((e) => e.event === 'land'))
   await open('/?place=city&room=yard', game)
   assert(Math.abs((await state()).p[2] + 83) < 0.3)
+  await open('/?place=helen&room=chamber', game)
+  assert((await state()).room && (await state()).p[1] > 3)
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => !window.debugGame().room)
+  assert.equal((await state()).walk, 'helen')
   await open('/?place=bank', game)
   assert.equal((await state()).walk, 'bank')
   await open(
@@ -69,7 +76,9 @@ try {
   for (const r of responses) assert(r.ok(), r.url())
   assert.match(await responses[0].text(), /three/i)
   assert.deepEqual(errors, [])
-  console.log('Hosted routes, WebGL, jump, character transfer, artwork and license checks passed.')
+  console.log(
+    'Hosted routes, WebGL, jump sounds, both audio files, character transfer, artwork and license checks passed.',
+  )
 } finally {
   await browser?.close()
   await server.close()

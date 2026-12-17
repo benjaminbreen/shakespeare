@@ -13,7 +13,8 @@ export function earth(group, style, seed) {
   canvas.width = canvas.height = n
   const g = canvas.getContext('2d'),
     r = rng(seed + 49),
-    urban = style === 'city'
+    urban = style === 'city',
+    flat = urban || style === 'helen'
   g.setTransform(K, 0, 0, K, n / 2, n / 2 + shift * K)
   g.fillStyle = urban ? '#b47100' : '#000000'
   g.fillRect(-d / 2, -d / 2 - shift, d, d)
@@ -180,10 +181,10 @@ export function earth(group, style, seed) {
       const x = pos.getX(i),
         z = pos.getZ(i),
         q = hypot(x, z)
-      const roll = urban ? 0 : T.MathUtils.smoothstep(q, 67, 188)
+      const roll = flat ? 0 : T.MathUtils.smoothstep(q, 67, 188)
       pos.setY(
         i,
-        (urban ? -0.002 : -0.013) +
+        (flat ? -0.002 : -0.013) +
           roll *
             (5.6 +
               2.64 * sin(x * 0.038 + z * 0.02) +
@@ -198,7 +199,25 @@ export function earth(group, style, seed) {
     floor.userData.surface = plan
     group.add(floor)
   }
-  return { spot, plot, way, fill, finish }
+  // Sample the finished terrain once on demand. A shoe should meet the
+  // same paths that the shader paints, even on another street layout.
+  let grid
+  function surface(x, z) {
+    const size = 512
+    if (!grid) {
+      const tile = document.createElement('canvas')
+      tile.width = tile.height = size
+      const q = tile.getContext('2d', { willReadFrequently: true })
+      q.drawImage(canvas, 0, 0, size, size)
+      grid = q.getImageData(0, 0, size, size).data
+    }
+    const u = Math.floor(size * (0.5 + x / d))
+    const v = Math.floor(size * (0.5 + (z + shift) / d))
+    const i = (u + v * size) * 4
+    if (grid[i + 1] >= 120) return 'stone'
+    return grid[i] < 115 ? 'grass' : 'dirt'
+  }
+  return { spot, plot, way, fill, finish, surface }
 }
 
 export function pool(group, b, x, z, w, d, seed) {

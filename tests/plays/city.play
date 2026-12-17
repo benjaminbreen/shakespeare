@@ -1,0 +1,38 @@
+# Cheapside, played with the ordinary controls and the sound on.
+# Lift and throw a barrel, climb the scaffold and come down, talk to a stallholder.
+open city west
+expect s.walk === 'city' && s.city.actors.length > 0
+shot city-1-start
+
+goto 4.6 -26.3 0.8
+expect prompt === 'Pick up barrel'
+use
+step 20
+expect s.city.props.held === 'barrel'
+shot city-2-held
+turn -40
+key q
+wait 0.4
+shot city-3-throw
+wait 2.6
+expect s.city.props.held === null
+
+goto -6.25 -32.3 0.7
+expect prompt === 'Climb ladder'
+use
+wait 3.5
+expect s.p[1] > 2
+shot city-4-deck
+expect prompt === 'Climb down'
+use
+wait 2
+expect s.p[1] < 0.1
+
+goto Cicely 1.3
+expect prompt === 'Talk to Cicely'
+use
+step 10
+expect panel.includes('Cicely')
+shot city-5-talk
+key Escape
+sheet city city-1-start city-2-held city-3-throw city-4-deck city-5-talk cols=3

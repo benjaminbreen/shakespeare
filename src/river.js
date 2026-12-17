@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { glow, wet, wind } from './places/craft.js'
+import { glow, wet, wind, indoors } from './places/craft.js'
+import { S } from './settings.js'
 import { rain } from './places/effects.js'
 import { skyFragment } from './sky.js'
 import { seabirds, ripples } from './motion.js'
@@ -75,7 +76,7 @@ void main(){
 export function day(scene, renderer) {
   const light = new T.DirectionalLight(0xffe6bb, 2.1)
   light.castShadow = true
-  light.shadow.mapSize.set(3072, 3072)
+  light.shadow.mapSize.setScalar(+S.picture.shadowDetail)
   Object.assign(light.shadow.camera, { left: -31, right: 31, bottom: -31, top: 31, near: 0.1, far: 140 })
   light.shadow.camera.updateProjectionMatrix()
   light.shadow.normalBias = 0.016
@@ -114,6 +115,7 @@ export function day(scene, renderer) {
     chop: val(ripples()),
     grade: val(0),
     storm: val(0),
+    overcast: val(0),
     dusk: val(0),
     darkness: val(0),
     mandovi: val(0),
@@ -183,6 +185,17 @@ export function day(scene, renderer) {
     glow.value = Math.min(1, 0.83 * dusk + moon + 0.12 * mist)
     shower(t, room ? 0 : wet.value * (1 - 0.57 * moon))
     u.storm.value = 0.22 * mist + 0.58 * wet.value
+    const L = S.light
+    const detail = +S.picture.shadowDetail
+    if (light.shadow.mapSize.x !== detail) {
+      light.shadow.mapSize.setScalar(detail)
+      light.shadow.map?.dispose()
+      light.shadow.map = null
+    }
+    // How far the cloud has closed over: full in mist, and in steady rain.
+    const closed = L.overcast * Math.min(1, mist + 0.6 * wet.value)
+    u.overcast.value = closed
+    indoors.value = shadeInside
     u.time.value = t
     u.dusk.value = dusk
     u.darkness.value = moon
@@ -190,7 +203,11 @@ export function day(scene, renderer) {
     // In the westward views north is camera-right. Light Cheapside
     // from the southeast during the morning market.
     const west = district?.recipe.north > 0
-    if (district)
+    if (district?.id === 'helen')
+      u.sunDir.value
+        .set(-0.36 - 0.66 * dusk, 0.87 - 0.58 * dusk - 0.36 * moon, 0.89 - 0.61 * dusk)
+        .normalize()
+    else if (district)
       u.sunDir.value
         .set(
           district.id === 'city' ? -0.363 + 0.052 * dusk : west ? -0.82 + 0.32 * dusk : -0.74,
@@ -216,10 +233,13 @@ export function day(scene, renderer) {
     else
       lamps.forEach((l, j) => {
         l.position.copy(quayPositions[j])
-        l.intensity = 0.72 + 3.1 * dusk + 8.2 * moon + 0.22 * Math.sin(t * 6 + l.position.x)
+        l.distance = 5
+        l.intensity =
+          (0.72 + 3.1 * dusk + 8.2 * moon + 0.22 * Math.sin(t * 6 + l.position.x)) * (1 + (L.lamps - 1) * glow.value)
       })
-    const town = district?.id === 'city'
-    scene.fog.density = (town ? 0.00735 : district ? 0.0097 : 0.00515) + mist * 0.022 + wet.value * 0.002
+    const town = district?.id === 'city' || district?.id === 'helen'
+    scene.fog.density =
+      ((town ? 0.00735 : district ? 0.0097 : 0.00515) + mist * 0.022 + wet.value * 0.002) * L.haze
     shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8f9cac), wet.value * 0.58)
@@ -227,13 +247,21 @@ export function day(scene, renderer) {
     shade(dome.color, 0xb5d4ff, 0xa4b8e5, 0x6c80a7)
     shade(dome.groundColor, 0xe8b6a3, 0xc38b77, 0x754e4c)
     shade(fill.color, 0xf1e6d5, 0xffcbaf, 0x9caee2)
-    light.intensity = (3.92 - 0.85 * dusk - 2.79 * moon) * (1 - mist * 0.42 - wet.value * 0.52)
-    dome.intensity = (1.57 - 0.12 * dusk - 0.24 * moon + mist * 0.3) * (1 - 0.22 * shadeInside)
-    fill.intensity = (0.375 - 0.05 * dusk - 0.12 * moon) * (1 - 0.4 * shadeInside)
+    // Under a closed sky little light comes straight from the sun. It
+    // arrives from the whole sky, so shadows are faint and wide. On a dark
+    // night the sky gives less, and lanterns carry the street.
+    const night = 1 - L.nightDark * moon * 0.62
+    light.intensity =
+      (3.92 - 0.85 * dusk - 2.79 * moon) * (1 - mist * 0.42 - wet.value * 0.52) * L.sun * (1 - 0.62 * closed) * (1 - 0.3 * L.nightDark * moon)
+    light.shadow.radius = L.shadowSoftness * (1 + 1.9 * closed)
+    dome.intensity =
+      (1.57 - 0.12 * dusk - 0.24 * moon + mist * 0.3 + 0.42 * closed * (1 - moon)) * (1 - 0.22 * shadeInside) * L.sky * night
+    fill.intensity = (0.375 - 0.05 * dusk - 0.12 * moon) * (1 - 0.4 * shadeInside) * L.sky * night * (1 - 0.5 * closed)
     // Broad sky bounce on the faces turned away from the sun.
     rim.position.set(2.7, 3.8, -6.8)
     shade(rim.color, 0xb8defa, 0xffc298, 0x89baff)
-    rim.intensity = (0.86 - 0.28 * dusk - 0.59 * moon) * (1 - 0.83 * shadeInside - 0.13 * wet.value)
+    rim.intensity =
+      (0.86 - 0.28 * dusk - 0.59 * moon) * (1 - 0.83 * shadeInside - 0.13 * wet.value) * L.sky * night * (1 - 0.55 * closed)
     u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))
     u.speed.value = speed
     sky.position.copy(cam.position)

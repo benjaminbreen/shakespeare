@@ -101,7 +101,7 @@ function manuscript(lines) {
   draw(0)
   return { tx, page, draw, first, second, cross }
 }
-function quill(parent) {
+export function quill(parent) {
   const feather = new T.Group(),
     b = new Batch()
   const axis = (u) => [-0.037 * u * u, 0.335 * u, 0.039 * u * u]
