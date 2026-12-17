@@ -3,6 +3,7 @@ import { Frame, stocks } from '../places/craft.js'
 import { building } from '../places/building.js'
 import { sign } from '../places/effects.js'
 import { rng } from '../motion.js'
+import { heightAt } from '../world/ground.js'
 
 // A strip keeps its coarse silhouette and collision data for the whole
 // walk. Replace only its render group. No simulation state lives here.
@@ -12,13 +13,16 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
     const group = new T.Group()
     group.name = strip.id + (near ? ' · trade' : ' · roofs')
     const b = new Frame(group)
-    for (const { x, z, a, device, design } of strip.lots) {
-      b.local(x, 0, z, a, () => {
+    for (const { x, y: ground, z, a, device, design, footing } of strip.lots) {
+      b.local(x, ground, z, a, () => {
         const { chimney } = building(b, { ...design, quality: near ? 'near' : 'far' })
+        // On a hill the sill is level with the door. Stone fills the fall beneath it.
+        if (footing > 0.03)
+          b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
         if (near && device != null) sign(b, -design.width * 0.3, device)
         if (!near && chimney && device != null) {
           const [u, y, v] = chimney
-          chimneys.push([x + Math.cos(a) * u + Math.sin(a) * v, y, z - Math.sin(a) * u + Math.cos(a) * v])
+          chimneys.push([x + Math.cos(a) * u + Math.sin(a) * v, ground + y, z - Math.sin(a) * u + Math.cos(a) * v])
         }
       })
     }
@@ -75,9 +79,23 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
       }
       if (id === 'yard.books' || id === 'yard.corner') design.trade = 'stationer'
       const device = !far && detail() < 0.45 ? 2 + Math.floor(6 * detail()) : null
-      strip.lots.push({ x: X, z: Z, a, device: design.trade === 'stationer' && i % 2 ? 0 : device, design })
       const fx = X - (s * d) / 2,
         fz = Z - (c * d) / 2
+      // Each house stands at the height of the street before its door.
+      // footing is how far the ground falls away under the rest of it.
+      const y = heightAt(X, Z)
+      let low = y
+      for (const [du, dv] of [[-w / 2, 0], [w / 2, 0], [-w / 2, -d], [w / 2, -d]])
+        low = Math.min(low, heightAt(X + c * du + s * dv, Z - s * du + c * dv))
+      strip.lots.push({
+        x: X,
+        y,
+        z: Z,
+        a,
+        device: design.trade === 'stationer' && i % 2 ? 0 : device,
+        design,
+        footing: y - low,
+      })
       plots.push([fx, fz, w, d, h])
       if (!far) {
         land.plot(fx, fz, w, d, a)
