@@ -1,0 +1,116 @@
+// What E would do where Will stands, the place name in the HUD, and what
+// each key does.
+import { walks } from '../places/settlements.js'
+import { toggleSound } from '../sound.js'
+import { G, $ } from './session.js'
+import { roamMoves } from './player.js'
+import { say, close, help, atlas, menu, toRose, skies } from './panels.js'
+import { visit, reset } from './travel.js'
+
+export function nearby() {
+  const { city, ride } = G
+  let choice = null,
+    label = ''
+  function offer(s, f) {
+    label = s
+    choice = f
+  }
+  G.place.offers(G, offer)
+  const sm = city?.world.will.motion || G.traveller.motion
+  G.target = sm?.air || sm?.climb ? null : choice
+  const item = city?.props.held
+  if (document.body.dataset.hold !== (item || '')) {
+    document.body.dataset.hold = item || ''
+    $('toss').textContent = item === 'barrel' ? 'Throw' : 'Swing'
+    $('verb').textContent = $('toss').textContent
+  }
+  $('actionPad').hidden = !!(ride || G.mode)
+  $('use').hidden = !G.target || !!G.mode
+  if ($('use').dataset.s !== label) {
+    $('use').innerHTML = '<kbd>E</kbd>' + label
+    $('use').dataset.s = label
+  }
+  const placeLabel = G.place.placeName(G.p)
+  if ($('place').textContent !== placeLabel) $('place').textContent = placeLabel
+}
+
+export function action(key) {
+  if (key === 'KeyG') {
+    if (G.mode === 'playback') close()
+    if (G.mode === 'atlas') close()
+    else atlas()
+    return
+  }
+  if (key === 'KeyM' && G.mode === 'help') {
+    toggleSound()
+    return
+  }
+  if (key === 'KeyO') {
+    if (G.mode === 'settings') close()
+    else if (!G.mode || G.mode === 'help') menu()
+    return
+  }
+  if (key === 'KeyN' && !G.ride) {
+    G.writing.book()
+    return
+  }
+  if (G.mode) {
+    if (key === 'Escape' || key === 'KeyH' || key === 'KeyE') close()
+    return
+  }
+  if (!G.ride && G.writing?.field.key(key, true)) return
+  if (!G.ride && key === 'KeyY') {
+    G.writing.open('day')
+    return
+  }
+  if (key === 'Space' && !G.ride) {
+    ;(G.city?.moves || roamMoves).jump()
+    return
+  }
+  if (key === 'KeyJ') {
+    visit('helen')
+    return
+  }
+  if (key === 'KeyQ') G.city?.props.act()
+  if (key === 'KeyC') G.city?.props.drop()
+  if (key === 'KeyK') G.city?.keep()
+  if (key === 'KeyX') G.city?.world.whistle()
+  if (key === 'KeyE') {
+    G.target?.()
+    return
+  }
+  if (key === 'KeyB') {
+    G.weather = (G.weather + 1) % 3
+    say(skies[G.weather])
+  }
+  const shortcut = ['Digit7', 'Digit8', 'Digit9', 'Digit0'].indexOf(key)
+  if (shortcut !== -1) visit(Object.keys(walks)[shortcut])
+  if (key === 'KeyR') {
+    toRose()
+    return
+  }
+  if (key === 'KeyV') {
+    G.first = !G.first
+    $('view').title = G.first ? 'Third person (V)' : 'First person (V)'
+    if (G.first && G.pitch > 0.48) G.pitch = 0.1
+    say(G.first ? 'First person' : 'Third person')
+  }
+  if (key === 'KeyM') {
+    const on = toggleSound()
+    say(on ? 'Sound on' : 'Sound off')
+  }
+  if (key === 'KeyT') {
+    G.period = (G.period + 1) % 3
+    say([G.city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'][G.period])
+  }
+  if (key === 'KeyH' || key === 'Escape') {
+    G.hidden = false
+    document.body.classList.remove('hide')
+    help()
+  }
+  if (key === 'KeyF') {
+    G.hidden = !G.hidden
+    document.body.classList.toggle('hide', G.hidden)
+  }
+  if (/^Digit[1-6]$/.test(key)) reset(+key.slice(-1))
+}

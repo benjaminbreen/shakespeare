@@ -1,0 +1,195 @@
+// What scripts and the console can reach: gameSettings always, and with
+// ?check in the address the hooks the tests drive the game through.
+import { all as allThings } from '../things/labels.js'
+import { settings } from '../settings.js'
+import { G, sin, cos, atan2, abs, max, clamp, vec } from './session.js'
+import { world, cam, renderer, lite } from './stage.js'
+import { wardrobe, inRoom, place, roamMoves } from './player.js'
+import { close, menu, applySettings, spoken, speaker } from './panels.js'
+import { tips } from './pointer.js'
+import { cast, ferryman, words, heard, read } from '../places/bankside.js'
+
+export function startHooks() {
+  if (location.search.includes('check')) {
+    window.debugGame = () => ({
+      p: G.will.root.getWorldPosition(vec()).toArray(),
+      room: inRoom(),
+      city: G.city?.debug(),
+      writing: G.district?.close?.writer?.group.visible,
+      merchant: G.writing?.near()?.id,
+      equipment: G.writing?.worn(),
+      motion: G.city?.moves.debug() || roamMoves.debug(),
+      stream: G.district?.stream?.stats(),
+      yaw: G.yaw,
+      pitch: G.pitch,
+      walk: G.place.id,
+      doors: G.district?.rooms.map((q) => [q.key, ...q.approach]),
+      seed: G.seed,
+      weather: G.weather,
+      landmark: G.district?.recipe.marker,
+      plots: G.district?.plots,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      ride: !!G.ride,
+      cam: cam.position.toArray(),
+      first: G.first,
+      mode: G.mode,
+      period: G.period,
+      heard,
+      read,
+      draws: renderer.info.render.calls,
+      tri: renderer.info.render.triangles,
+      profiles: wardrobe ? [G.will, ...cast, ferryman].map((p) => p.profile) : undefined,
+      t: G.t,
+      ready: G.ready,
+    })
+    window.streetMap = () => G.district?.blocks
+    window.composeView = (eye, aim, fov = 51, subject = false) => {
+      G.composition = eye ? { eye, aim, fov, subject } : null
+    }
+    window.inspectView = (x, z, a, v, f = false) => {
+      G.composition = null
+      close()
+      G.inspecting = false
+      G.first = f
+      place(x, z, a, v)
+    }
+    // Playtest hooks for tests/play.mjs. Each person reports an eye-level point
+    // and the way the head faces, so a script can frame anyone by name.
+    const sighted = (person, name, extra) => {
+      person.root.updateWorldMatrix(true, true)
+      return {
+        name,
+        kind: person.root.name,
+        x: person.root.position.x,
+        z: person.root.position.z,
+        height: person.height,
+        eyes: person.head.localToWorld(vec(0, 0.075, 0.03)).toArray(),
+        facing: vec(0, 0, 1).transformDirection(person.head.matrixWorld).toArray(),
+        shown: person.root.visible,
+        ...extra,
+      }
+    }
+    const roster = () => [
+      [G.will, 'Will'],
+      ...(G.city
+        ? G.city.portraits()
+        : G.residents.map((m) => [
+            m,
+            G.place.who(m)?.name || words[m.line]?.[0] || m.kind,
+            m.story || m.line,
+          ])),
+    ]
+    const framing = {
+      face: [0.075, 0, 0.82, 27],
+      bust: [0, -0.13, 1.45, 30],
+      body: [0, -0.74, 3.3, 34],
+      hands: [0, -0.72, 1.25, 30],
+      feet: [0, -1.45, 1.3, 30],
+    }
+    window.playtest = {
+      people: () => roster().map(([actor, name, job]) => sighted(actor, name, { job })),
+      // Everything the pointer can name, with its place in the window.
+      things() {
+        const r = world.getBoundingClientRect()
+        const eye = cam.getWorldPosition(vec())
+        return allThings().map((m) => {
+          const v = vec(m.x, m.y, m.z)
+          const distance = v.distanceTo(eye)
+          const ahead = v.clone().sub(eye).dot(cam.getWorldDirection(vec())) > 0
+          v.project(cam)
+          const x = r.left + ((v.x + 1) / 2) * r.width,
+            y = r.top + ((1 - v.y) / 2) * r.height
+          return {
+            kind: m.thing.kind,
+            name: m.thing.name,
+            at: [+m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2)],
+            distance,
+            x,
+            y,
+            seen: ahead && abs(v.x) < 0.96 && abs(v.y) < 0.96 && tips.at(x, y) === m.thing,
+          }
+        })
+      },
+      thingAt: (x, y) => tips.at(x, y),
+      // Whose mouth is following the line on show, if anyone's.
+      // In a trade or language conversation the portrait speaks instead.
+      speaking() {
+        if (speaker) return { text: spoken?.text, figure: !!speaker.update }
+        const sitter = roster().find(([actor]) => actor.say)
+        return sitter ? { text: sitter[0].say.text, figure: true, portrait: true } : null
+      },
+      // Will's carriage, for checks: how far he leans and where the satchel hangs.
+      carriage: () => {
+        const { will } = G
+        return {
+          lean: +will.spine.rotation.x.toFixed(3),
+          bank: +will.spine.rotation.z.toFixed(3),
+          turn: +will.spine.rotation.y.toFixed(3),
+          head: [+will.head.rotation.x.toFixed(3), +will.head.rotation.y.toFixed(3)],
+          satchel: will.satchel ? will.satchel.rotation.toArray().slice(0, 3).map((v) => +v.toFixed(3)) : null,
+        }
+      },
+      tip: () => (tips.shown() ? { ...tips.shown(), held: tips.held() } : null),
+      // Keep a camera on one person as they move. `around` turns the camera
+      // about them, measured from the direction the head faces.
+      follow(name, part = 'face', o = {}) {
+        const entry = roster().find((q) => q[1] === name)
+        if (!entry) return false
+        const [right, drop, away, fov] = framing[part] || framing.face
+        G.composition = {
+          subject: true,
+          track() {
+            const q = sighted(entry[0], name)
+            const k = q.height
+            const a = atan2(q.facing[0], q.facing[2]) + (o.around || 0)
+            const d = (o.distance || away) * k
+            const aim = [q.eyes[0], q.eyes[1] + drop * k, q.eyes[2]]
+            return {
+              eye: [
+                aim[0] + sin(a) * d + cos(a) * right * k,
+                max(0.12, aim[1] + (o.rise || 0) * k),
+                aim[2] + cos(a) * d - sin(a) * right * k,
+              ],
+              aim,
+              fov: o.fov || fov,
+            }
+          },
+        }
+        return true
+      },
+      set(o) {
+        if (o.period !== undefined) G.period = o.period
+        if (o.weather !== undefined) G.weather = o.weather
+        if (o.first !== undefined) G.first = o.first
+        if (o.zoom !== undefined) G.boom = G.zoom = clamp(o.zoom, 1.62, 5.44)
+        if (o.yaw !== undefined) G.yaw = o.yaw
+        if (o.pitch !== undefined) G.pitch = o.pitch
+        if (o.lite !== undefined) settings.set('picture.quality', o.lite ? 'light' : 'fine')
+        if (o.hud !== undefined) {
+          G.hidden = !o.hud
+          document.body.classList.toggle('hide', G.hidden)
+        }
+      },
+      view: () => ({
+        yaw: G.yaw,
+        pitch: G.pitch,
+        zoom: G.zoom,
+        boom: G.boom,
+        first: G.first,
+        lite,
+        hidden: G.hidden,
+        period: G.period,
+        weather: G.weather,
+        mode: G.mode,
+        target: !!G.target,
+      }),
+    }
+  }
+  window.gameSettings = {
+    ...settings,
+    // Reload now if a figure setting is waiting. Returns false when nothing is.
+    apply: () => applySettings(),
+    open: (tab) => menu(tab),
+  }
+}
