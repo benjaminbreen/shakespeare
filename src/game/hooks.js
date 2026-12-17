@@ -10,6 +10,7 @@ import { tips } from './pointer.js'
 import { cast, ferryman, words, heard, read } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
 import { paused } from './front.js'
+import { crossingNow, cross } from './crossing.js'
 import { inRose } from './panels.js'
 import { pace } from './stage.js'
 
@@ -45,6 +46,7 @@ export function startHooks() {
       // The title or pause screen is up; the Rose is open over the game;
       // the picture scale the frame budget has settled on.
       paused: paused(),
+      crossing: crossingNow(),
       // Entries in the commonplace book.
       notes: G.writing?.count(),
       rose: inRose(),
@@ -173,6 +175,8 @@ export function startHooks() {
         }
         return true
       },
+      // Cross the river as a wherry would: to 'city' or to 'bank'.
+      cross,
       set(o) {
         if (o.period !== undefined) G.period = o.period
         if (o.minutes !== undefined) clock.minutes = o.minutes

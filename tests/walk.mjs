@@ -67,7 +67,9 @@ try {
     await page.keyboard.down('Shift')
     await go('w', () => window.debugGame().p[2] < -4.04)
     await page.keyboard.up('Shift')
+    // Two ways from the west stairs: along the bank, or across.
     await key('e')
+    await page.getByRole('button', { name: 'East along the bank' }).click()
     await until(() => window.debugGame().ride)
     await key('v')
     await snap('ride-first', 2100)

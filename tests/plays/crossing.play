@@ -1,0 +1,37 @@
+# Across the Thames from Bankside's west stairs, and back.
+open bank
+at 0 -4.4 0
+expect prompt === 'Take a wherry'
+use
+expect panel.includes('A wherry')
+shot crossing-1-choice
+click Across to Paul’s Wharf
+expect s.ride && !s.crossing
+wait 8
+shot crossing-2-out
+# The boat rows out to mid-stream, where the veil falls and the place changes.
+wait 14
+expect s.walk === 'city' && !s.ride
+wait 2
+expect !s.crossing
+shot crossing-3-north
+
+# From the north shore the veil lifts in mid-stream with Bankside ahead.
+see (window.playtest.cross('bank'), true)
+wait 1
+expect s.walk === 'bank' && s.ride
+wait 3
+shot crossing-4-in
+wait 20
+expect !s.ride && !s.crossing && s.p[2] < -4 && Math.abs(s.p[0]) < 1
+shot crossing-5-landed
+
+# Land now ends a crossing at its far side.
+use
+click Across to Paul’s Wharf
+wait 3
+expect prompt === 'Land now'
+use
+wait 2
+expect s.walk === 'city' && !s.ride
+errors

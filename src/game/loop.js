@@ -6,6 +6,7 @@ import { inRoom, walk, pose } from './player.js'
 import { camera } from './camera.js'
 import { voice, hideToast, say, inRose } from './panels.js'
 import { paused } from './front.js'
+import { crossing } from './crossing.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
 import { people } from './crowd.js'
@@ -62,6 +63,7 @@ function render(now) {
   }
   hideToast()
   voice()
+  crossing(dt)
   walk(dt)
   G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
   if (G.t >= deadline) remember()

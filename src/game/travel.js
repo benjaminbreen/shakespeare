@@ -11,6 +11,7 @@ import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
 import { assignCast } from './crowd.js'
 import { bank, endRide } from '../places/bankside.js'
+import { cross } from './crossing.js'
 import { clock } from '../world/clock.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
@@ -42,7 +43,7 @@ export function remember() {
 }
 
 // What a generated walk may ask of the game.
-const game = { say, display, close, record, inspect, visit, place, roam }
+const game = { say, display, close, record, inspect, visit, place, roam, cross }
 // Bankside's views, in the order of the number keys 1 to 6.
 const views = ['lane', 'inn', 'stairs', 'bridge', 'back', 'will']
 

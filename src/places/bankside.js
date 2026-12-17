@@ -13,6 +13,7 @@ import { G, PI, sin, cos, atan2, hypot, abs, min, vec } from '../game/session.js
 import { scene } from '../game/stage.js'
 import { townsperson, place } from '../game/player.js'
 import { say, display, close, help, toRose } from '../game/panels.js'
+import { cross } from '../game/crossing.js'
 import { blocked, screened, underRoof } from './place.js'
 
 // Bankside keeps its own numbers. These turn a point of the world into
@@ -111,7 +112,7 @@ export const bank = {
   },
   offers(s, offer) {
     if (s.ride) {
-      if (s.ride.elapsed > 1.2) offer('Land now', endRide)
+      if (s.ride.elapsed > 1.2 && !s.ride.leaving) offer('Land now', landNow)
       return
     }
     const { p } = s
@@ -133,7 +134,11 @@ export const bank = {
     }
     if (z > 29.6) offer('Go to the Rose playhouse', toRose)
     if (indoors && hypot(x + 9.55, z - 9.73) < 2.24) offer('Read Ovid', book)
-    if (z < -2.75) offer(x < 14 ? 'Take the wherry east' : 'Take the wherry west', boardBoat)
+    // Two ways from the west stairs, one from the east.
+    if (z < -2.75) {
+      if (x < 14) offer('Take a wherry', hail)
+      else offer('Take the wherry west', () => board('along', 1))
+    }
   },
   carry: (dt) => wherry(dt),
   update(t, dt, s) {
@@ -218,59 +223,126 @@ function member(kind, x, z, a, seed, line, path) {
   return npc
 }
 
-function boardBoat() {
-  const { will, p } = G
-  const from = toLocal(p.x, p.z)[0] > 14 ? 1 : 0
-  G.dock = from
+// The wherry's courses, in Bankside's own numbers: along the bank between
+// the two stairs, out from the west stairs to mid-stream on the way to
+// Paul's Wharf, and in from mid-stream to the west stairs. Paul's Wharf
+// lies upstream of these stairs, so the crossing bears west.
+const outward = [
+  [2.5, -4.9],
+  [2.1, -10.8],
+  [-3.2, -30],
+  [-14, -58],
+]
+function course(kind, from) {
   const s = from ? -1 : 1
+  const along = [
+    [from ? 26.5 : 2.5, -4.9],
+    [from ? 25.8 : 3.2, -10.6],
+    [14.5 - s * 6.6, -16.9],
+    [14.5, -18.4],
+    [14.5 + s * 6.6, -16.9],
+    [from ? 3.2 : 25.8, -10.6],
+    [from ? 2.5 : 26.5, -4.9],
+  ]
+  const points = kind === 'along' ? along : kind === 'out' ? outward : outward.toReversed()
+  return new T.CatmullRomCurve3(points.map(([x, z]) => vec(x, 0, z)))
+}
+
+// The choice at the west stairs.
+function hail() {
+  display('choice', 'Water stairs', 'A wherry', '<p>A waterman waits at the foot of the stairs.</p>', [
+    ['East along the bank', () => (close(), board('along', 0))],
+    ['Across to Paul’s Wharf', () => (close(), board('out', 0))],
+  ])
+}
+
+// Will takes his seat. `kind` is along, out or in; `from` is the stairs
+// the boat leaves, 0 west or 1 east.
+function board(kind, from = 0) {
+  const { will, p } = G
+  if (G.ride) return
+  G.dock = from
+  const path = course(kind, from)
   G.ride = {
-    from,
+    kind,
+    // Where the boat lands: one of the two stairs, or the north shore.
+    to: kind === 'along' ? 1 - from : kind === 'out' ? 'north' : 0,
     elapsed: 0,
+    // The rides keep one speed, a little under three metres a second.
+    time: kind === 'along' ? 15 : path.getLength() / 2.8,
     // Will's feet on the boards, once his pose for the frame is set.
     seat: passenger,
-    path: new T.CatmullRomCurve3([
-      vec(from ? 26.5 : 2.5, 0, -4.9),
-      vec(from ? 25.8 : 3.2, 0, -10.6),
-      vec(14.5 - s * 6.6, 0, -16.9),
-      vec(14.5, 0, -18.4),
-      vec(14.5 + s * 6.6, 0, -16.9),
-      vec(from ? 3.2 : 25.8, 0, -10.6),
-      vec(from ? 2.5 : 26.5, 0, -4.9),
-    ]),
+    path,
   }
   boat.add(will.root)
   p.set(0, -0.019, -1.42)
   will.update(G.t, 0.55, 0, 'sit')
   will.root.rotation.set(0, 0, 0)
-  G.yaw = s * 0.35
+  // He looks along the river on the bank rides, to the City going out and
+  // to Bankside coming in.
+  G.yaw = kind === 'along' ? (from ? -0.35 : 0.35) : kind === 'out' ? -0.3 : PI - 0.3
   G.pitch = 0.115
   G.boom = 5.17
-  say(from ? 'Westward, to the Crow' : 'Eastward, towards the bridge')
+  boat.position.copy(path.getPointAt(0))
+  say(
+    kind === 'out'
+      ? 'Across the Thames, to Paul’s Wharf'
+      : kind === 'in'
+        ? 'Across the Thames, to Bankside'
+        : from
+          ? 'Westward, to the Crow'
+          : 'Eastward, towards the bridge',
+  )
 }
+// The wherry comes in from mid-stream with Will aboard, after a crossing
+// from Paul's Wharf.
+export function arrive() {
+  board('in', 0)
+}
+
+// Stop the ride and set Will down on Bankside, at the stairs the boat was
+// making for. A crossing to the north shore that is broken off sets him
+// down where he embarked.
 export function endRide() {
-  G.dock = 1 - G.ride.from
+  const { to } = G.ride
+  G.dock = to === 'north' ? 0 : to
   scene.add(G.will.root)
   G.ride = null
   G.will.update(G.t, 0.55, 0, 'idle')
   place(...toWorld(G.dock ? 29 : 0, -4.94), G.dock ? 1.24 : 0, 0.105)
 }
+// The crossing to the north shore ends on the water: the game changes
+// place behind a veil. See src/game/crossing.js.
+function leave() {
+  if (G.ride.leaving) return
+  G.ride.leaving = true
+  cross('city')
+}
+function landNow() {
+  if (G.ride.to === 'north') leave()
+  else endRide()
+}
 
-// The wherry rocks at its stairs or carries Will across, and the ferryman rows.
+// The wherry rocks at its stairs or carries Will, and the ferryman rows.
 function wherry(dt) {
   const { ride, t } = G
   let angle = G.dock === 1 ? 0 : PI,
     pace = 0
   if (ride) {
     ride.elapsed += dt
-    let u = min(1, ride.elapsed / 15)
-    pace = min(1, u * 11, (1 - u) * 11)
+    const u = min(1, ride.elapsed / ride.time)
+    // The stroke eases at a stairs and holds in mid-stream.
+    pace = min(1, ride.kind === 'in' ? 1 : u * 11, ride.kind === 'out' ? 1 : (1 - u) * 11)
     const v = ride.path.getPointAt(u),
       d = ride.path.getTangentAt(u)
     angle = atan2(d.x, d.z)
     boat.position.copy(v)
-    if (u === 1) {
+    if (ride.to === 'north') {
+      // The veil falls while the boat is still under way.
+      if (ride.elapsed > ride.time - 0.6) leave()
+    } else if (u === 1) {
       endRide()
-      say('Back on Bankside')
+      say(ride.kind === 'in' ? 'The water stairs, Bankside' : 'Back on Bankside')
     }
   } else boat.position.set(G.dock ? 26.5 : 2.5, 0, -4.9)
   boat.position.y = -0.745 + 0.031 * sin(t * 1.9) + 0.02 * cos(t * 1.08)
