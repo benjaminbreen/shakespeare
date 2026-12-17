@@ -31,7 +31,7 @@ async function still(name, id, aspect = 1.82) {
     await page.mouse.up()
   }
   if (!(await page.locator('#hud').isHidden())) await key('f')
-  await page.waitForFunction(() => document.getElementById('hud').hidden)
+  await page.locator('#hud').waitFor({ state: 'hidden' })
   await page.waitForTimeout(380)
   const s = await state()
   assert(!s.wide)

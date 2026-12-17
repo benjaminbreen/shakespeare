@@ -65,7 +65,7 @@ try {
   async function act(selector, value) {
     await page.evaluate(
       ([selector, val]) => {
-        const el = document.querySelector(selector)
+        const el = document.querySelector('rose-stage').shadowRoot.querySelector(selector)
         if (val == null) el.click()
         else {
           el.value = val
@@ -124,7 +124,9 @@ try {
   await act('#date')
   await shot(1.65, 'receipt')
   await act('#company')
-  await page.evaluate(() => document.getElementById('alert').classList.remove('show'))
+  await page.evaluate(() =>
+    document.querySelector('rose-stage').shadowRoot.getElementById('alert').classList.remove('show'),
+  )
   await shot(1.15, 'players')
   await key('f')
   await page.keyboard.down('w')
