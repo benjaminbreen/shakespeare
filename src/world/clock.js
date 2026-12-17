@@ -107,13 +107,20 @@ export function makeClock({ minutes = START, dayLength = 60 } = {}) {
     light: () => (held === null ? skyAt(clock.hour(), clock.day()) : heldLight[held]),
     daylight: () => daylight(clock.day()),
     // Real seconds of play. Returns the whole game minutes that went by.
+    // Walking never carries the day past midnight: the night waits until
+    // Will sleeps or an action takes him through it.
     pass(seconds) {
       if (!length || !(seconds > 0)) return 0
+      const room = DAY - 1 - (whole % DAY)
+      if (room <= 0) {
+        part = 0
+        return 0
+      }
       const was = mark()
       part += (seconds * DAY) / (length * 60)
-      const gone = floor(part)
+      const gone = Math.min(room, floor(part))
       if (!gone) return 0
-      part -= gone
+      part = gone === room ? 0 : part - gone
       whole += gone
       moved('pass', was)
       return gone

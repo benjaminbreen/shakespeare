@@ -1,0 +1,241 @@
+# From Paul's Churchyard to the Thames | evidence for the route
+
+This file collects the evidence for step 4 of [the plan](../../London-plan.md): the walk from the south side of Paul's Churchyard down to Paul's Wharf, across the river and through Bankside to the Rose. It was compiled on 17 December 2026 for a first blockout. Each claim is marked **Recorded** (a period or scholarly source says so), **Inferred** (reasoned from maps, later evidence or measurement, with the reasoning given), **Invented for the game**, or **Not established**.
+
+The main period text is [John Stow, *A Survey of London* (1598), Castle Baynard Ward, in the Map of Early Modern London (MoEML) edition 7.0](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm), signatures U4r–U8r. Quotations from Stow below follow that transcription. Stow was published five years after our setting. Anything he describes as standing in 1598 is treated as standing in October 1593 only where nothing suggests a change in between.
+
+Distances were measured on modern street geometry from [OpenStreetMap](https://www.openstreetmap.org/copyright), read through the Overpass API on 17 December 2026. Godliman Street and Bennet's Hill keep the old line from the churchyard to Thames Street. One degree of latitude was taken as 111,250 m and one degree of longitude at this latitude as 69,300 m. Heights are modern ground levels in metres above Ordnance Datum Newlyn, read point by point from the [Environment Agency LIDAR Composite DTM 1 m](https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wms?SERVICE=WMS&REQUEST=GetCapabilities) (Open Government Licence). They are the present surface, not the 1593 surface. The Rose comparison below shows how far the two can differ.
+
+## The route in order
+
+Real distances run from the previous row. "Modern m OD" is the LIDAR value at that point today.
+
+| # | Junction or landmark | Real distance (m) | Modern m OD | Street width | Status | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | South transept door of old St Paul's | – | about 16.8 (churchyard surface south of the present cathedral) | – | Door Recorded. Position Inferred: about 46 m south of the old crossing, which is placed from the Paul's Cross plaque and the game's own offsets in [Cathedral.md](../west/Cathedral.md) | [Stow, Castle Baynard Ward](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm) ("South Gate"); [Survey of London Monograph 16, pp. 1–10](https://www.british-history.ac.uk/survey-london/bk16/pp1-10) ("south door") |
+| 2 | South Chain: the gate of the churchyard at the head of Paul's Chain | about 48 straight, more if the walker goes round the cloister | 15.2 | Not established | Gate Recorded. Its position at the head of modern Godliman Street is Inferred | [Harben, *Dictionary of London*](https://www.british-history.ac.uk/no-series/dictionary-of-london/pauls-sacrista-paulshead-court); [Stow](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm) |
+| 3 | Carter Lane crossing (Paul's Chain ends here) | 35 | 14.5 | Not established. Carter Lane is still a narrow lane | Order Recorded. Distance measured on the modern line | [Harben](https://www.british-history.ac.uk/no-series/dictionary-of-london/pauls-sacrista-paulshead-court): Paul's Chain runs "North out of Carter Lane to St. Paul's Churchyard" |
+| 4 | Knightrider Street crossing | 46 | 13.2 | Not established. Modern Knightrider Street is about 6 m between buildings at Sermon Lane (OpenStreetMap footprints) | Order Recorded | [Stow](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm): Paul's Wharf Hill is "thwarting Knightriders stréet, and Carter lane" |
+| 5 | Line of Queen Victoria Street (did not exist in 1593) | 69 | 10.4 | – | Measurement point only. The street was cut through in the 1860s | OpenStreetMap; EA LIDAR |
+| 6 | Thames Street, at the north-east corner of St Benet's | 51 | 5–6 on the old line; 4.6 on the present Upper Thames Street carriageway | Not established | Order Recorded. Position of the old street line Inferred from the church, which stood on its north side | [Stow](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm) |
+| 7 | Paul's Wharf, the common stair | 30–60 to the 1593 water's edge (Inferred). 77 to today's river wall | 4.4–4.7 on today's wharf; 1593 level Not established | Not established | Stair Recorded. Its distance from Thames Street is Not established | [Stow](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm); [Harben](https://www.british-history.ac.uk/no-series/dictionary-of-london/pauls-sacrista-paulshead-court) |
+| 8 | Crossing to Bankside | 259 straight across between today's river walls. About 400 diagonally to the foot of Bear Gardens and Rose Alley | Water level: see "Height" below | River 1593: Inferred 270–320 m | Inferred | OpenStreetMap; [Survey of London 22, p. 57](https://www.british-history.ac.uk/survey-london/vol22/pp57-65) |
+| 9 | Bankside landing near the foot of Bear Gardens | – | 3.1 today | Not established | Landing place Not established for 1593 | [Survey of London 22, pp. 57–59](https://www.british-history.ac.uk/survey-london/vol22/pp57-65) |
+| 10 | The Rose | about 105–110 inland from Bankside | 3.7 today. The 1590s yard was 1.00–1.23 m OD | – | Rose site Recorded. Lane between them: see below | [Rose-records.md](../../Rose-records.md); [Clegg §5.4](https://reconstructingtherose.tome.press/chapter/5-4-the-yard/) |
+
+**Totals.** From the South Chain to Thames Street the measured distance is about 200 m (35 + 46 + 69 + 51). Adding a wharf of 30–60 m gives about 230–260 m from the gate to the water, and about 280–310 m from the south transept door. On modern levels the ground falls from 15.2 m at the gate to about 4.5 m at the wharf, a fall of about 10.7 m (about 4.3 percent on average). From the churchyard beside the transept it is about 12.3 m.
+
+**Where it is steepest.** The modern profile is gentle at the top and steep at the bottom: 2.2 percent from the gate to Carter Lane, 2.7 percent from Carter Lane to Knightrider Street, 4.1 percent from Knightrider Street to the Queen Victoria Street line (4.7 percent in its lower half) and about 10–12 percent over the last 50 m above Thames Street. Queen Victoria Street (1867–71) and the rebuilding of Upper Thames Street have altered the bottom of the hill. Bennet's Hill now doglegs west below Queen Victoria Street and its foot is at 4.6 m. The 1593 grades in the lowest stretch are Not established.
+
+**How far modern levels may mislead.** The Rose yard was at 1.00–1.23 m OD ([Clegg §5.4](https://reconstructingtherose.tome.press/chapter/5-4-the-yard/), cited in [Rose-records.md](../../Rose-records.md)). The LIDAR surface on the Rose site today is 3.71 m, about 2.5 m higher. Riverside ground on the north bank has probably been raised too, so the 1593 wharf may have been lower than 4.5 m, and the total fall greater. The hilltop has changed less, but by an unknown amount. Spot readings used, all modern: churchyard 16.8–17.2; Godliman Street 15.2, 14.9, 14.6, 14.5 (Carter Lane), 14.2, 13.9, 13.6, 13.2 (Knightrider Street), 12.7, 12.2, 11.6, 10.6, 10.4 (Queen Victoria Street); Bennet's Hill 8.8, 8.1, 6.9, 6.0, 5.6, 4.6; Upper Thames Street 4.6–4.7; riverside walk 4.7. Old Change at the east end of Carter Lane is at 16.4, so Carter Lane itself falls about 2 m westward to Paul's Chain.
+
+## Ways round the cathedral
+
+The player arrives in the north-east churchyard, by Paul's Cross and the bookshops. Paul's Chain leaves the south side about 76 m south and 36 m west of the old crossing (Inferred, from the modern street and the crossing position used in the game). Four ways are possible.
+
+**The precinct and its gates.** Stow describes the wall begun by Bishop Richard and finished under Edward III: "to this day it continueth. Although now on both the sides (to wit, within and without) it be hidden with dwelling houses" ([Stow, Farringdon Ward Within](https://mapoflondon.uvic.ca/stow_1598_FARR1.htm)). Recorded. [William Benham, *Old St. Paul's Cathedral* (1902), ch. II](https://www.gutenberg.org/ebooks/16531) and [Thornbury, *Old and New London*, vol. 1, "St Paul's: The churchyard"](https://www.british-history.ac.uk/node/37717) both list six gates. These are secondary accounts of 1878 and 1902 and do not give their source for the list. In Thornbury's order:
+
+1. The chief gate at the west, in Ludgate Street.
+2. Paul's Alley, from Paternoster Row.
+3. Canon Alley, to the north door.
+4. A little gate to Cheapside. This is the north-east entry the game already uses.
+5. St Augustine's gate, to Watling Street, at the south-east.
+6. The south gate by Paul's Chain.
+
+Stow himself names a "South-east gate or chayne" at the head of Old Change, by St Augustine's church, and the "South Chaine" at the head of Paul's Wharf Hill ([Castle Baynard Ward](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm)). That the south-east chain and St Augustine's gate are the same entry is Inferred. Benham says the gates were "to be opened every morning and closed at night", after a request made in 1285. That is Recorded for the thirteenth century. Night closing in 1593 is Inferred.
+
+**What the chain was.** [Harben](https://www.british-history.ac.uk/no-series/dictionary-of-london/pauls-sacrista-paulshead-court) gives the first mention as "Poules-cheyne", 1444, and says the name came "from a chain or barrier drawn across the carriage-way of the Churchyard during the hours of public worship". Benham says it was drawn "when service was going on, to prevent noise". Both are Recorded in secondary sources. No period description of the chain, its posts or the hours it was drawn has been found. Not established.
+
+**1. Round the east end.** From the Cross, walk south past the east end of the choir and St Paul's School. Harben places the school on "the eastern side of St. Paul's Churchyard, west of Old Change", and Colet's will of 1514 names it "near Seint Austen's Gate". Recorded. From there either walk west along the south churchyard to the South Chain, or leave by the south-east chain into Old Change, turn west into Carter Lane and walk down to Paul's Wharf Hill. Stow puts Carter Lane "About the midst of this Olde Exchaunge, on the West side thereof". Measured on modern streets: the Cross plaque to Old Change at Carter Lane is about 114 m, and Old Change to the Paul's Chain crossing about 146 m. This route stays in the open and keeps the alternative way round an obstacle that the plan asks for.
+
+**2. Through the cathedral, north door to south door.** In the nave, now called Paul's Walk, people met and did business. On 5 August 1554 the Common Council ordered that no one should carry "great vessels full of ale and beer, great baskets full of bread, fish, fruit" or lead "horses, mules, or other beasts" through the church. The order complained that it was being used as one of the "common thoroughfares with carriage of things" (Benham, ch. V, quoting the proclamation in modern spelling). Recorded for 1554. Benham also reports a notice by the Little North Door asking anyone bringing in a burden or basket to pay a penny. He gives no date for it. That the cut-through continued in the 1590s is Inferred from this and from accounts of Paul's Walk after 1600 (Earle's *Microcosmography*, 1628, quoted by Benham). The Survey of London's summary of the 1555 grant to the heralds places Derby Place "in the way leading from the south door of St Paul's Cathedral to Paul's Wharf" ([Survey of London Monograph 16, p. 2](https://www.british-history.ac.uk/survey-london/bk16/pp1-10)). Recorded: the south door and the road to the wharf were thought of as one route. North door to south door across the transepts is about 88–92 m on the dimensions in [Cathedral.md](../west/Cathedral.md). This is the shortest way, about 200 m from the Cross to the South Chain.
+
+**3. Round the west end.** This passes the Bishop's Palace on the north-west, the west front and its two towers, then the Lollards' Tower, St Gregory's and the Deanery on the south-west. It is open ground but the longest way, about 350 m (Inferred from the cathedral's length). Stow records the "three stately Gates" of the west front and the "Lowlardes Tower" used as the bishop's prison ([Castle Baynard Ward](https://mapoflondon.uvic.ca/stow_1598_CAST2.htm)).
+
+**What on the south side was closed or built over.**
+
+- **St Gregory by St Paul's.** "Adioyning to this Lowlardes Tower, is the Parish church of Saint Gregorie, appoynted to the Pettie Cannons of Powles" (Stow). Recorded, at the south-west, against the nave.
+- **Chapter house and cloister.** Benham describes "a curious cloister of two stories, running round three sides of a square" between St Gregory's and the south transept, with the chapter house of 1332 in the middle. Recorded (secondary). The cloister lay between the nave and the line of Paul's Chain. A walker from the south transept door would pass east and south of it (Inferred). Whether its walks were open to the public is Not established.
+- **Houses against the church.** "The rest of that South side of Saint Paules Church, with the Chapter House ... is now defaced, by meanes of Lysences graunted to Cutlers, Budget makers, and other, first to builde lowe sheddes, but now higher Houses, which do hide that beautifull side of the Church, saue only the toppe and South Gate" (Stow). Recorded. The south churchyard in the 1590s was a built-up yard of craftsmen's houses with a way kept open to the south door.
+- **Deanery.** "The Deanes lodging on the other side, directly agaynst the Pallace, is a faire olde House" (Stow). Recorded, at the south-west. Thornbury says it stood on the site of the present Deanery. Inferred to be a closed residence.
+- **Bishop's Palace.** North-west, "a large thing for receipte" (Stow). Recorded. Not on the southern route.
+- **Brewhouse, bakehouse and Doctors' Commons.** Benham puts these "On the south side of the church". Stow places them along Paul's Wharf Hill, outside the churchyard (see below). This file follows Stow.
+
+## What stood along the way
+
+Ordered from the churchyard downhill. "East" and "west" mean the sides of Paul's Chain and Paul's Wharf Hill.
+
+- **Paul's Chain and Paul's Wharf Hill: two names.** Stow names the street from Carter Lane to the river Powles Wharfe Hill, "which thwarting Knightriders stréet, and Carter lane, goeth vp to the South Chaine of Powles church yard". Harben gives the first mention of that name as "Pawles wharfes hill", 1587. He describes Paul's Chain as only the short stretch "North out of Carter Lane" to the churchyard, extended to Knightrider Street in the seventeenth century. Recorded. [MoEML's Paul's Chain entry](https://mapoflondon.uvic.ca/PAUL1.htm) treats Paul's Chain as the whole route to the wharf. For 1593 the street names should be Paul's Chain for the top stretch and Paul's Wharf Hill below Carter Lane.
+- **Paul's Head tavern (Paul's Brewhouse), east side, top.** "Then higher vp, neare the South chayne of Powles church yarde, is the Powle head Tauerne, which house with the appurtenances, was of olde time called Powles Brewhouse" (Stow). Harben's first mention is "Pouleshede", 1444, "Opposite the bakehouse" in 1456. Stow also puts "Sermon Lane, by an Inne called the Powle head". Recorded. The tavern's position at the corner of Paul's Chain and Carter Lane, reaching back towards Sermon Lane, is Inferred.
+- **Paul's Bakehouse, west side, top.** "Aboue this on the same side, was one other great building, ouer against Powles Brewhouse, and this was called Powles Bakehouse, and was imploied in baking of bread, for the church of Powles" (Stow). Stow's "was" suggests it had ceased baking by 1598. Harben puts Paul's Bakehouse Court, its later site, "West out of Godliman Street at No.6". The building is Recorded. Its use in 1593 is Not established.
+- **Carter Lane.** Runs west from Old Change to Blackfriars and Creed Lane (Stow). Recorded. Stow names "Doo little Lane" and Sermon Lane running from Carter Lane down to Knightrider Street, east of Paul's Wharf Hill. Modern Sermon Lane is about 55 m east of Godliman Street. Recorded.
+- **The Bell, Carter Lane.** Richard Quiney's letter to Shakespeare is dated "From the Bell in Carter Lane the 25 October 1598" ([Shakespeare Birthplace Trust, ER27/4](https://www.shakespeare.org.uk/explore-shakespeare/blogs/quiney-letter-25th-october-1598/)). The Trust says Quiney was lodging there. A plaque of 1899 in Carter Lane says "Upon this site formerly stood 'The Bell'" ([London Remembers](https://www.londonremembers.com/memorials/the-bell-carter-lane)). Recorded for 1598, five years after our setting. Its existence in 1593 is Not established. Its exact position relative to Paul's Chain was not settled in this research.
+- **Knightrider Street.** "In Knightriders stréete, is the Colledge of Phisitians, wherin was founded in the yeare one thousand fiue hundred eightie two ... a publike Lecture in Surgerye" (Stow). Recorded. Its house on the street was not located in this research.
+- **Doctors' Commons, west side below Knightrider Street.** "On the West side of this stréete, is one other great house builded of stone, which belongeth to Powles church, and was sometime letten to the Blunts Lords Mountioy, but of later time to a Colledge in Cambridge, and from them to the Doctors of the Ciuill Law and Arches, who kept a commons there ... it is called the Doctors Commons" (Stow). Benham dates the move to 1570. [MoEML](https://mapoflondon.uvic.ca/DOCT1.htm) calls the house Mountjoy's Inn and says most scholars place the move "early in Elizabeth I's reign". Search results gave a lease of 1570 naming the house "sometime called 'Montjoye Place' and now 'Doctors' Commons'". That record was not opened. The site, between Knightrider Street and the later Queen Victoria Street, west of Godliman Street, is now the Faraday Building. Recorded as present by 1593. The exact year of the move is Not established (1567, 1568 and 1570 are all given).
+- **Derby House, the heralds' office (the College of Arms), east side.** Stow calls it "Garter House, so called of the Office there kept by Garter King of Heraults". Philip and Mary granted Derby Place to the heralds on 18 July 1555. They are recorded meeting there from 20 February 1565 ([Survey of London Monograph 16, pp. 1–10](https://www.british-history.ac.uk/survey-london/bk16/pp1-10)). The pre-Fire house formed "three sides of a quadrangle, entered by a gateway in the west range on St Benet's Hill". It had a hall in the south range, a garden between the wings, and "a passage in the east range communicating with St Peter's Hill". Recorded. A rough plan in Anstis's papers is the basis, and the monograph warns that its proportions are unreliable. Ralph Brooke's complaints of about 1599 mention a stable "so noysome that the water cometh into yt". This is the only large gate on the route that opens directly onto the street.
+- **Woodmongers' Hall, east side, lower.** "Then is Powles Wharfe Hill, on the east side whereof is Woodmongers Hall. And next adioyning, Garter House" (Stow). Recorded. Stow names the hall first and then goes "higher vp", so it lay below Derby House, towards Thames Street (Inferred).
+- **St Benet, Paul's Wharf (the pre-Fire church).** "S. Benet, Hude (or Hithe) ouer against Paules Wharfe, a proper parish Church" (Stow), on the north side of Thames Street. Recorded. The present church is a rebuilding after 1666 on the same site, at the west corner of Bennet's Hill and Upper Thames Street ([Survey of London Monograph 16](https://www.british-history.ac.uk/survey-london/bk16/pp1-10)). The pre-Fire form, size and tower are Not established here.
+- **St Peter, Paul's Wharf.** Stow begins the ward's north side of Thames Street "by Saint Peters Church and lane, called Peter hill". The church burned in 1666 and was not rebuilt. It stood where Peter's Hill now crosses Upper Thames Street ([Lost London Churches](https://lostlcp.com/st-peter-pauls-wharf/), which also cites the Wyngaerde panorama of about 1543 for its appearance). Recorded. It is about 50 m east of the route and is seen at the end of Thames Street.
+- **Huntington House and Scrope's Inn, the river side.** "In Thames stréete, at the Southeast end, is an auncient messuage ... now called Huntington House ... Next is Powles Wharfe ... Next is a great Messuage called Scrupes Inne" (Stow). Then Burley House, "betweene Baynards Castle and Powles Wharfe". Recorded. The wharf therefore had large houses on both sides, with Huntington House to the east and Scrope's Inn to the west.
+- **Baynard's Castle, west of the wharf.** Stow: "This Castle Banquethe on the Riuer Thames". [MoEML](https://mapoflondon.uvic.ca/BAYN1.htm): rebuilt by Henry VII "in a more palatial style" and, in Elizabeth's reign, "owned by the Earl of Pembroke". Recorded. Its distance west of the wharf is Not established here. Burley House and Scrope's Inn stood between them.
+- **Wood wharves.** By Baynard's Castle, at the former Legates Inn, "where be now diuers Wood Wharfes" (Stow). Recorded, west of the castle.
+- **Addle Hill.** "Adlestréete. ouer against the West part of Baynards Castle, going vp by the West ende of Knightrydars stréete, and to Carter Lane" (Stow). Recorded. Today it lies about 110 m west of the route.
+- **The King's Great Wardrobe.** North of St Andrew by the Wardrobe, near the west end of Carter Lane. "In this house of late yeares, is lodged Sir Iohn Fortescue, knight, Maister of the Wardrobe" (Stow). Recorded. It is off the route to the west. A doorway glimpsed down Carter Lane at most.
+- **Blacksmiths' Hall.** Stow places it on Lambeth Hill, which runs north from Thames Street east of Peter's Hill. A modern memorial stands about 100 m east of the route (OpenStreetMap). Recorded. Off the route.
+- **Paul's Wharf.** See the next section.
+
+**People and trades a walker would meet.** These are Inferred from the institutions above unless marked otherwise.
+
+- Advocates, proctors and their clients at Doctors' Commons.
+- Heralds and pursuivants at Derby House.
+- Physicians at the College in Knightrider Street.
+- Cathedral clergy, petty canons and vergers. MoEML says Paul's Wharf was a favoured landing for St Paul's clergy.
+- Drinkers and servants at the Paul's Head.
+- Woodmongers, and carmen with timber and fuel from the wood wharves. The [Fellowship of Carmen](https://en.wikipedia.org/wiki/Worshipful_Company_of_Carmen) dates from 1517 and was absorbed by the Woodmongers in 1605, after our date.
+- Watermen at the stair.
+- Cutlers and budget (leather bag) makers in the south churchyard. Recorded by Stow.
+
+## Paul's Wharf and the crossing
+
+**A common stair.** "Next is Powles Wharfe, a large landing place, with a common staire vpon the Riuer of Thames, at the end of a stréete called Powles Wharfe Hill, which runneth downe from Powles chaine" (Stow). Recorded. "Common" means open to all. The wording "free landing place" was not found in Stow's description of this wharf. Survey of London 22 uses "a free Passage and landing Place" for Clarks Alley on Bankside, from a later tablet. Watermen waiting for fares at a common stair are Inferred: no 1590s record of watermen plying at this stair was found. MoEML's examples are later, such as a Lord Mayor's show barge with "two watermen" returning to "Pauls wharfe".
+
+**Owner.** Harben: "So named as belonging to the Dean and Chapter of St. Paul's". In 9 Henry VI (1430–31) the mayor granted the Dean and Chapter "the City's deserted wharf in parish of St. Benedict near to the wharf belonging to the Dean and Chapter", so that the wharves could be rebuilt "with a free course for water descending to the river". Harben's first mention is 1276. He also cites "Powyls Wharffe alias Sondayes Wharffe" in 3 Elizabeth (1560–61). Recorded. Who held or leased it in 1593 is Not established.
+
+**What the landing looked like.** Not established. No measured description or view of 1593 was examined. The [Agas map](https://mapoflondon.uvic.ca/PAUL2.htm), as cited by MoEML, labels it "Poles Wharfe". It was not studied for this file. Whether there was an open inlet or dock, a timber stair or a stone stair, and how far the wharf ran south of Thames Street, are open questions. For the blockout, Stow's phrase "a large landing place" supports an open paved or gravelled wharf wider than the street, closed in by large houses on both sides, with a stair at its south edge.
+
+**Width of the river.** The perpendicular distance between today's river walls at the foot of Bennet's Hill is 259 m (OpenStreetMap). On the south side the line of Bankside "There has been little change in its position relative to the river through the centuries" ([Survey of London 22, p. 57](https://www.british-history.ac.uk/survey-london/vol22/pp57-65)). Recorded. On the north side the waterfront was built out southward over centuries. The 1974 Baynard's Castle excavation found a fourteenth-century timber waterfront running about 15 m out into the river and a fifteenth-century wall further south ([London Archaeologist round-up, 1974](https://hobleysheroes.co.uk/hh-library/round-ups-and-articles/la-round-ups/london-archaeologist-1974-vol-2-10), seen in search results only, not opened). A 1593 river about 270–320 m wide at Paul's Wharf is Inferred. Not measured.
+
+**Water levels.** Not established. Milne and colleagues note that Trinity High Water, "+3.475m OD", approximates mean high water at London Bridge today ([*Transactions of LAMAS* 34, p. 29, note 5](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-4072-1/dissemination/pdf/LAMAS_Vol34_19-30_RiverThamesLondonMid1stCenturyAD.pdf)). Their figure for the fourteenth century cites Milne and Milne 1982, pp. 60–62, which was not consulted. [MOLA](https://www.mola.org.uk/node/32531) states that "high tide levels have risen by an average of around 0.6m per century since the 1660s". Applied backwards, that would put ordinary high water near +1.5 m OD around 1600. That is a rough inference, not a measurement. The Rose yard at 1.0–1.2 m OD behind the Bankside bank fits a high-water level of that order. Low water at Paul's Wharf was affected by old London Bridge, upstream of which the water was held back: "The difference in water levels on the two sides of the bridge could be as much as 6 feet (1.8 m)" ([Wikipedia, Old London Bridge](https://en.wikipedia.org/wiki/Old_London_Bridge)). Ordinary low water at Paul's Wharf is Not established. For the game, a high water around +1.5 to +2 m and a low water two to three metres below that would be Invented but plausible.
+
+**Where a wherry would land for the Rose.** Not established for 1593. Places on record:
+
+- Paris Garden Stairs at the far west of Bankside, for the manor house. MoEML cites Sugden for a ferry between them and Blackfriars ([MoEML](https://mapoflondon.uvic.ca/PARI2.htm)).
+- Falcon Stairs and the Falcon Inn at the west end of the Clink liberty. The inn is documented from the seventeenth century ([Survey of London 22, p. 58](https://www.british-history.ac.uk/survey-london/vol22/pp57-65)).
+- Mouldstrand dock, "in use in the Middle Ages". Henslowe leased property there to a waterman in 1608.
+- The Ferryman's Seat at the corner of Bear Gardens and Bankside. The Survey describes it as "said to have been taken from an earlier building and to have been made for the convenience of watermen". Its date is not given.
+
+The deed of January 1587 for the Rose mentions access by Maiden Lane and "Rose Alley from the Thames" ([Rose-records.md](../../Rose-records.md), "Approaches and neighbours"). MacLean, however, writes that Rose Alley did not reach Maid Lane "until later in the seventeenth century" ([REED, Rose Playhouse, property](https://ereed.org/collections/rosep/background-property/)). The nearest landing to the Rose was a stair by the river end of Rose Alley or Bear Gardens, about 400 m downstream on the diagonal from Paul's Wharf. That is Inferred from the modern geometry. The bridge, Southwark Bridge Road and Bear Gardens now cut across this ground. The Ferryman's Seat is 104 m from the excavated Rose site. Paris Garden and Falcon Stairs are well to the west and would add a long walk.
+
+**Fares.** Not established. An act of 1555 placed the watermen under the Lord Mayor and Aldermen, who set fares. A table of 1559 is reported in secondary sources (search results only). The 1559 table and any later Elizabethan list were not found or opened. No crossing fare for 1593 is given here.
+
+**The Rose in October 1593.** [Rose-records.md](../../Rose-records.md) records that the Privy Council ordered playing suppressed on 28 January 1592/3. Henslowe's receipts for Strange's Men stop after 1 February 1593 and resume with Sussex's Men on 27 December 1593 (or 26 December). "The order and the break in the receipts support a playhouse closed to public performances" in October. This file does not change that. The Bankside watermen's petition to the Lord Admiral asking that Henslowe have "playing in his said house" is dated by REED to about 1590, not 1592. Two of the signers were dead by 1591 ([REED record](https://ereed.org/records/rosep-ridm90877112/)). The petition shows the watermen's dependence on playgoers. It is not evidence for 1593. In October 1593 a waterman would expect few fares to an empty playhouse (Inferred).
+
+## Views
+
+All of these are Inferred.
+
+- **Down the hill.** Paul's Chain and Paul's Wharf Hill run almost due south in a nearly straight line on the modern map. Their straightness in 1593 is Not established. If the street was straight and the stair lay at its foot, the far bank would have been visible framed by the houses from the South Chain onward. On the modern profile the eye at the gate (15.2 m plus 1.6 m) clears the brow above Thames Street. The near water would be hidden by the wharf edge until the walker reached Knightrider Street. From the churchyard itself the river is hidden by the houses along Carter Lane. The view opens only at the gate. Overhanging upper storeys would narrow the strip of sky, not the line of sight to the water. A designed first reveal at the gate, with the water widening at Knightrider Street, is consistent with this evidence.
+- **Across from the wharf.** Norden's map of 1593 shows "The play howse" and the bear house on Bankside ([REED, property](https://ereed.org/collections/rosep/background-property/); [Rose-records.md](../../Rose-records.md)). From the modern river wall at Paul's Wharf, measured on OpenStreetMap:
+  - the Bankside frontage, 260 m straight across;
+  - the Rose site, about 480 m south-east, behind the Bankside houses;
+  - the Winchester Palace ruin, about 740 m;
+  - Southwark Cathedral (St Mary Overy), about 860 m;
+  - the present London Bridge, about 880 m east.
+
+  The Rose's ring roof (11–12 m in the model) would show over two- or three-storey Bankside houses only in part.
+- **Up and down the river.** Downstream: the bridge with its houses, and St Mary Overy's tower on the south bank. Upstream: Baynard's Castle on the north bank close by, then Blackfriars, with Paris Garden on the south bank. Whether Baynard's Castle's river front stood far enough south to block the view west from the stair is Not established.
+- **Looking back.** From the wharf and the water, the cathedral's flat-topped tower (see [Cathedral.md](../west/Cathedral.md)) stands above the roofs. The churchyard stands about 12 m above the wharf, and the tower rises about 62 m above that. This is the strongest landmark on the return trip.
+
+## A suggested blockout
+
+Everything in this section is **Invented for the game**. It keeps the order of junctions, the sides of each building, the straight north–south line and the steepening at the bottom. It shortens the stretches between junctions by about 1.8 to 2 times, as on the approved Cheapside walk.
+
+**Descent from the South Chain to the head of the stair: 148 m of walking, 9.4 m of fall, 6.4 percent on average.** The real figures are about 230–260 m and 10.7 m on modern levels.
+
+| Leg | Real (m) | Game (m) | Fall (m) | Grade | Width (m) | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| South transept door to South Chain | about 48 | 26 | 1.2 | 4.6% | yard | Craftsmen's houses against the church on the left, cloister wall ahead on the right. Chain posts and a bar across the carriageway. |
+| Chain to Carter Lane centre | 35 | 20 | 0.9 | 4.5% | 6 | Paul's Head on the east corner, Paul's Bakehouse on the west. Gate opening frames the first view of the river and Bankside. |
+| Carter Lane crossing | – | 5 | 0.2 | cross-fall to the west | 4.5 | Lane falls west. Open to Old Change in the east as the alternative route. |
+| Carter Lane to Knightrider Street centre | 46 | 25 | 1.3 | 5.2% | 6 | Sermon Lane opening on the east. |
+| Knightrider Street crossing | – | 6 | 0.2 | – | 5.5 | |
+| Knightrider Street to the brow | 69 | 34 | 2.6 | 7.6% | 6.5 | Doctors' Commons, stone, on the west. Derby House on the east with its gateway on the street. Water now visible at the foot. |
+| The brow to Thames Street | 51 | 32 | 3.8 | 11.9% | 6.5 | Steepest stretch. Woodmongers' Hall on the east. St Benet's corner on the west at the foot. Consider two or three shallow landings rather than steps. Stairs here are not recorded. |
+| Thames Street crossing | – | 8 | 0 | – | 7 | St Peter's tower visible to the east, Baynard's Castle walls to the west. |
+| Wharf to the head of the stair | 30–60 | 18 | 0.4 | 2.2% | 18–22 | Open landing between Huntington House (east) and Scrope's Inn (west). |
+| Stair down to the water | – | 4–6 | 2–3 | stair | 3 | The step count follows the tide. |
+
+The legs from the chain sum to 148 m. Adding the 26 m from the transept door gives 174 m, without the stair. The street carries 9.4 m of the real 10.7 m fall. Most of it comes below Knightrider Street, so the top of the walk feels like the churchyard and the bottom like a river hill. If 11.9 percent proves awkward for footing, take 6 m from the Knightrider leg and add it to the bottom leg. That brings the steepest grade to 10 percent and leaves the average at 6.4 percent.
+
+**Crossing: about 115 m of water.** Land about 40 m downstream of the line straight across, to hint at the diagonal row to Bear Gardens. The real crossing is 260–400 m. Keep London Bridge as a backdrop to the east, closer than real, as the Bankside scene already does.
+
+**Bankside: about 45 m from the landing to the Rose gate.** Run from the stair head across Bankside and down Rose Alley or a lane beside it to the drainage crossing described in [Rose-records.md](../../Rose-records.md). The ground falls from the bank to the Rose yard. The modern figures are 3.1 m at Bankside and 3.7 m at the Rose site, but the 1590s yard was at about 1.0–1.2 m. Treat the river wall as a raised bank and drop 1–1.5 m inland from it.
+
+**Simple masses in the first pass.**
+
+- The south side of the cathedral: south transept front, south door, nave wall.
+- A built-up row of low and two-storey houses against it.
+- The cloister and chapter house block, and St Gregory's at the south-west, as one mass.
+- The South Chain: posts and a chain.
+- The Paul's Head and Paul's Bakehouse as corner blocks.
+- Doctors' Commons, a stone mass on the west below Knightrider Street.
+- Derby House: a quadrangle with its gateway on the street.
+- Woodmongers' Hall.
+- St Benet's on the west corner at Thames Street.
+- Huntington House and Scrope's Inn flanking the wharf.
+- The stair.
+- Baynard's Castle as a large river mass to the west.
+- St Peter's tower to the east.
+- On Bankside: the frontage, the bear house, the Rose's ring roof, and London Bridge and St Mary Overy as distant masses.
+
+**Can wait.**
+
+- Interiors.
+- The Bell (its date and position are uncertain).
+- The Great Wardrobe, Addle Hill and Blacksmiths' Hall (off the route).
+- The College of Physicians (position not found).
+- Do Little Lane.
+- Winchester House detail.
+- Burley House, which can be part of the row west of the wharf.
+
+**Coordinates.** Real offsets of the South Chain from the old crossing are about 76.5 m south and 36 m west (Inferred). In game axes that is (X −76.5, Z −36) from the crossing at (−35, −158), before compression. The cathedral is kept near real size, so the chain should stay close to that real offset from the south transept. Compression should start below Carter Lane.
+
+## Open questions
+
+- The exact 1593 position of the South Chain gate and the south precinct wall, and whether the gate had an arch or only posts and a chain.
+- Whether ordinary people could pass through the south cloister, and the layout of the houses against the south wall.
+- The width of Paul's Chain, Paul's Wharf Hill, Carter Lane, Knightrider Street and Thames Street before the Fire, and whether the 1667 rebuilding changed them. Ogilby and Morgan (1676) and the Rebuilding Act were not consulted.
+- Whether Paul's Wharf Hill was straight in 1593, and how its foot met Thames Street before Queen Victoria Street and the rebuilding of Upper Thames Street.
+- Ground levels in 1593 at the churchyard, Thames Street and the wharf. Archaeological reports for sites on Godliman Street, Knightrider Street, Peter's Hill and Baynard's Castle would give medieval surfaces in m OD. The Peter's Hill report (Williams, CBA Research Report 88) could not be downloaded.
+- The 1593 river edge at Paul's Wharf, the form of the stair, and whether there was an inlet or dock.
+- Ordinary high and low water at Paul's Wharf in the 1590s, and the effect of London Bridge.
+- The watermen's fare for a crossing in 1593, and which Bankside stairs were in use near the Rose.
+- The site of the Bell in Carter Lane and whether it was an inn in 1593.
+- The year Doctors' Commons moved into Mountjoy's Inn (1567, 1568 or 1570), from Squibb, *Doctors' Commons* (1977).
+- The site of the College of Physicians in Knightrider Street.
+- How far west of the wharf Baynard's Castle stood, and how far its river front projected.
+- The Agas map and the Wyngaerde panorama for the profile of this stretch of the waterfront.
+
+## Sources
+
+| Source | URL | Opened and read |
+| --- | --- | --- |
+| Stow, *Survey of London* (1598), Castle Baynard Ward, MoEML 7.0 | https://mapoflondon.uvic.ca/stow_1598_CAST2.htm | Yes, full ward text |
+| Stow, *Survey of London* (1598), Farringdon Ward Within, MoEML | https://mapoflondon.uvic.ca/stow_1598_FARR1.htm | Yes, passages on the wall and the north cloister |
+| MoEML, Paul's Chain | https://mapoflondon.uvic.ca/PAUL1.htm | Yes, the entry (via a summarising fetch) |
+| MoEML, Paul's Wharf | https://mapoflondon.uvic.ca/PAUL2.htm | Yes, the entry (via a summarising fetch) |
+| MoEML, Doctors' Commons (Knightrider Street) | https://mapoflondon.uvic.ca/DOCT1.htm | Yes, the entry (via a summarising fetch) |
+| MoEML, Baynard's Castle | https://mapoflondon.uvic.ca/BAYN1.htm | Yes, the entry (via a summarising fetch) |
+| MoEML, Paris Garden Stairs | https://mapoflondon.uvic.ca/PARI2.htm | Yes, the entry (via a summarising fetch) |
+| Harben, *A Dictionary of London* (1918), "Paul's (St.) Sacrista – Paulshead Court", BHO | https://www.british-history.ac.uk/no-series/dictionary-of-london/pauls-sacrista-paulshead-court | Yes, full page |
+| Thornbury, *Old and New London*, vol. 1, "St Paul's: The churchyard", BHO | https://www.british-history.ac.uk/node/37717 | Yes, the gates and precinct passage |
+| Godfrey and Wagner, *Survey of London Monograph 16, College of Arms* (1963), pp. 1–10, BHO | https://www.british-history.ac.uk/survey-london/bk16/pp1-10 | Yes, Derby Place section |
+| *Survey of London* vol. 22, Bankside (1950), pp. 57–65, BHO | https://www.british-history.ac.uk/survey-london/vol22/pp57-65 | Yes, pp. 57–59 |
+| William Benham, *Old St. Paul's Cathedral* (1902), Project Gutenberg 16531 | https://www.gutenberg.org/ebooks/16531 | Yes, chapters II, III, V (1554 proclamation) and VII (Paul's Walk) |
+| Shakespeare Birthplace Trust, the Quiney letter, 25 October 1598 | https://www.shakespeare.org.uk/explore-shakespeare/blogs/quiney-letter-25th-october-1598/ | Yes |
+| London Remembers, The Bell, Carter Lane | https://www.londonremembers.com/memorials/the-bell-carter-lane | Yes |
+| Shakespeare Documented, Quiney letter | (the guessed URL returned 404; page not found) | No |
+| Lost London Churches Project, St Peter Paul's Wharf | https://lostlcp.com/st-peter-pauls-wharf/ | Yes |
+| Sally-Beth MacLean, REED Rose Playhouse, property background | https://ereed.org/collections/rosep/background-property/ | Yes |
+| REED record, Petition to the Lord Admiral by the Watermen, Dulwich MS I, box C | https://ereed.org/records/rosep-ridm90877112/ | Yes |
+| Roger Clegg, *Reconstructing the Rose*, §5.4 The Yard | https://reconstructingtherose.tome.press/chapter/5-4-the-yard/ | No. Cited through [Rose-records.md](../../Rose-records.md) |
+| Milne, Battarbee, Straker and Yule, "The River Thames in London in the mid 1st century AD", *Transactions of LAMAS* 34 | https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-4072-1/dissemination/pdf/LAMAS_Vol34_19-30_RiverThamesLondonMid1stCenturyAD.pdf | Yes, fig. 3 and notes |
+| MOLA, "The archaeology of sea level change in the southern North Sea" | https://www.mola.org.uk/node/32531 | Yes (via a summarising fetch) |
+| Wikipedia, Old London Bridge | https://en.wikipedia.org/wiki/Old_London_Bridge | Yes, the passage on starlings and water levels |
+| Wikipedia, Worshipful Company of Carmen | https://en.wikipedia.org/wiki/Worshipful_Company_of_Carmen | Yes, the dates only |
+| London Archaeologist 1974 round-up (Baynard's Castle) | https://hobleysheroes.co.uk/hh-library/round-ups-and-articles/la-round-ups/london-archaeologist-1974-vol-2-10 | No. Search-result text only. Unverified |
+| London Museum, Baynard's Castle | https://www.londonmuseum.org.uk/collections/london-stories/baynards-castle/ | No (403) |
+| Williams, CBA Research Report 88 (Peter's Hill) | https://discovery-pp.ucl.ac.uk/1330176/1/Williams_cba_rr_088.pdf | No (download refused) |
+| OpenStreetMap, via the Overpass API | https://www.openstreetmap.org/copyright | Queried for street and building geometry, 17 December 2026 |
+| Environment Agency, LIDAR Composite DTM 1 m (WMS GetFeatureInfo) | https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wms?SERVICE=WMS&REQUEST=GetCapabilities | Queried point by point, 17 December 2026 |
+| Project files: [London-plan.md](../../London-plan.md), [London-sources.md](../../London-sources.md), [Continuity.md](../../Continuity.md), [Rose-records.md](../../Rose-records.md), [Cathedral.md](../west/Cathedral.md), [Conduit.md](../west/Conduit.md) | – | Yes |

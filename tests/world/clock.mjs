@@ -39,12 +39,14 @@ c.watch((e) => seen.push(e.type))
 assert.equal(c.pass(1), 0)
 assert.equal(c.pass(1.5), 1)
 assert.equal(c.minutes, START + 1)
+// Half an hour of play is half a day: from 9:31 to 21:31, through both bells.
 let walked = 0
-for (let i = 0; i < 60 * 60 * 30; i++) walked += c.pass(1 / 30)
-assert.ok(Math.abs(walked - 1440) <= 1, 'an hour of play is a day')
-assert.equal(c.day(), 1)
-assert.deepEqual([...new Set(seen)].sort(), ['day', 'period'])
-assert.equal(seen.filter((t) => t === 'period').length, 3)
+for (let i = 0; i < 30 * 60 * 30; i++) walked += c.pass(1 / 30)
+assert.ok(Math.abs(walked - 720) <= 1, 'an hour of play is a day')
+assert.equal(c.day(), 0)
+assert.deepEqual([...new Set(seen)], ['period'])
+assert.equal(seen.filter((t) => t === 'period').length, 2)
+assert.equal(c.period(), NIGHT)
 
 // A committed action spends its minutes at once.
 seen.length = 0
@@ -84,4 +86,17 @@ const copy = makeClock()
 assert.ok(copy.restore(h.snapshot()))
 assert.equal(copy.minutes, 2000)
 assert.equal(copy.restore({ minutes: 'x' }), false)
+// Walking does not carry the day past midnight. An action or sleep does.
+{
+  const c = makeClock({ minutes: 23 * 60 + 50, dayLength: 60 })
+  let gone = 0
+  for (let i = 0; i < 600; i++) gone += c.pass(1)
+  assert.equal(gone, 9)
+  assert.equal(c.minutes, 23 * 60 + 59)
+  assert.equal(c.day(), 0)
+  assert.equal(c.pass(60), 0)
+  c.spend(10)
+  assert.equal(c.day(), 1)
+  assert.ok(c.pass(60) > 0, 'the next day runs again')
+}
 console.log('clock ok')

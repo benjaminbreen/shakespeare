@@ -63,6 +63,7 @@ import { rehearse } from './run.js'
 import { street } from './street.js'
 import { save as gameSave } from '../world/save.js'
 import { clock } from '../world/clock.js'
+import { restoreClock, keepClock } from '../world/time.js'
 
 const esc = (x) =>
   String(x ?? '').replace(
@@ -126,6 +127,7 @@ export function installWriting(host) {
   // No examples are inserted into a new walk. The Lab keeps its example scene.
   const demo = !!document.body.dataset.writing
   let allowAccount = false,
+    strolled = 0,
     nightJob,
     currentDay,
     nightReturn = ''
@@ -150,8 +152,8 @@ export function installWriting(host) {
   }
   // The ledger's minutes are the game's clock. Everything that adds to
   // them, here or in the modules that take the ledger, moves the one clock.
-  function keepTime(state) {
-    if (Number.isFinite(state.minutes)) clock.minutes = state.minutes
+  function keepTime(state, saved = false) {
+    if (!saved && Number.isFinite(state.minutes)) clock.minutes = state.minutes
     Object.defineProperty(state, 'minutes', {
       get: () => clock.minutes,
       set(value) {
@@ -162,7 +164,9 @@ export function installWriting(host) {
     })
     return state
   }
-  keepTime(s)
+  // The save's own record of the hour is the later one: it is written as
+  // Will walks. A ledger from before that record gives the hour instead.
+  keepTime(s, restoreClock())
   let view = '',
     id = s.book[0]?.id,
     inspection = null,
@@ -259,7 +263,7 @@ export function installWriting(host) {
     let kept = false
     try {
       kept = store.write(portable(s))
-      gameSave.note({ minutes: s.minutes })
+      keepClock()
     } catch {
       kept = false
     }
@@ -358,7 +362,9 @@ export function installWriting(host) {
   function closeDay(index, intoxication) {
     $('#alert').hidden = true
     const entry = finishDay(s, index)
-    host.period(0)
+    // A new day: the light follows the clock again.
+    clock.hold(null)
+    host.period(clock.period())
     save()
     nightJob?.abort()
     const remote = allowAccount && s.settings.provider !== 'off'
@@ -402,7 +408,8 @@ export function installWriting(host) {
       closeDay(index, before)
       return true
     }
-    host.period(s.minutes % 1440 < 360 || s.minutes % 1440 >= 1200 ? 2 : s.minutes % 1440 >= 960 ? 1 : 0)
+    clock.hold(null)
+    host.period(clock.period())
     save()
     if ($('#clock')) $('#clock').textContent = timeOf(s)
     return false
@@ -1582,6 +1589,16 @@ export function installWriting(host) {
       open('book')
     },
     count: () => s.book.length,
+    // Minutes that went by while Will walked. They tire him a little and
+    // never put him to bed: only work and drink do that.
+    drift(minutes) {
+      strolled += minutes
+      const tired = Math.floor(strolled / 16)
+      if (!tired) return
+      strolled -= tired * 16
+      s.energy = Math.max(1, s.energy - tired)
+      s.intoxication = Math.max(0, s.intoxication - tired)
+    },
     active: () => !!view,
     reading: () => view === 'book' || app.classList.contains('life'),
   }
