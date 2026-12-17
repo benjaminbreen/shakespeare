@@ -45,6 +45,8 @@ export function startHooks() {
       // The title or pause screen is up; the Rose is open over the game;
       // the picture scale the frame budget has settled on.
       paused: paused(),
+      // Entries in the commonplace book.
+      notes: G.writing?.count(),
       rose: inRose(),
       scale: pace.scale,
       t: G.t,

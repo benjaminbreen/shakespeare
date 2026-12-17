@@ -1587,7 +1587,8 @@ export function installWriting(host) {
       open('book')
     },
     count: () => s.book.length,
-    keep: save,
+    // Write the ledger now. (keep, above, files a line in the book.)
+    store: save,
     // Minutes that went by while Will walked. They tire him a little and
     // never put him to bed: only work and drink do that.
     drift(minutes) {

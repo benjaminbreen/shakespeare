@@ -47,7 +47,7 @@ export function startFront() {
     playing: () => begun,
     flush() {
       remember()
-      G.writing?.keep()
+      G.writing?.store()
     },
     resume() {
       begun = true

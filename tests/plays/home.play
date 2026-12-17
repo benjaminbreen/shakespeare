@@ -42,6 +42,15 @@ shot home-6-alice
 click Why this quarrel?
 expect panel.includes('1565')
 click Let it dry
+
+# A neighbour's line, once kept, goes into the commonplace book.
+see (window.notes0 = window.debugGame().notes, true)
+goto Isabel
+expect prompt === 'Talk to Isabel'
+use
+click Keep that line
+step 4
+see window.debugGame().notes === window.notes0 + 1
 goto -18.8 10.4 2
 expect prompt === 'Work the parish pump'
 use
