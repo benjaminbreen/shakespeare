@@ -10,11 +10,13 @@ import { mixerHTML, wireMixer } from '../sound.js'
 import { S, settings } from '../settings.js'
 import { clearing, openSettings } from '../menu.js'
 import { G, $, sin, cos, atan2, max, vec } from './session.js'
-import { lite, refit } from './stage.js'
+import { lite, refit, pace } from './stage.js'
 import { fitting, place } from './player.js'
 import { visit, reset, remember, warned } from './travel.js'
 import { heard, read } from '../places/bankside.js'
 import { clock, reading } from '../world/clock.js'
+import { openRose } from '../rose/stage.js'
+import { releaseStick } from './input.js'
 
 export const guide = $('panel')
 export const skies = ['Clear', 'River mist', 'Rain']
@@ -77,8 +79,31 @@ export function display(type, label, title, body, buttons = []) {
   guide.scrollTop = 0
   G.writing?.panel(type, title, guide)
 }
+// The Rose opens over the game, in the same page, and the game waits
+// beneath it: the loop stops while it is open. See src/rose/stage.js for
+// what it asks of the page that opens it.
+let rose = null
+export const inRose = () => !!rose
 export function toRose() {
-  location.href = (location.protocol === 'file:' ? 'The Rose.html' : 'rose.html') + location.hash
+  if (rose) return
+  close()
+  remember()
+  const still = () => {
+    G.keys.clear()
+    releaseStick()
+    G.drag = null
+  }
+  still()
+  $('hud').inert = true
+  rose = openRose({
+    clock: { period: () => G.period },
+    leave() {
+      rose.close()
+      rose = null
+      $('hud').inert = false
+      still()
+    },
+  })
 }
 export function help() {
   const { city, place } = G
@@ -112,6 +137,7 @@ export function help() {
    ['J', 'St Helen’s'],
    ['B', 'Weather'],
    ['M', 'Sound'],
+   ['P', 'Pause & saved games'],
    ['F', 'Hide interface'],
    ['O', 'Settings'],
    ['H', 'Guide'],
@@ -162,6 +188,10 @@ export function inspect(item, title, body, buttons) {
 export function startSettings() {
   settings.on((key, value) => {
     if (key === 'picture.quality' || key === 'picture.scale') refit()
+    if (key === 'picture.steady') {
+      pace.on = value
+      refit()
+    }
     if (key === 'camera.distance') G.zoom = value
     if (key.startsWith('interface.')) dressMenus()
   })

@@ -10,6 +10,7 @@ import { startHooks } from './game/hooks.js'
 import { startLoop } from './game/loop.js'
 import { startSettings, resume } from './game/panels.js'
 import { startWriting } from './game/writing.js'
+import { startFront } from './game/front.js'
 import { openBankside, buildBankside, buildWherry, finishBankside } from './places/bankside.js'
 
 // The canvas, scene, camera and renderer. Bankside's group goes into the
@@ -36,3 +37,5 @@ startLoop()
 startSettings()
 resume()
 startWriting()
+// The title screen, over the street already drawn behind it.
+startFront()

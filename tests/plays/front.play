@@ -1,0 +1,54 @@
+# The pause screen and the Rose, both inside the game's own page.
+open city
+expect !s.paused && !s.rose
+see (window.playtest.set({ dayLength: 2 }), true)
+wait 1
+
+# P holds the street still: no time passes and Will does not walk.
+key p
+expect s.paused
+see !!document.querySelector('#title').shadowRoot.querySelector('[data-act=resume]')
+see (window.before = window.debugGame(), true)
+hold w 2
+wait 2
+see window.debugGame().t === window.before.t && window.debugGame().clock.minutes === window.before.clock.minutes
+see window.debugGame().p[2] === window.before.p[2]
+pause 0.6
+shot front-1-pause
+key Escape
+expect !s.paused
+wait 1
+see window.debugGame().t > window.before.t
+
+# The game's name opens it too, and a kept copy appears in the list.
+see (document.querySelector('#hud header').click(), true)
+expect s.paused
+see (document.querySelector('#title').shadowRoot.querySelector('[data-act=saves]').click(), true)
+see (document.querySelector('#title').shadowRoot.querySelector('[data-act=keep]').click(), true)
+key Enter
+see document.querySelector('#title').shadowRoot.querySelectorAll('li').length === 1
+see /Cheapside · 1 Oct/i.test(document.querySelector('#title').shadowRoot.querySelector('li small').textContent)
+pause 0.6
+shot front-2-saves
+key Escape
+key Escape
+expect !s.paused
+
+# From Bankside the Rose opens over the game and closes again.
+open bank
+key r
+pause 4
+expect s.rose
+see (window.before = window.debugGame(), true)
+hold w 1
+see document.querySelector('rose-stage').shadowRoot.getElementById('loading') !== undefined
+shot front-3-rose
+key h
+pause 0.5
+see (document.querySelector('rose-stage').shadowRoot.getElementById('return').click(), true)
+expect !s.rose && s.walk === 'bank'
+see window.debugGame().p[2] === window.before.p[2]
+see !document.querySelector('rose-stage')
+wait 1
+shot front-4-back
+errors

@@ -7,6 +7,7 @@
 //   save            the save from src/world/save.js
 //   describe(entry) one line for a save or for the game in play, such as
 //                   'Cheapside · 3 Oct · 14:20'. entry has place and minutes.
+//   playing()       is there a game to go back to
 //   flush()         write the game in play to the save now
 //   resume()        the player goes back to the street
 //   reload()        start the page again after a load or a new game
@@ -41,7 +42,7 @@ export function title(host) {
     first = true,
     naming = false
 
-  const playing = () => !!save.meta() && !save.meta().fresh
+  const playing = () => host.playing()
   const when = (iso) => {
     const d = new Date(iso)
     return Number.isNaN(+d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -141,7 +142,9 @@ export function title(host) {
     if (name === 'saves') return show('saves')
     if (name === 'back') return show('main')
     if (name === 'new') {
-      if (playing() && !twice('new')) return
+      // A first visit has nothing to clear: the street is already a new game.
+      if (!playing()) return close()
+      if (!twice('new')) return
       host.flush()
       if (save.begin()) return host.reload()
       return show('main', 'The new game could not be started.')

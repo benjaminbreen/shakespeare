@@ -1,10 +1,11 @@
 // One frame of the game, in a fixed order.
 import { sound } from '../sound.js'
 import { G, $, params, min } from './session.js'
-import { cam, draw, lite } from './stage.js'
+import { cam, draw, lite, pace, refit } from './stage.js'
 import { inRoom, walk, pose } from './player.js'
 import { camera } from './camera.js'
-import { voice, hideToast, say } from './panels.js'
+import { voice, hideToast, say, inRose } from './panels.js'
+import { paused } from './front.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
 import { people } from './crowd.js'
@@ -31,6 +32,23 @@ function render(now) {
     requestAnimationFrame(render)
     return
   }
+  // The Rose draws on its own canvas above this one. The game waits.
+  if (inRose()) {
+    last = 0
+    requestAnimationFrame(render)
+    return
+  }
+  // The title and pause screen holds the street still behind it.
+  if (paused() && G.ready) {
+    last = 0
+    sound()
+    if (!window.skipDrawing)
+      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
+    requestAnimationFrame(render)
+    return
+  }
+  // A slow run of frames lowers the picture scale a step; see src/world/budget.js.
+  if (last && !document.hidden && pace.frame(now - last) !== null) refit()
   const dt = last ? min(0.065, (now - last) / 1000) : 0.016
   last = now
   G.t += dt

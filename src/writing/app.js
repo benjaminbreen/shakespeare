@@ -1587,6 +1587,7 @@ export function installWriting(host) {
       open('book')
     },
     count: () => s.book.length,
+    keep: save,
     // Minutes that went by while Will walked. They tire him a little and
     // never put him to bed: only work and drink do that.
     drift(minutes) {

@@ -31,12 +31,12 @@ try {
   assert.equal(await page.locator('#hud').isVisible(), false, 'the HUD is hidden behind the title')
   await page.keyboard.press('Escape')
   assert.equal(await page.evaluate(() => window.screen1.active()), true)
+  // A first visit has nothing to clear. Begin goes straight to the street.
   await choose('Begin')
-  assert.deepEqual(await calls(), ['flush', 'reload'])
-  assert.equal(await page.evaluate(() => window.save.meta().fresh), true)
+  assert.deepEqual(await calls(), ['resume'])
+  assert.equal(await page.evaluate(() => window.screen1.active()), false)
 
-  // A game in play: Continue comes first and says where Will is.
-  // The game reloads after that. Here the stand-in page starts again.
+  // A game in play, on a later visit: Continue comes first and says where Will is.
   await page.reload()
   await page.waitForFunction(() => window.screen1)
   await page.evaluate(() => {
@@ -125,6 +125,15 @@ try {
   assert.ok(wide <= 391, 'nothing runs off a phone screen: ' + wide)
   await page.waitForTimeout(600)
   await page.screenshot({ path: 'review/title-phone.jpg', quality: 88 })
+  // Asked twice, a new game keeps the old one and starts the page again.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.evaluate(() => window.screen1.open())
+  await calls()
+  await choose('New game')
+  await choose('Begin again?')
+  assert.deepEqual(await calls(), ['flush', 'reload'])
+  assert.equal(await page.evaluate(() => window.save.meta().fresh), true)
+  assert.ok(await page.evaluate(() => window.save.kept().some((e) => e.id === 'before-new')))
   assert.deepEqual(errors, [])
   console.log('The title screen passed')
 } finally {

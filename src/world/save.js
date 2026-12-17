@@ -328,6 +328,11 @@ export function makeSave(storage = browserStore()) {
     begin,
     pack,
     unpack,
+    // True when the game in play has no records yet: a first visit, or a
+    // new game that has not been played.
+    get empty() {
+      return keysUnder(LIVE).every((k) => k === LIVE + 'meta')
+    },
     // True once a load or a new game has been put in play and the page should reload.
     get settled() {
       return settled

@@ -7,6 +7,7 @@ import { roamMoves } from './player.js'
 import { say, close, help, atlas, menu, toRose, skies } from './panels.js'
 import { visit, reset } from './travel.js'
 import { clock, periodAt, reading } from '../world/clock.js'
+import { pause } from './front.js'
 
 export function nearby() {
   const { city, ride } = G
@@ -111,6 +112,7 @@ export function action(key) {
         : [G.city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'][G.period],
     )
   }
+  if (key === 'KeyP') pause()
   if (key === 'KeyH' || key === 'Escape') {
     G.hidden = false
     document.body.classList.remove('hide')

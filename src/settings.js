@@ -248,6 +248,7 @@ export const groups = [
         'Lighter skips the finishing pass and draws fewer pixels.',
       ),
       range('picture.scale', 'Sharpness', 1, 0.5, 1, 0.05, 'Lower draws fewer pixels.', { unit: '×' }),
+      toggle('picture.steady', 'Hold the pace', true, 'Draws fewer pixels while frames run slow, and restores them when there is room.'),
       choice(
         'picture.shadowDetail',
         'Shadow detail',

@@ -9,6 +9,9 @@ import { close, menu, applySettings, spoken, speaker } from './panels.js'
 import { tips } from './pointer.js'
 import { cast, ferryman, words, heard, read } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
+import { paused } from './front.js'
+import { inRose } from './panels.js'
+import { pace } from './stage.js'
 
 export function startHooks() {
   if (location.search.includes('check')) {
@@ -39,6 +42,12 @@ export function startHooks() {
       // The clock: minutes since the start of 1 October, the hour of the
       // day, whether a light is held, and the minutes of play in a day.
       clock: { minutes: clock.minutes, hour: clock.hour(), held: clock.held, dayLength: clock.dayLength },
+      // The title or pause screen is up; the Rose is open over the game;
+      // the picture scale the frame budget has settled on.
+      paused: paused(),
+      rose: inRose(),
+      scale: pace.scale,
+      t: G.t,
       heard,
       read,
       draws: renderer.info.render.calls,

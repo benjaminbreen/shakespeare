@@ -5,10 +5,14 @@ import { day } from '../river.js'
 import { listen } from '../sound.js'
 import { S } from '../settings.js'
 import { G, $, params, min } from './session.js'
+import { governor } from '../world/budget.js'
 
 export const world = $('world')
 export let scene, cam, renderer, draw
 export let lite = S.picture.quality === 'light'
+// Holds the pace by drawing fewer pixels when frames run slow. The checks
+// step time by hand and always draw at full scale.
+export const pace = governor({ on: S.picture.steady && !params.has('check') })
 
 function fail(s) {
   $('start').style.opacity = 1
@@ -19,7 +23,7 @@ export function resize() {
   const w = innerWidth,
     h = innerHeight
   renderer.setPixelRatio(
-    min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) * S.picture.scale,
+    min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) * S.picture.scale * pace.scale,
   )
   renderer.setSize(w, h, false)
   cam.aspect = w / h
