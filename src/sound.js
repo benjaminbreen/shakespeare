@@ -1,5 +1,6 @@
 import { acoustics, between, bus, footwork, voices } from './audio/foley.js'
 import { floorAt, surroundings } from './audio/environment.js'
+import { kick } from './places/dust.js'
 import { ambience } from './audio/ambience.js'
 import { musicians } from './audio/music.js'
 import { play as pluck } from './audio/instruments.js'
@@ -234,6 +235,8 @@ export function sound() {
 }
 
 export function footfall(event, s, side, point) {
+  // Dust and splashes are drawn whether or not sound is on.
+  if (scene) kick(event, s, point, scene())
   if (!active()) return
   if (
     event === 'step' &&
@@ -266,6 +269,7 @@ export function deskNoise(name) {
 
 // Signals from nearby people, trades, animals and props.
 export function streetSound(name, amount, pan, source) {
+  if (name === 'step' && scene) kick(name, source, source, scene())
   if (!active()) return
   const env = last || surroundings(scene())
   if (name === 'step') {

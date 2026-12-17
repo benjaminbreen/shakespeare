@@ -1,6 +1,8 @@
 import { Group } from 'three'
 import { Frame } from '../places/craft.js'
 import { rng } from '../motion.js'
+import { mark } from '../things/labels.js'
+import { wares } from '../things/catalogue.js'
 import { drift, herbPot, ivy, lantern, silks, sweepings, washing, weeds } from '../west/dressing.js'
 import { church } from './church.js'
 import { lodging } from './lodging.js'
@@ -32,6 +34,7 @@ function pump({ root, b, block, land }, x, z) {
   root.add(lever.g)
   const rim = 0xc6ad8d
   block(x, z, 1.63, 1.38, false)
+  mark(b, x, 1.05, z, 0.5, wares.pump, 0.75)
   land.spot(x, z, 2.35, 2.15, 0.84)
   b.local(x, 0, z, 0, () => {
     b.cyl(0, 0.066, 0, 1.04, 1.14, 0.145, rim, 12, null, 'stone')

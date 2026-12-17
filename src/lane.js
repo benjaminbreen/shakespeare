@@ -1,9 +1,14 @@
 import * as T from 'three'
-import { stocks } from './places/craft.js'
+import { stocks, wind } from './places/craft.js'
+import { sway, unpainted, bare } from './places/effects.js'
+import { mark } from './things/labels.js'
+import { foods, wares, signFor } from './things/catalogue.js'
 
 // Our local carpenter faces out along v. u runs across a shopfront.
 // Faces are batched by finish, including the dressed stone and window leads.
 export function makeLane(scene, block) {
+  // Says what a thing is, for the pointer. pt is a placed point.
+  const label = (pt, r, thing, tall) => mark({ root: scene }, pt.x ?? pt[0], pt.y ?? pt[1], pt.z ?? pt[2], r, thing, tall)
   // State at the first signboard in the original lane. The shared textures
   // now use their own seeds, keeping all 64 original collision bounds intact.
   let seed = 3506889225
@@ -71,8 +76,12 @@ export function makeLane(scene, block) {
     stone: [2.48, 1.95],
     canvas: [0.54, 0.45],
   }
+  // While a hanging sign is being made, its parts go to a batch of its
+  // own, so that the board can swing as one mesh.
+  let hung = null
+  const signs = []
   function face(mat, col, a, b, c, d, shade = 1, uv) {
-    const batch = (batches[mat] ??= { p: [], n: [], c: [], t: [], i: [] })
+    const batch = (batches[hung || mat] ??= { p: [], n: [], c: [], t: [], i: [] })
     const j = batch.p.length / 3
     const u = sub(b, a),
       v = sub(d, a),
@@ -340,13 +349,21 @@ export function makeLane(scene, block) {
     rod(P(x, y + 0.74, 0.05), P(x, y, end - 0.26), 0.038, iron, 'flat')
     rod(P(x, y - 0.4, 0.06), P(x, y, 0.5), 0.042, iron, 'flat')
     rod(P(x, y - 0.122, end - 0.06), P(x, y + 0.158, end - 0.06), 0.103, gold, 'flat', 6, 0.028)
-    for (const d of [-1, 1]) {
+    // The board, its two irons and its painted faces hang from the beam
+    // and swing about it. The plain parts are made first and marked as
+    // unpainted. The faces follow with the painting's own coordinates.
+    hung = which + ' sign ' + signs.length
+    for (const d of [-1, 1])
       rod(P(x, y, v + w * 0.29 * d), P(x, y - 0.32, v + w * 0.29 * d), 0.023, iron, 'flat', 6)
+    box(P, x, y - 0.212 - h * 0.5, v, 0.056, h * 0.923, w * 0.922, black)
+    batches[hung].t.fill(bare)
+    for (const d of [-1, 1]) {
       // One hand-painted face on each side. Depth is the gap between them.
       const q = (i, j) => P(x + d * 0.032, y - 0.212 - (1 - j) * h, v - d * w * (i - 0.5))
       face(which, 0xffffff, q(0, 0), q(1, 0), q(1, 1), q(0, 1), 1, [0, 0, 1, 0, 1, 1, 0, 1])
     }
-    box(P, x, y - 0.212 - h * 0.5, v, 0.056, h * 0.923, w * 0.922, black)
+    signs.push({ key: hung, which, hinge: P(x, y, v), along: sub(P(x, y, v + 1), P(x, y, v)), w, h })
+    hung = null
   }
   function door(P, x, w, h, tint) {
     box(P, x, h * 0.5, 0.056, w + 0.24, h + 0.16, 0.105, black)
@@ -406,6 +423,7 @@ export function makeLane(scene, block) {
   }
   function stall(P, x, w, h, col) {
     const front = 1.44
+    label(P(x, 1.02, 0.73), Math.min(0.7, w * 0.4), foods.fruit)
     for (let i of [-1, 1]) {
       const X = x + i * w * 0.48
       rod(P(X, 0.01, front), P(X, h - 0.28, front), 0.056, 0xa57a51)
@@ -476,6 +494,7 @@ export function makeLane(scene, block) {
     solid(P, x, 0.65, w * 0.91, 1.16)
   }
   function cask(P, x, z, r, h, walk = true) {
+    label(P(x, h * 0.5, z), r + 0.06, wares.cask, Math.max(0, h * 0.5 - r))
     const staves = 13,
       pt = (i, y, w = 1) =>
         P(x + r * w * cos((i * 2 * PI) / staves), h * y, z + r * w * sin((i * 2 * PI) / staves))
@@ -1088,8 +1107,9 @@ export function makeLane(scene, block) {
       geo.setAttribute(name, new T.Float32BufferAttribute(B[src], n))
     }
     geo.setIndex(B.i)
-    const icon = ['pike', 'sun', 'crow'].includes(key)
-    const config = { vertexColors: true, side: T.DoubleSide, map: textures[key] || null }
+    const sign = signs.find((s) => s.key === key)
+    const icon = !!sign
+    const config = { vertexColors: true, side: T.DoubleSide, map: textures[sign ? sign.which : key] || null }
     if (icon) config.alphaTest = 0.46
     const mat =
       shared[key] ||
@@ -1107,6 +1127,7 @@ export function makeLane(scene, block) {
     if (icon) {
       mat.emissiveMap = mat.map
       mat.emissive.setScalar(0.32)
+      unpainted(mat)
     }
     if (key === 'pane') {
       mat.transparent = true
@@ -1133,6 +1154,26 @@ export function makeLane(scene, block) {
     mesh.castShadow = !['pane', 'wet', 'scatter', 'glow'].includes(key)
     mesh.receiveShadow = true
     scene.add(mesh)
+    if (sign) {
+      // Turn the whole mesh about the beam it hangs from.
+      const title = { crow: 'The Crow', pike: 'The Pike', sun: 'The Sun' }[sign.which]
+      const hinge = new T.Vector3(...sign.hinge),
+        axis = new T.Vector3(...sign.along).normalize(),
+        seed = (hinge.x * 0.371 + hinge.z * 0.173 + 100) % 1
+      const there = new T.Matrix4().makeTranslation(hinge.x, hinge.y, hinge.z),
+        back = new T.Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z),
+        turn = new T.Matrix4()
+      mesh.name = 'Sign · ' + title
+      label([hinge.x, hinge.y - 0.212 - sign.h / 2, hinge.z], Math.max(sign.w, sign.h) * 0.52, signFor(title))
+      mesh.userData.sign = { name: title, hinge: sign.hinge, width: sign.w, height: sign.h, drop: 0.212 + sign.h / 2 }
+      mesh.matrixAutoUpdate = false
+      // The whole board casts a shadow, whatever is painted on it.
+      mesh.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
+      mesh.onBeforeRender = () => {
+        mesh.matrix.copy(there).multiply(turn.makeRotationAxis(axis, sway(wind.value, seed))).multiply(back)
+        mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix)
+      }
+    }
   }
   return (t, dt) => {
     clothClock.value = t

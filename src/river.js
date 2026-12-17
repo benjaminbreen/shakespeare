@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { glow, wet, wind, indoors } from './places/craft.js'
+import { glow, wet, wind, indoors, breeze } from './places/craft.js'
 import { S } from './settings.js'
 import { rain } from './places/effects.js'
+import { dust } from './places/dust.js'
 import { skyFragment } from './sky.js'
 import { seabirds, ripples } from './motion.js'
 import { finishingPass } from './finish.js'
@@ -153,7 +154,8 @@ export function day(scene, renderer) {
   scene.add(sky, sea)
   const flock = seabirds(scene)
   const finish = finishingPass(renderer, light),
-    shower = rain(scene)
+    shower = rain(scene),
+    puffs = dust(scene)
   const quayPositions = lamps.map((l) => l.position.clone())
   let mist = 0,
     shadeInside = 0
@@ -182,8 +184,11 @@ export function day(scene, renderer) {
     mist += (cloud - mist) * blend
     wet.value += ((weather === 2 ? 1 : 0) - wet.value) * blend
     wind.value = t
+    // Hanging signs swing more in mist and most in rain.
+    breeze.value = Math.min(1, 0.3 + 0.35 * mist + 0.7 * wet.value)
     glow.value = Math.min(1, 0.83 * dusk + moon + 0.12 * mist)
     shower(t, room ? 0 : wet.value * (1 - 0.57 * moon))
+    puffs(t)
     u.storm.value = 0.22 * mist + 0.58 * wet.value
     const L = S.light
     const detail = +S.picture.shadowDetail

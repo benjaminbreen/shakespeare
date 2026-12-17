@@ -3,6 +3,8 @@
 // from the other side of a lane or from a gallery above the crown.
 import * as T from 'three'
 import { rng } from '../motion.js'
+import { mark } from '../things/labels.js'
+import { plants as flora, chosen } from '../things/catalogue.js'
 
 const { sin, cos, abs, min, max, hypot, PI, ceil, floor, sqrt } = Math
 const tau = PI * 2,
@@ -408,6 +410,8 @@ export function grove(parent, seed = 1593) {
     shade = surface()
   const clock = { value: 0 }
   const drift = []
+  // Plants are placed in the coordinates of the district that owns them.
+  const here = { root: parent }
   function pool(x, y, z, a, d, angle = 0) {
     const c = offset(angle, a),
       q = offset(angle + PI * 0.5, d),
@@ -580,6 +584,11 @@ export function grove(parent, seed = 1593) {
     const h = height,
       w = width * h * rnd(0.83, 1.14),
       thick = radius * h * rnd(0.86, 1.25)
+    if (!far) {
+      const what = flora[species] || flora.oak
+      mark(here, x, y + h * 0.66, z, Math.max(0.6, w * 0.46), what)
+      mark(here, x, y + h * 0.2, z, thick + 0.14, what, h * 0.2)
+    }
     const bush = species === 'hawthorn',
       apple = species === 'apple',
       willow = species === 'willow'
@@ -869,6 +878,7 @@ export function grove(parent, seed = 1593) {
     const slant = choose(r, [-1, 1])
     for (let i = 0; i < n; i++) {
       const p = a.clone().lerp(b, (i + 0.5) / n)
+      if (i % 2 === 0) mark(here, p.x, high * 0.5, p.z, Math.max(0.55, high * 0.5), flora.hedge)
       const h = high * (1 + 0.093 * sin(i * 1.18) + rnd(-0.066, 0.094))
       const k = col === 0x535e2b ? 0.075 : 0.207
       const base = mix(col, 0xbe6e2c, k * r())
@@ -992,6 +1002,13 @@ export function grove(parent, seed = 1593) {
             cz = far + 0.1 + rise * (j + 0.5)
           const kind = (phase + k + (side + 1) / 2 + j * 3) % 4
           cube(v(cx, 0.058, cz), dx, 0.116, dz, 0x694a31)
+          const bed = [
+            ['turnips', 'carrots', 'parsnips', 'onions', 'leeks'],
+            ['coleworts'],
+            ['spinach', 'lettuce', 'sorrel'],
+            ['marigold'],
+          ][kind]
+          mark(here, cx, 0.22, cz, Math.min(0.95, Math.max(dx, dz) * 0.5), flora[chosen(bed, cx * 7.3 + cz * 3.1)])
           if (j === 0 || j === sections - 1) {
             for (const i of [-1, 1])
               pole(

@@ -1,4 +1,4 @@
-import { atHome, lodgingsNote, neighbour, prepareHome } from './helens/home.js'
+import { atHome, lodgingsNote, neighbour, trade, prepareHome } from './helens/home.js'
 import { agility, actionPose } from './play/agility.js'
 import { westViews, districtName, landmarks } from './west/walk.js'
 import { readWalk, saveWalk, lastLayout } from './cheap/save.js'
@@ -7,6 +7,11 @@ import { footrest, pull } from './rowing.js'
 import { makeReach, makeWherry } from './reach.js'
 import { makeLane } from './lane.js'
 import { makePerson } from './players.js'
+import { carriage, habits } from './players/manner.js'
+import { tooltips } from './things/tooltip.js'
+import { titles as bookTitles } from './things/books.js'
+import { all as allThings, prune, watch } from './things/labels.js'
+import * as picture from './finish.js'
 import { unpack, castFromLink } from './people.js'
 import { quay, inn, contact } from './inn.js'
 import { settlement, walks, shops } from './places/settlements.js'
@@ -311,6 +316,7 @@ function visit(id, shop = null, fresh = false) {
     district = next
     if (district.close) prepareHome(district.close)
     scene.add(next.root)
+    prune()
     bankside.visible = false
     blocks = next.blocks
     assignCast()
@@ -401,11 +407,20 @@ function people(dt) {
     m.root.visible = m.shade.visible = nearby < 44 && (!isInn || p.z > 3)
     if (m.root.visible) {
       m.shade.position.set(a.x, district ? 0.006 : 0.057, a.z)
+      // A passer-by turns their head to Will as he comes near.
+      const toWill = atan2(p.x - a.x, p.z - a.z) - m.root.rotation.y
+      const sees = atan2(sin(toWill), cos(toWill))
+      const notice =
+        S.motion.notice && !ride && nearby < 4.2 && abs(sees) < 1.7
+          ? { look: { yaw: sees * min(1, S.motion.notice), pitch: 0 } }
+          : undefined
       const foot = m.update(
         t,
         dt,
         speed,
         focus === m || (!m.path && sin(t * 0.85 + m.seed) > 0.85) ? 'talk' : 'idle',
+        undefined,
+        notice,
       )
       if (foot && !ride) {
         const dx = a.x - p.x,
@@ -441,6 +456,12 @@ function walk(dt) {
     max(1, hypot(x, f))
   if (city) {
     const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k }
+    // The City poses Will from his own record, so the look goes there.
+    const w = city.world.will,
+      view = regard(),
+      ease = 1 - Math.exp(-6 * dt)
+    w.look = (w.look || 0) + ((view?.yaw || 0) - (w.look || 0)) * ease
+    w.tilt = view?.pitch || 0
     city.run(dt, input, mode)
     moving = city.world.will.speed
     if (moving > 0.05) roam()
@@ -508,6 +529,27 @@ function endRide() {
   will.update(t, 0.55, 0, 'idle')
   place(dock ? 29 : 0, -4.94, dock ? 1.24 : 0, 0.105)
 }
+// Where the camera looks, as a turn and a tilt from the way Will faces.
+// His head follows it. Past the shoulder there is nothing to look at, so
+// the head comes back to the front.
+function regard() {
+  const k = S.motion.headLook
+  if (!k || mode || first || ride) return null
+  const turn = atan2(sin(yaw), -cos(yaw)) - will.root.rotation.y
+  const round = atan2(sin(turn), cos(turn))
+  const reach = k * (1 - smoothstep(abs(round), 1.75, 2.5))
+  return { yaw: clamp(round, -1.15, 1.15) * reach, pitch: clamp((0.12 - pitch) * 0.62, -0.42, 0.4) * reach }
+}
+// The words on show in a conversation, and whose mouth is saying them.
+let spoken = null,
+  speaker = null
+function voice() {
+  const now = mode === 'speech' && spoken ? focus : null
+  if (speaker && speaker !== now) speaker.say = null
+  speaker = now
+  if (speaker) speaker.say = spoken
+}
+const manner = {}
 function travel(dt) {
   let angle = dock === 1 ? 0 : PI,
     pace = 0
@@ -530,10 +572,14 @@ function travel(dt) {
   stroke = pace
   feet()
   row(t, pace)
-  const side = will.update(t, dt, moving, ride ? 'sit' : 'idle')
+  const side = will.update(t, dt, moving, ride ? 'sit' : 'idle', undefined, { look: regard() })
   if (side && !ride && !mode) footfall('step', traveller, side)
   if (ride) passenger()
-  else if (!city) actionPose(will, traveller)
+  else if (!city) {
+    habits(will, manner, dt, !!mode || moving > 0.09 || !!traveller.y)
+    carriage(will, manner, dt, t, mode ? 0 : traveller.vx, mode ? 0 : traveller.vz, !traveller.y)
+    actionPose(will, traveller)
+  }
   avatarShade.visible = !ride
   avatarShade.position.set(p.x, p.y - traveller.y + 0.015, p.z)
   avatarShade.material.opacity = 0.9 / (1 + traveller.y * 2.5)
@@ -567,7 +613,11 @@ function walled(e) {
     )
   )
 }
+// 1 while the camera is on a speaker. The background then goes soft.
+let focusPull = 0
 function camera(dt) {
+  picture.lens.amount = damp(picture.lens.amount, focusPull, 5, dt)
+  focusPull = 0
   district?.close?.writer?.update(t, mode === 'object' && !!focus?.writing && !focus.paper)
   const aboveLeaf = !composition && mode === 'object' && focus?.writing && mobilePortrait()
   if (!aboveLeaf && cam.view?.enabled) cam.clearViewOffset()
@@ -604,6 +654,8 @@ function camera(dt) {
     const lens = S.camera.talkLens + max(0, 1.23 - cam.aspect) * 19
     const half = gap * Math.tan((lens * PI) / 360)
     cam.position.set(v.x + sin(a) * gap, face + 0.05, v.z + cos(a) * gap)
+    picture.lens.distance = gap
+    focusPull = 1
     cam.lookAt(v.x, face - S.camera.talkHeight * half * (mobilePortrait() ? 1.5 : 1), v.z)
     will.root.visible = false
   } else {
@@ -761,6 +813,8 @@ function close() {
 }
 function display(type, label, title, body, buttons = []) {
   mode = type
+  const line = type === 'speech' && /“([^”]+)”/.exec(body)
+  spoken = line ? { text: line[1] } : null
   keys.clear()
   $('scrim').hidden = false
   $('scrim').className = type
@@ -1248,14 +1302,12 @@ world.onlostpointercapture =
   world.onpointercancel =
     (e) => {
       if (drag?.id === e.pointerId) {
-        if (
-          e.type === 'pointerup' &&
-          drag.travel < 7 &&
-          e.timeStamp - drag.start < 350 &&
-          e.button === 0 &&
-          !mode
-        )
-          city?.props.act()
+        if (e.type === 'pointerup' && drag.travel < 7 && e.button === 0 && !mode) {
+          // A press that does not move, on a named thing, keeps its note
+          // open. Otherwise a quick click swings or throws what Will holds.
+          const taken = !city?.props.held && tips.click(e)
+          if (!taken && e.timeStamp - drag.start < 350) city?.props.act()
+        }
         drag = null
       }
     }
@@ -1311,6 +1363,54 @@ $('compass').innerHTML =
       '" stroke="#fce6af" stroke-width=".7" d="M0 -27L5 0h-10Z"/><path fill="#402a24" d="M0 -26L4.65 0H0Z"/></g>',
   ) +
   '<text x="0" y="-32" font-size="14" text-anchor="middle" fill="#ffe7af">N</text>'
+// What the pointer can name among things that move: Will, and the people
+// of the walks outside the City. The City reports its own.
+const willCard = {
+  kind: 'Player and poet',
+  name: 'William Shakespeare',
+  note: 'Twenty-nine years old this October. Venus and Adonis, printed this year, is the first book to carry his name.',
+}
+const cards = new Map()
+watch(() => {
+  const out = []
+  const stand = (o, h, thing) => out.push({ x: o.x, y: o.y + 0.86 * h, z: o.z, r: 0.3, tall: 0.82 * h, thing })
+  if (will.root.visible && !first && !ride) stand(p, will.height, willCard)
+  if (city) return out.concat(city.things())
+  for (const m of residents) {
+    if (!m.root.visible) continue
+    if (!cards.has(m)) {
+      const own = district?.close && neighbour(m.story)
+      cards.set(m, {
+        kind: (own ? trade(m.story) : words[m.line]?.[1]) || 'Londoner',
+        name: own || words[m.line]?.[0] || 'A passer-by',
+      })
+    }
+    stand(m.root.position, m.height, cards.get(m))
+  }
+  return out
+})
+function sightline(px, py) {
+  const r = world.getBoundingClientRect()
+  const origin = cam.getWorldPosition(vec())
+  const far = vec(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2, 0.5).unproject(cam)
+  return { origin, direction: far.sub(origin).normalize() }
+}
+const tips = tooltips({
+  canvas: world,
+  ray: sightline,
+  depth(px, py) {
+    const r = world.getBoundingClientRect()
+    return picture.depthAt?.(px - r.left, py - r.top) ?? null
+  },
+  blocked: () => !!mode || !!composition || !ready,
+})
+// For scripts and the console: what the game says a point of the window is,
+// what the note is showing, and the titles the books are drawn from.
+window.gameThings = {
+  at: (x, y) => tips.at(x, y),
+  shown: () => tips.shown(),
+  books: () => bookTitles(),
+}
 let last = 0,
   frames = 0
 function render(now) {
@@ -1318,6 +1418,7 @@ function render(now) {
   last = now
   t += dt
   if (t > toastUntil) $('toast').classList.remove('on')
+  voice()
   walk(dt)
   district?.stream?.update(mode === 'playback' ? { x: 0, z: 23 } : p)
   if (city && t >= deadline) remember()
@@ -1337,6 +1438,8 @@ function render(now) {
   }
   if (!district) room(t, cam)
   nearby()
+  // A press is a drag only once it has moved. Until then it may be a click on the note.
+  tips.update(now / 1000, !!drag && drag.travel >= 7)
   sound()
   if (!params.has('check') || !window.skipDrawing)
     draw(t, dt, cam, period, boat, stroke, inRoom() && !ride, lite, district, weather)
@@ -1423,6 +1526,40 @@ if (location.search.includes('check')) {
   }
   window.playtest = {
     people: () => roster().map(([actor, name, job]) => sighted(actor, name, { job })),
+    // Everything the pointer can name, with its place in the window.
+    things() {
+      const r = world.getBoundingClientRect()
+      const eye = cam.getWorldPosition(vec())
+      return allThings().map((m) => {
+        const v = vec(m.x, m.y, m.z)
+        const distance = v.distanceTo(eye)
+        const ahead = v.clone().sub(eye).dot(cam.getWorldDirection(vec())) > 0
+        v.project(cam)
+        const x = r.left + ((v.x + 1) / 2) * r.width,
+          y = r.top + ((1 - v.y) / 2) * r.height
+        return {
+          kind: m.thing.kind,
+          name: m.thing.name,
+          at: [+m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2)],
+          distance,
+          x,
+          y,
+          seen: ahead && abs(v.x) < 0.96 && abs(v.y) < 0.96 && tips.at(x, y) === m.thing,
+        }
+      })
+    },
+    thingAt: (x, y) => tips.at(x, y),
+    // Whose mouth is following the line on show, if anyone's.
+    speaking: () => (speaker ? { text: spoken?.text, figure: !!speaker.update } : null),
+    // Will's carriage, for checks: how far he leans and where the satchel hangs.
+    carriage: () => ({
+      lean: +will.spine.rotation.x.toFixed(3),
+      bank: +will.spine.rotation.z.toFixed(3),
+      turn: +will.spine.rotation.y.toFixed(3),
+      head: [+will.head.rotation.x.toFixed(3), +will.head.rotation.y.toFixed(3)],
+      satchel: will.satchel ? will.satchel.rotation.toArray().slice(0, 3).map((v) => +v.toFixed(3)) : null,
+    }),
+    tip: () => (tips.shown() ? { ...tips.shown(), held: tips.held() } : null),
     // Keep a camera on one person as they move. `around` turns the camera
     // about them, measured from the direction the head faces.
     follow(name, part = 'face', o = {}) {

@@ -43,6 +43,9 @@ shot <name> · sheet <name> [shots…] [cols=4]
 people · state [key] · view · prompt · panel · bench · errors
 expect <expression>          JavaScript over s (state), prompt, panel, view
 see <expression>             JavaScript run in the page, e.g. see document.body.dataset.theme === 'candle'
+things [word]                list what the pointer can name in view, e.g. things book
+over <name or kind>          put the pointer on the nearest such thing and print its note
+point <x> <y> · tip · keep   pointer to a spot of the window; print the note; click to keep it open
 `
 const onOff = (v) => v !== 'off' && v !== '0' && v !== 'false'
 const parts = ['face', 'bust', 'body', 'hands', 'feet']
@@ -186,6 +189,47 @@ const commands = {
   // Print what an expression comes to in the page.
   async js(g, a, log, expr) {
     log(JSON.stringify(await g.page.evaluate(expr)))
+  },
+  // What the pointer can name. `things` lists what is in view, `over` puts
+  // the pointer on one of them by name or kind, `point` on a spot of the
+  // window, `tip` prints the note on show and `keep` clicks to hold it open.
+  async things(g, [filter = ''], log) {
+    const all = await g.page.evaluate('window.playtest.things()')
+    const want = filter.toLowerCase()
+    const rows = all
+      .filter((q) => q.seen && (q.name + ' ' + q.kind).toLowerCase().includes(want))
+      .sort((m, n) => m.distance - n.distance)
+    log(`${all.length} named things here, ${rows.length} in view${want ? ' matching ' + filter : ''}`)
+    for (const q of rows.slice(0, 40))
+      log(`${q.name.padEnd(30)} ${String(q.kind).padEnd(22)} ${q.distance.toFixed(1).padStart(5)} m  at ${Math.round(q.x)}, ${Math.round(q.y)}`)
+  },
+  async point(g, [x, y], log) {
+    await g.page.mouse.move(+x, +y)
+    await g.steps(3)
+    await g.page.waitForTimeout(260)
+    await g.steps(2)
+    await commands.tip(g, [], log)
+  },
+  async over(g, a, log, rest) {
+    const want = unquote(rest).toLowerCase()
+    const all = await g.page.evaluate('window.playtest.things()')
+    const found = all
+      .filter((q) => q.seen && (q.name + ' ' + q.kind).toLowerCase().includes(want))
+      .sort((m, n) => m.distance - n.distance)[0]
+    if (!found) throw Error('Nothing in view called ' + rest)
+    await commands.point(g, [found.x, found.y], log)
+  },
+  async tip(g, a, log) {
+    const t = await g.page.evaluate('window.playtest.tip()')
+    log(t ? `tip: ${t.kind} · ${t.name}${t.also ? ' · ' + t.also : ''}${t.by ? ' · ' + t.by : ''}${t.note ? ' — ' + t.note : ''}${t.link ? ' [' + t.link + ']' : ''}${t.held ? ' (kept open)' : ''}` : 'tip: none')
+  },
+  async keep(g, a, log) {
+    const at = await g.page.evaluate('(() => { const r = document.getElementById("tip").getBoundingClientRect(); return [r.left - 20, r.top - 16] })()')
+    await g.page.mouse.down()
+    await g.page.mouse.up()
+    await g.steps(3)
+    await commands.tip(g, [], log)
+    return at
   },
   help: (g, a, log) => log(help.trim()),
 }

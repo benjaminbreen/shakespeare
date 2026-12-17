@@ -1,8 +1,12 @@
 import * as T from 'three'
 import { rng } from '../motion.js'
-import { texture, glow, wet, wind, indoors } from './craft.js'
+import { texture, glow, wet, wind, indoors, breeze, casements, Frame } from './craft.js'
 import { S } from '../settings.js'
-const { sin, cos, PI, floor } = Math
+import { mark } from '../things/labels.js'
+import { signFor } from '../things/catalogue.js'
+const { sin, cos, PI, floor, exp } = Math
+const fract = (x) => x - floor(x)
+const smooth = T.MathUtils.smoothstep
 // Graphic shop devices remain legible across a street. Raised edges and a
 // separate gilded line keep them distinct from printed type at close range.
 function signboard(device) {
@@ -90,8 +94,48 @@ function signboard(device) {
       g.fillRect(r() * 256 - 128, r() * 288 - 144, r() * 2, 1 + r() * 7)
     }
   })
-  return new T.MeshPhongMaterial({ map, side: T.DoubleSide, specular: 0x261807 })
+  const paint = new T.MeshPhongMaterial({ map, side: T.DoubleSide, specular: 0x261807, vertexColors: true })
+  unpainted(paint)
+  return paint
 }
+// A hanging board is one small mesh with one material. Its timber and iron
+// carry a texture coordinate that lies off the painting, and keep their own
+// colour there.
+export const bare = -2
+export function unpainted(material) {
+  material.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+       vec4 painted=texture2D(map,vMapUv);
+       diffuseColor*=vMapUv.x>-1. ? painted : vec4(1.);
+     #endif`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#ifdef USE_EMISSIVEMAP
+       totalEmissiveRadiance*=vEmissiveMapUv.x>-1. ? texture2D(emissiveMap,vEmissiveMapUv).rgb : vec3(0.);
+     #endif`,
+      )
+  }
+}
+// How far a hanging board has swung, in radians. Each board has its own
+// phase and a slightly different period. The wind comes and goes, and rain
+// or mist brings more of it.
+export function sway(t, seed) {
+  const k = S.motion.signs
+  if (!k) return 0
+  const a = seed * 6.283,
+    rate = 2.6 + 0.5 * seed
+  const lull = 0.55 + 0.45 * sin(t * 0.23 + a * 3.1) * sin(t * 0.071 + a)
+  return (
+    k * (0.04 + 0.075 * breeze.value) * lull * (sin(t * rate + a) + 0.3 * sin(t * rate * 2.13 + a * 1.7))
+  )
+}
+// What each device shows, by number.
+export const devices = ['Quill', 'Shears', 'Rose', 'Ship', 'Cup', 'Wheatsheaf', 'Half Moon', 'Crown', 'White Greyhound']
+const turned = new T.Matrix4()
 export function sign(b, x, device) {
   const skin = 'device' + device
   if (!b.accents[skin]) b.material(skin, signboard(device))
@@ -101,10 +145,38 @@ export function sign(b, x, device) {
     b.box(-0.265, 0.91, 0, 1.94, 0.098, 0.114, oak, null, 'wood')
     b.beam([-1.16, 0.4, 0], [-0.53, 0.913, 0], 0.072, 0.08, iron)
     b.ball(0.714, 0.91, 0, 0.178, 0.178, 0.178, 0xe8b051)
-    for (const u of [-1, 1]) b.post([u * 0.314, 0], 0.5, 0.913, 0.027, iron)
-    b.box(0, 0, 0, 0.97, 1.08, 0.117, oak, null, 'wood')
+    // The board, its two painted faces and the irons it hangs by swing
+    // together about the bar. They are built around the hinge, 0.913 m
+    // above the middle of the board.
+    const hung = new Frame(b.g),
+      drop = -0.913
+    for (const u of [-1, 1]) hung.post([u * 0.314, 0], 0.5 + drop, 0, 0.027, iron, skin)
+    hung.box(0, drop, 0, 0.97, 1.08, 0.117, oak, null, skin)
+    hung.bins.get(skin).uv.fill(bare)
     for (const s of [-1, 1])
-      b.wall([-0.445 * s, s * 0.059], [0.445 * s, s * 0.059], -0.504, 0.504, 0xffffff, skin, null, [1, 1])
+      hung.wall(
+        [-0.445 * s, s * 0.059],
+        [0.445 * s, s * 0.059],
+        -0.504 + drop,
+        0.504 + drop,
+        0xffffff,
+        skin,
+        null,
+        [1, 1],
+      )
+    hung.finish(b.g, { [skin]: b.accents[skin] })
+    const board = b.g.children.at(-1),
+      hinge = b.frame.clone().multiply(new T.Matrix4().makeTranslation(0, -drop, 0))
+    const seed = fract(sin(hinge.elements[12] * 12.9898 + hinge.elements[14] * 78.233) * 43758.5453)
+    board.name = 'Sign · ' + devices[device]
+    mark(b, 0, 0, 0, 0.56, signFor(devices[device]), 0.06)
+    board.userData.sign = { device, name: devices[device], width: 0.97, height: 1.08, drop: -drop }
+    board.matrixAutoUpdate = false
+    board.matrix.copy(hinge)
+    board.onBeforeRender = () => {
+      board.matrix.copy(hinge).multiply(turned.makeRotationX(sway(wind.value, seed)))
+      board.matrixWorld.multiplyMatrices(board.parent.matrixWorld, board.matrix)
+    }
   })
 }
 function disk(color) {
@@ -120,6 +192,54 @@ function disk(color) {
     g.fillStyle = radial
     g.fillRect(0, 0, 96, 96)
   })
+}
+const seedAt = (x, z) => fract(sin(x * 12.9898 + z * 78.233) * 43758.5453)
+// The brightness of one flame about 1. Three waves that never line up give
+// a slow waver, and now and then the flame dips for a moment as a draught
+// catches it. Each flame has its own seed, so no two move together.
+export function waver(t, seed) {
+  const k = S.light.flicker
+  if (!k) return 1
+  const a = seed * 61.7
+  const slow = 0.5 * sin(t * 2.3 + a) + 0.3 * sin(t * 5.9 + a * 1.7) + 0.2 * sin(t * 13.1 + a * 2.9)
+  const beat = t * 0.45 + seed * 9,
+    n = floor(beat),
+    chance = fract(sin(n * 127.1 + seed * 311.7) * 43758.5453)
+  const dip = chance > 0.7 ? exp(-((beat - n - 0.5) ** 2) * 90) * (0.4 + 0.7 * fract(chance * 17)) : 0
+  return Math.max(0.3, 1 + k * 0.12 * (0.8 * slow - dip))
+}
+// Tell a frame that it has a lit window, for builders that do not draw
+// their windows through building.js. x, z is where the pane stands on the
+// ground plan in the frame's own space, outX, outZ the way out of the wall,
+// width the width of the glass. upper is true for the floor above.
+export function casement(b, x, z, outX, outZ, width, upper = false) {
+  b.lit = b.lit || []
+  b.lit.push([x, z, outX, outZ, width, upper ? 1 : 0])
+}
+// Light thrown on the ground by lit windows. Every patch is a quad in one
+// mesh. The quad starts at the foot of the wall and widens into the street.
+const spill = {
+  vertex: `
+attribute vec3 beam;
+varying vec3 ray;
+varying float far;
+void main(){
+  ray=beam;
+  vec4 p=modelMatrix*vec4(position,1.);
+  far=distance(p.xyz,cameraPosition);
+  gl_Position=projectionMatrix*viewMatrix*p;
+}`,
+  fragment: `
+uniform float strength;
+varying vec3 ray;
+varying float far;
+void main(){
+  // ray.x runs across the patch from -1 to 1, ray.y from the wall outward.
+  float across=1.-smoothstep(.25,1.,abs(ray.x));
+  float along=smoothstep(0.,.2,ray.y)*pow(1.-ray.y,1.6);
+  float a=strength*ray.z*across*along*(1.-smoothstep(30.,45.,far));
+  gl_FragColor=vec4(vec3(1.,.45,.14)*a,1.);
+}`,
 }
 export function fires(root, smoking, fixtures) {
   const haze = disk('225,215,201'),
@@ -139,7 +259,15 @@ export function fires(root, smoking, fixtures) {
     )
     mesh.position.set(...pos)
     root.add(mesh)
-    return { power, mesh, pos: mesh.position, dist: 0, size: 0.325 * Math.sqrt(power) }
+    return {
+      power,
+      mesh,
+      pos: mesh.position,
+      dist: 0,
+      size: 0.325 * Math.sqrt(power),
+      seed: seedAt(pos[0], pos[2]),
+      flame: 1,
+    }
   })
   // Paint a warm pool on the paving under each street lantern. Four real
   // lights cannot cover a street, and a lamp that lights nothing looks
@@ -157,25 +285,122 @@ export function fires(root, smoking, fixtures) {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
       fog: true,
+      vertexColors: true,
     }),
   )
+  // Each pool keeps its own corners and its own brightness, so it can
+  // waver with the flame above it.
+  const corners = [-1, -1, 1, -1, 1, 1, -1, 1]
+  const reach = lanterns.map(([[x, , z], power]) => ({
+    x,
+    z,
+    r: 2.7 * Math.sqrt(power / 2.15),
+    seed: seedAt(x, z),
+  }))
   {
-    const pos = [],
-      uv = [],
+    const uv = [],
       index = []
-    lanterns.forEach(([[x, , z], power], i) => {
-      const r = 2.7 * Math.sqrt(power / 2.15)
-      pos.push(x - r, 0.035, z - r, x + r, 0.035, z - r, x + r, 0.035, z + r, x - r, 0.035, z + r)
+    reach.forEach((pool, i) => {
       uv.push(0, 0, 1, 0, 1, 1, 0, 1)
       index.push(4 * i, 4 * i + 2, 4 * i + 1, 4 * i, 4 * i + 3, 4 * i + 2)
     })
-    pools.geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    const n = 12 * reach.length
+    pools.geometry.setAttribute('position', new T.Float32BufferAttribute(n, 3).setUsage(T.DynamicDrawUsage))
+    pools.geometry.setAttribute('color', new T.Float32BufferAttribute(n, 3).setUsage(T.DynamicDrawUsage))
     pools.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     pools.geometry.setIndex(index)
     pools.renderOrder = 2
     pools.visible = false
     if (lanterns.length) root.add(pools)
   }
+  function spread(t) {
+    const place = pools.geometry.attributes.position,
+      shade = pools.geometry.attributes.color
+    reach.forEach(({ x, z, r, seed }, i) => {
+      const f = waver(t, seed),
+        s = r * (1 + 0.35 * (f - 1))
+      for (let k = 0; k < 4; k++) {
+        place.setXYZ(4 * i + k, x + corners[2 * k] * s, 0.035, z + corners[2 * k + 1] * s)
+        shade.setXYZ(4 * i + k, f, f, f)
+      }
+    })
+    place.needsUpdate = shade.needsUpdate = true
+  }
+  spread(0)
+  // Window light on the ground. The lit windows are read from the groups
+  // under the root, and read again when a stretch of street is built or
+  // dropped.
+  const patches = new T.Mesh(
+    new T.BufferGeometry(),
+    new T.ShaderMaterial({
+      uniforms: { strength: { value: 0 } },
+      vertexShader: spill.vertex,
+      fragmentShader: spill.fragment,
+      transparent: true,
+      depthWrite: false,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      blendSrcAlpha: T.ZeroFactor,
+      blendDstAlpha: T.OneFactor,
+      side: T.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  )
+  patches.name = 'Window light'
+  patches.renderOrder = 2
+  patches.frustumCulled = false
+  patches.visible = false
+  root.add(patches)
+  let sources = [],
+    counted = -1,
+    checked = 0
+  const under = (o) => {
+    while (o && o !== root) o = o.parent
+    return !!o
+  }
+  function glaze() {
+    sources = []
+    root.traverse((o) => {
+      if (o.userData.casements) sources.push(o)
+    })
+    const pos = [],
+      beam = [],
+      index = []
+    for (const g of sources)
+      for (const [x, z, i, k, w, upper] of g.userData.casements) {
+        // A ground-floor window lights the paving at its foot. Light from
+        // the floor above lands further out, wider and fainter.
+        const from = upper ? 0.9 : 0.12,
+          to = upper ? 6.2 : 3.5,
+          a = w * 0.5 + (upper ? 0.5 : 0.15),
+          b = w * 0.5 + (upper ? 1.9 : 1.1),
+          power = upper ? 0.62 : 1,
+          start = pos.length / 3
+        // i, k point out of the wall. -k, i run along it.
+        for (const [u, v, half] of [
+          [-1, 0, a],
+          [1, 0, a],
+          [1, 1, b],
+          [-1, 1, b],
+        ]) {
+          const out = v ? to : from
+          pos.push(x + i * out - k * u * half, 0.036, z + k * out + i * u * half)
+          beam.push(u, v, power)
+        }
+        index.push(start, start + 2, start + 1, start, start + 3, start + 2)
+      }
+    patches.geometry.dispose()
+    patches.geometry = new T.BufferGeometry()
+    patches.geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    patches.geometry.setAttribute('beam', new T.Float32BufferAttribute(beam, 3))
+    patches.geometry.setIndex(index)
+    patches.userData.windows = index.length / 6
+  }
+  // For the playtests: the lights of the district last built.
+  if (location.search.includes('check')) window.lightCheck = { points, pools, patches, waver, sway, root }
   // Four fixed light slots shared with the quay, exchanged by distance.
   return (t, cam, lights) => {
     for (let {
@@ -200,16 +425,30 @@ export function fires(root, smoking, fixtures) {
     // A smaller, fainter halo stays on its flame. At full size it reads as
     // a disc hanging in front of the fire.
     const halo = Math.min(1, L.flare),
-      spread = 0.5 + 0.5 * Math.min(1.5, L.flare)
+      wide = 0.5 + 0.5 * Math.min(1.5, L.flare)
     for (const pt of points) {
       pt.dist = pt.pos.distanceToSquared(cam.position)
-      pt.mesh.material.opacity = (0.52 + 0.36 * glow.value) * (0.96 + 0.09 * sin(7 * t + pt.pos.z)) * halo
-      pt.mesh.scale.setScalar(pt.size * spread)
+      pt.flame = waver(t, pt.seed)
+      pt.mesh.material.opacity = Math.min(1, (0.52 + 0.36 * glow.value) * pt.flame * halo)
+      pt.mesh.scale.setScalar(pt.size * wide * (1 + 0.4 * (pt.flame - 1)))
       pt.mesh.visible = halo > 0.01
     }
     const pooled = L.pools * (0.04 + 0.5 * glow.value) * (1 - 0.3 * wet.value)
     pools.visible = pooled > 0.012
-    pools.material.opacity = Math.min(1, pooled * (0.97 + 0.03 * sin(9 * t)))
+    pools.material.opacity = Math.min(1, pooled)
+    if (pools.visible && reach.length) spread(t)
+    // Window light comes up with the glass as the day goes. Look for new
+    // or dropped windows when a frame has been finished, when a group has
+    // left the root, and twice a second besides.
+    const lit = L.windows * 0.5 * smooth(glow.value, 0.2, 0.9) * (1 - 0.3 * wet.value)
+    if (lit > 0.004 && (casements.count !== counted || t - checked > 0.5 || t < checked)) {
+      const stale = casements.count !== counted || sources.some((g) => !under(g))
+      counted = casements.count
+      checked = t
+      if (stale) glaze()
+    }
+    patches.material.uniforms.strength.value = lit
+    patches.visible = lit > 0.004 && sources.length > 0
     // Lanterns and candles count for more after dark and inside a room.
     const boost = 1 + (L.lamps - 1) * Math.max(glow.value, indoors.value)
     points.sort((a, b) => a.dist - b.dist)
@@ -221,7 +460,8 @@ export function fires(root, smoking, fixtures) {
       l.distance = L.lampReach
       l.intensity =
         f.power *
-        (1.36 + glow.value * 1.03 + sin(10 * t + i) * 0.11) *
+        (1.36 + glow.value * 1.03) *
+        f.flame *
         (1 - T.MathUtils.smoothstep(f.dist, 47, 116)) *
         boost
     })

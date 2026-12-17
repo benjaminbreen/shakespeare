@@ -2,6 +2,8 @@
 // open stationer's bay. All surfaces join the street's existing batches.
 import { mul } from '../places/craft.js'
 import { rng } from '../motion.js'
+import { mark } from '../things/labels.js'
+import { wares } from '../things/catalogue.js'
 
 const oak = 0x573525,
   shadow = 0x341e1b,
@@ -161,6 +163,7 @@ function turn(b, x, y, z, scale, profile, tilt = 0) {
 }
 function display(b, width, n) {
   const r = rng(1511 * n + 61)
+  for (const y of [1.0, 1.5]) for (const u of [-0.28, 0.28]) mark(b, u * width, y, -0.1, Math.min(0.3, width * 0.24), wares.plate)
   const cloth = [0x711f2e, 0x183e45, 0x713429, 0x4d293b, 0x203353][n % 5]
   panel(b, 0, 0.8, -0.53, width, 1.62, cloth, 'cloth', [0.77, 0.93, 0.22, 0.17])
   board(b, 0, 0.87, -0.09, width, 0.094, 0.97, oak)

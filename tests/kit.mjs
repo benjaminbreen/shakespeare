@@ -114,7 +114,13 @@ export async function start({
       if (room) url.searchParams.set('room', room)
       url.searchParams.set('check', '1')
       for (const [k, v] of new URLSearchParams(query)) url.searchParams.set(k, v)
-      if (!keep && address) await run(() => localStorage.clear()).catch(() => {})
+      // The game saves the walk as its page closes. Stop that page saving, or
+      // the walk just cleared comes straight back.
+      if (!keep && address)
+        await run(() => {
+          localStorage.clear()
+          Storage.prototype.setItem = () => {}
+        }).catch(() => {})
       errors.length = 0
       address = url.href
       await page.goto(address)

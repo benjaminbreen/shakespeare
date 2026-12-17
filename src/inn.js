@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rng } from './motion.js'
+import { mark } from './things/labels.js'
+import { bookFor } from './things/books.js'
 
 const R = rng(1593),
   { sin, cos, PI } = Math
@@ -297,6 +299,7 @@ export function inn(scene, block) {
         const y = 0.177 + 0.43 * i,
           u = x - 0.9 + j * 0.095,
           h = 0.22 + R() * 0.158
+        mark({ root: inside }, u, y + h / 2, z - 0.33, 0.055, bookFor(i * 37 + j * 3.3 + 5, h * 0.72, 'room'), h / 2 - 0.05)
         box(
           u,
           y + h / 2,

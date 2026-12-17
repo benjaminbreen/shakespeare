@@ -1,0 +1,101 @@
+// A register of what things are. A builder calls mark() at the place it
+// makes a book, a loaf or a tree, and the game can then say what lies under
+// the pointer. Moving things (people, birds, the dog) register a source that
+// reports where they are now. Scenery is merged into a few meshes for speed,
+// so the meshes themselves cannot say which book is which.
+import { Vector3 } from 'three'
+
+const marks = []
+const sources = new Set()
+const v = new Vector3()
+
+// b is the batch being built. x, y, z are in its present frame, r is the
+// reach of the thing in metres and tall is half its height when it stands
+// taller than it is wide. thing is its catalogue entry.
+export function mark(b, x, y, z, r, thing, tall = 0) {
+  if (!thing) return null
+  v.set(x, y, z)
+  if (b?.frame) v.applyMatrix4(b.frame)
+  const m = { root: b?.g || b?.root || (b?.isObject3D ? b : null), x: v.x, y: v.y, z: v.z, r, tall, thing }
+  marks.push(m)
+  return m
+}
+// fn() returns a list of { x, y, z, r, tall, thing } in world coordinates.
+export function watch(fn) {
+  sources.add(fn)
+  return () => sources.delete(fn)
+}
+function shown(root, seen) {
+  if (!root) return true
+  let known = seen.get(root)
+  if (known === undefined) {
+    known = false
+    for (let o = root; o; o = o.parent) {
+      if (!o.visible) break
+      if (o.isScene) known = true
+    }
+    seen.set(root, known)
+  }
+  return known
+}
+// Drop the marks of a district that has been taken down.
+export function prune() {
+  for (let i = marks.length - 1; i >= 0; i--) {
+    let o = marks[i].root
+    if (!o) continue
+    while (o.parent) o = o.parent
+    if (!o.isScene) marks.splice(i, 1)
+  }
+}
+// Everything now in the world, in world coordinates.
+export function all() {
+  const seen = new Map()
+  const out = []
+  for (const m of marks) {
+    if (!shown(m.root, seen)) continue
+    v.set(m.x, m.y, m.z)
+    if (m.root) v.applyMatrix4(m.root.matrixWorld)
+    out.push({ x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing })
+  }
+  for (const fn of sources) for (const m of fn() || []) if (m?.thing) out.push(m)
+  return out
+}
+// How far away a thing of this size can still be named.
+const range = (r) => Math.min(70, Math.max(10, r * 55))
+
+// The thing a ray from the eye meets first. depth is the distance to the
+// surface drawn at that pixel, when known: a thing behind it is hidden.
+export function pick(origin, direction, depth) {
+  const hits = []
+  for (const m of all()) {
+    let cx = m.x - origin.x,
+      cy = m.y - origin.y,
+      cz = m.z - origin.z
+    if (m.tall) {
+      // Slide the centre up or down its height to where the ray passes.
+      const along = cx * direction.x + cy * direction.y + cz * direction.z
+      const lift = origin.y + direction.y * along - m.y
+      cy += Math.max(-m.tall, Math.min(m.tall, lift))
+    }
+    const along = cx * direction.x + cy * direction.y + cz * direction.z
+    if (along < 0.15 || along > range(Math.max(m.r, m.tall || 0))) continue
+    const off2 = cx * cx + cy * cy + cz * cz - along * along
+    if (off2 > m.r * m.r) continue
+    const enter = along - Math.sqrt(m.r * m.r - off2)
+    if (depth != null && enter > depth + Math.max(0.12, m.r * 0.6)) continue
+    hits.push({ m, enter, along, off: Math.sqrt(Math.max(0, off2)) / m.r })
+  }
+  if (!hits.length) return null
+  hits.sort((a, b) => a.enter - b.enter)
+  // Among things at about the same distance, take the smallest the ray
+  // passes through, so a pot is not lost inside the tree behind it. Between
+  // things of a size, take the one whose middle is nearest the ray.
+  const first = hits[0]
+  let best = first
+  for (const h of hits) {
+    if (h.enter > first.enter + first.m.r * 2 + 0.1) break
+    if (h.m.r < best.m.r * 0.8 || (h.m.r < best.m.r * 1.25 && h.off < best.off - 0.001)) best = h
+  }
+  return { thing: best.m.thing, x: best.m.x, y: best.m.y, z: best.m.z, distance: best.along }
+}
+export const count = () => marks.length

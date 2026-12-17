@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { rng } from '../motion.js'
 import { Batch, raw, tint } from '../players/geometry.js'
+import { mark } from '../things/labels.js'
+import { foods } from '../things/catalogue.js'
+import { S } from '../settings.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, exp, hypot, atan2, floor } = Math
 const tau = PI * 2,
@@ -455,6 +458,7 @@ export function market(root, seed) {
   grain(root, r)
   const shadows = contact(root, [...birds.birds, ...westBirds.birds, ...yardBirds.birds])
   return {
+    flocks: [birds, westBirds, yardBirds],
     update(t, dt, p, dog, alarm, people = [], period = 0) {
       pup.move(t, dt, dog)
       for (const [flock, z] of [
@@ -620,10 +624,24 @@ function flock(root, r, grounds = marketGround, count = 15) {
     }
   })
   const mesh = model.bake()
+  // For the playtests: each flock's birds, under its first ground.
+  if (location.search.includes('check')) (window.pigeons = window.pigeons || {})[grounds[0].join()] = birds
+  // How fast Will is going, from 0 at a walk (2.1 m/s) to 1 at a run (5.2 m/s).
+  const haste = (who) => unit(((who.speed ?? hypot(who.vx || 0, who.vz || 0)) - 2.7) / 2.3)
+  // How near Will may come to a bird before it flies. At a walk he gets
+  // close. When he runs at a bird it takes fright from about four metres.
+  const fright = (bird, who) => {
+    const run = haste(who),
+      going = hypot(who.vx || 0, who.vz || 0)
+    if (!run || !going) return 1.54 * S.motion.birds
+    const d = dist(bird, who) || 1
+    const toward = ((bird.x - who.x) * who.vx + (bird.z - who.z) * who.vz) / (d * going)
+    return (1.54 + 2.6 * run * unit(toward * 1.5)) * S.motion.birds
+  }
   const near = (bird, who, alarm, dog, crowd) => {
     if (alarm && dist(bird, alarm) < 8.2) return alarm
     if (dog && dist(bird, dog) < 1.74) return dog
-    if (dist(bird, who) < 1.54) return who
+    if (dist(bird, who) < fright(bird, who)) return who
     for (const q of crowd) if (dist(bird, q) < 0.79) return q
     return null
   }
@@ -667,8 +685,15 @@ function flock(root, r, grounds = marketGround, count = 15) {
   function move(t, dt, p, dog, alarm, people, period) {
     mesh.visible = period !== 2
     if (!mesh.visible) return
+    // A runner who frightens one bird frightens the birds feeding with it
+    // and any others close to him. They go up in the same moment.
+    const startled =
+      haste(p) > 0.5 ? birds.filter((o) => !o.flight && t > o.safe && dist(o, p) < fright(o, p)) : []
+    const rush = startled.length ? 4.6 * S.motion.birds : 0
     for (const o of birds) {
-      const threat = near(o, p, alarm, dog, people)
+      const threat =
+        near(o, p, alarm, dog, people) ||
+        (rush && (dist(o, p) < rush || startled.some((v) => v.home === o.home)) ? p : null)
       if (!o.flight && threat && t > o.safe) depart(o, threat, p, alarm, dog, people, t)
       let u = 0
       if (o.flight) {
@@ -825,8 +850,10 @@ function cloth(group) {
 }
 function provisions(group, r) {
   const b = new Batch()
+  b.root = group
   function braid(x, z, type) {
     const h = 2.237 - 0.261 * z
+    mark(b, x, h - 0.3, z, 0.17, type ? foods.garlic : foods.onions, 0.2)
     const count = 6 + floor(r() * 4)
     const len = 0.059 * count + 0.072
     b.rod([x, h, z], [x, h - len, z], 0.009, 0x986839, 5)
@@ -844,6 +871,7 @@ function provisions(group, r) {
   }
   function herbs(x, z) {
     const y = 2.156 - 0.245 * z
+    mark(b, x, y - 0.22, z, 0.2, foods.herbs)
     b.rod([x, y + 0.12, z], [x, y - 0.12, z], 0.013, 0x9e743e, 5)
     for (let i = 0; i < 16; i++) {
       const a = (tau * i) / 16,
@@ -864,6 +892,7 @@ function provisions(group, r) {
   }
   function basket(x, z) {
     const straw = 0xc99553
+    mark(b, x, 0.3, z, 0.33, foods.apples)
     b.cyl(x, 0.151, z, 0.29, 0.185, 0.298, 0x75431e, 14)
     for (let i = 0; i < 14; i++) {
       const a = (tau * i) / 14

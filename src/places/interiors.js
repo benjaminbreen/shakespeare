@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { rng } from '../motion.js'
 import { mul, texture } from '../rose/fabric.js'
+import { mark } from '../things/labels.js'
+import { foods, wares } from '../things/catalogue.js'
+import { bookFor, byId } from '../things/books.js'
 
 // All dimensions in metres. The front door is at (0,0), with the room
 // extending along -Z. Furniture registers its bounds in this coordinate
@@ -93,6 +96,7 @@ function kit(b, o) {
   }
   const stool = (x, z, w = 0.46, d = 0.395, a = 0) => block(x, z, w, d, () => table(w, d, 0.477, chestnut), a)
   const candle = (x, y, z, h = 0.244, power = 1.8) => {
+    mark(b, x, y + h * 0.5, z, 0.07, wares.candle, h * 0.5)
     b.lathe(
       x,
       y,
@@ -126,6 +130,7 @@ function kit(b, o) {
     o.lamp(x, y + 0.337 + h, z, power)
   }
   const hang = (x, z, y = 1.96, power = 2.1) => {
+    mark(b, x, y + 0.16, z, 0.2, wares.lantern)
     b.rod([x, y + 0.38, z], [x, 2.96, z], 0.011, iron, 6)
     for (const h of [y, y + 0.312]) band(x, h, z, 0.127, 0.032, iron, 6)
     b.cyl(x, y + 0.377, z, 0.042, 0.164, 0.112, iron, 6)
@@ -223,6 +228,7 @@ function kit(b, o) {
     )
   }
   const jug = (x, y, z, s = 1, c = honey) => {
+    mark(b, x, y + 0.13 * s, z, 0.13 * s, foods.jug)
     b.lathe(
       x,
       y,
@@ -255,6 +261,7 @@ function kit(b, o) {
     band(x, y + 0.277 * s, z, 0.046 * s, 0.012 * s, edge, 10)
   }
   const bowl = (x, y, z, r, c = earth, food = null) => {
+    mark(b, x, y + 0.04, z, r * 1.05, foods.bowl)
     b.lathe(
       x,
       y,
@@ -276,6 +283,7 @@ function kit(b, o) {
     if (food) disc(x, y + r * 0.486, z, r * 0.816, food)
   }
   const cup = (x, y, z, c = tin) => {
+    mark(b, x, y + 0.06, z, 0.07, foods.cup)
     b.lathe(
       x,
       y,
@@ -322,6 +330,7 @@ function kit(b, o) {
     if (!y) o.block(x, z, d, d)
   }
   const herbs = (x, y, z, n = 7) => {
+    mark(b, x, y - 0.12, z, 0.2, foods.herbs)
     const rr = rng((R() * 2147483647) | 0)
     b.rod([x, y + 0.085, z], [x, 2.93, z], 0.006, ash, 5)
     for (let k = 0; k < n; k++) {
@@ -528,6 +537,7 @@ function stationer(m) {
     for (let i = 0; i < n; i++)
       b.local(x, y + i * 0.049, z, (R() - 0.5) * 0.39, () => {
         const c = pick(leather)
+        mark(b, 0, 0.025, 0, 0.13, bookFor(o.seed + x * 911 + y * 53 + z * 17 + i * 7.7, 0.27))
         box(0, 0.025, 0, 0.194, 0.036, 0.261, linen, 'base')
         box(0.095, 0.025, 0, 0.019, 0.043, 0.271, c, 'base')
         for (const h of [0.004, 0.045]) box(0, h, 0, 0.204, 0.007, 0.28, c, 'base')
@@ -553,6 +563,7 @@ function stationer(m) {
         c = pick(leather),
         fore = R() > 0.32
       box(x + a * 0.5, y + h / 2, z - 0.117, a - 0.006, h, 0.234, c, 'base')
+      mark(b, x + a * 0.5, y + h / 2, z - 0.03, a * 0.5 + 0.014, bookFor(o.seed + x * 911 + y * 53 + w * 29, h), h / 2 - a * 0.5)
       if (fore) {
         b.wall(
           [x + a * 0.14, z + 0.007],
@@ -652,6 +663,8 @@ function stationer(m) {
   stool(x - 1.186, z - 0.977)
   hang(-flip * 1.821, -1.66, 2.13, 2.27)
   const focus = [x, y + 0.274, z - 0.06]
+  mark(b, ...focus, 0.24, byId('venus-and-adonis-1593'))
+  mark(b, flip * (L - 0.627), 0.84, -D * 0.48, 0.3, wares.paper)
   return {
     title: 'Venus and Adonis',
     detail:
@@ -1043,6 +1056,7 @@ function hearth(m, bake = false) {
 }
 function bartmann(m, x, y, z) {
   const { b, band } = m
+  mark(b, x, y + 0.14, z, 0.16, foods.jug)
   const clay = 0x8e5334,
     relief = 0xb87a49
   b.lathe(
@@ -1269,6 +1283,7 @@ function farm(m) {
           continue
         }
         band(dx, h + 0.064, 0, r, 0.128, j ? 0xe3b05c : butter, 14)
+        mark(b, dx, h + 0.07, 0, r, j ? foods.cheese : foods.butter)
         band(dx, h + 0.126, 0, r * 0.942, 0.014, j ? 0xf1c670 : 0xf5d092, 14)
       }
     },
@@ -1292,6 +1307,7 @@ function bakehouse(m) {
   const { b, W, D, L, K, flip, R, block, shelf, table, stool, candle, bowl, jug, tub } = m
   hearth(m, true)
   function loaf(x, y, z, r = 0.145) {
+    mark(b, x, y + 0.06, z, r * 1.1, foods.bread)
     b.ball(x, y + 0.061, z, r * 2, 0.159, r * 1.729, 0xd78932, null, 8)
     for (let s of pair)
       b.rod(

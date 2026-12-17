@@ -3,6 +3,8 @@
 import * as T from 'three'
 import { Frame, mul, texture } from '../places/craft.js'
 import { rng } from '../motion.js'
+import { mark } from '../things/labels.js'
+import { plants, wares } from '../things/catalogue.js'
 import { chamber } from './lodging-room.js'
 
 const { PI, cos, sin, abs } = Math
@@ -177,6 +179,7 @@ function envelope(b, lamps, chimneys, x, z) {
     box(0, 0.015, 0.761, 2.348, 0.074, 0.327, stone, 'stone')
     b.local(-1.25, 1.98, 0.404, 0, () => {
       rail(0, 0.507, -0.1, 0.067, 0.065, 0.735, old)
+      mark(b, 0, 0.18, 0, 0.26, wares.lantern)
       for (const h of [0, 0.35]) box(0, h, 0, 0.227, 0.045, 0.227, lead, 'metal')
       box(0, 0.176, 0, 0.19, 0.327, 0.19, 0xffcb74, 'flame')
       for (const s of sides) for (const q of sides) post(s * 0.094, q * 0.094, 0, 0.35, 0.025, lead)
@@ -320,6 +323,7 @@ function threshold(b, x, z, block, land, R) {
   }
   function pot(i, k, r, flowers = true) {
     footprint(i, k, 1.84 * r, 1.77 * r)
+    if (flowers) mark(b, i, 1.7 * r, k, 1.5 * r, plants.marigold)
     const c = flowers ? 0xb65c38 : 0x8c462e
     const height = 1.394 * r
     b.lathe(
@@ -395,6 +399,7 @@ function threshold(b, x, z, block, land, R) {
     const u = -4.241 + 1.112 * i
     footprint(u, 0.421, 1.069, 0.529)
     const n = i ? 3 : 4
+    mark(b, u, 0.3, 0.42, 0.5, wares.logs)
     for (let j = 0; j < n; j++)
       for (let q = 0; q < 7 - j; q++) {
         const h = 0.083 + j * 0.139,
@@ -408,6 +413,7 @@ function threshold(b, x, z, block, land, R) {
   for (const side of [-1, 1]) {
     const X = side * 5.918
     const end = side < 0 ? 4.954 : 2.937
+    mark(b, X - side * 0.3, 0.2 + end * 0.5, 0.3, 0.5, plants.vine, end * 0.5)
     let prev = [X, 0.118, 0.209]
     for (let j = 0; j < 20; j++) {
       const t = j / 19

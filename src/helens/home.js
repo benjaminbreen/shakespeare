@@ -38,6 +38,7 @@ const voices = {
   ],
 }
 export const neighbour = (key) => voices[key]?.[0]
+export const trade = (key) => voices[key]?.[1]
 const storage = 'sit-st-helen-folio-1'
 const page = { draft: '', kept: [], resolved: false }
 let permanent = true

@@ -5,6 +5,7 @@ import { showContacts } from '../players/contacts.js'
 import { drape } from '../players/drape.js'
 import { contact } from '../inn.js'
 import { clamp, delta, smooth, DT } from './encounter.js'
+import { S } from '../settings.js'
 
 const { sin, cos, abs, max, PI } = Math
 const mix = (a, b, t) => a + (b - a) * t
@@ -85,7 +86,7 @@ export function performer(scene, d, carry = false, fine = true) {
 }
 // Guide the wrist to a real position in chest space, preserving the
 // two measured segment lengths. The supporting elbow stays outside the ribs.
-function hold(limb, x, y, z, weight) {
+export function hold(limb, x, y, z, weight) {
   const { shoulder, elbow, wrist, d } = limb
   const v = vec(x, y, z).sub(shoulder.position),
     a = elbow.position.length(),
@@ -111,7 +112,7 @@ function hold(limb, x, y, z, weight) {
   elbow.rotation.set(mix(elbow.rotation.x, pitch, weight), 0, 0)
   wrist.rotation.y = mix(wrist.rotation.y, -0.29 * d, weight)
 }
-const pulse = (t, a, b, c) => smooth((t - a) / (b - a)) * (1 - smooth((t - b) / (c - b)))
+export const pulse = (t, a, b, c) => smooth((t - a) / (b - a)) * (1 - smooth((t - b) / (c - b)))
 export function pose(f, s, marks = false) {
   const { actor: a, shadow, soles, books, body } = f
   const { hips, spine, head, limbs, root, profile: d } = a
@@ -141,7 +142,7 @@ export function pose(f, s, marks = false) {
   const idle = (1 - clamp(s.speed * 1.8)) * (1 - attention)
   // Let Will settle first, then look round, check his satchel or touch
   // his beard. A turn, collision, or object action takes priority.
-  const occupied = s.handsBusy || s.freeFeet || s.speed > 0.09 || t < 1.86 || s.prep > 0.04
+  const occupied = !S.motion.habits || s.handsBusy || s.freeFeet || s.speed > 0.09 || t < 1.86 || s.prep > 0.04
   body.still = occupied || !a.satchel ? 0 : (body.still || 0) + dt
   const rest = body.still % 25.3
   const survey = pulse(rest, 1.85, 2.68, 4.78) - pulse(rest, 15.4, 16.17, 17.9)
@@ -155,7 +156,9 @@ export function pose(f, s, marks = false) {
   body.ponder = settle(body.ponder, ponder)
   body.jacket = settle(body.jacket, jacket)
   const glance = clamp(
-    0.48 * s.look + turn * (attention * 0.46 + surprise * 0.37) + 0.095 * sin(s.clock * 1.35 + d.seed),
+    0.48 * s.look +
+      turn * (attention * 0.46 + surprise * 0.37) +
+      (S.motion.glances ? 0 : 0.095 * sin(s.clock * 1.35 + d.seed)),
     -0.8,
     0.8,
   )
@@ -165,6 +168,7 @@ export function pose(f, s, marks = false) {
     gaze: clamp(glance + survey * 0.42 + 0.21 * ponder, -0.8, 0.8),
     brow: watch * (highGuard ? -0.97 : 1.2) + surprise * (lift ? 2.2 : 1.5) - (angry ? answer * 1.5 : 0),
     reacting: t < 1.65,
+    look: s.tilt ? { yaw: 0, pitch: s.tilt } : undefined,
     reset: !body.feet,
     planted: !!body.feet,
     blink: pulse(t, 0, 0.044, 0.133) * clamp(force + 0.2),
@@ -196,18 +200,18 @@ export function pose(f, s, marks = false) {
   const sway = sin(local)
   spine.rotation.x +=
     watch * (highGuard ? 0.12 : -0.056) +
-    clamp(s.lean * 0.1 - 0.105 * s.brake, -0.18, 0.15) +
+    S.motion.lean * clamp(s.lean * 0.1 - 0.105 * s.brake, -0.18, 0.15) +
     (brace ? 0.35 : direction * (0.36 + loose * 0.55)) * impact +
     (brace ? 0.14 : -0.11 * direction) * recover +
     check * 0.21 +
     answer * (angry ? 0.12 : kind === 'recoil' ? -0.1 : 0)
   spine.rotation.y +=
     watch * s.lead * 0.183 +
-    s.turn * 0.34 +
+    S.motion.lean * s.turn * 0.34 +
     side * twist * (impact * 0.83 + recover * 0.53) +
     turn * 0.3 * attention
   spine.rotation.z +=
-    -0.52 * impact * sway + 0.19 * sway * recover - side * 0.09 * impact - 0.17 * s.turn * s.run
+    -0.52 * impact * sway + 0.19 * sway * recover - side * 0.09 * impact - S.motion.lean * 0.17 * s.turn * s.run
   head.rotation.x +=
     watch * (highGuard ? 0.1 : -0.051) +
     surprise * (brace ? 0.17 : -0.17) +
@@ -248,7 +252,7 @@ export function pose(f, s, marks = false) {
     shoulder.rotation.z +=
       sign *
       (strength * (mild ? 0.19 : brace ? 0.23 : lift ? 0.93 : 0.56) * (0.57 + 0.43 * dominant) +
-        0.175 * abs(s.turn) * s.run)
+        S.motion.lean * 0.175 * abs(s.turn) * s.run)
     shoulder.rotation.x -= strength * (0.19 + dominant * 0.35) * (brace ? -0.47 : 1)
     elbow.rotation.x -= strength * (brace ? 0.46 : 0.68) * dominant
     wrist.rotation.y += strength * sign * 0.37

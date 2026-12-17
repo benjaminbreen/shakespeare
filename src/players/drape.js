@@ -2,6 +2,7 @@
 // meridian is free to trail, but a knee, shin or the ground can stop it.
 // The fitted mesh, borders and stitches all sample this same displacement.
 import { Vector3 } from 'three'
+import { S } from '../settings.js'
 
 const { sin, cos, atan2, min, max, abs, PI, hypot, floor } = Math
 const sides = 20,
@@ -455,8 +456,10 @@ export function drape(actor, state, dt) {
     // the flap back; the body arrests the return swing at the belt.
     const shift = actor.hips.position.x
     const rock = actor.spine.rotation.y
-    const side = pull(p.bagSide, -0.18 * turn - 0.35 * across - 8 * shift - 2 * rock, -2.17 * ax, 13, 1, dt)
-    const back = pull(p.bagBack, velocity * 0.16 + 0.65 * hit + abs(rock), 1.42 * az, 12, 1, dt)
+    const loose = S.motion.satchel
+    const side =
+      loose * pull(p.bagSide, -0.18 * turn - 0.35 * across - 8 * shift - 2 * rock, -2.17 * ax, 13, 1, dt)
+    const back = loose * pull(p.bagBack, velocity * 0.16 + 0.65 * hit + abs(rock), 1.42 * az, 12, 1, dt)
     bag.position.copy(c.bag)
     bag.position.x += 0.044 * side
     bag.position.z -= 0.035 * max(0, back) + 0.014 * abs(side)

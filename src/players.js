@@ -7,6 +7,7 @@ import { makeTraits, lockMaterial, fibres } from './players/likeness.js'
 import { portrait } from './players/portrait.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
+import { mouthing } from './players/speech.js'
 import { aimShoe, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
 import { look, kinds, addLook, lookUniforms } from './players/surface.js'
@@ -135,24 +136,41 @@ function palm(b, d, skin) {
   // Tailored hands have slimmer fingers that part toward the tips, so each
   // one reads from the side.
   const slim = S.figures.build === 'tailored'
+  const bend = S.figures.fingerCurl
   for (let i = 0; i < 4; i++) {
     const z = 0.031 - 0.02 * i,
       h = 0.156 - 0.008 * abs(i - 1) - 0.009 * (i === 3)
     const fan = slim ? (1.5 - i) * 0.0042 : 0,
       r = slim ? 0.0096 : 0.011,
       curl = slim ? 0.004 * i : 0
-    sweep(
-      b,
-      [
+    let path = [
+      [0, -0.076, z, r, slim ? 0.82 : 1],
+      [0.001, -0.1, z + 0.25 * fan, r],
+      [-d * (0.008 + curl), -0.129, z - 0.002 + 0.6 * fan, r - 0.001],
+      [-d * (0.021 + 1.6 * curl), -h, z - 0.004 + fan, r - 0.003],
+      [-d * (0.026 + 1.9 * curl), -h - 0.002, z - 0.004 + fan, 0.002],
+    ]
+    if (bend > 0) {
+      // A resting hand folds at all three joints, the little finger most.
+      const reach = h - 0.076
+      const a1 = bend * (0.34 + 0.07 * i),
+        a2 = a1 + 0.15 + bend * (0.62 + 0.1 * i),
+        a3 = a2 + 0.2 + bend * (0.3 + 0.05 * i)
+      const x1 = -sin(a1) * 0.42 * reach,
+        y1 = -0.076 - cos(a1) * 0.42 * reach
+      const x2 = x1 - sin(a2) * 0.32 * reach,
+        y2 = y1 - cos(a2) * 0.32 * reach
+      const x3 = x2 - sin(a3) * 0.26 * reach,
+        y3 = y2 - cos(a3) * 0.26 * reach
+      path = [
         [0, -0.076, z, r, slim ? 0.82 : 1],
-        [0.001, -0.1, z + 0.25 * fan, r],
-        [-d * (0.008 + curl), -0.129, z - 0.002 + 0.6 * fan, r - 0.001],
-        [-d * (0.021 + 1.6 * curl), -h, z - 0.004 + fan, r - 0.003],
-        [-d * (0.026 + 1.9 * curl), -h - 0.002, z - 0.004 + fan, 0.002],
-      ],
-      skin,
-      6,
-    )
+        [d * x1, y1, z + 0.25 * fan, r],
+        [d * x2, y2, z - 0.002 + 0.6 * fan, r - 0.001],
+        [d * x3, y3, z - 0.004 + fan, r - 0.003],
+        [d * (x3 - 0.004 * sin(a3)), y3 - 0.004 * cos(a3), z - 0.004 + fan, 0.002],
+      ]
+    }
+    sweep(b, path, skin, 6)
   }
   sweep(
     b,
@@ -618,8 +636,30 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const distance2 = (limb, shift) => (limb.restX - shift) ** 2 + limb.restZ ** 2
   let previous = false,
     nextFace = 0
+  // What the eyes, the weight and the mouth are doing from one frame to the next.
+  const chance = (n) => {
+    const v = sin(n * 127.1 + profile.slot * 311.7) * 43758.5453
+    return v - Math.floor(v)
+  }
+  const eyes = {
+    yaw: 0,
+    pitch: 0,
+    from: 0,
+    to: 0,
+    at: -9,
+    next: 2 * chance(0.3),
+    n: 0,
+    shut: -9,
+    blink: 0.6 + 4 * chance(0.9),
+    blinks: 0,
+  }
+  const weight = { side: poise < 0 ? -1 : 1, on: poise < 0 ? -1 : 1, since: 0, until: 3 + 9 * chance(0.5), n: 0 }
+  let script = null,
+    spoken = false
+  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, limbs, hip, say: null }
   function update(t, dt, speed = 0, action = 'idle', previewPhase, acting) {
     if (!acting?.planted) hideContacts(root)
+    const M = S.motion
     const move = action === 'walk' || speed > 0.02
     const sit = action === 'sit' || action === 'row'
     const f = previous ? 1 - Math.exp(-14 * dt) : 1
@@ -627,7 +667,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const run = sprint
     const walking = move && !sit
     seated = lerp(seated, +sit, f)
-    speech = lerp(speech, +(action === 'talk'), f)
+    // A line that has been said through leaves the speaker at rest.
+    speech = lerp(speech, +(action === 'talk' && !spoken), f)
     rowing = lerp(rowing, +(action === 'row'), f)
     gait = lerp(gait, walking ? Math.min(1, Math.max(0.2, speed / 0.85)) : 0, f)
     const rate = walking ? min(2.15, (0.801 + speed * 0.209 - 0.16 * run) / Math.sqrt(height)) : 0.925
@@ -649,7 +690,15 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       armOut = armOutAt(rest),
       tuck = max(0, 1 - rest) * (1 - seated) * (1 - rowing)
     const balance = Math.tanh(1.7 * sin(q * 0.64 + 0.3 * sin(q * 1.08)))
-    const shift = still * (poise * 0.023 + 0.024 * balance)
+    // A standing figure rests on one leg for a while, then changes over.
+    if (t >= weight.until || t < weight.since) {
+      if (previous) weight.side = -weight.side
+      weight.since = t
+      weight.until = t + 6 + 11 * chance(++weight.n + 0.5)
+    }
+    weight.on += (weight.side - weight.on) * (previous ? 1 - Math.exp(-1.9 * dt) : 1)
+    const rests = M.stance * weight.on
+    const shift = still * (poise * 0.023 + 0.024 * balance * (1 - 0.6 * min(1, M.stance)) + 0.034 * rests)
     // The farthest foot limits pelvis height. Keep that knee nearly
     // straight as weight settles and leave some play in the other knee.
     const out = max(distance2(limbs[0], shift), distance2(limbs[1], shift))
@@ -676,7 +725,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       swingArm * gait * (0.113 + 0.119 * run) + (0.035 * rock + 0.037 * balance) * (1 - gait) + 0.066 * talk,
       (0.041 + 0.02 * run) * step * gait +
         0.008 * breath +
-        (0.048 * poise + 0.042 * balance) * still +
+        (0.048 * poise + 0.042 * balance + 0.04 * rests) * still +
         0.044 * speaking,
     )
     head.rotation.set(
@@ -688,6 +737,15 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         (1 - 0.87 * gait) * (0.084 * sin(q * 0.87) + 0.065 * Math.tanh(5 * sin(q * 0.55))),
       -0.57 * spine.rotation.z + 0.021 * sin(q * 1.53) - 0.051 * speaking + 0.039 * ease * still,
     )
+    // Attention. The eyes go first, the head follows and the chest gives a little.
+    const aim = acting?.look
+    const wantYaw = aim ? max(-1.25, min(1.25, aim.yaw || 0)) : 0
+    const quick = previous ? 1 - Math.exp(-dt * (aim ? 7 : 3.5)) : 1
+    eyes.yaw += (wantYaw - eyes.yaw) * quick
+    eyes.pitch += ((aim ? max(-0.6, min(0.6, aim.pitch || 0)) : 0) - eyes.pitch) * quick
+    spine.rotation.y += 0.15 * eyes.yaw * (1 - seated)
+    head.rotation.y += 0.6 * eyes.yaw
+    head.rotation.x -= 0.5 * eyes.pitch
     if (satchel)
       satchel.rotation.set(
         0.02 + 0.07 * gait * hop,
@@ -709,11 +767,14 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         const a = phase + (d < 0 ? PI : 0)
         const reach = cos(a),
           air = max(0, sin(a))
+        // The leg that carries less eases at the knee and lets its heel rise.
+        const free = still * max(0, -d * rests)
         const pitch =
+          0.17 * free +
           gait *
-          ((0.38 + 0.1 * run) * T.MathUtils.smoothstep(reach, 0.23, 0.96) +
-            (0.21 + 0.53 * run) * air * max(0, reach + 0.3) -
-            0.135 * T.MathUtils.smoothstep(-reach, 0.68, 1))
+            ((0.38 + 0.1 * run) * T.MathUtils.smoothstep(reach, 0.23, 0.96) +
+              (0.21 + 0.53 * run) * air * max(0, reach + 0.3) -
+              0.135 * T.MathUtils.smoothstep(-reach, 0.68, 1))
         const pivot = pitch >= 0 ? 0.19 : -0.076
         const roll = pivot * (1 - cos(pitch)) + 0.079 * sin(pitch)
         const push = 0.057 + length * reach + (female ? 0.037 : 0.12) * run * air
@@ -726,7 +787,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         const half = Math.acos(min(1, Math.hypot(z, limbDist) / (2 * L)))
         thigh.rotation.x = -Math.atan2(z, limbDist) - half
         knee.rotation.set(2 * half, 0, 0)
-        aimShoe(thigh, knee, ankle, pitch, lerp(d * 0.057, toeOut, still))
+        aimShoe(thigh, knee, ankle, pitch, lerp(d * 0.057, toeOut, still) + 0.14 * d * free)
       }
       const hand = d === 1 ? 1 : 0.52,
         say = speaking * hand
@@ -736,7 +797,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       const forward = 0.5 - 0.5 * drive
       const bend = 0.5 - 0.5 * d * sin(phaseArm - 0.36)
       shoulder.position.y =
-        0.45 * torso + (workshop ? 0 : still * 0.01 * breath + gait * (0.009 + 0.012 * run) * forward)
+        0.45 * torso +
+        (workshop ? 0 : still * (0.01 * breath - 0.007 * d * rests) + gait * (0.009 + 0.012 * run) * forward)
       shoulder.rotation.set(
         0.103 +
           drive * gait * (0.409 + 0.343 * run) -
@@ -778,19 +840,62 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     if (!acting?.planted && gown && !female && profile.apron !== 'none' && gait > 0)
       gown.rotation.x -=
         gait * max(0, -min(limbs[0].thigh.rotation.x, limbs[1].thigh.rotation.x) - 0.155) * 0.91
+    // The mouth follows the words of a line shown to the player.
+    const say = M.speech === 'words' ? self.say : null
+    let said = null
+    if (say) {
+      if (script?.line !== say || t < script.from) script = { line: say, from: t, track: mouthing(say.text, traits.tempo) }
+      said = script.track(t - script.from)
+    } else script = null
+    spoken = !!said?.done
     if (t >= nextFace || !previous || t < nextFace - 0.09 || acting?.reacting) {
-      const b = (q * traits.tempo) % 3.78
-      const blink = b < 0.18 ? sin((PI * b) / 0.18) : 0
+      let blink, dart, jaw
+      if (M.glances) {
+        // The eyes rest on one spot and then jump. Most looks come back near
+        // the middle. A long jump often brings a blink with it.
+        if (t >= eyes.next || t < eyes.at) {
+          const n = ++eyes.n
+          eyes.from = eyes.to
+          eyes.to = (chance(n + 0.5) - 0.5) * (chance(n) < 0.45 ? 0.1 : chance(n) > 0.86 ? 0.74 : 0.4)
+          eyes.at = t
+          eyes.next = t + 0.45 + 2.6 * chance(n + 0.25) ** 1.6
+          if (abs(eyes.to - eyes.from) > 0.28 && chance(n + 0.75) < 0.5) eyes.shut = t
+        }
+        if (t >= eyes.blink || t < eyes.shut - 9) {
+          eyes.shut = t
+          // Now and then two blinks come together.
+          eyes.blink = t + (chance(++eyes.blinks + 0.1) < 0.13 ? 0.34 : (1.9 + 4.4 * chance(eyes.blinks)) / traits.tempo)
+        }
+        const b = t - eyes.shut
+        blink = b < 0 || b > 0.19 ? 0 : b < 0.06 ? b / 0.06 : 1 - (b - 0.06) / 0.13
+        dart =
+          lerp(eyes.from, eyes.to, T.MathUtils.smoothstep(t - eyes.at, 0, 0.07)) * (1 - 0.55 * speech) +
+          0.5 * (wantYaw - eyes.yaw) +
+          0.2 * eyes.yaw
+      } else {
+        const b = (q * traits.tempo) % 3.78
+        blink = b < 0.18 ? sin((PI * b) / 0.18) : 0
+        dart = acting?.gaze == null ? 0.22 * sin(q * 1.37) : 0
+      }
+      if (said) jaw = 0.95 * said.open
+      else if (acting?.jaw != null) jaw = acting.jaw
+      else if (M.speech === 'words') {
+        // Talk with no written line: short phrases of syllables with rests between.
+        const beat = q * 5.8,
+          n = Math.floor(beat)
+        const voiced = chance(n + 7.3) > 0.2 && chance(Math.floor(n / 8) + 0.3) > 0.26
+        jaw = voiced ? speech * (0.4 + 0.6 * chance(n + 0.5)) * sin(PI * (beat - n)) ** 0.8 : 0
+      } else jaw = 0.93 * speech * abs(sin(q * 12.7) * cos(q * 6))
       express(
         t,
         max(blink, acting?.blink || 0),
-        acting?.gaze ?? 0.22 * sin(q * 1.37),
+        max(-0.9, min(0.9, (acting?.gaze ?? 0) + dart)),
         acting?.brow ?? 0.65 * speech + talk,
-        acting?.jaw ?? 0.93 * speech * abs(sin(q * 12.7) * cos(q * 6)),
+        jaw,
         acting?.smile ?? smile,
         true,
         acting?.emotion || '',
-        { run, preview: acting?.reset },
+        { run, preview: acting?.reset, up: eyes.pitch },
         gait,
       )
       nextFace = t + 1 / (will || speech > 0.1 ? 30 : 17)
@@ -801,9 +906,10 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     if (walking && speed > 0.15 && wasLeft !== (phase < PI)) return wasLeft ? 1 : -1
     return 0
   }
+  self.update = update
   update(0, 0)
   previous = false
-  return { root, update, head, profile, L, height, drop, hips, spine, gown, satchel, limbs, hip }
+  return self
 }
 
 function coast(t) {

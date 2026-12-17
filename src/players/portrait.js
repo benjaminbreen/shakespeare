@@ -856,6 +856,8 @@ export function portrait(parent, mats, traits, kit, fine) {
     narrow = 0.018,
     lastTime
   const toothColor = teeth.map((k) => color.array.slice(k, k + 3))
+  // Each person keeps their own lid height, from heavy to wide awake.
+  const ownLid = 0.7 + 0.6 * (((Math.sin((traits.id || 1) * 12.9898) * 43758.5453) % 1) + 1) % 1
   const ivory = S.figures.skinDetail ? [0.78, 0.7, 0.57] : [0.55, 0.38, 0.26]
 
   return (t, blink, gaze, brow, speak, smile, close, emotion, pose, stride) => {
@@ -867,7 +869,11 @@ export function portrait(parent, mats, traits, kit, fine) {
     const dt = t - lastTime
     lastTime = t
     const response = dt > 0 && dt < 0.2 && !pose?.preview ? 1 - exp(-dt * 11) : 1
-    narrow += ((tired ? 0.31 : wary ? 0.18 : joy ? 0.135 : 0.018) - narrow) * response
+    // At rest the upper lid covers a little of the iris. It drops further
+    // when the eyes look down and lifts when they look up.
+    const up = pose?.up || 0
+    const rest = 0.018 + S.motion.lids * ownLid * (1 - 0.6 * max(0, up) / 0.6) + 0.42 * max(0, -up)
+    narrow += (max(tired ? 0.31 : wary ? 0.18 : joy ? 0.135 : 0, rest) - narrow) * response
     browLift += ((tired ? 0.007 : wary ? -0.009 : joy ? 0.005 : 0) - browLift) * response
     expressionWeight += (smile - expressionWeight) * response
     const shut = close ? blink + (1 - blink) * narrow : 0
@@ -896,7 +902,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     const inward = 0.3 * look.eyesIn.value
     for (const [k, x, y, side] of pupils) {
       uv.array[k] = x - glance + side * inward
-      uv.array[k + 1] = y + down - 0.18 * raise * 60 - 0.16 * shut
+      uv.array[k + 1] = y + down - 0.62 * up - 0.18 * raise * 60 - 0.16 * shut
     }
     uv.clearUpdateRanges()
     uv.addUpdateRange(pupils[0][0], pupils.at(-1)[0] + 2 - pupils[0][0])

@@ -18,6 +18,7 @@ import { business } from './business.js'
 import { chat, records } from './tales.js'
 import { streetSound, footfall } from '../sound.js'
 import { S } from '../settings.js'
+import { creatures, wares } from '../things/catalogue.js'
 const { sin, cos, hypot, abs, min, max, atan2 } = Math
 const $ = (id) => document.getElementById(id)
 const esc = (s) =>
@@ -1040,6 +1041,32 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   // The detailed figures currently on the street, for playtest cameras.
   const portraits = () =>
     onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job])
+  // What the pointer can name here that moves: the people, the dog, the
+  // cat, the pigeons and the things Will can pick up.
+  const cards = new Map()
+  const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+  const propNames = { barrel: wares.cask, broom: wares.besom, club: wares.cudgel }
+  function things() {
+    const out = []
+    for (const s of onStreet) {
+      const actor = figures[s.index]?.actor
+      if (!actor?.root.visible || s.away) continue
+      if (!cards.has(s))
+        cards.set(s, { kind: proper(s.title || s.job || 'Londoner'), name: s.name, note: s.resident ? label(s) : '' })
+      const h = actor.height
+      out.push({ x: s.x, y: 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
+    }
+    if (world.active() && !world.period)
+      out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
+    if (tabby.c) out.push({ x: tabby.c.x, y: 0.16, z: tabby.c.z, r: 0.24, thing: creatures.cat })
+    for (const flock of life.flocks)
+      if (flock.mesh.visible)
+        for (const o of flock.birds) out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, thing: creatures.pigeon })
+    for (const item of will.props?.items || [])
+      if (propNames[item.kind])
+        out.push({ x: item.x, y: (item.y || 0) + 0.4, z: item.z, r: 0.36, tall: 0.2, thing: propNames[item.kind] })
+    return out
+  }
   function dispose() {
     if (film) leaveFilm()
     clips.reset()
@@ -1075,5 +1102,6 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     dispose,
     debug,
     portraits,
+    things,
   }
 }

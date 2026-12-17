@@ -1,6 +1,24 @@
 import * as T from 'three'
 import { S } from './settings.js'
 
+// What the picture is focused on. main.js sets both every frame: the distance
+// in metres from the camera to the subject, and how far the lens is open, 0..1.
+export const lens = { distance: 0, amount: 0 }
+
+// The last frame drawn, kept so a pointer can ask what lies under it.
+let probe = null
+// Metres from the camera to the surface under a point of the canvas, in CSS
+// pixels from its top-left corner. Null for the sky, in light quality, or
+// before the first frame.
+export function depthAt(x, y) {
+  return probe ? probe.depth(x, y) : null
+}
+// The line of sight through the same point, with the camera last drawn.
+export function rayAt(x, y) {
+  return probe ? probe.ray(x, y) : null
+}
+if (location.search.includes('check')) window.finishCheck = { lens, depthAt, rayAt }
+
 // Perspective depth is the distance along the view axis. The ray for each
 // pixel has its forward component set to one in camera space.
 const common = `
@@ -64,7 +82,16 @@ uniform vec2 frustum;
 uniform mat3 viewToWorld;
 uniform vec3 eye;
 uniform float street;
+uniform vec2 focal;
 
+// How much blur a surface this many metres away wants, as a share of the
+// widest blur. Nothing within about 15% of the subject's distance. What
+// stands in front of the subject is softened far less than what lies behind.
+float blurAt(float metres){
+  float behind=1.-focal.x/metres;
+  float before=focal.x/metres-1.;
+  return metres>focal.x ? smoothstep(.13,.72,behind) : .35*smoothstep(.18,1.2,before);
+}
 vec2 projected(vec3 p){
   return .5-.5*p.xy/(p.z*frustum);
 }
@@ -168,13 +195,80 @@ void main(){
   c*=1.-min(1.,.39*vignette*dot(q,q)*dot(q,q));
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
   c+=vec3(.011,.010,.009)*grain*grainAmount;
+  // With the lens open the next pass blurs this picture. Alpha carries the
+  // blur each pixel wants, and the colour, as light, is weighted by it.
+  // The smaller copies of the buffer then hold the street without the
+  // sharp figure standing in it.
+  if(focal.y>0.){
+    float share=mix(.03125,1.,blurAt(d*length(view)));
+    gl_FragColor=vec4(c*c*share,share);
+  } else gl_FragColor=vec4(c,1.);
+}`
+
+// One gathering pass over the graded picture. A pixel looks no further than
+// its own blur, so the street does not smear over a sharp figure. A tap
+// counts only as far as its own blur reaches, and the weighted buffer keeps
+// the figure out of the taps, so the figure does not leak into the street.
+// Taps read a smaller copy of the buffer when they stand far apart.
+const soften = `
+varying vec2 tex;
+uniform sampler2D sharp;
+uniform vec2 pixel;
+uniform float reach, grainAmount;
+const int taps=36;
+const mat2 turn=mat2(-.7373688,.6754903,-.6754903,-.7373688);
+float spreadOf(float share){
+  return max(0.,share-.03125)*reach/.96875;
+}
+void main(){
+  vec4 here=textureLod(sharp,tex,0.);
+  vec3 light=here.rgb/here.a;
+  float size=spreadOf(here.a);
+  if(size>.3){
+    vec3 sum=light;
+    float n=1.;
+    float lod=max(0.,log2(size*.295));
+    vec2 dir=vec2(1.,0.);
+    for(int i=1;i<taps;i++){
+      float r=sqrt(float(i)/float(taps))*size;
+      dir=turn*dir;
+      vec4 tap=textureLod(sharp,tex+dir*r*pixel,lod);
+      float m=clamp(spreadOf(tap.a)-r+.5,0.,1.);
+      sum+=tap.rgb*(m/max(tap.a,.0001));
+      n+=m;
+    }
+    // Beside a sharp neighbour keep some of this pixel's own colour, which
+    // holds the smoothed edge of the figure.
+    vec2 h=.5*pixel;
+    float around=.25*(textureLod(sharp,tex+h,0.).a+textureLod(sharp,tex-h,0.).a+
+      textureLod(sharp,tex+vec2(h.x,-h.y),0.).a+textureLod(sharp,tex+vec2(-h.x,h.y),0.).a);
+    float clear=clamp((around-.03125)/max(.001,here.a-.03125),0.,1.);
+    light=mix(light,sum/n,smoothstep(.3,1.,clear));
+  }
+  vec3 c=sqrt(light);
+  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
+  c+=vec3(.011,.010,.009)*grain*grainAmount;
   gl_FragColor=vec4(c,1.);
 }`
 
+// Write the 24 bits of one depth sample into three bytes. The far plane
+// would round up past the last whole number a float holds, so cap it.
+const sounding = `
+uniform highp sampler2D depth;
+uniform vec2 spot;
+void main(){
+  highp uint n=uint(min(16777215.,textureLod(depth,spot,0.).x*16777215.+.5));
+  gl_FragColor=vec4(float(n>>16u),float((n>>8u)&255u),float(n&255u),255.)/255.;
+}`
+
 export function finishingPass(renderer, light) {
-  let target, small
+  let target, small, mid
   const size = new T.Vector2()
   const uniforms = {
+    focal: { value: new T.Vector2(1, 0) },
+    sharp: { value: null },
+    reach: { value: 0 },
+    spot: { value: new T.Vector2() },
     eye: { value: new T.Vector3() },
     viewToWorld: { value: new T.Matrix3() },
     street: { value: 0 },
@@ -217,20 +311,84 @@ export function finishingPass(renderer, light) {
     return pass
   }
   const haze = makePass(scatter),
-    pass = makePass(shade)
+    pass = makePass(shade),
+    blur = makePass(soften),
+    reader = makePass(sounding)
   const screen = new T.Camera()
   const transform = new T.Matrix4()
   const scale = new T.Vector3()
+  // The blur keeps weighted colours in a half-float buffer.
+  const floats =
+    renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float')
   function release() {
     target?.dispose()
     small?.dispose()
-    target = small = null
-    uniforms.picture.value = uniforms.depth.value = uniforms.veil.value = null
+    mid?.dispose()
+    target = small = mid = null
+    uniforms.picture.value = uniforms.depth.value = uniforms.veil.value = uniforms.sharp.value = null
+  }
+  // The camera of the last frame, and one pixel to read a depth back through.
+  const seen = { world: new T.Matrix4(), unproject: new T.Matrix4(), near: 0, far: 0, drawn: false }
+  const point = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, generateMipmaps: false })
+  const bytes = new Uint8Array(4)
+  const along = new T.Vector3()
+  function note(camera) {
+    seen.world.copy(camera.matrixWorld)
+    seen.unproject.copy(camera.projectionMatrixInverse)
+    seen.near = camera.near
+    seen.far = camera.far
+    seen.drawn = true
+  }
+  // The direction through a point of the canvas, in the camera's own space.
+  // A view offset is already part of the projection.
+  function sight(x, y) {
+    const box = renderer.domElement.getBoundingClientRect()
+    if (!seen.drawn || !box.width || !box.height || x < 0 || y < 0 || x > box.width || y > box.height) return null
+    const u = x / box.width,
+      v = 1 - y / box.height
+    along.set(2 * u - 1, 2 * v - 1, 0.5).applyMatrix4(seen.unproject).normalize()
+    return [u, v]
+  }
+  probe = {
+    depth(x, y) {
+      const at = target && sight(x, y)
+      if (!at) return null
+      uniforms.spot.value.set(...at)
+      // Leave the frame's own count of draw calls as it was.
+      const info = renderer.info,
+        reset = info.autoReset,
+        calls = info.render.calls,
+        triangles = info.render.triangles
+      info.autoReset = false
+      try {
+        renderer.setRenderTarget(point)
+        renderer.render(reader, screen)
+        renderer.readRenderTargetPixels(point, 0, 0, 1, 1, bytes)
+      } finally {
+        renderer.setRenderTarget(null)
+        info.autoReset = reset
+        info.render.calls = calls
+        info.render.triangles = triangles
+      }
+      const d = ((bytes[0] << 16) | (bytes[1] << 8) | bytes[2]) / 16777215
+      const flat = seen.near / (1 - d * (1 - seen.near / seen.far))
+      // The sky is drawn without depth and stays on the far plane.
+      if (!(flat < seen.far * 0.97)) return null
+      return flat / -along.z
+    },
+    ray(x, y) {
+      if (!sight(x, y)) return null
+      return {
+        origin: new T.Vector3().setFromMatrixPosition(seen.world),
+        direction: along.clone().transformDirection(seen.world),
+      }
+    },
   }
   return (scene, camera, strength = 1, air = 1, lite = false, street = false) => {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
       renderer.render(scene, camera)
+      note(camera)
       return
     }
     renderer.getDrawingBufferSize(size)
@@ -254,8 +412,8 @@ export function finishingPass(renderer, light) {
       uniforms.pixel.value.set(1 / w, 1 / h)
     }
     uniforms.clipRange.value.set(camera.near, camera.far)
-    const lens = camera.projectionMatrix.elements
-    scale.set(1 / lens[0], 1 / lens[5], -1)
+    const projection = camera.projectionMatrix.elements
+    scale.set(1 / projection[0], 1 / projection[5], -1)
     uniforms.frustum.value.set(scale.x, scale.y)
     uniforms.focus.value = 2 * scale.y
     const P = S.picture
@@ -272,6 +430,7 @@ export function finishingPass(renderer, light) {
     try {
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
+      note(camera)
       renderer.info.autoReset = false
       const shadow = light.shadow
       // The directional light uses an orthographic camera. This matrix
@@ -289,8 +448,33 @@ export function finishingPass(renderer, light) {
       uniforms.sunDepth.value = shadow.map.depthTexture
       renderer.setRenderTarget(small)
       renderer.render(haze, screen)
-      renderer.setRenderTarget(null)
-      renderer.render(pass, screen)
+      // In a conversation the graded picture goes to a buffer and a second
+      // pass softens what lies off the subject. Otherwise nothing is added.
+      const open = Math.min(2, lens.amount * P.focus)
+      if (open > 0.004 && lens.distance > 0 && floats) {
+        if (!mid) {
+          mid = new T.WebGLRenderTarget(w, h, {
+            depthBuffer: false,
+            type: T.HalfFloatType,
+            generateMipmaps: true,
+            minFilter: T.LinearMipmapLinearFilter,
+          })
+          uniforms.sharp.value = mid.texture
+        }
+        uniforms.focal.value.set(lens.distance, 1)
+        uniforms.grainAmount.value = 0
+        renderer.setRenderTarget(mid)
+        renderer.render(pass, screen)
+        // The widest blur is a hundredth of the frame height at full strength.
+        uniforms.reach.value = 0.01 * h * open
+        uniforms.grainAmount.value = P.grain
+        renderer.setRenderTarget(null)
+        renderer.render(blur, screen)
+      } else {
+        uniforms.focal.value.set(1, 0)
+        renderer.setRenderTarget(null)
+        renderer.render(pass, screen)
+      }
     } finally {
       renderer.setRenderTarget(null)
       renderer.info.autoReset = reset

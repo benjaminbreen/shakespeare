@@ -1,6 +1,9 @@
 // Cheapside, west end. See Conduit.md for the sources and the limits of the survey.
 // +Z is east. Querne's origin is at the centre of its east wall.
 import { rng } from '../motion.js'
+import { mark } from '../things/labels.js'
+import { foods } from '../things/catalogue.js'
+import { bookFor } from '../things/books.js'
 
 const { PI, sin, cos, sqrt } = Math
 const sides = [-1, 1]
@@ -228,6 +231,8 @@ function books(b, w, n, seed) {
           cover = leather[Math.floor(next() * 5)]
         b.local(0, top, 0, (next() - 0.5) * 0.17, () => {
           b.box(0, h * 0.5, 0, a, h - 0.005, d, 0xf6dfb4)
+          // Bound volumes and stitched pamphlets lie flat. The longer side gives the size.
+          mark(b, 0, h * 0.5, 0, Math.max(a, d) * 0.5, bookFor(seed * 31 + i * 7.1 + j * 1.7, volume ? d * 0.9 : 0.19, 'stall'))
           if (volume) {
             b.box(0, h, 0, a + 0.017, 0.009, d + 0.012, cover)
             b.box(-a * 0.5, h / 2, 0, 0.018, h, d + 0.012, cover)
@@ -400,6 +405,7 @@ export function querne(b) {
 // The water bearer's tall, tapered three-gallon tankard. The little handle
 // and the hinged mouth are quite different from an open household bucket.
 function tankard(b, open = false) {
+  mark(b, 0, 0.27, 0, 0.14, foods.tankard, 0.15)
   b.cyl(0, 0.265, 0, 0.057, 0.131, 0.53, oakLight, 10, null, 'wood')
   for (const y of [0.027, 0.142, 0.419, 0.519]) {
     const r = 0.137 - y * 0.14

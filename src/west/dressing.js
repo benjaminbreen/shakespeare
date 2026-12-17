@@ -5,6 +5,8 @@ export { sweepings, drift, washing, lantern, ivy, herbPot, silks, weeds }
 import * as T from 'three'
 import { Frame, wet, mul } from '../places/craft.js'
 import { rng } from '../motion.js'
+import { mark } from '../things/labels.js'
+import { plants, wares } from '../things/catalogue.js'
 
 const { sin, cos, PI, abs, max, min } = Math
 const tau = 2 * PI,
@@ -22,6 +24,7 @@ const sides = [-1, 1]
 function lantern(b, x, lamps) {
   b.local(x, 0, 0, 0, () => {
     const z = 0.89
+    mark(b, 0, 2.42, z - 0.33, 0.27, wares.lantern)
     b.box(0, 2.69, 0.09, 0.119, 0.606, 0.21, oak)
     b.beam([0, 2.5, 0], [0, 2.93, 0.565], 0.072, 0.081, iron, 'base')
     b.box(0, 2.936, 0.465, 0.092, 0.083, 1.19, iron)
@@ -65,6 +68,7 @@ function leaf(b, p, a, w, l, c, tilt = 0.12) {
 
 function ivy(b, x, r, span = 1.75) {
   b.local(x, 2.97, 0.24, 0, () => {
+    mark(b, 0, -0.7, 0, 0.55, plants.ivy, 0.75)
     const rich = r() < 0.31
     const colours = rich ? [0xaa431d, 0xbf6825, 0xbc8922, 0x8e4422, 0x84702a] : fresh
     const angular = r() * 0.42
@@ -118,6 +122,7 @@ function stem(b, p, q, w, c) {
 // wall collision. The soil stain softens the seam between pottery and stone.
 function herbPot(b, x, r, land) {
   b.local(x, 0, 0.23, 0, () => {
+    mark(b, 0, 0.36, 0, 0.3, plants.marigold)
     const shade = new T.Vector3().applyMatrix4(b.frame)
     land.spot(shade.x, shade.z, 0.38, 0.38, 0.73)
     const clay = r() < 0.5 ? 0xa94d29 : 0x75712b
@@ -160,6 +165,7 @@ function herbPot(b, x, r, land) {
 // fold instead of crossing the gaps between neighbouring lengths of cloth.
 function silks(b, x, r, hue) {
   b.local(x, 0, 0, 0, () => {
+    mark(b, 0, 2.3, 0.3, 0.55, wares.silk, 0.3)
     for (const m of sides) {
       b.rod([m * 0.49, 2.86, -0.05], [m * 0.49, 2.86, 0.48], 0.036, oak)
       b.ball(m * 0.49, 2.86, 0.485, 0.091, 0.09, 0.085, brass, null, 5)
@@ -220,6 +226,7 @@ function garland(b, x, r) {
 // Items hung to air over the alley. Use loose hems and uneven widths.
 function washing(b, x, z, X, Z, height, r) {
   const l = Math.hypot(X - x, Z - z)
+  for (const u of [0.25, 0.5, 0.75]) mark(b, x + (X - x) * u, height - 0.4, z + (Z - z) * u, 0.5, wares.washing)
   const p = (u) => [x + (X - x) * u, height - 0.054 * l * sin(PI * u), z + (Z - z) * u]
   for (let i = 0; i < 14; i++) b.rod(p(i / 14), p((i + 1) / 14), 0.016, cord, 5)
   for (let i = 0; i < 4; i++) {

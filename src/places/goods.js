@@ -2,6 +2,8 @@
 // Everything bakes into the surrounding street's ordinary Frame materials.
 import { rng } from '../motion.js'
 import { tint } from '../players/geometry.js'
+import { mark } from '../things/labels.js'
+import { foods, wares } from '../things/catalogue.js'
 
 const { sin, cos, PI, floor } = Math
 const sides = [-1, 1]
@@ -127,6 +129,8 @@ function hayLoad(b, r) {
 
 export function cart(b, seed, hay = false) {
   const r = random(seed)
+  mark(b, 0, 0.7, -0.3, 1.25, wares.cart)
+  mark(b, 0, 1.15, -0.52, 0.7, hay ? foods.hay : foods.sack)
   const paint = pick(r, [oak, ash, 0x975335, 0x6b5943, 0x6b7760])
   b.box(0, 0.55, -0.44, 1.41, 0.112, 0.11, oak, null, 'wood')
   b.box(0, 0.731, -0.52, 1.11, 0.068, 1.86, oak, null, 'wood')
@@ -182,6 +186,7 @@ function greengrocer(b, r) {
     const x = (j - 1.5) * 0.654,
       type = (j + start) % 4
     b.box(x, 0.96, 0.347, 0.595, 0.125, 0.495, tint(crates[type], 0.36))
+    mark(b, x, 1.06, 0.347, 0.3, [foods.apples, foods.pears, foods.turnips, foods.coleworts][type])
     for (const s of sides) {
       b.box(x, 0.96, 0.347 + s * 0.258, 0.64, 0.139, 0.024, ash, null, 'wood')
       b.box(x + s * 0.302, 0.96, 0.347, 0.023, 0.139, 0.501, ash, null, 'wood')
@@ -217,6 +222,7 @@ function greengrocer(b, r) {
 function mercer(b, dye, r) {
   for (const x of [-0.944, 0.944]) {
     const count = 4 + floor(r() * 4)
+    mark(b, x, 0.95 + count * 0.042, 0.306, 0.38, wares.cloth)
     for (let j = 0; j < count; j++) {
       const c = pick(r, dyes)
       b.local(x, 0.947 + j * 0.084, 0.306, (r() - 0.5) * 0.154, () => {

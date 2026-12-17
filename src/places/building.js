@@ -168,6 +168,14 @@ function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = 
   const offset = ground && m.room ? -0.074 : 0.052
   const paneZ = face + offset
   plane(left, right, y, top, paneZ, c, kind, glazeUV(right - left, h), [0.69, 0.82, 0.95, 0.78])
+  // Keep the lit windows of the ground and first floors, so their light
+  // can be laid on the street outside: where the pane meets the ground
+  // plan, which way is out, the width, and the floor.
+  if (near && kind === 'glow' && y < 5) {
+    const e = b.frame.elements
+    b.lit = b.lit || []
+    b.lit.push([e[0] * x + e[8] * face + e[12], e[2] * x + e[10] * face + e[14], e[8], e[10], right - left, y > 2 ? 1 : 0])
+  }
   if (!near && !ground) {
     plane(l - 0.055, r + 0.055, y - 0.055, top + 0.055, paneZ - 0.019, oak)
     if (n >= 3) line(x, y, x, top, paneZ + 0.011, 0.07, trim)

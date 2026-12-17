@@ -10,7 +10,12 @@ export const glow = { value: 0 },
   wet = { value: 0 },
   wind = { value: 0 },
   // 1 while Will stands in a room.
-  indoors = { value: 0 }
+  indoors = { value: 0 },
+  // How hard the wind blows: about 0.3 on a fair day, up to 1 in rain.
+  breeze = { value: 0.3 },
+  // Counts the frames finished with lit street windows. A district reads
+  // it to know when to lay window light on the ground again.
+  casements = { count: 0 }
 function stroke(g, x, y, u, v, c, w = 1) {
   g.strokeStyle = c
   g.lineWidth = w
@@ -439,6 +444,12 @@ export class Frame extends Timber {
     for (const o of this.g.children.slice(n)) {
       if (o.material === mats.flame) o.castShadow = false
       o.name = 'Surface · ' + Object.keys(mats).find((k) => mats[k] === o.material)
+    }
+    // Lit windows stay with the group, so they go when the group is dropped.
+    if (this.lit?.length) {
+      this.g.userData.casements = (this.g.userData.casements || []).concat(this.lit)
+      this.lit = []
+      casements.count++
     }
   }
 }
