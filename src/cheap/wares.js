@@ -317,6 +317,43 @@ function cup(b) {
   b.ball(0, 0.19, 0, 0.006, 0.006, 0.006, gold)
 }
 
+// A small glazed shop pot, pinched where the fingers wrap around it.
+// The strip of tied cloth meets the same inspection grip as a cup lid.
+function drugJar(b) {
+  const blue = 0x22456b,
+    ivory = 0xf4e6c6
+  b.lathe(
+    0,
+    0,
+    0,
+    [
+      [0, 0.002],
+      [0, 0.039],
+      [0.008, 0.043],
+      [0.016, 0.042],
+      [0.024, 0.029],
+      [0.058, 0.026],
+      [0.074, 0.048],
+      [0.088, 0.051],
+      [0.132, 0.051],
+      [0.144, 0.041],
+      [0.153, 0.037],
+      [0.16, 0.041],
+    ],
+    ivory,
+    18,
+  )
+  for (const y of [0.087, 0.095, 0.126, 0.133]) b.cyl(0, y, 0, 0.0516, 0.0516, 0.003, blue, 18)
+  for (let i = 0; i < 12; i++)
+    b.local(0, 0, 0, (i * tau) / 12, () => {
+      b.oval(0, 0.11, 0.0504, 0.009, 0.023, 0.004, blue, [0, 0, 0.51])
+      b.ball(0.008, 0.115, 0.05, 0.005, 0.005, 0.005, hemp)
+    })
+  b.cyl(0, 0.161, 0, 0.043, 0.049, 0.019, 0xe3bb7a, 14)
+  b.cyl(0, 0.168, 0, 0.041, 0.045, 0.005, russet, 14)
+  b.ball(0, 0.173, 0, 0.086, 0.018, 0.086, 0xeac692)
+}
+
 function broom(b) {
   b.cyl(0, 0.721, 0, 0.012, 0.016, 1.442, 0x96542c, 8)
   for (let i = 0; i < 38; i++) {
@@ -384,6 +421,7 @@ const builders = {
   carrier: (b, s) => bale(b, true, s),
   mercer: silk,
   goldsmith: cup,
+  apothecary: drugJar,
   sweep: broom,
   ballad: broadside,
 }
@@ -403,7 +441,7 @@ export function wares(actor, job, slot) {
   const cargo = new T.Group()
   b.finish(cargo, { base: material })
   cargo.name = 'Wares · ' + job
-  if (metal || job === 'sweep') cargo.scale.setScalar(1 / actor.height)
+  if (metal || job === 'apothecary' || job === 'sweep') cargo.scale.setScalar(1 / actor.height)
   actor.spine.add(cargo)
   return cargo
 }

@@ -1,0 +1,908 @@
+#app.life {
+  --bg: #20140e;
+  --ink: #fff0d3;
+  --gold: #ffcf83;
+  --muted: #d2b699;
+  --rule: #e7b57956;
+  --paper: #291913;
+  --panel: #2a1c15;
+  --red: #ffa67a;
+  --serif: Fell, Georgia, serif;
+  --italic: Quill, Fell, serif;
+  font: calc(clamp(16px, 1.34vw, 21px) * var(--menu-scale, 1)) / 1.23 var(--serif);
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, #0c0504ac, transparent 35% 62%, #0c0504df),
+    radial-gradient(ellipse at 47% 48%, #4127183d, #130807b5 72%);
+}
+#app.life[data-skin='candle'] {
+  --bg: #130e13;
+  --ink: #fae6c5;
+  --gold: #ffbf67;
+  --muted: #c8ada0;
+  --rule: #dfa85852;
+  --panel: #251511;
+  background: radial-gradient(ellipse at 44% 73%, #faac434d, #26130abc 35%, #0a0508f7 78%);
+}
+#app.life[data-skin='paper'] {
+  --bg: #edd8ac;
+  --ink: #2c1b10;
+  --gold: #842d22;
+  --red: #9a3a22;
+  --muted: #70513a;
+  --rule: #583c207a;
+  --panel: #f4e2bc;
+  background: radial-gradient(ellipse at 46% 43%, #160c08a3, #1b100ff0);
+}
+.life-mark {
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.43em;
+  height: 1.43em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--gold);
+  flex: none;
+}
+.life .counter {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: 28% 1fr 35%;
+  padding: clamp(18px, 4.1vw, 100px);
+  align-items: center;
+}
+.life .trading {
+  grid-template-columns: 45% 1fr;
+}
+.life .counter :is(.condition, .stores, .apparel, .turn-pad, button) {
+  pointer-events: auto;
+}
+.life .counter button {
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  outline-offset: -1px;
+  min-height: 1.9em;
+  font: inherit;
+  padding: 0.3em 0.54em;
+}
+.life button:focus-visible {
+  outline: 1px solid var(--gold);
+}
+.life .counter button:enabled:hover,
+.life .counter button[aria-pressed='true'] {
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 9%, transparent);
+}
+.life .life-head {
+  position: absolute;
+  left: 4.2vw;
+  right: 3vw;
+  top: 3vh;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1em;
+  color: #f4d39d;
+}
+.life-head .life-time {
+  font: 0.85em var(--serif);
+  letter-spacing: 0.07em;
+}
+.life .life-head button {
+  border-radius: 50%;
+  border: 1px solid #dfb57399;
+  height: 2.24em;
+  width: 2.24em;
+  justify-content: center;
+  padding: 0;
+  background: #160e0bc9;
+}
+.life .life-head button .life-mark {
+  color: #ffdb92;
+}
+.life .life-head button:hover {
+  transform: rotate(7deg);
+}
+.life .sitter {
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+  z-index: 1;
+  isolation: isolate;
+}
+.life .sitter:active {
+  cursor: grabbing;
+}
+.life .sitter canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 13px 16px #1306086e);
+}
+.life .sitter.own,
+.life .studio-turn {
+  position: absolute;
+  left: 29.9%;
+  width: 33.8%;
+  top: 5%;
+  height: 75%;
+}
+.life .sitter.other {
+  inset: 5% 58% 0 0;
+  mask-image: linear-gradient(black 72%, transparent);
+}
+.life.in-street-conversation .sitter.other {
+  touch-action: pan-y;
+}
+.life .studio-turn {
+  display: flex;
+  justify-content: center;
+}
+.life-rose {
+  position: absolute;
+  top: -2%;
+  width: min(100%, 43vh);
+  color: #f8c572;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.43;
+  opacity: 0.56;
+  animation: open-rose 0.75s ease-out both;
+}
+@keyframes open-rose {
+  0% {
+    opacity: 0;
+    transform: rotate(-18deg) scale(0.86);
+  }
+}
+.fade-floor {
+  position: absolute;
+  bottom: 3.2%;
+  width: min(85%, 29vh);
+  height: 4.8%;
+  border-radius: 50%;
+  border: 1px solid #dbb76c99;
+  box-shadow:
+    0 0 0 4px #ffda850f,
+    inset 0 0 0 2px #0004;
+  background: radial-gradient(closest-side, #090405f2, #1f110e55 70%, transparent);
+}
+.life .turn-pad,
+.life .apparel {
+  position: absolute;
+  left: 46.8%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.life .turn-pad {
+  bottom: 15.5%;
+  color: #f4d4a5;
+  font: 0.91em var(--italic);
+  width: 25%;
+}
+.life .turn-pad button {
+  font: 1.5em var(--serif);
+  min-height: 1.1em;
+  padding: 0 0.68em;
+}
+.life .apparel {
+  bottom: 4%;
+  border-block: 1px solid #d9a54e71;
+  background: linear-gradient(90deg, transparent, #140c09b8 30% 70%, transparent);
+  width: max-content;
+  color: #ffeac7;
+  max-width: 35%;
+}
+.life .apparel button {
+  font-size: 0.82em;
+  text-align: left;
+  line-height: 1.3;
+  min-height: 4em;
+}
+.life .apparel small {
+  display: block;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #ffca84;
+  white-space: nowrap;
+  font-family: var(--italic);
+  font-size: 1em;
+}
+.life .apparel .life-mark {
+  width: 1.84em;
+  height: 1.84em;
+  color: #f6c67c;
+}
+.life .counter .apparel button:hover {
+  color: #ffda87;
+}
+.life .condition,
+.life .stores {
+  min-height: 0;
+  width: 100%;
+  padding: 0.8em;
+  max-height: 79vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.life .personal .condition {
+  grid-column: 1;
+}
+.life .personal .stores {
+  grid-column: 3;
+}
+.life .trading .stores {
+  grid-column: 2;
+  max-width: 680px;
+}
+.life .trading .condition {
+  color: #ffe6bb;
+  text-shadow: 0 2px 6px #191008;
+  position: absolute;
+  left: 5%;
+  bottom: 5%;
+  width: 32%;
+  max-width: 37vw;
+  z-index: 2;
+  background: linear-gradient(90deg, #160e0bba, transparent);
+  padding: 1em;
+}
+.life .trading .whereabouts {
+  display: none;
+}
+.life .trading .profession {
+  font: 1.16em var(--italic);
+  margin: 0;
+  color: #f4c875;
+}
+.life .trading .condition button {
+  font: 0.88em var(--serif);
+  padding: 0.4em 0;
+  color: #ffd488;
+}
+.life .condition h1,
+.life .stores h2,
+.life .condition h2,
+.life .counter h3 {
+  font: normal 2em/1 var(--serif);
+  margin: 0;
+  letter-spacing: -0.026em;
+}
+.life .condition h1 {
+  font-size: clamp(27px, 2.6vw, 48px);
+  line-height: 1.03;
+  text-wrap: balance;
+}
+.life .whereabouts {
+  color: var(--gold);
+  font: 1.06em var(--italic);
+  margin: 0.3em 0 1.22em;
+}
+.life .meters {
+  border-block: 1px solid var(--rule);
+  padding: 0.65em 0;
+  display: grid;
+  gap: 0.76em;
+}
+.life .meter {
+  display: flex;
+  gap: 0.66em;
+  align-items: center;
+}
+.meter span {
+  flex: 1;
+}
+.life .meter i {
+  margin-top: 4px;
+  height: 4px;
+  background: var(--rule);
+  display: block;
+}
+.life .meter b {
+  height: 100%;
+  background: currentColor;
+  display: block;
+  color: var(--gold);
+  transition: width 0.4s;
+}
+.life .meter + .meter b {
+  color: var(--red);
+}
+.meter em,
+.contents small,
+.particulars small {
+  font: normal 0.88em var(--serif);
+  color: var(--gold);
+}
+.life .arts h2 {
+  margin: 0.82em 0 0.36em;
+  font-size: 1.58em;
+}
+.life button.talent {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 54%, transparent);
+  padding: 0.23em 0.12em;
+  font-size: 1em;
+}
+.talent.chosen {
+  color: var(--gold);
+}
+.pips {
+  display: flex;
+  gap: 0.53em;
+  margin-right: 0.24em;
+}
+.pips i {
+  width: 0.52em;
+  height: 0.52em;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+  color: var(--gold);
+  opacity: 0.55;
+}
+.pips i.full {
+  background: currentColor;
+  opacity: 1;
+  box-shadow: 0 0 9px #ffcb8645;
+}
+.life .skill-note {
+  margin: 1.24em 0 0;
+  font-size: 0.88em;
+  min-height: 4.85em;
+}
+.life .skill-note strong,
+.life .particulars strong {
+  color: var(--gold);
+  font-weight: normal;
+}
+.life .skill-note p,
+.life .particulars p {
+  color: var(--muted);
+  margin: 0.18em 0;
+  font: 1.04em/1.2 var(--italic);
+}
+.life .stores {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  align-self: center;
+  height: min(76vh, 810px);
+  overflow: hidden;
+}
+.life .store-top,
+.life .item-note,
+.life .values,
+.life .sections,
+.life .purse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45em;
+}
+.life .store-top {
+  padding-bottom: 0.72em;
+  border-bottom: 3px double var(--rule);
+}
+.life .sections {
+  border-bottom: 1px solid var(--rule);
+}
+.life .sections button {
+  padding: 0.55em 0.25em;
+  justify-content: center;
+  font-size: 0.92em;
+}
+.life .counter .sections button[aria-pressed='true'] {
+  background: none;
+  box-shadow: inset 0 -2px var(--gold);
+  color: var(--gold);
+}
+.life .purse {
+  font-size: 1.13em;
+  color: var(--gold);
+}
+.life .contents {
+  min-height: 3em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 0.26em 0;
+}
+.life .contents button[data-pick] {
+  width: 100%;
+  text-align: left;
+  min-height: 2.5em;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 62%, transparent);
+  padding: 0.44em 0.26em 0.44em 0.58em;
+}
+.life .contents button[data-pick] span {
+  flex: 1;
+}
+.life .contents button[data-pick] .life-mark {
+  width: 1.27em;
+}
+.life .contents button[data-pick][aria-pressed='true'] {
+  box-shadow: inset 2px 0 var(--gold);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 14%, transparent), transparent);
+}
+.life .contents button[data-pick][aria-pressed='true'] .life-mark {
+  transform: rotate(-6deg);
+}
+.life .particulars:not(:empty) {
+  border-top: 3px double var(--rule);
+  padding: 1em 0 0.3em;
+}
+.life .particulars h3,
+.life .task h3 {
+  font-size: 1.4em;
+}
+.life .particulars p {
+  margin: 0.4em 0 0.72em;
+  line-height: 1.28;
+}
+.life .values {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.life .counter .values button,
+.life .counter button.take {
+  padding: 0.48em 0.95em;
+  font-size: 1.03em;
+  border: 1px solid var(--rule);
+  color: var(--gold);
+}
+.life .values span {
+  font-size: 0.88em;
+  flex: 1;
+  color: var(--gold);
+}
+.life .counter button.take:enabled {
+  background: var(--gold);
+  color: var(--bg);
+  box-shadow: 0 2px 14px #11070240;
+}
+.life .counter button.take:enabled:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.life .task {
+  text-align: center;
+  margin: 1em auto;
+  max-width: 23em;
+}
+.life .task .life-mark {
+  font-size: 2em;
+  margin: 0.45em;
+}
+.life .task p,
+.life .no-stock {
+  margin: 0.5em auto;
+  color: var(--muted);
+}
+.life .task .earn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  justify-content: center;
+  margin: 1.45em auto;
+}
+.life .task .take {
+  margin: 0.3em auto;
+}
+.life .string {
+  height: 4px;
+  background: var(--rule);
+  position: relative;
+  margin: 2em auto;
+  width: 92%;
+}
+.life .string i {
+  position: absolute;
+  top: -10px;
+  height: 24px;
+  border-inline: 1px solid var(--gold);
+  background: color-mix(in srgb, var(--gold) 30%, transparent);
+}
+.life .string b {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  font-size: 1.4em;
+  transform: translate(-50%, -50%);
+}
+.life .string b.lit,
+.life .beats {
+  color: var(--gold);
+  text-shadow: 0 0 10px #ecb36480;
+}
+.life .beats {
+  font-size: 1.4em;
+}
+.life .gain {
+  position: absolute;
+  inset: auto 0 31%;
+  padding: 0.7em;
+  background: linear-gradient(90deg, transparent, var(--panel) 10% 90%, transparent);
+  pointer-events: none;
+  text-align: center;
+  color: var(--gold);
+  animation: won 0.35s ease-out;
+}
+@keyframes won {
+  from {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+}
+.life .condition,
+.life .stores {
+  animation: life-in 0.29s ease-out both;
+}
+@keyframes life-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+#app.life[data-skin='paper'] .counter .stores,
+#app.life[data-skin='paper'] .personal .condition {
+  background: radial-gradient(ellipse at center, #ffedca, transparent), var(--bg);
+  outline: 1px solid var(--gold);
+  outline-offset: -0.31em;
+  box-shadow: 1px 6px 20px #14080374;
+  padding: 1.25em;
+}
+#app.life[data-skin='candle'] .counter > :is(.condition, .stores) {
+  background: radial-gradient(ellipse at 50% 100%, #451f1291, transparent 90%), #130d0ca6;
+  box-shadow: 0 0 45px #180d0a99;
+}
+#app.life[data-skin='candle'] .life-rose {
+  color: #ffbc5b;
+  filter: drop-shadow(0 0 6px #ffc551);
+}
+@media (max-width: 1070px) and (min-width: 801px) {
+  .life .counter {
+    padding: 1.75vw;
+    grid-template-columns: 29% 1fr 37%;
+  }
+  .life .trading {
+    grid-template-columns: 43% 1fr;
+  }
+  .life .apparel button {
+    font-size: 0.76em;
+    display: grid;
+    justify-items: center;
+  }
+  .life .apparel .life-mark {
+    display: none;
+  }
+  .life .values span {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 800px), (max-height: 530px) {
+  .life .counter {
+    display: block;
+    padding: 0;
+  }
+  .life .personal .condition .arts {
+    display: none;
+  }
+  .life .personal .condition {
+    position: absolute;
+    top: 7%;
+    left: 3%;
+    width: 44%;
+    max-height: 37%;
+    padding: 0.5em;
+  }
+  .life .sitter.own,
+  .life .studio-turn {
+    top: 2%;
+    height: 42%;
+    left: 43%;
+    width: 40%;
+  }
+  .life .life-rose {
+    width: min(88%, 24vh);
+  }
+  .life .personal .turn-pad {
+    display: none;
+  }
+  .life .personal .apparel {
+    display: grid;
+    left: 90%;
+    bottom: auto;
+    top: 10%;
+    width: auto;
+    max-width: 18%;
+  }
+  .life .personal .apparel button {
+    min-height: 3.7em;
+    justify-content: center;
+    font-size: 0.74em;
+  }
+  .life .apparel button span {
+    display: none;
+  }
+  .life .life-head {
+    top: 1.2vh;
+  }
+  .life .life-head button {
+    height: 2em;
+    width: 2em;
+  }
+  .life .personal .condition h1 {
+    font-size: 1.63em;
+  }
+  .life .whereabouts {
+    margin-bottom: 0.5em;
+    font-size: 0.94em;
+  }
+  .life .personal .meters {
+    font-size: 0.89em;
+  }
+  .life .meter .life-mark {
+    display: none;
+  }
+  .life .stores {
+    position: absolute;
+    inset: 44% 0 0;
+    height: 56%;
+    width: 100%;
+    padding: 1em max(5vw, 1em) max(0.6em, env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    border-top: 1px solid var(--rule);
+    max-width: none;
+  }
+  .life .trading .stores {
+    max-width: none;
+  }
+  .life .trading .condition {
+    bottom: 56%;
+    width: 52%;
+    max-width: none;
+    padding: 0.65em;
+  }
+  .life .trading .condition h1 {
+    font-size: 1.65em;
+  }
+  .life .trading .condition .profession {
+    display: none;
+  }
+  .life .sitter.other {
+    inset: 0 0 56% 0;
+  }
+  .life .stores h2 {
+    font-size: 1.52em;
+  }
+  .life .store-top {
+    padding-bottom: 0.3em;
+  }
+  .life .sections button {
+    min-height: 2.45em;
+  }
+  .life .particulars:not(:empty) {
+    padding-top: 0.6em;
+  }
+  .life .particulars h3 {
+    font-size: 1.21em;
+  }
+  .life .particulars p {
+    margin: 0.25em 0 0.4em;
+  }
+  .life .contents .talent {
+    min-height: 2.25em;
+  }
+  .life .values span {
+    font-size: 0.85em;
+  }
+  .life .gain {
+    bottom: 38%;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .life.in-street-conversation .sitter.other {
+    inset: 0 0 60% 0;
+  }
+}
+@media (max-height: 530px), (min-width: 721px) and (max-width: 800px) {
+  .life .personal .condition {
+    top: 12%;
+    width: 22%;
+    left: 1%;
+    max-height: 67%;
+    font-size: 0.85em;
+  }
+  .life .sitter.own,
+  .life .studio-turn {
+    top: 5%;
+    height: 71%;
+    left: 19%;
+    width: 26%;
+  }
+  .life .sitter.other {
+    inset: 0 58% 0 0;
+  }
+  .life .personal .apparel {
+    display: flex;
+    top: auto;
+    bottom: 2%;
+    left: 23%;
+    max-width: 40%;
+  }
+  .life .trading .condition {
+    left: 0;
+    bottom: 1%;
+    width: 40%;
+  }
+  .life .counter .stores {
+    inset: 0 0 0 44%;
+    height: 100%;
+    width: auto;
+    max-height: none;
+    overflow: auto;
+    padding: 0.6em 1em;
+  }
+  .life .counter .contents {
+    min-height: 5.3em;
+  }
+  .life .life-head {
+    z-index: 3;
+    left: 1.7%;
+    right: 58%;
+  }
+  .life .whereabouts {
+    font-size: 0.85em;
+  }
+  .life .personal .condition h1 {
+    font-size: 1.38em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .life .counter * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.life .desk-light {
+  position: absolute;
+  pointer-events: none;
+  left: 34%;
+  width: clamp(48px, 9vh, 105px);
+  bottom: 21%;
+  transform: translateX(-50%);
+}
+.life .desk-light:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  width: 385%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #ffc47282, #df933928 52%, transparent);
+}
+.life .desk-light svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.life .desk-light .flame {
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+  animation: wick 2.1s infinite alternate ease-in-out;
+}
+@keyframes wick {
+  from {
+    transform: rotate(3deg) scaleY(0.92);
+  }
+  48% {
+    transform: skewX(-4deg) scaleY(1.04);
+  }
+  to {
+    transform: rotate(-2deg);
+  }
+}
+@media (max-width: 800px), (max-height: 530px) {
+  .life .desk-light {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .life .desk-light .flame {
+    animation: none;
+  }
+}
+@media (max-height: 675px) and (min-width: 801px) {
+  .life .condition,
+  .life .stores {
+    max-height: 81vh;
+  }
+  .life .content,
+  .life .stores {
+    overflow: auto;
+  }
+  .life .personal .apparel {
+    bottom: 1.6%;
+  }
+}
+@media (max-width: 800px) {
+  .life .stores {
+    overflow: auto;
+  }
+  .life .counter .values button {
+    padding: 0.5em 0.75em;
+    min-height: 2.35em;
+  }
+  .life .counter button[data-pick] {
+    min-height: 2.62em;
+  }
+  .life .sections {
+    overflow-x: auto;
+    flex: none;
+  }
+}
+.life .contents small,
+.life .counter small {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.life .trading .condition {
+  background: linear-gradient(90deg, #140b07ac, transparent);
+}
+.life .pips {
+  flex: none;
+}
+.life .life-time {
+  white-space: nowrap;
+}
+
+.life .meter {
+  min-width: 0;
+}
+.life .personal .condition {
+  container-type: inline-size;
+}
+.life .personal .condition h1 {
+  font-size: clamp(27px, 2.6vw, 48px);
+  overflow-wrap: normal;
+}
+@media (max-width: 800px), (max-height: 530px) {
+  #app.life[data-skin='paper'] .personal .condition {
+    padding: 0.84em;
+  }
+  .life .personal .condition h1 {
+    font-size: min(1.65em, 18cqw);
+  }
+  .life .personal .meter {
+    gap: 0.22em;
+    font-size: min(1.07em, 11.75cqw);
+  }
+  .life .personal .meter span {
+    min-width: 0;
+  }
+  .life .personal .meter em {
+    font-size: 0.98em;
+  }
+  #app.life[data-skin='paper'] .counter .stores {
+    padding: 0.85em;
+  }
+}

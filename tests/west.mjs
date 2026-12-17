@@ -25,7 +25,14 @@ page.on('request', (q) => {
 const state = () => page.evaluate(() => window.debugGame())
 
 const key = (k) => page.keyboard.press(k)
-const click = (selector) => page.evaluate((s) => document.querySelector(s).click(), selector)
+const click = (selector) =>
+  page.evaluate(
+    (s) =>
+      (
+        document.querySelector(s) || document.getElementById('writingLab').shadowRoot.querySelector(s)
+      ).click(),
+    selector,
+  )
 const move = (x, z, a, p = 0.048, fp = false) =>
   page.evaluate((args) => window.inspectView(...args), [x, z, a, p, fp])
 const steps = (n = 1) =>

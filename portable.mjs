@@ -6,6 +6,7 @@ for (const [source, script, cssSource, dest] of [
   ['index.html', 'src/main.js', 'src/style.css', 'Shakespeare in Trouble'],
   ['lab.html', 'src/lab/lab.js', 'src/lab/style.css', 'Character Lab'],
 ]) {
+  if (process.argv.includes('--game') && source !== 'index.html') continue
   const out = await build({
     configFile: false,
     build: {
@@ -30,6 +31,13 @@ for (const [source, script, cssSource, dest] of [
         ';base64,' +
         file.toString('base64')
   }
+  if (source === 'index.html')
+    for (const [name, type] of [
+      ['quill.jpg', 'image/jpeg'],
+      ['quill.mp4', 'video/mp4'],
+    ]) {
+      images[name] = 'data:' + type + ';base64,' + readFileSync('src/writing/art/' + name).toString('base64')
+    }
   const css = readFileSync(cssSource, 'utf8').replace(/\/art\/([\w.-]+)/g, (_, name) => images[name])
   for (const file of Object.keys(images))
     if (
@@ -52,6 +60,13 @@ for (const [source, script, cssSource, dest] of [
         '-->',
     )
   writeFileSync('release/' + dest + '.html', page)
+  if (source === 'index.html')
+    writeFileSync(
+      'release/The Writing Lab.html',
+      page
+        .replace('<body>', '<body data-tour="helen" data-writing="book">')
+        .replace('Shakespeare in Trouble · London, 1593', 'The Writing Lab · Shakespeare in Trouble'),
+    )
   if (source === 'index.html')
     writeFileSync('release/London and Environs.html', page.replace('<body>', '<body data-tour="city">'))
   if (source === 'index.html')

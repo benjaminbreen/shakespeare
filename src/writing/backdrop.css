@@ -1,0 +1,10 @@
+/* The game stays at its current camera while the index or Almanack is open. */
+body[data-reading] #hud,
+body[data-reading] #field-find,
+body[data-reading] #wash {
+  visibility: hidden;
+}
+body[data-reading] #world {
+  filter: blur(11px) brightness(0.31) saturate(0.82);
+  transform: scale(1.06);
+}

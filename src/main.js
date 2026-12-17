@@ -1,4 +1,5 @@
-import { atHome, lodgingsNote, neighbour, trade, prepareHome } from './helens/home.js'
+import { installWriting } from './writing/app.js'
+import { atHome, keptVoices, lodgingsNote, neighbour, trade, prepareHome } from './helens/home.js'
 import { agility, actionPose } from './play/agility.js'
 import { westViews, districtName, landmarks } from './west/walk.js'
 import { readWalk, saveWalk, lastLayout } from './cheap/save.js'
@@ -21,7 +22,7 @@ import conduitNotes from './west/Conduit.md?raw'
 import cathedralNotes from './west/Cathedral.md?raw'
 import { journal, street } from './cheap/street.js'
 import { day } from './river.js'
-import { toggleSound, sound, streetSound, footfall, listen, mixerHTML, wireMixer } from './sound.js'
+import { findTone, toggleSound, sound, streetSound, footfall, listen, mixerHTML, wireMixer } from './sound.js'
 import { S, settings } from './settings.js'
 import { clearing, openSettings } from './menu.js'
 
@@ -65,7 +66,12 @@ function resize() {
   cam.updateProjectionMatrix()
 }
 resize()
-window.addEventListener('resize', resize)
+let writing,
+  repaintBook = false
+window.addEventListener('resize', () => {
+  resize()
+  repaintBook = true
+})
 const quayBlocks = [],
   bankside = new T.Group()
 scene.add(bankside)
@@ -331,6 +337,8 @@ function visit(id, shop = null, fresh = false) {
         boom = zoom
       }
       city = street(next, will, avatarShade, wardrobe, bookOfCheap, {
+        openNotes: (shelf) => writing?.book(shelf),
+        countNotes: () => writing?.count(),
         saved,
         say,
         display,
@@ -452,8 +460,13 @@ function walk(dt) {
   const x = held('KeyD') - held('KeyA') + stickX,
     f = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stickY
   const k =
-    (held('ShiftLeft', 'ShiftRight') || hypot(stickX, stickY) > 0.94 ? 5.18 : inRoom() ? 1.66 : 2.14) /
-    max(1, hypot(x, f))
+    (writing?.field.crouching()
+      ? 1.06
+      : held('ShiftLeft', 'ShiftRight') || hypot(stickX, stickY) > 0.94
+        ? 5.18
+        : inRoom()
+          ? 1.66
+          : 2.14) / max(1, hypot(x, f))
   if (city) {
     const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k }
     // The City poses Will from his own record, so the look goes there.
@@ -834,6 +847,7 @@ function display(type, label, title, body, buttons = []) {
     guide.append(b)
   }
   guide.scrollTop = 0
+  writing?.panel(type, title, guide)
 }
 const words = {
   seller: [
@@ -988,7 +1002,7 @@ function help() {
     'help',
     'Shakespeare in Trouble',
     district?.recipe.name || 'A walk on Bankside',
-    `<p>${city ? 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the street book. At the Little Conduit, climb the scaffold on the left or pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.' : district?.close ? 'Look for the green door on the north side of the close. E takes you upstairs. At the table you can write your own lines and copy remarks from neighbours or Cheapside. Visit the pump, both doors of the church and the washing by the little garden. Press J to return to the close.' : district ? 'Walk through a signed doorway and press E to examine the work inside. G opens the travel book. Look for an entry beside the local landmark.' : 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.'}</p>
+    `<p>${city ? 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the commonplace book. At the Little Conduit, climb the scaffold on the left or pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.' : district?.close ? 'Look for the green door on the north side of the close. E takes you upstairs. At the table you can write your own lines and copy remarks from neighbours or Cheapside. Visit the pump, both doors of the church and the washing by the little garden. Press J to return to the close.' : district ? 'Walk through a signed doorway and press E to examine the work inside. G opens the travel book. Look for an entry beside the local landmark.' : 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.'}</p>
  ${mixerHTML()}
  <div class="grid">${[
    ['WASD', 'Walk'],
@@ -1007,6 +1021,10 @@ function help() {
    ['E', 'Interact'],
    ['T', 'Time of day'],
    ['G', 'Travel'],
+   ['I', 'Will’s satchel & skills'],
+   ['N', 'Commonplace book'],
+   ['U', 'Muse'],
+   ['Y', 'Day & Almanack'],
    ['J', 'St Helen’s'],
    ['B', 'Weather'],
    ['M', 'Sound'],
@@ -1030,7 +1048,10 @@ function help() {
         },
       ],
       ['Settings', () => menu()],
-      ...(city ? [['Street book', () => city.notes()]] : []),
+      ['Will’s satchel & skills', () => writing.open('person')],
+      ['Commonplace book', () => writing.book()],
+      ['Write with the Muse', () => writing.open('scope')],
+      ['Will’s day & Almanack', () => writing.open('day')],
       ['Enter the Rose ↗', toRose],
       [
         'Character Lab ↗',
@@ -1065,6 +1086,7 @@ function nearby() {
     const door = district.rooms.find((k) => hypot(p.x - k.x, p.z - k.z) < 3.44)
     const facingDoor = door && cos(atan2(door.x - p.x, p.z - door.z) - yaw) > 0.9
     const conversation = city?.near()
+    const trader = city && writing?.near()
     const site = city && !city.world.will.motion.climb && city.world.will.y < 0.12 && landmarks(p)
     if (district.close)
       atHome({
@@ -1084,6 +1106,8 @@ function nearby() {
           display('speech', trade, name, line, buttons)
         },
         profile: will.profile,
+        sleep: () => writing.bedtime(),
+        rememberLine: (name, line) => writing.keep(name, line, 'voice', true),
         get lines() {
           return bookOfCheap?.lines || readWalk(seed)?.lines || []
         },
@@ -1094,6 +1118,18 @@ function nearby() {
         city.dedication()
       })
     else if (q) offer('Examine · ' + q.title, () => record(q, true))
+    else if (
+      trader &&
+      !facingDoor &&
+      (!conversation ||
+        conversation[0] === 'Talk to ' + trader.name ||
+        // Deliberately facing the stall at arm's length takes precedence
+        // over a loose prop. Keep the purse and Peter's sheet reachable.
+        (trader.distance < 1.58 &&
+          cos(atan2(trader.x - p.x, p.z - trader.z) - yaw) > 0.88 &&
+          !/^(Call out|Return the purse|Give Peter)/.test(conversation[0])))
+    )
+      offer(trader.label, () => writing.meet(trader))
     else if (conversation && !facingDoor) offer(...conversation)
     else if (site && !door) offer(site[0], site[1] === 'hill' ? city.sermon : () => city.evidence(site[1]))
     else if (hypot(p.x - rec.marker[0], p.z - rec.marker[1]) < 5.9) offer(rec.subject, () => record(rec))
@@ -1175,13 +1211,17 @@ function action(key) {
     else if (!mode || mode === 'help') menu()
     return
   }
-  if (key === 'KeyN' && city) {
-    if (mode === 'leaves') close()
-    else city.notes()
+  if (key === 'KeyN' && !ride) {
+    writing.book()
     return
   }
   if (mode) {
     if (key === 'Escape' || key === 'KeyH' || key === 'KeyE') close()
+    return
+  }
+  if (!ride && writing?.field.key(key, true)) return
+  if (!ride && key === 'KeyY') {
+    writing.open('day')
     return
   }
   if (key === 'Space' && !ride) {
@@ -1235,7 +1275,15 @@ function action(key) {
   }
   if (/^Digit[1-6]$/.test(key)) reset(+key.slice(-1))
 }
-for (const [id, k] of Object.entries({ atlas: 'G', view: 'V', sun: 'T', audio: 'M', cog: 'O', folio: 'H', use: 'E' }))
+for (const [id, k] of Object.entries({
+  atlas: 'G',
+  view: 'V',
+  sun: 'T',
+  audio: 'M',
+  cog: 'O',
+  folio: 'H',
+  use: 'E',
+}))
   $(id).onclick = (e) => {
     e.currentTarget.blur()
     action('Key' + k)
@@ -1254,6 +1302,7 @@ $('scrim').onclick = (e) => {
   if (e.target === $('scrim')) close()
 }
 window.addEventListener('keydown', (e) => {
+  if (writing?.active()) return
   if (e.ctrlKey || e.metaKey || e.altKey) return
   if (
     (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) &&
@@ -1414,6 +1463,16 @@ window.gameThings = {
 let last = 0,
   frames = 0
 function render(now) {
+  if (writing?.active()) {
+    last = now
+    sound()
+    if (repaintBook && writing.reading() && !window.skipDrawing) {
+      draw(t, 0, cam, period, boat, stroke, inRoom() && !ride, lite, district, weather)
+      repaintBook = false
+    }
+    requestAnimationFrame(render)
+    return
+  }
   const dt = last ? min(0.065, (now - last) / 1000) : 0.016
   last = now
   t += dt
@@ -1437,10 +1496,30 @@ function render(now) {
     city.update(cam, mode, hidden || !!composition)
   }
   if (!district) room(t, cam)
+  writing?.streetUpdate({ city, p, yaw, t, dt, cam, period, mode, hidden: hidden || !!composition })
   nearby()
   // A press is a drag only once it has moved. Until then it may be a click on the note.
   tips.update(now / 1000, !!drag && drag.travel >= 7)
   sound()
+  writing?.frame({
+    p,
+    yaw,
+    cam,
+    will,
+    t,
+    dt,
+    district,
+    mode,
+    first,
+    traveller,
+    weather,
+    period,
+    ride,
+    residents,
+    hidden: hidden || !!composition,
+    bookOfCheap,
+    city,
+  })
   if (!params.has('check') || !window.skipDrawing)
     draw(t, dt, cam, period, boat, stroke, inRoom() && !ride, lite, district, weather)
   if (!ready && ++frames >= 2) {
@@ -1455,6 +1534,8 @@ if (location.search.includes('check')) {
     room: inRoom(),
     city: city?.debug(),
     writing: district?.close?.writer?.group.visible,
+    merchant: writing?.near()?.id,
+    equipment: writing?.worn(),
     motion: city?.moves.debug() || roamMoves.debug(),
     stream: district?.stream?.stats(),
     yaw,
@@ -1804,7 +1885,7 @@ function atlas() {
         'evidence',
         'October 1593',
         'Begin again',
-        '<p>This replaces the walk, voices and writing ideas for this layout. Your recorded gestures stay in the street book.</p>',
+        '<p>This restarts the walk for this layout. Your Commonplace Book, Almanack, plays and saved gestures remain.</p>',
         [
           [
             'Start a new morning',
@@ -1851,3 +1932,27 @@ function atlas() {
   $('entry').onclick = () => (district ? record(district.recipe) : sources())
   $('playhouse').onclick = toRose
 }
+writing = installWriting({
+  THREE: T,
+  scene,
+  canvas: world,
+  will,
+  findTone,
+  leave() {
+    close()
+    keys.clear()
+    releaseStick()
+    drag = null
+  },
+  walkTo(x, z, a) {
+    if (ride) endRide()
+    if (district?.id !== 'helen') visit('helen')
+    place(x, z, a, -0.11)
+  },
+  period(value) {
+    period = value
+  },
+  live: () => ({ district, p, mode, heard: bookOfCheap, city, seed }),
+  fromHome: keptVoices,
+  fromCity: () => readWalk(seed),
+})

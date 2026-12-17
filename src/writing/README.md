@@ -1,0 +1,142 @@
+# Commonplace Book, Muse and Almanack
+
+The same writing system runs in the London game and [The Writing Lab](<../../release/The Writing Lab.html>). Read [Writing-plan.md](../../Writing-plan.md) for the design and evidence. The lab starts in St Helen’s with five example entries. *The Clean Sheet* is an optional example on the Muse screen. A fresh walk starts with an empty list of plays and collects its first place. All starts respect existing saves in their browser storage.
+
+## Run it
+
+Run `npm run build:web` to build the site. Run `node writing-build.mjs` to rebuild the portable London files, including the lab. The lab is a convenient starting view. Use `?writing=walk` there to start outside the green door. Use `?writing=lines`, `?writing=platt` or `?writing=rehearse` for a specific view.
+
+## Will and the market
+
+1. Open **The Western Walk** during market morning. Press **I** or tap **Will**. Drag his figure, try his cap, and inspect a skill. On a phone the skills sit on their own tab. The street Settings menu controls these screens. Choose **O → Interface** for Overlay, Candle or Paper. Press **I** or **Esc** to leave.
+2. Approach the letter over Marco on the left of the starting view. For the rare version of his opening remark, use **Z** and stand a few paces to the side of his conversation with Matteo until the listening bar fills. Both men can spot you. Talking directly is fine too. Press **E** and choose replies with the mouse, touch or number keys. **K** keeps a line. Use left and right to revisit earlier ones. A poor guess brings a clue. A successful exchange costs ten minutes.
+3. Visit again or study a book. Old entries gain translations in place. Italian at 3/3 opens Marco’s gift. Check for the physical volume under **I → Books** and *The Merchant’s Laurel* under Special in Muse. The volume has its own reading. Colette teaches French near Paul’s Churchyard. Inés teaches Spanish through Visits. The invented dialogue is identified in the source record.
+4. Look for the signs. Walter carries the apothecary pot on the right as the walk opens. Ellen sells fruit, Nan sells bread and Cicely sells clothes. Ruth sells books near St Paul’s. Get close and face a seller. Press **E** to trade or use the prompt on screen. The arrow keys change tab and selection. **Work** offers one job per seller per day. Try bringing a pear to Walter. Take the normal pay or tap when the star crosses the gold band for up to three extra pennies. With reduced motion the star changes colour in place.
+5. Study a purchased book through the shop or the satchel. Each lesson can grant a new Inspiration. Watch for a skill bonus on a job. Latin helps with copying, Greek with the apothecary, Wooing with calling wares, courtly etiquette with the clothier and fencing with timing. Close the game with a new garment on and reopen to check the outfit and purse.
+
+New games start with three shillings, Latin at one, an apple, Will’s usual clothes and a spare cap. These are design choices. The shops, stock, prices, effects and jobs are fictional. Current counters support buying, selling their own goods, work and item use. A visit to a seller can also lead back to their street conversation. See [People and trade](../../Writing-plan.md#people-and-trade) for the data model and current limits.
+
+## Find an Inspiration
+
+Open the Commonplace Book with **N** or **L**. It pauses the walk and keeps the current view behind it. Click an entry or press an arrow to read it. On desktop the index moves left and the detail opens on the right. A phone shows one at a time. All four arrows, the small chevrons and horizontal swipes move through the filtered list. **Esc** returns to the list and then the walk. **N** closes both. The book or moon symbol switches the detail between a paper leaf and a dark overlay. The sliders open text size and motion settings. Reduced motion takes priority.
+
+**All** lists the material Will has collected. **Voices** keeps speech, **Gestures** keeps movements, **World** groups people, places and sights, and **Ideas** groups texts, packets and notes. **Evidence** opens a separate reference list when reading notes are enabled. In Cheapside, select a recorded gesture to replay it or save the whole set from the Gestures tab. The movement frames still live in the original gesture notebook.
+
+Use **/** on desktop to search by word, speaker, place, time, source or tag. The filter includes themes, favourites, rare finds and individual types. Sort by date, title, place, rarity or kind. Each section remembers its query, order and scroll position during this session. **Use in Muse** carries that Inspiration to the next play you open. **Open Muse** takes you to your plays without preselecting a source.
+
+## Start or continue a play
+
+Press **U** and select **New play** or a saved draft. To change plays, use **Muse** in the top bar or **Plays** in the editor. Each play remembers its step, act, scene and view. Work in progress survives a reload. Opening a blank page and leaving it empty does not add another untitled draft.
+
+1. Enter a working title. Press Enter or **Continue**.
+2. Choose a genre. **Discover more genres** leads to study and meetings.
+3. Enter the setting.
+4. Write a central question and a predicament. Confirm both with **Plan the acts**.
+
+**Acts** now shows a summary, five editable acts, remembered plots and a link to the **Plot map**. **Edit idea** takes you back to the four choices. You can work on any act first. Open **Scenes**, add a scene, describe what changes and name a role. That opens **Lines**. Enter a speech or stage direction to unlock **Rehearse**. A saved scene with existing lines can always return to them.
+
+Typing and previewing cost no time. Each confirmed change in the four steps costs ten game minutes. Going back without changing anything is free. A packet can supply several answers in one action. Confirm its unchanged answers without paying again. Packet previews leave existing text unchecked. Protected fields from old saves have an **Unlock** button.
+
+## The Inspirations panel
+
+Will’s portrait folds into a strip when you click it. The list shows all three rarities together. Tap **Ordinary**, **Rare** or **Special** to isolate one. Tap it again to restore all three. Counts follow the current search, subject and favourite filter. In the Commonplace Book, the same rarity controls work within a section.
+
+Use the subject menu for people, places, secrets, dialogue, gestures, objects, texts, memories or dreams. Themes from the book’s tags appear below the subjects. A note tagged “dream” will appear under Dreams and Memories. The sort icon offers automatic order, recent, most valuable, most relevant, alphabetical, least used and favourites first. The star above the list shows only favourites. The browser remembers the sort and the portrait position.
+
+Automatic order puts Special entries first, then recent finds. Once the premise is confirmed, it follows the field, subject, words and themes in the draft. Choose another sort to keep a steady order across fields. Ranking runs on the device and costs no time. Least used counts past source credits in this play.
+
+| Action | Control |
+| --- | --- |
+| Search | **/** from outside a text field |
+| Browse | Up and down to move, Enter to select, left and right to change rarity |
+| Inspect | Hover for a preview. Use Space, the eye or double-click for the full entry. Escape returns to the desk. |
+| Combine | Shift-click or use **+** on up to three rows. A number removes that item. The selection can span different filters. |
+| Suggest | Select and tap **Suggest** or drag a chosen row onto the field. The dialogue lists the sources. |
+| On a phone | Open **Inspirations**. Tap or pull the top handle to expand or shrink the drawer. Use **+** and **Done** to combine. |
+
+### Rare and Special entries
+
+Rare material has a performance effect. In rehearsal an entry counts if the credited text still matches the premise, the current act or the scene being played. The best use earns one point, plus two for a suitable field and up to one each for genre and performer. A second distinct use adds one. Further uses add nothing. The total gain is capped at twelve before a possible one-point risk for each court secret. The forecast explains its contributors. These are experimental rehearsal rules. Public opening night and ticket income still need to be built.
+
+Special packets supply several ideas. Use the packet preview to accept individual fields and, where supplied, optionally append a new scene in the current act. You can also select a packet for a single suggestion. The invented plots have modern illustrations drawn for the game. They are not historical discoveries.
+
+| Find | How to unlock it |
+| --- | --- |
+| Petrarch · The Merchant’s Laurel | Learn Italian to 3/3 with Marco and accept his gift. |
+| The rival’s unfinished play | Take it from the rival’s lodging in **Day**. |
+| A dream under London Bridge | Sleep at 50 or more intoxication. |
+| Burbage’s lost play | Befriend him and speak to him a third time. |
+| A letter in the lining | Overhear the secret by the pump and learn French to 3/3 with Colette, in either order. |
+
+Use **?** on the shelf for clues. The desk sounds use the existing **Footsteps & actions** control and mute. System reduced motion suppresses the panel animations.
+
+## Close the day
+
+Press **Y** or use the clock below the index. Choose **Sleep until morning**. Will can also use his bed or desk in St Helen’s. Exhaustion closes the day automatically. A night lasts at least eight hours and the next day starts no earlier than seven. The existing **T** light selector is for viewing the city. It does not advance the ledger.
+
+The Almanack opens at bedtime. Its left page gives a short third-person account. **Events** shows the underlying actions. The right page pairs a dated sky with a historical notice. Use the date menu, arrows or a swipe to turn days. Use the moon to change the paper. On a phone, scroll down for the sky and news. Open **Almanack** from the Commonplace Book to reread past days or see the unfinished day. A preview leaves the clock alone.
+
+The game records selected visits, boat journeys, conversations, discoveries, the purse incident, writing decisions, rehearsal and rest. It keeps up to 155 entries per day and 1,500 nights within the browser’s storage limit. Earlier walks cannot supply missing event times. Their saved material can still appear in the index.
+
+### Historical notes
+
+- Day zero is Monday 1 October 1593 in the Julian calendar. The equivalent date in the Gregorian calendar is 11 October. January through 24 March use both year numbers. The starting date is a design choice.
+- The wheel plots approximate tropical longitudes of the Sun and Moon at 00 UT. The code uses abridged solar and lunar series from Jean Meeus, *Astronomical Algorithms*, chapters 25 and 47. Illumination and angular separation refer to that instant. A quarter, full or new moon label marks the day containing that phase. The October dates were checked against [Fred Espenak’s lunar phase table](https://www.astropixels.com/ephemeris/phasescat/phases1501.html). The skyline and surrounding stars are decorative.
+- The 21 news entries paraphrase dated records in [Elizabethan Court Day by Day, 1593, pp. 32–41](https://folgerpedia.folger.edu/images/1/1a/ECDbD_1593.pdf#page=32). Each entry links to a PDF page. Some records describe events in other places or in retrospect. Their dates do not establish when Will could have heard the news. Where there is no entry, the most recent notice keeps its date and a label. The last entry is 30 November 1593.
+
+### A short playtest
+
+1. Close the book with **×**. At the starting point press **P** or **Notice**. Wait for the view to settle on the snail, then click it or press Enter. Its entry has a reading note on *Venus and Adonis*. For a second approach use **Z** to sneak behind the speakers by the pump. Stay close, quiet and out of sight until the line is complete. Try jumping into the parrot’s flight or opening the coffer by the wall. A bright chime marks a rare find. The game respects saved mute and effects volume.
+2. Press **N** to read the entry. Use **Open Muse** and choose **New play**. The full book is available throughout the editor. Filter Inspirations by type or search for a word.
+3. Drag the knight to the working title. Try the flower seller instead. On a phone, tap **Inspirations**, choose an entry and tap **Suggest**. Edit the suggestion, ask for another or discard it. Accept a title, then confirm it to move to genre.
+4. Open **Plot map** to move a scene between acts and trace a role. Select the source link to see which features of the map have a historical precedent. The five acts, role tracing and editable map are our interpretation. Platt edits are provisional until you set the act.
+5. **Rehearse** runs the current scene on a live, simplified 3D stage with two roles and eight potential actors. Watch the cues or try one at a time. Keep the variation after a take or add it to the next script. The forecast illustrates how casting, forms and practice could matter. No public opening is implied. The player sees text and gestures, without spoken audio.
+6. In **Visits**, talk twice to Kyd or Burbage to unlock revenge tragedy or casting. Study or talk with Marco three times and accept the Petrarch packet. Try it on a draft with an existing title. Check that the preview leaves it alone. Older saved lines acquire bracketed glosses. Three languages and six authored meetings are available. Visits shares its progress with street conversations. The Writing Lab retains the **Day** shortcuts to test intoxication. **Day** also offers the rival manuscript, rest and a way back to the green door.
+7. The sliders at top right open the writing settings. Try **Open Form**, change how much the Muse contributes, toggle reading notes or export a script. Click the illustration beside the selected memory to read about its status and see a real period page. The book uses twelve original vector drawings. The illustrations are modern stand-ins. The plan describes how to replace each motif with a documented image.
+
+## Time and saves
+
+The clock advances for accepted changes and actions. Typing is free. **Commit** batches the pending manual revisions on the current play into one ten-minute choice. Choosing a proposal, adding a scene or changing the map costs ten minutes. Packets take twenty minutes and a completed rehearsal takes fifteen. Undo can restore the previous draft without reversing time. At zero energy Will sleeps until the next morning. Free invention becomes available at 50 intoxication. Existing text survives a change in state. The numerical effects of every choice are game rules.
+
+The book, projects, rehearsal state, time and preferences autosave in the browser under `sit-writing-projects-1`. The walk still uses its existing storage. File storage depends on the browser and path. Export a JSON archive under Settings before moving the file. Restore replaces all writing projects after confirmation. A plain text export is for reading and includes a record of accepted sources. The undo stack is local to one session.
+
+## Muse and privacy
+
+The default is offline. It uses tags, stored patterns and deterministic code. A proposal is always a preview. The network option is for experiments with an endpoint you control or trust. Luna 6 is the first connected preset. Other labels are Astra 6.3, Gemini 4, Local and Custom. These are requested choices. There are no bundled accounts, verified model IDs or claims about provider availability.
+
+Use a full OpenAI-compatible chat completions URL and the actual served model ID. Remote URLs need HTTPS. Local is for loopback. A server must permit requests from the browser’s origin. A file URL often has a null origin. Keep production credentials in a server. The optional session token is for temporary use. The archive and local save omit the endpoint, token and model and reset to offline on load. A connected request can transmit an outline, scene excerpt, one to three deliberately selected Inspirations and creative instructions. The separate **Write the Almanack at bedtime** option allows a request at sleep using up to 35 recent event descriptions. The script, note text, historical reports and sky are excluded. The game saves a local account first. It keeps that version if the provider fails. Reading the event list lets the player check a generated account. Cancellation, timeouts and invalid responses preserve the draft. Offline fallbacks identify themselves. The tests use simulated provider responses.
+
+## Code and checks
+
+`src/main.js` loads `app.js` directly. `projects.js` manages setup, the play list and access to later views. `studio.css` styles Muse. The UI has its own shadow root. `shelf.js` controls the drawer. `inspirations.js` classifies and ranks entries. `advantages.js` scores rare sources in rehearsal. `specials.js` adds unlocks. `desk-sound.js` creates the desk sounds. `street.js` imports old material and records events from the walk. `field/` handles discoveries. `reader.js` owns the index and detail. `binding.js` draws the single leaf and the Almanack binding. `almanack.js` draws the spread and the night sky. `skyday.js`, `dispatches.js` and `chronicle.js` separate the sky, historical evidence and the player’s record. `ledger.js` validates the archive and clock. `muse.js` handles offline suggestions and optional model requests.
+
+Run from the root after building. Browser tests use the project's Playwright installation and local browsers. Add `--inspect` to a browser test for review images.
+
+```sh
+node tests/writing/ledger.mjs
+node tests/writing/trade.mjs
+node tests/writing/conversation.mjs
+node tests/writing/life.mjs --inspect
+node tests/writing/life.mjs --webkit
+node tests/writing/chronicle.mjs
+node tests/writing/night.mjs
+node tests/writing/projects.mjs
+node tests/writing/projects.mjs --webkit
+node tests/writing/advantages.mjs
+node tests/writing/specials.mjs
+node tests/writing/shelf.mjs --inspect
+node tests/writing/shelf.mjs --webkit
+node tests/writing/unlocks.mjs
+node tests/writing/desk-sound.mjs
+node tests/writing/muse.mjs
+node tests/writing/field.mjs
+node tests/writing/walk.mjs
+node tests/writing/lab.mjs
+node tests/writing/lab.mjs --webkit
+node tests/writing/reader.mjs
+node tests/writing/reader.mjs --webkit
+```
+
+## Next work
+
+Review the layout, architecture, lighting and movement on the Western Walk, then the river approach. Follow the same residents and saved possessions across districts. Replace the theft shortcut with a physical route, witnesses, rumour and consequences. Extend collaboration and rehearsal beyond a single pair. Preserve the exact timing of each take. Test authoring with real models after choosing a service and consent flow. Build the public performance, finances and video download after the rehearsal loop works. Continue checking the archive, accessibility and source notes. Keep the illustration survey for a later pass.

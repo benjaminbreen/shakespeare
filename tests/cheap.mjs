@@ -25,7 +25,14 @@ page.on('request', (q) => {
 const state = () => page.evaluate(() => window.debugGame())
 
 const key = (k) => page.keyboard.press(k)
-const click = (selector) => page.evaluate((s) => document.querySelector(s).click(), selector)
+const click = (selector) =>
+  page.evaluate(
+    (s) =>
+      (
+        document.querySelector(s) || document.getElementById('writingLab').shadowRoot.querySelector(s)
+      ).click(),
+    selector,
+  )
 const move = (x, z, a, p = 0.048, fp = false) =>
   page.evaluate((args) => window.inspectView(...args), [x, z, a, p, fp])
 const steps = (n = 1) =>
@@ -74,7 +81,7 @@ try {
   await steps(3)
   await page.waitForTimeout(620)
   writeFileSync('review/cheap-map.json', JSON.stringify(await page.evaluate(() => window.streetMap())))
-  assert.equal((await state()).city.actors.length, 50)
+  assert.equal((await state()).city.actors.length, 54)
   await key('m')
   await steps(19)
   await shot('open')
@@ -148,7 +155,7 @@ try {
       assert.ok((await state()).city.kept > 0)
       const [saved] = await Promise.all([
         page.waitForEvent('download', { timeout: 7000 }),
-        click('#panel .choose'),
+        click('[data-leaf=export]'),
       ])
       assert.equal(saved.suggestedFilename(), 'Cheapside gestures.json')
       const lab = await b.newPage()
@@ -159,6 +166,7 @@ try {
       await lab.waitForFunction(() => window.streetState().kept > 0, null, { timeout: 7000 })
       console.log('Imported Cheapside motion into The Street')
       await lab.close()
+      await click('.cb-row[data-pos]')
       await click('[data-replay]')
       await steps(12)
       await shot('play')
