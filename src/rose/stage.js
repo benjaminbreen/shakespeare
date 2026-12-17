@@ -9,6 +9,8 @@
 //
 //   leave()   the player chose to return to Bankside. The Rose does not
 //             close itself: the page navigates away, the game calls close().
+//   back      the address the Return link shows, where leaving is a change
+//             of page. The link always calls leave() when pressed.
 //   figure    Will's appearance, as unpack() or castFromLink() in people.js
 //             return it. Without one the Rose reads #fit= or #cast= from
 //             the address, as the page always has.
@@ -95,6 +97,7 @@ export function openRose(host = {}) {
   const rose = theatre(root, {
     figure: host.figure ?? fromLink(location.hash),
     light: host.clock?.period() ?? 0,
+    back: host.back,
     leave: () => {
       leave()
       host.leave?.()

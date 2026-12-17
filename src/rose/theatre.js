@@ -21,7 +21,7 @@ import { art } from './art.js'
 // light the starting lighting (0 day, 1 low sun, 2 cloud), leave() is called
 // when the player asks to return to Bankside, and signal removes every
 // listener this adds to window. stage.js is the way in; see the notes there.
-export function theatre(root, { figure, light: hour = 0, leave, signal }) {
+export function theatre(root, { figure, light: hour = 0, leave, back = '#', signal }) {
   const $ = (id) => root.getElementById(id),
     { sin, cos, min, max, hypot, PI, atan2 } = Math
   const cap = (x, a, b) => max(a, min(x, b)),
@@ -549,7 +549,8 @@ export function theatre(root, { figure, light: hour = 0, leave, signal }) {
         measures(p).front.toFixed(2) +
         ' m front. The two-tier test keeps the same stage canopy and lower floor heights.</p><hr><a id="return">Return to Bankside ↗</a>',
     )
-    $('return').href = '#'
+    // The link shows where it leads, for a page that leaves by address.
+    $('return').href = back
     $('return').onclick = (e) => {
       e.preventDefault()
       leave()
