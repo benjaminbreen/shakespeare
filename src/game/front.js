@@ -62,9 +62,12 @@ export function startFront() {
     settings: () => menu(),
   })
   $('hud').querySelector('header').addEventListener('click', () => pause())
-  // A check, a fitting from the Character Lab, a link to a named place and
-  // the return from a settings change all go straight to the street.
-  const direct = params.has('check') || fitting || params.has('place') || params.has('room') || G.mode
+  // A check, a fitting from the Character Lab, a link or an offline page
+  // that names a place, and the return from a settings change all go
+  // straight to the street.
+  const { tour, writing } = document.body.dataset
+  const direct =
+    params.has('check') || fitting || params.has('place') || params.has('room') || tour || writing || G.mode
   // Already in the street, there is a game to return to.
   if (direct) begun = true
   else pause()

@@ -81,7 +81,13 @@ try {
   await press('e')
   await el('.alm').waitFor()
   await page.waitForFunction(() => window.diaryRequests.length === 1)
-  const { days, settings } = await get()
+  // The answer is stored a moment after the request goes out.
+  let ledger = await get()
+  for (let i = 0; i < 100 && ledger.days[0]?.engine === 'Offline'; i++) {
+    await page.waitForTimeout(50)
+    ledger = await get()
+  }
+  const { days, settings } = ledger
   assert.equal(days.length, 1)
   assert.match(days[0].engine, /simulated-poet/)
   assert.match(days[0].account, /there retired/)

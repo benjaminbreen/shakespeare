@@ -153,10 +153,13 @@ export function startTravel() {
   reset(fitting ? 6 : 1)
   // The hosted front door follows the standalone Western Walk. Character
   // fittings, Bankside and explicit travel links keep their own destinations.
-  // A plain start, with no place in the address, goes where the save
-  // says Will was.
+  // An address or an offline page that names a place goes there. A plain
+  // start goes where the save says Will was.
   const kept = fitting || wardrobe ? null : save.meta()?.place
-  const initial = params.get('place') || (Object.hasOwn(walks, kept) || kept === 'bank' ? kept : document.body.dataset.tour)
+  const initial =
+    params.get('place') ||
+    document.body.dataset.tour ||
+    (Object.hasOwn(walks, kept) || kept === 'bank' ? kept : undefined)
   const frontDoor = location.pathname === '/' && !fitting && !wardrobe
   if (initial && initial !== 'bank') {
     visit(initial, params.get('room') || (readWalk(G.seed) ? null : document.body.dataset.stop))
