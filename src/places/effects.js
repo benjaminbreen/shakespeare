@@ -1,0 +1,318 @@
+import * as T from 'three'
+import { rng } from '../motion.js'
+import { texture, glow, wet, wind } from './craft.js'
+const { sin, cos, PI, floor } = Math
+// Graphic shop devices remain legible across a street. Raised edges and a
+// separate gilded line keep them distinct from printed type at close range.
+function signboard(device) {
+  const map = texture(256, 288, (g, w, h) => {
+    const ink = [
+      '#95362b',
+      '#194a50',
+      '#6d2730',
+      '#263349',
+      '#314930',
+      '#753621',
+      '#2d434b',
+      '#865428',
+      '#982523',
+    ][device]
+    g.fillStyle = ink
+    g.fillRect(0, 0, w, h)
+    g.strokeStyle = g.fillStyle = '#f6cc6c'
+    g.lineCap = 'round'
+    for (const offset of [9, 16]) {
+      g.lineWidth = offset === 9 ? 5 : 2
+      g.strokeRect(offset, offset, w - 2 * offset, h - 2 * offset)
+    }
+    g.translate(128, 144)
+    for (const x of [-90, 90])
+      for (const y of [-107, 107]) g.fill(new Path2D('M' + x + ' ' + (y - 11) + 'l8 11 -8 11 -8 -11z'))
+    const path = (d, fill = true) => g[fill ? 'fill' : 'stroke'](new Path2D(d))
+    g.lineWidth = 6
+    if (device === 8) {
+      g.fillStyle = '#fffae2'
+      path(
+        'M-54 -39 Q-44 -19 -6 -26 C18 -32 29 -9 52 -12 Q74 -14 81 0 C88 15 84 28 101 38 C75 38 82 9 65 2 L48 -1 Q44 13 58 29 L57 50 L67 58 H47 L44 34 L21 15 L32 45 L13 56 L4 54 L22 40 L10 10 Q-6 -2 -28 11 L-38 48 L-28 57 L-48 57 L-48 17 L-61 37 L-82 40 L-89 35 L-67 29 L-64 3 L-65 -42 L-95 -44 L-99 -51 L-77 -59 Q-72 -70 -55 -68 L-31 -79 L-45 -62 L-29 -56 L-47 -54 Z',
+      )
+      g.fillStyle = '#312427'
+      path('M-100 -52l8 1 -4 6Z M-76 -58l7 -2 -1 5Z')
+      g.fillStyle = '#f5be53'
+      path('M-68 -31L-48 -41L-44 -33L-67 -24Z')
+      g.fillRect(-86, 64, 172, 3)
+      g.font = 'bold 16px Georgia,serif'
+      g.textAlign = 'center'
+      g.fillText('G R E Y H O V N D', 0, 92)
+    } else if (device === 0) {
+      path(
+        'M-60 90 Q-40 67 -36 38 Q-8 -61 79 -94 Q74 -64 64 -44 L44 -28 62 -35 Q42 16 18 25 L-8 31 11 33 -31 42 -55 93',
+      )
+      g.strokeStyle = ink
+      g.lineWidth = 3
+      path('M-37 54 Q12 -23 61 -71', false)
+      for (let i = 0; i < 6; i++) path('M' + (i * 12 - 25) + ' ' + (29 - 16 * i) + 'l23 -10', false)
+    } else if (device === 1) {
+      for (let a of [-1, 1]) {
+        g.save()
+        g.scale(a, 1)
+        g.lineWidth = 9
+        path('M-18 50 A26 26 0 1 1 -70 50 A26 26 0 1 1 -18 50 M-23 38L43 -87Q51 -48 0 -4', false)
+        g.restore()
+      }
+    } else if (device === 2) {
+      for (let i = 0; i < 9; i++) {
+        g.rotate((2 * PI) / 9)
+        path('M0 -11Q-57 -75 0 -84Q57 -75 0 -11')
+      }
+      g.fillStyle = ink
+      path('M-33 0A33 33 0 1 0 33 0A33 33 0 1 0 -33 0')
+    } else if (device === 3) {
+      path(
+        'M-72 26 Q5 11 55 -82 Q93 -17 30 30 Q-7 53 -72 26 M-12 -2L-33 -83 Q6 -79 8 -29 M-82 18L-96 -23 Q-68 -5 -48 8 M39 -74L8 -90 53 -88',
+      )
+      path('M-80 65 Q-58 47 -35 65 T11 65 T57 65 T90 60', false)
+    } else if (device === 4) {
+      path('M-61 -73L64 -73Q66 -18 8 0L10 56 48 72 51 80 -50 80 -47 72 -9 56 -8 0 Q-65 -15 -61 -73')
+    } else if (device === 5) {
+      for (const s of [-1, 1]) {
+        g.save()
+        g.scale(s, 1)
+        for (let i = 0; i < 5; i++) path('M3 ' + (41 - i * 20) + 'q41 -3 57 -47 -51 12 -57 47')
+        g.restore()
+      }
+      path('M0 -42Q-32 -63 0 -96 Q32 -63 0 -42 M-5 20H5L8 87H-8Z')
+    } else if (device === 6) path('M54 -79A85 85 0 1 0 54 79 A90 90 0 0 1 54 -79')
+    else path('M-72 9 L-85 -60 -31 -19 0 -86 31 -19 85 -60 72 9 -72 9 M-70 21L70 21 63 48 -63 48Z')
+    const r = rng(91)
+    for (let i = 0; i < 4300; i++) {
+      g.fillStyle = r() < 0.45 ? '#280e0929' : '#ffeead1a'
+      g.fillRect(r() * 256 - 128, r() * 288 - 144, r() * 2, 1 + r() * 7)
+    }
+  })
+  return new T.MeshPhongMaterial({ map, side: T.DoubleSide, specular: 0x261807 })
+}
+export function sign(b, x, device) {
+  const skin = 'device' + device
+  if (!b.accents[skin]) b.material(skin, signboard(device))
+  b.local(x, 2.82, 1.18, PI / 2, () => {
+    const iron = 0x3c2922,
+      oak = 0x764224
+    b.box(-0.265, 0.91, 0, 1.94, 0.098, 0.114, oak, null, 'wood')
+    b.beam([-1.16, 0.4, 0], [-0.53, 0.913, 0], 0.072, 0.08, iron)
+    b.ball(0.714, 0.91, 0, 0.178, 0.178, 0.178, 0xe8b051)
+    for (const u of [-1, 1]) b.post([u * 0.314, 0], 0.5, 0.913, 0.027, iron)
+    b.box(0, 0, 0, 0.97, 1.08, 0.117, oak, null, 'wood')
+    for (const s of [-1, 1])
+      b.wall([-0.445 * s, s * 0.059], [0.445 * s, s * 0.059], -0.504, 0.504, 0xffffff, skin, null, [1, 1])
+  })
+}
+function disk(color) {
+  return texture(96, 96, (g) => {
+    const radial = g.createRadialGradient(48, 48, 0, 48, 48, 48)
+    for (let [x, k] of [
+      [0, 1],
+      [0.18, 0.69],
+      [0.54, 0.23],
+      [1, 0],
+    ])
+      radial.addColorStop(x, 'rgba(' + color + ',' + k + ')')
+    g.fillStyle = radial
+    g.fillRect(0, 0, 96, 96)
+  })
+}
+export function fires(root, smoking, fixtures) {
+  const haze = disk('225,215,201'),
+    flare = disk('255,163,60')
+  const waves = []
+  const r = rng(501)
+  for (const point of smoking) {
+    for (let j = 0; j < 6; j++) {
+      const mesh = new T.Sprite(new T.SpriteMaterial({ map: haze, depthWrite: false }))
+      waves.push({ mesh, point, phase: j / 6, speed: r() * 0.018 + 0.119, offset: r() })
+      root.add(mesh)
+    }
+  }
+  const points = fixtures.map(([pos, power]) => {
+    const mesh = new T.Sprite(
+      new T.SpriteMaterial({ map: flare, depthWrite: false, blending: T.AdditiveBlending }),
+    )
+    mesh.position.set(...pos)
+    mesh.scale.setScalar(0.325 * Math.sqrt(power))
+    root.add(mesh)
+    return { power, mesh, pos: mesh.position, dist: 0 }
+  })
+  // Four fixed light slots shared with the quay, exchanged by distance.
+  return (t, cam, lights) => {
+    for (let {
+      point: [x, y, z],
+      phase,
+      speed,
+      offset,
+      mesh,
+    } of waves) {
+      const a = (t * speed + phase) % 1
+      const size = 0.43 + 3.84 * a
+      mesh.scale.set(size, size * 1.14, 1)
+      mesh.position.set(
+        x + (1.17 + a * 3.1) * a + sin(t * 0.9 + a * 8) * a * 0.31,
+        y + 0.16 + a * (3.86 + offset),
+        z + 0.87 * a + sin(a * 6 + t) * 0.27 * a,
+      )
+      mesh.material.opacity = 0.39 * (1 - a) ** 1.16 * (1 + wet.value * 0.4)
+      mesh.material.color.setScalar(0.8 - glow.value * 0.65)
+    }
+    for (const pt of points) {
+      pt.dist = pt.pos.distanceToSquared(cam.position)
+      pt.mesh.material.opacity = (0.52 + 0.36 * glow.value) * (0.96 + 0.09 * sin(7 * t + pt.pos.z))
+    }
+    points.sort((a, b) => a.dist - b.dist)
+    lights.forEach((l, i) => {
+      const f = points[i]
+      l.intensity = 0
+      if (!f) return
+      l.position.copy(f.pos)
+      l.intensity =
+        f.power *
+        (1.36 + glow.value * 1.03 + sin(10 * t + i) * 0.11) *
+        (1 - T.MathUtils.smoothstep(f.dist, 47, 116))
+    })
+  }
+}
+export function rain(scene) {
+  const r = rng(922),
+    p = []
+  for (let i = 0; i < 2350; i++) {
+    const x = r() * 31 - 15.5,
+      y = r() * 16,
+      z = r() * 31 - 15.5
+    p.push(x, y, z, x - 0.05, y + 0.235, z - 0.023)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  const now = { value: 0 },
+    amount = { value: 0 }
+  const m = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { now, amount },
+    vertexShader: `uniform float now;
+   varying float a;
+   void main(){
+      vec3 p=position;
+      float tip=mod(float(gl_VertexID),2.);
+      vec3 drop=vec3(-.05,.235,-.023)*tip;
+      p-=drop;
+      p=mod(p-vec3(cameraPosition.x,0.,cameraPosition.z)+vec3(now*2.,-now*9.4,now), vec3(31.,16.,31.))-vec3(15.5,0.,15.5);
+      a=(1.-tip*.86)*smoothstep(.55,3.,length(p.xz));
+      p+=drop+vec3(cameraPosition.x,0.,cameraPosition.z);
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+   }`,
+    fragmentShader: `uniform float amount;varying float a;
+   void main(){gl_FragColor=vec4(.68,.8,.91,.27*amount*a);}`,
+  })
+  const lines = new T.LineSegments(g, m)
+  lines.frustumCulled = false
+  lines.renderOrder = 4
+  scene.add(lines)
+  return (t, strength) => {
+    now.value = t
+    amount.value = strength
+    lines.visible = strength > 0.015
+  }
+}
+
+// Project the lead lines onto the boards and soften the light along each
+// edge. Dust motes are confined to the space between the pane and its pool.
+export function windowLight(parent, o, transform, solids, exposure) {
+  const R = rng(o.seed ^ 11776)
+  const map = texture(768, 768, (g, w, h) => {
+    g.scale(w / o.width, h / o.depth)
+    g.translate(o.width / 2, 0)
+    for (const [x, z, width, depth] of solids) {
+      g.save()
+      g.translate(x, -z)
+      g.scale(width * 0.96 + 0.32, depth * 0.85 + 0.29)
+      const gradient = g.createRadialGradient(0, 0, 0, 0, 0, 1)
+      gradient.addColorStop(0, '#100805bc')
+      gradient.addColorStop(0.58, '#1a09044c')
+      gradient.addColorStop(1, '#10070100')
+      g.fillStyle = gradient
+      g.fillRect(-1, -1, 2, 2)
+      g.restore()
+    }
+  })
+  const quad = new T.PlaneGeometry(o.width, o.depth).rotateX(-PI / 2)
+  const uv = quad.attributes.uv
+  for (let i = 0; i < 4; i++) uv.setY(i, 1 - uv.getY(i))
+  const screen = new T.Mesh(quad, new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }))
+  const a = transform([0, 0, 1])
+  const b = transform([0, 0, 0])
+  screen.rotation.y = Math.atan2(a[0] - b[0], a[2] - b[2])
+  screen.position.set(...transform([0, 0.012, -o.depth / 2]))
+  parent.add(screen)
+  const group = new T.Group()
+  group.position.set(...b)
+  group.rotation.y = screen.rotation.y
+  parent.add(group)
+  const light = new T.ShaderMaterial({
+    uniforms: { glow, wet, exposure: { value: exposure } },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+    vertexShader: `varying vec2 st;
+     void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 st;uniform float exposure,glow,wet;
+    void main(){
+      vec2 edge=abs(st-.5)*2.;
+      float fade=smoothstep(0.,.21,1.-max(edge.x,edge.y));
+      float D=st.x*5.1;
+      float lines=abs(fract(D+st.y*4.)-.5);
+      lines=min(lines,abs(fract(D-st.y*4.)-.5));
+      float lattice=.29+.71*smoothstep(.017,.105,lines);
+      lattice*=.16+.84*smoothstep(.032,.123,abs(fract(st.x*4.)-.5));
+      float sun=exposure*(1.-glow)*(1.-wet*.89);
+      gl_FragColor=vec4(mix(vec3(.89,.74,.48),vec3(1.,.34,.075),glow),(.14+.86*lattice)*fade*sun*.44);
+    }`,
+  })
+  const dust = []
+  for (const u of [-1, 1]) {
+    const pane = u * 0.305 * o.width
+    const mesh = new T.Mesh(new T.PlaneGeometry(0.242 * o.width, 1.825), light)
+    const dx = -u * 0.442
+    mesh.rotation.x = -PI / 2
+    mesh.position.set(pane + dx, 0.016, -2.224)
+    group.add(mesh)
+    for (let i = 0; i < 110; i++) {
+      const h = R()
+      dust.push(
+        pane + dx * h + (R() - 0.5) * 1.72,
+        0.14 + (1 - h) * 1.91 + 0.4 * R(),
+        -0.31 - 2.1 * h + (R() - 0.5),
+      )
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(dust, 3))
+  const motes = new T.Points(
+    geo,
+    new T.ShaderMaterial({
+      uniforms: { wind, glow },
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `uniform float wind;varying float fade;
+    void main(){
+     float phase=wind*.45+position.z*36.1;
+     vec3 p=position+.132*vec3(sin(phase),cos(phase*1.89),sin(phase*.48));
+     vec4 view=modelViewMatrix*vec4(p,1.);
+     gl_Position=projectionMatrix*view;
+     gl_PointSize=clamp(4.2/(-view.z),.5,2.6);
+     fade=(.5+.5*sin(phase))*smoothstep(.37,1.2,-view.z);
+    }`,
+      fragmentShader: `uniform float glow;varying float fade;
+    void main(){gl_FragColor=vec4(1.,.8,.43,.47*(1.-glow*.83)*fade);}`,
+    }),
+  )
+  group.add(motes)
+}

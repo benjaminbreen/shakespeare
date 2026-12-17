@@ -1,0 +1,21 @@
+{
+  "name": "shakespeare-in-trouble",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run build:web && node portable.mjs",
+    "build:web": "vite build",
+    "preview": "vite preview",
+    "test:web": "node tests/web.mjs",
+    "test": "node tests/walk.mjs"
+  },
+  "dependencies": {
+    "three": "0.182.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.8",
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,260 @@
+// Adapted from the Plague Simulator V2 portrait renderer.
+import { Color, DoubleSide } from 'three'
+import { random, pick } from './random.js'
+
+// Kin share a bone structure and colouring. Individual variation never consumes a
+// draw from the simulation or depends on which clothes or mesh resolution we use.
+export function likeness(face, variation, seed, family, style = {}) {
+  const east = face < 8,
+    woman = !!(face & 4),
+    age = face % 4
+  const id = (seed ^ Math.imul(variation + 11, 0x4156d7) ^ (face * 9847)) >>> 0
+  const kin = random(family == null ? id ^ 740 : seed ^ Math.imul(family + 17, 0x5fa173))
+  const self = random(id)
+  const trait = () => 1.5 * kin() + 0.5 * self() - 1
+  const skin = new Color(
+    pick(
+      kin,
+      east
+        ? [0xc48059, 0x9e6246, 0xce8b69, 0xb77652, 0xc0845c]
+        : [0xd1916f, 0xe7ac7c, 0xc88865, 0xd29b72, 0xe3a47f],
+    ),
+  ).multiplyScalar(0.91 + self() * 0.17)
+  const base = new Color(
+    pick(
+      kin,
+      east
+        ? [0x2d1c1b, 0x302021, 0x231b1b, 0x47291f]
+        : [0x512919, 0x43251b, 0x2d1d1c, 0x803d24, 0x674429, 0x35201d],
+    ),
+  )
+  const grey = [0, 0.016, 0.14, 0.48][age] * (0.64 + self() * 0.81)
+  const hair = base.clone().lerp(new Color(0xb9aa9b), grey * 0.6)
+  const iris = pick(kin, [0x68402a, 0x875836, 0x40594e, 0x563524, 0x536575, 0x795032])
+  const cut = pick(
+    self,
+    woman
+      ? ['wave', 'curl', 'braid', 'braid', 'coil', 'straight']
+      : ['wave', 'curl', 'coil', 'straight', age > 1 ? 'recede' : 'wave'],
+  )
+  const beard = pick(
+    self,
+    age === 0 ? ['clean', 'clean', 'shadow'] : ['shadow', 'short', 'full', 'clean', 'short'],
+  )
+  return {
+    id,
+    skin: style.skin ?? skin.getHex(),
+    hair: style.tone ?? hair.getHex(),
+    iris: style.iris ?? iris,
+    grey: style.tone == null ? grey : 0,
+    woman,
+    age,
+    chin: (woman ? -0.063 : -0.005) + trait() * 0.164 + (style.jaw || 0) * 0.0024,
+    eye: 0.061 + trait() * 0.006 + (style.spacing || 0) * 0.00013,
+    eyeWidth: 0.034 + trait() * 0.003,
+    tilt: 0.002 + trait() * 0.004,
+    brow: (woman ? 0.012 : 0.009) + trait() * 0.005,
+    noseWidth: 1 + trait() * 0.21 + (style.nose || 0) * 0.0036,
+    bridge: 0.031 + trait() * 0.011 + (style.nose || 0) * 0.00014,
+    cheek: 0.014 + trait() * 0.005,
+    mouth: 0.051 + trait() * 0.006 + (style.lips || 0) * 0.0002,
+    skew: (self() - 0.5) * 0.005,
+    freckles: self() > 0.51 ? 18 : 4,
+    scar: self() < 0.2,
+    gap: age > 1 && self() < 0.33,
+    hairStyle: style.hair || cut,
+    beard: style.beard || (woman ? 'clean' : beard),
+    tempo: 0.89 + self() * 0.22,
+    reserve: self(),
+    cheekWidth: trait() * 0.063,
+    lipFullness: 1 + trait() * 0.21,
+    sun: 0.03 + self() * 0.13,
+    chinDepth: trait() * 0.011,
+    lid: 1 + trait() * 0.17,
+    tip: trait() * 0.008,
+  }
+}
+
+// One seed supplies small differences a sitter keeps across changes of dress,
+// expression, age and lighting. The sliders edit the same underlying face.
+export function makeTraits(d) {
+  const id = ((d.seed || 0) ^ 0x7f8cb7d9) >>> 0
+  const rand = random(id)
+  const jitter = () => 2 * rand() - 1
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+  const control = (key) => clamp(Number(d[key]) || 0, -1, 1)
+  const years = clamp(d.age || 30, 18, 79)
+  const age = (years - 18) / 61
+  const width = control('faceWidth'),
+    jaw = control('jaw')
+  const nose = control('nose'),
+    arch = control('bridge')
+  const cheek = control('cheeks'),
+    brow = control('brow')
+  const lips = control('mouth'),
+    space = control('eyes')
+  const exposure = (control('weather') + 1) / 2
+  const wear = clamp((age - 0.31) * 1.1 + exposure * 0.37, 0, 1)
+  const grey = clamp((years - 41 + 7 * jitter()) / 38, 0, 1)
+  const pigment = new Color(d.hair ?? '#4b2e22')
+  const warmGrey = new Color(0xd1c6b6)
+  const beardPigment = pigment.clone().lerp(warmGrey, grey ** 1.45 * 0.72)
+  const woman = !!d.female
+  const soft = woman ? 1 : 0
+  const breadth = 0.139 * width + 0.022 * jitter()
+  const length = clamp(
+    0.139 * control('length') - 0.065 * width + 0.042 * jitter() + 0.021 * jaw,
+    -0.157,
+    0.185,
+  )
+  return {
+    id,
+    will: d.kind === 'will',
+    woman,
+    age: 3 * age,
+    weather: wear,
+    exposure,
+    grey,
+    skin: new Color(d.skin ?? '#c48059').getHex(),
+    hair: pigment
+      .clone()
+      .lerp(warmGrey, 0.49 * grey * grey)
+      .getHex(),
+    whiskers: beardPigment.getHex(),
+    iris: new Color(d.iris ?? '#624431').getHex(),
+    faceBreadth: breadth,
+    faceLength: length,
+    chin: -0.014 - 0.035 * soft + 0.197 * jaw + 0.021 * jitter(),
+    chinDepth: 0.025 * control('chin') + 0.02 * jaw + 0.009 * jitter() - 0.005 * wear,
+    jowls: (0.045 + 0.036 * jitter()) * wear,
+    eye: 0.061 + 0.011 * space + 0.002 * jitter(),
+    eyeWidth: 0.033 + 0.004 * jitter() - 0.0015 * age,
+    tilt: 0.0042 * control('tilt') + 0.001 - 0.0015 * wear + 0.0055 * jitter(),
+    lid: 0.199 * control('lids') + 1.08 + 0.152 * jitter() - 0.24 * wear,
+    brow: 0.012 + 0.003 * soft + 0.013 * brow + 0.003 * jitter(),
+    browWeight: 1.17 - 0.17 * soft - 0.31 * brow + 0.18 * jitter(),
+    browTilt: 0.0042 * jitter() + 0.006 * brow,
+    browDepth: 0.009 - 0.004 * brow + 0.003 * jitter(),
+    noseWidth: 1 + 0.345 * nose + 0.067 * jitter(),
+    bridge: 0.029 + 0.022 * arch + 0.005 * jitter(),
+    ridge: 0.009 * arch + 0.004 * jitter(),
+    tip: 0.006 * nose + 0.003 * arch + 0.006 * jitter(),
+    noseDrop: 0.0075 * arch + 0.0045 * age + 0.004 * jitter(),
+    cheek: 0.014 + 0.018 * cheek + 0.004 * jitter(),
+    cheekWidth: 0.061 * cheek + 0.018 * jitter(),
+    fullness: 0.014 * cheek - 0.006 * wear,
+    mouth: 0.05 + 0.007 * lips + 0.007 * jitter(),
+    lipFullness: 1.055 + 0.385 * lips + 0.077 * jitter() - 0.136 * wear,
+    skew: 0.0045 * jitter(),
+    rest: 0.002 - 0.005 * wear + 0.0056 * jitter(),
+    freckles: Math.floor(Math.pow(rand(), 2) * 20 + exposure * 6),
+    scar: !!d.scar,
+    cupid: jitter(),
+    gap: wear > 0.48 && rand() < 0.31,
+    hairStyle: d.hairStyle || 'wave',
+    beard: d.beard || 'clean',
+    locks: jitter(),
+    hairline: jitter(),
+    beardLength: jitter(),
+    asymmetry: jitter(),
+    ears: jitter(),
+    tempo: 1.06 - 0.12 * age + 0.1 * jitter(),
+    reserve: rand(),
+    sun: 0.21 * exposure,
+    earrings: !!d.earrings,
+  }
+}
+
+// The eye lives on a curved patch cut to the lids. Shade its iris in that
+// patch's local coordinates so the pupil stays sharp at every zoom level.
+export function complexion(mats) {
+  if (!mats.base || mats.complexion) return mats.complexion
+  const m = (mats.complexion = mats.base.clone())
+  m.roughness = 0.7
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec2 vPortrait;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvPortrait=uv;')
+    shader.fragmentShader =
+      'varying vec2 vPortrait;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      if(vPortrait.x>4.){
+        vec2 p=vPortrait-vec2(10.,0.);
+        float r=length(p);
+        float aa=clamp(fwidth(r),.025,.35);
+        float fibres=sin(atan(p.y,p.x)*31.+r*4.);
+        vec3 iris=diffuseColor.rgb*(.91-.48*p.y+.14*fibres);
+        iris*=1.-.74*smoothstep(.72,.97,r);
+        iris=mix(vec3(.009,.005,.009),iris,smoothstep(.57-aa,.57+aa,r));
+        vec3 eye=mix(iris,vec3(.67,.58,.50),smoothstep(.96-aa,.96+aa,r));
+        eye*=clamp(.79-.48*p.y-.075*p.x*p.x,.24,1.);
+        eye+=vec3(1.3,1.13,.96)*(1.-smoothstep(.051,.113+aa,length(p-vec2(-.28,.14))));
+        eye+=vec3(.51,.35,.18)*(1.-smoothstep(.04,.14+aa,length(p-vec2(.39,-.42))));
+        diffuseColor.rgb=eye;
+      }`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+      float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+      outgoingLight+=diffuseColor.rgb*vec3(.14,.066,.04)*grazing;
+      #include <opaque_fragment>`,
+        )
+  }
+  return m
+}
+
+// The pile of cloth and hairs near the silhouette catch a narrow band
+// of sky and backlight. Use the scene lights so the sheen fades at night.
+export function fibres(shader, gain) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+    #if NUM_DIR_LIGHTS > 0
+      vec3 towardEye=normalize(vViewPosition);
+      vec3 keyLight=directionalLights[0].direction;
+      float grazing=pow(1.-clamp(dot(normal,towardEye),0.,1.),3.);
+      float topEdge=smoothstep(-.32,.87,dot(normal,viewMatrix[1].xyz));
+      float back=.24+.76*max(0.,-dot(towardEye,keyLight));
+      float gloss=back*smoothstep(-.6,.83,dot(normal,keyLight));
+      vec3 tint=mix(vec3(.18),sqrt(max(diffuseColor.rgb,vec3(0.))),.64);
+      outgoingLight+=${gain.toFixed(3)}*grazing*tint*(vec3(.035,.053,.096)*topEdge+directionalLights[0].color*gloss*.21);
+    #endif
+    #include <opaque_fragment>`,
+  )
+}
+
+// Fine strands follow the direction of a whole lock in UV space. Filter
+// them away when they are narrower than a pixel, especially in motion.
+export function lockMaterial(mats, player) {
+  if (!mats.base) return
+  if (!player && mats.locks) return mats.locks
+  const m = mats.base.clone()
+  if (!player) mats.locks = m
+  m.roughness = 0.63
+  m.side = DoubleSide
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec2 lockUV;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nlockUV=uv;')
+    shader.fragmentShader =
+      'varying vec2 lockUV;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+     #include <color_fragment>
+     float w=lockUV.x*6.2831853+.043*sin(5.*lockUV.y+lockUV.x*8.);
+     float fade=1.-smoothstep(.03,.16,fwidth(w));
+     float fibre=.18*sin(w*17.)+.12*cos(w*26.+lockUV.y*2.)+.14*cos(w*9.-.5);
+     float sheen=pow(max(0.,sin(7.*lockUV.y+.42*sin(w*2.)-.7)),6.);
+     diffuseColor.rgb*=1.+fade*(fibre+.23*sheen);
+   `,
+      )
+    fibres(shader, 1.12)
+  }
+  return m
+}

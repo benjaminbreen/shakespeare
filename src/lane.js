@@ -1,0 +1,1140 @@
+import * as T from 'three'
+import { stocks } from './places/craft.js'
+
+// Our local carpenter faces out along v. u runs across a shopfront.
+// Faces are batched by finish, including the dressed stone and window leads.
+export function makeLane(scene, block) {
+  // State at the first signboard in the original lane. The shared textures
+  // now use their own seeds, keeping all 64 original collision bounds intact.
+  let seed = 3506889225
+  const stock = stocks()
+  const shared = {
+    plaster: stock.plaster,
+    oak: stock.wood,
+    tile: stock.tiles,
+    brick: stock.brick,
+    stone: stock.stone,
+    glass: stock.glass,
+    light: stock.glow,
+    canvas: stock.cloth,
+  }
+  const R = (a = 0, b = 1) =>
+    a + (b - a) * ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296)
+  const pick = (a) => a[Math.floor(R(0, a.length))]
+  const { cos, sin, PI, abs, hypot } = Math
+  const textures = {},
+    batches = {}
+  const paint = (key, n, draw) => {
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = n
+    const c = cv.getContext('2d')
+    draw(c, n)
+    const tx = new T.CanvasTexture(cv)
+    tx.colorSpace = T.SRGBColorSpace
+    tx.wrapS = tx.wrapT = T.RepeatWrapping
+    tx.anisotropy = 4
+    textures[key] = tx
+  }
+  const fill = (c, color, x, y, w, h) => {
+    c.fillStyle = color
+    c.fillRect(x, y, w, h)
+  }
+  function noise(c, n, power = 1) {
+    const p = c.getImageData(0, 0, n, n)
+    for (let i = 0; i < n * n; i++) {
+      const f = (R(-23, 24) + R(-16, 16)) * power
+      p.data[i * 4] += f
+      p.data[i * 4 + 1] += f
+      p.data[i * 4 + 2] += f
+    }
+    c.putImageData(p, 0, 0)
+  }
+  const line = (c, col, w, ...a) => {
+    c.beginPath()
+    for (let i = 0; i < a.length; i += 2) c.lineTo(a[i], a[i + 1])
+    c.strokeStyle = col
+    c.lineWidth = w
+    c.stroke()
+  }
+  const color = new T.Color()
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+  const plus = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
+  const unit = (a, r = 1) => a.map((v) => (v * r) / (hypot(...a) || 1))
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const repeat = {
+    oak: [2.2, 0.84],
+    plaster: [3.7, 3.12],
+    tile: [2.33, 1.97],
+    brick: [2.24, 1.39],
+    glass: [1.1, 1.34],
+    light: [1.1, 1.34],
+    stone: [2.48, 1.95],
+    canvas: [0.54, 0.45],
+  }
+  function face(mat, col, a, b, c, d, shade = 1, uv) {
+    const batch = (batches[mat] ??= { p: [], n: [], c: [], t: [], i: [] })
+    const j = batch.p.length / 3
+    const u = sub(b, a),
+      v = sub(d, a),
+      n = unit(cross(u, v))
+    color.set(col)
+    const scale = repeat[mat] || [1, 1]
+    const flip = mat === 'oak' && hypot(...v) > hypot(...u)
+    const uw = hypot(...u) / scale[flip ? 1 : 0],
+      vh = hypot(...v) / scale[flip ? 0 : 1]
+    const x = mat === 'oak' ? R() : 0,
+      y = mat === 'oak' ? R() : 0
+    for (let k = 0; k < 4; k++) {
+      batch.p.push(...[a, b, c, d][k])
+      batch.n.push(...n)
+      const s = Array.isArray(shade) ? shade[k] : shade
+      batch.c.push(color.r * s, color.g * s, color.b * s)
+      const i = k === 1 || k === 2 ? uw : 0,
+        h = k > 1 ? vh : 0
+      if (uv) batch.t.push(uv[k * 2], uv[k * 2 + 1])
+      else batch.t.push(x + (flip ? h : i), y + (flip ? i : h))
+    }
+    batch.i.push(j, j + 1, j + 2, j, j + 2, j + 3)
+  }
+  const frame =
+    (x, z, sx = 0, sz = 1) =>
+    (u, y, v = 0) => [x + u * sz + v * sx, y, z - u * sx + v * sz]
+  const W = frame(0, 0)
+  function box(P, x, y, z, w, h, d, col, mat = 'oak', shade = 1) {
+    const a = x - w * 0.5,
+      b = x + w * 0.5,
+      l = y - h * 0.5,
+      t = y + h * 0.5,
+      f = z + d * 0.5,
+      k = z - d * 0.5
+    const A = P(a, l, f),
+      B = P(b, l, f),
+      C = P(b, t, f),
+      D = P(a, t, f),
+      E = P(a, l, k),
+      F = P(b, l, k),
+      G = P(b, t, k),
+      H = P(a, t, k)
+    const s = mat === 'plaster' || mat === 'brick' ? [shade * 0.67, shade * 0.67, shade, shade] : shade
+    face(mat, col, A, B, C, D, s)
+    face(mat, col, F, E, H, G, s)
+    face(mat, col, E, A, D, H, s)
+    face(mat, col, B, F, G, C, s)
+    face(mat, col, D, C, G, H, shade * 1.1)
+    face(mat, col, E, F, B, A, shade * 0.65)
+  }
+  const up = [0, 1, 0]
+  function rod(a, b, w, col, mat = 'oak', n = 4, top = w) {
+    const axis = unit(sub(b, a))
+    const u = unit(cross(axis, abs(axis[1]) > 0.99 ? [0, 0, 1] : up)),
+      v = cross(axis, u)
+    let p, q
+    for (let i = 0; i <= n; i++) {
+      const t = ((i + 0.5) * 2 * PI) / n,
+        off = plus(
+          u.map((f) => f * cos(t)),
+          v,
+          sin(t),
+        )
+      const A = plus(a, off, w),
+        B = plus(b, off, top)
+      if (i) face(mat, col, p, A, B, q)
+      p = A
+      q = B
+    }
+  }
+  function solid(P, u, v, w, d) {
+    const [x, , z] = P(u - w / 2, 0, v - d / 2),
+      [a, , b] = P(u + w / 2, 0, v + d / 2)
+    block(Math.min(x, a), Math.min(z, b), Math.max(x, a), Math.max(z, b))
+  }
+  const iron = 0x38342c,
+    timber = 0x61402d,
+    black = 0x34221c,
+    gold = 0xe5ab49
+  // Add carved and painted details in the local plane of a shopfront.
+  // Keep the street's random stream independent of decorative changes.
+  function detail(fn) {
+    const start = seed
+    fn()
+    seed = start
+  }
+  function fillet(P, x, y, z, w, h, c, mat = 'oak') {
+    const a = w / 2,
+      b = h / 2
+    face(
+      mat,
+      c,
+      P(x - a, y - b, z),
+      P(x + a, y - b, z),
+      P(x + a, y + b, z),
+      P(x - a, y + b, z),
+      [0.75, 0.83, 1, 1],
+    )
+  }
+  function sprig(P, x, y, z, w, h, c) {
+    face('flat', c, P(x - w, y, z), P(x, y - h, z), P(x + w, y, z), P(x, y + h, z), [0.7, 0.8, 1, 1.15])
+  }
+  function windowFrame(P, x, y, z, w, h, style, glass = 'glass', inside = false) {
+    const edge = style || timber
+    const p = (u, v) => P(x + u, y + v, z)
+    const a = w * 0.5,
+      b = h * 0.5
+    const k = glass === 'light' ? 1.04 : R(0.54, 1.18)
+    if (inside) face('pane', 0xa6c9c2, p(-a, -b), p(a, -b), p(a, b), p(-a, b))
+    else face(glass, 0xffffff, p(-a, -b), p(a, -b), p(a, b), p(-a, b), [k * 0.43, k * 0.43, k, k])
+    for (const s of [-1, 1]) {
+      box(P, x + s * a, y, z, w * 0.04 + 0.03, h + 0.09, 0.145, edge)
+      box(P, x, y + s * b, z, w + 0.21, s === 1 ? 0.107 : 0.143, 0.22, edge)
+    }
+    box(P, x, y + b * 0.32, z + 0.007, w, 0.063, 0.087, edge)
+    const m = Math.max(2, Math.round(w / 0.5))
+    for (let j = 1; j < m; j++)
+      box(P, x - a + (j * w) / m, y, z, w > 1.6 && j * 2 === m ? 0.095 : 0.047, h, 0.085, edge)
+    if (!inside)
+      detail(() => {
+        fillet(P, x, y - b - 0.027, z + 0.112, w + 0.171, 0.031, 0xb58a59)
+        fillet(P, x, y + b + 0.018, z + 0.112, w + 0.194, 0.026, 0xae8253)
+        for (const s of [-1, 1]) {
+          const u = x + a * s
+          fillet(P, u + s * 0.017, y, z + 0.077, 0.018, h - 0.108, 0xb69160)
+          for (const t of [-1, 1]) sprig(P, u, y + t * b, z + 0.114, 0.019, 0.018, iron)
+        }
+      })
+    if (inside) {
+      for (let i = -11; i <= 11; i++)
+        for (const t of [-1, 1]) {
+          const v = i * 0.21,
+            l = Math.max(-a, -b * 0.65 + v),
+            r = Math.min(a, b * 0.65 + v)
+          if (l >= r) continue
+          rod(p(l, (t * (l - v)) / 0.65), p(r, (t * (r - v)) / 0.65), 0.009, iron, 'flat', 3)
+        }
+    }
+  }
+  function lantern(P, x, y, v) {
+    box(P, x, y + 0.32, v * 0.5, 0.064, 0.073, v + 0.12, iron)
+    rod(P(x, y - 0.03, 0.04), P(x, y + 0.31, v), 0.026, iron)
+    rod(P(x, y + 0.32, v), P(x, y + 0.17, v), 0.017, iron)
+    box(P, x, y, v, 0.17, 0.29, 0.17, 0xffcf73, 'glow')
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) box(P, x + 0.09 * i, y, v + 0.09 * j, 0.021, 0.33, 0.021, iron, 'flat')
+    box(P, x, y - 0.16, v, 0.24, 0.057, 0.24, iron)
+    rod(P(x, y + 0.14, v), P(x, y + 0.246, v), 0.193, iron, 'flat', 4, 0.045)
+  }
+  function ivy(P, x, y, z, count) {
+    for (let k = 0; k < count; k++) {
+      let X = x + R(-0.44, 0.44),
+        Y = y + R(-0.1, 0.1),
+        len = R(7, 27)
+      for (let j = 0; j < len; j++) {
+        const w = R(0.042, 0.123),
+          a = R(-0.082, 0.082),
+          d = z + R(0, 0.105)
+        face(
+          'flat',
+          pick([0x696333, 0x576538, 0x789046, 0x898343, 0x39523a, 0x919449, 0x995736]),
+          P(X, Y - w * 1.28, d + w * 0.48),
+          P(X + w, Y + a, d),
+          P(X, Y + w * 0.72, d),
+          P(X - w, Y - a, d),
+          [0.59, 1, 1, 0.85],
+        )
+        X += R(-0.092, 0.095)
+        Y -= R(0.036, 0.098)
+      }
+    }
+  }
+
+  // Signboard cut to a scalloped outline, the crow holding a red berry.
+  function guild(board, pattern) {
+    paint(board, 512, (c, n) => {
+      const crow = pattern === 0
+      const border = pattern === 1 ? '#d0a55e' : '#461f19'
+      const field = ['#efb943', '#244144', '#9c3930'][pattern]
+      const sign = new Path2D('M64 8H448Q455 56 504 66V446Q462 448 448 504H64Q55 458 8 446V66Q56 55 64 8Z')
+      c.fillStyle = border
+      c.fill(sign)
+      c.clip(sign)
+      c.translate(256, 256)
+      c.scale(0.92, 0.92)
+      c.translate(-256, -256)
+      c.fillStyle = field
+      c.fill(sign)
+      c.lineWidth = 5
+      c.strokeStyle = '#f6dc8f'
+      c.stroke(sign)
+      for (let i = 0; i < 2600; i++)
+        fill(c, i % 2 ? '#8047371d' : '#faf2b819', R(0, n), R(0, n), R(2, 65), R(1, 4))
+      c.lineWidth = 6
+      c.strokeStyle = border
+      c.beginPath()
+      c.arc(256, 237, 175, 0, 2 * PI)
+      c.stroke()
+      if (crow) {
+        c.fillStyle = '#1b2021'
+        c.fill(
+          new Path2D(
+            'M51 177L120 147Q134 96 196 107C248 111 227 163 305 179L284 180Q333 196 374 262L464 333L437 332L462 359L413 345L421 363L312 295Q280 322 247 321L227 354L255 362L190 363L211 355L229 317L203 311L180 347L203 357L148 351L171 344L186 306Q142 292 132 229L118 246L118 209L102 220L125 174L60 186L109 165Z',
+          ),
+        )
+        c.fillStyle = '#435259'
+        c.fill(new Path2D('M171 215Q247 113 347 260L270 214L353 280L229 213L298 266L211 224L255 259Z'))
+        c.fillStyle = '#fff2b0'
+        c.beginPath()
+        c.arc(159, 143, 10, 0, 7)
+        c.fill()
+        c.fillStyle = '#1c1f21'
+        c.beginPath()
+        c.arc(156, 143, 6, 0, 7)
+        c.fill()
+        c.fillStyle = '#b62c22'
+        c.beginPath()
+        c.arc(76, 195, 13, 0, 7)
+        c.fill()
+      } else {
+        c.fillStyle = '#ffdda0'
+        if (pattern === 1) {
+          c.fill(new Path2D('M66 232Q241 79 359 210L443 149L417 228L445 310L360 256Q213 360 66 232Z'))
+          c.fillStyle = field
+          c.beginPath()
+          c.arc(148, 213, 12, 0, 7)
+          c.fill()
+          for (let i = 0; i < 5; i++)
+            line(c, field, 5, 206 + i * 27, 194, 222 + i * 27, 229, 202 + i * 27, 264)
+        } else {
+          for (let j = 0; j < 12; j++) {
+            c.translate(256, 239)
+            c.rotate(PI / 6)
+            c.translate(-256, -239)
+            c.fill(new Path2D('M228 147L256 81L284 147Z'))
+          }
+          c.beginPath()
+          c.arc(256, 239, 84, 0, 7)
+          c.fill()
+        }
+      }
+      fill(c, field, 33, 381, 447, 85)
+      c.fillStyle = crow ? border : '#ffda92'
+      c.textAlign = 'center'
+      c.font = 'bold 59px Georgia,serif'
+      c.fillText(['THE CROW', 'THE PIKE', 'THE SUN'][pattern], 256, 442, 409)
+      for (const x of [68, 443])
+        for (const y of [71, 447]) {
+          c.beginPath()
+          c.arc(x, y, 6, 0, 7)
+          c.fill()
+        }
+      noise(c, n, 0.47)
+    })
+  }
+  guild('crow', 0)
+  guild('pike', 1)
+  guild('sun', 2)
+  function hanging(P, x, y, which) {
+    const w = which === 'crow' ? 1.33 : 0.92,
+      h = w * 1.09
+    const v = w * 0.5 + (which === 'crow' ? 0.71 : 0.56)
+    const end = v + w * 0.5 + 0.27
+    box(P, x, y, end * 0.5, 0.124, 0.117, end, timber)
+    rod(P(x, y + 0.74, 0.05), P(x, y, end - 0.26), 0.038, iron, 'flat')
+    rod(P(x, y - 0.4, 0.06), P(x, y, 0.5), 0.042, iron, 'flat')
+    rod(P(x, y - 0.122, end - 0.06), P(x, y + 0.158, end - 0.06), 0.103, gold, 'flat', 6, 0.028)
+    for (const d of [-1, 1]) {
+      rod(P(x, y, v + w * 0.29 * d), P(x, y - 0.32, v + w * 0.29 * d), 0.023, iron, 'flat', 6)
+      // One hand-painted face on each side. Depth is the gap between them.
+      const q = (i, j) => P(x + d * 0.032, y - 0.212 - (1 - j) * h, v - d * w * (i - 0.5))
+      face(which, 0xffffff, q(0, 0), q(1, 0), q(1, 1), q(0, 1), 1, [0, 0, 1, 0, 1, 1, 0, 1])
+    }
+    box(P, x, y - 0.212 - h * 0.5, v, 0.056, h * 0.923, w * 0.922, black)
+  }
+  function door(P, x, w, h, tint) {
+    box(P, x, h * 0.5, 0.056, w + 0.24, h + 0.16, 0.105, black)
+    const n = Math.round(w / 0.158)
+    for (let i = 0; i < n; i++)
+      box(
+        P,
+        x + w * ((i + 0.5) / n - 0.5),
+        h * 0.5,
+        0.137,
+        w / n - 0.009,
+        h,
+        0.07,
+        tint,
+        'oak',
+        R(0.91, 1.15),
+      )
+    for (const s of [-1, 1]) {
+      box(P, x + s * (w * 0.5 + 0.058), h * 0.5, 0.146, 0.12, h + 0.18, 0.205, timber)
+      const y = h * (0.5 + s * 0.33)
+      box(P, x - w * 0.18, y, 0.19, w * 0.66, 0.067, 0.033, iron, 'flat')
+    }
+    box(P, x, h + 0.085, 0.127, w + 0.38, 0.19, 0.248, timber)
+    box(P, x, 0.083, 0.28, w + 0.44, 0.166, 0.59, 0x958571, 'stone')
+    detail(() => {
+      // Light over the lintel and chased ends to the iron straps.
+      fillet(P, x, h + 0.349, 0.114, w + 0.133, 0.364, timber)
+      fillet(P, x, h + 0.338, 0.124, w - 0.021, 0.272, 0xfde2aa, 'glass')
+      for (const u of [-0.25, 0, 0.25]) fillet(P, x + w * u, h + 0.338, 0.136, 0.035, 0.274, black)
+      box(P, x, h + 0.553, 0.13, w + 0.329, 0.086, 0.231, timber)
+      fillet(P, x, h + 0.109, 0.253, w + 0.306, 0.029, 0xdaae65)
+      for (const s of [-1, 1]) {
+        const v = h * (0.5 + s * 0.33)
+        sprig(P, x + 0.134 * w, v, 0.211, 0.096, 0.073, iron)
+        for (const u of [-0.41, -0.249, -0.098, 0.038]) sprig(P, x + u * w, v, 0.214, 0.013, 0.012, gold)
+      }
+      const pt = (i) => P(x + w * 0.33 + 0.083 * cos(i * PI * 0.25), 0.93 + 0.083 * sin(i * PI * 0.25), 0.226)
+      for (let j = 0; j < 8; j++) rod(pt(j), pt(j + 1), 0.013, iron, 'flat')
+    })
+    rod(P(x + w * 0.33, 1, 0.17), P(x + w * 0.33, 1, 0.249), 0.061, gold, 'flat', 7)
+  }
+  // Shutter leaves sit open on their pintles. They follow the reveal even
+  // on the angled returns of the inn and the corner plot.
+  function shutters(P, x, y, z, w, h, leaf, c) {
+    for (const s of [-1, 1]) {
+      const left = x + s * (w / 2 + 0.109)
+      const u = left + s * leaf * 0.5
+      box(P, u, y, z, leaf, h, 0.063, c)
+      for (const t of [-1, 1]) {
+        fillet(P, u + t * leaf * 0.163, y, z + 0.034, 0.01, h, black)
+        const v = y + t * h * 0.327
+        fillet(P, u, v, z + 0.042, leaf, 0.062, iron, 'flat')
+        for (const i of [-1, 1]) sprig(P, u + i * leaf * 0.326, v, z + 0.043, 0.011, 0.013, 0xb89459)
+      }
+      rod(P(left, y - h * 0.23, z + 0.036), P(left + s * leaf, y + h * 0.23, z + 0.036), 0.041, c)
+    }
+  }
+  function stall(P, x, w, h, col) {
+    const front = 1.44
+    for (let i of [-1, 1]) {
+      const X = x + i * w * 0.48
+      rod(P(X, 0.01, front), P(X, h - 0.28, front), 0.056, 0xa57a51)
+      rod(P(X, h - 0.34, front), P(X, h, 0.12), 0.042, timber)
+    }
+    const hem = (u, k) => P(u, h - 0.318 - 0.117 * sin((PI * k) / 18), front + 0.13)
+    for (let i = 0; i < 18; i++) {
+      const a = x + w * (i / 18 - 0.5),
+        b = a + w / 18
+      const c = i === 1 || i === 16 ? 0xffe4ab : col
+      const A = hem(a, i),
+        B = hem(b, i + 1)
+      face('canvas', c, A, B, P(b, h, 0.04), P(a, h, 0.04), [1, 1, 0.67, 0.67])
+      const low = (u, k, off = 0) =>
+        P(
+          u,
+          h - 0.492 - 0.117 * sin((PI * k) / 18) - 0.034 * cos(k * PI * 0.66667) + off,
+          front + 0.144 - off * 0.076,
+        )
+      face('canvas', c, low(a, i, 0.026), low(b, i + 1, 0.026), B, A)
+      face('canvas', 0xeab771, low(a, i), low(b, i + 1), low(b, i + 1, 0.026), low(a, i, 0.026))
+    }
+    box(P, x, 0.407, 0.728, w * 0.87, 0.782, 0.749, timber)
+    box(P, x, 0.82, 0.728, w * 0.91, 0.094, 0.894, 0xb6895c)
+    detail(() => {
+      for (const s of [-1, 1]) {
+        const x0 = x + s * w * 0.414
+        fillet(P, x0, 0.39, 1.11, 0.113, 0.766, 0x9f6d40)
+        for (const k of [0, 0.67]) sprig(P, x0, 0.06 + k, 1.112, 0.013, 0.012, iron)
+      }
+      for (let j = 0; j < 5; j++) fillet(P, x, (j + 1) * 0.124, 1.104, w * 0.855, 0.012, black)
+    })
+    const apples = col === 0x3a7260
+    for (let k = 0; k < 3; k++) {
+      const X = x + (k - 1) * w * 0.3
+      box(P, X, 0.894, 0.753, w * 0.28, 0.13, 0.654, 0x91683f)
+      for (let i = 0; i < 12; i++) {
+        const z = 0.54 + Math.floor(i / 4) * 0.2,
+          u = X + ((i % 4) - 1.5) * w * 0.063 + R(-0.024, 0.024)
+        const Y = 0.963 + R(0, 0.061),
+          t = (apples ? [0x9fa251, 0xb33624, 0xc89844] : [0xd49f35, 0xb94c32, 0x879337])[k],
+          r = R(0.073, 0.116)
+        rod(P(u, Y - 0.063, z), P(u, Y, z), r * 0.69, t, 'flat', 5, r)
+        const crown = Y + 0.083
+        rod(P(u, Y, z), P(u, crown, z), r, t, 'flat', 5, 0.029)
+        face(
+          'flat',
+          0x705126,
+          P(u - 0.022, crown, z - 0.022),
+          P(u + 0.022, crown, z - 0.022),
+          P(u + 0.022, crown, z + 0.022),
+          P(u - 0.022, crown, z + 0.022),
+        )
+        if (i % 3) {
+          const s = i % 2 ? 1 : -1
+          face(
+            'flat',
+            k === 1 ? 0x536734 : 0x7a793b,
+            P(u, crown, z),
+            P(u + s * 0.067, crown + 0.033, z - 0.029),
+            P(u + s * 0.108, crown + 0.043, z),
+            P(u + s * 0.066, crown + 0.025, z + 0.024),
+            [0.58, 1.13, 1, 0.7],
+          )
+        }
+      }
+    }
+    solid(P, x, 0.65, w * 0.91, 1.16)
+  }
+  function cask(P, x, z, r, h, walk = true) {
+    const staves = 13,
+      pt = (i, y, w = 1) =>
+        P(x + r * w * cos((i * 2 * PI) / staves), h * y, z + r * w * sin((i * 2 * PI) / staves))
+    const top = P(x, h, z)
+    for (let i = 0; i < staves; i++) {
+      const c = pick([0x99643e, 0xaa8051, 0xca9960, 0x936940])
+      face('oak', c, pt(i + 1, 0, 0.86), pt(i, 0, 0.86), pt(i, 0.5), pt(i + 1, 0.5), [0.52, 0.52, 1, 1])
+      face('oak', c, pt(i + 1, 0.5), pt(i, 0.5), pt(i, 1, 0.86), pt(i + 1, 1, 0.86))
+      face('oak', c, pt(i, 1, 0.86), top, top, pt(i + 1, 1, 0.86))
+      for (const y of [0.075, 0.312, 0.714, 0.934]) {
+        const w = 1.022 - abs(y - 0.5) * 0.28
+        face(
+          'flat',
+          iron,
+          pt(i + 1, y - 0.025, w),
+          pt(i, y - 0.025, w),
+          pt(i, y + 0.025, w),
+          pt(i + 1, y + 0.025, w),
+        )
+      }
+    }
+    if (walk) solid(P, x, z, r * 1.8, r * 1.8)
+  }
+  function crate(P, x, z, y, w = 0.88) {
+    box(P, x, y + w * 0.42, z, w, w * 0.84, w, 0x966546)
+    for (let s of [-1, 1]) {
+      for (let k of [-1, 1])
+        box(P, x + s * (w / 2 - 0.054), y + 0.42 * w, z + k * w * 0.5, 0.085, 0.88 * w, 0.08, 0xc1915b)
+      for (let j = 0; j <= 4; j++)
+        box(
+          P,
+          x,
+          y + (0.068 + j * 0.174) * w,
+          z + s * w * 0.5,
+          w,
+          0.162 * w,
+          0.018,
+          0xc2925f,
+          'oak',
+          R(0.69, 1),
+        )
+      rod(
+        P(x - w * 0.435, y + 0.052, z + s * w * 0.54),
+        P(x + w * 0.435, y + 0.793 * w, z + s * w * 0.54),
+        0.064,
+        0xb6885a,
+      )
+    }
+    if (!y) solid(P, x, z, w, w)
+  }
+  const lime = [0xffe9c0, 0xffffe9, 0xe8d4aa, 0xe2a576, 0xe9cda6, 0xd6cab2, 0xffeacb, 0xf5ddac]
+  const slate = [0xe1b898, 0xf6dccc, 0xf3e2da, 0xe1d5c1, 0xaaacb3, 0xfff1cf]
+  function house(x, z, sx, sz, w, d, levels, opt = {}) {
+    const { inn = false, quality = 2, shop, sign, brick = false } = opt
+    const P = frame(x, z, sx, sz),
+      hw = w / 2,
+      eave = inn ? 3.35 : R(2.88, 3.34)
+    const col = opt.lime || pick(lime),
+      beam = pick([0x604332, 0x50382e, 0x654431, 0x492e24, 0x48332b])
+    const paint = opt.paint || pick([0x9d4228, 0x334a47, 0x866734, 0x5e4435, 0x527067, 0x873d2b])
+    const roof = pick(slate),
+      jet = R(0.24, 0.53)
+    const gableHeight = R(0.33, 0.51) * w,
+      cap = R(-0.057, 0.057) * w
+    const side = (s, v = 0) => {
+      const [ix, , iz] = P(s * hw, 0, -d / 2 + v / 2)
+      return frame(ix, iz, s * sz, -s * sx)
+    }
+    if (inn) {
+      // Through doorway and windows open into the inn's occupied room.
+      for (const s of [-1, 1]) {
+        const a = (hw + 1.05) / 2
+        box(P, a * s, eave * 0.5, 0, hw - 1.05, eave, 0.16, col, 'plaster')
+        solid(P, a * s, 0, hw - 1.05, 0.17)
+        box(P, s * 1.136, 1.32, 0.047, 0.17, 2.64, 0.256, beam)
+        box(P, s * 1.143, 0.235, 0.038, 0.216, 0.47, 0.279, timber)
+      }
+      box(P, 0, 2.95, 0, 2.1, 0.8, 0.16, col, 'plaster')
+      box(P, 0, 2.646, 0.074, 2.72, 0.19, 0.259, beam)
+      box(P, 0, 0.024, 0, 2.14, 0.048, 0.41, 0x9e8a78, 'stone')
+      const Q = side(1)
+      for (let j = -1; j <= 1; j++) {
+        const width = j === 0 ? 1.88 : 1
+        box(Q, j * 4, eave * 0.5, 0, width, eave, 0.16, col, 'plaster')
+      }
+      for (const s of [-1, 1]) {
+        const u = 2.22 * s
+        box(Q, u, 0.56, 0, 2.56, 1.12, 0.16, col, 'plaster')
+        box(Q, u, 2.965, 0, 2.56, 0.77, 0.16, col, 'plaster')
+        windowFrame(Q, u, 1.85, 0.045, 2.56, 1.46, beam, 'glass', true)
+        for (const v of [-1, 1]) box(Q, u + v * 1.368, eave * 0.5, 0.087, 0.15, eave, 0.179, beam)
+      }
+      box(P, -hw, eave * 0.5, -d / 2, 0.16, eave, d, col, 'plaster')
+      box(P, 0, eave * 0.5, -d, w, eave, 0.16, col, 'plaster')
+      for (const s of [-1, 1]) solid(P, hw * s, -d / 2, 0.178, d)
+      solid(P, 0, -d, w, 0.17)
+      detail(() => {
+        // Chamfered jambs and a short run of carved spandrels on the Crow.
+        for (const s of [-1, 1]) {
+          fillet(P, 1.081 * s, 1.456, 0.178, 0.016, 2.004, 0xd6ad73)
+          fillet(P, 0.953 * s, 2.659, 0.206, 0.677, 0.041, 0xc89347)
+          for (const j of [-1, 1]) sprig(P, 1.139 * s, 2.656 + j * 0.047, 0.207, 0.017, 0.015, iron)
+          for (let i = 0; i < 7; i++) {
+            const a = i / 7,
+              b = (i + 1) / 7
+            const point = (v) => P(s * (1.062 - 0.434 * v), 2.392 + 0.18 * Math.sin(v * PI * 0.5), 0.167)
+            face(
+              'oak',
+              beam,
+              point(a),
+              point(b),
+              P(s * (1.062 - 0.434 * b), 2.576, 0.167),
+              P(s * (1.062 - 0.434 * a), 2.576, 0.167),
+            )
+          }
+          for (const j of [-1, 1]) {
+            const X = 2.65 * s + j * 0.784
+            rod(P(X, 0.534, 0.124), P(X - j * 0.411, 1.073, 0.129), 0.079, beam)
+          }
+        }
+        box(P, 0, 2.782, 0.072, 2.871, 0.101, 0.298, 0x82492d)
+        fillet(P, 0, 2.804, 0.224, 2.844, 0.025, 0xcb9a46)
+        for (let i = -4; i <= 4; i++) {
+          sprig(P, i * 0.135, 2.655, 0.209, 0.057, 0.068, 0xb36c36)
+          sprig(P, i * 0.135, 2.655, 0.211, 0.029, 0.052, gold)
+        }
+        // Lower rail below the two river windows.
+        box(Q, 0, 0.393, 0.076, 8.953, 0.192, 0.146, timber)
+        for (const s of [-1, 1]) {
+          const x = 2.22 * s
+          for (let j = -2; j <= 2; j++) fillet(Q, x + j * 0.464, 0.771, 0.113, 0.122, 0.579, beam)
+          for (let j = -1; j <= 1; j++) fillet(Q, x + j * 0.923, 2.849, 0.115, 0.116, 0.503, beam)
+        }
+      })
+      hanging(P, 2.78, 3.724, 'crow')
+      lantern(P, -1.517, 2.046, 0.508)
+      lantern(P, 1.503, 2.046, 0.508)
+      for (const s of [-1, 1]) {
+        windowFrame(P, 2.67 * s, 1.748, 0.105, 1.72, 1.22, beam, 'light')
+        for (const v of [-1, 1]) box(P, s * 2.64 + v * 0.966, 1.675, 0.101, 0.157, 3.35, 0.161, beam)
+        box(P, s * 2.552, 0.276, 0.111, 2.667, 0.55, 0.184, 0xc0a78d, 'stone')
+      }
+      ivy(Q, 3.52, 3.33, 0.255, 13)
+      ivy(P, 3.61, 3.29, 0.21, 7)
+      cask(P, -3.27, 0.732, 0.455, 1.167)
+      cask(P, -2.361, 0.692, 0.37, 0.89)
+    } else {
+      if (quality > 0) solid(P, 0, -d / 2, w, d)
+      box(P, 0, eave * 0.5, -d / 2, w, eave, d, brick ? 0xffffff : col, brick ? 'brick' : 'plaster')
+      if (quality > 0) {
+        const du = w * 0.295
+        door(P, -du, Math.min(1.24, w * 0.229), 2.223, paint)
+        box(P, 0, 0.235, 0, w + 0.094, 0.47, 0.17, 0xae9581, 'stone')
+        windowFrame(P, w * 0.133, eave * 0.561, 0.082, w * 0.417, 1.37, beam, R() < 0.44 ? 'light' : 'glass')
+        if (!shop)
+          detail(() => {
+            shutters(P, w * 0.133, eave * 0.561, 0.144, w * 0.417, 1.362, Math.min(0.687, w * 0.086), paint)
+            for (const s of [-1, 1]) {
+              const X = w * 0.133 + s * w * 0.221
+              box(P, X, 0.782, 0.095, 0.131, 0.699, 0.177, beam)
+              rod(P(X, 0.437, 0.079), P(X - s * 0.611, 1.026, 0.085), 0.081, beam)
+              fillet(P, X, 0.752, 0.187, 0.022, 0.523, 0xb68647)
+            }
+            fillet(P, w * 0.133, 0.488, 0.106, w * 0.55, 0.121, beam)
+          })
+        if (shop) stall(P, w * 0.154, w * 0.581, eave - 0.17, shop)
+        if (sign) hanging(P, -du - 0.42, eave + 0.34, sign)
+        if (quality === 2) {
+          lantern(P, -du + 0.844, 2.03, 0.452)
+          if (!shop) {
+            if (R() < 0.55) cask(P, w * 0.29, 0.701, 0.378, 1.05)
+            else crate(P, w * 0.28, 0.701, 0)
+          }
+          if (R() < 0.81) ivy(P, w * 0.41, eave, 0.201, 10)
+        }
+        if (opt.corner) {
+          const Q = side(opt.corner)
+          for (let k = -1; k <= 1; k++) {
+            windowFrame(Q, k * d * 0.313, 1.721, 0.069, 1.883, 1.29, beam, R() < 0.33 ? 'light' : 'glass')
+            box(Q, (k - 0.5) * d * 0.313, eave * 0.5, 0, 0.194, eave, 0.14, beam)
+          }
+          box(Q, 0, 0.263, 0, d, 0.526, 0.19, 0xb29f8b, 'stone')
+          ivy(Q, -d * 0.4, eave, 0.158, 11)
+        }
+      }
+    }
+    // Upper storeys project by different amounts. Each post meets a joist.
+    let y = 0,
+      front = 0
+    const bays = Math.max(2, Math.round(w / 2.45))
+    const bw = w / bays
+    for (let i = 0; i < levels; i++) {
+      const h = i === 0 ? eave : R(2.34, 2.783)
+      if (i > 0) {
+        front += i === 1 ? jet : R(0.129, 0.287)
+        box(P, 0, y + h / 2, (front - d) / 2, w, h, d + front, col, 'plaster')
+      }
+      const f = front + 0.048
+      box(P, 0, y + h - 0.067, f, w + 0.174, 0.171, 0.212, beam)
+      if (quality > 0)
+        for (const s of [-1, 1]) {
+          box(P, s * hw, y + h - 0.067, (front - d) / 2, 0.167, 0.171, d + front + 0.168, beam)
+          box(P, s * hw, y + h * 0.5, f, 0.168, h, 0.186, beam)
+        }
+      if (i > 0) {
+        if (quality > 0) {
+          box(P, 0, y + 0.073, front, w + 0.207, 0.158, 0.355, beam)
+          if (quality === 2)
+            detail(() => {
+              const carved = inn || sign || brick
+              fillet(P, 0, y + 0.123, front + 0.179, w + 0.198, 0.027, carved ? 0xd59952 : 0x895837)
+              if (carved) {
+                fillet(P, 0, y + 0.049, front + 0.179, w + 0.19, 0.086, paint)
+                for (let j = 0; j < bays * 5; j++) {
+                  const X = -hw + (j + 0.5) * bw * 0.2
+                  sprig(P, X, y + 0.048, front + 0.182, 0.069, 0.043, 0xe8c478)
+                  if (inn)
+                    for (const dir of [-1, 1])
+                      sprig(P, X + dir * 0.096, y + 0.048, front + 0.182, 0.038, 0.024, 0xc5803d)
+                }
+              }
+              for (let j = 0; j < bays * 2; j++) {
+                const X = -hw + (j + 0.5) * bw * 0.5
+                if (i === 1) {
+                  fillet(P, X, y - 0.184, front * 0.96 + 0.163, 0.09, 0.127, carved ? paint : 0x9f7041)
+                  sprig(P, X, y - 0.184, front * 0.96 + 0.164, 0.039, 0.052, carved ? 0xf4c27c : timber)
+                }
+              }
+            })
+          for (let k = 1; k < bays; k++) box(P, -hw + k * bw, y + h * 0.5, f, 0.153, h, 0.167, beam)
+        }
+        for (let k = 0; k < bays; k++) {
+          const u = -hw + (k + 0.5) * bw
+          if (quality > 0) {
+            const proj = quality > 1 && i === 1 && k === 0 ? (shop ? 0.29 : 0.409) : 0
+            const W = bw * R(0.58, 0.76),
+              H = h * R(0.46, 0.578),
+              Y = y + h * 0.556
+            if (proj) {
+              box(P, u, Y, f + proj * 0.5, W + 0.09, H + 0.101, proj + 0.017, beam)
+              detail(() => {
+                const L = Y - H * 0.5,
+                  T = Y + H * 0.5
+                for (const s of [-1, 1]) {
+                  const x = u + s * (W * 0.5 + 0.049)
+                  const p = (dz, q) => P(x, q, f + dz)
+                  face(
+                    'glass',
+                    0xe9d6bd,
+                    p(0.009, L + 0.04),
+                    p(proj - 0.058, L + 0.04),
+                    p(proj - 0.058, T - 0.038),
+                    p(0.009, T - 0.038),
+                  )
+                  box(P, x, Y + 0.16 * H, f + proj * 0.5, 0.026, 0.055, proj, beam)
+                }
+                const a = W * 0.5 + 0.12
+                face(
+                  'flat',
+                  0x6e7378,
+                  P(u - a, T + 0.074, f + proj + 0.141),
+                  P(u + a, T + 0.074, f + proj + 0.141),
+                  P(u + a, T + 0.194, f - 0.054),
+                  P(u - a, T + 0.194, f - 0.054),
+                )
+                box(P, u, L - 0.126, f + proj * 0.5, W + 0.184, 0.094, proj + 0.19, paint)
+                fillet(P, u, L - 0.144, f + proj + 0.099, W + 0.183, 0.019, 0xd9bd89)
+              })
+            }
+            const glass = R() < 0.193 ? 'light' : 'glass'
+            windowFrame(P, u, Y, f + proj + 0.024, W, H, beam, glass)
+            if (quality === 2) {
+              for (const a of [-1, 1]) {
+                rod(P(u + a * bw * 0.42, y + 0.12, f), P(u + a * 0.32, y + 0.653, f), 0.062, beam)
+                if (proj)
+                  rod(
+                    P(u + 0.55 * a, Y - H * 0.5 - 0.116, f + proj - 0.025),
+                    P(u + 0.55 * a, Y - H * 0.5 - 0.396, f),
+                    0.068,
+                    timber,
+                  )
+              }
+              if (k === 1 && R() < 0.58) ivy(P, u, Y - H * 0.5, f + 0.16, 7)
+              if (k === 0 && W < bw * 0.68)
+                for (const a of [-1, 1]) box(P, u + a * W * 0.637, Y, f + 0.085, 0.255, H, 0.087, paint)
+            }
+          } else {
+            const a = bw * 0.278
+            face(
+              'glass',
+              0xcabab2,
+              P(u - a, y + 0.676, f),
+              P(u + a, y + 0.676, f),
+              P(u + a, y + h - 0.424, f),
+              P(u - a, y + h - 0.424, f),
+            )
+          }
+        }
+        if (opt.corner) {
+          const s = opt.corner,
+            Q = side(s, front)
+          for (let k = -1; k <= 1; k++) {
+            const v = (d + front) * 0.332
+            windowFrame(
+              Q,
+              k * v,
+              y + h * 0.55,
+              0.051,
+              v * 0.53,
+              h * 0.54,
+              beam,
+              R() < 0.21 ? 'light' : 'glass',
+            )
+            box(Q, (k - 0.5) * v, y + h / 2, 0.038, 0.149, h, 0.136, beam)
+          }
+        }
+      } else if (quality === 2) {
+        for (let k = 0; k < bays * 2; k++) {
+          const u = -hw + (k + 0.5) * bw * 0.5
+          box(P, u, h - 0.182, jet * 0.46, 0.134, 0.167, jet + 0.32, beam)
+          rod(P(u, h - 0.579, 0.079), P(u, h - 0.219, jet + 0.048), 0.086, beam)
+        }
+      }
+      y += h
+    }
+    const ridge = y + gableHeight
+    for (const v of [front, -d]) {
+      face('plaster', col, P(-hw, y, v), P(hw, y, v), P(cap + 0.013, ridge, v), P(cap - 0.013, ridge, v))
+      if (v === front && quality > 0) {
+        box(P, cap, y + gableHeight * 0.5, v + 0.071, 0.133, gableHeight, 0.142, beam)
+        for (const s of [-1, 1]) {
+          rod(P(cap, y + 0.27, v + 0.05), P(s * hw * 0.477, y + gableHeight * 0.457, v + 0.05), 0.094, beam)
+          if (quality > 1)
+            box(
+              P,
+              s * hw * 0.561 + cap * 0.43,
+              y + gableHeight * 0.196,
+              v + 0.032,
+              0.13,
+              gableHeight * 0.39,
+              0.117,
+              beam,
+            )
+        }
+        if (gableHeight > 2.2) windowFrame(P, cap, y + gableHeight * 0.382, v + 0.119, 0.749, 0.837, beam)
+      }
+    }
+    const a = front + 0.344,
+      b = -d - 0.181
+    for (const s of [-1, 1]) {
+      const u = (hw + 0.263) * s,
+        Y = y - 0.213
+      face(
+        'tile',
+        roof,
+        P(u, Y, a),
+        P(u, Y, b),
+        P(cap, ridge + 0.092, b),
+        P(cap, ridge + 0.092, a),
+        [0.76, 0.87, 1.23, 1.13],
+      )
+      rod(P(u, Y, a), P(cap, ridge + 0.114, a), 0.156, beam)
+      rod(P(u, Y, a), P(u, Y, b), 0.114, timber)
+    }
+    if (quality === 2)
+      detail(() => {
+        for (const s of [-1, 1]) {
+          const e = (hw + 0.264) * s
+          rod(P(e, y - 0.221, a + 0.121), P(cap, ridge + 0.132, a + 0.121), 0.041, paint)
+          if ((inn || brick) && gableHeight > 2.13) {
+            // Carved edges beneath the bargeboard.
+            const n = Math.ceil(hw / 0.33)
+            for (let j = 1; j < n; j++) {
+              const t = j / n
+              const x = cap + (e - cap) * t
+              const h = ridge + 0.103 - (gableHeight + 0.332) * t
+              sprig(P, x, h - 0.142, a + 0.038, 0.145, 0.144, beam)
+              sprig(P, x, h - 0.158, a + 0.043, 0.052, 0.063, 0xb4864b)
+            }
+          }
+        }
+        if (sign || inn) {
+          rod(P(cap, ridge - 0.278, a + 0.081), P(cap, ridge + 0.633, a + 0.081), 0.101, beam)
+          rod(
+            P(cap, ridge + 0.429, a + 0.081),
+            P(cap, ridge + 0.789, a + 0.081),
+            0.134,
+            0xd9a458,
+            'flat',
+            6,
+            0.014,
+          )
+        }
+      })
+    rod(P(cap, ridge + 0.117, a), P(cap, ridge + 0.117, b), 0.143, roof, 'tile', 6)
+    const cx = pick([-1, 1]) * w * 0.212,
+      cz = -R(1.21, d * 0.81),
+      Y = ridge + R(0.493, 1.784)
+    box(P, cx, (y + Y) * 0.5, cz, 0.734, Y - y, 0.671, 0xe2c6b7, 'brick')
+    box(P, cx, Y - 0.158, cz, 0.874, 0.123, 0.818, 0xb6876e)
+    box(P, cx, Y + 0.046, cz, 0.96, 0.133, 0.921, 0xbb7b5a)
+    box(P, cx, Y + 0.12, cz, 0.588, 0.016, 0.507, black, 'flat')
+    if (quality > 0 && (inn || brick || sign)) {
+      for (const s of [-1, 1]) {
+        const q = cx + s * 0.225
+        rod(P(q, Y + 0.082, cz), P(q, Y + 0.746, cz), 0.211, 0xffe6cf, 'brick', 8)
+        rod(P(q, Y + 0.716, cz), P(q, Y + 0.797, cz), 0.233, 0xb76948, 'flat', 8)
+        rod(P(q, Y + 0.797, cz), P(q, Y + 0.886, cz), 0.222, 0x995336, 'flat', 8)
+        rod(P(q, Y + 0.886, cz), P(q, Y + 0.888, cz), 0.221, 0x955d4a, 'flat', 8, 0.149)
+      }
+    }
+  }
+
+  house(-4, 12, 1, 0, 8, 9, 3, { inn: true, lime: 0xfbd492 })
+  house(-4.24, 19.49, 1, 0, 6.8, 8.33, 2, { brick: true, shop: 0x9d4333, paint: 0x417775 })
+  house(-3.88, 26.45, 1, 0, 6.94, 8.65, 3, { lime: 0xf3c39f, paint: 0x3a675d, sign: 'sun' })
+  house(-4.16, 33.31, 1, 0, 6.59, 9, 2, { lime: 0xfdf2cd })
+  house(4.72, 10.13, -1, 0, 7.29, 8.52, 2, { lime: 0xffefd1, corner: -1, shop: 0xb23a22, paint: 0x287268 })
+  house(4.06, 17.37, -1, 0, 7.08, 8.9, 3, { lime: 0xf8d0a0, brick: true, sign: 'pike' })
+  house(4.39, 24.04, -1, 0, 6.11, 8.45, 2, { lime: 0xeab188, shop: 0x3a7260 })
+  house(3.95, 30.61, -1, 0, 6.91, 9.2, 3, { paint: 0xb05a32 })
+  house(4.25, 37.14, -1, 0, 6.02, 8.8, 2, { quality: 1 })
+  house(-0.36, 36.99, 0, -1, 8.97, 10, 2, { brick: true, lime: 0xffeac4, paint: 0x8a3526, sign: 'sun' })
+  // The next streets are silhouettes seen above the roofs and from the Thames.
+  for (const s of [-1, 1]) {
+    let cursor = 13.33
+    while (cursor < 99) {
+      const w = R(5.1, 8.22),
+        q = cursor < 36
+      house(s * (cursor + w * 0.5), R(6.52, 8.94), 0, -1, w, R(8, 10.32), pick([2, 2, 3]), {
+        quality: q ? 1 : 0,
+        brick: R() < 0.36,
+        shop: q && cursor > 23 ? pick([0xa24226, 0xdaaa55, 0x476658]) : null,
+        sign: q && cursor < 16 ? (s === 1 ? 'sun' : 'pike') : null,
+      })
+      cursor += w + 0.108
+    }
+    for (let j = 0; j < 2; j++)
+      for (let i = 0; i < 7; i++) {
+        house(s * (7.37 + i * 8.76), 21 + j * 18 + R(1, 6), 0, -1, R(7, 8.3), 9, pick([2, 3, 4]), {
+          quality: 0,
+        })
+      }
+    // Returning wings close inaccessible slivers between party walls.
+    block(s === 1 ? 12.04 : -34, 10, s === 1 ? 34 : -12.04, 36)
+  }
+  block(-13.42, 8.27, -12.18, 16)
+  block(-12.7, 16, -5, 35)
+  block(5, 14, 12.8, 35)
+  for (let i = -4; i <= 4; i++)
+    house(i * 8.78, 52 + R(1, 7), 0, -1, R(7, 8.6), 10, pick([2, 3, 4]), { quality: 0 })
+
+  // Casks, stacked boxes, a few long planks and coils beside the water.
+  for (const [x, z] of [
+    [-5.89, 1.23],
+    [8.68, 1.21],
+    [-21.2, 1.3],
+    [17.99, 1.2],
+    [-32.6, 1.19],
+  ]) {
+    cask(W, x, z, 0.46, 1.155)
+    cask(W, x + 0.83, z + 0.114, 0.363, 0.899)
+    crate(W, x - 1.05, z + 0.165, 0, 0.99)
+    crate(W, x - 1.095, z + 0.198, 0.833, 0.75)
+    for (let k = 0; k < 6; k++)
+      box(
+        W,
+        x + 0.57,
+        0.051 + k * 0.091,
+        z - 0.693 + R(-0.13, 0.104),
+        2.66,
+        0.09,
+        0.36,
+        0xc89761,
+        'oak',
+        R(0.78, 1.04),
+      )
+    solid(W, x + 0.57, z - 0.693, 2.64, 0.365)
+  }
+  cask(W, -11.74, 7.24, 0.42, 1.133)
+  crate(W, -12.58, 7.37, 0, 0.73)
+  crate(W, 6.15, 5.91, 0, 0.82)
+  cask(W, 7.189, 5.76, 0.482, 1.03)
+  cask(W, 6.408, 5.1, 0.32, 0.843)
+  // The sag of each line and each hanging cloth is preserved as it moves.
+  function wash(z, y, end, palette) {
+    const curve = (t) => [-3.855 + t * 8.148, y - 0.785 * sin(t * PI), z + (end - z) * t]
+    for (let i = 0; i < 14; i++) rod(curve(i / 14), curve((i + 1) / 14), 0.022, 0x59422a)
+    let t = 0.081
+    for (let i = 0; i < 5; i++) {
+      const w = R(0.071, 0.139),
+        h = R(0.695, 1.34),
+        col = pick(palette)
+      for (let k = 0; k < 12; k++) {
+        const pt = (j, f) => {
+          const [x, y, z] = curve(t + (w * j) / 12)
+          return [x, y - f * h + 0.034 * sin(j + 0.4), z + 0.049 * cos(j * 1.52) + f * 0.127]
+        }
+        const shade = 0.927 + 0.218 * sin(k * 1.52)
+        face('cloth', col, pt(k, 1), pt(k + 1, 1), pt(k + 1, 0), pt(k, 0), [
+          shade * 0.8,
+          shade * 0.8,
+          shade,
+          shade,
+        ])
+      }
+      t += w + R(0.019, 0.06)
+    }
+  }
+  wash(17.68, 6.192, 19.48, [0xffffec, 0xffe3b4, 0xb23d21, 0xcedecc])
+  wash(31.48, 5.659, 29.72, [0x913c27, 0xe3ccac, 0x46716b, 0xffedc7])
+  // The wet ground is mixed in world space. Ripples and grit break up the cart tracks.
+  const ground = new T.MeshPhongMaterial({
+    map: stock.cobble.map,
+    side: T.DoubleSide,
+    shininess: 15,
+    specular: 0x25190c,
+  })
+  const groundGeo = new T.PlaneGeometry(226, 76).rotateX(-PI / 2)
+  groundGeo.translate(0, -0.005, 38)
+  ground.onBeforeCompile = (shader) => {
+    shader.uniforms.wash = { value: stock.noise }
+    shader.uniforms.silt = { value: stock.earth.map }
+    shader.vertexShader =
+      'varying vec3 localGround;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalGround=position;')
+    shader.fragmentShader =
+      'uniform sampler2D wash,silt;varying vec3 localGround;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      vec2 p=localGround.xz;
+      vec3 blot=texture2D(wash,p*.087).rgb;
+      vec3 grain=texture2D(wash,p*.57).rgb;
+      float mud=.54+blot.r*.47+grain.g*.19;
+      float x=abs(p.x+.066*sin(.87*p.y)+.22*cos(p.y*.45)+.33);
+      float track=abs(x-.8)+.14*(mud-.72);
+      float lane=smoothstep(3.2,8.1,p.y);
+      float rut=(1.-smoothstep(.014,.149,track))*lane;
+      float edge=max(abs(p.x)-3.,0.)*lane;
+      float ao=(1.-smoothstep(.27,1.74,edge)*.58)*(1.-.41*smoothstep(5.5,7.5,p.y)*smoothstep(2.,4.,abs(p.x)));
+      float wear=clamp((mud-.56)*2.4+.33*rut+.18*lane*(1.-smoothstep(.2,1.77,x)),.0,1.);
+      vec2 st=p*vec2(.416,.444)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
+      vec3 stones=texture2D(map,st).rgb;
+      vec3 earth=texture2D(silt,p*.42).rgb*vec3(.42,.31,.24)*(.76+.5*grain.g);
+      vec3 soil=mix(stones,earth,wear);
+      diffuseColor.rgb*=soil*ao*(1.-rut*.39)*(.81+blot.g*.58);
+    `,
+      )
+  }
+  const pavement = new T.Mesh(groundGeo, ground)
+  pavement.name = 'Quay and lane'
+  pavement.receiveShadow = true
+  scene.add(pavement)
+  for (let i = 0; i < 73; i++) {
+    let x = R(-31, 33),
+      z = R(0.7, 5.38)
+    if (i < 24) {
+      x = R(-2.94, 2.94)
+      z = R(4, 34)
+    }
+    const a = R(0.087, 0.548),
+      b = R(0.12, 0.783)
+    const point = (k) => [
+      x + a * cos((k * PI) / 8) * R(0.63, 1.22),
+      0.004,
+      z + b * sin((k * PI) / 8) * R(0.62, 1.22),
+    ]
+    let p = point(0)
+    const start = p,
+      middle = [x, 0.004, z]
+    for (let j = 1; j <= 16; j++) {
+      const q = j === 16 ? start : point(j)
+      face('wet', 0x6a645a, p, middle, middle, q)
+      p = q
+    }
+  }
+  // A little straw, fallen autumn foliage, shells and grit collect by the walls.
+  for (let i = 0; i < 2661; i++) {
+    let x = R(-34, 34),
+      z = R(0.14, 6.27)
+    if (i < 1600) {
+      x = pick([-1, 1]) * (3.98 - R() ** 1.9 * 3.98)
+      z = R(5.72, 34.5)
+    }
+    const a = R(0.021, 0.089),
+      b = a * R(0.19, 0.66),
+      t = R(0, 6.283)
+    const p = (u, v, h) => [x + u * cos(t) - v * sin(t), h, z + v * cos(t) + u * sin(t)]
+    const c = pick([0xe7b759, 0x96371f, 0xcf8839, 0x6a5541, 0xbb9753, 0xb9a481, 0x955128, 0x6b4529])
+    face(
+      'scatter',
+      c,
+      p(-a, 0, 0.008),
+      p(0, b, 0.018),
+      p(a, 0, 0.011),
+      p(0, -b, 0.013),
+      [0.8, 1.24, 0.92, 0.58],
+    )
+  }
+  let clothClock = { value: 0 }
+  for (const [key, B] of Object.entries(batches)) {
+    const geo = new T.BufferGeometry()
+    for (const [src, name, n] of [
+      ['p', 'position', 3],
+      ['c', 'color', 3],
+      ['n', 'normal', 3],
+      ['t', 'uv', 2],
+    ]) {
+      geo.setAttribute(name, new T.Float32BufferAttribute(B[src], n))
+    }
+    geo.setIndex(B.i)
+    const icon = ['pike', 'sun', 'crow'].includes(key)
+    const config = { vertexColors: true, side: T.DoubleSide, map: textures[key] || null }
+    if (icon) config.alphaTest = 0.46
+    const mat =
+      shared[key] ||
+      (key === 'glow'
+        ? new T.MeshBasicMaterial(config)
+        : key === 'wet'
+          ? new T.MeshPhongMaterial({
+              ...config,
+              shininess: 62,
+              specular: 0xffedd4,
+              transparent: true,
+              opacity: 0.64,
+            })
+          : new T.MeshLambertMaterial(config))
+    if (icon) {
+      mat.emissiveMap = mat.map
+      mat.emissive.setScalar(0.32)
+    }
+    if (key === 'pane') {
+      mat.transparent = true
+      mat.opacity = 0.153
+      mat.depthWrite = false
+    }
+    if (key === 'cloth') {
+      mat.map = stock.cloth.map
+      mat.onBeforeCompile = (s) => {
+        s.uniforms.tide = clothClock
+        s.vertexShader =
+          'uniform float tide;\n' +
+          s.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
+          #include <begin_vertex>
+          transformed.z+=.083*sin(tide*2.+position.x*3.+position.y)*max(0.,5.61-position.y);
+        `,
+          )
+      }
+    }
+    const mesh = new T.Mesh(geo, mat)
+    mesh.name = 'Bankside ' + key
+    mesh.castShadow = !['pane', 'wet', 'scatter', 'glow'].includes(key)
+    mesh.receiveShadow = true
+    scene.add(mesh)
+  }
+  return (t, dt) => {
+    clothClock.value = t
+  }
+}

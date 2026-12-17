@@ -1,0 +1,274 @@
+import * as T from 'three'
+import { glow, wet, wind } from './places/craft.js'
+import { rain } from './places/effects.js'
+import { skyFragment } from './sky.js'
+import { seabirds, ripples } from './motion.js'
+import { finishingPass } from './finish.js'
+
+const vec = (x, y, z) => new T.Vector3(x, y, z)
+const surface = -0.74
+// Sky and river share cloud banks and slope noise with Monsoon. Shade to
+// linear RGB for both the mirror texture and the final painterly grade.
+const vertex = `
+varying vec3 world;
+varying vec2 slope;
+uniform float time;
+void main(){
+  vec3 p=(modelMatrix*vec4(position,1.)).xyz;
+  vec3 a=vec3(.65*p.x+1.31*p.z+time*1.8,-1.5*p.x+.39*p.z+time*1.42,2.2*p.z+2.9*p.x+time*2.5);
+  p.y+=dot(sin(a),vec3(.024,.018,.009));
+  vec3 c=cos(a);
+  slope=vec2(dot(c,vec3(.0156,-.027,.026)),dot(c,vec3(.031,.007,.02)));
+  world=p;
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`
+const waterShader = `
+varying vec3 world; varying vec2 slope;
+uniform sampler2D reflection, chop;
+uniform mat4 reflectMatrix;
+uniform vec3 sunDir, haze;
+uniform vec4 vessel;
+uniform float time,dusk,darkness,speed;
+void main(){
+  vec2 pos=world.xz;
+  float d=length(cameraPosition-world);
+  vec3 v=normalize(cameraPosition-world);
+  vec3 n1=texture2D(chop,pos*vec2(.055,.13)+vec2(-.023,.006)*time).rgb-.5;
+  vec3 n2=texture2D(chop,pos*vec2(.126,.274)+vec2(.012,.032)*time+.21*n1.xy).rgb-.5;
+  vec2 rs=(n1.xy*.38+n2.xy*.19+slope)*(.43+.57/(1.+.014*d));
+  vec2 f=vessel.zw;
+  vec2 rel=pos-vessel.xy;
+  float along=dot(f,rel),across=abs(dot(vec2(f.y,-f.x),rel));
+  float wake=across-.58+.245*along;
+  float stern=clamp(-along,0.,14.);
+  float wakeStrength=speed*(1.-smoothstep(2.,14.,stern))*(1.-smoothstep(.4,2.,along));
+  rs+=.092*sin(wake*12.-time*5.)*exp(-abs(wake))*wakeStrength;
+  vec3 N=normalize(vec3(-rs.x,1.,-rs.y));
+  vec3 ray=reflect(-v,N);
+  float fresnel=pow(1.-clamp(dot(N,v),0.,1.),3.1);
+  vec4 uv=reflectMatrix*vec4(world.x,-.74,world.z,1.);
+  vec2 screen=uv.xy/uv.w*.5+.5;
+  vec2 offset=vec2((rs.x*v.z-rs.y*v.x)*.12, dot(rs,v.xz)*.42);
+  vec3 refl=texture2D(reflection,clamp(screen+offset,.002,.998)).rgb;
+  float bars=sin(2.21*pos.y+1.6*n1.z+.37*time);
+  vec3 deep=mix(vec3(.026,.104,.114),vec3(.124,.234,.218),.44+.38*n1.z+.08*bars);
+  deep*=1.-.50*dusk-.86*darkness;
+  vec3 color=mix(deep,refl,.27+.62*fresnel);
+  float pier=min(max(abs(pos.x)-1.6,-pos.y-8.),max(abs(pos.x-29.)-1.6,-pos.y-8.));
+  float dock=1.-smoothstep(.15,2.7,min(-pos.y,pier));
+  float hull=length(vec2(across,along*.31));
+  color*=1.-.48*dock-.47*(1.-smoothstep(.42,1.3,hull));
+  float gleam=max(dot(ray,sunDir),0.);
+  float shine=pow(gleam,540.)*1.9+pow(gleam,52.)*.15;
+  vec3 highlight=mix(vec3(1.,.8,.47),vec3(1.,.46,.17),dusk);
+  highlight=mix(highlight,vec3(.27,.43,.86),darkness);
+  color+=shine*highlight;
+  float spray=smoothstep(.03,.28,n1.z+n2.z*.78)*(.37+.56*texture2D(chop,pos*vec2(.9,1.6)+vec2(time*.7,0.)).a);
+  color+=vec3(.69,.76,.73)*(1.-.79*darkness)*spray*(
+    .36*wakeStrength*exp(-abs(wake)*3.4)+.27*exp(-abs(hull-.82)*13.)+
+    .29*exp(-abs(min(-pos.y,pier)-.15)*6.));
+  color=mix(color,haze,smoothstep(56.,210.,d)*.89);
+  gl_FragColor=vec4(color,1.);
+  #include <colorspace_fragment>
+}`
+
+export function day(scene, renderer) {
+  const light = new T.DirectionalLight(0xffe6bb, 2.1)
+  light.castShadow = true
+  light.shadow.mapSize.set(3072, 3072)
+  Object.assign(light.shadow.camera, { left: -31, right: 31, bottom: -31, top: 31, near: 0.1, far: 140 })
+  light.shadow.camera.updateProjectionMatrix()
+  light.shadow.normalBias = 0.016
+  light.shadow.bias = -0.00019
+  light.shadow.radius = 2.7
+  light.target.position.set(0, 1, 7)
+  const dome = new T.HemisphereLight(0xf0f5ff, 0xcf9877, 1.5)
+  const lamps = [
+    [-3.17, 2, 10.5],
+    [-3.17, 2, 13.5],
+    [3.25, 2.1, 9.65],
+    [1.31, 1.6, -3.3],
+  ].map(([x, y, z]) => {
+    const l = new T.PointLight(0xff9c40, 1.25, 5, 1.62)
+    l.position.set(x, y, z)
+    scene.add(l)
+    return l
+  })
+  const rim = new T.DirectionalLight(0xffe8b7, 0)
+  scene.add(rim)
+  const across = vec(),
+    above = vec(),
+    forward = vec()
+  const fill = new T.DirectionalLight(0xffe4c9, 0.53)
+  fill.position.set(5, 6, 7)
+  scene.add(light, light.target, dome, fill)
+  scene.fog = new T.FogExp2(0xe6d7c2, 0.00455)
+  const clouds = new T.TextureLoader().load(window.art?.['monsoon-clouds.webp'] || '/art/monsoon-clouds.webp')
+  clouds.wrapS = T.RepeatWrapping
+  const val = (value) => ({ value })
+  const reflected = new T.WebGLRenderTarget(832, 480)
+  const mirror = new T.PerspectiveCamera()
+  const u = {
+    time: val(0),
+    clouds: val(clouds),
+    chop: val(ripples()),
+    grade: val(0),
+    storm: val(0),
+    dusk: val(0),
+    darkness: val(0),
+    mandovi: val(0),
+    sunDir: val(vec(0, 0, 0)),
+    haze: val(scene.fog.color),
+    reflectMatrix: val(new T.Matrix4()),
+    reflection: val(reflected.texture),
+    vessel: val(new T.Vector4()),
+    speed: val(0),
+  }
+  const sky = new T.Mesh(
+    new T.SphereGeometry(360, 40, 20),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      uniforms: u,
+      depthWrite: false,
+      vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: skyFragment.replace(
+        'gl_FragColor=vec4(col,1.);',
+        `gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
+    #include <colorspace_fragment>`,
+      ),
+    }),
+  )
+  sky.renderOrder = 3
+  const sea = new T.Mesh(
+    new T.PlaneGeometry(540, 116, 420, 115).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      uniforms: u,
+      vertexShader: vertex,
+      fragmentShader: waterShader,
+    }),
+  )
+  sea.position.set(0, surface, -54)
+  scene.add(sky, sea)
+  const flock = seabirds(scene)
+  const finish = finishingPass(renderer, light),
+    shower = rain(scene)
+  const quayPositions = lamps.map((l) => l.position.clone())
+  let mist = 0,
+    shadeInside = 0
+  let dusk = 0.12,
+    moon = 0,
+    i = 0
+  const c = (h) => new T.Color(h)
+  const shade = (target, a, b, c2) => target.copy(c(a)).lerp(c(b), dusk).lerp(c(c2), moon)
+  return function draw(
+    t,
+    dt,
+    cam,
+    period,
+    boat,
+    speed,
+    room,
+    lightMode = false,
+    district = null,
+    weather = 0,
+  ) {
+    let blend = 1 - Math.exp(-dt * 2.9)
+    dusk += ((period === 1 ? 0.94 : period === 2 ? 0 : 0.12) - dusk) * blend
+    moon += ((period === 2 ? 1 : 0) - moon) * blend
+    shadeInside += ((room && district ? 1 : 0) - shadeInside) * blend
+    const cloud = weather === 1 ? 1 : weather === 2 ? 0.48 : 0
+    mist += (cloud - mist) * blend
+    wet.value += ((weather === 2 ? 1 : 0) - wet.value) * blend
+    wind.value = t
+    glow.value = Math.min(1, 0.83 * dusk + moon + 0.12 * mist)
+    shower(t, room ? 0 : wet.value * (1 - 0.57 * moon))
+    u.storm.value = 0.22 * mist + 0.58 * wet.value
+    u.time.value = t
+    u.dusk.value = dusk
+    u.darkness.value = moon
+    sea.visible = !district
+    // In the westward views north is camera-right. Light Cheapside
+    // from the southeast during the morning market.
+    const west = district?.recipe.north > 0
+    if (district)
+      u.sunDir.value
+        .set(
+          district.id === 'city' ? -0.363 + 0.052 * dusk : west ? -0.82 + 0.32 * dusk : -0.74,
+          district.id === 'city' ? 0.549 - 0.265 * dusk - 0.29 * moon : 0.79 - 0.54 * dusk - 0.4 * moon,
+          district.id === 'city' ? 0.885 - 1.8 * dusk - 1.41 * moon : west ? -0.67 : 0.69 - 0.48 * dusk,
+        )
+        .normalize()
+    else u.sunDir.value.set(-0.54 + 0.33 * dusk, 0.62 - 0.43 * dusk - 0.26 * moon, -1).normalize()
+    // Keep the shadow grid stable in light space, including while Will turns.
+    const target = light.target.position
+    cam.getWorldDirection(forward)
+    target.copy(cam.position).addScaledVector(forward, district ? 8 : 3)
+    target.y = 1.7
+    across.crossVectors(light.shadow.camera.up, u.sunDir.value).normalize()
+    above.crossVectors(u.sunDir.value, across)
+    const pitch = (2 * light.shadow.camera.right) / light.shadow.mapSize.x
+    for (const axis of [across, above]) {
+      const s = target.dot(axis)
+      target.addScaledVector(axis, Math.round(s / pitch) * pitch - s)
+    }
+    light.position.copy(light.target.position).addScaledVector(u.sunDir.value, 67)
+    if (district) district.light(t, cam, lamps)
+    else
+      lamps.forEach((l, j) => {
+        l.position.copy(quayPositions[j])
+        l.intensity = 0.72 + 3.1 * dusk + 8.2 * moon + 0.22 * Math.sin(t * 6 + l.position.x)
+      })
+    const town = district?.id === 'city'
+    scene.fog.density = (town ? 0.00735 : district ? 0.0097 : 0.00515) + mist * 0.022 + wet.value * 0.002
+    shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
+    scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
+    scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8f9cac), wet.value * 0.58)
+    shade(light.color, 0xffe2b8, 0xffa669, 0xa4c9ff)
+    shade(dome.color, 0xb5d4ff, 0xa4b8e5, 0x6c80a7)
+    shade(dome.groundColor, 0xe8b6a3, 0xc38b77, 0x754e4c)
+    shade(fill.color, 0xf1e6d5, 0xffcbaf, 0x9caee2)
+    light.intensity = (3.92 - 0.85 * dusk - 2.79 * moon) * (1 - mist * 0.42 - wet.value * 0.52)
+    dome.intensity = (1.57 - 0.12 * dusk - 0.24 * moon + mist * 0.3) * (1 - 0.22 * shadeInside)
+    fill.intensity = (0.375 - 0.05 * dusk - 0.12 * moon) * (1 - 0.4 * shadeInside)
+    // Broad sky bounce on the faces turned away from the sun.
+    rim.position.set(2.7, 3.8, -6.8)
+    shade(rim.color, 0xb8defa, 0xffc298, 0x89baff)
+    rim.intensity = (0.86 - 0.28 * dusk - 0.59 * moon) * (1 - 0.83 * shadeInside - 0.13 * wet.value)
+    u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))
+    u.speed.value = speed
+    sky.position.copy(cam.position)
+    flock(t, moon)
+    cam.updateMatrixWorld()
+    const d = cam.getWorldDirection(vec(0, 0, 0))
+    const pond = district?.water
+    if (
+      (pond && !room) ||
+      (!district &&
+        (!room || d.z < -0.3) &&
+        (d.z < 0.5 || cam.position.z < 4) &&
+        (!lightMode || i++ % 2 === 0))
+    ) {
+      mirror.copy(cam, false)
+      mirror.position.y = 2 * (pond ? 0.008 : surface) - cam.position.y
+      d.y *= -1
+      mirror.lookAt(d.add(mirror.position))
+      mirror.updateMatrixWorld()
+      u.reflectMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
+      if (pond) {
+        pond.reflection.value = reflected.texture
+        pond.project.value.copy(u.reflectMatrix.value)
+        pond.pond.visible = false
+      }
+      sea.visible = false
+      renderer.shadowMap.autoUpdate = !light.shadow.map
+      renderer.setRenderTarget(reflected)
+      renderer.render(scene, mirror)
+      renderer.setRenderTarget(null)
+      renderer.shadowMap.autoUpdate = true
+      sea.visible = !district
+      if (pond) pond.pond.visible = true
+    }
+    const air = (1 - moon) * (1 + 0.24 * dusk + 0.36 * mist) * (1 - 0.88 * wet.value)
+    finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, town && !room)
+  }
+}

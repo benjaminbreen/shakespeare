@@ -1,0 +1,314 @@
+import * as T from 'three'
+import { makePerson } from '../players.js'
+import { plantFeet } from '../players/footing.js'
+import { showContacts } from '../players/contacts.js'
+import { drape } from '../players/drape.js'
+import { contact } from '../inn.js'
+import { clamp, delta, smooth, DT } from './encounter.js'
+
+const { sin, cos, abs, max, PI } = Math
+const mix = (a, b, t) => a + (b - a) * t
+const vec = (...a) => new T.Vector3(...a)
+function bookStack() {
+  const g = new T.Group()
+  function slab(x, y, z, w, h, d, color) {
+    const box = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ color }))
+    box.castShadow = box.receiveShadow = true
+    box.position.set(x, y, z)
+    g.add(box)
+  }
+  let h = 0
+  for (const [w, z, t, c] of [
+    [0.295, 0.188, 0.064, 0x612b1f],
+    [0.26, 0.177, 0.048, 0x253f39],
+    [0.213, 0.151, 0.048, 0x922e22],
+  ]) {
+    slab(0, h + t / 2, 0, w - 0.012, t - 0.01, z - 0.013, 0xdac398)
+    for (const a of [0.004, t - 0.004]) slab(0, h + a, 0, w, 0.008, z, c)
+    slab(0, h + t / 2, z * 0.5 - 0.004, w, t, 0.013, c)
+    for (const x of [-0.36, -0.29, 0.29, 0.36])
+      slab(x * w, h + t / 2, z * 0.5 + 0.003, 0.006, t - 0.01, 0.004, 0xe2ae5e)
+    h += t + 0.002
+  }
+  return g
+}
+function soleMarker(color) {
+  const g = new T.Group()
+  const m = new T.MeshBasicMaterial({
+    color,
+    opacity: 0.83,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    side: T.DoubleSide,
+  })
+  const shape = new T.Mesh(new T.RingGeometry(0.088, 0.098, 32).rotateX(-PI / 2), m)
+  shape.scale.z = 1.75
+  shape.position.z = 0.052
+  shape.renderOrder = 20
+  g.add(shape)
+  const toe = new T.Mesh(new T.CircleGeometry(0.019, 12).rotateX(-PI / 2), m)
+  toe.position.z = 0.213
+  toe.renderOrder = 20
+  g.add(toe)
+  return g
+}
+export function performer(scene, d, carry = false, fine = true) {
+  const actor = makePerson(d.kind, d.slot, d, fine)
+  const shadow = contact(scene, 1.04, 0.7, 0.012)
+  scene.add(actor.root)
+  const soles = [soleMarker(0xffe299), soleMarker(0x7fe4d2)]
+  for (const s of soles) scene.add(s)
+  const books = carry ? bookStack() : null
+  if (books) actor.spine.add(books)
+  const items = [actor.root, shadow, ...soles]
+  return {
+    actor,
+    shadow,
+    soles,
+    books,
+    body: {},
+    hide() {
+      items.forEach((o) => (o.visible = false))
+    },
+    dispose() {
+      for (const o of items) {
+        scene.remove(o)
+        o.traverse((n) => {
+          n.geometry?.dispose()
+          n.skeleton?.dispose()
+          if (o !== actor.root || n.parent === books) n.material?.dispose()
+        })
+      }
+    },
+  }
+}
+// Guide the wrist to a real position in chest space, preserving the
+// two measured segment lengths. The supporting elbow stays outside the ribs.
+function hold(limb, x, y, z, weight) {
+  const { shoulder, elbow, wrist, d } = limb
+  const v = vec(x, y, z).sub(shoulder.position),
+    a = elbow.position.length(),
+    b = wrist.position.length()
+  const length = clamp(v.length(), abs(a - b) + 0.002, a + b - 0.001)
+  const axis = v.normalize(),
+    bend = vec(0.54 * d, -0.91, -0.47)
+  bend.addScaledVector(axis, -bend.dot(axis)).normalize()
+  const along = (a * a + length * length - b * b) / (2 * length)
+  const u = axis
+    .clone()
+    .multiplyScalar(along)
+    .addScaledVector(bend, Math.sqrt(max(0, a * a - along * along)))
+  // Carry the hinge axis with the upper arm. Independently aiming the two
+  // segments can roll the elbow through a half turn while the hand returns.
+  const right = vec().crossVectors(axis, u).normalize()
+  const up = u.normalize().negate()
+  const q = new T.Quaternion().setFromRotationMatrix(
+    new T.Matrix4().makeBasis(right, up, vec().crossVectors(right, up)),
+  )
+  shoulder.quaternion.slerp(q, weight)
+  const pitch = -Math.acos(clamp((length * length - a * a - b * b) / (2 * a * b), -1, 1))
+  elbow.rotation.set(mix(elbow.rotation.x, pitch, weight), 0, 0)
+  wrist.rotation.y = mix(wrist.rotation.y, -0.29 * d, weight)
+}
+const pulse = (t, a, b, c) => smooth((t - a) / (b - a)) * (1 - smooth((t - b) / (c - b)))
+export function pose(f, s, marks = false) {
+  const { actor: a, shadow, soles, books, body } = f
+  const { hips, spine, head, limbs, root, profile: d } = a
+  root.visible = shadow.visible = true
+  root.position.set(s.x, 0, s.z)
+  root.rotation.y = s.angle
+  const dt = body.clock != null && s.clock > body.clock ? Math.min(0.083, s.clock - body.clock) : DT
+  if (s.freeFeet) body.feet = undefined
+  const r = s.react
+  const t = r ? (s.clock - r.time) * r.rate : 9
+  const kind = r?.kind || '',
+    force = r?.force || 0,
+    side = r?.side || 1
+  const weight = clamp(0.43 + 0.57 * force)
+  const impact = pulse(t, -0.004, 0.104, 0.49) * weight
+  const recover = pulse(t, 0.08, 0.31, 0.85) * weight
+  const attention = pulse(t, 0.11, 0.48, 1.88)
+  const answer = pulse(t, 0.3, 0.67, 1.45)
+  const turn = clamp(delta(r?.look ?? s.angle, s.angle), -1.5, 1.5)
+  const lift = kind === 'startle' || kind === 'cap'
+  const brace = kind === 'brace'
+  const mild = kind === 'brush' || kind === 'check'
+  const angry = kind === 'protest' || brace
+  const surprise = pulse(t, 0, 0.135, 0.55)
+  const check = r && kind === 'books' ? answer : 0
+  const hit = clamp((impact * 0.58 + recover * 0.5) * (mild ? 0.55 : 1) * (brace ? 0.7 : 1))
+  const idle = (1 - clamp(s.speed * 1.8)) * (1 - attention)
+  // Let Will settle first, then look round, check his satchel or touch
+  // his beard. A turn, collision, or object action takes priority.
+  const occupied = s.handsBusy || s.freeFeet || s.speed > 0.09 || t < 1.86 || s.prep > 0.04
+  body.still = occupied || !a.satchel ? 0 : (body.still || 0) + dt
+  const rest = body.still % 25.3
+  const survey = pulse(rest, 1.85, 2.68, 4.78) - pulse(rest, 15.4, 16.17, 17.9)
+  const pick = pulse(rest, 5.14, 5.93, 7.21)
+  const ponder = pulse(rest, 10.41, 11.16, 13.12)
+  const jacket = pulse(rest, 20.1, 20.83, 21.95)
+  const response = 1 - Math.exp(-dt * 18)
+  const settle = (value, goal) => mix(value || 0, goal, response)
+  body.survey = settle(body.survey, survey)
+  body.pick = settle(body.pick, pick)
+  body.ponder = settle(body.ponder, ponder)
+  body.jacket = settle(body.jacket, jacket)
+  const glance = clamp(
+    0.48 * s.look + turn * (attention * 0.46 + surprise * 0.37) + 0.095 * sin(s.clock * 1.35 + d.seed),
+    -0.8,
+    0.8,
+  )
+  const watch = s.prep || 0,
+    highGuard = ['John', 'Simon', 'Hal', 'Rob'].includes(d.name)
+  const act = {
+    gaze: clamp(glance + survey * 0.42 + 0.21 * ponder, -0.8, 0.8),
+    brow: watch * (highGuard ? -0.97 : 1.2) + surprise * (lift ? 2.2 : 1.5) - (angry ? answer * 1.5 : 0),
+    reacting: t < 1.65,
+    reset: !body.feet,
+    planted: !!body.feet,
+    blink: pulse(t, 0, 0.044, 0.133) * clamp(force + 0.2),
+    jaw: clamp(
+      (lift ? 0.64 : 0.31) * surprise +
+        (angry ? 0.78 : kind === 'startle' ? 0.41 : 0.09) * answer * abs(sin(t * 13)),
+    ),
+    smile: mix(d.kind === 'player' ? 0.24 : 0.04, angry ? -0.83 : -0.48, clamp(impact + attention)),
+    emotion: t > 0.18 && t < 1.45 ? (angry || kind === 'guard' ? 'wary' : check > 0.44 ? 'weary' : '') : '',
+  }
+  Object.assign(body, {
+    vx: s.dx,
+    vz: s.dz,
+    speed: s.speed,
+    clock: s.clock,
+    run: s.run,
+    hit,
+    dip: (brace ? 0.031 * impact : 0) + watch * (highGuard ? 0.045 : 0.017) + (s.motion?.compress || 0),
+  })
+  const speed = s.speed * (1 - 0.72 * hit)
+  if (s.face && t > 1.52 && watch < 0.12) Object.assign(act, s.face)
+  a.update(s.clock, dt, speed, 'idle', body.feet?.phase, act)
+  // Momentum arrives at the shoulder first, then the head follows. Settle
+  // into a held look after the catch step, preserving the original walk.
+  const twist = kind === 'turn' ? 0.85 : mild ? 0.32 : 0.48
+  const local = r ? delta(Math.atan2(r.nx, r.nz), s.angle) : 0
+  const loose = (r?.style ?? 0) * 0.17
+  const direction = cos(local)
+  const sway = sin(local)
+  spine.rotation.x +=
+    watch * (highGuard ? 0.12 : -0.056) +
+    clamp(s.lean * 0.1 - 0.105 * s.brake, -0.18, 0.15) +
+    (brace ? 0.35 : direction * (0.36 + loose * 0.55)) * impact +
+    (brace ? 0.14 : -0.11 * direction) * recover +
+    check * 0.21 +
+    answer * (angry ? 0.12 : kind === 'recoil' ? -0.1 : 0)
+  spine.rotation.y +=
+    watch * s.lead * 0.183 +
+    s.turn * 0.34 +
+    side * twist * (impact * 0.83 + recover * 0.53) +
+    turn * 0.3 * attention
+  spine.rotation.z +=
+    -0.52 * impact * sway + 0.19 * sway * recover - side * 0.09 * impact - 0.17 * s.turn * s.run
+  head.rotation.x +=
+    watch * (highGuard ? 0.1 : -0.051) +
+    surprise * (brace ? 0.17 : -0.17) +
+    0.22 * recover +
+    answer * (angry ? -0.11 : 0.02) +
+    0.16 * check
+  head.rotation.y += clamp(0.7 * s.look + turn * 0.75 * attention - side * impact * 0.4, -1.06, 1.06)
+  head.rotation.z += 0.13 * sway * impact + 0.087 * side * answer
+  const rocker = sin(s.clock * 0.82 + 1.31 * d.slot)
+  if (idle > 0.05) {
+    spine.rotation.z += idle * 0.023 * rocker
+    head.rotation.x += idle * 0.021 * sin(s.clock * 1.29 + d.slot)
+  }
+  spine.rotation.y += 0.13 * body.survey - 0.091 * body.pick + 0.062 * body.ponder
+  spine.rotation.x += 0.086 * body.pick + 0.075 * body.jacket
+  head.rotation.x += 0.21 * body.pick + 0.137 * body.jacket - 0.092 * body.ponder
+  head.rotation.y += 0.43 * body.survey - 0.25 * body.pick + 0.19 * body.ponder
+  head.rotation.z += 0.072 * body.ponder - 0.053 * body.jacket
+  if (books) {
+    const guard = clamp(0.25 * watch + 0.67 * impact + 0.74 * recover + 0.26 * attention)
+    books.position.set(
+      0.025 * side * impact,
+      0.161 + 0.087 * guard + 0.008 * sin(6 * s.clock),
+      0.235 - 0.008 * guard + 0.032 * max(0, d.weight),
+    )
+    books.rotation.set(
+      -0.045 + 0.23 * impact - 0.12 * recover,
+      0.084 * side * impact,
+      -0.042 + 0.137 * side * impact,
+    )
+  }
+  for (const l of limbs) {
+    const { d: sign, shoulder, elbow, wrist } = l
+    const dominant = sign === side ? 1 : 0.42
+    shoulder.rotation.z += watch * 0.143 * sign
+    elbow.rotation.x -= watch * (highGuard ? 0.53 : 0.28)
+    const strength = impact * 0.88 + recover * 0.72
+    shoulder.rotation.z +=
+      sign *
+      (strength * (mild ? 0.19 : brace ? 0.23 : lift ? 0.93 : 0.56) * (0.57 + 0.43 * dominant) +
+        0.175 * abs(s.turn) * s.run)
+    shoulder.rotation.x -= strength * (0.19 + dominant * 0.35) * (brace ? -0.47 : 1)
+    elbow.rotation.x -= strength * (brace ? 0.46 : 0.68) * dominant
+    wrist.rotation.y += strength * sign * 0.37
+    if (a.satchel && !s.handsBusy && !s.freeFeet && !r) {
+      if (sign < 0 && body.pick > 0.002) {
+        hold(l, -0.29, 0.012, -0.087, body.pick * 0.79)
+      } else if (sign > 0 && body.ponder > 0.002) {
+        const chin = vec(0.052, -0.112, 0.165).applyQuaternion(head.quaternion).add(head.position)
+        hold(l, chin.x + 0.008 * sin(13 * rest), chin.y - 0.013 + 0.014 * sin(9 * rest), chin.z, body.ponder)
+        wrist.rotation.x -= body.ponder * 0.42
+      } else if (sign > 0 && body.jacket > 0.002) {
+        hold(l, 0.145, 0.256 + 0.071 * sin(rest * 6), 0.208, body.jacket)
+      }
+    }
+    if (books) {
+      const p = vec(sign * 0.145, -0.021, 0.012)
+        .applyEuler(books.rotation)
+        .add(books.position)
+      hold(l, p.x, p.y, p.z, 1)
+      wrist.rotation.x = -0.19
+    } else if (kind === 'protest' || kind === 'guard') {
+      const w = pulse(t, 0.083, kind === 'protest' ? 0.48 : 0.25, kind === 'protest' ? 1.43 : 0.94)
+      const reply = sin(t * 15) * w * 0.038
+      hold(
+        l,
+        sign * (0.245 + 0.093 * (1 - dominant)),
+        0.27 + dominant * (0.21 + reply),
+        0.34 + 0.068 * dominant,
+        w * dominant,
+      )
+      wrist.rotation.x -= w * 0.65
+    } else if (kind === 'cap' && sign === side) {
+      const w = pulse(t, 0.042, 0.32, 1.1)
+      const p = vec(sign * 0.115, 0.104, 0.071)
+        .applyQuaternion(head.quaternion)
+        .add(head.position)
+      hold(l, p.x, p.y, p.z, w)
+    } else if (kind === 'recoil' || kind === 'turn' || kind === 'check') {
+      const w = pulse(t, 0.07, 0.27, 0.82) * dominant
+      hold(l, sign * 0.172, 0.405, 0.265, w)
+    } else if (brace) {
+      hold(l, 0.229 * sign, 0.226 + 0.06 * dominant, 0.209, recover * 0.86)
+    } else if (kind === 'startle') {
+      shoulder.rotation.x += side * sign * 0.51 * recover
+      elbow.rotation.x -= 0.43 * recover
+    }
+  }
+  // A leap, climb or deliberate slide owns its feet until contact. The
+  // next planted frame will seed both anchors at the new position.
+  if (!s.freeFeet) showContacts(a, shadow, plantFeet(a, body, dt))
+  drape(a, body, dt)
+  shadow.position.set(s.x, 0.009, s.z)
+  shadow.rotation.y = s.angle
+  for (let i = 0; i < 2; i++) {
+    const l = body.feet?.legs[i]
+    soles[i].visible = marks && !!l?.planted
+    if (soles[i].visible) {
+      soles[i].position.set(l.x, 0.014, l.z)
+      soles[i].rotation.y = l.yaw
+    }
+  }
+  return body.feet?.step || 0
+}

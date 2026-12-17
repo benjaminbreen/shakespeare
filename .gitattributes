@@ -1,0 +1,2 @@
+# The measurement export includes a byte order mark and CRLF for spreadsheets.
+*.csv -text whitespace=cr-at-eol

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+review/
+.env
+.env.*
+*.log
+.DS_Store
+release/*.html
+release/*.mp4
+release/*.jpg
+release/*.png
+release/*.pdf

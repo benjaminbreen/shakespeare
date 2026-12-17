@@ -1,0 +1,104 @@
+// Adapted from the Plague Simulator V2 portrait renderer.
+import { raw, tau, vec, tint } from './geometry.js'
+
+// A shaped sheet, optionally joined around a seam. Keep two UVs at the join
+// but average the normals so light passes over the seam without a crease.
+export function sheet(
+  b,
+  columns,
+  rows,
+  point,
+  color,
+  { wrap = false, reverse = false, material = 'base', uv = [1, 1] } = {},
+) {
+  const pos = [],
+    tex = [],
+    index = [],
+    light = []
+  for (let j = 0; j <= rows; j++)
+    for (let i = 0; i <= columns; i++) {
+      const u = i / columns,
+        v = j / rows
+      const [x, y, z, value = 1, tu = u, tv = v] = point(u, v, i, j)
+      pos.push(x, y, z)
+      tex.push(tu, tv)
+      light.push(value)
+      const k = j * (columns + 1) + i
+      if (i && j) index.push(k - columns - 2, k - columns - 1, k, k - columns - 2, k, k - 1)
+    }
+  if (reverse) index.reverse()
+  const shape = raw(pos, tex, index)
+  if (wrap) {
+    const n = shape.attributes.normal,
+      a = vec(),
+      d = vec()
+    for (let k = 0; k < n.count; k += columns + 1) {
+      a.fromBufferAttribute(n, k)
+        .add(d.fromBufferAttribute(n, k + columns))
+        .normalize()
+      n.setXYZ(k, a.x, a.y, a.z)
+      n.setXYZ(k + columns, a.x, a.y, a.z)
+    }
+  }
+  const offset = b.bins.get(material)?.color.length || 0
+  b.add(shape, 0, 0, 0, 1, 1, 1, color, null, material, uv)
+  const values = b.bins.get(material).color
+  for (let i = 0; i < light.length; i++) {
+    const k = offset + 3 * i
+    values[k] *= light[i]
+    values[k + 1] *= light[i]
+    values[k + 2] *= light[i]
+  }
+}
+
+// Each section runs around the vertical axis from the front to the right.
+// Profiles are ordered from the lower face to the upper face.
+export function rings(b, segments, profile, color, deform) {
+  sheet(
+    b,
+    segments,
+    profile.length - 1,
+    (u, v, i, j) => {
+      const a = u * tau,
+        s = Math.sin(a),
+        c = Math.cos(a)
+      const [y, rx, rz = rx, x = 0, z = 0, light = 1] = profile[j]
+      const p = [x + rx * s, y, z + rz * c, light]
+      return deform ? deform(p, a, s, c, j, v) : p
+    },
+    color,
+    { wrap: true },
+  )
+}
+
+// Sweeping a section down a curved centreline lets an entire finger, plant
+// stem or metal handle share one set of vertices at each bend.
+export function sweep(b, sections, color, sides = 7, axis = [0, 0, 1]) {
+  const pts = sections.map(([x, y, z]) => vec(x, y, z)),
+    guide = vec(...axis)
+  const frame = pts.map((p, j) => {
+    const t = pts[Math.min(j + 1, pts.length - 1)]
+      .clone()
+      .sub(pts[Math.max(0, j - 1)])
+      .normalize()
+    if (Math.abs(t.dot(guide)) > 0.98) guide.set(0, 1, 0)
+    const a = vec().crossVectors(guide, t).normalize(),
+      d = vec().crossVectors(t, a)
+    guide.copy(d)
+    return [a, d]
+  })
+  sheet(
+    b,
+    sides,
+    pts.length - 1,
+    (u, v, i, j) => {
+      const [a, d] = frame[j],
+        [x, y, z, r, light = 1, depth = 1] = sections[j]
+      const dx = r * Math.cos(u * tau),
+        dz = r * depth * Math.sin(u * tau)
+      return [x + a.x * dx + d.x * dz, y + a.y * dx + d.y * dz, z + a.z * dx + d.z * dz, light]
+    },
+    color,
+    { wrap: true },
+  )
+}

@@ -1,0 +1,19 @@
+node_modules/
+dist/
+review/
+.vercel/
+.env
+.env.*
+.DS_Store
+*.log
+__pycache__/
+
+# Keep the Rose source register and the illustrations used by the README.
+/release/*
+!/release/Rose measurements.csv
+!/release/Street life.jpg
+!/release/Goldsmiths at sundown.jpg
+!/release/Rain on Cheapside.jpg
+!/release/Goldsmiths Row.jpg
+!/release/Little Conduit.jpg
+!/release/Pauls.jpg

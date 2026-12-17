@@ -1,0 +1,685 @@
+import { westWalk } from '../west/walk.js'
+import * as T from 'three'
+import { rng } from '../motion.js'
+import { Frame, stocks } from './craft.js'
+import { earth, pool } from './land.js'
+import { building } from './building.js'
+import { furnish, roomTypes } from './interiors.js'
+import { citySkyline, parish, cross, pulpit } from './landmarks.js'
+import { grove } from './grove.js'
+import { cart, stall } from './goods.js'
+import { sign, fires, windowLight } from './effects.js'
+const { PI, sin, cos, abs, hypot, floor } = Math
+const sides = [-1, 1],
+  east = PI / 2,
+  west = -east
+export const shops = Object.fromEntries(Object.entries(roomTypes).map(([key, room]) => [key, room.name]))
+export const walks = {
+  city: {
+    name: 'Cheapside',
+    label: 'City of London',
+    start: [2.64, 13.02, -0.079, 0.051],
+    shops: ['stationer', 'mercer', 'greyhound'],
+    north: east,
+    marker: [-0.88, -11],
+    subject: 'The broken Cross',
+    text: 'In 1581 attackers mutilated the figures on Cheapside Cross. A damaged Virgin stayed bound in place until the repairs of 1595. This view looks west along the shops towards the broad, spireless tower of old St Paul’s.',
+    url: 'https://mapoflondon.uvic.ca/edition/6.3/ELEA1.htm?name=STAN17&spelling=The+Standard+in+Cheapside',
+    credit: 'Map of Early Modern London · Eleanor Cross',
+  },
+  edge: {
+    name: 'Spital Fields',
+    label: 'Outside Bishopsgate',
+    start: [-1.15, 4.25, 0.63, -0.03],
+    shops: ['weaver', 'bakehouse'],
+    north: 0,
+    marker: [13, -10],
+    subject: 'The old pulpit',
+    text: 'John Stow remembered the old pulpit looking west across the Spital churchyard. The mayor and aldermen sat to its south. In 1594 a new pulpit faced south. We are a year too early for that change.',
+    url: 'https://mapoflondon.uvic.ca/stow_1598_BISH1.htm',
+    credit: 'John Stow · A Survey of London, 1598',
+  },
+  village: {
+    name: 'Stoke Newington',
+    label: 'Middlesex',
+    start: [-1.91, 4.64, 0.438, -0.075],
+    shops: ['inn', 'farm'],
+    north: east,
+    marker: [9, -15.53],
+    subject: 'St Mary’s south porch',
+    text: 'William Patten rebuilt St Mary’s in the sixteenth century. Look for the red brick, forked window tracery and south porch. The present north aisle, spire and dated stone on the porch all came later. The form of the earlier north side is uncertain.',
+    url: 'https://historicengland.org.uk/listing/the-list/list-entry/1235419',
+    credit: 'Historic England · The old church, entry 1235419',
+  },
+  hamlet: {
+    name: 'Shacklewell',
+    label: 'Middlesex',
+    start: [-2.47, 7, 0.311, 0.05],
+    shops: ['farm', 'bakehouse'],
+    north: 0,
+    marker: [4, 1],
+    subject: 'At the water’s edge',
+    text: 'A manor is recorded here by the turn of the sixteenth century. Later plans suggest a small settlement. The pond, green, gardens and the spacing of these cottages are one possible arrangement.',
+    url: 'https://consultation.hackney.gov.uk/planning/shacklewell-green-ca/supporting_documents/Draft%20Shacklewell%20Green%20Conservation%20Area%20Appraisal.pdf#page=14',
+    credit: 'Hackney · Shacklewell Green appraisal, p. 14',
+  },
+}
+// Streets are planned in metres. Separate random streams keep a new detail
+// on one facade from changing the fields or the street plan.
+export function settlement(id, seed) {
+  const recipe = walks[id],
+    root = new T.Group()
+  const district = id === 'hamlet' ? 'village' : id
+  const urban = id === 'city',
+    r = rng(seed ^ 35127),
+    detail = rng(seed ^ 48756)
+  const b = new Frame(root),
+    horizon = new Frame(root),
+    land = earth(root, district, seed),
+    plants = grove(root, seed + 518)
+  const rooms = [],
+    blocks = [],
+    chimneys = [],
+    lamps = [],
+    people = [],
+    plots = []
+  let stream,
+    number = 0,
+    water = null
+  const pick = (a) => a[floor(r() * a.length)]
+  function block(x, z, w, d, high = true) {
+    blocks.push({ x: x - w / 2, z: z - d / 2, X: x + w / 2, Z: z + d / 2, high })
+  }
+  function plot(x, z, a, width, depth, levels, room = null, far = false, style = district) {
+    const c = cos(a),
+      s = sin(a),
+      u = abs(c),
+      v = abs(s)
+    const transform = ([i, j, k]) => [x + c * i + s * k, j, z - s * i + c * k]
+    function localBlock(i, k, w, d, high = true) {
+      block(x + c * i + s * k, z - s * i + c * k, w * u + d * v, d * u + w * v, high)
+    }
+    // A shop has its own bounds, so its books and furnishings can
+    // leave the view independently of the street or the other shops.
+    const frame = urban && room ? new Frame(root) : far ? horizon : b
+    const solids = []
+    const design = {
+      rearStack: roomTypes[room]?.hearth,
+      district: style,
+      seed: (seed * 71 + ++number * 3673) | 0,
+      quality: far ? 'far' : 'near',
+      width,
+      depth,
+      levels,
+      room,
+      trade: room || ['bakehouse', 'weaver', 'mercer', ''][floor(detail() * 4)],
+      material: (k, m) => frame.material(k, m),
+      block: (i, k, w, d) => {
+        solids.push([i, k, w, d])
+        localBlock(i, k, w, d, false)
+      },
+      lamp: (i, j, k, power) => lamps.push([transform([i, j, k]), power]),
+    }
+    const front = x - (s * depth) / 2,
+      side = z - (c * depth) / 2
+    plots.push([front, side, width, depth, levels])
+    if (!far) land.plot(front, side, width, depth, a)
+    if (style === 'city' && !room && x < 0 && z > -11 && z < 24) design.trade = 'goldsmith'
+    frame.local(x, 0, z, a, () => {
+      const { chimney } = building(frame, design)
+      if (chimney && !far && (room || detail() < 0.38)) chimneys.push(transform(chimney))
+      if (!far && (room || (style === 'city' && detail() < 0.68))) {
+        const device = roomTypes[room]?.device ?? (design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6))
+        sign(frame, -width * 0.301, device)
+      }
+      if (!room) {
+        localBlock(0, -depth / 2 + 0.18, width, depth + 0.49)
+        return
+      }
+      for (const m of sides) {
+        localBlock(m * (width / 4 + 0.43), -0.006, width / 2 - 0.86, 0.25)
+        localBlock(m * (width / 2 - 0.063), -depth / 2, 0.19, depth)
+      }
+      localBlock(0, 0.016, width, 0.2, 'lintel')
+      localBlock(0, -depth + 0.05, width, 0.21)
+      const record = furnish(frame, design)
+      windowLight(
+        root,
+        design,
+        transform,
+        solids,
+        (district === 'city' ? s < 0 : c > 0 || s < 0) ? 0.98 : 0.37,
+      )
+      const [dx, , dz] = transform([0, 0, 2.8])
+      rooms.push({
+        ...record,
+        id: id + '.' + room,
+        key: room,
+        name: shops[room],
+        x,
+        z,
+        a,
+        approach: [dx, dz, -a, 0.069],
+        view: transform(record.view),
+        focus: transform(record.focus),
+        has: (X, Z) => {
+          const i = (X - x) * c - (Z - z) * s,
+            k = (Z - z) * c + (X - x) * s
+          return abs(i) < width / 2 && k < -0.045 && k > -depth
+        },
+      })
+    })
+    if (urban && room) frame.complete()
+    if (!far && !urban)
+      land.way(
+        [
+          [x, z],
+          [x + s * 3.8, z + c * 3.8],
+        ],
+        room ? 1.82 : 1.25,
+        0.13,
+      )
+  }
+  function hedge(x, z, X, Z, h = 1.28) {
+    plants.hedge(x, z, X, Z, h)
+    block((X + x) / 2, (Z + z) / 2, abs(X - x) + 0.36, abs(Z - z) + 0.36, h > 1.3)
+    land.spot((X + x) / 2, (Z + z) / 2, abs(X - x) + 1.4, abs(Z - z) + 1.4, 0.65)
+  }
+  function garden(x, z, w, d) {
+    plants.garden(x, z, w, d)
+    block(x, z, w + 0.13, d + 0.13, false)
+  }
+  function tree(x, z, h, type) {
+    plants.tree(x, 0, z, h, type)
+    block(x, z, h * 0.064, h * 0.064)
+    land.spot(x, z, h * 0.35, h * 0.29, 0.8)
+    plants.patch(x, z, h * 0.175, 38)
+  }
+  function enclosure(x, z, X, Z, h = 1.18) {
+    const n = Math.ceil(hypot(X - x, Z - z) / 3.65)
+    b.along([x, z], [X, Z], 0, (length) => {
+      b.box(0, h * 0.5, 0, length, h, 0.31, 0xe7cfb8, null, 'brick')
+      for (const side of sides) {
+        b.wall(
+          [(-side * length) / 2, 0.158 * side],
+          [(side * length) / 2, 0.158 * side],
+          0,
+          h,
+          0xffeae1,
+          'brick',
+          [0.56, 0.56, 0.86, 0.86],
+        )
+      }
+    })
+    b.bar([x, z], [X, Z], h, 0.105, 0.422, 0xe1c7aa, 'stone')
+    for (let i = 0; i <= n; i++) {
+      const p = [x + ((X - x) * i) / n, z + ((Z - z) * i) / n]
+      b.post(p, 0, h + 0.093, 0.465, 0xeecab5, 'brick')
+      b.post(p, h + 0.087, h + 0.215, 0.54, 0xf1d6b3, 'stone')
+    }
+    block((x + X) / 2, (z + Z) / 2, abs(X - x) + 0.444, abs(Z - z) + 0.444, h >= 1.4)
+  }
+  const booths = new T.Group(),
+    temporary = new Frame(booths)
+  if (urban) root.add(booths)
+  function goods(x, z, a, wagon, produce = true) {
+    const w = wagon ? 1.72 : 3.17,
+      d = wagon ? 3.25 : 1.52
+    const frame = urban && !wagon ? temporary : b
+    frame.local(x, 0, z, a, () => (wagon ? cart : stall)(frame, seed + floor(x * 136), produce))
+    const X = abs(cos(a)) * w + abs(sin(a)) * d,
+      Z = abs(cos(a)) * d + abs(sin(a)) * w
+    block(x, z, X, Z, !wagon || produce)
+    if (frame === temporary) blocks.at(-1).booth = true
+    land.spot(x, z, X, Z, 1)
+  }
+  function person(x, z, a, path = 0, kind = 'porter') {
+    people.push({ x, z, a, kind, path: path ? { x: 0, z: path, phase: detail() * 6 } : null })
+  }
+  function city() {
+    citySkyline(horizon)
+    land.way(
+      [
+        [0, 86],
+        [0, 38],
+        [0.07, 10],
+        [-0.37, -10],
+        [0, -49],
+      ],
+      16,
+      0.89,
+    )
+    for (const m of sides) {
+      land.way(
+        [
+          [m * 4.55, 79],
+          [m * 3.4, 5],
+          [m * 3.68, -39],
+          [m * 4, -48],
+        ],
+        3.3,
+        0.49,
+        true,
+      )
+    }
+    stream = westWalk({ root, block, land, plots, seed, chimneys, plot, tree, plants, blocks, lamps })
+    cross(b, -0.88, -11)
+    block(-0.88, -11, 4.26, 4.26)
+    land.spot(-0.88, -11, 4.94, 4.65, 0.99)
+    goods(-5.48, -3.28, east, false)
+    goods(5.67, -12.15, west, false, false)
+    goods(5.42, 9.44, -0.092, true, false)
+    goods(-5.3, -22.37, 0.1, true, false)
+    goods(5.77, 21.3, west, false)
+    goods(-5.35, 16.52, east, false, false)
+    goods(6.42, -35.34, west, false, false)
+    goods(-6.1, -28.34, -0.12, true, true)
+    temporary.complete()
+    // Market-day pedestrians are assigned by cheap/street.js.
+  }
+  function edge() {
+    land.way(
+      [
+        [1, 80],
+        [0.5, 28],
+        [0, 4],
+        [-1.2, -19],
+        [-2.5, -76],
+      ],
+      7.82,
+      0.344,
+      true,
+    )
+    land.way(
+      [
+        [2, -8],
+        [11, -9],
+        [13, -10],
+      ],
+      2.87,
+      0.16,
+    )
+    plot(-5.75, 3, east, 7.64, 7.9, 2, 'weaver')
+    plot(6.51, 9.56, west, 7.64, 8.1, 2, 'bakehouse')
+    for (const m of sides) {
+      let z = m < 0 ? 7 : 13.6
+      while (z < 62) {
+        const w = 4.45 + 2.9 * r()
+        plot(
+          m * (5.8 + 1.46 * r()),
+          z + 0.63 + w / 2,
+          -m * east,
+          w,
+          6.45 + 3 * r(),
+          2 + (r() < 0.31 ? 1 : 0),
+          null,
+          z > 32,
+        )
+        z += w + 0.69
+      }
+      for (let i = 0; i < 7; i++)
+        plot(m * (26 + r() * 2), 9 + i * 7.53, -m * east, 5 + r() * 2, 7.14, 1 + floor(r() * 2), null, true)
+    }
+    plot(-6.91 - r() * 0.92, -5.08, east, 6.21 + r() * 0.94, 7.93, 2)
+    plot(-7.76 - r(), -14.9 + r(), east, 5.96 + r() * 1.52, 7.6, 1)
+    plot(15.31, 0.24, PI, 9.66, 4.93, 2)
+    pulpit(b, 13, -10)
+    block(13, -10, 4.1, 4.1)
+    land.spot(13, -10, 3.76, 3.5, 0.9)
+    enclosure(5.24, -6.58, 5.24, 0.2)
+    enclosure(5.24, -10.55, 5.24, -22.5)
+    enclosure(5.24, -22.5, 25, -22.5)
+    enclosure(25, -22.5, 25, 0.2)
+    enclosure(5.24, 0.2, 10.45, 0.2)
+    enclosure(20.18, 0.2, 25, 0.2)
+    tree(20, -6, 9, 'elm')
+    tree(21, -17.35, 11, 'ash')
+    tree(9, -18.2, 7, 'hawthorn')
+    tree(5.3, 3.04, 7.29, 'elm')
+    tree(-8.66, -21.58, 9.66, 'elm')
+    for (let j = 0; j < 4; j++) {
+      garden(-11 - j * 6.8, -29, 5.65, 10.36)
+      garden(30.89, -19 + 8 * j, 7.1, 6.78)
+      tree(-21.44, -18 + j * 7.1, 6.4, 'apple')
+    }
+    hedge(5.3, -24.6, 32, -24.6)
+    for (const x of [10, 19, 28]) garden(x, -31.4, 7.18, 9.27)
+    hedge(-6.68, -24.1, -6.68, -42)
+    hedge(-34.66, -20.5, -15.6, -20.5)
+    goods(4, -3, 0, true, false)
+    person(2, 1.22, 0, 12, 'woman')
+    person(-3.16, -7.94, -0.6, 7, 'porter')
+    person(9.17, -11.57, 1)
+    person(-4.2, -6.71, 1.34, 0, 'player')
+    person(3.35, 14.2, 2.18, 0, 'woman')
+    for (let j = 0; j < 9; j++) plot(-9 - r() * 3, -40 - j * 7, east, 4.6 + r() * 1.75, 6, 2, null, true)
+  }
+  function village() {
+    land.way(
+      [
+        [1.03, 84],
+        [-0.47, 24],
+        [0, 3],
+        [-1, -13],
+        [-3.6, -38],
+        [0.18, -82],
+      ],
+      5.8,
+      0.126,
+      true,
+    )
+    land.way(
+      [
+        [-2, -6],
+        [-17, -8],
+        [-46, -6],
+      ],
+      3.68,
+      0.04,
+      true,
+    )
+    land.way(
+      [
+        [1, -15.45],
+        [12, -15.45],
+      ],
+      2.45,
+      0.21,
+    )
+    plot(-6.79, 1, east, 8.23, 8, 2, 'inn')
+    plot(8.46, 10.28, west, 7.52, 8.49, 2, 'farm')
+    parish(b, 18, -12)
+    block(17, -12, 10.65, 18.33)
+    block(18, -22.2, 5, 4.77)
+    block(10.65, -15.5, 3.53, 3.64)
+    block(13.59, -1.34, 4.39, 3.29)
+    enclosure(5.21, 1.2, 5.21, -13.95, 0.92)
+    enclosure(5.21, -17, 5.21, -27.21, 0.92)
+    enclosure(5.21, -27.21, 26, -27.21, 0.92)
+    enclosure(26, -27.21, 26, 1.2, 0.92)
+    enclosure(26, 1.2, 5.21, 1.2, 0.92)
+    tree(8.36, -3.12, 5.83, 'apple')
+    tree(8.49, -23.86, 9.6, 'ash')
+    tree(21.65, -0.51, 9, 'elm')
+    tree(7.06, 4, 8.4, 'elm')
+    tree(-5.17, 8.5, 9.2, 'ash')
+    tree(-10, -10.91, 8, 'elm')
+    garden(12.82, 19.24, 9.52, 6.57)
+    hedge(4.97, 15.58, 4.97, 25.18)
+    hedge(-5.45, 10.41, -5.45, 20)
+    goods(-4.32, -2.74, 0.18, true, false)
+    person(-4.12, 2.66, -1.2, 0, 'woman')
+    person(1.11, 0, 1, 13, 'player')
+    person(3.6, -15.31, 2.23)
+    person(-2, -14, 0.2, 5, 'woman')
+    for (const m of sides) {
+      let z = m === 1 ? 25 : 21
+      for (let i = 0; i < 5; i++) {
+        plot(m * (6.61 + 2 * r()), z + 3, -m * east, 5 + 2.61 * r(), 6.8, pick([1, 2]), null, z > 36)
+        z += 9 + 4 * r()
+      }
+    }
+    for (let i = 0; i < 5; i++)
+      plot(-8.97 - 1.56 * r(), -16 - 9.7 * i, east, 5.5 + 2 * r(), 6.92, pick([1, 2]), null, i > 2)
+    plot(6.99, -35, west, 8.1, 7, 2)
+    garden(-23, 1.77, 9.4, 8.9)
+    hedge(-17.46, 10, -17.46, -3)
+  }
+  function hamlet() {
+    land.way(
+      [
+        [1, 78],
+        [1.26, 22],
+        [0, 7],
+        [-2.5, -5],
+        [-2.01, -14],
+        [4, -26],
+        [19, -74],
+      ],
+      4.22,
+      0,
+      true,
+    )
+    land.way(
+      [
+        [-2, -13],
+        [12, -14],
+        [25, -11],
+        [45, -13],
+      ],
+      2.78,
+      0,
+      true,
+    )
+    land.way(
+      [
+        [1, 5],
+        [12, 4],
+        [23, 8],
+        [36, 7],
+      ],
+      2.65,
+      0.02,
+    )
+    water = pool(root, b, 6.8, -5.4, 6.29, 6.84, seed)
+    for (let j = -6; j <= 6; j++) block(6.8, -5.4 + j, 12.2 * Math.sqrt(1 - (j * j) / 46.7), 1.035, false)
+    tree(12.3, -1.1, 8.52, 'willow')
+    tree(1.31, -9.37, 6.7, 'willow')
+    tree(-6.12, 7.09, 8.9, 'elm')
+    tree(16.42, -5.68, 8.2, 'ash')
+    tree(20.21, 10.7, 10.7, 'oak')
+    plot(-8.42, 1.31, east, 7.73, 7.66, 1, 'farm')
+    plot(10.93, -17.18, 0, 7.72, 7.73, 2, 'bakehouse')
+    plot(18.82 + r() * 1.8, 0.29 - r() * 0.73, west, 5.44 + 2.1 * r(), 6.54, 1)
+    plot(-9.9 - r() * 1.9, -12.34 + r() * 1.82, east, 5.27 + r() * 2.9, 7.51 + r() * 1.24, pick([1, 2]))
+    plot(9.55 + r() * 2, 13.95 + 1.58 * r(), PI, 6.97 + 1.25 * r(), 6.41, 1)
+    plot(14.7, -38.94, 0, 11.44, 8.47, 2, null, false, 'edge')
+    garden(-13, 10.7, 9.84, 6.59)
+    garden(22, -18.64, 9.48, 8.35)
+    hedge(-6.73, 9.33, -6.73, 24)
+    hedge(-7, -5, -7, -8.91)
+    hedge(-6, -17.37, -6, -31)
+    hedge(16.5, -15.6, 16.5, -27.36)
+    hedge(5.21, 18.21, 5.21, 31.32)
+    hedge(14.23, 11.15, 37, 11.15)
+    for (let i = 0; i < 12; i++)
+      tree(-12 - floor(i / 4) * 4.63 + r(), -18.94 - (i % 4) * 4.72 + r(), 3.89 + 1.37 * r(), 'apple')
+    for (let j = 0; j < 6; j++) plot(7.54 + 10 * j, 23.75 + 6 * r(), PI, 4.91 + 2.28 * r(), 6, 1, null, true)
+    for (let j = 0; j < 4; j++)
+      plot(-12 - j * 9.71, 20.61 + 7 * r(), PI, 4.81 + 2.51 * r(), 6, pick([1, 2]), null, true)
+    goods(-5.84, -3.44, -0.21, true, true)
+    person(-3.97, -0.2, 0, 2, 'woman')
+    person(7.88, -14.04, 0.8)
+    person(5.08, 3.52, -0.63)
+  }
+  function rails(x, z, X, Z) {
+    const total = hypot(X - x, Z - z),
+      n = Math.ceil(total / 2.1)
+    let last = [x, z]
+    for (let j = 0; j <= n; j++) {
+      const f = j / n,
+        p = [x + f * (X - x), z + f * (Z - z)]
+      b.post(p, 0, 1.13 + detail() * 0.131, 0.12, 0x87603e)
+      if (j > 0) for (const y of [0.436, 0.931]) b.bar(last, p, y, 0.13, 0.075, 0x8f6945)
+      last = p
+    }
+    block((X + x) / 2, (Z + z) / 2, abs(X - x) + 0.15, abs(Z - z) + 0.15, false)
+  }
+  function rick(x, z, h) {
+    const w = h * 0.51
+    b.cyl(x, h * 0.286, z, w, w * 0.87, h * 0.574, 0xffe4a1, 12, null, 'straw')
+    b.cyl(x, h * 0.76, z, 0.11, w * 1.14, h * 0.49, 0xf2d895, 12, null, 'straw')
+    for (let j = 0; j < 12; j++) {
+      const a = (PI * j) / 6
+      b.beam([x, h, z], [x + w * 1.13 * cos(a), h * 0.522, z + w * 1.13 * sin(a)], 0.031, 0.032, 0x9e743e)
+    }
+    b.post([x, z], h - 0.15, h + 0.23, 0.061, 0x76471e)
+    land.spot(x, z, 2.2 * w, 2.2 * w, 0.86)
+    block(x, z, w * 1.97, w * 1.97)
+  }
+  function fringe() {
+    if (id === 'hamlet') {
+      rails(-8.44, -3.32, -15.48, -3.32)
+      rails(-7.97, -8.81, -17.17, -8.81)
+      rails(17.48, -10.31, 26.17, -10.31)
+      rick(-10.66, -6.43, 2.82)
+      rick(-13.61, -6.64, 2.13)
+      rick(23.82, -7.69, 3.22)
+      for (let j = 0; j < 4; j++) tree(-5 - j * 3, -35 - r() * 3, 6 + r() * 5, pick(['ash', 'oak', 'poplar']))
+    }
+    if (id === 'village') {
+      rails(-5.21, 10.22, -12.62, 10.22)
+      rails(-6.41, -11.57, -6.41, -22.18)
+      rick(-10.36, 13.31, 3.76)
+      rick(-14.16, 12.91, 2.97)
+    }
+    if (id === 'edge') {
+      rails(-14.81, -22.77, -27.68, -22.77)
+      rick(21.09, -40.96, 3.48)
+      rick(24.76, -41.14, 3.04)
+      plants.hedge(-35, -40, -9, -40, 1.19)
+    }
+    // Break up the distant horizon with lines of trees along field boundaries.
+    for (const side of sides) {
+      for (let j = 0; j < 3; j++) {
+        const z = side * (43 + j * 11 + r() * 4),
+          x = side * (2 + r() * 5)
+        if (id === 'edge' && side > 0) continue
+        for (let k = 0; k < 14; k++) {
+          const X = x + 3.53 * k * side,
+            Z = z + sin(k * 0.5)
+          plants.tree(X, 0, Z, 3.42 + 5.81 * r(), pick(['hawthorn', 'ash', 'oak', 'elm']), true)
+        }
+      }
+    }
+    for (let j = 0; j < 151; j++) {
+      const a = r() * PI * 2,
+        v = 41 + r() * 66
+      const x = v * sin(a),
+        z = v * cos(a)
+      if (abs(x) < 6.75 || (id === 'edge' && z > 0 && abs(x) < 34)) continue
+      plants.tree(x, 0, z, 5 + r() * 10, pick(['elm', 'oak', 'ash', 'poplar']), true)
+    }
+    for (let j = 0; j < 67; j++) {
+      const x = r() * 65 - 32.5,
+        z = r() * 69 - 34
+      if (abs(x) < 6.56 || plots.some(([X, Z, w, d]) => hypot(X - x, Z - z) < Math.max(w, d) * 0.89)) continue
+      if (
+        (id === 'hamlet' && hypot(x - 6.8, z + 5.4) < 9) ||
+        (id === 'village' && x > 5 && x < 26 && z < 1 && z > -27)
+      )
+        continue
+      plants.patch(x, z, 2.33 + r() * 1.66, 37)
+    }
+    for (let j = 0; j < 119; j++) {
+      const x = pick(sides) * (id === 'hamlet' ? 3.27 : 4.15) + r() * 1.27,
+        z = r() * 66 - 33
+      if ((id === 'hamlet' && x > 0 && z < 2 && z > -12) || rooms.some((q) => abs(q.z - z) < 1.5)) continue
+      plants.patch(x, z, 0.93, 12)
+    }
+    for (let j = 0; j < 570; j++) {
+      const x = pick(sides) * (2.75 + r() * 18),
+        z = r() * 60 - 30
+      if (plots.some(([X, Z, w, d]) => abs(X - x) < d / 2 + 0.3 && abs(Z - z) < w / 2 + 0.3)) continue
+      if (
+        (id === 'edge' && abs(x) < 4.5) ||
+        (id === 'hamlet' && hypot(x - 6.8, z + 5.4) < 6.46) ||
+        (id === 'village' && x > 10 && x < 23 && z < -2 && z > -24)
+      )
+        continue
+      plants.patch(x, z, 0.52 + r() * 0.98, 6)
+    }
+    for (const m of sides)
+      for (let j = 0; j < 4; j++) {
+        const x = m * (41 + r() * 17),
+          z = -41 + j * 22
+        plants.hedge(x, z, x, z + 19, 1.41 + r() * 0.51)
+      }
+  }
+  ;({ city, edge, village, hamlet })[id]()
+  if (!urban) {
+    fringe()
+    plants.finish()
+  }
+  // Gravel, bruised leaves and straw gather where foot traffic is lighter.
+  const litter = rng(seed + 734)
+  for (let i = 0; i < (urban ? 6740 : 1930); i++) {
+    const span = urban ? 7.82 : id === 'edge' ? 4.74 : 3.8
+    const yard = urban && i >= 3820
+    const x = yard ? -17 + 44 * litter() : (i >= 1930 ? 11 : span) * litter() ** 0.58 * (i % 2 ? -1 : 1),
+      z = yard ? -76 - 74 * litter() : i >= 1930 ? -30 - 46 * litter() : (litter() - 0.5) * 61
+    if (id === 'hamlet' && hypot(x - 6.8, z + 5.4) < 7) continue
+    const rot = litter() * 6.28,
+      len = litter() ** 2
+    const size = 0.013 + len * 0.058
+    if (i % 3 === 0 || (yard && i % 4 === 0)) {
+      b.local(x, -0.006, z, rot, () => {
+        const leaf = i % 4 === 0 || (i >= 1930 && i % 7 === 1)
+        const w = leaf ? 0.52 : 0.045
+        b.face(
+          [-size, 0, -size * w],
+          [size, 0.005, -size * w * 0.47],
+          [size, 0.006, size * w * 0.56],
+          [-size, 0.008, size * w],
+          i % 2 ? 0x9b5726 : 0xc78d3f,
+          'base',
+        )
+      })
+    } else if (i % (i >= 1930 ? 23 : 7) === 0) {
+      b.ball(
+        x,
+        -0.012,
+        z,
+        size * 1.23,
+        0.012 + size * 0.42,
+        size * 0.85,
+        [0x87674a, 0x947752, 0x806652, 0x563c29][i % 4],
+        [0, rot, 0],
+        4,
+      )
+    } else {
+      land.spot(x, z, 0.05 + len * 0.11, 0.03 + len * 0.14, 0.26 + len * 0.44)
+    }
+  }
+  horizon.complete({}, false)
+  b.complete()
+  land.finish()
+  const light = fires(root, chimneys, lamps)
+  function dispose() {
+    const shared = new Set(Object.values(stocks()))
+    for (const m of [...shared]) if (m.map) shared.add(m.map)
+    const dispose = new Set()
+    root.traverse((o) => {
+      if (o.geometry && !o.isSprite) dispose.add(o.geometry)
+      if (o.isInstancedMesh) dispose.add(o)
+      if (o.userData.surface) dispose.add(o.userData.surface)
+      for (const m of [o.customDepthMaterial, o.material])
+        if (m && !shared.has(m)) {
+          dispose.add(m)
+          if (m.map && !m.map.userData.persistent && !shared.has(m.map)) dispose.add(m.map)
+        }
+    })
+    root.removeFromParent()
+    for (const item of dispose) item.dispose()
+  }
+  return {
+    id,
+    root,
+    recipe,
+    rooms,
+    water,
+    blocks,
+    people,
+    booths,
+    stream,
+    seed,
+    light,
+    dispose,
+    plots,
+    update: (t, p) => {
+      plants.update(t)
+      stream?.detail?.(t, p)
+    },
+    roomAt: (x, z) => rooms.find((q) => q.has(x, z)),
+  }
+}

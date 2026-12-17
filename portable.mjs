@@ -1,0 +1,74 @@
+import { build } from 'vite'
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
+mkdirSync('release', { recursive: true })
+for (const [source, script, cssSource, dest] of [
+  ['rose.html', 'src/rose/theatre.js', 'src/rose/rose.css', 'The Rose'],
+  ['index.html', 'src/main.js', 'src/style.css', 'Shakespeare in Trouble'],
+  ['lab.html', 'src/lab/lab.js', 'src/lab/style.css', 'Character Lab'],
+]) {
+  const out = await build({
+    configFile: false,
+    build: {
+      write: false,
+      minify: 'esbuild',
+      chunkSizeWarningLimit: 1500,
+      rollupOptions: { input: script, output: { format: 'iife', inlineDynamicImports: true } },
+    },
+  })
+  const js = out.output.find((f) => f.type === 'chunk').code
+  const html = readFileSync(source, 'utf8')
+  const images = {}
+  let licenses = readFileSync('node_modules/three/LICENSE', 'utf8')
+  for (const name of readdirSync('public/art')) {
+    const file = readFileSync('public/art/' + name)
+    if (name.endsWith('.txt')) licenses += '\n' + file.toString()
+    else
+      images[name] =
+        'data:' +
+        (name.endsWith('.woff2') ? 'font/woff2' : 'image/webp') +
+        ';base64,' +
+        file.toString('base64')
+  }
+  const css = readFileSync(cssSource, 'utf8').replace(/\/art\/([\w.-]+)/g, (_, name) => images[name])
+  for (const file of Object.keys(images))
+    if (
+      file.endsWith('woff2') ||
+      source === 'lab.html' ||
+      (source !== 'rose.html' && file === 'plaster.webp')
+    )
+      delete images[file]
+  const page = html
+    .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
+    .replace(
+      /<script type="module".*?<\/script>/,
+      () =>
+        '<script>window.art=' +
+        JSON.stringify(images) +
+        ';' +
+        js.replaceAll('</script', '<\\/script') +
+        '</script>\n<!--' +
+        licenses.replaceAll('--', '—') +
+        '-->',
+    )
+  writeFileSync('release/' + dest + '.html', page)
+  if (source === 'index.html')
+    writeFileSync('release/London and Environs.html', page.replace('<body>', '<body data-tour="city">'))
+  if (source === 'index.html')
+    writeFileSync(
+      'release/A Day in Cheapside.html',
+      page
+        .replace('<body>', '<body data-tour="city">')
+        .replace('Shakespeare in Trouble · London, 1593', 'A Day in Cheapside · October 1593'),
+    )
+  if (source === 'index.html')
+    writeFileSync(
+      'release/The Western Walk.html',
+      page
+        .replace('<body>', '<body data-tour="city" data-stop="west">')
+        .replace('Shakespeare in Trouble · London, 1593', 'The Western Walk · October 1593'),
+    )
+  if (source === 'lab.html')
+    writeFileSync('release/The Street.html', page.replace('<body>', '<body data-street>'))
+  if (source === 'lab.html')
+    writeFileSync('release/Workshop.html', page.replace('<body>', '<body data-workshop>'))
+}

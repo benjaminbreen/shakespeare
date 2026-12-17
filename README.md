@@ -1,0 +1,251 @@
+# Shakespeare in Trouble
+
+[London design and sequence of work](London-plan.md) · [Development log and restart point](Continuity.md)
+
+Explore London and Middlesex in October 1593. Walk from the Little Conduit to St Paul’s, eavesdrop on the crowd, collect gestures and follow a loose printed sheet to the White Greyhound. The game runs in a WebGL 2 browser. It saves your walk in that browser.
+
+![The Little Conduit and St Paul’s from Cheapside](<release/Street life.jpg>)
+
+## Run the game
+
+Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repository root run `npm ci` and `npm run dev`. Open the URL Vite prints. To check the production build, run `npm run build:web` followed by `npm run preview`. With the Playwright Chromium browser installed, `npm run test:web` checks that build on a local server.
+
+| Web address | Destination |
+| --- | --- |
+| `/` | The Western Walk, or the last saved City walk |
+| `/?place=city&room=west` | Little Conduit |
+| `/?place=city&room=yard` | Paul’s Churchyard |
+| `/?place=bank` | Bankside |
+| `/rose.html` | The Rose |
+| `/lab.html` | Character Lab |
+| `/lab.html?street` | Street |
+| `/lab.html?workshop` | Workshop |
+
+## Vercel
+
+[Import the GitHub repository](https://vercel.com/new) and select `benjaminbreen/shakespeare`. Use the repository root and the `main` branch. [vercel.json](vercel.json) selects Vite, runs `npm ci` and `npm run build:web`, and serves `dist`. The game needs no environment variables or server functions. Each HTML page has its own entry point. Only the hashed files in `/assets/` receive year-long caching. For account setup see [Vercel’s GitHub guide](https://vercel.com/docs/git/vercel-for-github).
+
+## Offline copies
+
+`npm run build` also generates eight self-contained HTML files in `release/`. Open `The Western Walk.html` there for the current route or `Shakespeare in Trouble.html` for Bankside. Keep the HTML files together for links between scenes. Generated pages, large recordings and local test captures stay out of Git. The game imports the [Rose measurement register](<release/Rose measurements.csv>) at build time.
+
+## Street life and movement
+
+[Morning](<release/Street life.jpg>) · [Sundown](<release/Goldsmiths at sundown.jpg>) · [Rain](<release/Rain on Cheapside.jpg>)
+
+Will and the people in the street stand with their weight over their shoes. Watch from the side as a heel takes weight, the sole flattens, then the heel rolls up. Space uses the current step, speed, load and nearby obstacles. Try it at rest, on a walk, in a sprint, carrying a barrel, approaching the chest and leaving the scaffold. A slip off the edge and a deliberate leap look different.
+
+Turn around at the Little Conduit to see sunlight across the paving. **T** changes the hour and **B** changes the weather. The street lights reflect in wet paving. Under **H**, “Use lighter graphics” skips the atmospheric effects, reflections on paving and screen-space contact shadows, and reduces the resolution limit.
+
+**Start at G → Little Conduit** if a saved walk opens elsewhere. Look right for two small barrels and a broom. To the left a cat watches the pigeons from a low chest. Beyond the chest is a ladder up to a working platform. Turn the view with the mouse or a drag on the screen.
+
+| Control | Action |
+| --- | --- |
+| WASD or arrows | Walk and turn |
+| Shift | Sprint. Reverse direction sharply to skid. |
+| Space | Jump, leap off a deck or push away from a ladder |
+| E | Use a ladder, pick up a loose object or interact with someone nearby |
+| Q or a short click or tap | Throw a held barrel or swing a broom or cudgel towards the view |
+| C | Put down the object |
+| V | Switch between first and third person |
+
+A dotted arc shows the approximate first landing of a barrel. People and other barrels can change its path. A hand on an object keeps it out of the way of idle gestures. Put the object down before climbing. Walk off a board to drop, jump from its edge, or use E again beside the top rung. On touch screens use the jump button and the action buttons that appear when carrying something.
+
+Jumps and sprint reversals work on the ordinary walks, including Bankside. The three scaffold ladders, five low chests and loose objects are in the linked City. Other scenery stays fixed. The laboratory and the Rose retain their own controls.
+
+## The Western Walk
+
+[Historical notes](London-sources.md#the-western-walk) · [Restart notes for development](Continuity.md)
+
+[Goldsmiths’ Row](<release/Goldsmiths Row.jpg>) · [The approach to the Little Conduit](<release/Little Conduit.jpg>) · [The cathedral and pulpit](release/Pauls.jpg)
+
+Head west towards St Michael’s. A loose sheet blows towards the conduit. Get close and press **E** to catch it or pick it up. You can return it to Peter in the churchyard. Watch Luke fill his tankard and follow him back to the shop. Take either fork at the conduit. The arch underneath the church tower is a public passage.
+
+Look for Paul’s Cross in front of the cathedral and listen for a memory of last month’s sermon. Across the yard a white greyhound on a red sign marks the shop. Walk inside, press **E** and try the phrase in the dedication as a plot, character or line. **N → Ideas** keeps your selection. This is a small hand-written experiment with the future writing interface.
+
+**G** opens travel, including the conduit, yard, cathedral and shop shortcuts. The City saves automatically in the current browser where local storage is available. The game resumes that layout on your next visit. File URLs may have separate storage for each standalone page. **G → New morning** lets you restart that layout. Gestures have their own notebook.
+
+## A day in Cheapside
+
+[Read the historical notes](London-sources.md#people-in-cheapside)
+
+Linger near the two singers. Watch the clerk’s red purse. The story plays out in the street whether you intervene or walk away. If you lose the trail, ask the singers or whistle. The little purse in the corner opens a hint. You can ask Ned for an encore after returning the purse.
+
+A few things to try away from the crowd
+
+- Talk to Joan by the apples or Miles by the silver. Take a side in their quarrel and come back to see what changed.
+- Tell Ned what his king should wear. Stay near people he knows and listen for your words to change as the story travels.
+- Follow Tom and Agnes to the two shops. Aim at a door to enter, then use E to examine an object.
+- Run into someone, keep the physical reaction and see what they have to say to you later.
+
+| Key | Action in Cheapside |
+| --- | --- |
+| WASD, Shift, drag | Walk, run, look |
+| E | Speak, intervene, enter, inspect, climb or pick up |
+| X | Whistle for Patch |
+| K | Keep a gesture during the brief prompt after a bump |
+| N | Read overheard lines, replay gestures, consult sources |
+| M | Turn on the instrumental music and street sounds. Speech is subtitled. |
+| T | Switch between market morning, sundown and moonlight |
+
+The morning cast now includes the 28 original townspeople and 22 more on the western route. There are 16 households. Friends stop and talk, remember visits and spread rumours. The street book keeps up to 64 distinct lines. The incident pauses when you leave the City or open a panel. It continues while you walk between the market and the cathedral. The older film shows the original market.
+
+Gestures use browser storage where available. To carry them to the lab, open N → Gestures and save a copy. Open The Street and use Load notebook. File URLs can have separate storage. Replays use the recorded movement of the pair on a clear section of the street. Occupational props and the rest of the crowd are left out.
+
+## London and environs
+
+[Read the location and object notes](London-sources.md)
+
+Both the original game and the Cheapside start include all five walks. Press **G** or tap **Travel**. Choose the name of a place to visit its street, or a trade to start facing its door. Walk through or use **E**. Inside, **E** examines an object and opens its source note. At a landmark the same key opens the historical entry. The link in each entry uses the web. The walk and downloadable location notes work offline.
+
+| Key | Destination or action |
+| --- | --- |
+| 1 | Bankside, the Crow and the river |
+| 7 | Cheapside, stationer, mercer and the White Greyhound |
+| 8 | Spital Fields, weaver and bakehouse |
+| 9 | Stoke Newington, alehouse and dairy |
+| 0 | Shacklewell, dairy and bakehouse |
+| T | Daylight, sundown, moonlight |
+| B | Clear weather, mist, rain |
+
+**Vary the streets** changes the four new locations. To revisit a layout, type its number and choose **Use layout**. **Original** restores 1593. A layout number controls the parcel widths, building designs, stock and planting where the plan allows them to vary. It leaves the historical landmarks, routes to the doors and the original Bankside walk in place. The places are separate scenes. The streets do not connect at their outer limits. Use Travel to move between them. Only the named rooms are open.
+
+## The Rose
+
+Open `/rose.html` or press R while exploring Bankside. The southern end of the lane also offers the trip. From Character Lab use Files → Visit the Rose as this figure. The theatre is a separate walkable scene. Links between scenes need the HTML files to stay together. If a browser has an older copy of the game open, reload that tab to get the new route.
+
+[Check the sources](Rose-records.md) · [Download the measurement register](<release/Rose measurements.csv>)
+
+The model follows the second Rose on Bankside. Choose **October** to visit the empty playhouse. Choose **1 February** to see an imagined distribution of spectators and two players on the date of a receipt for *The Jew of Malta*. Both use the same building. Individual gestures, lighting and costumes are interpretive. There is no complete play or voice track. The historic break in the receipts and the limits of the evidence for the visit are discussed in the source notes.
+
+| Control | Action |
+| --- | --- |
+| WASD, Shift, drag, scroll | Walk, run, turn and zoom. In Above and Footings use A and D to orbit, W and S to zoom. |
+| 1–8 | Yard, stage, tiring house, west entry, gallery, lane, aerial view and a relief of the footings |
+| E | Take the action offered. Changes between some platforms, rows and floors use a jump between viewpoints. |
+| C | Inspect features. The notes distinguish physical finds, documents and proposals. |
+| P | Compare selected excavation traces with the completed plan, switch the width of the stage or select a destination. |
+| I | Browse and download the sources and model measurements. |
+| H | Open Controls, change the number of tiers, try the wider stage or return to Bankside. |
+| V, T, F | Change perspective, compare lighting and hide the controls |
+
+The original printed plan has about 10.7 pixels per metre. The excavation stopped short of the full footprint. Numerals in the model represent calculated dimensions, with a precision limited by their sources. The elevation, roof and decoration are much less certain than the surviving ground features. Footings is a diagram in relief. The model allows testing sightlines at two and three levels and two readings of the stage width. This comparison does not settle those questions. The neighbouring buildings outside the plot provide scenery.
+
+## Character Lab
+
+Open `/lab.html` or choose Character Lab from the game’s guide.
+
+- In Lineup, click a figure to work on it. Use the group arrows for the next five. Drag to turn them all. Change the pose or the light in the bar below their feet. Select Silhouette to study proportions.
+- Choose Body, Face or Clothing, then Variations. This keeps the two other sets of controls fixed. Click a version to keep it. New four gives you another set.
+- In Compare, the left figure comes from the original generator. Pin current replaces it with your own reference. Select Original to go back.
+- Try in Bankside lets the selected character stand in for Will. The dialogue and the other characters still use the original roles. Use Files → Walk with edited cast to see every edited character in their usual role.
+- The lab saves to browser storage when available. Under Files you can save the view or a portrait sheet as PNG, save and reload character or cast settings as JSON, and restore all fifteen starting figures. Reset affects only the selected person. You can undo a reset.
+- Keys 1–6 change views. Left and right select people. F switches between portraits and full length. Space pauses and 0 turns everyone to the front.
+
+Choose Files → Save cast by height to export a full-length comparison at a single scale. The revised starting cast spans 143–185 cm. The variations generator favours shorter and middle builds and keeps some long, lean outliers. The Height slider covers 134–193 cm. A previously saved cast keeps its old settings. Save your custom cast under Files before using Restore starting cast if you want to compare both.
+
+Age and height are nominal design values. The other body and face sliders measure differences from the base figure. Clothes have fitted geometry and joint weights. Extreme proportions can still make arms and cloth overlap, particularly in a run or on the boat. The clothing cuts use two underlying patterns, divided between hose and long skirts.
+
+## The Workshop
+
+Open `/lab.html?workshop` or choose Workshop (6) in Character Lab.
+
+Will has a king at his own gate and a porter who wants to see the crown. In **Your lines**, write the king’s first reply and the one that replaces it. Both can be up to 32 characters long. The quill follows the strokes of the letters. Switch to Page to see the changes, Hands to follow the quill into the inkwell and Face to catch Will trying out the line. The reading is silent. The desk sequence stops after 24 seconds. **Save page** downloads a PNG of the sheet at the current instant, including any crossings-out.
+
+**Trades** also offers embroidering linen, throwing a pot, sewing a bookbinding, kneading bread, pulling a woodcut, grinding herbs, painting a miniature, pouring ale, weighing coins and rolling pastry. The other trades repeat. The pin beside the actor keeps one person at the bench as you change trades. Edit opens Solo for costume, face and body changes.
+
+Choose a cue to play from that point. The small quill beside a cue saves it. In **Saved**, choose a movement to repeat it or change the actor and select **Rehearse as**. This collection keeps the role, action and lines in the current browser, separately from the Street notebook. It uses the current appearance of each cast member. Browsers may give each local HTML file its own storage.
+
+| Control | Action |
+| --- | --- |
+| Drag, scroll, 0 | Orbit, zoom and return to the room view |
+| Q, E | Previous or next trade |
+| Left, right | Previous or next cue |
+| Space, period, R | Pause or resume, step forward, restart the sequence |
+| G | Save or remove the current gesture |
+| T, M | Change the light, toggle tool sounds |
+
+The room and movements are invented studies. Tools and work surfaces move with the figure’s height. Some sleeves may still pass through a prop, and the cup can miss the mouth on unusual faces. Will’s little exchange continues Ned’s idea in Bankside. The handwriting is original. For period examples see the [Beauchesne and Baildon copybook](https://www.multipal.fr/fr/palaeography/documents/371/).
+
+## The Street
+
+Open `/lab.html?street` or choose Street (5) in Character Lab.
+
+Walk straight ahead with W to meet the crowd. Speed, approach, stance, build and carried books change how the characters recover. A light brush can turn a shoulder. Running into John can send Will sideways. Street is a controlled movement study on a short stretch of lane. The larger Bankside game still uses its previous movement and collision system.
+
+| Control | Action |
+| --- | --- |
+| WASD or arrows, Shift | Walk and run. Moving takes over from an automatic test. |
+| Drag, scroll, 0 | Orbit, adjust camera distance and reset the view |
+| B or Bump | Repeat the selected pairing, pace and contact angle |
+| Run & turn | Sprint, stop, turn around and return |
+| P or Plant marks | Show the supporting shoes, including under long skirts |
+| Space, period | Pause or resume, advance one simulation tick |
+| G or quill | Keep the latest reaction. The list also lets you choose earlier encounters. |
+| R or Replay | Review both figures. Drag the timeline to inspect a moment. |
+| Back or Escape | Return from the replay |
+| T, M | Cycle daylight, dusk and night. Toggle footstep and contact sounds. |
+| X | Start the free walk again |
+
+Use the stick and Run toggle on a touch screen. The three playback rates apply to both live motion and replays. Try quarter speed on a left or right shoulder bump. Select a figure in Walk as and open the notebook. Replay shows the original pair. Cast puts the selected figure in the other person's part with that character’s movement and timing.
+
+The notebook stores movement samples, the two designs and the signals that drive a reaction. It recalculates the feet and fabric during replay, so small details can differ. A saved gesture can be performed by another figure, including someone of a different height. This version collects bump reactions. It has no script editor yet. The cast and notebook use local browser storage where available. Some browsers keep separate storage for each local file. Use Save notebook and Load notebook to transfer the gestures, and Files to transfer the cast.
+
+The gesture names describe the game's interpretations. The movement system uses stylized responses with fixed steps, leg and arm positioning, and flexible garment panels. In extreme poses cloth can still overlap or bend sharply. Plant marks report the foot solver’s contact state.
+
+### Sources for the figures
+
+The casting choices are fictional. Surviving clothes inform the cuts and colors. The [London Museum caps](https://www.londonmuseum.org.uk/collections/v/object-92084/cap/) and [second cap entry](https://www.londonmuseum.org.uk/collections/v/object-440380/cap/) describe the range of knitted headwear. The [leather jerkin](https://www.londonmuseum.org.uk/collections/v/object-118831/jerkin/) is an earlier example from about 1555–65. The Met’s [coif entry](https://www.metmuseum.org/art/collection/search/228951) discusses plain linen versions and more elaborate embroidery. An [extract from Greene’s 1592 satire](https://www.gutenberg.org/cache/epub/31151/pg31151-images.html#:~:text=I%20espied%20far%20off) suggests how much wear a seemingly fine outfit could show.
+
+## A short walk
+
+Follow the street to the river. On your left is Ned in a blue doublet. Talk to him and try his second line. The door beneath the painted crow leads to a room with a hearth and an open book. Read the book, then check the guide to see what Will remembers.
+
+At the end of the pier, ask for a wherry. The boat carries you to a second landing on the same bank. You can look around on the way, ride back, or follow the wharf home.
+
+| Control | Action |
+| --- | --- |
+| WASD, Shift | Walk, run |
+| Drag, scroll | Turn the camera, adjust third-person distance |
+| Left and right arrows | Turn |
+| V | Switch between first and third person |
+| E | Talk, read, board or skip to the landing |
+| T | Cycle afternoon, sunset and moonlight |
+| M | Toggle sound, initially off |
+| H or Esc | Guide, historical sources and graphics setting |
+| F | Hide or restore the interface |
+| 1–6 | Lane, inn, pier, bridge view, reverse view, Will’s portrait |
+
+On a touch screen use the left stick and drag elsewhere to look. Tap the prompt to interact. Landscape gives the best view.
+
+## Evidence and invention
+
+The London skyline is an interpretation. The river is narrow, the buildings on the far bank are scenery and the bridge is compressed. The Crow, its neighborhood, the people and the dialogue are fictional. Will’s appearance and his presence in London this autumn are conjectural.
+
+- [Norden’s London, 1593](https://collections.soane.org/ARC15852) gives the period setting.
+- [Henslowe to Alleyn, 28 September 1593](https://henslowe-alleyn.org.uk/catalogue/mss-1/article-014/) is the source for the report about Pembroke’s Men pawning their clothes. Ned’s proposed scene is invented.
+- [Golding’s Ovid, printed in London in 1593](https://catalog.folger.edu/record/400620) is represented by a newly drawn book. The brief quotation from Book IV follows the [modernized extract printed by Shakespeare’s Globe](https://cdn.shakespearesglobe.com/uploads/2020/06/AMSND-Programme-for-digital-release-2.pdf#page=5).
+
+Bankside tests movement, art direction, lighting and encounters. The two memories last for the current session. Writing is confined to the short scene in the Workshop. There is no live language model, combat, staging or play export. There is no unpublished archival material in the game.
+
+## Development
+
+Read the [plan](London-plan.md) and [current log](Continuity.md) before making changes. After a build, run `node tests/west.mjs flow` and `node tests/west.mjs flow webkit` to test the passage, printed sheet, pursuit, saved walk, shop, sermon, repeated trips and phone views. Each writes the active collision map to review. Then run `node tests/continuity.mjs` for saved game state and `node tests/west-paths.mjs --bounds` to traverse the roads from Cheapside on foot. `node tests/west.mjs` captures street views. `node tests/west-film.mjs video` makes the short film with sound.
+
+Run `node tests/agility.mjs` and `node tests/agility.mjs webkit` for jumps, skid turns, the ladder, the barrel, the broom, the phone layout and save recovery. `node tests/gait.mjs` checks the rendered soles, posture, elbow movement and recovery. `node tests/leaps.mjs` checks the transitions into and out of eight kinds of jump and fall. After generating the collision map with the western walk test, run `node tests/props.mjs` for grip, throw, collision, roll and inventory tests. `node tests/agility-film.mjs video` makes the clip from the game with a mix of player and side cameras.
+
+Run `node tests/light.mjs` to compare lighting at several positions and check the control labels and the two graphics settings. The images are saved in review. To rebuild the visual comparison, use `node tests/light.mjs before review/prior.html stills`, `node tests/light.mjs after` and `node tests/light-table.mjs`. For a timing comparison, put an older standalone Western Walk build in review/prior.html and run `node tests/light.mjs latest "release/The Western Walk.html" bench vs review/prior.html`. The test alternates the two versions in the same browser at 1336 × 800, renders eight frames at a time and reads a pixel to wait for completion. This measures the cost of one camera view in a controlled run. It does not measure delivered frames per second across the city.
+
+Run `node tests/cheap.mjs` after building to check market conversations, the chase, gestures, time changes, navigation and phone views. That test records the active collision bounds in review. Run `node tests/cheap-flow.mjs` next for five simulated minutes of pedestrian traffic and five additional chase variations on that plan. Use `node tests/cheap-film.mjs video` with FFmpeg to render the tour with staged cameras and the game’s audio. The market scripts live in [src/cheap](src/cheap/). They share the Street lab’s fixed-step collisions, foot placement, costume motion and gesture format.
+
+Run `npm ci` and `npm run dev`. Run `npm run build` for the web build and all eight standalone HTML files. The browser checks use Playwright with its installed browsers. Run `npm test`, `node tests/walk.mjs route` or `node tests/walk.mjs webkit`. Run `node tests/lab.mjs` or `node tests/lab.mjs webkit` to check the lab and the transfer to Bankside. These write images into `review`. Run `node tests/preview.mjs` with FFmpeg installed to record the preview using fixed frame steps and staged camera positions. Run `node tests/lab-preview.mjs` for a recording of the lab.
+
+Use `node tests/street.mjs` and `node tests/street.mjs webkit` for Street in Chromium and WebKit. Use `node tests/encounters.mjs`, `node tests/footing.mjs` and `node tests/drape.mjs` for the movement checks. `node tests/street-preview.mjs` records the Street study using Chromium and FFmpeg.
+
+Run `node tests/workshop.mjs` and `node tests/workshop.mjs webkit` to check all eleven trades, cameras, gesture recall, writing and page export. Run `node tests/workshop-motion.mjs` for wrist reach, elbow speed and forearm clearance across the cast. `node tests/workshop-preview.mjs` records the Workshop using Chromium and FFmpeg.
+
+Run `node tests/rose-measure.mjs` to regenerate and verify the CSV before building if the plan changes. The CSV and Rose-records.md are embedded in the theatre. Run `node tests/rose.mjs` and `node tests/rose.mjs webkit` for navigation, dates, evidence, downloads and alternate layouts. Run `node tests/stature.mjs` for the body distribution and stance. The tour uses `node tests/rose-preview.mjs`. To rebuild the field guide, run `node tests/rose-guide.mjs` first, then `python3 tests/rose-guide.py` with ReportLab, pypdf and the macOS fonts listed in that script.
+
+The new characters use a shared procedural rig with face and hair routines adapted from Plague Simulator V2. The sky, surface noise, finished color pass and several surface textures come from Monsoon. The Thames uses a new water shader and reflected scene. The gulls adapt the flock from The King’s Parrot. The town, wherry and interior use geometry created in code.
+
+The standalone pages include the Three.js license and the SIL Open Font Licenses for IM FELL English, Archivo and Cormorant. The files in `public/art` are included locally.

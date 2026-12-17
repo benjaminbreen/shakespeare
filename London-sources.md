@@ -1,0 +1,95 @@
+# London and its environs in October 1593
+
+These five walks are small settings for Shakespeare in Trouble. They use real place names, a few buildings or street features with a substantial record, and invented plots between them. The player can change those plots. A layout number identifies a repeatable design, never a year or an archival reference.
+
+## How to read the scenes
+
+The most reliable details often concern a change. Stow tells us which way a preacher faced before 1594. An account of repairs tells us what had been damaged by 1593. A surviving building can be more difficult to read because it contains later work. The notes below distinguish these details from visual choices.
+
+[John Norden’s London, engraved by Pieter van der Keere](https://collections.soane.org/ARC15852), first published in 1593, is a point of reference for the city, river, approaches and fields. The walks do not trace individual roofs from the engraving. Each has a local north. The compass turns when travelling between maps. Each new playable area runs about 72 metres along the principal road. The skyline, streets beyond the playable area and the opposite shore give depth to the view. Distances between landmarks have been compressed.
+
+## Cheapside
+
+The view opens looking west. In [the account of Cheapside in the Map of Early Modern London](https://mapoflondon.uvic.ca/CHEA2.htm), the street runs east to west. Tall ranges, open shops, displays, mercers and goldsmiths informed the heights, counters and wares. The generator uses three to five floors for its main commercial frontages. Gold and silver plate appears on the south side east of the Cross. The positions of individual merchants, street stalls and the stationer are inventions. [London Museum’s account of the street](https://www.londonmuseum.org.uk/collections/london-stories/cheapside-londons-original-high-street/) gives more context for the trades.
+
+[Cheapside Cross](https://mapoflondon.uvic.ca/edition/6.3/ELEA1.htm?name=STAN17&spelling=The+Standard+in+Cheapside) suffered damage on 21 June 1581. The damaged Virgin remained tied to the monument until repairs in 1595. The lower niches show broken forms and rope. The Diana fountain belongs to a later arrangement. The heights, shapes of the figures, carving, gilding and course of the ropes are conjectural. Look for the broad crossing of old St Paul’s in the distance. The spire had burned in 1561, described in [the Farringdon Within section of the enlarged 1633 Survey](https://mapoflondon.uvic.ca/old/7.0/stow_1633_FARR1.htm?name=PATE1&spelling=Pater+noster+Row). The north and east elevations are modelled in greater detail than the distant sides.
+
+For an architectural comparison, [1–4 Holborn Bars, Staple Inn](https://historicengland.org.uk/listing/the-list/list-entry/1246103) dates to 1586. Its close studding, tiled gables, overhangs and projecting windows inform the larger houses. Parts of the present front have been restored, the rear extensively rebuilt and the stacks replaced. The model borrows forms without copying that elevation. [London Museum on roof materials](https://www.londonmuseum.org.uk/collections/london-stories/myths-great-fire-london/) discusses the city restriction on thatch. Thatch occurs on selected country roofs here. It is a stylistic probability, not an estimate of its frequency.
+
+## The western walk
+
+The new stretch runs from the goldsmiths past the Little Conduit, under or around St Michael le Querne, and into the north-east churchyard of old St Paul’s. Follow the south fork to see the church stalls. The north fork leads to the foot passage and the north range of booksellers. Routes are compressed. The sudden proximity of large buildings is a choice for walking and sightlines. Street coordinates use metres, with +X pointing north and +Z east. The cathedral crossing is at (−35, −158). The game fixes the locations of the two crosses, the church, the conduit, the pulpit, the cathedral and three shop doors across layouts.
+
+The three reconstruction records are [Goldsmiths’ Row](src/west/Gold.md), [the Little Conduit and St Michael](src/west/Conduit.md), and [the cathedral and preaching place](src/west/Cathedral.md). The in-game download appends all three records. They distinguish measurements and dated testimony from later views and design decisions. The stationer in Cheapside interrupts the more regular goldsmiths’ frontage described by Stow. It preserves the original scene of the ballad and the robbery. It is distinct from Harrison’s premises in the yard.
+
+### At the White Greyhound
+
+- The [1593 edition of Venus and Adonis](https://shakespearedocumented.folger.edu/node/114) links Field’s printing to the White Greyhound. Field retained the rights until June 1594. A bookseller and a rights holder could be different people. Look for Shakespeare’s signature in the dedication to Henry Wriothesley. The game takes a short phrase from that dedication and offers three invented uses. The tiny title leaf and sheets in the window are newly drawn and abbreviated.
+- [Amy Lidster, p. 137 and fig. 1](https://kclpure.kcl.ac.uk/portal/files/100427638/Amy_Lidster_PhD_Thesis.pdf#page=138) places Harrison at the sign in this period and reproduces a plan based on Peter Blayney’s research. A 1600 plan helps with the group of stationers. Our north range, exact frontage, colour of the sign, two counters and unusually spacious interior are interpretations. No surviving elevation or inventory is claimed.
+- [The opening couplet](https://www.gutenberg.org/files/1045/1045-h/1045-h.htm) follows a modern text. The loose printed sheet, Peter’s notes, his correction and the way it blows down Cheap are inventions. Only the quoted lines come from the poem.
+- [Adam Hill, The crie of England, entry 273](https://www.earlyenglishprintedsermons.org/A03344) gives the words remembered at Paul’s Cross. September 1593 is the reported preaching date. The text survives in a 1595 edition. The game imagines Will hearing it.
+
+### Movement and street objects
+
+The climbable wooden stages, ladders, boxes, lanterns, garlands and loose tools are game additions. Their positions serve the walking route. No account has been found that places these particular structures or traders’ goods at those exact doors. The colours of dyed cloth, timber, paving and painted plaster are artistic choices. The sun angle, reflected light and contrast are tuned for reading faces and gestures at pavement level. The movements of the cat and pigeons, Luke’s encounters with passers-by and the consequences of a rolling cask are inventions.
+
+## People in Cheapside
+
+The game places an imagined market morning in October 1593. We have no record of this particular day or of Shakespeare walking here. None of the townspeople represents a witness to his private affairs. No reference to an individual lawsuit derives from unpublished material. The dialogue, songs, gestures, rewards, acquaintances and movement are original. The street book links a line to the evidence that suggested it. A source does not authenticate the speaker’s words.
+
+The first linked walk places 50 invented residents in 16 households. Only members who appear in the walk are listed. A place of origin, language, employer, body or complexion belongs to that particular character. These choices are interpretive. The purse incident selects among the three possible carriers independently of their appearance. The Character Lab remains a separate design tool.
+
+- [People in Place](https://archives.history.ac.uk/people-in-place/pip.html) discusses the 1574 St Mary Colechurch survey. An average of 5.4 communicants per household includes apprentices, servants and lodgers. It excludes children below communion age. This informs the relationships, without giving us a household count for this street in 1593.
+- [Centre for Metropolitan History, 1994 report](https://archives.history.ac.uk/cmh/arpt94.html) analyses London’s immigrant trades and origins, including Dutch and French speakers. Returns of strangers cannot be converted into a palette or a percentage of skin tones.
+- [Miranda Kaufmann on the Blackman family](https://ora.ox.ac.uk/objects/uuid%3A29fdb865-e323-4bbf-ba53-08078348919d/files/dd217qp49v#page=215) discusses parish evidence for a Black silk weaver and his family in Southwark. Agnes is an invented bookbinder from Southwark. No kinship with that family is implied.
+
+### Three incidents
+
+**The singers.** See [The Third and Last Part of Conny-Catching, 1592](https://www.gutenberg.org/cache/epub/14462/pg14462-images.html). Search the transcription for “Gratious street”. A story printed under Robert Greene’s name describes singers at a stall, purchases of ballads, warnings to look after purses and the listeners’ different reactions when the alarm goes up. This is a literary account of a trick, set in a different street. It does not establish that ballad singers generally worked with thieves. The game moves the incident to Cheapside and gives a single red purse to the clerk. The identity of its carrier can change. The chase, dog, choices, tune and lyrics are inventions.
+
+**Who owns the street?** [Vanessa Harding, printed p. 10, note 42](https://eprints.bbk.ac.uk/727/1/harding2008a.pdf#page=12) cites the Court of Aldermen, Repertory 22, folios 408v–409. In 1592 a complaint placed fruit and herb sellers between the Cross and Old Change. They obstructed Goldsmiths’ Row and some kept selling late by candlelight. A proposed remedy allowed ten feet of clearance. We do not treat this as an enacted rule. Joan, Miles and the argument about moving a basket bring this dispute to the playable group of stalls. Their relative positions and the player’s settlements are invented.
+
+**A king without his coat.** In [Philip Henslowe’s letter to Edward Alleyn, 28 September 1593, MS 1, article 14](https://henslowe-alleyn.org.uk/catalogue/mss-1/article-014/), the report of Pembroke’s Men pawning their apparel is hearsay. A description of a king in his shirt circulates in the simulation. Its transformations are a game about rumour. The street does not establish who heard the news, who carried the letter or where Shakespeare was working.
+
+### Places, trades and news
+
+- [Charlie Taverner, “Moral marketplaces”, Urban History 48 (2021), pp. 608–624](https://doi.org/10.1017/S0963926820000450) describes Cheapside’s food sections, trade on several mornings a week until noon, and the market laws printed in 1562 and 1595. Selling bought goods on again in the market could invite charges of regrating. The scene moves from a busy morning to a reduced evening company, including Joan with her basket, and a quieter night. These are three snapshots. The counts imply no census or measurement of plague mortality.
+- [Hugh Alley, A Caveatt, 1598, Folger V.a.318, discussed by the Folger](https://www.folger.edu/explore/collection-highlights/a-sixteenth-century-market/). His drawings proposed reforms. The linked illustration shows Eastcheap. [The Folger’s Cheapside case](https://folgerpedia.folger.edu/Open_City:_London,_1500%E2%80%931700_exhibition_material#Cheapside_(case_4)) concerns the drawing of Cheapside, folio 15r. The game uses the proximity of sellers, customers and goods as a visual comparison.
+- [Whitelocke Papers at Longleat, item 16, folio 27](https://discovery.nationalarchives.gov.uk/download/GB%202238%20SM#page=4). The catalogue describes an attested copy of a writ issued at Kew on 27 September 1593 to move Michaelmas term from Westminster to St Albans because of plague. This is the basis of the clerk’s travelling joke. There is no evidence here connecting Will personally with that court business.
+- [Stonley’s diary, Folger V.a.460, folios 8v–9r, 12 June 1593](https://shakespearedocumented.folger.edu/resource/document/stonley-s-diary-first-recorded-purchase-venus-and-adonis-shakespeare-s-first). The twelve pence recorded covered *Venus and Adonis* and John Eliot’s survey of France together. The exchange between Kit and Dorcas plays with the fact that neither separate price is known. The shop where Stonley bought the books is unknown. The poem’s [1593 imprint](https://shakespearedocumented.folger.edu/node/114) identifies the White Greyhound in Paul’s Churchyard, where John Harrison sold it.
+- [Greenes, Groats-worth of Witte, 1592](https://shakespearedocumented.folger.edu/node/86). The crow joke alludes to this polemic against a player who writes plays. Its authorship has been disputed. [Stow, Cordwainer Street ward, 1598](https://mapoflondon.uvic.ca/edition/6.6/stow_1598_CORD1.htm?name=GREA1&spelling=great+conduit) describes the nine o’clock bell at Bow. The apprentices’ complaints, hawkers’ words and the ballad melody are newly written.
+- [Standing Cup and Cover, London, 1593, Cleveland Museum of Art 1968.241](https://www.clevelandart.org/art/1968.241) informed the goldsmith’s small silver and gilt cup. Its decoration is simplified. The ballad sheet uses a newly drawn device. The hanging textiles, baskets, broom, produce, parcels and shop stock show ways goods might be displayed or carried.
+- [John Caius, Of Englishe Dogges, translated by Abraham Fleming, 1576, section 2](https://en.wikisource.org/wiki/Of_Englishe_Dogges/Section_2) describes dogs with red patches on white. Patch borrows that colouring. [London Museum on pigeons](https://www.londonmuseum.org.uk/collections/london-stories/history-london-pigeons/) dates a complaint about pigeons near St Paul’s to 1385. The placement, number and behaviour of the birds in this walk are invented.
+
+## Spital Fields
+
+The walk looks north along the road outside Bishopsgate. In [John Stow’s 1598 Survey, Bishopsgate ward](https://mapoflondon.uvic.ca/stow_1598_BISH1.htm), find the passages on the Spittle pulpit and the year 1594. Stow describes a brick enclosure, a two-storey house to the south used by the mayor and other dignitaries, and the replacement of the old west-facing pulpit with one that faced south. The book rest faces west in the model. The large east-side seating house described as new in 1594 is absent. The roof, steps, shape of the pulpit, wall height and dimensions of the compound are proposals. Stow’s account of the Lolesworth field provides the context for the transition into open ground.
+
+Vegetable beds, hedges, enclosure patterns, a weaver and a baker explore livelihoods near the city. They do not locate known tenants. The workshop draws on a sixteenth-century image and makes no claim for the later Huguenot silk district. For comparisons see [Carter on enclosure and gardening around London](https://repository.mdx.ac.uk/download/f3a4d313b47b3eeb49e93439c7faf2b5ceb0aa5342f8cb7c57c9ef2716f61033/18686851/Carter-Enclosure_resistance_mdx.phd..pdf#page=59) and [historical tree management](https://media.odi.org/documents/950.pdf#page=17). The species, crops, treelines, leaf colours and extent of cultivation in any one plot are artistic choices.
+
+## Stoke Newington
+
+The [Hackney Archaeological Priority Areas appraisal, p. 69](https://historicengland.org.uk/content/docs/planning/apa-hackney.pdf#page=69) places the historic core on Church Street. The walk looks west along a loose ribbon of houses with gaps for gardens, side lanes and yards.
+
+[Historic England’s entry for St Mary’s Old Church](https://historicengland.org.uk/listing/the-list/list-entry/1235419) associates the 1560s rebuilding with William Patten. The model includes the west tower, brickwork, south porch, south aisle, two forked windows and south-east vestry. The stone on the porch bearing the date of the rebuilding is itself eighteenth century. It has been left off, along with the twentieth-century spire and north aisle. An earlier north aisle may have survived. The north side, roof pitches, dimensions, windows beyond the two identified examples and treatment of the tower before restoration are uncertain. The church is an exterior study. The alehouse and dairy can be entered.
+
+## Shacklewell
+
+[Hackney’s Shacklewell Green appraisal, section 3.6, p. 14](https://consultation.hackney.gov.uk/planning/shacklewell-green-ca/supporting_documents/Draft%20Shacklewell%20Green%20Conservation%20Area%20Appraisal.pdf#page=14) records the name in 1490 and John Heron’s manor in the early sixteenth century. The later hearth tax and maps do not establish a 1593 house count or arrangement. This walk is the most speculative. The domestic group, stock pond, orchard, hayricks, fences, open green, farm work and distant larger house are design choices. The slopes compress the horizon and do not reproduce surveyed contours.
+
+## Bankside
+
+The Crow and its street remain fictional. The river is narrower than the Thames, the bridge is shortened and the northern buildings form a backdrop. The wherry route and the original navigable plots are retained. See the [project notes](README.md) for the book in the Crow and the conversation with Ned. The [Rose evidence register](Rose-records.md) covers a separate archaeological reconstruction with its own plan and uncertainty notes.
+
+## Objects in the rooms
+
+| Room | Evidence | What it informed |
+| --- | --- | --- |
+| Stationer | [Bodleian Library, Arch. G. e. 31 (2), via Shakespeare Documented](https://shakespearedocumented.folger.edu/node/114) | The 1593 Richard Field edition of *Venus and Adonis*. The title leaf and anchor are redrawn and abbreviated. The page does not establish a shop at this address. |
+| Mercer | [The Metropolitan Museum of Art, 46.156.120](https://www.metmuseum.org/art/collection/search/227208) | Sixteenth-century Spanish or Italian velvet. The curtain and counter sample reinterpret its pomegranate and pointed oval pattern. |
+| Weaver | [Jost Amman, Der Weber, 1568](https://commons.wikimedia.org/wiki/File:St%C3%A4nde_Amman_Der_Weber.png) | The relation of the bench, foot treadles and working threads. This German print offers a comparison for the loom. |
+| Bakehouse | [Wellcome Collection, Jost Amman, 1568](https://wellcomecollection.org/works/pfun34u4) | A baker working a long peel at a masonry oven. The room and tools are adapted from a German print. |
+| Alehouse | [London Museum, Bartmann jug A10986](https://www.londonmuseum.org.uk/collections/v/object-112716/bartmann-jug/) | A Cologne stoneware jug with a bearded mask, bands and roundels. The decoration is simplified. Its presence in this alehouse is conjectural. |
+| Dairy | [The Material Culture of English Rural Households, printed p. 81, note 100](https://cardiffuniversitypress.org/en/books/12/files/de82eeb8-9980-41b5-888c-b566a943e306.pdf#page=98) | William Murshall, a West Greenwich labourer, owned a churn, three cheese moulds and two covers in 1535. These objects suggest the size of a household operation elsewhere. |
+
+The room arrangements, lighting, furniture colours and contents beyond these examples are invented. The layouts provide room for the camera and the player. Interiors occupy the ground storey only. Afternoon, sunset, moonlight, rain and river mist are lighting studies. No weather observation, specific performance or sighting of Shakespeare is implied.

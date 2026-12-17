@@ -1,0 +1,525 @@
+import * as T from 'three'
+import { DT, clamp, smooth, delta } from '../lab/encounter.js'
+import { vec } from '../players/geometry.js'
+import { propAssets, hold } from './propModels.js'
+
+const { abs, min, max, sin, cos, hypot, PI, atan2, exp } = Math
+const { lerp } = T.MathUtils
+const ease = (t, a, b) => smooth((t - a) / (b - a))
+const arc = (t, a, b, c) => ease(t, a, b) * (1 - ease(t, b, c))
+const dist = (a, b) => hypot(a.x - b.x, a.z - b.z)
+const Y = vec(0, 1, 0),
+  Z = vec(0, 0, 1)
+const angular = (v, axis = Y) => new T.Quaternion().setFromAxisAngle(axis, v)
+const goods = [
+  ['barrel', 4.67, -27.4],
+  ['broom', 5.11, -27.46],
+  ['barrel', 5.36, -28.35],
+  ['barrel', 4.8, 11.75],
+  ['club', 5.23, 11.72],
+  ['barrel', -5.3, 13.94],
+  ['broom', -4.86, 13.94],
+  ['barrel', 10, -87.7],
+  ['broom', 10.44, -87.7],
+  ['barrel', 17, -108],
+  ['club', 17.43, -108],
+  ['barrel', -12.2, -55],
+  ['broom', -11.76, -55],
+  ['barrel', 10.9, -58],
+  ['club', 11.33, -58],
+]
+const gripY = (p) => (p.kind === 'broom' ? -0.308 : -0.274)
+const radius = (p) => (p.kind === 'barrel' ? 0.233 : p.kind === 'broom' ? 0.101 : 0.061)
+const length = (p) => (p.kind === 'broom' ? 0.608 : 0.412)
+const words = { barrel: 'barrel', broom: 'broom', club: 'cudgel' }
+function floor(p) {
+  const c = abs(cos(p.tilt)),
+    s = abs(sin(p.tilt))
+  if (p.kind !== 'barrel') return length(p) * c + radius(p) * s
+  return max(0.292 * c + 0.194 * s, 0.264 * c + 0.221 * s, 0.117 * c + 0.236 * s)
+}
+function orient(p) {
+  return angular(p.yaw).multiply(angular(p.tilt, Z)).multiply(angular(p.roll))
+}
+function makeItems(road) {
+  return goods.map(([kind, a, b], i) => {
+    const cask = kind === 'barrel'
+    const { x, z } = road.outside({ x: a, z: b }, cask ? 0.31 : 0.14)
+    const p = {
+      kind,
+      x,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: cask ? i * 1.26 : 0,
+      roll: 0,
+      tilt: cask ? 0 : PI - 0.253,
+      lean: !cask,
+      rolling: false,
+      active: false,
+      cool: 0,
+      ignore: 0,
+    }
+    p.y = floor(p)
+    return p
+  })
+}
+function wake(p, vx, vz, vy = 0) {
+  p.vx = vx
+  p.vz = vz
+  p.vy = vy
+  p.active = true
+  p.lean = false
+  if (hypot(vx, vz) > 1.4) p.rolling = true
+  if (p.rolling) p.yaw = atan2(vx, vz)
+}
+
+// After a bump the hoop turns with distance travelled. Only fast or
+// airborne barrels fall onto their sides. A slow nudge slides the base.
+function bounce(a, nx, nz, elasticity) {
+  const along = a.vx * nx + a.vz * nz
+  if (along >= 0) return
+  a.vx -= (1 + elasticity) * along * nx
+  a.vz -= (1 + elasticity) * along * nz
+}
+
+export function streetProps(group, world, actor, ui, effect) {
+  const { sim, will, folk } = world
+  const { root, hips, spine, limbs, height } = actor
+  const assets = propAssets(group)
+  const state = (will.props ??= { items: makeItems(world.road), index: -1, phase: 'free', since: 0, aim: 0 })
+  const { items } = state
+  const drawings = items.map((p, i) => assets(p.kind, i))
+  const hit = new Set()
+  const current = () => items[state.index]
+  function begin(phase) {
+    state.phase = phase
+    state.since = sim.clock
+    hit.clear()
+  }
+
+  function depict(p, i, attached = false) {
+    const { mesh, shade } = drawings[i]
+    if (!attached) {
+      mesh.position.set(p.x, p.y, p.z)
+      mesh.quaternion.copy(orient(p))
+    }
+    const visible = attached || dist(p, will) < 52
+    mesh.visible = visible
+    const shadow = attached ? mesh.position : p
+    shade.visible = visible
+    if (!visible) return
+    const cask = p.kind === 'barrel',
+      lying = abs(abs(p.tilt) - PI / 2) < 0.05
+    const altitude = max(0, shadow.y - floor(p) - (attached ? 0 : p.base || 0))
+    shade.position.set(shadow.x, 0.004 + (attached ? 0 : p.base || 0), shadow.z)
+    shade.rotation.y = p.yaw
+    shade.scale.set(cask ? 0.96 : lying ? 2.4 * length(p) : 0.53, 1, cask ? 0.84 : 0.34)
+    shade.material.opacity = 0.96 / (1 + altitude * 3.5)
+  }
+  items.forEach((p, i) => depict(p, i))
+  function near() {
+    if (current() || state.phase !== 'free' || (will.y || 0) > 1.1) return null
+    let best = Infinity,
+      index = -1
+    const yaw = ui.heading()
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i],
+        d = dist(will, p)
+      if (d > 1.72 || p.y > 1.49 || hypot(p.vx, p.vz) > 2.46) continue
+      const aim = delta(atan2(p.x - will.x, will.z - p.z), yaw)
+      if (abs(aim) > 1.92 && d > 0.83) continue
+      const score = d + 0.83 * (1 - cos(aim))
+      if (
+        score >= best ||
+        (!world.road.line(will, p, 0.055) &&
+          !world.road.nearby(p).some((b) => b.top && p.x > b.x && p.x < b.X && p.z > b.z && p.z < b.Z))
+      )
+        continue
+      best = score
+      index = i
+    }
+    if (index === -1) return null
+    const p = items[index]
+    return [
+      'Pick up ' + words[p.kind],
+      () => {
+        if (current() || dist(will, p) > 1.85) return
+        state.index = index
+        state.aim = atan2(p.x - will.x, p.z - will.z)
+        begin('lift')
+        effect('step', p)
+        ui.say(p.kind === 'barrel' ? 'Aim with the camera' : 'Face your target and swing')
+      },
+    ]
+  }
+
+  function act() {
+    if (!current()) return false
+    if (state.phase === 'lift') {
+      state.queued = true
+      return true
+    }
+    if (state.phase === 'hold') {
+      state.aim = PI - ui.heading()
+      begin(current().kind === 'barrel' ? 'throw' : 'swing')
+    }
+    return true
+  }
+  function release(toss) {
+    const p = current()
+    const from = drawings[state.index].mesh.position
+    const angle = toss ? state.aim : will.angle
+    const x = sin(angle),
+      z = cos(angle)
+    const reach = toss ? 0.535 : 0.543
+    const start = { x: will.x + reach * x, z: will.z + reach * z }
+    const clear = world.road.line(will, start, radius(p) + 0.02)
+    p.x = clear ? start.x : will.x
+    p.z = clear ? start.z : will.z
+    p.y = max(floor(p), from.y)
+    p.tilt = 0
+    p.roll = 0
+    p.yaw = angle
+    p.ignore = sim.clock + 0.36
+    p.rolling = toss
+    const power = toss ? 7.37 : 1.12
+    wake(p, power * x + (toss ? 0.34 * will.vx : 0), power * z + (toss ? 0.34 * will.vz : 0), toss ? 2.78 : 0)
+    if (toss) {
+      effect('hurl', p)
+      will.vx -= x * 0.67
+      will.vz -= z * 0.67
+    }
+    state.index = -1
+    state.queued = false
+  }
+  function drop() {
+    if (!current()) return false
+    release(false)
+    begin('free')
+    return true
+  }
+  function warp() {
+    if (current()) drop()
+    begin('free')
+  }
+
+  // A strike or a fast rolling cask gives one physical shove and one
+  // spoken response. This never changes the ownership of the purse.
+  function startle(s, nx, nz, force, tool) {
+    if (s.away || (s.react && sim.clock - s.react.time < 0.69)) return
+    const side = Math.sign(sin(atan2(nx, nz) - s.angle)) || 1
+    const kind = s.carry
+      ? 'books'
+      : s.firm
+        ? 'brace'
+        : ['turn', 'startle', 'recoil', 'protest'][(s.index + s.serial) % 4]
+    const kick = (force * (s.firm ? 0.76 : 1.68)) / max(0.66, s.mass)
+    s.vx += nx * kick
+    s.vz += nz * kick
+    s.react = {
+      kind,
+      force,
+      nx,
+      nz,
+      side,
+      rate: 1,
+      style: sin(s.index + 2 * s.serial),
+      time: sim.clock,
+      look: atan2(-nx, -nz),
+      target: 0,
+    }
+    s.serial++
+    s.memory.wrong++
+    s.stay = sim.clock + 0.85
+    s.greet = sim.clock + 33
+    const lines = tool
+      ? ['Those are my best stockings!', 'Easy, Will!', 'Mind my head!']
+      : ['A runaway cask!', 'Have a care, Will!', 'Hold it there!']
+    world.speak(s, lines[s.index % 3], 'neighbours', s.firm ? 'scold' : 'point', 2.35, 6, will)
+    effect('bump', s)
+    sim.kick = 0.022 * force
+  }
+
+  // Check contact along the moving shaft, in addition to its tip. The
+  // wall test prevents hitting somebody through a shutter.
+  function sweep(start, tip) {
+    const x = tip.x - start.x,
+      z = tip.z - start.z
+    const reach = x * x + z * z || 1
+    function touch(target, size) {
+      if (hit.has(target) || dist(will, target) > 2.3) return false
+      const u = clamp(((target.x - start.x) * x + (target.z - start.z) * z) / reach)
+      const h = lerp(start.y, tip.y, u)
+      if (
+        h > size ||
+        hypot(target.x - start.x - u * x, target.z - start.z - u * z) > (target.r || radius(target)) + 0.154
+      )
+        return false
+      if (!world.road.line(will, target, 0.008)) return false
+      hit.add(target)
+      return true
+    }
+    for (const s of folk)
+      if (!s.away && touch(s, s.d.height * 0.01)) {
+        const a = atan2(s.x - will.x, s.z - will.z) - 0.61
+        startle(s, sin(a), cos(a), 0.95, current().kind === 'broom')
+      }
+    for (const p of items)
+      if (p !== current() && touch(p, p.y + 0.38)) {
+        const a = atan2(p.x - will.x, p.z - will.z) - 0.41
+        wake(p, sin(a) * 4.62, cos(a) * 4.62, 1.46)
+        effect(p.kind === 'barrel' ? 'wood' : 'bump', p)
+      }
+  }
+
+  // Resolve a pickup in actor space each frame. In particular a running
+  // player's elbow still closes on the grip while the pelvis is moving.
+  function carry() {
+    const p = current()
+    const t = sim.clock - state.since
+    if (state.phase === 'recover') {
+      const reach = 1 - ease(t, 0.024, 0.33)
+      spine.rotation.x += 0.202 * reach
+      for (const l of limbs) hold(l, vec(0.254 * l.d, 0.39, 0.536), reach)
+      if (t > 0.33) begin('free')
+      return
+    }
+    if (!p) return
+    const cask = p.kind === 'barrel',
+      lifting = state.phase === 'lift',
+      casting = state.phase === 'throw',
+      swinging = state.phase === 'swing'
+    const pull = lifting ? ease(t, 0.072, 0.417) : 1
+    const grip = lifting ? ease(t, 0, 0.172) : 1
+    const dip = lifting ? arc(t, 0, 0.142, 0.434) : 0
+    const load = casting ? arc(t, 0, 0.123, 0.265) : 0
+    const fling = casting ? ease(t, 0.119, 0.269) : 0
+    const wind = swinging ? arc(t, 0, 0.115, 0.245) : 0
+    const sweepTime = swinging ? ease(t, 0.087, 0.39) : 0
+    const reset = swinging ? ease(t, 0.376, 0.702) : 0
+    const drive = swinging ? arc(t, 0.107, 0.26, 0.517) : 0
+    if (lifting || swinging || casting) {
+      const turn = delta(state.aim, will.angle)
+      will.angle += clamp(turn, -0.26, 0.26)
+      root.rotation.y = will.angle
+    }
+    const right = -1
+    const bodyTurn = right * (0.58 * wind - 0.88 * sweepTime) * (1 - reset)
+    spine.rotation.x += 0.575 * dip + (cask ? -0.112 * pull + 0.097 * load + 0.201 * fling : 0.247 * drive)
+    spine.rotation.y += bodyTurn
+    spine.rotation.z += right * (0.085 * wind - 0.141 * drive)
+    actor.head.rotation.y -= 0.57 * bodyTurn
+    actor.head.rotation.x += 0.17 * dip - 0.1 * fling
+    const mesh = drawings[state.index].mesh
+    const offset = cask
+      ? vec(0, 0.161 - 0.047 * load + 0.191 * fling, 0.414 - 0.035 * load + 0.097 * fling)
+      : vec(
+          right * (0.288 + 0.091 * wind - 0.195 * drive),
+          0.141 + 0.165 * wind + 0.025 * drive,
+          0.296 + 0.13 * drive,
+        )
+    const angle = right * lerp(1.031 + 0.69 * wind, -0.934, sweepTime) * (1 - reset)
+    const pitch = lerp(0.45 + 0.081 * sin(sim.clock * 2.77), 1.78, drive) - 0.173 * wind
+    const axis = cask ? vec(0, 1, 0) : vec(sin(angle) * sin(pitch), cos(pitch), cos(angle) * sin(pitch))
+    const local = cask
+      ? angular(0.069 * sin(sim.clock * 2.9), Z)
+      : new T.Quaternion().setFromUnitVectors(Y, axis)
+    const target = offset.clone()
+    if (!cask) target.addScaledVector(axis, -gripY(p) / height)
+    spine.localToWorld(target)
+    const turn = spine.getWorldQuaternion(new T.Quaternion()).multiply(local)
+    mesh.position.set(p.x, p.y, p.z).lerp(target, pull)
+    mesh.quaternion.copy(orient(p)).slerp(turn, pull)
+    const point = vec()
+    for (const l of limbs) {
+      if (!cask && l.d !== right) {
+        l.shoulder.rotation.x += drive * 0.48 - wind * 0.29
+        l.shoulder.rotation.z += l.d * (0.215 * drive + 0.2 * wind)
+        continue
+      }
+      if (cask) point.set(l.d * 0.224, -0.027, -0.019)
+      else point.set(-right * 0.008, gripY(p), 0)
+      mesh.localToWorld(point)
+      hold(l, spine.worldToLocal(point), grip)
+    }
+    depict(p, state.index, true)
+    if (lifting && t >= 0.426) {
+      begin('hold')
+      effect('step', will)
+      if (state.queued) {
+        state.queued = false
+        act()
+      }
+    }
+    if (casting && t >= 0.269) {
+      release(true)
+      begin('recover')
+    }
+    if (swinging) {
+      if (t >= 0.124 && t < 0.144) effect('swish', will)
+      if (t > 0.145 && t < 0.418) {
+        const hand = mesh.localToWorld(vec(0, gripY(p), 0))
+        const tip = mesh.localToWorld(vec(0, length(p), 0))
+        sweep(hand, tip)
+      }
+      if (t >= 0.702) begin('hold')
+    }
+  }
+  function knock(p, strength) {
+    if (strength > 1.12 && p.cool < sim.clock) {
+      effect('bump', p)
+      p.cool = sim.clock + 0.163
+    }
+  }
+  function wall(p, r) {
+    const { minX, minZ, maxX, maxZ } = sim.limits
+    const x = clamp(p.x, minX + r, maxX - r),
+      z = clamp(p.z, minZ + r, maxZ - r)
+    if (p.x !== x) p.vx *= -0.42
+    if (p.z !== z) p.vz *= -0.42
+    p.x = x
+    p.z = z
+    for (const b of world.road.nearby(p)) {
+      if ((!b.high && p.y > 1.54) || (b.top && p.y - floor(p) > b.top - 0.022)) continue
+      const dx = p.x - clamp(p.x, b.x, b.X),
+        dz = p.z - clamp(p.z, b.z, b.Z)
+      const d = hypot(dx, dz)
+      if (d >= r) continue
+      if (d < 0.00001) {
+        const away = world.road.outside(p, r + 0.01)
+        p.x = away.x
+        p.z = away.z
+        p.vx *= -0.5
+        p.vz *= -0.5
+        continue
+      }
+      p.x += dx * (r / d - 1)
+      p.z += dz * (r / d - 1)
+      knock(p, hypot(p.vx, p.vz))
+      bounce(p, dx / d, dz / d, 0.46)
+    }
+  }
+  function move(p, i) {
+    const cask = p.kind === 'barrel',
+      r = radius(p)
+    if (p.lean) {
+      const support = items[i - 1]
+      if (current() === support || dist(p, support) > 0.6 || support.rolling) wake(p, 0, 0)
+    }
+    // Barrels give when someone barges into them. A brush knocks the
+    // propped tools over but doesn't send loose tools skating forever.
+    if (cask || p.lean || p.active) {
+      for (const s of sim.people) {
+        if (s.away || (!s.index && sim.clock < p.ignore)) continue
+        if ((s.y || 0) > p.y + r || p.y - r > s.d.height / 100) continue
+        const dx = s.x - p.x,
+          dz = s.z - p.z
+        if (abs(dx) > 1 || abs(dz) > 1) continue
+        const d = hypot(dx, dz),
+          overlap = s.r + r - d
+        if (overlap <= 0) continue
+        const nx = d > 0.0001 ? dx / d : 1,
+          nz = d > 0.0001 ? dz / d : 0
+        const speed = p.vx * nx + p.vz * nz
+        const entry = max(0, -s.vx * nx - s.vz * nz)
+        if (s.index && speed > 1.52) {
+          startle(s, nx, nz, clamp(speed * 0.237, 0.41, 1.14), false)
+          bounce(p, nx, nz, 0.21)
+          p.vy = max(0.5, p.vy)
+        }
+        const shove = entry * (cask ? 0.68 : 0.41)
+        if (p.lean || entry > 0.04 || p.active || overlap > 0.042) {
+          p.x -= nx * overlap
+          p.z -= nz * overlap
+          const amount = max(0, shove + speed)
+          if (amount > 0.1 || p.lean || !p.active) {
+            wake(p, p.vx - nx * amount, p.vz - nz * amount, p.vy)
+            knock(p, entry)
+          }
+        }
+      }
+    }
+    if (!p.active) return
+    p.x += p.vx * DT
+    p.z += p.vz * DT
+    wall(p, r)
+    const speed = hypot(p.vx, p.vz)
+    if (cask) {
+      if (p.rolling) {
+        if (speed > 0.21) p.yaw += clamp(delta(atan2(p.vx, p.vz), p.yaw), -0.14, 0.14)
+        p.tilt = max(-PI / 2, p.tilt - 5.7 * DT)
+        p.roll += (speed * DT) / r
+      }
+    } else {
+      p.tilt += clamp(PI / 2 - p.tilt, -4 * DT, 4 * DT)
+      p.yaw += 0.06 * speed
+    }
+    p.vy -= 14.2 * DT
+    p.y += p.vy * DT
+    // A thrown cask can land on a chest or on the deck, then roll off.
+    p.base = 0
+    for (const b of world.road.nearby(p)) {
+      if (b.top && p.x > b.x && p.z > b.z && p.x < b.X && p.z < b.Z) p.base = b.top
+    }
+    const floorY = floor(p) + p.base
+    if (p.y <= floorY) {
+      p.y = floorY
+      knock(p, -p.vy)
+      const hard = p.vy < -1.1
+      p.vy = hard ? -p.vy * (cask ? 0.37 : 0.19) : 0
+      const loss = cask && p.rolling ? 1.12 : 5.44
+      const drag = exp(-loss * DT) * (hard ? 0.81 : 1)
+      p.vx *= drag
+      p.vz *= drag
+      if (!hard && speed < 0.053 && (cask ? !p.rolling || p.tilt <= -1.57 : abs(p.tilt - PI / 2) < 0.01)) {
+        p.vx = p.vz = 0
+        p.active = false
+      }
+    }
+    // Transfer momentum to a second cask, or tip over a leaning broom.
+    for (const q of items) {
+      if (q === p || q === current() || (!cask && q.kind !== 'barrel')) continue
+      if (abs(p.y - q.y) > r + radius(q)) continue
+      const d = dist(p, q)
+      if (d >= r + radius(q) || d < 0.001) continue
+      const nx = (q.x - p.x) / d,
+        nz = (q.z - p.z) / d
+      const impact = nx * (p.vx - q.vx) + nz * (p.vz - q.vz)
+      if (impact <= 0.015) continue
+      const recoil = q.kind === 'barrel' ? 0.73 : 0.27
+      p.vx -= nx * impact * recoil
+      p.vz -= nz * impact * recoil
+      wake(q, q.vx + nx * impact * 0.73, q.vz + nz * impact * 0.73, q.vy)
+      knock(p, impact)
+    }
+  }
+  function step() {
+    carry()
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i]
+      if (p === current()) continue
+      move(p, i)
+      depict(p, i)
+    }
+  }
+  function debug() {
+    return {
+      held: current()?.kind || null,
+      phase: state.phase,
+      items: items.map((p, i) => ({ ...p, ...drawings[i].mesh.position })),
+    }
+  }
+  return {
+    near,
+    act,
+    drop,
+    step,
+    warp,
+    debug,
+    get held() {
+      return current()?.kind || null
+    },
+  }
+}
