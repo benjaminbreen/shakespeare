@@ -2,7 +2,9 @@ import { build } from 'vite'
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
 mkdirSync('release', { recursive: true })
 for (const [source, script, cssSource, dest] of [
-  ['rose.html', 'src/rose/theatre.js', 'src/rose/rose.css', 'The Rose'],
+  // The Rose carries its stylesheet and markup in its script, so the same
+  // script can open it inside another page. Its page has no stylesheet.
+  ['rose.html', 'src/rose/page.js', null, 'The Rose'],
   ['index.html', 'src/main.js', 'src/style.css', 'Shakespeare in Trouble'],
   ['lab.html', 'src/lab/lab.js', 'src/lab/style.css', 'Character Lab'],
 ]) {
@@ -38,16 +40,21 @@ for (const [source, script, cssSource, dest] of [
     ]) {
       images[name] = 'data:' + type + ';base64,' + readFileSync('src/writing/art/' + name).toString('base64')
     }
-  const css = readFileSync(cssSource, 'utf8').replace(/\/art\/([\w.-]+)/g, (_, name) => images[name])
+  const css = cssSource && readFileSync(cssSource, 'utf8').replace(/\/art\/([\w.-]+)/g, (_, name) => images[name])
+  // window.art keeps what scripts load. Fonts named by a page's stylesheet
+  // are already inlined there, and plaster.webp is named only by the lab's
+  // stylesheet. The Rose's script declares its own fonts, so its page keeps
+  // them. Opened inside the game, the Rose finds the game's fonts and the
+  // monsoon-clouds.webp it needs already present.
   for (const file of Object.keys(images))
     if (
-      file.endsWith('woff2') ||
+      (file.endsWith('woff2') && source !== 'rose.html') ||
       source === 'lab.html' ||
-      (source !== 'rose.html' && file === 'plaster.webp')
+      file === 'plaster.webp'
     )
       delete images[file]
-  const page = html
-    .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
+  const styled = css ? html.replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>') : html
+  const page = styled
     .replace(
       /<script type="module".*?<\/script>/,
       () =>

@@ -1,17 +1,7 @@
-@font-face {
-  font-family: Fell;
-  src: url('/art/im-fell-english.woff2');
-}
-@font-face {
-  font-family: Archivo;
-  src: url('/art/archivo-latin-standard-normal.woff2');
-}
-@font-face {
-  font-family: Quill;
-  font-style: italic;
-  src: url('/art/cormorant-latin-500-italic.woff2');
-}
-:root {
+/* The Rose is drawn inside a shadow root, so :host stands for the page.
+   Its fonts are declared on the document by stage.js, since @font-face
+   has no effect inside a shadow root. */
+:host {
   --gold: #ffda91;
   --paper: #fff1d4;
   --red: #943322;
@@ -24,8 +14,11 @@
 [hidden] {
   display: none !important;
 }
-body {
-  margin: 0;
+:host {
+  all: initial;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
   overflow: hidden;
   background: #211d19;
   font:
