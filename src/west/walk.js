@@ -213,12 +213,14 @@ export function westWalk(site) {
     update(p, instant = false) {
       stream.update(p, instant)
       south.update(p, instant)
-      for (const { g, z, range } of monuments) g.visible = Math.abs(z - p.z) < range
+      // A landmark shows within its range along the street. From the lower
+      // hill, the river and Bankside only the cathedral stands high enough.
+      for (const { g, z, range } of monuments)
+        g.visible = Math.abs(z - p.z) < range && (range === Infinity || p.x > -150)
     },
     detail,
     stats: stream.stats,
     open: south.open,
-    haze: south.haze,
     dispose: south.dispose,
   }
 }

@@ -1,3 +1,5 @@
+import { toLocal } from '../world/thames.js'
+import { wharfEdge } from '../south/plan.js'
 const { abs, min, max, sin, cos, hypot } = Math
 export const clamp = (n) => max(0, min(1, n))
 export function floorAt(district, room, x, z, onDeck) {
@@ -8,6 +10,8 @@ export function floorAt(district, room, x, z, onDeck) {
     return 'wood'
   }
   if (district) return district.surface(x, z)
+  // Bankside, in its own numbers: the piers, the lane and the quay.
+  ;[x, z] = toLocal(x, z)
   if (z < 0) return 'wood'
   return z > 5 && abs(x + 0.066 * sin(0.87 * z) + 0.22 * cos(0.45 * z) + 0.33) < 1.6 ? 'dirt' : 'stone'
 }
@@ -16,10 +20,13 @@ export function floorAt(district, room, x, z, onDeck) {
 // longer tail fades over the last steps, leaving the open street audible.
 export function surroundings({ district, p, room, weather, period, ride, yaw, writing, t, deck }) {
   const id = district?.id || 'bank'
-  const { x, z } = p
   const city = id === 'city',
     home = id === 'helen',
     bank = id === 'bank'
+  // Bankside is heard in its own numbers (src/world/thames.js). On a ride
+  // Will's position is his seat in the boat, so he is put on the water.
+  const [x, z] = bank ? (ride ? [0, -1.42] : toLocal(p.x, p.z)) : [p.x, p.z]
+  if (bank) yaw -= Math.PI / 2
   const fields = !(city || home || bank)
   const near = (u, v, r) => clamp(1 - hypot(x - u, z - v) / r)
   const pan = (u, v) => Math.tanh(((u - x) * cos(yaw) + (v - z) * sin(yaw)) * 0.18)
@@ -47,7 +54,15 @@ export function surroundings({ district, p, room, weather, period, ride, yaw, wr
         : id === 'edge'
           ? 0.27
           : 0.06
-  const river = bank ? clamp(1 - z / 12) : id === 'hamlet' ? near(6.8, -5.4, 17) * 0.55 : 0
+  // The Thames is heard on Bankside's quay, and in the City from Thames
+  // Street down to the wharf.
+  const river = bank
+    ? clamp(1 - z / 12)
+    : city
+      ? 0.8 * clamp(1 - (x - wharfEdge) / 26)
+      : id === 'hamlet'
+        ? near(6.8, -5.4, 17) * 0.55
+        : 0
   const hearth = room === 'chamber' ? [-22.69, -9.45] : bank && room ? [-12.1, 11.8] : null
   const fire = hearth
     ? 0.32 + 0.68 * near(...hearth, 6)
@@ -76,7 +91,7 @@ export function surroundings({ district, p, room, weather, period, ride, yaw, wr
     rain: weather === 2,
     night: period === 2,
     period,
-    surface: floorAt(district, room, x, z, deck),
+    surface: floorAt(district, room, p.x, p.z, deck),
     tune: room || home || period === 2 ? 'home' : city ? 'city' : bank ? 'river' : 'fields',
   }
 }

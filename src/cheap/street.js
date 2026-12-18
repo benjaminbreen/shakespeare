@@ -285,17 +285,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       props.step()
       trail.update(DT)
       tabby.update(sim.clock, DT, will, world.dog, will.props.items)
-      for (const s of onStreet) {
-        const d = distance(s, will)
-        if (d >= detail) {
-          if (d > 38) release(s)
-          else figures[s.index]?.hide()
-          continue
-        }
-        const f = fetchActor(s)
-        if (d > 16 && Math.round(sim.clock / DT) % 3 !== s.index % 3 && f.body.feet) continue
-        dress(f, s, s.action, sim.clock, DT)
-      }
+      townsfolk(will)
     }
     if (steps) {
       for (const [i, [sound, x, z, interval]] of sources.entries()) {
@@ -308,12 +298,65 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
           effect(sound, { x, z })
         }
       }
-      leaf.update()
-      farWalkers(onStreet, will, sim.clock, detail)
-      const next = onStreet.find((s) => !figures[s.index] && distance(s, will) < detail + 5)
-      if (next) fetchActor(next)
-      equip()
-      life.update(sim.clock, DT * steps, will, world.dog, world.alarm, [...onStreet, tabby.c], world.period)
+      around(steps, will)
+    }
+  }
+  // One step of the people on the street, drawn by how far each is from
+  // `eye`: Will, or the boat he is watching from.
+  function townsfolk(eye) {
+    for (const s of onStreet) {
+      const d = distance(s, eye)
+      if (d >= detail) {
+        if (d > 38) release(s)
+        else figures[s.index]?.hide()
+        continue
+      }
+      const f = fetchActor(s)
+      if (d > 16 && Math.round(sim.clock / DT) % 3 !== s.index % 3 && f.body.feet) continue
+      dress(f, s, s.action, sim.clock, DT)
+    }
+  }
+  // What follows a frame's steps: the loose sheet, the walkers too far to
+  // model, one more figure made ready, the purse, the birds.
+  function around(steps, eye) {
+    leaf.update()
+    farWalkers(onStreet, eye, sim.clock, detail)
+    const next = onStreet.find((s) => !figures[s.index] && distance(s, eye) < detail + 5)
+    if (next) fetchActor(next)
+    equip()
+    life.update(sim.clock, DT * steps, will, world.dog, world.alarm, [...onStreet, tabby.c], world.period)
+  }
+  // Will has left the City by the river, or come back. While he is away
+  // the street keeps its people and puts its own panel out of sight.
+  let absent = false
+  function leave(on = true) {
+    absent = on
+    pane.hidden = on
+    document.body.classList.toggle('cheap', !on)
+    if (on) {
+      banner.hidden = sign.hidden = collect.hidden = true
+      aim(false)
+      if (focus) figures[focus.index].body = {}
+      focus = null
+    }
+  }
+  // A frame of the street while Will is away, seen from `eye` on the
+  // river. The people go about their day. Will's own figure is not posed
+  // here: he sits in the wherry or walks on Bankside.
+  function apart(dt, eye) {
+    if (film) return
+    acc += dt
+    let steps = 0
+    while (acc >= DT) {
+      acc -= DT
+      steps++
+      world.step({ x: 0, z: 0, drive: moves.drive })
+      townsfolk(eye)
+    }
+    if (steps) around(steps, eye)
+    for (const a of onStreet) {
+      const f = figures[a.index]
+      if (f) f.actor.root.visible = distance(a, eye) < detail && !!f.body.feet
     }
   }
   function near() {
@@ -995,6 +1038,8 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     },
     keep,
     notes,
+    leave,
+    apart,
     replay,
     exportGestures: file,
     bookTrail,

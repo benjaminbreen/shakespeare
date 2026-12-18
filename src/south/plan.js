@@ -80,10 +80,21 @@ const onStair = (x, z) => x < stair.x && x >= stair.foot - 0.5 && z >= stair.z &
 export const landing = (x, z) => x < stair.X + 0.9 && z >= stair.z && z <= stair.Z
 export const mooring = { x: stair.foot - 3.1, y: water, z: axis }
 
+// How far the City's river front is built either way along the bank, as
+// z. Beyond these the north bank is a far waterfront (src/reach.js).
+export const riverFront = { west: -340, east: -20 }
+
+// Water from the wharf edge to Bankside's quay, in metres. The real river
+// here was about 250 m across. Both shores were first drawn with a river
+// of about 100 m, and this figure keeps the piles of Bankside's far
+// waterfront on the line of the wharf (src/world/thames.js).
+export const riverWidth = 97.9
+
 // The one ground patch for world/ground.js. It claims everything south of
-// the line where the fall begins, so it never shares a spot with another.
+// the line where the fall begins, as far as the middle of the river, so it
+// never shares a spot with another. Bankside lays the other half.
 export const patch = {
-  bounds: { x: -1e4, X: -(knots[0][0] - soften), z: -1e4, Z: 1e4 },
+  bounds: { x: wharfEdge - riverWidth / 2, X: -(knots[0][0] - soften), z: -1e4, Z: 1e4 },
   // Past the edge of the wharf the ground is the river, so that a camera
   // behind Will on the stair may stand out over the water.
   at(x, z) {

@@ -7,35 +7,47 @@ import { skyFragment } from './sky.js'
 import { seabirds, ripples } from './motion.js'
 import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
+import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
+import { water as thames } from './south/plan.js'
 
 const vec = (x, y, z) => new T.Vector3(x, y, z)
+// The height of the river in Bankside's own numbers, in which the reach
+// is drawn: the water, its piers and the wake of the wherry. The reach
+// stands in the world by the frame in world/thames.js.
 const surface = -0.74
 // Sky and river share cloud banks and slope noise with Monsoon. Shade to
 // linear RGB for both the mirror texture and the final painterly grade.
+// `here` is a point of the water in the reach's own numbers, and `world`
+// the same point in the world's. `turn` takes a direction of the world
+// into the reach's numbers.
 const vertex = `
-varying vec3 world;
+varying vec3 world, here;
 varying vec2 slope;
 uniform float time;
+uniform vec3 origin;
 void main(){
-  vec3 p=(modelMatrix*vec4(position,1.)).xyz;
+  vec3 p=position+origin;
   vec3 a=vec3(.65*p.x+1.31*p.z+time*1.8,-1.5*p.x+.39*p.z+time*1.42,2.2*p.z+2.9*p.x+time*2.5);
-  p.y+=dot(sin(a),vec3(.024,.018,.009));
+  float swell=dot(sin(a),vec3(.024,.018,.009));
   vec3 c=cos(a);
   slope=vec2(dot(c,vec3(.0156,-.027,.026)),dot(c,vec3(.031,.007,.02)));
-  world=p;
-  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+  here=p+vec3(0.,swell,0.);
+  vec4 w=modelMatrix*vec4(position.x,position.y+swell,position.z,1.);
+  world=w.xyz;
+  gl_Position=projectionMatrix*viewMatrix*w;
 }`
 const waterShader = `
-varying vec3 world; varying vec2 slope;
+varying vec3 world, here; varying vec2 slope;
 uniform sampler2D reflection, chop;
 uniform mat4 reflectMatrix;
+uniform mat3 turn;
 uniform vec3 sunDir, haze;
 uniform vec4 vessel;
-uniform float time,dusk,darkness,speed;
+uniform float time,dusk,darkness,speed,level;
 void main(){
-  vec2 pos=world.xz;
+  vec2 pos=here.xz;
   float d=length(cameraPosition-world);
-  vec3 v=normalize(cameraPosition-world);
+  vec3 v=turn*normalize(cameraPosition-world);
   vec3 n1=texture2D(chop,pos*vec2(.055,.13)+vec2(-.023,.006)*time).rgb-.5;
   vec3 n2=texture2D(chop,pos*vec2(.126,.274)+vec2(.012,.032)*time+.21*n1.xy).rgb-.5;
   vec2 rs=(n1.xy*.38+n2.xy*.19+slope)*(.43+.57/(1.+.014*d));
@@ -49,7 +61,7 @@ void main(){
   vec3 N=normalize(vec3(-rs.x,1.,-rs.y));
   vec3 ray=reflect(-v,N);
   float fresnel=pow(1.-clamp(dot(N,v),0.,1.),3.1);
-  vec4 uv=reflectMatrix*vec4(world.x,-.74,world.z,1.);
+  vec4 uv=reflectMatrix*vec4(world.x,level,world.z,1.);
   vec2 screen=uv.xy/uv.w*.5+.5;
   vec2 offset=vec2((rs.x*v.z-rs.y*v.x)*.12, dot(rs,v.xz)*.42);
   vec3 refl=texture2D(reflection,clamp(screen+offset,.002,.998)).rgb;
@@ -61,7 +73,7 @@ void main(){
   float dock=1.-smoothstep(.15,2.7,min(-pos.y,pier));
   float hull=length(vec2(across,along*.31));
   color*=1.-.48*dock-.47*(1.-smoothstep(.42,1.3,hull));
-  float gleam=max(dot(ray,sunDir),0.);
+  float gleam=max(dot(ray,turn*sunDir),0.);
   float shine=pow(gleam,540.)*1.9+pow(gleam,52.)*.15;
   vec3 highlight=mix(vec3(1.,.8,.47),vec3(1.,.46,.17),dusk);
   highlight=mix(highlight,vec3(.27,.43,.86),darkness);
@@ -86,6 +98,8 @@ export function day(scene, renderer) {
   light.shadow.radius = 2.7
   light.target.position.set(0, 1, 7)
   const dome = new T.HemisphereLight(0xf0f5ff, 0xcf9877, 1.5)
+  // Four lamps. On Bankside they hang on the quay, placed here by
+  // Bankside's own numbers. A generated walk moves them where it likes.
   const lamps = [
     [-3.17, 2, 10.5],
     [-3.17, 2, 13.5],
@@ -93,7 +107,8 @@ export function day(scene, renderer) {
     [1.31, 1.6, -3.3],
   ].map(([x, y, z]) => {
     const l = new T.PointLight(0xff9c40, 1.25, 5, 1.62)
-    l.position.set(x, y, z)
+    const at = toWorld(x, z)
+    l.position.set(at[0], y + frame.y, at[1])
     scene.add(l)
     return l
   })
@@ -127,6 +142,9 @@ export function day(scene, renderer) {
     reflection: val(reflected.texture),
     vessel: val(new T.Vector4()),
     speed: val(0),
+    origin: val(vec(0, surface, -54)),
+    level: val(thames),
+    turn: val(new T.Matrix3()),
   }
   const sky = new T.Mesh(
     new T.SphereGeometry(360, 40, 20),
@@ -151,9 +169,16 @@ export function day(scene, renderer) {
       fragmentShader: waterShader,
     }),
   )
-  sea.position.set(0, surface, -54)
-  scene.add(sky, sea)
-  const flock = seabirds(scene)
+  sea.position.copy(u.origin.value)
+  // The reach: the water and the gulls over it, set down in the world.
+  const reach = new T.Group()
+  reach.position.set(frame.x, frame.y, frame.z)
+  reach.rotation.y = frame.turn
+  reach.add(sea)
+  reach.updateMatrixWorld()
+  u.turn.value.setFromMatrix4(reach.matrixWorld).transpose()
+  scene.add(sky, reach)
+  const flock = seabirds(reach)
   const finish = finishingPass(renderer, light),
     shower = rain(scene),
     puffs = dust(scene)
@@ -208,23 +233,25 @@ export function day(scene, renderer) {
     u.time.value = t
     u.dusk.value = dusk
     u.darkness.value = moon
-    sea.visible = !district
-    // In the westward views north is camera-right. Light Cheapside
-    // from the southeast during the morning market.
+    // London is the City and Bankside together: one sun, one river, one
+    // air. `district` is null on Bankside and on the water.
+    const london = !district || district.id === 'city'
+    const river = london && riverInSight(cam.position.x)
+    sea.visible = river
+    reach.visible = london
+    // In the westward views north is camera-right. Light London from the
+    // southeast during the morning market, and from the west at sundown.
     const west = district?.recipe.north > 0
     if (district?.id === 'helen')
       u.sunDir.value
         .set(-0.36 - 0.66 * dusk, 0.87 - 0.58 * dusk - 0.36 * moon, 0.89 - 0.61 * dusk)
         .normalize()
-    else if (district)
+    else if (london)
+      u.sunDir.value.set(-0.363 + 0.052 * dusk, 0.549 - 0.265 * dusk - 0.29 * moon, 0.885 - 1.8 * dusk - 1.41 * moon).normalize()
+    else
       u.sunDir.value
-        .set(
-          district.id === 'city' ? -0.363 + 0.052 * dusk : west ? -0.82 + 0.32 * dusk : -0.74,
-          district.id === 'city' ? 0.549 - 0.265 * dusk - 0.29 * moon : 0.79 - 0.54 * dusk - 0.4 * moon,
-          district.id === 'city' ? 0.885 - 1.8 * dusk - 1.41 * moon : west ? -0.67 : 0.69 - 0.48 * dusk,
-        )
+        .set(west ? -0.82 + 0.32 * dusk : -0.74, 0.79 - 0.54 * dusk - 0.4 * moon, west ? -0.67 : 0.69 - 0.48 * dusk)
         .normalize()
-    else u.sunDir.value.set(-0.54 + 0.33 * dusk, 0.62 - 0.43 * dusk - 0.26 * moon, -1).normalize()
     // Keep the shadow grid stable in light space, including while Will turns.
     const target = light.target.position
     cam.getWorldDirection(forward)
@@ -243,14 +270,13 @@ export function day(scene, renderer) {
       lamps.forEach((l, j) => {
         l.position.copy(quayPositions[j])
         l.distance = 5
-        l.intensity =
-          (0.72 + 3.1 * dusk + 8.2 * moon + 0.22 * Math.sin(t * 6 + l.position.x)) * (1 + (L.lamps - 1) * glow.value)
+        l.intensity = (0.72 + 3.1 * dusk + 8.2 * moon + 0.22 * Math.sin(t * 6 + j * 2.1)) * (1 + (L.lamps - 1) * glow.value)
       })
-    const town = district?.id === 'city' || district?.id === 'helen'
+    const town = london || district?.id === 'helen'
     scene.fog.density =
-      ((town ? 0.00735 : district ? 0.0097 : 0.00515) + mist * 0.022 + wet.value * 0.002) *
+      ((town ? 0.00735 : 0.0097) + mist * 0.022 + wet.value * 0.002) *
       L.haze *
-      (district?.haze?.(cam.position.x) ?? 1)
+      (london ? londonHaze(cam.position.x) : 1)
     shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8f9cac), wet.value * 0.58)
@@ -280,15 +306,21 @@ export function day(scene, renderer) {
     cam.updateMatrixWorld()
     const d = cam.getWorldDirection(vec(0, 0, 0))
     const pond = district?.water
+    // The river mirrors the sky and both shores. It is drawn again only
+    // while the water can be in the picture: from Bankside unless the
+    // camera is up the lane with its back to the river, and from the City
+    // while it looks south. d.x is how far the camera looks north.
+    const ashore = cam.position.x < frame.x - 4
     if (
       (pond && !room) ||
-      (!district &&
-        (!room || d.z < -0.3) &&
-        (d.z < 0.5 || cam.position.z < 4) &&
+      (!pond &&
+        river &&
+        (!room || d.x > 0.3) &&
+        (ashore ? d.x > -0.5 : d.x < 0.6 || cam.position.x < midstream) &&
         (!lightMode || i++ % 2 === 0))
     ) {
       mirror.copy(cam, false)
-      mirror.position.y = 2 * (pond ? 0.008 : surface) - cam.position.y
+      mirror.position.y = 2 * (pond ? 0.008 : thames) - cam.position.y
       d.y *= -1
       mirror.lookAt(d.add(mirror.position))
       mirror.updateMatrixWorld()
@@ -304,10 +336,12 @@ export function day(scene, renderer) {
       renderer.render(scene, mirror)
       renderer.setRenderTarget(null)
       renderer.shadowMap.autoUpdate = true
-      sea.visible = !district
+      sea.visible = river
       if (pond) pond.pond.visible = true
     }
     const air = (1 - moon) * (1 + 0.24 * dusk + 0.36 * mist) * (1 - 0.88 * wet.value)
-    finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, town && !room)
+    // Wet paving shines in the streets of a town, not on Bankside's earth.
+    const paved = district?.id === 'helen' || (london && cam.position.x > midstream)
+    finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, paved && !room)
   }
 }

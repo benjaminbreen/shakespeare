@@ -5,13 +5,14 @@ import { prune } from '../things/labels.js'
 import { settlement, walks } from '../places/settlements.js'
 import { generated } from '../places/place.js'
 import { journal, street } from '../cheap/street.js'
-import { G, $, params } from './session.js'
+import { G, $, params, vec } from './session.js'
 import { scene } from './stage.js'
 import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
 import { assignCast } from './crowd.js'
-import { bank, endRide } from '../places/bankside.js'
-import { cross, moor } from './crossing.js'
+import { bank, endRide, wherry } from '../places/bankside.js'
+import { cross } from './crossing.js'
+import { midstream, riverInSight } from '../world/thames.js'
 import { clock } from '../world/clock.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
@@ -47,19 +48,86 @@ const game = { say, display, close, record, inspect, visit, place, roam, cross }
 // Bankside's views, in the order of the number keys 1 to 6.
 const views = ['lane', 'inn', 'stairs', 'bridge', 'back', 'will']
 
+// London is the City and Bankside together, in one set of numbers
+// (src/world/thames.js). While Will is on one shore the other stays built
+// and is drawn from across the river. Bankside is built once at the start
+// and only ever hidden. The City is built when London first needs it.
+// `kept` holds it while Will is on Bankside or on the water: its district,
+// its place and its street with all its people.
+let kept = null
+const eye = vec()
+
+// Build the City: its district, its place, its book and its street.
+// `fresh` forgets the walk kept in the browser. Will's figure is lent to
+// the street, so he is put back where he stood.
+function raiseCity(fresh) {
+  const at = G.p.clone(),
+    turn = G.will.root.rotation.y
+  const district = settlement('city', G.seed)
+  const here = generated(district, game)
+  scene.add(district.root)
+  const book = (G.bookOfCheap = journal(say, G.bookOfCheap?.clips))
+  let saved = fresh ? null : readWalk(G.seed)
+  if (saved) {
+    book.lines = saved.lines.filter((q) => q && typeof q.line === 'string')
+    book.leaves = saved.leaves || []
+  }
+  const city = street(district, G.will, G.avatarShade, wardrobe, book, {
+    openNotes: (shelf) => G.writing?.book(shelf),
+    countNotes: () => G.writing?.count(),
+    saved,
+    say,
+    display,
+    close,
+    portrait: (a) => (G.focus = a),
+    heading: () => G.yaw,
+  })
+  here.blocks = city.day(G.period)
+  if (!city.restored) saved = null
+  G.p.copy(at)
+  G.will.root.rotation.y = turn
+  return { district, place: here, city, saved }
+}
+// Take the City down for good: on leaving London, or for a new walk.
+function razeCity(c) {
+  c.city.dispose()
+  c.place.dispose()
+}
+// Leave whatever place Will is in. Bankside is hidden, a generated walk
+// is taken down, and the City is kept if Will stays in London.
+function leave(stay) {
+  remember()
+  if (G.city && stay) {
+    kept = { district: G.district, place: G.place, city: G.city }
+    G.city.leave()
+  } else if (G.city) razeCity({ city: G.city, place: G.place })
+  else G.place.dispose()
+  G.city = null
+  G.district = null
+}
+
+// Bankside takes Will: from another walk, or from the City when he steps
+// into the wherry at Paul's Wharf.
+export function toBank() {
+  if (G.place === bank) return
+  leave(true)
+  G.place = bank
+  bank.root.visible = true
+  $('county').textContent = bank.label
+  assignCast()
+}
+
+// There is one wherry. It lies on the shore Will is on: at the foot of
+// Paul's Wharf stairs while he is in the City, and at one of Bankside's
+// stairs while he is there.
+function moor() {
+  if (G.city) G.dock = 'north'
+  else if (G.dock === 'north') G.dock = 0
+}
+
 // Back to Bankside, at one of its six views.
 export function reset(n = 1) {
-  if (G.place !== bank) {
-    remember()
-    G.city?.dispose()
-    G.city = null
-    G.place.dispose()
-    G.district = null
-    G.place = bank
-    bank.root.visible = true
-    $('county').textContent = bank.label
-    assignCast()
-  }
+  toBank()
   G.inspecting = n === 6
   close()
   if (G.ride) endRide()
@@ -85,57 +153,92 @@ export function visit(id, shop = null, fresh = false) {
   if (G.ride) endRide()
   G.inspecting = false
   const change = id !== G.district?.id || G.seed !== G.district.seed || fresh
-  let saved = null
+  let saved = null,
+    back = false
   if (change) {
-    remember()
-    const next = settlement(id, G.seed)
-    G.city?.dispose()
-    G.city = null
-    G.place.dispose()
-    G.district = next
-    G.place = generated(next, game)
-    scene.add(next.root)
-    prune()
-    assignCast()
+    leave(false)
     if (id === 'city') {
-      const book = (G.bookOfCheap = journal(say, G.bookOfCheap?.clips))
-      saved = fresh ? null : readWalk(G.seed)
+      // The City as it was kept across the river, or built now.
+      if (kept && (fresh || kept.district.seed !== G.seed)) {
+        razeCity(kept)
+        kept = null
+      }
+      back = !!kept
+      const c = kept || raiseCity(fresh)
+      kept = null
+      G.district = c.district
+      G.place = c.place
+      G.city = c.city
+      c.district.fromRiver(false)
+      c.city.leave(false)
+      saved = c.saved || null
       if (saved) {
         // A walk kept before the clock was saved carries its own hour.
         if (saved.world.period !== G.period) G.period = saved.world.period
-        book.lines = saved.lines.filter((q) => q && typeof q.line === 'string')
-        book.leaves = saved.leaves || []
         ;({ first: G.first, weather: G.weather, yaw: G.yaw, pitch: G.pitch, zoom: G.zoom } = saved.camera)
         G.boom = G.zoom
       }
-      G.city = street(next, G.will, G.avatarShade, wardrobe, book, {
-        openNotes: (shelf) => G.writing?.book(shelf),
-        countNotes: () => G.writing?.count(),
-        saved,
-        say,
-        display,
-        close,
-        portrait: (a) => (G.focus = a),
-        heading: () => G.yaw,
-      })
       G.place.blocks = G.city.day(G.period)
       deadline = G.t + 6
-      if (!fresh && !G.city.restored && saved) saved = null
+    } else {
+      // Outside London neither shore is drawn.
+      if (kept) razeCity(kept)
+      kept = null
+      bank.root.visible = false
+      const next = settlement(id, G.seed)
+      G.district = next
+      G.place = generated(next, game)
+      scene.add(next.root)
     }
+    prune()
+    assignCast()
   }
   const { place: here, city, p } = G
   $('county').textContent = here.label
   const door = G.district.rooms.find((q) => q.key === shop)
-  if (saved && !shop && city.restored) {
+  if ((saved || back) && !shop) {
+    // Where Will last stood in the City: in the walk kept in the browser,
+    // or where he left it for the river.
     const w = city.world.will
     p.set(w.x, here.groundAt(w.x, w.z), w.z)
     G.will.root.rotation.y = w.angle
+    if (back) city.warp(w.x, w.z, w.angle)
     here.stream.update(p, true)
     say('Walk resumed · G opens travel')
   } else place(...(Object.hasOwn(here.starts, shop) ? here.starts[shop] : here.starts.start))
   if (city) city.day(G.period)
   if (door) roam()
   moor()
+}
+
+// Each frame in London, keep the other shore in sight. On Bankside and on
+// the water that is the City: its streets and roofs by their distance from
+// where Will is watching, and its people while he is near enough to see
+// them. In the City it is Bankside, the boats on the reach and the wherry
+// at Paul's Wharf, from wherever the river can be seen.
+export function shores(dt) {
+  if (G.place === bank) {
+    // The first time Will stands on Bankside the City is built behind it.
+    if (!kept && !G.inspecting && !fitting) {
+      kept = raiseCity(false)
+      kept.city.leave()
+      prune()
+    }
+    if (!kept) return
+    if (G.ride) G.will.root.getWorldPosition(eye)
+    else eye.copy(G.p)
+    kept.district.fromRiver(true)
+    kept.place.stream.update(eye)
+    kept.district.update(G.t, eye)
+    if (eye.x > midstream - 14) kept.city.apart(dt, eye)
+  } else if (G.city) {
+    const seen = riverInSight(G.p.x)
+    bank.root.visible = seen
+    if (seen) {
+      bank.update(G.t, dt, G)
+      wherry(dt)
+    }
+  }
 }
 
 // Save the City walk when the page is hidden, then go to the first place:

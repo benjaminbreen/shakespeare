@@ -679,6 +679,29 @@ export function settlement(id, seed) {
   b.complete()
   land.finish()
   const light = fires(root, chimneys, lamps)
+  // From the river and from Bankside only the south of the City can be
+  // seen. Whatever stands wholly north of the cathedral's south side is not
+  // drawn while Will is out there. Streets and landmarks that come and go
+  // by distance look after themselves.
+  let unseen = null
+  function fromRiver(on) {
+    if (on === !!unseen) return
+    if (on) {
+      unseen = []
+      const box = new T.Box3()
+      for (const child of root.children) {
+        if (!child.visible) continue
+        box.setFromObject(child)
+        if (!box.isEmpty() && box.min.x > -45) {
+          child.visible = false
+          unseen.push(child)
+        }
+      }
+    } else {
+      for (const child of unseen) child.visible = true
+      unseen = null
+    }
+  }
   function dispose() {
     close?.writer?.dispose()
     stream?.dispose?.()
@@ -721,7 +744,7 @@ export function settlement(id, seed) {
     surface: land.surface,
     // Where Will may walk beyond the City's rectangle, and how thick the air is there.
     open: stream?.open,
-    haze: stream?.haze,
+    fromRiver,
     roomAt: (x, z) => rooms.find((q) => q.has(x, z)),
   }
 }

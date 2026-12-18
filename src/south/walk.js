@@ -8,7 +8,6 @@ import { lay, lift } from '../world/ground.js'
 import { streets } from '../west/streets.js'
 import * as plan from './plan.js'
 import * as M from './masses.js'
-import { river, farBank } from './river.js'
 const { PI } = Math
 const n = PI / 2,
   s = -n
@@ -163,6 +162,9 @@ function houses(row) {
   row('hill.back.w2', -212, -228, 0, 24, 5, 3, 7.6, true)
 }
 
+// How far off a row's roofs are drawn for someone on the river.
+const fromWater = (strip) => (strip.id.startsWith('river.') ? 260 : 70)
+
 export function southWalk(site) {
   const { root, block, blocks, land, plots, seed } = site
   const owner = {}
@@ -232,25 +234,18 @@ export function southWalk(site) {
   b.complete()
   // The hillside goes with the churchyard, so the cut in the City's ground never shows from there.
   ground(near)
-  river(far)
-  // The far bank can be removed in one line when Bankside moves here.
-  const bank = farBank(far)
   stream.finish()
   hill.finish()
 
   return {
     open: plan.open,
-    // Thinner air over the river, so the far bank reads from the hill. It
-    // is 1 everywhere north of the east end, so Cheapside keeps its haze.
-    haze: (x) => 1 - 0.45 * T.MathUtils.smoothstep(-x, 50, 112),
     update(p, instant = false) {
       near.visible = p.x < -40 || (p.x < -14 && p.z < -38)
       far.visible = p.x < -40
       stream.update(p, instant)
-      if (far.visible) {
-        hill.update(p, instant)
-        bank.update()
-      }
+      // From the water the river front hides the streets behind it, except
+      // up the hill from close by the stair.
+      if (far.visible) hill.update(p, instant, p.x < plan.wharfEdge - 1 ? fromWater : null)
     },
     stats: () => [stream.stats(), hill.stats()],
     dispose() {

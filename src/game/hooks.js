@@ -3,12 +3,14 @@
 import { all as allThings } from '../things/labels.js'
 import { settings } from '../settings.js'
 import { G, sin, cos, atan2, abs, max, clamp, vec, params } from './session.js'
-import { world, cam, renderer, lite } from './stage.js'
+import { Frustum, Matrix4 } from 'three'
+import { world, cam, renderer, lite, scene } from './stage.js'
 import { wardrobe, inRoom, place, roamMoves } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
 import { tips } from './pointer.js'
 import { cast, ferryman, words, heard, read } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
+import { frame, toLocal } from '../world/thames.js'
 import { paused } from './front.js'
 import { crossingNow, cross } from './crossing.js'
 import { inRose } from './panels.js'
@@ -17,10 +19,15 @@ import { pace } from './stage.js'
 // ?check starts the game for the checks: no title, time stepped by hand.
 // ?hooks installs the same hooks in an ordinary start, so a check can watch
 // the game as a player meets it.
+const bankside = (v) => [toLocal(v.x, v.z)[0], v.y - frame.y, toLocal(v.x, v.z)[1]]
 export function startHooks() {
   if (location.search.includes('check') || params.has('hooks')) {
     window.debugGame = () => ({
       p: G.will.root.getWorldPosition(vec()).toArray(),
+      // On Bankside and on the water, where Will is in Bankside's own
+      // numbers (src/world/thames.js), and where the wherry lies.
+      local: G.place.id === 'bank' ? bankside(G.will.root.getWorldPosition(vec())) : null,
+      dock: G.dock,
       room: inRoom(),
       city: G.city?.debug(),
       writing: G.district?.close?.writer?.group.visible,
@@ -109,6 +116,30 @@ export function startHooks() {
     }
     window.playtest = {
       people: () => roster().map(([actor, name, job]) => sighted(actor, name, { job })),
+      // What is in the picture, by the named groups it hangs under, to
+      // `depth` levels: the meshes in view and their triangles. For finding
+      // what a view costs.
+      drawn(depth = 2) {
+        const view = new Frustum().setFromProjectionMatrix(
+          new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+        )
+        const out = {}
+        const walk = (o, label, level) => {
+          if (!o.visible) return
+          if (level <= depth && o.name) label = label ? label + ' / ' + o.name : o.name
+          if ((o.isMesh || o.isPoints || o.isLine) && (!o.frustumCulled || view.intersectsObject(o))) {
+            const e = (out[label || '(unnamed)'] ||= { meshes: 0, tris: 0 })
+            e.meshes++
+            const g = o.geometry
+            e.tris += Math.round(((g.index ? g.index.count : g.attributes.position?.count || 0) / 3) * (o.count || 1))
+          }
+          for (const c of o.children) walk(c, label, level + 1)
+        }
+        for (const c of scene.children) walk(c, '', 1)
+        return Object.entries(out)
+          .sort((a, b) => b[1].meshes - a[1].meshes)
+          .map(([name, e]) => `${e.meshes} · ${e.tris} · ${name}`)
+      },
       // Everything the pointer can name, with its place in the window.
       things() {
         const r = world.getBoundingClientRect()

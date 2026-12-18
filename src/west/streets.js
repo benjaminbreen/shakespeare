@@ -114,7 +114,9 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
   let loads = 0,
     releases = 0,
     peak = 0
-  function update(p, instant = false) {
+  // `sight` may give how far off a strip's roofs are drawn, for a walk
+  // that is also seen from a long way off.
+  function update(p, instant = false, sight = null) {
     const pending = []
     for (const strip of strips) {
       const d = Math.min(...strip.lots.map((l) => Math.hypot(l.x - p.x, l.z - p.z)))
@@ -124,7 +126,7 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
         strip.detail = null
         releases++
       }
-      strip.proxy.visible = !strip.detail && d < 148
+      strip.proxy.visible = !strip.detail && d < (sight ? sight(strip) : 148)
       if (!strip.far && !strip.detail && d < 49) pending.push(strip)
     }
     for (const strip of pending.sort((a, b) => a.dist - b.dist)) {

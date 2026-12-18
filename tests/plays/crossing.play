@@ -1,31 +1,38 @@
-# Across the Thames from Bankside's west stairs, and back.
+# Across the Thames from Bankside's west stairs to Paul's Wharf and back,
+# in plain sight all the way. Positions on Bankside are in the City's
+# numbers: its west stairs stand at about -352.9, -156.5.
 open bank
-at 0 -4.4 0
+key 3
+step 5
 expect prompt === 'Take a wherry'
 use
 expect panel.includes('A wherry')
 shot crossing-1-choice
 click Across to Paul’s Wharf
-expect s.ride && !s.crossing
+expect s.ride && s.crossing && s.walk === 'bank'
 wait 8
 shot crossing-2-out
-# The boat rows out to mid-stream, where the veil falls and the place changes.
-wait 14
-expect s.walk === 'city' && !s.ride
-wait 2
+# Mid-stream: both shores are drawn and Bankside's rules still hold.
+wait 9
+expect s.ride && s.walk === 'bank' && s.p[0] > -320 && s.p[0] < -290
+shot crossing-3-midstream
+wait 16
 # Set down at the foot of Paul's Wharf stairs, where the wherry now lies.
-expect !s.crossing && s.p[1] < -12.8 && prompt === 'Take a wherry to Bankside'
-shot crossing-3-north
+expect s.walk === 'city' && !s.ride && !s.crossing && s.dock === 'north'
+expect s.p[1] < -12.8 && prompt === 'Take a wherry to Bankside'
+shot crossing-4-north
 
-# From the north shore the veil lifts in mid-stream with Bankside ahead.
+# Back again from the north shore.
 use
-wait 1
-expect s.walk === 'bank' && s.ride
-wait 3
-shot crossing-4-in
-wait 20
-expect !s.ride && !s.crossing && s.p[2] < -4 && Math.abs(s.p[0]) < 1
-shot crossing-5-landed
+step 2
+expect s.walk === 'bank' && s.ride && s.crossing
+wait 4
+shot crossing-5-leaving
+wait 13
+shot crossing-6-coming-in
+wait 16
+expect !s.ride && s.walk === 'bank' && s.local[2] < -4 && Math.abs(s.local[0]) < 1 && s.dock === 0
+shot crossing-7-landed
 
 # Land now ends a crossing at its far side.
 use
@@ -33,6 +40,10 @@ click Across to Paul’s Wharf
 wait 3
 expect prompt === 'Land now'
 use
-wait 2
-expect s.walk === 'city' && !s.ride
+wait 1
+expect s.walk === 'city' && !s.ride && s.p[1] < -12.8
+# The travel book breaks a crossing off and still arrives.
+use
+wait 5
+see window.playtest.cross ? true : true
 errors

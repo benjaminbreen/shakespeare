@@ -157,7 +157,7 @@ Everything in this section is **Invented for the game**. It keeps the order of j
 
 The legs from the chain sum to 148 m. Adding the 26 m from the transept door gives 174 m, without the stair. The street carries 9.4 m of the real 10.7 m fall. Most of it comes below Knightrider Street, so the top of the walk feels like the churchyard and the bottom like a river hill. If 11.9 percent proves awkward for footing, take 6 m from the Knightrider leg and add it to the bottom leg. That brings the steepest grade to 10 percent and leaves the average at 6.4 percent.
 
-**Crossing: about 115 m of water.** Land about 40 m downstream of the line straight across, to hint at the diagonal row to Bear Gardens. The real crossing is 260–400 m. Keep London Bridge as a backdrop to the east, closer than real, as the Bankside scene already does.
+**Crossing: about 100 m of water.** Land about 40 m downstream of the line straight across, to hint at the diagonal row to Bear Gardens. The real crossing is 260–400 m. Keep London Bridge as a backdrop to the east, closer than real, as the Bankside scene already does. As built the water is 97.9 m from the wharf edge to Bankside's quay; see "The river and Bankside in one frame" below.
 
 **Bankside: about 45 m from the landing to the Rose gate.** Run from the stair head across Bankside and down Rose Alley or a lane beside it to the drainage crossing described in [Rose-records.md](../../Rose-records.md). The ground falls from the bank to the Rose yard. The modern figures are 3.1 m at Bankside and 3.7 m at the Rose site, but the 1590s yard was at about 1.0–1.2 m. Treat the river wall as a raised bank and drop 1–1.5 m inland from it.
 
@@ -242,7 +242,7 @@ The legs from the chain sum to 148 m. Adding the 26 m from the transept door giv
 
 ## What the blockout builds
 
-The first blockout is in `src/south/`. `plan.js` holds the ground profile, the walkable ways, the street fronts and the place names as plain data. `masses.js` draws the named buildings, `river.js` the water and the far bank, and `walk.js` puts them together. `westWalk` in `src/west/walk.js` calls `southWalk`. Game axes as above: +X north, +Z east, 1 unit = 1 m, y = 0 on the Cheapside paving.
+The first blockout is in `src/south/`. `plan.js` holds the ground profile, the walkable ways, the street fronts and the place names as plain data. `masses.js` draws the named buildings and `walk.js` puts them together. The water and the far bank are Bankside's own, set down across the river (see "The river and Bankside in one frame"). `westWalk` in `src/west/walk.js` calls `southWalk`. Game axes as above: +X north, +Z east, 1 unit = 1 m, y = 0 on the Cheapside paving.
 
 ### Built to the evidence above
 
@@ -268,8 +268,18 @@ The first blockout is in `src/south/`. `plan.js` holds the ground profile, the w
 - **The way round the east end.** The present walk had houses against the east end of the choir. The blockout opens a 2.2 m alley between the choir buttresses and the backs of the houses of the lane south of Cheapside. To do this the row `cheap.lane` is 3.3 m deep instead of 5.5 m, and the row `cheap.south` ends 1.5 m further north. Both changes are in `src/west/walk.js`.
 - The closures where the cross streets leave the walk: a cart at the east end of Carter Lane and a house across its west end where it turns; a gate across Knightrider Street to the east and a cart to the west; a gate across Sermon Lane; carts across Thames Street on both sides. Each street runs on as distant rows past its closure so the view goes on.
 - The wharf is 20 m wide and level. The stair is 3 m wide, ten steps of 0.24 m going down 2.4 m over 5 m from the river wall to a landing at the water. The water is a single level 2.5 m below the head of the stair.
-- The far bank, all in `farBank` in `river.js`: a river wall and raised bank 1.3 m above the water, a row of two- and three-storey houses along it, lower houses and sheds behind, the Rose (fourteen sides, 11 m radius) and the bear house behind the row, St Mary Overy's church and tower to the east, and London Bridge with houses on both sides at z +25. The positions follow the crossing figures above: the far river wall 115 m from the foot of the stair, and the landing and the Rose 40 m downstream of the stair.
-- Thinner fog over the river. The far bank and the water use a fog that never thickens past a set limit, and the City's fog thins by up to 45 percent as the camera goes south of the cathedral's south wall, so the far bank shows in mist and at night. North of that wall (x −50) the fog is as before.
+- Thinner fog over the river. The City's fog thins by up to 45 percent as the camera goes south of the cathedral's south wall, so the far bank shows from the hill. North of that wall (x −50) the fog is as before. In mist neither shore can be seen from the other.
+
+### The river and Bankside in one frame
+
+The first blockout drew a plain far bank of its own and a flat sheet of water, and the crossing changed place behind a veil. Both are gone. Bankside, which was drawn first in numbers of its own, now stands in the City's numbers, and one river is drawn between the two shores. `src/world/thames.js` holds where it stands:
+
+- Bankside's quay line is at x −357.4, which puts 97.9 m of water between it and the wharf edge. That width keeps the piles of Bankside's old far view of the City on the line of the real wharf.
+- Bankside is turned a quarter turn: its east lies along +Z and its north along +X. Its west stairs are at about x −353, z −154, 40 m downstream of Paul's Wharf stair.
+- Bankside's heights lie 12.36 m below the City's, so its river meets the water at −13.10.
+- London Bridge is Bankside's own, 65 m east of its west stairs, at about z −91. That is far closer to Paul's Wharf than the real bridge and is kept from the Bankside scene.
+
+What is invented here: the width of the river, the 40 m between the two stairs, and the place of the bridge. Where the City's own river front is built (z −340 to −20) Bankside's old far waterfront of the City is left out. Beyond those ends it still stands in for the rest of the north bank, with its church towers. The stand-in St Paul's is gone, and the cathedral seen from Bankside is the one that can be walked round.
 
 ### Junctions
 
@@ -287,7 +297,7 @@ The first blockout is in `src/south/`. `plan.js` holds the ground profile, the w
 | Head of the stair | −259.5 | −194 | −10.58 |
 | Foot of the stair | −265.4 | −194 | −12.95 |
 | Water | – | – | −13.10 |
-| Far river wall | −381 | – | −11.80 |
-| Landing on the far bank | −381 | −154 | −11.80 |
+| Bankside's quay | −357.4 | – | −12.33 |
+| Bankside's west stairs | −353 | −154 | −12.30 |
 
 The street axis is z −194 from the chain to the stair. Paul's Chain runs from the chain to Carter Lane; below Carter Lane the street is Paul's Wharf Hill.

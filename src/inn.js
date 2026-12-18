@@ -554,8 +554,10 @@ export function inn(scene, block) {
   })
   page(pattern, -8.412, 0.041, 12.14, 3.74, 2.16, 0.021)
   end()
-  return (t, camera) => {
-    inside.visible = camera.position.distanceToSquared(new T.Vector3(-8, 1, 12)) < 36 * 36
+  const middle = new T.Vector3(-8, 1, 12)
+  // `eye` is where the camera stands, in Bankside's own numbers.
+  return (t, eye) => {
+    inside.visible = eye.distanceToSquared(middle) < 36 * 36
     for (let i = 0; i < blaze.length; i++) {
       let [f, s, x, z] = blaze[i]
       f.scale.y = s * (5.71 + 1.34 * sin(8 * t + i) + 0.84 * sin(11 * t + i * 4))

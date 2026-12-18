@@ -3,7 +3,9 @@
 // the cast are also lent to the other walks outside the City.
 //
 // Bankside is a place like the others (see place.js). It is built once at
-// the start and hidden, not disposed, when Will leaves.
+// the start and hidden, not disposed, when Will leaves London. It stands
+// across the river from Paul's Wharf, so the City sees it and it sees the
+// City (src/world/thames.js, and `shores` in src/game/travel.js).
 import * as T from 'three'
 import { footrest, pull } from '../rowing.js'
 import { makeReach, makeWherry } from '../reach.js'
@@ -14,25 +16,22 @@ import { scene } from '../game/stage.js'
 import { townsperson, place } from '../game/player.js'
 import { say, display, close, help, toRose } from '../game/panels.js'
 import { cross } from '../game/crossing.js'
-import { blocked, screened, underRoof } from './place.js'
+import { blocked, screened } from './place.js'
+import { lay } from '../world/ground.js'
+import { frame, toLocal, toWorld, yawToWorld, turnToWorld, midstream } from '../world/thames.js'
+import { water, mooring, riverFront } from '../south/plan.js'
 
-// Bankside keeps its own numbers. These turn a point of the world into
-// Bankside's numbers and back. Today the two are the same; a later step
-// will set Bankside down in the City's coordinates. Headings would then
-// need turning as well if Bankside were turned.
-export function toLocal(x, z) {
-  return [x, z]
-}
-export function toWorld(x, z) {
-  return [x, z]
-}
-// When that step is taken: src/south/river.js keeps the line of the far
-// bank and the landing in the City's numbers (bank.front, bank.landing).
-// Bankside's west stairs would stand at about x -379, z -154 there, with
-// Bankside's east (+x) along the City's +Z and its north (-z) along +X.
+// Bankside keeps its own numbers: the lane, the inn, the quay and the reach
+// are built in them, and so are the points and headings in this file. Its
+// group stands in the City's numbers by the frame in src/world/thames.js,
+// which also turns a point of the world into Bankside's numbers and back.
+// `lift` is how far Bankside's heights lie below the City's.
+export { toLocal, toWorld }
+const lift = frame.y
 
 // The solid boxes of the lane, the inn and the quay, in Bankside's numbers.
 const quayBlocks = []
+const eye = vec()
 export const cast = []
 export let boat, ferryman
 let bankside, reach, lane, room, row, feet, passenger
@@ -53,14 +52,14 @@ function open(x, z, r) {
 }
 // A starting point, from Bankside's numbers to the world's.
 function start(x, z, a, v) {
-  return [...toWorld(x, z), a, v]
+  return [...toWorld(x, z), yawToWorld(a), v]
 }
 
 export const bank = {
   id: 'bank',
   name: 'Bankside',
   label: 'London',
-  north: 0,
+  north: PI / 2,
   guide: {
     title: 'A walk on Bankside',
     text: 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.',
@@ -69,7 +68,7 @@ export const bank = {
   root: null,
   blocks: quayBlocks,
   people: [],
-  footing: { body: 0.046, shade: 0.057 },
+  footing: { body: lift + 0.046, shade: lift + 0.057 },
   // The six views of Bankside, in the order of the number keys. The last
   // stands close on Will, for a figure made in the Character Lab.
   starts: {
@@ -87,20 +86,22 @@ export const bank = {
   },
   groundAt(x, z) {
     const [lx, lz] = toLocal(x, z)
-    return lz < 0 ? 0.063 : inCrow(lx, lz) ? 0.045 : 0.028
+    return lift + (lz < 0 ? 0.063 : inCrow(lx, lz) ? 0.045 : 0.028)
   },
-  setDown: () => 0.052,
+  setDown: () => lift + 0.052,
   roomAt(x, z) {
     const [lx, lz] = toLocal(x, z)
     return inCrow(lx, lz) ? crow : null
   },
   walled(e, p) {
-    const [x, z] = toLocal(e.x, e.z)
+    const [x, z] = toLocal(e.x, e.z),
+      y = e.y - lift
     return (
-      underRoof(bank, e, p) ||
+      // Indoors, a camera above the ceiling or below the floor.
+      (!!bank.roomAt(p.x, p.z) && (y > 2.835 || y < 0.165)) ||
       // The beam over the inn door.
-      (e.y > 2.33 && abs(x + 4) < 0.43 && abs(z - 12) < 1.3) ||
-      screened(quayBlocks, x, e.y, z)
+      (y > 2.33 && abs(x + 4) < 0.43 && abs(z - 12) < 1.3) ||
+      screened(quayBlocks, x, y, z)
     )
   },
   // The people inside the Crow are drawn only while Will is up from the water.
@@ -116,7 +117,7 @@ export const bank = {
   },
   offers(s, offer) {
     if (s.ride) {
-      if (s.ride.elapsed > 1.2 && !s.ride.leaving) offer('Land now', landNow)
+      if (s.ride.elapsed > 1.2) offer('Land now', land)
       return
     }
     const { p } = s
@@ -147,10 +148,11 @@ export const bank = {
   carry: (dt) => wherry(dt),
   update(t, dt, s) {
     lane(t, dt)
-    reach(t, dt, s.period)
+    reach(t, dt, s.period, s.ride ? boat.position : null)
   },
-  // The fires and candles of the inn, and whether its inside is worth drawing.
-  light: (t, cam) => room(t, cam),
+  // The fires and candles of the inn, and whether its inside is worth
+  // drawing from where the camera stands, in Bankside's own numbers.
+  light: (t, cam) => room(t, bankside.worldToLocal(eye.copy(cam.position))),
   // Leaving Bankside only hides it.
   dispose() {
     bankside.visible = false
@@ -161,15 +163,27 @@ function block(x, z, X, Z, high = true) {
   quayBlocks.push({ x, z, X, Z, high })
 }
 
-// Bankside's group joins the scene before the sky, as it always has.
+// Bankside's group joins the scene before the sky, as it always has. It
+// stands across the river from Paul's Wharf, turned so that its quay faces
+// north, and its ground joins the heights of the world.
 export function openBankside() {
   bankside = bank.root = new T.Group()
+  bankside.position.set(frame.x, lift, frame.z)
+  bankside.rotation.y = frame.turn
   scene.add(bankside)
+  // The south half of the river and Bankside's own ground. The north half
+  // belongs to the City's patch (src/south/plan.js).
+  lay(bank, {
+    bounds: { x: -1e4, X: midstream, z: -1e4, Z: 1e4 },
+    at: (x) => ({ y: x > frame.x + 0.3 ? water : lift, weight: 1 }),
+  })
   G.place = bank
 }
 
 export function buildBankside() {
-  reach = makeReach(bankside)
+  // The City fills the north bank from the far end of its western river
+  // front to the far end of its eastern one (src/south/walk.js).
+  reach = makeReach(bankside, [toLocal(0, riverFront.west)[0], toLocal(0, riverFront.east)[0]])
   lane = makeLane(bankside, block)
   room = inn(bankside, block)
   quay(bankside, block)
@@ -209,10 +223,14 @@ export function finishBankside() {
   G.residents = cast
 }
 
+// A resident, placed by Bankside's numbers. A walker's path is the reach
+// of the walk either way along Bankside's x or z.
 function member(kind, x, z, a, seed, line, path) {
   ;[x, z] = toWorld(x, z)
+  a = turnToWorld(a)
+  if (path) path = { x: -path.z, z: path.x, phase: path.phase }
   const npc = townsperson(kind, seed)
-  npc.root.position.set(x, 0.046, z)
+  npc.root.position.set(x, lift + 0.046, z)
   npc.root.rotation.y = a
   scene.add(npc.root)
   npc.path = path
@@ -227,15 +245,24 @@ function member(kind, x, z, a, seed, line, path) {
   return npc
 }
 
-// The wherry's courses, in Bankside's own numbers: along the bank between
-// the two stairs, out from the west stairs to mid-stream on the way to
-// Paul's Wharf, and in from mid-stream to the west stairs. Paul's Wharf
-// lies upstream of these stairs, so the crossing bears west.
+// Where the wherry lies with no one aboard, in Bankside's own numbers: at
+// the west stairs (0), the east stairs (1), or across the river at the foot
+// of Paul's Wharf stairs ('north'), bow out and stern to the landing.
+const paulsWharf = toLocal(mooring.x, mooring.z)
+const berths = { 0: [2.5, -4.9], 1: [26.5, -4.9], north: paulsWharf }
+const lying = { 0: PI, 1: 0, north: 0 }
+// The wherry's courses: along the bank between the two stairs, out from
+// the west stairs to Paul's Wharf, and back in. Paul's Wharf lies upstream
+// of these stairs, so the crossing bears west. It keeps clear of the boats
+// that sail up and down the reach, which turn east of here.
 const outward = [
   [2.5, -4.9],
   [2.1, -10.8],
   [-3.2, -30],
-  [-14, -58],
+  [-17, -56],
+  [-31, -76],
+  [paulsWharf[0], paulsWharf[1] + 5],
+  paulsWharf,
 ]
 function course(kind, from) {
   const s = from ? -1 : 1
@@ -259,21 +286,24 @@ function hail() {
     ['Across to Paul’s Wharf', () => (close(), board('out', 0))],
   ])
 }
+// How fast the wherry goes on a crossing, in metres a second.
+const stroke = 3.1
 
-// Will takes his seat. `kind` is along, out or in; `from` is the stairs
-// the boat leaves, 0 west or 1 east.
-function board(kind, from = 0) {
+// Will takes his seat. `kind` is along, out or in. `from` is the stairs
+// the boat leaves on a ride along the bank, 0 west or 1 east. A ride out
+// leaves the west stairs for Paul's Wharf, and a ride in comes back.
+export function board(kind, from = 0) {
   const { will, p } = G
   if (G.ride) return
-  G.dock = from
+  G.dock = kind === 'in' ? 'north' : from
   const path = course(kind, from)
   G.ride = {
     kind,
+    from: G.dock,
     // Where the boat lands: one of the two stairs, or the north shore.
     to: kind === 'along' ? 1 - from : kind === 'out' ? 'north' : 0,
     elapsed: 0,
-    // The rides keep one speed, a little under three metres a second.
-    time: kind === 'along' ? 15 : path.getLength() / 2.8,
+    time: kind === 'along' ? 15 : path.getLength() / stroke,
     // Will's feet on the boards, once his pose for the frame is set.
     seat: passenger,
     path,
@@ -282,9 +312,9 @@ function board(kind, from = 0) {
   p.set(0, -0.019, -1.42)
   will.update(G.t, 0.55, 0, 'sit')
   will.root.rotation.set(0, 0, 0)
-  // He looks along the river on the bank rides, to the City going out and
-  // to Bankside coming in.
-  G.yaw = kind === 'along' ? (from ? -0.35 : 0.35) : kind === 'out' ? -0.3 : PI - 0.3
+  // He looks along the river on the bank rides, and ahead to the far shore
+  // on a crossing: the City going out, Bankside coming in.
+  G.yaw = yawToWorld(kind === 'along' ? (from ? -0.35 : 0.35) : kind === 'out' ? -0.42 : PI - 0.42)
   G.pitch = 0.115
   G.boom = 5.17
   boat.position.copy(path.getPointAt(0))
@@ -298,67 +328,49 @@ function board(kind, from = 0) {
           : 'Eastward, towards the bridge',
   )
 }
-// The wherry comes in from mid-stream with Will aboard, after a crossing
-// from Paul's Wharf.
-export function arrive() {
-  board('in', 0)
-}
-
-// Stop the ride and set Will down on Bankside, at the stairs the boat was
-// making for. A crossing to the north shore that is broken off sets him
-// down where he embarked.
+// Stop the ride and set Will down on Bankside: at the stairs the boat was
+// making for, or at the west stairs when the ride was to or from Paul's
+// Wharf. Travel by the book and the writing desk break a ride off this way.
 export function endRide() {
   const { to } = G.ride
-  G.dock = to === 'north' ? 0 : to
+  G.dock = to === 1 ? 1 : 0
   scene.add(G.will.root)
   G.ride = null
   G.will.update(G.t, 0.55, 0, 'idle')
-  place(...toWorld(G.dock ? 29 : 0, -4.94), G.dock ? 1.24 : 0, 0.105)
+  place(...toWorld(G.dock ? 29 : 0, -4.94), yawToWorld(G.dock ? 1.24 : 0), 0.105)
 }
-// The crossing to the north shore ends on the water: the game changes
-// place behind a veil. See src/game/crossing.js.
-function leave() {
-  if (G.ride.leaving) return
-  G.ride.leaving = true
-  cross('city')
-}
-function landNow() {
-  if (G.ride.to === 'north') leave()
-  else endRide()
-}
-
-// The waterman sits with his oars at rest. The north shore calls this
-// while the wherry lies at Paul's Wharf, where Bankside's own frame loop
-// does not run.
-export function atRest(t, dt) {
-  ferryman.update(t, dt, 0, 'sit')
-  G.stroke = 0
-  feet()
-  row(t, 0)
+// The ride is over: at one of Bankside's stairs, or at Paul's Wharf, where
+// the City takes Will back (src/game/crossing.js).
+function land() {
+  const { ride } = G
+  if (ride.to === 'north') {
+    scene.add(G.will.root)
+    G.ride = null
+    G.will.update(G.t, 0.55, 0, 'idle')
+    cross('city')
+  } else {
+    endRide()
+    say(ride.kind === 'in' ? 'The water stairs, Bankside' : 'Back on Bankside')
+  }
 }
 
-// The wherry rocks at its stairs or carries Will, and the ferryman rows.
-function wherry(dt) {
+// The wherry rocks where it lies or carries Will, and the ferryman rows.
+// The game calls this every frame that Bankside is drawn, from either shore.
+export function wherry(dt) {
   const { ride, t } = G
-  let angle = G.dock === 1 ? 0 : PI,
+  let angle = lying[G.dock],
     pace = 0
   if (ride) {
     ride.elapsed += dt
     const u = min(1, ride.elapsed / ride.time)
-    // The stroke eases at a stairs and holds in mid-stream.
-    pace = min(1, ride.kind === 'in' ? 1 : u * 11, ride.kind === 'out' ? 1 : (1 - u) * 11)
+    // The stroke eases as the boat leaves a stair and as it comes in.
+    pace = min(1, u * ride.time * 0.75, (1 - u) * ride.time * 0.75)
     const v = ride.path.getPointAt(u),
       d = ride.path.getTangentAt(u)
     angle = atan2(d.x, d.z)
     boat.position.copy(v)
-    if (ride.to === 'north') {
-      // The veil falls while the boat is still under way.
-      if (ride.elapsed > ride.time - 0.6) leave()
-    } else if (u === 1) {
-      endRide()
-      say(ride.kind === 'in' ? 'The water stairs, Bankside' : 'Back on Bankside')
-    }
-  } else boat.position.set(G.dock ? 26.5 : 2.5, 0, -4.9)
+    if (u === 1) land()
+  } else boat.position.set(berths[G.dock][0], 0, berths[G.dock][1])
   boat.position.y = -0.745 + 0.031 * sin(t * 1.9) + 0.02 * cos(t * 1.08)
   boat.rotation.set(0.018 * sin(t * 1.49), angle, 0.028 * sin(t * 1.23))
   ferryman.update(t, dt, 0, G.ride ? 'row' : 'sit')

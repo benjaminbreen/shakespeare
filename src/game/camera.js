@@ -87,7 +87,7 @@ export function camera(dt) {
     // lens. Stop short of any wall behind Will.
     const v = focus.root.position
     const a = atan2(p.x - v.x, p.z - v.z)
-    const face = 1.5 * focus.root.scale.y
+    const face = v.y + 1.5 * focus.root.scale.y
     let gap = 0.9
     for (; gap < S.camera.talkDistance; gap += 0.08) {
       eye.set(v.x + sin(a) * (gap + 0.16), face, v.z + cos(a) * (gap + 0.16))

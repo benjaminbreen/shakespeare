@@ -397,10 +397,29 @@ function wharfHouse(m, x, z, width, levels) {
   }
 }
 
-function buildCity(scene, r) {
-  const m = new Batch()
-  m.box(0, -3, -150, 620, 4, 104, 0x796052)
-  m.box(0, 0.7, -145, 575, 4, 68, 0x9d8261)
+// The north bank as a far waterfront: houses on piles, jetties, church
+// towers and a stand-in St Paul's. In the game the City itself is built
+// round Paul's Wharf, and `real` is the stretch of the bank it fills, as
+// [west, east] in the reach's own numbers. The waterfront is then drawn
+// only upstream and downstream of it, without the stand-in cathedral. What
+// would stand in between is still drawn from the same sequence, into a
+// batch that is thrown away, so the rest of the waterfront and the boats
+// keep their shapes. The Character Lab's street has no City and draws the
+// whole bank.
+function buildCity(scene, r, real) {
+  const m = new Batch(),
+    spare = new Batch()
+  const [west, east] = real || [0, 0]
+  const where = (x) => (!real || x < west || x > east ? m : spare)
+  for (const [a, b] of real
+    ? [
+        [-310, west],
+        [east, 310],
+      ]
+    : [[-310, 310]]) {
+    m.box((a + b) / 2, -3, -150, b - a, 4, 104, 0x796052)
+    m.box((a + b) / 2, 0.7, -145, b - a - (real ? 22.5 : 45), 4, 68, 0x9d8261)
+  }
   for (let row = 0; row < 4; row++) {
     let a = -234
     while (a < 186) {
@@ -410,10 +429,10 @@ function buildCity(scene, r) {
       a += w + (r() < 0.17 ? 2.4 : 0.07)
       const levels = 2 + Math.floor(r() * 3) + Math.floor(row / 2)
       const detail = row === 0 && x > -125 && x < 115 ? 3 : Math.max(0, 2 - row)
-      house(m, r, x, row === 0 ? 0.86 : 4.3, z, w, levels, detail)
+      house(where(x), r, x, row === 0 ? 0.86 : 4.3, z, w, levels, detail)
     }
   }
-  pauls(m)
+  pauls(real ? spare : m)
   for (const [x, z, w, h, s] of [
     [-187, -135, 7, 25, 11],
     [-155, -125, 5, 22, 18],
@@ -429,12 +448,13 @@ function buildCity(scene, r) {
     [119, -137, 8, 23, 3],
     [145, -124, 7, 21, 20],
   ])
-    tower(m, x, 4, z, w, h, s, 0xb2a593)
+    tower(where(x), x, 4, z, w, h, s, 0xb2a593)
   for (let x = -213; x < 185; x += 3.21) {
-    m.box(x, -1.55, -97.9, 0.37, 3.13, 0.44, oak)
-    if (r() < 0.2) m.box(x, 1, -99, 2, 1.6, 1.8, plank)
+    where(x).box(x, -1.55, -97.9, 0.37, 3.13, 0.44, oak)
+    if (r() < 0.2) where(x).box(x, 1, -99, 2, 1.6, 1.8, plank)
   }
   for (const x of [-173, -110, -65, -37, -8, 20, 39, 85, 111]) {
+    const m = where(x)
     const d = 4 + r() * 6,
       front = -98 + d
     m.box(x, 0.42, -98 + d / 2, 9, 0.46, d, oak)
@@ -711,10 +731,10 @@ function ferry() {
   return m.mesh('River ferry')
 }
 
-export function makeReach(scene) {
+export function makeReach(scene, real = null) {
   let seed = 1593
   const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  buildCity(scene, r)
+  buildCity(scene, r, real)
   bridge(scene, r)
   const positions = []
   function place(mesh, x, z, yaw, scale = 1, speed = 0, lane = 0) {
@@ -723,7 +743,7 @@ export function makeReach(scene) {
     mesh.rotation.order = 'YXZ'
     mesh.rotation.y = yaw
     scene.add(mesh)
-    positions.push({ mesh, x, z, yaw, speed, lane, p: r() * 2 * pi })
+    positions.push({ mesh, x, z, yaw, speed, lane, p: r() * 2 * pi, hold: 0, lost: 0 })
   }
   const trader = merchant()
   place(trader, 23, -80, 1.23, 1)
@@ -771,11 +791,34 @@ export function makeReach(scene) {
       place(mesh.clone(), x, depth, (Math.sign(speed) * pi) / 2, scale, speed, lane)
     }
 
-  function update(t, dt, period = 0) {
+  // How near a boat under way would pass the wherry in the next quarter
+  // minute, given where each is and how it moves.
+  function miss(rx, rz, sx, sz) {
+    const s2 = sx * sx + sz * sz
+    const tc = s2 > 1e-6 ? Math.max(0, Math.min(14, -(rx * sx + rz * sz) / s2)) : 0
+    return Math.hypot(rx + sx * tc, rz + sz * tc)
+  }
+  const was = { x: 0, z: 0, set: false }
+  // `wherry` is where the wherry is while it carries Will, or null. The
+  // boats on the reach give way to it: one that would cross close ahead
+  // holds back until it has gone by.
+  function update(t, dt, period = 0, wherry = null) {
     windowlight.value +=
       ((period === 2 ? 0.94 : period === 1 ? 0.53 : 0.09) - windowlight.value) *
       (1 - Math.exp(-(dt || 0.017) * 2))
-    for (const { mesh, x, z, yaw, speed, lane, p } of positions) {
+    let ux = 0,
+      uz = 0
+    if (wherry && was.set && dt > 0) {
+      ux = (wherry.x - was.x) / dt
+      uz = (wherry.z - was.z) / dt
+    }
+    was.set = !!wherry
+    if (wherry) {
+      was.x = wherry.x
+      was.z = wherry.z
+    }
+    for (const b of positions) {
+      const { mesh, x, z, speed, lane, p } = b
       mesh.position.y = water + 0.045 * Math.sin(t * 1.71 + p)
       mesh.rotation.z = 0.028 * Math.cos(t * 0.85 + p)
       mesh.rotation.x = 0.012 * Math.sin(t * 1.25 + p)
@@ -785,8 +828,19 @@ export function makeReach(scene) {
         R = 4.33,
         span = east - west,
         turn = pi * R
+      let want = 0
+      if (wherry) {
+        const rx = mesh.position.x - wherry.x,
+          rz = mesh.position.z - wherry.z,
+          vx = Math.sin(mesh.rotation.y) * Math.abs(speed),
+          vz = Math.cos(mesh.rotation.y) * Math.abs(speed)
+        const going = miss(rx, rz, vx - ux, vz - uz)
+        if (going < 13 && miss(rx, rz, -ux, -uz) > going) want = 1
+      }
+      b.hold += (want - b.hold) * (1 - Math.exp(-(dt || 0) * 2.2))
+      b.lost += (dt || 0) * b.hold
       const phase = speed > 0 ? x - west : span + turn + east - x
-      let d = (phase + t * Math.abs(speed)) % (2 * (span + turn))
+      let d = (phase + (t - b.lost) * Math.abs(speed)) % (2 * (span + turn))
       const dir = d >= span + turn ? -1 : 1
       if (dir < 0) d -= span + turn
       const a = Math.max(0, d - span) / R

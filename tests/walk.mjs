@@ -2,6 +2,7 @@ import { chromium, webkit } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { toWorld, yawToWorld } from '../src/world/thames.js'
 const browser = process.argv.includes('webkit')
   ? await webkit.launch()
   : await chromium.launch({
@@ -32,8 +33,9 @@ async function snap(s, delay = 260) {
   console.log(s, JSON.stringify(await state()))
   await page.screenshot({ path: 'review/' + s + '.jpg', quality: 94, timeout: 20000 })
 }
+// Put Will at a spot and heading given in Bankside's own numbers.
 async function move(x, z, a, v = 0, fp = false) {
-  await page.evaluate((args) => window.inspectView(...args), [x, z, a, v, fp])
+  await page.evaluate((args) => window.inspectView(...args), [...toWorld(x, z), yawToWorld(a), v, fp])
 }
 try {
   await page.goto(pathToFileURL('release/Shakespeare in Trouble.html').href + '?check')
@@ -47,25 +49,25 @@ try {
       await wait(460)
     }
     await key('m')
-    await go('w', () => window.debugGame().p[2] < 12.21)
-    await go('a', () => window.debugGame().p[0] < -6.33)
+    await go('w', () => window.debugGame().local[2] < 12.21)
+    await go('a', () => window.debugGame().local[0] < -6.33)
     assert((await state()).room)
     await snap('entered')
-    await go('a', () => window.debugGame().p[0] < -9.28)
+    await go('a', () => window.debugGame().local[0] < -9.28)
     await key('v')
-    await go('w', () => window.debugGame().p[2] < 11.05)
+    await go('w', () => window.debugGame().local[2] < 11.05)
     await snap('desk')
     await key('e')
     assert.equal((await state()).mode, 'book')
     await page.locator('#panel .choose').first().click()
     assert((await state()).read)
-    await go('s', () => window.debugGame().p[2] > 11.88)
-    await go('d', () => window.debugGame().p[0] > -0.31)
+    await go('s', () => window.debugGame().local[2] > 11.88)
+    await go('d', () => window.debugGame().local[0] > -0.31)
     assert(!(await state()).room)
     await key('v')
     await key('1')
     await page.keyboard.down('Shift')
-    await go('w', () => window.debugGame().p[2] < -4.04)
+    await go('w', () => window.debugGame().local[2] < -4.04)
     await page.keyboard.up('Shift')
     // Two ways from the west stairs: along the bank, or across.
     await key('e')
@@ -76,13 +78,13 @@ try {
     await key('v')
     await snap('ride-middle', 4200)
     await until(() => !window.debugGame().ride)
-    assert((await state()).p[0] > 28)
+    assert((await state()).local[0] > 28)
     await key('e')
     await until(() => window.debugGame().ride)
     await wait(1800)
     await key('e')
     await until(() => !window.debugGame().ride)
-    assert((await state()).p[0] < 1)
+    assert((await state()).local[0] < 1)
     await key('m')
     await key('h')
     await page.locator('#panel .choose').nth(1).click()

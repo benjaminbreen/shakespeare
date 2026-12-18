@@ -23,18 +23,19 @@ goto -265 -194
 expect prompt === 'Take a wherry to Bankside' && s.p[1] < -12.8
 shot route-3-stairs
 
-# Across. The veil falls at the stairs and lifts in mid-stream.
+# Across, in plain sight. Bankside stands in the City's numbers: its west
+# stairs at about -353, -156.5 and the way to the Rose at -387.6, -156.5.
 use
 wait 1
 expect s.walk === 'bank' && s.ride
-wait 4
+wait 12
 shot route-4-river
-wait 20
+wait 22
 expect !s.ride && !s.crossing
 see document.getElementById('place').textContent === 'Water stairs'
 
 # Up the lane to the playhouse.
-goto 0 30.2 run
+goto -387.6 -156.5 run
 expect prompt === 'Go to the Rose playhouse'
 use
 pause 4
@@ -46,11 +47,11 @@ see (document.querySelector('rose-stage').shadowRoot.getElementById('return').cl
 expect !s.rose && s.walk === 'bank'
 
 # And back to the north shore, set down at the foot of the stairs.
-goto 0 -4.4 run
+goto -353 -156.5 run
 expect prompt === 'Take a wherry'
 use
 click Across to Paul’s Wharf
-wait 24
+wait 34
 expect s.walk === 'city' && !s.ride && s.p[1] < -12.8
 see document.getElementById('place').textContent === 'Paul’s Wharf'
 wait 2

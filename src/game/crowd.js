@@ -2,7 +2,7 @@
 // are cast again as the residents of each generated walk.
 import { streetSound } from '../sound.js'
 import { S } from '../settings.js'
-import { G, sin, cos, atan2, hypot, abs, min, max, smoothstep, turn } from './session.js'
+import { G, sin, cos, atan2, hypot, abs, min, max, smoothstep, turn, vec } from './session.js'
 import { cast } from '../places/bankside.js'
 
 // Give each resident of the place a figure of the same kind.
@@ -20,8 +20,11 @@ export function assignCast() {
   })
 }
 
+const afloat = vec()
 export function people(dt) {
-  const { residents, p, t, ride, focus, place, yaw } = G
+  const { residents, t, ride, focus, place, yaw } = G
+  // Where Will is. On a ride his own position is his seat in the boat.
+  const p = ride ? G.will.root.getWorldPosition(afloat) : G.p
   for (let m of residents) {
     const a = m.root.position
     let speed = 0,
