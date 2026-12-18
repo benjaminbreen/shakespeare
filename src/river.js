@@ -8,7 +8,7 @@ import { seabirds, ripples } from './motion.js'
 import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
-import { water as thames } from './south/plan.js'
+import { water as thames, wharfEdge } from './south/plan.js'
 
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 // The height of the river in Bankside's own numbers, in which the reach
@@ -306,17 +306,20 @@ export function day(scene, renderer) {
     cam.updateMatrixWorld()
     const d = cam.getWorldDirection(vec(0, 0, 0))
     const pond = district?.water
-    // The river mirrors the sky and both shores. It is drawn again only
-    // while the water can be in the picture: from Bankside unless the
-    // camera is up the lane with its back to the river, and from the City
-    // while it looks south. d.x is how far the camera looks north.
-    const ashore = cam.position.x < frame.x - 4
+    // The river mirrors the sky and both shores. The mirror is drawn only
+    // while water can be in the picture: always from over the water, from
+    // Bankside unless the camera is up the lane with its back to the river,
+    // and from the City while it does not look north. d.x is how far the
+    // camera looks north.
+    const cx = cam.position.x
+    const south = cx < frame.x - 4,
+      north = cx > wharfEdge + 3
     if (
       (pond && !room) ||
       (!pond &&
         river &&
-        (!room || d.x > 0.3) &&
-        (ashore ? d.x > -0.5 : d.x < 0.6 || cam.position.x < midstream) &&
+        (!room || (south && d.x > 0.3)) &&
+        (south ? d.x > -0.5 : !north || d.x < 0.6) &&
         (!lightMode || i++ % 2 === 0))
     ) {
       mirror.copy(cam, false)

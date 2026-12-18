@@ -231,7 +231,9 @@ export function street({ host, field, has, collect, open, active, record, save, 
     }
     if (f.ride) return
     const zone = f.district?.id || 'bank'
-    const label = f.district?.recipe?.name || place()
+    // The City is one district with many streets. Will may first set foot
+    // in it at Paul's Wharf, so its note takes the name of where he stands.
+    const label = (zone === 'city' && place()) || f.district?.recipe?.name || place()
     if (oldDistrict !== zone) {
       oldDistrict = zone
       const text =

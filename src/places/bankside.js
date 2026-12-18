@@ -250,7 +250,16 @@ function member(kind, x, z, a, seed, line, path) {
 // of Paul's Wharf stairs ('north'), bow out and stern to the landing.
 const paulsWharf = toLocal(mooring.x, mooring.z)
 const berths = { 0: [2.5, -4.9], 1: [26.5, -4.9], north: paulsWharf }
-const lying = { 0: PI, 1: 0, north: 0 }
+// The way its bow points as it lies: out over the water at every stair, so
+// it leaves without turning. After a ride the waterman brings it about.
+const lying = { 0: PI, 1: PI, north: 0 }
+let heading = PI,
+  bringAbout = 0
+// Turn a heading towards another at a steady rate, slowing as it arrives.
+function swing(a, b, rate, dt) {
+  const d = atan2(sin(b - a), cos(b - a))
+  return a + Math.sign(d) * min(abs(d), rate * dt, 0.02 + abs(d) * 2.4 * dt)
+}
 // The wherry's courses: along the bank between the two stairs, out from
 // the west stairs to Paul's Wharf, and back in. Paul's Wharf lies upstream
 // of these stairs, so the crossing bears west. It keeps clear of the boats
@@ -336,6 +345,7 @@ export function endRide() {
   G.dock = to === 1 ? 1 : 0
   scene.add(G.will.root)
   G.ride = null
+  bringAbout = 8
   G.will.update(G.t, 0.55, 0, 'idle')
   place(...toWorld(G.dock ? 29 : 0, -4.94), yawToWorld(G.dock ? 1.24 : 0), 0.105)
 }
@@ -346,6 +356,7 @@ function land() {
   if (ride.to === 'north') {
     scene.add(G.will.root)
     G.ride = null
+    bringAbout = 8
     G.will.update(G.t, 0.55, 0, 'idle')
     cross('city')
   } else {
@@ -358,8 +369,7 @@ function land() {
 // The game calls this every frame that Bankside is drawn, from either shore.
 export function wherry(dt) {
   const { ride, t } = G
-  let angle = lying[G.dock],
-    pace = 0
+  let pace = 0
   if (ride) {
     ride.elapsed += dt
     const u = min(1, ride.elapsed / ride.time)
@@ -367,12 +377,18 @@ export function wherry(dt) {
     pace = min(1, u * ride.time * 0.75, (1 - u) * ride.time * 0.75)
     const v = ride.path.getPointAt(u),
       d = ride.path.getTangentAt(u)
-    angle = atan2(d.x, d.z)
+    heading = swing(heading, atan2(d.x, d.z), 2.6, dt)
     boat.position.copy(v)
     if (u === 1) land()
-  } else boat.position.set(berths[G.dock][0], 0, berths[G.dock][1])
+  } else {
+    boat.position.set(berths[G.dock][0], 0, berths[G.dock][1])
+    // For a few seconds after a ride the boat is brought about where it
+    // lies. Moved to another stair with no one watching, it just lies there.
+    bringAbout -= dt
+    heading = bringAbout > 0 ? swing(heading, lying[G.dock], 0.85, dt) : lying[G.dock]
+  }
   boat.position.y = -0.745 + 0.031 * sin(t * 1.9) + 0.02 * cos(t * 1.08)
-  boat.rotation.set(0.018 * sin(t * 1.49), angle, 0.028 * sin(t * 1.23))
+  boat.rotation.set(0.018 * sin(t * 1.49), heading, 0.028 * sin(t * 1.23))
   ferryman.update(t, dt, 0, G.ride ? 'row' : 'sit')
   G.stroke = pace
   feet()
