@@ -8,6 +8,7 @@ import { cathedral, eastEnd, cathedralBlocks, pulpit } from './cathedral.js'
 import { querne, querneBlocks, conduit, conduitBlocks } from './conduit.js'
 import { gold } from './gold.js'
 import { Frame } from '../places/craft.js'
+import { southWalk, southName } from '../south/walk.js'
 
 const n = Math.PI / 2,
   s = -n
@@ -18,8 +19,12 @@ export const westViews = {
   west: [3.65, -25.4, -0.26, -0.078],
   yard: [8.55, -83, -0.58, -0.18],
   sermon: [11.8, -127, -1.42, -0.17],
+  chain: [-108.6, -195.6, -1.5708, 0.02],
+  wharf: [-252, -194, 1.5708, -0.06],
 }
 export function districtName({ x, z }) {
+  const south = southName({ x, z })
+  if (south) return south
   if (z < -77) return x > 18 ? 'Paul’s bookshops' : 'Paul’s Churchyard'
   if (z < -51)
     return Math.abs(x) < 5.5 ? 'St Michael le Querne' : x > 0 ? 'North of St Michael' : 'By St Michael'
@@ -30,11 +35,13 @@ export function landmarks({ x, z }) {
   const test = (X, Z, d) => Math.hypot(X - x, Z - z) < d
   if (test(...cross, 9)) return ['Recall the September sermon', 'hill']
   if (test(0, -46, 7.7) || test(0, -73.5, 5.45)) return ['St Michael and the water supply', 'water']
-  if (z < -77 && (x < -10 || (z < -134 && x < 13))) return ['The lost cathedral', 'pauls']
+  if (z < -77 && x > -105 && (x < -10 || (z < -134 && x < 13))) return ['The lost cathedral', 'pauls']
   if (x < -5.5 && z > 10 && z < 35) return ['The painted woodmen', 'gold']
 }
 export function westWalk(site) {
   const { root, block, land, plot, tree, plants } = site
+  // The way south to the river lays its sloping ground before any house is built.
+  const south = southWalk(site)
   const stream = streets(site),
     { row } = stream
   const monuments = []
@@ -160,9 +167,11 @@ export function westWalk(site) {
   row('cheap.bread', -8.2, 54, n, 25, 4)
   row('cheap.corner', 8.3, -36.75, s, 12, 2)
   row('cheap.foster', -8.32, -39, n, 8.8, 2)
-  row('cheap.south', -14.6, -58.65, n, 24.7, 5)
+  // Ends 1.5 m short of the old line to open the alley round the east end.
+  row('cheap.south', -14.6, -57.9, n, 23.2, 5)
   row('cheap.querne', 12.57, -60.43, s, 30.8, 6, 2)
-  row('cheap.lane', -24, -66, 0, 17.9, 3, 3, 5.5)
+  // Shallow enough to leave an alley behind them round the east end.
+  row('cheap.lane', -24, -66, 0, 17.9, 3, 3, 3.3)
   row('yard.change', 20.4, -76, Math.PI, 16.1, 3, 3)
   row('yard.corner', 27.12, -82.6, s, 12.8, 3, 2)
   row('yard.books', 27.21, -109.4, s, 24.6, 5, 2)
@@ -175,7 +184,8 @@ export function westWalk(site) {
     row('cheap.end' + m, m * 5.5, 68, Math.PI, 10.78, 2, 4, 7, true)
     block(m * 24.1, 6, 2.4, 118)
   }
-  block(-32.8, -57, 2.3, 32)
+  // The alley round the east end of the choir opens south of this wall.
+  block(-32.8, -55.15, 2.3, 28.3)
   // Close the blind backs of the last rendered plots.
   block(-27.5, -4, 9.2, 82)
   block(35.62, -116.5, 1.7, 81)
@@ -200,9 +210,13 @@ export function westWalk(site) {
   return {
     update(p, instant = false) {
       stream.update(p, instant)
+      south.update(p, instant)
       for (const { g, z, range } of monuments) g.visible = Math.abs(z - p.z) < range
     },
     detail,
     stats: stream.stats,
+    open: south.open,
+    haze: south.haze,
+    dispose: south.dispose,
   }
 }

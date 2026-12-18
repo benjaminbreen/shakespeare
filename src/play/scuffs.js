@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { heightAt } from '../world/ground.js'
 import { rng } from '../motion.js'
 import { wet } from '../places/craft.js'
 
@@ -27,7 +28,7 @@ export function scuffs(parent) {
       const a = random() * Math.PI * 2,
         energy = 0.4 + random() * 1.36
       p.x = s.x + 0.16 * Math.cos(a)
-      p.y = s.y + 0.04
+      p.y = s.y + 0.04 + heightAt(s.x, s.z)
       p.z = s.z + 0.17 * Math.sin(a)
       p.vx = Math.cos(a) * energy + speed * s.vx
       p.vz = Math.sin(a) * energy + speed * s.vz

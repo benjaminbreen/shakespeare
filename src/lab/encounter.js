@@ -117,12 +117,29 @@ export function meeting(cast, who, other, mode = 'walk', side = 0, fast = true) 
     hits: 0,
   }
 }
-function walls(s, blocks, limits) {
+function walls(s, blocks, limits, beyond) {
   const r = s.r
   const width = limits?.x ?? 3.62,
     depth = limits?.z ?? 13
-  s.x = clamp(s.x, (limits?.minX ?? -width) + r, (limits?.maxX ?? width) - r)
-  s.z = clamp(s.z, (limits?.minZ ?? -depth) + r, (limits?.maxZ ?? depth) - r)
+  const x0 = (limits?.minX ?? -width) + r,
+    x1 = (limits?.maxX ?? width) - r,
+    z0 = (limits?.minZ ?? -depth) + r,
+    z1 = (limits?.maxZ ?? depth) - r
+  const inside = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1
+  // Will alone may walk on where the place opens beyond the rectangle.
+  // Stepping off that ground, he goes back along the axis that left it.
+  const open = !s.index && beyond
+  if (open && !inside(s.x, s.z) && !open(s.x, s.z) && open(s.oldX, s.oldZ) && !inside(s.oldX, s.oldZ)) {
+    if (open(s.oldX, s.z)) s.x = s.oldX
+    else if (open(s.x, s.oldZ)) s.z = s.oldZ
+    else {
+      s.x = s.oldX
+      s.z = s.oldZ
+    }
+  } else if (!(open && open(s.x, s.z))) {
+    s.x = clamp(s.x, x0, x1)
+    s.z = clamp(s.z, z0, z1)
+  }
   for (const b of blocks.nearby ? blocks.nearby(s) : blocks) {
     if (!s.index && b.top && (s.motion?.climb || (s.y || 0) + 0.008 >= b.top)) continue
     const dx = s.x - clamp(s.x, b.x, b.X),
@@ -360,7 +377,7 @@ export function tick(sim, input, blocks, emit) {
     s.prep = ease(s.prep, alert, alert > 0 ? 13 : 22)
     s.x += s.vx * DT
     s.z += s.vz * DT
-    walls(s, blocks, sim.limits)
+    walls(s, blocks, sim.limits, sim.beyond)
   }
   for (let pass = 0; pass < 3; pass++) {
     if (pairs) {
@@ -369,7 +386,7 @@ export function tick(sim, input, blocks, emit) {
       for (let i = 0; i < sim.people.length; i++)
         for (let j = i + 1; j < sim.people.length; j++)
           bump(sim, sim.people[i], sim.people[j], DT, emit, pass)
-    for (const s of sim.people) if (!s.away && (!pass || !s.distant)) walls(s, blocks, sim.limits)
+    for (const s of sim.people) if (!s.away && (!pass || !s.distant)) walls(s, blocks, sim.limits, sim.beyond)
   }
   for (const s of sim.people) {
     if (s.away) continue

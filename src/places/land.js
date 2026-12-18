@@ -194,11 +194,26 @@ export function earth(group, style, seed) {
       geo.attributes.uv.setXY(i, x / 2.1, z / 2.1)
     }
     geo.computeVertexNormals()
+    // Leave out the squares where a place lays its own ground.
+    if (cut) {
+      const keep = [],
+        index = geo.index.array
+      for (let i = 0; i < index.length; i += 3) {
+        const a = index[i],
+          b = index[i + 1],
+          c = index[i + 2]
+        if (![a, b, c].every((v) => cut(pos.getX(v), pos.getZ(v)))) keep.push(a, b, c)
+      }
+      geo.setIndex(keep)
+    }
     const floor = new T.Mesh(geo, material)
     floor.receiveShadow = true
     floor.userData.surface = plan
     group.add(floor)
   }
+  let cut = null
+  // cut(x, z) is true where another ground takes over from this one.
+  const trim = (f) => (cut = f)
   // Sample the finished terrain once on demand. A shoe should meet the
   // same paths that the shader paints, even on another street layout.
   let grid
@@ -217,7 +232,7 @@ export function earth(group, style, seed) {
     if (grid[i + 1] >= 120) return 'stone'
     return grid[i] < 115 ? 'grass' : 'dirt'
   }
-  return { spot, plot, way, fill, finish, surface }
+  return { spot, plot, way, fill, finish, surface, trim }
 }
 
 export function pool(group, b, x, z, w, d, seed) {

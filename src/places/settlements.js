@@ -681,6 +681,7 @@ export function settlement(id, seed) {
   const light = fires(root, chimneys, lamps)
   function dispose() {
     close?.writer?.dispose()
+    stream?.dispose?.()
     const shared = new Set(Object.values(stocks()))
     for (const m of [...shared]) if (m.map) shared.add(m.map)
     const dispose = new Set()
@@ -718,6 +719,9 @@ export function settlement(id, seed) {
       stream?.detail?.(t, p)
     },
     surface: land.surface,
+    // Where Will may walk beyond the City's rectangle, and how thick the air is there.
+    open: stream?.open,
+    haze: stream?.haze,
     roomAt: (x, z) => rooms.find((q) => q.has(x, z)),
   }
 }

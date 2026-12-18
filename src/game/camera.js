@@ -1,5 +1,6 @@
 // Where the camera stands each frame: behind Will, through his eyes, on a
 // speaker, on an object, or wherever a script or the menu has fixed it.
+import { heightAt } from '../world/ground.js'
 import * as picture from '../finish.js'
 import { S } from '../settings.js'
 import { G, $, PI, sin, cos, atan2, abs, min, max, clamp, damp, smoothstep, vec } from './session.js'
@@ -187,7 +188,8 @@ export function camera(dt) {
       eye.copy(anchor).addScaledVector(direction, boom)
       if (!eyes) eye.y += 0.32 * clamp((1.28 - boom) / 0.52, 0, 1)
       cam.position.copy(eye)
-      cam.position.y = max(0.17, cam.position.y)
+      // Never under the ground, on the level or on a slope.
+      cam.position.y = max(0.17 + heightAt(cam.position.x, cam.position.z), cam.position.y)
       const near = smoothstep(through, 0, 1)
       if (near > 0.001) {
         // Travel along the line of sight to Will's eyes.

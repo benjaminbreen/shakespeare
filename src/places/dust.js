@@ -2,6 +2,7 @@ import * as T from 'three'
 import { glow, wet } from './craft.js'
 import { floorAt } from '../audio/environment.js'
 import { S } from '../settings.js'
+import { heightAt } from '../world/ground.js'
 
 // Dust kicked up by running feet, and small splashes on wet ground. Every
 // puff and drop is one soft round sprite in a single instanced mesh. The
@@ -10,10 +11,13 @@ const most = 96
 const spot = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4),
   push = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4),
   kind = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4),
-  tone = new T.InstancedBufferAttribute(new Float32Array(most * 3), 3)
+  tone = new T.InstancedBufferAttribute(new Float32Array(most * 3), 3),
+  // The height of the ground where each sprite started.
+  base = new T.InstancedBufferAttribute(new Float32Array(most), 1)
 for (let i = 0; i < most; i++) spot.setW(i, -1000)
-for (const a of [spot, push, kind, tone]) a.setUsage(T.DynamicDrawUsage)
-let next = 0,
+for (const a of [spot, push, kind, tone, base]) a.setUsage(T.DynamicDrawUsage)
+let level = 0,
+  next = 0,
   until = -1000,
   fresh = false
 // How many sprites have been started since the game loaded, and what the
@@ -24,6 +28,7 @@ if (location.search.includes('check')) window.dustCheck = dustCount
 const vertex = `
 attribute vec4 spot, push, kind;
 attribute vec3 tone;
+attribute float base;
 uniform float now;
 varying vec2 corner;
 varying float fade;
@@ -41,14 +46,14 @@ void main(){
     if(kind.w>.5){
       // A drop flies up and out, then falls back.
       p+=push.xyz*age;
-      p.y=max(.012,spot.y+push.y*age-4.9*age*age);
+      p.y=max(base+.012,spot.y+push.y*age-4.9*age*age);
       size=push.w*(1.-.4*k);
       fade=kind.z*(1.-k*k);
     } else {
       // Dust leaves the foot fast and slows. It swells and thins as it goes.
       p+=push.xyz*(1.-exp(-3.2*age))/3.2;
       size=push.w*(1.+kind.y*sqrt(k));
-      p.y=max(p.y,size*.6);
+      p.y=max(p.y,base+size*.6);
       fade=kind.z*smoothstep(0.,.08,k)*pow(1.-k,1.5);
     }
   }
@@ -80,6 +85,7 @@ function start(t, x, y, z, vx, vy, vz, size, life, grow, alpha, drop, r, g, b) {
   push.setXYZW(i, vx, vy, vz, size)
   kind.setXYZW(i, life, grow, alpha, drop ? 1 : 0)
   tone.setXYZ(i, r, g, b)
+  base.setX(i, level)
   until = Math.max(until, t + life)
   fresh = true
   dustCount[drop ? 'drops' : 'puffs']++
@@ -115,8 +121,9 @@ export function kick(event, s, point, state) {
     event === 'land' ? 1 : event === 'scuff' ? 0.85 : event === 'launch' ? 0.55 : 0.04 + 0.75 * run ** 1.5
   dustCount.kicks++
   dustCount.last = [event, ground, +speed.toFixed(2), +hit.toFixed(2)]
+  level = district ? heightAt(at.x, at.z) : 0
   const t = state.t,
-    y = district ? 0.02 : 0.06
+    y = (district ? 0.02 : 0.06) + level
   // The way the walker is going. Dust and water are thrown back from it.
   const going = Math.hypot(s.vx || 0, s.vz || 0) || 1,
     dx = (s.vx || 0) / going,
@@ -189,6 +196,7 @@ export function dust(scene) {
   g.setAttribute('push', push)
   g.setAttribute('kind', kind)
   g.setAttribute('tone', tone)
+  g.setAttribute('base', base)
   g.instanceCount = most
   const uniforms = T.UniformsUtils.merge([T.UniformsLib.fog, { now: { value: 0 }, daylight: { value: 1 } }])
   const mesh = new T.Mesh(
@@ -216,7 +224,7 @@ export function dust(scene) {
   dustCount.mesh = mesh
   return (t) => {
     if (fresh) {
-      for (const a of [spot, push, kind, tone]) a.needsUpdate = true
+      for (const a of [spot, push, kind, tone, base]) a.needsUpdate = true
       fresh = false
     }
     // If the clock has gone back, as on a new day, let the old sprites go.

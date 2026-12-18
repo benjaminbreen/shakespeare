@@ -2,6 +2,7 @@ import * as T from 'three'
 import { DT, clamp, smooth, delta } from '../lab/encounter.js'
 import { vec } from '../players/geometry.js'
 import { propAssets, hold } from './propModels.js'
+import { heightAt } from '../world/ground.js'
 
 const { abs, min, max, sin, cos, hypot, PI, atan2, exp } = Math
 const { lerp } = T.MathUtils
@@ -34,9 +35,10 @@ const length = (p) => (p.kind === 'broom' ? 0.608 : 0.412)
 const words = { barrel: 'barrel', broom: 'broom', club: 'cudgel' }
 function floor(p) {
   const c = abs(cos(p.tilt)),
-    s = abs(sin(p.tilt))
-  if (p.kind !== 'barrel') return length(p) * c + radius(p) * s
-  return max(0.292 * c + 0.194 * s, 0.264 * c + 0.221 * s, 0.117 * c + 0.236 * s)
+    s = abs(sin(p.tilt)),
+    g = heightAt(p.x, p.z)
+  if (p.kind !== 'barrel') return g + length(p) * c + radius(p) * s
+  return g + max(0.292 * c + 0.194 * s, 0.264 * c + 0.221 * s, 0.117 * c + 0.236 * s)
 }
 function orient(p) {
   return angular(p.yaw).multiply(angular(p.tilt, Z)).multiply(angular(p.roll))
@@ -113,7 +115,7 @@ export function streetProps(group, world, actor, ui, effect) {
     const cask = p.kind === 'barrel',
       lying = abs(abs(p.tilt) - PI / 2) < 0.05
     const altitude = max(0, shadow.y - floor(p) - (attached ? 0 : p.base || 0))
-    shade.position.set(shadow.x, 0.004 + (attached ? 0 : p.base || 0), shadow.z)
+    shade.position.set(shadow.x, 0.004 + heightAt(shadow.x, shadow.z) + (attached ? 0 : p.base || 0), shadow.z)
     shade.rotation.y = p.yaw
     shade.scale.set(cask ? 0.96 : lying ? 2.4 * length(p) : 0.53, 1, cask ? 0.84 : 0.34)
     shade.material.opacity = 0.96 / (1 + altitude * 3.5)
@@ -375,8 +377,10 @@ export function streetProps(group, world, actor, ui, effect) {
   }
   function wall(p, r) {
     const { minX, minZ, maxX, maxZ } = sim.limits
-    const x = clamp(p.x, minX + r, maxX - r),
-      z = clamp(p.z, minZ + r, maxZ - r)
+    // Where the place opens beyond the rectangle, only walls stop a throw.
+    const free = sim.beyond?.(p.x, p.z, 0)
+    const x = free ? p.x : clamp(p.x, minX + r, maxX - r),
+      z = free ? p.z : clamp(p.z, minZ + r, maxZ - r)
     if (p.x !== x) p.vx *= -0.42
     if (p.z !== z) p.vz *= -0.42
     p.x = x

@@ -40,6 +40,7 @@
 import { atHome, prepareHome, neighbour, trade } from '../helens/home.js'
 import { westViews, districtName, landmarks } from '../west/walk.js'
 import { readWalk } from '../cheap/save.js'
+import { heightAt } from '../world/ground.js'
 
 const { sin, cos, atan2, hypot } = Math
 
@@ -119,17 +120,23 @@ export function generated(district, game) {
     footing: { body: 0.003, shade: 0.006 },
     starts,
     stream: district.stream,
+    // The rectangle, and any ground the walk opens beyond it: the City's
+    // way south to the river (src/south/plan.js).
     free(x, z, r) {
-      if (x < x0 || x > x1 || z < z0 || z > z1) return false
+      if ((x < x0 || x > x1 || z < z0 || z > z1) && !district.open?.(x, z, r)) return false
       return !blocked(place.blocks, x, z, r)
     },
+    // A floor or the paving, on the ground as it rises and falls
+    // (src/world/ground.js).
     groundAt(x, z) {
       const room = district.roomAt(x, z)
-      return room ? (room.floor ?? 0.036) : 0.001
+      return (room ? (room.floor ?? 0.036) : 0.001) + heightAt(x, z)
     },
     setDown: (x, z) => place.groundAt(x, z),
     roomAt: district.roomAt,
-    walled: (e, p) => underRoof(place, e, p) || screened(place.blocks, e.x, e.y, e.z),
+    // A camera under the ground of a slope is hidden as well.
+    walled: (e, p) =>
+      e.y < heightAt(e.x, e.z) + 0.15 || underRoof(place, e, p) || screened(place.blocks, e.x, e.y, e.z),
     shown: () => true,
     who(m) {
       const name = close && neighbour(m.story)

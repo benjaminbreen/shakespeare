@@ -239,3 +239,55 @@ The legs from the chain sum to 148 m. Adding the 26 m from the transept door giv
 | OpenStreetMap, via the Overpass API | https://www.openstreetmap.org/copyright | Queried for street and building geometry, 17 December 2026 |
 | Environment Agency, LIDAR Composite DTM 1 m (WMS GetFeatureInfo) | https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wms?SERVICE=WMS&REQUEST=GetCapabilities | Queried point by point, 17 December 2026 |
 | Project files: [London-plan.md](../../London-plan.md), [London-sources.md](../../London-sources.md), [Continuity.md](../../Continuity.md), [Rose-records.md](../../Rose-records.md), [Cathedral.md](../west/Cathedral.md), [Conduit.md](../west/Conduit.md) | – | Yes |
+
+## What the blockout builds
+
+The first blockout is in `src/south/`. `plan.js` holds the ground profile, the walkable ways, the street fronts and the place names as plain data. `masses.js` draws the named buildings, `river.js` the water and the far bank, and `walk.js` puts them together. `westWalk` in `src/west/walk.js` calls `southWalk`. Game axes as above: +X north, +Z east, 1 unit = 1 m, y = 0 on the Cheapside paving.
+
+### Built to the evidence above
+
+- The order of the junctions, and the side of the street each building stands on.
+- St Paul's School on the east side of the churchyard past the east end (Harben).
+- Houses against the south wall of the choir (Stow), as a row of two-storey houses 5 m deep.
+- The cloister of two storeys round three sides of a square with the octagonal chapter house in the garth, and St Gregory's against the south-west of the nave (Stow, Benham), as one mass.
+- The Paul's Head on the east corner at the top of Paul's Chain and the Paul's Bakehouse opposite on the west (Stow).
+- Sermon Lane opening on the east between Carter Lane and Knightrider Street.
+- Doctors' Commons in stone on the west below Knightrider Street (Stow).
+- Derby House on three sides of a quadrangle, with its gateway in the west range on the street and its hall in the south range (Survey of London Monograph 16). The gate is shut.
+- Woodmongers' Hall on the east below Derby House (Stow), lower than its neighbours.
+- St Benet's on the north side of Thames Street at the west corner of the hill, St Peter's tower along Thames Street to the east (Stow, Lost London Churches).
+- Huntington House east of the wharf and Scrope's Inn west of it (Stow).
+- A common stair at the foot of the street (Stow).
+- Baynard's Castle up the river to the west (Stow, MoEML).
+
+### Invented for the game
+
+- Every size and height of every building. The pre-Fire forms of St Benet's, St Peter's and Baynard's Castle are not established; they are plain naves, corner towers and a walled block.
+- The ground profile. It follows the leg table: level to the transept door, then 1.2 m to the chain, 1.0 m to Carter Lane, 1.5 m to Knightrider Street, 2.7 m to the brow, 3.8 m to Thames Street and 0.4 m across the wharf. The knots are joined by straight lines smoothed over 6 m. The steepest grade is 11.9 percent, about x −230. Streets are level across, so each strip of paving is flat from one front to the other.
+- **The leg from the transept door to the chain is 47 m, not 26 m.** The coordinates paragraph above keeps the chain near its real offset from the south transept, and the blockout follows that rather than the table. The way runs south from the door past the cloister to a gate at the chain. The fall over that leg is still 1.2 m.
+- **The way round the east end.** The present walk had houses against the east end of the choir. The blockout opens a 2.2 m alley between the choir buttresses and the backs of the houses of the lane south of Cheapside. To do this the row `cheap.lane` is 3.3 m deep instead of 5.5 m, and the row `cheap.south` ends 1.5 m further north. Both changes are in `src/west/walk.js`.
+- The closures where the cross streets leave the walk: a cart at the east end of Carter Lane and a house across its west end where it turns; a gate across Knightrider Street to the east and a cart to the west; a gate across Sermon Lane; carts across Thames Street on both sides. Each street runs on as distant rows past its closure so the view goes on.
+- The wharf is 20 m wide and level. The stair is 3 m wide, ten steps of 0.24 m going down 2.4 m over 5 m from the river wall to a landing at the water. The water is a single level 2.5 m below the head of the stair.
+- The far bank, all in `farBank` in `river.js`: a river wall and raised bank 1.3 m above the water, a row of two- and three-storey houses along it, lower houses and sheds behind, the Rose (fourteen sides, 11 m radius) and the bear house behind the row, St Mary Overy's church and tower to the east, and London Bridge with houses on both sides at z +25. The positions follow the crossing figures above: the far river wall 115 m from the foot of the stair, and the landing and the Rose 40 m downstream of the stair.
+- Thinner fog over the river. The far bank and the water use a fog that never thickens past a set limit, and the City's fog thins by up to 45 percent as the camera goes south of the cathedral's south wall, so the far bank shows in mist and at night. North of that wall (x −50) the fog is as before.
+
+### Junctions
+
+| Junction | x | z | Ground (m) |
+| --- | --- | --- | --- |
+| Paul's Cross | −7.2 | −96.7 | 0 |
+| Alley round the east end | −24 | −70.5 | 0 |
+| Past the east end, by the school | −62 | −66 | 0 |
+| South transept door | −80.5 | −158 | 0 |
+| South Chain | −111.5 | −194 | −1.20 |
+| Carter Lane | −134 | −194 | −2.20 |
+| Knightrider Street | −164.5 | −194 | −3.70 |
+| The brow | −201.5 | −194 | −6.43 |
+| Thames Street | −237.5 | −194 | −10.20 |
+| Head of the stair | −259.5 | −194 | −10.58 |
+| Foot of the stair | −265.4 | −194 | −12.95 |
+| Water | – | – | −13.10 |
+| Far river wall | −381 | – | −11.80 |
+| Landing on the far bank | −381 | −154 | −11.80 |
+
+The street axis is z −194 from the chain to the stair. Paul's Chain runs from the chain to Carter Lane; below Carter Lane the street is Paul's Wharf Hill.

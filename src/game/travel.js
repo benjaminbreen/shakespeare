@@ -127,7 +127,7 @@ export function visit(id, shop = null, fresh = false) {
   const door = G.district.rooms.find((q) => q.key === shop)
   if (saved && !shop && city.restored) {
     const w = city.world.will
-    p.set(w.x, here.roomAt(w.x, w.z) ? 0.036 : 0.001, w.z)
+    p.set(w.x, here.groundAt(w.x, w.z), w.z)
     G.will.root.rotation.y = w.angle
     here.stream.update(p, true)
     say('Walk resumed · G opens travel')

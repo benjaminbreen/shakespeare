@@ -15,7 +15,12 @@ export const glow = { value: 0 },
   breeze = { value: 0.3 },
   // Counts the frames finished with lit street windows. A district reads
   // it to know when to lay window light on the ground again.
-  casements = { count: 0 }
+  casements = { count: 0 },
+  // The height of the ground under a wall, by distance north, so the wear
+  // at its foot follows a hillside. Texel i is x = -512 + i / 2. A place
+  // with sloping ground replaces the flat default and restores it on leaving.
+  lie = { value: new T.DataTexture(new Float32Array(1), 1, 1, T.RedFormat, T.FloatType) }
+lie.value.needsUpdate = true
 function stroke(g, x, y, u, v, c, w = 1) {
   g.strokeStyle = c
   g.lineWidth = w
@@ -365,7 +370,7 @@ export function stocks() {
     const mat = mats[key]
     mat.customProgramCacheKey = () => key + '-october'
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise } })
+      Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
       s.vertexShader =
         'varying vec3 mortar;\n' +
         s.vertexShader.replace(
@@ -373,14 +378,14 @@ export function stocks() {
           '#include <begin_vertex>\nmortar=(modelMatrix*vec4(position,1.)).xyz;',
         )
       s.fragmentShader =
-        'uniform sampler2D powder; uniform float hours,waterFilm; varying vec3 mortar;\n' +
+        'uniform sampler2D powder,lie; uniform float hours,waterFilm; varying vec3 mortar;\n' +
         s.fragmentShader.replace(
           '#include <map_fragment>',
           `
        #include <map_fragment>
        vec2 strokeUV=vec2(mortar.x+mortar.z,mortar.y);
        float patchy=texture2D(powder,strokeUV*.163).r-.5;
-       float foot=1.-smoothstep(-.06,.92+patchy*1.45,mortar.y);
+       float foot=1.-smoothstep(-.06,.92+patchy*1.45,mortar.y-texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r);
        diffuseColor.rgb*=vec3(1.+.17*patchy)*(1.-vec3(.46,.456,.398)*foot)*(1.-waterFilm*.098);
        ${
          key === 'plaster'
