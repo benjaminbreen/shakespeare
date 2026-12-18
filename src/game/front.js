@@ -11,6 +11,8 @@ import { menu, close } from './panels.js'
 import { releaseStick } from './input.js'
 
 let screen = null
+// Set for one page load after a save is loaded or a new game begun.
+const straight = 'sit-straight-in'
 // Whether there is a game to go back to. A first visit has none until the
 // player begins. Read as the page loads, before travel saves the hour:
 // has anything been kept in this browser, here or as an older ledger?
@@ -53,10 +55,18 @@ export function startFront() {
       begun = true
       still()
     },
-    // Start the page again on the save now in play, without an address
-    // that names a place: the save says where Will is.
+    // Start the page again on the save now in play. The address loses any
+    // place it names, because the save says where Will is, and the game
+    // opens in the street, not on this screen again.
     reload() {
-      if (location.search) location.search = ''
+      try {
+        sessionStorage.setItem(straight, '1')
+      } catch {}
+      const q = new URLSearchParams(location.search)
+      const named = q.has('place') || q.has('room')
+      q.delete('place')
+      q.delete('room')
+      if (named) location.search = q.toString()
       else location.reload()
     },
     settings: () => menu(),
@@ -66,8 +76,20 @@ export function startFront() {
   // that names a place, and the return from a settings change all go
   // straight to the street.
   const { tour, writing } = document.body.dataset
+  let loaded = false
+  try {
+    loaded = !!sessionStorage.getItem(straight)
+    sessionStorage.removeItem(straight)
+  } catch {}
   const direct =
-    params.has('check') || fitting || params.has('place') || params.has('room') || tour || writing || G.mode
+    params.has('check') ||
+    fitting ||
+    params.has('place') ||
+    params.has('room') ||
+    tour ||
+    writing ||
+    loaded ||
+    G.mode
   // Already in the street, there is a game to return to.
   if (direct) begun = true
   else pause()

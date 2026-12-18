@@ -34,6 +34,28 @@ key Escape
 key Escape
 expect !s.paused
 
+# A kept save is loaded from the list: the page starts again in the street,
+# at the hour and the place that were kept.
+see (window.playtest.set({ dayLength: 0, minutes: 700 }), true)
+see (window.kept = window.debugGame().p, true)
+key p
+see (document.querySelector('#title').shadowRoot.querySelector('[data-act=saves]').click(), true)
+see (document.querySelector('#title').shadowRoot.querySelector('[data-act=keep]').click(), true)
+key Enter
+key Escape
+key Escape
+hold w 3
+see (window.playtest.set({ minutes: 900 }), true)
+wait 1
+key p
+see (document.querySelector('#title').shadowRoot.querySelector('[data-act=saves]').click(), true)
+see (document.querySelector('#title').shadowRoot.querySelector('[data-act^="load:"]').click(), true)
+pause 4
+expect !s.paused && s.walk === 'city' && s.clock.minutes === 700
+see Math.hypot(window.debugGame().p[0] - 2.64, window.debugGame().p[2] - 13.02) < 0.5
+# The game left behind was kept as well.
+see JSON.parse(localStorage.getItem('sit2/index') || '[]').some((e) => e.id === 'before-load')
+
 # From Bankside the Rose opens over the game and closes again.
 open bank
 key r

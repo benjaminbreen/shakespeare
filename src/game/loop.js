@@ -15,7 +15,9 @@ import { boat } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
 
 let last = 0,
-  frames = 0
+  frames = 0,
+  // The paused street has been drawn.
+  held = false
 // What the player is told when the clock brings on the evening or the night.
 const bells = ['Six in the morning', 'Four in the afternoon', 'Eight at night']
 
@@ -39,15 +41,19 @@ function render(now) {
     requestAnimationFrame(render)
     return
   }
-  // The title and pause screen holds the street still behind it.
+  // The title and pause screen holds the street still behind it. The
+  // street is drawn once, and again if the window changes size.
   if (paused() && G.ready) {
     last = 0
     sound()
-    if (!window.skipDrawing)
+    if ((!held || G.repaintBook) && !window.skipDrawing)
       draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
+    held = true
+    G.repaintBook = false
     requestAnimationFrame(render)
     return
   }
+  held = false
   // A slow run of frames lowers the picture scale a step; see src/world/budget.js.
   if (last && !document.hidden && pace.frame(now - last) !== null) refit()
   const dt = last ? min(0.065, (now - last) / 1000) : 0.016
