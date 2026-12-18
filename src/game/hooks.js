@@ -196,12 +196,11 @@ export function startHooks() {
             const a = atan2(q.facing[0], q.facing[2]) + (o.around || 0)
             const d = (o.distance || away) * k
             const aim = [q.eyes[0], q.eyes[1] + drop * k, q.eyes[2]]
+            const x = aim[0] + sin(a) * d + cos(a) * right * k,
+              z = aim[2] + cos(a) * d - sin(a) * right * k
             return {
-              eye: [
-                aim[0] + sin(a) * d + cos(a) * right * k,
-                max(0.12, aim[1] + (o.rise || 0) * k),
-                aim[2] + cos(a) * d - sin(a) * right * k,
-              ],
+              // Never under the ground, which falls away south of the cathedral.
+              eye: [x, max(G.place.groundAt(x, z) + 0.12, aim[1] + (o.rise || 0) * k), z],
               aim,
               fov: o.fov || fov,
             }
