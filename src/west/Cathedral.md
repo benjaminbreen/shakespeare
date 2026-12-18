@@ -35,4 +35,4 @@ Adam Hill preached [*The crie of England*](https://www.earlyenglishprintedsermon
 
 ## Extending the walk
 
-The default mesh simplifies the far elevations. Calling `cathedral(b, {full: true})` adds their missing detail. The collision list covers the full building even in the cheaper view. Before opening the western and southern approaches, review the conjectural west end and add the bishop’s precinct, library, chapter house, cloister and St Gregory’s. The cathedral and Sermon House are currently exterior scenery.
+The default mesh simplifies the far elevations. Calling `cathedral(b, {full: true})` adds their missing detail. `cathedral(b, {south: true})` gives the south elevations their detail and leaves out the south portal, which the porch in `src/south/churchyard.js` covers; the walk shows that copy from the south churchyard and the hill. The collision list covers the full building even in the cheaper view. Before opening the western and southern approaches, review the conjectural west end and add the bishop’s precinct, library, chapter house, cloister and St Gregory’s. The cathedral and Sermon House are currently exterior scenery.

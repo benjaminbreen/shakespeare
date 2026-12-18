@@ -57,6 +57,8 @@ const signNote = 'Houses had no numbers. A shop or an inn was known by the sign 
 const signNotes = {
   'White Greyhound':
     'John Harrison’s bookshop in Paul’s Churchyard traded at this sign. Venus and Adonis was sold there in 1593.',
+  'Paul’s Head':
+    'A tavern by the South Chain of the churchyard. Stow says the house was of old called Paul’s Brewhouse. The painting on the board is invented.',
 }
 const signCards = new Map()
 export function signFor(name) {

@@ -379,7 +379,7 @@ function sideWall(b, length, marks, s, gothic, choir, eave, rich, distant) {
   })
 }
 
-function arm(b, angle, length, marks, { choir = false, nave = false, north = false, full = false } = {}) {
+function arm(b, angle, length, marks, { choir = false, nave = false, north = false, full = false, south = false } = {}) {
   b.local(0, 0, 0, angle, () => {
     const eave = choir ? 34.21 : 32.57,
       summit = choir ? 43.57 : 39.62
@@ -407,7 +407,7 @@ function arm(b, angle, length, marks, { choir = false, nave = false, north = fal
         choir,
         eave,
         rich,
-        !full && !north && !rich && !(nave && s < 0),
+        !full && !south && !north && !rich && !(nave && s < 0),
       )
       // Upper pitched roof and the lead over each aisle.
       for (const [u, v, y, h, start] of [
@@ -445,7 +445,7 @@ function arm(b, angle, length, marks, { choir = false, nave = false, north = fal
     )
     b.local(0, 0, length, 0, () => {
       if (choir) eastFront(b)
-      else otherFront(b, nave, north, full)
+      else otherFront(b, nave, north, full, south)
     })
   })
 }
@@ -543,7 +543,7 @@ function portal(b, north) {
     for (const s of sides) ring(b, s * 0.484, 2.42, 0.342, 0.181, 0.048, 0x907347)
   }
 }
-function otherFront(b, nave, north, full) {
+function otherFront(b, nave, north, full, south = false) {
   for (const s of sides) {
     if (nave) {
       b.box(s * 11.53, 20.617, -3.805, 7.962, 41.237, 8.617, 0xeee1d0, null, 'stone')
@@ -555,12 +555,14 @@ function otherFront(b, nave, north, full) {
       b.box(s * 10.731, 17.469, 0.09, 8.8, 0.387, 0.47, honey)
     }
   }
-  if (!full && !north) {
+  if (!full && !north && !south) {
     line(b, 0, 1, 0.09, 6.124, 8.019, recess)
     for (let i = -1; i <= 1; i++) light(b, i * 3.26, 11.733, 0, 2.53, 14.79, 1)
     return
   }
-  portal(b, north)
+  // Seen from the south churchyard the south door stands behind its porch,
+  // which src/south/churchyard.js builds.
+  if (!south || north || full) portal(b, north)
   for (let i = -1; i <= 1; i++)
     light(b, 3.641 * i, 11.696, 0, 2.98, 8.493 - abs(i) * 1.932, 1, { round: true, deep: north })
   b.box(0, 11.036, 0.171, high * 2, 0.522, 0.641, chalk)
@@ -674,11 +676,14 @@ function sermonHouse(b) {
   })
 }
 
-export function cathedral(b, { full = false } = {}) {
+// With south set, the south elevations of the choir, nave and transept get
+// their full detail, for the view from the south churchyard. Without it they
+// are drawn in silhouette, as the north yard sees them.
+export function cathedral(b, { full = false, south = false } = {}) {
   crossing(b)
-  arm(b, 0, eastEnd, eastBays, { choir: true, full })
-  arm(b, PI, westEnd, divisions(westEnd, 11, false), { nave: true, full })
-  for (const s of sides) arm(b, (s * PI) / 2, transept, transeptBays, { north: s > 0, full })
+  arm(b, 0, eastEnd, eastBays, { choir: true, full, south })
+  arm(b, PI, westEnd, divisions(westEnd, 11, false), { nave: true, full, south })
+  for (const s of sides) arm(b, (s * PI) / 2, transept, transeptBays, { north: s > 0, full, south })
   // Valleys where aisle roofs meet at the four corners of the crossing.
   for (const x of sides)
     for (const z of sides) {

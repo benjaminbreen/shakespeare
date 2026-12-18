@@ -47,14 +47,14 @@ export function westWalk(site) {
   const stream = streets(site),
     { row } = stream
   const monuments = []
-  function landmark(name, [x, z], a, draw, solids, range) {
+  function landmark(name, [x, z], a, draw, solids, range, show) {
     const g = new T.Group(),
       b = new Frame(g)
     g.name = name
     root.add(g)
     b.local(x, 0, z, a, () => draw(b))
     b.complete()
-    monuments.push({ g, z, range })
+    monuments.push({ g, z, range, show })
     for (const [dx, dz, w, d] of solids) block(x + dx, z + dz, w, d)
   }
   landmark('Goldsmiths’ Row', [-8.18, 14.05], n, gold, [], 114)
@@ -70,7 +70,12 @@ export function westWalk(site) {
   landmark('Little Conduit', [0, -46], 0, conduit, conduitBlocks, 122)
   landmark('St Michael le Querne', [0, -51.5], 0, querne, querneBlocks, 152)
   block(0, -73.5, 10.7, 2.45, 'lintel')
-  landmark('St Paul’s', crossing, 0, cathedral, cathedralBlocks, Infinity)
+  // The cathedral is drawn twice. North of the choir its south elevations
+  // are in silhouette; from the south churchyard and the hill the copy with
+  // their full detail is shown instead. Only one is ever drawn.
+  const southward = (p) => p.x < -40 || (p.x < -14 && p.z < -38)
+  landmark('St Paul’s', crossing, 0, cathedral, cathedralBlocks, Infinity, (p) => !southward(p))
+  landmark('St Paul’s from the south', crossing, 0, (b) => cathedral(b, { south: true }), [], Infinity, southward)
   landmark('Paul’s Cross', cross, 0, pulpit, [], 125)
   for (let i = -4; i <= 4; i++) {
     const r = Math.sqrt(5.29 ** 2 - (Math.abs(i) * 1.12) ** 2)
@@ -213,7 +218,7 @@ export function westWalk(site) {
     update(p, instant = false) {
       stream.update(p, instant)
       south.update(p, instant)
-      for (const { g, z, range } of monuments) g.visible = Math.abs(z - p.z) < range
+      for (const { g, z, range, show } of monuments) g.visible = show ? show(p) : Math.abs(z - p.z) < range
     },
     detail,
     stats: stream.stats,
