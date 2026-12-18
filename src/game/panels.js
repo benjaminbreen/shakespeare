@@ -364,7 +364,7 @@ export function atlas() {
     'Travels &nbsp; · &nbsp; October 1593',
     'London <i>&amp;</i> environs',
     `<div class="routes">${rows}</div>
-  <div class="edition"><button data-stop="west">Little Conduit</button><button data-stop="yard">Paul’s Cross</button><button data-stop="sermon">Cathedral</button></div>
+  <div class="edition"><button data-stop="west">Little Conduit</button><button data-stop="yard">Paul’s Cross</button><button data-stop="sermon">Cathedral</button><button data-stop="chain">South Chain</button><button data-stop="wharf">Paul’s Wharf</button></div>
   <div class="hours">${options([city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'], G.period, 'hour')}<button aria-pressed="${clock.held === null}" data-hour="clock" title="Let the light follow the hour">By the clock · ${reading()}</button></div>
   <div class="hours">${options(skies, G.weather, 'sky')}</div>
   <div class="edition"><label>Layout № <input id="planNo" type="number" required inputmode="numeric" min="1" max="999999" value="${seed}"></label><button id="changePlan">Vary the streets</button>${seed === 1593 ? '' : '<button id="restorePlan">Original</button>'}</div>

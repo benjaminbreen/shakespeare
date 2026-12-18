@@ -11,7 +11,7 @@ import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
 import { assignCast } from './crowd.js'
 import { bank, endRide } from '../places/bankside.js'
-import { cross } from './crossing.js'
+import { cross, moor } from './crossing.js'
 import { clock } from '../world/clock.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
@@ -73,6 +73,7 @@ export function reset(n = 1) {
     G.will.root.rotation.y = 0.25
     G.boom = 1.55
   }
+  moor()
 }
 
 export function visit(id, shop = null, fresh = false) {
@@ -134,6 +135,7 @@ export function visit(id, shop = null, fresh = false) {
   } else place(...(Object.hasOwn(here.starts, shop) ? here.starts[shop] : here.starts.start))
   if (city) city.day(G.period)
   if (door) roam()
+  moor()
 }
 
 // Save the City walk when the page is hidden, then go to the first place:

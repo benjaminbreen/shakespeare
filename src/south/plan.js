@@ -75,13 +75,19 @@ function stairAt(x) {
   return fall(stair.x) + (stair.low - fall(stair.x)) * k
 }
 const onStair = (x, z) => x < stair.x && x >= stair.foot - 0.5 && z >= stair.z && z <= stair.Z
+// The landing at the foot of the stair, where Will may hail a wherry, and
+// where the wherry lies: bow out, its stern against the landing.
+export const landing = (x, z) => x < stair.X + 0.9 && z >= stair.z && z <= stair.Z
+export const mooring = { x: stair.foot - 3.1, y: water, z: axis }
 
 // The one ground patch for world/ground.js. It claims everything south of
 // the line where the fall begins, so it never shares a spot with another.
 export const patch = {
   bounds: { x: -1e4, X: -(knots[0][0] - soften), z: -1e4, Z: 1e4 },
+  // Past the edge of the wharf the ground is the river, so that a camera
+  // behind Will on the stair may stand out over the water.
   at(x, z) {
-    return { y: onStair(x, z) ? stairAt(x) : fall(x), weight: 1 }
+    return { y: onStair(x, z) ? stairAt(x) : x < wharfEdge ? water : fall(x), weight: 1 }
   },
 }
 

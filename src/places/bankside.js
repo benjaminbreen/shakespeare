@@ -26,6 +26,10 @@ export function toLocal(x, z) {
 export function toWorld(x, z) {
   return [x, z]
 }
+// When that step is taken: src/south/river.js keeps the line of the far
+// bank and the landing in the City's numbers (bank.front, bank.landing).
+// Bankside's west stairs would stand at about x -379, z -154 there, with
+// Bankside's east (+x) along the City's +Z and its north (-z) along +X.
 
 // The solid boxes of the lane, the inn and the quay, in Bankside's numbers.
 const quayBlocks = []
@@ -321,6 +325,16 @@ function leave() {
 function landNow() {
   if (G.ride.to === 'north') leave()
   else endRide()
+}
+
+// The waterman sits with his oars at rest. The north shore calls this
+// while the wherry lies at Paul's Wharf, where Bankside's own frame loop
+// does not run.
+export function atRest(t, dt) {
+  ferryman.update(t, dt, 0, 'sit')
+  G.stroke = 0
+  feet()
+  row(t, 0)
 }
 
 // The wherry rocks at its stairs or carries Will, and the ferryman rows.

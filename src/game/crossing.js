@@ -19,10 +19,12 @@
 // When both shores stand in one frame the veil can go: the boat then rows
 // the whole way and this file needs only to hand Will from one place to
 // the other at the middle of the river.
-import { G, $, clamp } from './session.js'
+import { G, $, clamp, PI, sin, cos } from './session.js'
+import { scene } from './stage.js'
 import { visit, reset } from './travel.js'
 import { say } from './panels.js'
-import { arrive, endRide } from '../places/bankside.js'
+import { bank, boat, arrive, endRide, atRest } from '../places/bankside.js'
+import { mooring } from '../south/plan.js'
 
 // Seconds of game time for the veil to fall and to lift.
 const down = 0.4,
@@ -49,8 +51,27 @@ export function cross(to) {
   fade = { to, t: 0, turned: false }
 }
 
-// Each frame: move the veil, and change place while it is down.
+// There is one wherry. It lies at Bankside's stairs, in Bankside's
+// numbers, and while Will is in the City it lies at the foot of Paul's
+// Wharf stairs in the City's. Called after every change of place.
+export function moor() {
+  if (G.place.id === 'city') {
+    scene.add(boat)
+    boat.rotation.set(0, -PI / 2, 0)
+    boat.position.set(mooring.x, mooring.y - 0.005, mooring.z)
+  } else if (boat.parent !== bank.root) bank.root.add(boat)
+}
+
+// Each frame: rock the wherry at Paul's Wharf, move the veil, and change
+// place while the veil is down.
 export function crossing(dt) {
+  if (boat.parent === scene) {
+    const t = G.t
+    boat.position.y = mooring.y - 0.005 + 0.031 * sin(t * 1.9) + 0.02 * cos(t * 1.08)
+    boat.rotation.set(0.018 * sin(t * 1.49), -PI / 2, 0.028 * sin(t * 1.23))
+    // The waterman is only worth posing from the wharf and the stair.
+    if (G.p.x < mooring.x + 60) atRest(t, dt)
+  }
   if (!fade) return
   fade.t += dt
   if (!fade.turned && fade.t >= down) {
@@ -60,7 +81,7 @@ export function crossing(dt) {
     fade.t = down
     if (fade.to === 'city') {
       if (G.ride) endRide()
-      visit('city', 'wharf')
+      visit('city', 'stairs')
       say('Paul’s Wharf')
     } else {
       reset(3)

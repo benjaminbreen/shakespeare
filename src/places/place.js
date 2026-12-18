@@ -41,6 +41,7 @@ import { atHome, prepareHome, neighbour, trade } from '../helens/home.js'
 import { westViews, districtName, landmarks } from '../west/walk.js'
 import { readWalk } from '../cheap/save.js'
 import { heightAt } from '../world/ground.js'
+import { landing } from '../south/plan.js'
 
 const { sin, cos, atan2, hypot } = Math
 
@@ -92,7 +93,7 @@ const texts = {
 
 // A generated walk from settlement(id, seed), as a place. `game` holds what
 // the walk may ask of the game: say, display, close, record, inspect,
-// visit, place and roam.
+// visit, place, roam and cross.
 export function generated(district, game) {
   const { id, recipe, close } = district
   const city = id === 'city'
@@ -208,6 +209,8 @@ export function generated(district, game) {
             game.roam()
           }
         })
+      // At the foot of Paul's Wharf stairs a wherry waits.
+      if (city && landing(p.x, p.z)) offer('Take a wherry to Bankside', () => game.cross('bank'))
     },
     carry() {},
     update(t, dt, s) {

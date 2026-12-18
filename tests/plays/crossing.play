@@ -13,11 +13,12 @@ shot crossing-2-out
 wait 14
 expect s.walk === 'city' && !s.ride
 wait 2
-expect !s.crossing
+# Set down at the foot of Paul's Wharf stairs, where the wherry now lies.
+expect !s.crossing && s.p[1] < -12.8 && prompt === 'Take a wherry to Bankside'
 shot crossing-3-north
 
 # From the north shore the veil lifts in mid-stream with Bankside ahead.
-see (window.playtest.cross('bank'), true)
+use
 wait 1
 expect s.walk === 'bank' && s.ride
 wait 3

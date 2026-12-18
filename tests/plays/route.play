@@ -1,0 +1,61 @@
+# The whole way on foot and by water: from the South Chain of St Paul's
+# down Paul's Wharf Hill to the stairs, across the Thames by wherry, up the
+# lane on Bankside and into the Rose. Then back across.
+open city
+at -108.6 -195.6 -90
+see (window.where = () => document.getElementById('place').textContent, true)
+step 2
+expect s.walk === 'city'
+see where() === 'South churchyard'
+shot route-1-chain
+goto -113.5 -196.45
+goto -134 -194 run
+see where() === 'Carter Lane'
+goto -190 -194 run
+expect s.p[1] < -5
+see where() === 'Paul’s Wharf Hill'
+goto -237.5 -194 run
+see where() === 'Thames Street'
+goto -258.5 -194 run
+see where() === 'Paul’s Wharf'
+shot route-2-wharf
+goto -265 -194
+expect prompt === 'Take a wherry to Bankside' && s.p[1] < -12.8
+shot route-3-stairs
+
+# Across. The veil falls at the stairs and lifts in mid-stream.
+use
+wait 1
+expect s.walk === 'bank' && s.ride
+wait 4
+shot route-4-river
+wait 20
+expect !s.ride && !s.crossing
+see document.getElementById('place').textContent === 'Water stairs'
+
+# Up the lane to the playhouse.
+goto 0 30.2 run
+expect prompt === 'Go to the Rose playhouse'
+use
+pause 4
+expect s.rose
+shot route-5-rose
+key h
+pause 0.5
+see (document.querySelector('rose-stage').shadowRoot.getElementById('return').click(), true)
+expect !s.rose && s.walk === 'bank'
+
+# And back to the north shore, set down at the foot of the stairs.
+goto 0 -4.4 run
+expect prompt === 'Take a wherry'
+use
+click Across to Paul’s Wharf
+wait 24
+expect s.walk === 'city' && !s.ride && s.p[1] < -12.8
+see document.getElementById('place').textContent === 'Paul’s Wharf'
+wait 2
+shot route-6-north
+goto -252 -194
+expect s.p[1] > -10.7
+see document.getElementById('place').textContent === 'Paul’s Wharf'
+errors
