@@ -5,6 +5,9 @@ open bank
 key 3
 step 5
 expect prompt === 'Take a wherry'
+# The City stands across the river and does not write on Bankside's page.
+see document.getElementById('county').textContent !== 'Market morning'
+see !document.body.classList.contains('cheap')
 use
 expect panel.includes('A wherry')
 shot crossing-1-choice
@@ -20,6 +23,7 @@ wait 16
 # Set down at the foot of Paul's Wharf stairs, where the wherry now lies.
 expect s.walk === 'city' && !s.ride && !s.crossing && s.dock === 'north'
 expect s.p[1] < -12.8 && prompt === 'Take a wherry to Bankside'
+see document.getElementById('county').textContent === 'Market morning'
 shot crossing-4-north
 
 # Back again from the north shore.

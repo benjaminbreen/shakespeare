@@ -222,9 +222,13 @@ export function shores(dt) {
     if (!kept && !G.inspecting && !fitting) {
       kept = raiseCity(false)
       kept.city.leave()
+      $('county').textContent = bank.label
       prune()
     }
     if (!kept) return
+    // Its people keep the hour, so those who go home at dusk are not seen
+    // on the wharf from the river at night.
+    if (kept.city.world.period !== G.period) kept.place.blocks = kept.city.day(G.period)
     if (G.ride) G.will.root.getWorldPosition(eye)
     else eye.copy(G.p)
     kept.district.fromRiver(true)

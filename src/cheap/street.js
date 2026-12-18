@@ -170,6 +170,10 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     selectTime = -99
     acc = 0
   }
+  // Will has left the City by the river, or come back. While he is away
+  // the street keeps its people and leaves the page alone.
+  let absent = false
+  const caption = () => ($('county').textContent = ['Market morning', 'Sundown', 'Moonlight'][world.period])
   function day(period) {
     if (world.period !== period) {
       world.day(period)
@@ -180,7 +184,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       }
     }
     place.booths.visible = period === 0
-    $('county').textContent = ['Market morning', 'Sundown', 'Moonlight'][period]
+    if (!absent) caption()
     return world.layout
   }
   // Tilt a shadow into the plane of the ground under it, keeping its turn.
@@ -338,14 +342,14 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     equip()
     life.update(sim.clock, DT * steps, will, world.dog, world.alarm, [...onStreet, tabby.c], world.period)
   }
-  // Will has left the City by the river, or come back. While he is away
-  // the street keeps its people and puts its own panel out of sight.
-  let absent = false
+  // Leaving puts the street's own panel out of sight, and coming back
+  // shows it and the time of day again.
   function leave(on = true) {
     absent = on
     pane.hidden = on
     document.body.classList.toggle('cheap', !on)
-    if (on) {
+    if (!on) caption()
+    else {
       banner.hidden = sign.hidden = collect.hidden = true
       aim(false)
       if (focus) figures[focus.index].body = {}
