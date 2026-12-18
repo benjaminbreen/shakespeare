@@ -125,8 +125,8 @@ function houses(row) {
   row('south.cloister', -103.9, chainWest - 0.2, 0, 14.8, 3, 3)
   // Paul's Wharf Hill, Carter Lane to Knightrider Street. Sermon Lane
   // opens on the east between the two rows there.
-  row('hill.e1', -141.95, east, PI, 10.7, 2, 3)
-  row('hill.e2', -155.95, east, PI, 10.9, 2, 3)
+  row('hill.e1', -141.95, east, PI, 10.7, 2, 2)
+  row('hill.e2', -155.95, east, PI, 10.9, 2, 2)
   row('hill.w1', -149, west, 0, 24.8, 5, 3)
   // Carter Lane, a house or two each way, then on into the distance.
   row('carter.se', -136.6, -175.1, n, 14.2, 3, 3)
@@ -141,8 +141,8 @@ function houses(row) {
   row('knight.far.e', -161.4, -160.5, s, 21, 4, 3, 7.6, true)
   row('knight.far.w', -161.4, -224.5, s, 20, 4, 3, 7.6, true)
   // Below the brow.
-  row('hill.e3', -203.9, east, PI, 15.8, 3, 3)
-  row('hill.e4', -231.4, east, PI, 4.8, 1, 3)
+  row('hill.e3', -203.9, east, PI, 15.8, 3, 2)
+  row('hill.e4', -231.4, east, PI, 4.8, 1, 2)
   row('hill.w3', -208.4, west, 0, 20.8, 4, 3)
   // Thames Street.
   row('thames.ne', -233.9, -170.4, s, 24.8, 5, 3)
@@ -203,6 +203,8 @@ export function southWalk(site) {
   M.school(yard, solid)
   M.southDoor(yard, solid)
   M.cloister(yard, solid)
+  // The wall closing the yard by St Michael's; its solid is the City's.
+  M.yardWall(yard)
   // Close the blind back of the row south of Cheapside where the way opens.
   solid([-46, -32, -60.2, -59.2])
   yard.complete()

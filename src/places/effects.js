@@ -22,6 +22,7 @@ function signboard(device) {
       '#2d434b',
       '#865428',
       '#982523',
+      '#24414a',
     ][device]
     g.fillStyle = ink
     g.fillRect(0, 0, w, h)
@@ -88,7 +89,23 @@ function signboard(device) {
       }
       path('M0 -42Q-32 -63 0 -96 Q32 -63 0 -42 M-5 20H5L8 87H-8Z')
     } else if (device === 6) path('M54 -79A85 85 0 1 0 54 79 A90 90 0 0 1 54 -79')
-    else path('M-72 9 L-85 -60 -31 -19 0 -86 31 -19 85 -60 72 9 -72 9 M-70 21L70 21 63 48 -63 48Z')
+    else if (device === 9) {
+      // The head and shoulders of St Paul, bearded, his sword behind him.
+      path('M-72 92 L52 -96 L61 -90 L-62 98Z M22 -42 L48 -24 L53 -31 L27 -49Z')
+      g.lineWidth = 5
+      path('M-52 -18A52 52 0 1 1 52 -18', false)
+      g.fillStyle = '#f3dcc0'
+      path('M-66 98 Q-62 40 -12 30 L12 30 Q62 40 66 98Z')
+      g.fillStyle = '#ecc9a3'
+      g.beginPath()
+      g.ellipse(0, -18, 33, 41, 0, 0, 2 * PI)
+      g.fill()
+      g.fillStyle = '#6d4a34'
+      path('M-33 -6 Q-30 52 0 60 Q30 52 33 -6 Q22 14 0 16 Q-22 14 -33 -6Z M-31 -30 Q-26 -62 0 -60 Q26 -62 31 -30 Q14 -46 0 -44 Q-14 -46 -31 -30Z')
+      g.fillStyle = '#2a1d18'
+      g.fillRect(-16, -24, 9, 4)
+      g.fillRect(7, -24, 9, 4)
+    } else path('M-72 9 L-85 -60 -31 -19 0 -86 31 -19 85 -60 72 9 -72 9 M-70 21L70 21 63 48 -63 48Z')
     const r = rng(91)
     for (let i = 0; i < 4300; i++) {
       g.fillStyle = r() < 0.45 ? '#280e0929' : '#ffeead1a'
@@ -135,7 +152,7 @@ export function sway(t, seed) {
   )
 }
 // What each device shows, by number.
-export const devices = ['Quill', 'Shears', 'Rose', 'Ship', 'Cup', 'Wheatsheaf', 'Half Moon', 'Crown', 'White Greyhound']
+export const devices = ['Quill', 'Shears', 'Rose', 'Ship', 'Cup', 'Wheatsheaf', 'Half Moon', 'Crown', 'White Greyhound', 'Paul’s Head']
 const turned = new T.Matrix4()
 export function sign(b, x, device) {
   const skin = 'device' + device

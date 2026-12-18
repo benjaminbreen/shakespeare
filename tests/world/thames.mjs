@@ -67,9 +67,9 @@ assert.ok(!riverInSight(0) && !riverInSight(-60) && riverInSight(-112) && riverI
 // and thickens a little in Bankside's lane, never more than Cheapside's.
 assert.equal(haze(0), 1)
 assert.equal(haze(-40), 1)
-assert.ok(near(haze(-150), 0.55) && near(haze(midstream), 0.55))
+assert.ok(near(haze(-150), 0.44) && near(haze(midstream), 0.44))
 assert.ok(near(haze(frame.x - 30), 0.7))
-for (let x = 0; x > frame.x - 60; x -= 1) assert.ok(haze(x) <= 1 && haze(x) >= 0.55 - 1e-9 && Math.abs(haze(x) - haze(x - 1)) < 0.03)
+for (let x = 0; x > frame.x - 60; x -= 1) assert.ok(haze(x) <= 1 && haze(x) >= 0.44 - 1e-9 && Math.abs(haze(x) - haze(x - 1)) < 0.03)
 
 // The City's river front is built between two ends that lie on the bank.
 assert.ok(riverFront.west < axis && riverFront.east > axis)

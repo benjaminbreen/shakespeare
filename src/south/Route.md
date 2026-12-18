@@ -242,7 +242,7 @@ The legs from the chain sum to 148 m. Adding the 26 m from the transept door giv
 
 ## What the blockout builds
 
-The first blockout is in `src/south/`. `plan.js` holds the ground profile, the walkable ways, the street fronts and the place names as plain data. `masses.js` draws the named buildings and `walk.js` puts them together. The water and the far bank are Bankside's own, set down across the river (see "The river and Bankside in one frame"). `westWalk` in `src/west/walk.js` calls `southWalk`. Game axes as above: +X north, +Z east, 1 unit = 1 m, y = 0 on the Cheapside paving.
+The first blockout is in `src/south/`. `plan.js` holds the ground profile, the walkable ways, the street fronts and the place names as plain data. `masses.js` lists the named buildings, which `churchyard.js`, `hill.js` and `waterside.js` draw with the parts in `kit.js` (see "How the buildings look" below), and `walk.js` puts them together. The water and the far bank are Bankside's own, set down across the river (see "The river and Bankside in one frame"). `westWalk` in `src/west/walk.js` calls `southWalk`. Game axes as above: +X north, +Z east, 1 unit = 1 m, y = 0 on the Cheapside paving.
 
 ### Built to the evidence above
 
@@ -262,14 +262,14 @@ The first blockout is in `src/south/`. `plan.js` holds the ground profile, the w
 
 ### Invented for the game
 
-- Every size and height of every building. The pre-Fire forms of St Benet's, St Peter's and Baynard's Castle are not established; they are plain naves, corner towers and a walled block.
+- Every size and height of every building. What each building's appearance follows is set out under "How the buildings look" below.
 - The ground profile. It follows the leg table: level to the transept door, then 1.2 m to the chain, 1.0 m to Carter Lane, 1.5 m to Knightrider Street, 2.7 m to the brow, 3.8 m to Thames Street and 0.4 m across the wharf. The knots are joined by straight lines smoothed over 6 m. The steepest grade is 11.9 percent, about x −230. Streets are level across, so each strip of paving is flat from one front to the other.
 - **The leg from the transept door to the chain is 47 m, not 26 m.** The coordinates paragraph above keeps the chain near its real offset from the south transept, and the blockout follows that rather than the table. The way runs south from the door past the cloister to a gate at the chain. The fall over that leg is still 1.2 m.
 - **The way round the east end.** The present walk had houses against the east end of the choir. The blockout opens a 2.2 m alley between the choir buttresses and the backs of the houses of the lane south of Cheapside. To do this the row `cheap.lane` is 3.3 m deep instead of 5.5 m, and the row `cheap.south` ends 1.5 m further north. Both changes are in `src/west/walk.js`.
 - The closures where the cross streets leave the walk: a cart at the east end of Carter Lane and a house across its west end where it turns; a gate across Knightrider Street to the east and a cart to the west; a gate across Sermon Lane; carts across Thames Street on both sides. Each street runs on as distant rows past its closure so the view goes on.
 - The wharf is 20 m wide and level. The stair is 3 m wide, ten steps of 0.24 m going down 2.4 m over 5 m from the river wall to a landing at the water. The water is a single level 2.5 m below the head of the stair.
 - The people of the walk, in `src/cheap/hill.js`: two watermen and an oyster seller at the stair, two porters between the wharf and the hill, a carter in Carter Lane, a proctor and his clerk by Doctors' Commons, a widow and her lodger by St Benet's, and two scholars by the west door of St Paul's School. Their names, households, trades, words and rounds are invented. None stands for a recorded person. The lines they speak point to Stow for the place, never for the speaker.
-- Thinner fog over the river. The City's fog thins by up to 45 percent as the camera goes south of the cathedral's south wall, so the far bank shows from the hill. North of that wall (x −50) the fog is as before. In mist neither shore can be seen from the other.
+- Thinner fog over the river. The City's fog thins by up to 56 percent as the camera goes south of the cathedral's south wall, so the far bank shows from the hill. North of that wall (x −50) the fog is as before. In mist neither shore can be seen from the other.
 
 ### The river and Bankside in one frame
 
@@ -302,3 +302,49 @@ What is invented here: the width of the river, the 40 m between the two stairs, 
 | Bankside's west stairs | −353 | −154 | −12.30 |
 
 The street axis is z −194 from the chain to the stair. Paul's Chain runs from the chain to Carter Lane; below Carter Lane the street is Paul's Wharf Hill.
+
+## How the buildings look
+
+The named buildings keep the plans, solids and heights of the blockout, so the walkable ground is unchanged. Their appearance is built from `kit.js`: walls with real openings and reveals, mullioned and traceried windows, boarded doors on strap hinges with worn thresholds, quoins, string courses, parapets, buttresses, tiled and leaded roofs and chimney stacks. The textures are fixed to the wall in metres, so courses line up from one wall to the next.
+
+Almost nothing is recorded about how these buildings looked from the street in 1593. Hollar's views and the plans in Dugdale are from 1658, and most of the buildings were lost in 1666. Each entry says what the appearance follows. "Invented" means chosen for the game from what is usual for a building of that kind and date in London.
+
+**St Paul's School.** Follows: Stow places it at the east end of the churchyard, founded by Colet in 1512. Invented: everything seen. A high school room of brick with stone dressings and tall four-centred windows, its gable to the way from Cheapside, and a lower master's house behind. No view of the pre-Fire school was consulted. A website (Virtual Paul's Cross) calls it brick but gives no source.
+
+**The porch of the south transept door.** Follows: nothing specific. The cathedral had a south door; a porch is not recorded. Invented, after the stone porches of English great churches: a deep pointed arch between buttresses, an empty niche, a coped gable with a cross. The cathedral's own portal behind it is left out.
+
+**The cloister, the chapter house and St Gregory's.** Follows: Stow and Benham for the two-storey cloister of 1332 with the chapter house in its garth, and St Gregory's against the nave. Hollar's view in Dugdale (1658) shows an octagonal chapter house rising from the cloister; this was not reopened for this pass, so the window and buttress details are simplified, not copied. Invented: the plan of the cloister walks, the window pattern of the upper walk, the parapets, and St Gregory's rubble walls, tiled roof and tower.
+
+**The wall of the yard by St Michael's.** Follows: Stow on the walling of the churchyard under the licence of 1285. Invented: this stretch, its rubble and coping, its height of 3.1 m and its small boarded gate.
+
+**The Paul's Head.** Follows: Stow, "the Powle head Tauerne, which house ... was of olde time called Powles Brewhouse", near the South Chain. Invented: two timber-framed houses from the City's own house kit, the sign, and its painting of St Paul. They are two storeys so the tower shows over them (see below).
+
+**Paul's Bakehouse.** Follows: Stow, "one other great building, ouer against Powles Brewhouse ... imploied in baking of bread, for the church of Powles". Invented: brick with a diaper of dark headers, a cart door, a loft door with a hoist beam, and the great oven stack.
+
+**The South Chain.** Follows: the name, which implies a chain across the way. Invented: the oak posts, iron caps and forged links. Whether there was also an arch or gate is an open question above.
+
+**Doctors' Commons.** Follows: Stow, "one other great house builded of stone, which belongeth to Powles church". Invented: four ranges of rubble round a court, dressed quoins, two storeys of mullioned windows under hood moulds, an arched gateway with a wicket, a parapet over lead roofs.
+
+**Derby House.** Follows: Survey of London monograph 16 (Godfrey and Wagner, 1963), pp. 6–10: three sides of a quadrangle with the gateway in the west range on the street and the hall in the south range; a contract of 9 July 1630 to retile the roofs "from the hall west and northwards"; shields set up on the front about 1608–16, to be "placed betwene the pillars". So tiled roofs are supported. Invented: brick walls (materials are not stated), the gatehouse raised over the ranges, two stone shafts by the gate with two shields between them (the shields are later than 1593 and their arms are invented), the windows.
+
+**Woodmongers' Hall.** Follows: Stow places it on the east side of Paul's Wharf Hill, next to Garter House (Derby House). Invented: a low timber-framed hall on a brick plinth, a cart way through to a yard of stacked timber.
+
+**St Benet's.** Follows: Stow, "a proper parish Church ... hard by Pauls Wharfe". Its form before the Fire is not recorded and Schofield's survey has no entry for it. The tower follows Schofield's account (pp. 52–53) of the commonest City tower of the period, the "Kentish" type: a level embattled parapet without angle pinnacles, a stair turret at one corner rising above it, and buttresses stopping at a string course below the top stage. Invented: the plan (a nave with a five-light east window on the hill and a lower south aisle on Thames Street), ragstone walls, lead roofs, the tower on the corner.
+
+**St Peter's, Paul's Wharf.** Follows: Schofield, entry 100 (p. 127): chalk walls found in excavation, not rebuilt after the Fire. Invented: a small church with a low tower of the same Kentish kind under a lead cap, so the two towers are told apart along Thames Street.
+
+**Huntington House.** Follows: Stow only for the name and place. Invented: a brick front range on the landing with a timber oriel over the door, and a timber-framed back range with its gables to Thames Street and the river.
+
+**Scrope's Inn.** Follows: Stow only for the name and place. Invented: a stone house with a storehouse open to the landing and goods inside, a river yard behind a boarded fence, and a post crane over the water. The crane follows Stow's "3. strong Cranes of timber" on the Vintry wharf, upstream, not a record of one here.
+
+**The river wall and the stair.** Follows: Stow, "a large landing place, with a common staire vpon the Riuer of Thames". Invented: the dressed wall with its coping, timber fenders and iron rings, the mooring posts, and the worn and weedy steps.
+
+**Baynard's Castle.** Follows: the Wikipedia article on the castle, which says Henry VII rebuilt it from 1501 "not imbattoled" (quoting Stow; Stow's own wording was not checked here) and that the river front had two polygonal corner towers with five projecting towers between them, as old prints show, with a gateway and steps to the water. Invented: the detail of every tower and window, the height, and the depth of the house.
+
+**The closures.** Invented: carts with spoked wheels and a load of casks; boarded gates on ledges and braces; a timber house across the west end of Carter Lane.
+
+### The cathedral from the south
+
+`cathedral(b, { south: true })` draws the south elevations of the choir, the nave and the south transept with their full tracery, pinnacles and buttresses, and the south transept front with its wheel window but without the portal, which the porch covers. `src/west/walk.js` builds this copy alongside the usual one and shows one or the other: the full south side whenever Will is south of the cathedral (the same test that shows the south churchyard), the silhouette version otherwise. Cheapside draws exactly what it drew before. The cathedral's position and size are unchanged; see [Cathedral.md](../west/Cathedral.md) for what the elevations follow.
+
+To let the tower show over the roofs from the Carter Lane and Knightrider Street crossings and from the wharf, five rows on the east side of the hill are two storeys instead of three: the Paul's Head, `hill.e1`, `hill.e2`, `hill.e3` and `hill.e4`. No record fixes the heights of these houses, and two-storey houses stood beside taller ones in the City. From the Carter Lane crossing the tower's belfry stage shows over the Paul's Head; from the west side of the Knightrider Street crossing its top shows over the east row; from the west end of the wharf it shows to the right of St Benet's tower.

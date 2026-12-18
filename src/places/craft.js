@@ -458,7 +458,7 @@ export class Frame extends Timber {
     }
   }
 }
-const scale = {
+export const scale = {
   tiles: [2.33, 1.97],
   brick: [2.24, 1.39],
   plaster: [3.7, 3.12],

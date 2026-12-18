@@ -57,4 +57,4 @@ export const riverInSight = (x) => x < -95
 // the cathedral's east end, so Cheapside keeps its haze, thins down the
 // hill so that the far bank reads from above, stays thin over the water,
 // and thickens a little again in Bankside's lane.
-export const haze = (x) => 1 - 0.45 * smooth(-x, 50, 112) + 0.15 * smooth(-x, -frame.x - 8, -frame.x + 14)
+export const haze = (x) => 1 - 0.56 * smooth(-x, 50, 112) + 0.26 * smooth(-x, -frame.x - 8, -frame.x + 14)
