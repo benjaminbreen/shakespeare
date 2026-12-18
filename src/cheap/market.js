@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { heightAt } from '../world/ground.js'
 import { rng } from '../motion.js'
 import { Batch, raw, tint } from '../players/geometry.js'
 import { mark } from '../things/labels.js'
@@ -383,7 +384,7 @@ function cur(root) {
     }
     mesh.visible = true
     const { x, z, a, speed, action } = dog
-    mesh.position.set(x, -0.009, z)
+    mesh.position.set(x, -0.009 + heightAt(x, z), z)
     mesh.rotation.y = a
     const k = 1 - exp(-dt * 9)
     sit = lerp(sit, action === 'sit' ? 1 : 0, k * 0.68)

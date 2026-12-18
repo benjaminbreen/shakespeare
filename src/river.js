@@ -6,6 +6,7 @@ import { dust } from './places/dust.js'
 import { skyFragment } from './sky.js'
 import { seabirds, ripples } from './motion.js'
 import { finishingPass } from './finish.js'
+import { heightAt } from './world/ground.js'
 
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 const surface = -0.74
@@ -225,7 +226,7 @@ export function day(scene, renderer) {
     const target = light.target.position
     cam.getWorldDirection(forward)
     target.copy(cam.position).addScaledVector(forward, district ? 8 : 3)
-    target.y = 1.7
+    target.y = 1.7 + heightAt(target.x, target.z)
     across.crossVectors(light.shadow.camera.up, u.sunDir.value).normalize()
     above.crossVectors(u.sunDir.value, across)
     const pitch = (2 * light.shadow.camera.right) / light.shadow.mapSize.x
@@ -244,7 +245,9 @@ export function day(scene, renderer) {
       })
     const town = district?.id === 'city' || district?.id === 'helen'
     scene.fog.density =
-      ((town ? 0.00735 : district ? 0.0097 : 0.00515) + mist * 0.022 + wet.value * 0.002) * L.haze
+      ((town ? 0.00735 : district ? 0.0097 : 0.00515) + mist * 0.022 + wet.value * 0.002) *
+      L.haze *
+      (district?.haze?.(cam.position.x) ?? 1)
     shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8f9cac), wet.value * 0.58)

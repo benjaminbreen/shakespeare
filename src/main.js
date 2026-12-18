@@ -24,6 +24,7 @@ import { journal, street } from './cheap/street.js'
 import { day } from './river.js'
 import { findTone, toggleSound, sound, streetSound, footfall, listen, mixerHTML, wireMixer } from './sound.js'
 import { S, settings } from './settings.js'
+import { heightAt } from './world/ground.js'
 import { clearing, openSettings } from './menu.js'
 
 const $ = (id) => document.getElementById(id),
@@ -188,7 +189,7 @@ const inRoom = () =>
 function groundAt(x, z) {
   if (district) {
     const room = district.roomAt(x, z)
-    return room ? (room.floor ?? 0.036) : 0.001
+    return (room ? (room.floor ?? 0.036) : 0.001) + heightAt(x, z)
   }
   return z < 0 ? 0.063 : inRoom() ? 0.045 : 0.028
 }
@@ -198,7 +199,7 @@ function free(x, z, r) {
       district.close
         ? x < -68.18 || x > 44.9 || z < -36.2 || z > 36.7
         : city
-          ? x < -31.6 || x > 36 || z < -165 || z > 36.3
+          ? (x < -31.6 || x > 36 || z < -165 || z > 36.3) && !district.open?.(x, z, r)
           : abs(x) > 37 || abs(z) > 36
     )
       return false
@@ -355,7 +356,7 @@ function visit(id, shop = null, fresh = false) {
   const door = district.rooms.find((q) => q.key === shop)
   if (saved && !shop && city.restored) {
     const w = city.world.will
-    p.set(w.x, district.roomAt(w.x, w.z) ? 0.036 : 0.001, w.z)
+    p.set(w.x, groundAt(w.x, w.z), w.z)
     will.root.rotation.y = w.angle
     district.stream.update(p, true)
     say('Walk resumed · G opens travel')
@@ -612,6 +613,7 @@ const swings = [
 // True where a wall, lintel or ceiling would hide Will from the camera.
 function walled(e) {
   return (
+    e.y < heightAt(e.x, e.z) + 0.15 ||
     (inRoom() && (e.y > groundAt(p.x, p.z) + 2.79 || e.y < groundAt(p.x, p.z) + 0.12)) ||
     (!district && e.y > 2.33 && abs(e.x + 4) < 0.43 && abs(e.z - 12) < 1.3) ||
     blocks.some(
@@ -758,7 +760,7 @@ function camera(dt) {
       eye.copy(anchor).addScaledVector(direction, boom)
       if (!eyes) eye.y += 0.32 * clamp((1.28 - boom) / 0.52, 0, 1)
       cam.position.copy(eye)
-      cam.position.y = max(0.17, cam.position.y)
+      cam.position.y = max(0.17 + heightAt(cam.position.x, cam.position.z), cam.position.y)
       const near = smoothstep(through, 0, 1)
       if (near > 0.001) {
         // Travel along the line of sight to Will's eyes.

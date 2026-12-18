@@ -38,7 +38,7 @@ function pinnacle(b, x, y, z, h, r, c) {
   b.cyl(x, y + h * 0.713, z, 0.017, r * 1.02, h * 0.55, c, 4)
   b.ball(x, y + h, z, r * 0.4, r * 0.6, r * 0.4, pale)
 }
-function tower(b, x, z, w, h, c, brick = false, spire = 0) {
+export function tower(b, x, z, w, h, c, brick = false, spire = 0) {
   b.local(x, 0, z, 0, () => {
     const u = w / 2
     b.box(0, h / 2, 0, w, h, w, c, null, brick ? 'brick' : 'stone')

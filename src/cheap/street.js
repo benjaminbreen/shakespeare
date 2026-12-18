@@ -12,6 +12,7 @@ import { pose, performer } from '../lab/performance.js'
 import { DT, delta, gestures, clamp } from '../lab/encounter.js'
 import { notebook, pack, readFrame } from '../lab/memories.js'
 import { community } from './clock.js'
+import { heightAt } from '../world/ground.js'
 import { distance, point } from './course.js'
 import { market } from './market.js'
 import { business } from './business.js'
@@ -88,6 +89,8 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     announce: say,
   })
   const { sim, folk, score, will } = world
+  // Where Will may walk on past the edge of the market's rectangle.
+  sim.beyond = place.open
   let restored = false
   if (ui.saved) {
     try {
@@ -162,7 +165,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     moves.reset()
     world.warp(x, z, a)
     figures[0].body = {}
-    actor.root.position.set(x, place.roomAt(x, z) ? 0.036 : 0.001, z)
+    actor.root.position.set(x, (place.roomAt(x, z) ? 0.036 : 0.001) + heightAt(x, z), z)
     clips.reset()
     selectTime = -99
     acc = 0
@@ -197,7 +200,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
         s.index % 2 ? 1 : -1,
       )
     }
-    const y = place.roomAt(s.x, s.z) ? 0.016 : 0.001
+    const y = (place.roomAt(s.x, s.z) ? 0.016 : 0.001) + heightAt(s.x, s.z)
     f.actor.root.position.y = y
     f.shadow.position.y = y + 0.007
     if (madeStep && !s.index)

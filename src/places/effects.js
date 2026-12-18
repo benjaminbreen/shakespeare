@@ -4,6 +4,7 @@ import { texture, glow, wet, wind, indoors, breeze, casements, Frame } from './c
 import { S } from '../settings.js'
 import { mark } from '../things/labels.js'
 import { signFor } from '../things/catalogue.js'
+import { heightAt } from '../world/ground.js'
 const { sin, cos, PI, floor, exp } = Math
 const fract = (x) => x - floor(x)
 const smooth = T.MathUtils.smoothstep
@@ -387,7 +388,9 @@ export function fires(root, smoking, fixtures) {
           [-1, 1, b],
         ]) {
           const out = v ? to : from
-          pos.push(x + i * out - k * u * half, 0.036, z + k * out + i * u * half)
+          const px = x + i * out - k * u * half,
+            pz = z + k * out + i * u * half
+          pos.push(px, 0.036 + heightAt(px, pz), pz)
           beam.push(u, v, power)
         }
         index.push(start, start + 2, start + 1, start, start + 3, start + 2)
@@ -491,9 +494,9 @@ export function rain(scene) {
       float tip=mod(float(gl_VertexID),2.);
       vec3 drop=vec3(-.05,.235,-.023)*tip;
       p-=drop;
-      p=mod(p-vec3(cameraPosition.x,0.,cameraPosition.z)+vec3(now*2.,-now*9.4,now), vec3(31.,16.,31.))-vec3(15.5,0.,15.5);
+      p=mod(p-vec3(cameraPosition.x,min(0.,cameraPosition.y),cameraPosition.z)+vec3(now*2.,-now*9.4,now), vec3(31.,16.,31.))-vec3(15.5,0.,15.5);
       a=(1.-tip*.86)*smoothstep(.55,3.,length(p.xz));
-      p+=drop+vec3(cameraPosition.x,0.,cameraPosition.z);
+      p+=drop+vec3(cameraPosition.x,min(0.,cameraPosition.y),cameraPosition.z);
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
     fragmentShader: `uniform float amount;varying float a;
