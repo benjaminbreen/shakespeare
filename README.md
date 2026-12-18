@@ -43,7 +43,7 @@ At the foot of the stair press **E** to take a wherry to Bankside. From Bankside
 
 Both shores stand in one set of coordinates with one river between them. Bankside can be seen from the wharf and the City from Bankside, and the wherry is rowed the whole way in plain sight, about half a minute from stair to stair. Press **E** on the water to land at once.
 
-This stretch is a blockout. The streets, their falls and the named buildings stand where [the route notes](src/south/Route.md) put them, in plain masses without detail. The notes list what follows evidence and what is invented. [src/world/thames.js](src/world/thames.js) holds where Bankside stands across the river.
+The streets, their falls and the named buildings stand where [the route notes](src/south/Route.md) put them. The notes say what each building follows and what is invented. Twelve invented people live on the way down, among them the watermen at the stair, two porters and a proctor with his clerk. [src/world/thames.js](src/world/thames.js) holds where Bankside stands across the river.
 
 ## Vercel
 
