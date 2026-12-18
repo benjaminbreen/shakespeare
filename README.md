@@ -41,7 +41,9 @@ The City now runs on south of the cathedral. From Paul’s Cross go round the ea
 
 At the foot of the stair press **E** to take a wherry to Bankside. From Bankside’s west stairs the waterman rows either along the bank or back across. On Bankside, walk up the lane to the Rose, which opens inside the game.
 
-This stretch is a blockout. The streets, their falls and the named buildings stand where [the route notes](src/south/Route.md) put them, in plain masses without detail. The notes list what follows evidence and what is invented. The two shores are not yet drawn in one set of coordinates, so a crossing changes place behind a short veil in mid-stream. [src/game/crossing.js](src/game/crossing.js) says what remains.
+Both shores stand in one set of coordinates with one river between them. Bankside can be seen from the wharf and the City from Bankside, and the wherry is rowed the whole way in plain sight, about half a minute from stair to stair. Press **E** on the water to land at once.
+
+This stretch is a blockout. The streets, their falls and the named buildings stand where [the route notes](src/south/Route.md) put them, in plain masses without detail. The notes list what follows evidence and what is invented. [src/world/thames.js](src/world/thames.js) holds where Bankside stands across the river.
 
 ## Vercel
 
