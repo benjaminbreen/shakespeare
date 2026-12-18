@@ -44,8 +44,11 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
     for (const m of own) m.dispose()
   }
   // Collinear lots with fixed endpoints. Changing a roof or a trade has
-  // no effect on the plot or the random sequence of a neighbour.
-  function row(id, x, z, a, length, n, levels = 3, depth = 7.6, far = false) {
+  // no effect on the plot or the random sequence of a neighbour. A far row
+  // stands behind the walk: it has no doors on it, takes no ground and is
+  // drawn as roofs alone. `close` lists lots of a far row that the walk
+  // does pass, whose strips are drawn in full when Will is near.
+  function row(id, x, z, a, length, n, levels = 3, depth = 7.6, far = false, close = []) {
     let hash = seed
     for (const c of id) hash = (Math.imul(31, hash) + c.charCodeAt(0)) | 0
     const r = rng(hash),
@@ -60,6 +63,7 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
         strip = { id: id + '.' + i, lots: [], far }
         strips.push(strip)
       }
+      if (close.includes(i)) strip.close = true
       const key = (hash + Math.imul(156607, i + 1)) | 0
       const detail = rng(key)
       const w = span[i] * k - 0.06,
@@ -127,7 +131,7 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
         releases++
       }
       strip.proxy.visible = !strip.detail && d < (sight ? sight(strip) : 148)
-      if (!strip.far && !strip.detail && d < 49) pending.push(strip)
+      if ((!strip.far || strip.close) && !strip.detail && d < 49) pending.push(strip)
     }
     for (const strip of pending.sort((a, b) => a.dist - b.dist)) {
       const start = performance.now()

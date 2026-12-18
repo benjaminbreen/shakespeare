@@ -315,7 +315,7 @@ Almost nothing is recorded about how these buildings looked from the street in 1
 
 **The cloister, the chapter house and St Gregory's.** Follows: Stow and Benham for the two-storey cloister of 1332 with the chapter house in its garth, and St Gregory's against the nave. Hollar's view in Dugdale (1658) shows an octagonal chapter house rising from the cloister; this was not reopened for this pass, so the window and buttress details are simplified, not copied. Invented: the plan of the cloister walks, the window pattern of the upper walk, the parapets, and St Gregory's rubble walls, tiled roof and tower.
 
-**The wall of the yard by St Michael's.** Follows: Stow on the walling of the churchyard under the licence of 1285. Invented: this stretch, its rubble and coping, its height of 3.1 m and its small boarded gate.
+**The wall of the yard by St Michael's.** Follows: Stow on the walling of the churchyard under the licence of 1285. Invented: this stretch, its rubble and coping, its height of 3.1 m and its small boarded gate. An alley runs east between this wall and the fronts of the row to the south. It is not part of the walk, and a boarded gate on two posts closes its mouth. The alley and its gate are invented. The four houses at that end of the row are drawn in full, since the walk passes them.
 
 **The Paul's Head.** Follows: Stow, "the Powle head Tauerne, which house ... was of olde time called Powles Brewhouse", near the South Chain. Invented: two timber-framed houses from the City's own house kit, the sign, and its painting of St Paul. They are two storeys so the tower shows over them (see below).
 
@@ -339,7 +339,7 @@ Almost nothing is recorded about how these buildings looked from the street in 1
 
 **The river wall and the stair.** Follows: Stow, "a large landing place, with a common staire vpon the Riuer of Thames". Invented: the dressed wall with its coping, timber fenders and iron rings, the mooring posts, and the worn and weedy steps.
 
-**Baynard's Castle.** Follows: the Wikipedia article on the castle, which says Henry VII rebuilt it from 1501 "not imbattoled" (quoting Stow; Stow's own wording was not checked here) and that the river front had two polygonal corner towers with five projecting towers between them, as old prints show, with a gateway and steps to the water. Invented: the detail of every tower and window, the height, and the depth of the house.
+**Baynard's Castle.** Follows: Stow, who says Henry VII "about the yeare 1501 ... repayred or rather new builded this house, not imbattoled, or so strongly fortified Castle like" ([Of Towers and Castels](https://www.british-history.ac.uk/no-series/survey-of-london-stow/1603/pp44-71), checked against that text), so the house has no battlements; and the Wikipedia article on the castle, which says the river front had two polygonal corner towers with five projecting towers between them, as old prints show, with a gateway and steps to the water. Invented: the detail of every tower and window, the height, and the depth of the house.
 
 **The closures.** Invented: carts with spoked wheels and a load of casks; boarded gates on ledges and braces; a timber house across the west end of Carter Lane.
 

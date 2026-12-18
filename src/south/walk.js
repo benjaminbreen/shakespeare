@@ -205,8 +205,10 @@ export function southWalk(site) {
   M.cloister(yard, solid)
   // The wall closing the yard by St Michael's; its solid is the City's.
   M.yardWall(yard)
-  // Close the blind back of the row south of Cheapside where the way opens.
+  // Close the blind back of the row south of Cheapside where the way opens,
+  // with a gate across the alley between that row and the wall.
   solid([-46, -32, -60.2, -59.2])
+  M.gate(yard, () => {}, -37, -33.2, -59.75)
   yard.complete()
   // Masses down the hill.
   const b = new Frame(far)

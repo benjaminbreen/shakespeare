@@ -199,7 +199,9 @@ export function westWalk(site) {
   block(29.75, -15.5, 13.5, 105)
   block(23.1, -60, 2, 32)
   row('yard.back', 39, -119, s, 128, 18, 3, 8, true)
-  row('south.back', -37, -16, n, 87, 12, 3, 8, true)
+  // The west end of this row stands on the way round to the south side,
+  // beside the gated alley, so its last houses are drawn in full.
+  row('south.back', -37, -16, n, 87, 12, 3, 8, true, [11])
   for (const [x, z, h, k] of [
     [18.8, -82.2, 8.6, 'oak'],
     [14, -114, 10, 'oak'],
