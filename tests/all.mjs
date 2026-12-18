@@ -37,6 +37,7 @@ const groups = {
     ['hearing', node('hearing.mjs')],
     ['web', node('web.mjs')],
     ['title', node('title.mjs')],
+    ['front', node('front.mjs')],
     ['south', node('south.mjs')],
   ],
   // The City's people, market and chase.

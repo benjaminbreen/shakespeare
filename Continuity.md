@@ -83,6 +83,8 @@ Read [London-plan.md](London-plan.md) first. The Western Walk remains the defaul
 
 After `npm run build`, `npm run check` runs every check and prints one line for each. `npm run check -- walk plays` runs the named groups. Each check’s output is kept in `review/checks/`.
 
+Most checks open the game with `?check`, which skips the title and steps time by hand. `tests/front.mjs` opens it with `?hooks`, which gives a check the same view of the game in an ordinary start, title and all.
+
 Use `npm run build:web` for the hosted game, `npm run test:web` for the served routes and `npm run build` for both Vite and the offline pages. Edit src and the HTML entry points. Regenerate release files through portable.mjs. See [README.md](README.md) for all commands.
 
 - Use `node tests/gait.mjs`, `node tests/footing.mjs` and `node tests/leaps.mjs` after changing locomotion. The light test and optional paired timing check are in README.md. Capture the same view before comparing colours. The Western Walk can restore the previous position, hour and weather.

@@ -2,7 +2,7 @@
 // ?check in the address the hooks the tests drive the game through.
 import { all as allThings } from '../things/labels.js'
 import { settings } from '../settings.js'
-import { G, sin, cos, atan2, abs, max, clamp, vec } from './session.js'
+import { G, sin, cos, atan2, abs, max, clamp, vec, params } from './session.js'
 import { world, cam, renderer, lite } from './stage.js'
 import { wardrobe, inRoom, place, roamMoves } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
@@ -14,8 +14,11 @@ import { crossingNow, cross } from './crossing.js'
 import { inRose } from './panels.js'
 import { pace } from './stage.js'
 
+// ?check starts the game for the checks: no title, time stepped by hand.
+// ?hooks installs the same hooks in an ordinary start, so a check can watch
+// the game as a player meets it.
 export function startHooks() {
-  if (location.search.includes('check')) {
+  if (location.search.includes('check') || params.has('hooks')) {
     window.debugGame = () => ({
       p: G.will.root.getWorldPosition(vec()).toArray(),
       room: inRoom(),
