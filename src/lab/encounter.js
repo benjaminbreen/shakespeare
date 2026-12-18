@@ -129,7 +129,19 @@ function walls(s, blocks, limits, beyond) {
   // Will alone may walk on where the place opens beyond the rectangle.
   // Stepping off that ground, he goes back along the axis that left it.
   const open = !s.index && beyond
-  if (open && !inside(s.x, s.z) && !open(s.x, s.z) && open(s.oldX, s.oldZ) && !inside(s.oldX, s.oldZ)) {
+  if (s.zone) {
+    // A person of another zone keeps to that zone's streets alone. Stepping
+    // off them, they step back along the axis that took them off.
+    const ok = s.zone.open
+    if (!ok(s.x, s.z, r) && ok(s.oldX, s.oldZ, r)) {
+      if (ok(s.oldX, s.z, r)) s.x = s.oldX
+      else if (ok(s.x, s.oldZ, r)) s.z = s.oldZ
+      else {
+        s.x = s.oldX
+        s.z = s.oldZ
+      }
+    }
+  } else if (open && !inside(s.x, s.z) && !open(s.x, s.z) && open(s.oldX, s.oldZ) && !inside(s.oldX, s.oldZ)) {
     if (open(s.oldX, s.z)) s.x = s.oldX
     else if (open(s.x, s.oldZ)) s.z = s.oldZ
     else {

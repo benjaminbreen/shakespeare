@@ -170,4 +170,52 @@ for (const speed of [0, 2.14]) {
     assert.equal(shadow.geometry.drawRange.count, 6)
   }
 }
-console.log('Arm recoveries, idle gestures, sole contact and foot releases passed.')
+// On a slope of 12 percent, the steepest on Paul's Wharf Hill, each planted
+// shoe lies on the ground under it: never sunk, never floating, and flat on
+// the slope when it is flat to the foot. Walk down, up and across it.
+const grade = 0.12
+function onSlope(j, ground) {
+  const base = ground(actor.root.position.x, actor.root.position.z)
+  let high = -Infinity,
+    low = Infinity
+  for (const i of soles[j]) {
+    costume.getVertexPosition(i, point).applyMatrix4(costume.matrixWorld)
+    const gap = point.y - (ground(point.x, point.z) - base)
+    high = max(high, gap)
+    low = min(low, gap)
+  }
+  return { high, low }
+}
+for (const [name, ground] of [
+  ['downhill', (x, z) => -grade * z],
+  ['uphill', (x, z) => grade * z],
+  ['across', (x, z) => grade * x],
+]) {
+  f.body = {}
+  s.react = null
+  let sunk = 0,
+    floating = 0,
+    tilted = 0,
+    planted = 0
+  for (const speed of [2.14, 0, 5.18, 0]) {
+    for (let i = 0; i < 240; i++) {
+      f.body.ground = ground
+      frame(speed)
+      if (i < 40) continue
+      actor.root.updateMatrixWorld(true)
+      for (const [j, l] of f.body.feet.legs.entries()) {
+        if (!l.planted) continue
+        const { high, low } = onSlope(j, ground)
+        planted++
+        sunk = min(sunk, low)
+        if (low > floating) floating = low
+        if (abs(l.pitch) < 0.00001) tilted = max(tilted, high)
+      }
+    }
+  }
+  console.log({ slope: name, plantedFrames: planted, sunkMm: sunk * 1000, floatingMm: floating * 1000, flatSoleMm: tilted * 1000 })
+  assert(sunk > -0.003, 'planted shoe sinks into the slope ' + name)
+  assert(floating < 0.003, 'planted shoe floats over the slope ' + name)
+  assert(tilted < 0.004, 'flat shoe does not lie on the slope ' + name)
+}
+console.log('Arm recoveries, idle gestures, sole contact, foot releases and feet on a slope passed.')

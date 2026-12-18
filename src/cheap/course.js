@@ -113,6 +113,23 @@ export function lanes(solids) {
     ],
   }
   for (const points of Object.values(junctions)) for (const p of points) node(...p, true)
+  const { path, next } = routes(posts, line)
+  function outside(p, r = 0.4) {
+    if (clear(p, r)) return p
+    for (let j = 1; j <= 24; j++)
+      for (let i = 0; i < 16; i++) {
+        const q = point(p.x + 0.155 * j * sin(i * 0.393), p.z + 0.155 * j * cos(i * 0.393))
+        if (clear(q, r)) return q
+      }
+    return p
+  }
+  return { blocks, nearby, junctions, line, clear, next, outside, path }
+}
+
+// Routes between the posts of one zone, by the shortest chain of posts in
+// sight of each other. `line(a, b, r)` says whether a body of radius r can
+// pass straight from a to b.
+export function routes(posts, line) {
   const graph = posts.map((p) => posts.map((q) => (line(p, q) ? distance(p, q) : Infinity)))
   function path(start, end) {
     if (line(start, end)) return [end]
@@ -158,16 +175,7 @@ export function lanes(solids) {
     while (points.length > 1 && (distance(s, points[0]) < 0.26 || line(s, points[1], 0.399))) points.shift()
     return points.length === 1 ? end : points[0]
   }
-  function outside(p, r = 0.4) {
-    if (clear(p, r)) return p
-    for (let j = 1; j <= 24; j++)
-      for (let i = 0; i < 16; i++) {
-        const q = point(p.x + 0.155 * j * sin(i * 0.393), p.z + 0.155 * j * cos(i * 0.393))
-        if (clear(q, r)) return q
-      }
-    return p
-  }
-  return { blocks, nearby, junctions, line, clear, next, outside, path }
+  return { path, next }
 }
 
 // Steering selects a destination. The Street solver owns momentum, contact,

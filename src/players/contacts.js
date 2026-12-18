@@ -46,7 +46,7 @@ export function showContacts(actor, shadow, feet) {
     const z = hips.position.z + a.tz
     // Fade the two ends separately so a lifted heel never leaves a print.
     for (let i = 0; i < 4; i++, k++) {
-      const gap = height * (a.ty - roll * 0.079 - lean * (i < 2 ? -0.076 : 0.19))
+      const gap = height * ((a.sole ?? a.ty) - roll * 0.079 - lean * (i < 2 ? -0.076 : 0.19))
       const alpha = Math.max(0, 1 - 8 * Math.max(0, gap))
       const across = i % 2 ? 0.119 : -0.119
       const along = (i < 2 ? -0.167 : 0.281) * roll - 0.079 * lean

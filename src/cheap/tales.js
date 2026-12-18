@@ -1,6 +1,7 @@
 // Lines are written for this cast. References describe the historical
 // detail behind a line, never the invented speaker or outcome.
 import { visitorChat, visitorCalls, visitorPairs } from '../writing/life/world-roster.js'
+import { hillChat, hillRecords } from './hill.js'
 export const records = {
   hill: [
     'The cry of England',
@@ -128,9 +129,11 @@ export const records = {
     'The markings come from an account of dogs with reddish patches on white. Patch, his nose for purses and his social circle are inventions.',
     'https://en.wikisource.org/wiki/Of_Englishe_Dogges/Section_2',
   ],
+  ...hillRecords,
 }
 export const chat = {
   ...visitorChat,
+  ...hillChat,
   Maud: [
     'water',
     'I sent my girl to fetch water. The pail came back full of songs.',

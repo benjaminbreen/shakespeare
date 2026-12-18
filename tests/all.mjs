@@ -43,6 +43,7 @@ const groups = {
   // The City's people, market and chase.
   city: [
     ['continuity', node('continuity.mjs')],
+    ['hill', node('hill.mjs')],
     ['cheap', node('cheap.mjs')],
     ['cheap-flow', node('cheap-flow.mjs')],
     ['west-paths', node('west-paths.mjs', '--bounds')],

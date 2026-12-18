@@ -99,7 +99,8 @@ function run(seed, length) {
   game.again()
   assert.notEqual(game.score.thief, previous)
   game.day(2)
-  assert.equal(game.folk.filter((s) => !s.away).length, 7)
+  // Seven of the market are out at night. The hill's people are counted in continuity.mjs.
+  assert.equal(game.folk.filter((s) => !s.away && !s.zone).length, 7)
   assert(!game.layout.some((b) => b.booth))
   game.day(0)
   assert.equal(game.layout.filter((b) => b.booth).length, 5)

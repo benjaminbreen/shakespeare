@@ -81,7 +81,9 @@ try {
   await steps(3)
   await page.waitForTimeout(620)
   writeFileSync('review/cheap-map.json', JSON.stringify(await page.evaluate(() => window.streetMap())))
-  assert.equal((await state()).city.actors.length, 54)
+  // 54 in the market in the morning and 12 on the way down to the wharf.
+  assert.equal((await state()).city.actors.filter((a) => a.zone === 'market').length, 54)
+  assert.equal((await state()).city.actors.filter((a) => a.zone === 'hill').length, 12)
   await key('m')
   await steps(19)
   await shot('open')

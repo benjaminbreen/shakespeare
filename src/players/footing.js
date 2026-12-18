@@ -131,9 +131,10 @@ function swing(f, a, dt, run) {
 }
 
 // Rotate the whole shoe into the floor plane after knee bend and hip roll.
-export function aimShoe(thigh, knee, ankle, pitch, yaw) {
+// On a slope the shoe also rolls across its length to meet the ground.
+export function aimShoe(thigh, knee, ankle, pitch, yaw, roll = 0) {
   inverse.multiplyQuaternions(thigh.quaternion, knee.quaternion).invert()
-  ankle.quaternion.setFromEuler(euler.set(pitch, yaw, 0, 'YXZ')).premultiply(inverse)
+  ankle.quaternion.setFromEuler(euler.set(pitch, yaw, roll, 'YXZ')).premultiply(inverse)
 }
 
 function solveLeg(leg, hipY, L, yaw) {
@@ -145,7 +146,25 @@ function solveLeg(leg, hipY, L, yaw) {
     pitch = -atan2(tz, down) - bend
   thigh.rotation.set(pitch, 0, roll, 'ZXY')
   knee.rotation.set(2 * bend, 0, 0)
-  aimShoe(thigh, knee, ankle, leg.pitch, angle(leg.yaw - yaw))
+  aimShoe(thigh, knee, ankle, leg.pitch + leg.tilt, angle(leg.yaw - yaw), leg.roll)
+}
+
+// The ground under a shoe, measured from the ground under the body: its
+// height at the point the shoe pivots on, and its slope along and across
+// the shoe. `ground(x, z)` is the street's height in metres. Without it,
+// or on level ground, all three are zero and the shoe stands as before.
+function underfoot(a, ground, base, pivot, h) {
+  a.rise = a.tilt = a.roll = 0
+  if (!ground) return
+  const fx = sin(a.yaw),
+    fz = cos(a.yaw),
+    k = 0.11 * h
+  a.rise = ground(a.x + fx * pivot * h, a.z + fz * pivot * h) - base
+  const along = ground(a.x + fx * k, a.z + fz * k) - ground(a.x - fx * k, a.z - fz * k)
+  const across = ground(a.x + fz * k, a.z - fx * k) - ground(a.x - fz * k, a.z + fx * k)
+  // Toes down on a falling slope; the outer edge up where the ground rises.
+  if (along) a.tilt = -Math.atan(along / (2 * k))
+  if (across) a.roll = Math.atan(across / (2 * k))
 }
 
 export function plantFeet(actor, state, dt) {
@@ -154,6 +173,10 @@ export function plantFeet(actor, state, dt) {
     yaw = root.rotation.y,
     c = cos(yaw),
     s = sin(yaw)
+  // The body stands at the ground under its centre. Each shoe is set on
+  // the ground under itself, which on a slope lies higher or lower.
+  const ground = state.ground,
+    base = ground ? ground(x, z) : 0
   let f = state.feet
   if (!f || f.root !== root || hypot(x - f.x, z - f.z) > 0.6 || dt > 0.16) f = state.feet = begin(actor)
   const { legs, hips } = f
@@ -278,12 +301,17 @@ export function plantFeet(actor, state, dt) {
     // Roll around the shoe tip or heel. Its world position stays fixed
     // while the rest of the foot tips up or down.
     const pivot = a.pitch >= 0 ? 0.19 : -0.076
-    const off = pivot * (1 - cos(a.pitch)) + 0.079 * sin(a.pitch)
+    underfoot(a, ground, base, pivot, h)
+    // The heel-to-toe roll and the slope together turn the shoe about its pivot.
+    const pitch = a.pitch + a.tilt
+    const off = pivot * (1 - cos(pitch)) + 0.079 * sin(pitch)
     const dx = (a.x - x) / h + sin(a.yaw) * off,
       dz = (a.z - z) / h + cos(a.yaw) * off
     a.tx = c * dx - s * dz - a.thigh.position.x - shift
     a.tz = s * dx + c * dz - hips.position.z
-    a.ty = 0.079 * cos(a.pitch) + pivot * sin(a.pitch) + a.lift - y / h
+    a.ty = 0.079 * cos(pitch) + pivot * sin(pitch) + a.lift - y / h + a.rise / h
+    // The same height measured from the shoe's own ground, for its shadow.
+    a.sole = 0.079 * cos(a.pitch) + pivot * sin(a.pitch) + a.lift - y / h
     // The supporting foot determines pelvis height. A swinging foot
     // has room to lift instead of dragging the entire body down.
     const free = a.planted ? 0 : ease(7 * a.travel) * ease(7 * (1 - a.travel))
@@ -301,7 +329,8 @@ export function plantFeet(actor, state, dt) {
         gz = (a.goalZ - z) / h
       const side = c * gx - s * gz - a.thigh.position.x - shift
       const lead = s * gx + c * gz - 0.009 * f.forward
-      const landing = 0.087 + sqrt(max(0, (2 * L - 0.003) ** 2 - side ** 2 - lead ** 2))
+      const below = ground ? (ground(a.goalX, a.goalZ) - base) / h : 0
+      const landing = 0.087 + below + sqrt(max(0, (2 * L - 0.003) ** 2 - side ** 2 - lead ** 2))
       hipY = min(hipY, landing + (0.82 * (1 - a.travel) * a.span) / f.rate)
     }
     a.extend = available - 0.014 * free
@@ -310,7 +339,10 @@ export function plantFeet(actor, state, dt) {
   f.cy = min(plantedLimit, clip(hipY, max(low, f.cy - dt * 1.84), f.cy + dt * 1.48))
   hips.position.y = f.cy
   for (const a of legs) {
-    if (!a.planted) a.ty = max(a.ty, f.cy - a.extend)
+    if (!a.planted && a.ty < f.cy - a.extend) {
+      a.sole += f.cy - a.extend - a.ty
+      a.ty = f.cy - a.extend
+    }
     solveLeg(a, f.cy, L, yaw)
   }
   return f

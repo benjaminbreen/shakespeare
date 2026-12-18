@@ -1,5 +1,6 @@
 import { citizens } from './households.js'
 import { visitorRows, visitorDress } from '../writing/life/world-roster.js'
+import { hillRows, hillDress } from './hill.js'
 import { roll, redraw, clone } from '../people.js'
 import { figure } from '../lab/encounter.js'
 import { point, distance as distanceTo } from './course.js'
@@ -722,10 +723,14 @@ const neighbours = [
     ],
   ],
   ...visitorRows,
+  // The south walk keeps to its own streets (hill.js). Appended last so
+  // the faces of everyone above keep their seeds.
+  ...hillRows,
 ]
 // Fixed occupational dress and age. Faces and builds vary by seed.
 const westDress = {
   ...visitorDress,
+  ...hillDress,
   Peter: { hat: 'flat', hatColor: '#214b51', hairStyle: 'curl', hair: '#573322' },
   Ralph: { hat: 'bonnet', hatColor: '#754831', hairStyle: 'wave', hair: '#aa7141' },
   Simon: { age: 39, hat: 'flat', hair: '#573322' },
@@ -843,8 +848,12 @@ export function roster(seed, player, wardrobe, memories) {
 }
 export function workday(sim, s, rng) {
   const { clock: t } = sim
-  const place = s.stops[s.stop],
-    there = distanceTo(s, place) < 0.31
+  const place = s.stops[s.stop]
+  // On the hill a stop where Will stands is reached from beside him, so no
+  // one walks into him to get there. The market keeps its own rule.
+  const will = sim.people[0]
+  const near = (q) => (s.zone && distanceTo(will, q) < s.r + will.r + 0.1 ? s.r + will.r + 0.45 : 0)
+  const there = distanceTo(s, place) < (near(place) || 0.31)
   if (s.arrived === undefined && there) {
     s.arrived = t
     s.untilStop = t + place.seconds * (0.81 + rng() * 0.45)
@@ -855,7 +864,8 @@ export function workday(sim, s, rng) {
     s.arrived = undefined
   }
   const goal = s.stops[s.stop]
-  const still = distanceTo(s, goal) < 0.32
+  const beside = near(goal),
+    still = distanceTo(s, goal) < (beside || 0.32)
   const talking = still && goal.action === 'talk'
   const friend = sim.byName[s.friend]
   const facing =
@@ -863,7 +873,7 @@ export function workday(sim, s, rng) {
       ? friend
       : point(s.x + Math.sin(goal.a) * 2, s.z + Math.cos(goal.a) * 2)
   return {
-    goal,
+    goal: beside && still ? point(s.x, s.z) : goal,
     facing,
     pace: s.pace,
     action: still ? (talking && facing !== friend ? 'idle' : goal.action) : 'walk',
