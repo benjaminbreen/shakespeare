@@ -112,7 +112,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     () => !!place.roomAt(will.x, will.z) || (Math.abs(will.x) < 6 && Math.abs(will.z + 73.5) < 1.5),
   )
   const leaf = looseSheet(animals, world, book, ui, effect)
-  const farWalkers = distant(group, folk.length)
+  const farWalkers = distant(group, folk.length, heightAt)
   const detail = 21
   // Faces near enough to read are built at the same detail as Will's.
   const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'

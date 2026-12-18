@@ -2,7 +2,8 @@ import * as T from 'three'
 
 // Low-detail walkers use the same live traveller, colours and measurements
 // as the close figure. Share two geometries across the entire distant cast.
-export function distant(group, capacity) {
+// `ground(x, z)` is the height they stand at, where the street is not level.
+export function distant(group, capacity, ground = null) {
   const mat = new T.MeshLambertMaterial()
   const round = new T.InstancedMesh(new T.SphereGeometry(1, 8, 5), mat, capacity * 20)
   const flared = new T.InstancedMesh(new T.CylinderGeometry(0.56, 1, 1, 10), mat, capacity)
@@ -32,7 +33,7 @@ export function distant(group, capacity) {
     const gait = Math.sin(t * (s.speed > 2.2 ? 11 : 7.5) + s.index) * Math.min(1, s.speed * 0.69)
     const bounce = 0.024 * Math.abs(gait)
     const wide = 1 + d.weight * 0.18 + d.shoulders * 0.1
-    base.position.set(s.x, 0, s.z)
+    base.position.set(s.x, ground ? ground(s.x, s.z) : 0, s.z)
     base.rotation.y = s.angle
     base.scale.setScalar(d.height / 177.5)
     base.updateMatrix()
