@@ -38,17 +38,46 @@ export function meter(size = 120) {
       const s = sorted()
       return n ? s[Math.min(n - 1, Math.floor(n * 0.95))] : 0
     },
+    // The average with the slowest tenth left out. One hitch does not move
+    // it, and a screen that misses every third frame does.
+    typical() {
+      const s = sorted()
+      const keep = Math.max(1, n - Math.ceil(n / 10))
+      let sum = 0
+      for (let i = 0; i < keep; i++) sum += s[i]
+      return n ? sum / keep : 0
+    },
   }
 }
 
 // budget: the frame time to hold. floor: the least scale allowed.
-// The scale falls after about a second over budget and rises after about
-// four seconds well under it, so it does not hunt back and forth.
+//
+// A browser draws in step with the screen, so on a sixty-hertz screen a
+// frame never reports less than 16.7 however light the work. Spare room
+// cannot be measured, only tried. So the scale falls after about a second
+// over budget, and after a few seconds at pace it tries one step up. If
+// that step cannot be held it comes back down and waits twice as long
+// before the next try, up to a minute. So it does not hunt back and forth.
 export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true } = {}) {
-  const recent = meter(45)
+  const window = 45,
+    patience = 240,
+    longest = 3600
+  const recent = meter(window)
   let scale = 1,
-    calm = 0,
-    enabled = on
+    enabled = on,
+    // Frames at pace since the scale last changed.
+    held = 0,
+    // Frames at pace to wait before trying a step up.
+    wait = patience,
+    // The last change was a step up that has not yet been held for long.
+    trial = false
+  function clear() {
+    scale = 1
+    held = 0
+    wait = patience
+    trial = false
+    recent.clear()
+  }
   return {
     get scale() {
       return scale
@@ -58,11 +87,7 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
     },
     set on(value) {
       enabled = !!value
-      if (!enabled) {
-        scale = 1
-        calm = 0
-        recent.clear()
-      }
+      if (!enabled) clear()
     },
     // Give it each frame's time. Returns the new scale when it changes,
     // otherwise null. A frame over a quarter of a second is a pause, such
@@ -70,35 +95,34 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
     frame(ms) {
       if (!enabled || !(ms > 0) || ms > 250) return null
       recent.add(ms)
-      if (recent.count < 45) return null
-      const typical = recent.median()
-      if (typical > budget * 1.12 && scale > floor) {
+      if (recent.count < window) return null
+      const typical = recent.typical()
+      recent.clear()
+      if (typical > budget * 1.12) {
+        if (trial) wait = Math.min(longest, wait * 2)
+        trial = false
+        held = 0
+        if (scale <= floor) return null
         // Pixels cost roughly in proportion, so a frame far over budget
         // takes a larger step down.
         const drop = typical > budget * 1.5 ? step * 2 : step
         scale = Math.max(floor, +(scale - drop).toFixed(3))
-        calm = 0
-        recent.clear()
         return scale
       }
-      if (typical < budget * 0.72 && scale < 1) {
-        calm += 45
-        recent.clear()
-        if (calm >= 240) {
-          calm = 0
-          scale = Math.min(1, +(scale + step).toFixed(3))
-          return scale
-        }
-        return null
+      held += window
+      // A step up that has held for a couple of seconds is kept.
+      if (trial && held >= window * 3) {
+        trial = false
+        wait = patience
       }
-      if (typical >= budget * 0.72) calm = 0
-      recent.clear()
+      if (scale < 1 && !trial && held >= wait) {
+        held = 0
+        trial = true
+        scale = Math.min(1, +(scale + step).toFixed(3))
+        return scale
+      }
       return null
     },
-    reset() {
-      scale = 1
-      calm = 0
-      recent.clear()
-    },
+    reset: clear,
   }
 }
