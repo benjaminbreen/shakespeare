@@ -3,6 +3,7 @@ import { point, distance, lanes, walkTo } from './course.js'
 import { workday, roster } from './folk.js'
 import { answer, pairs, calls, chat, relay } from './tales.js'
 import { rng } from '../motion.js'
+import { hillZone, hillNames } from './hill.js'
 const { abs, sin, cos, min, max, atan2, hypot, floor } = Math
 const hats = { Robin: 'red bonnet', Dick: 'green cap', Giles: 'ochre hat' }
 const flight = [
@@ -38,6 +39,14 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
     will = people[0],
     folk = people.slice(1)
   const byName = Object.fromEntries(folk.map((s) => [s.name, s]))
+  // The south walk is a second zone with its own people, routes, talk and
+  // random numbers (hill.js). Everyone else belongs to the market.
+  const hill = hillZone(seed, solids)
+  hill.people = folk.filter((s) => hillNames.has(s.name))
+  hill.life = { chatAt: 3.1, cryAt: 2.2, previous: new Map() }
+  for (const s of hill.people) s.zone = hill
+  const zones = [hill]
+  const roadOf = (s) => s.zone?.road || road
   const { Ned, Rose, James, Joan, Miles } = byName
   const candidates = Object.keys(hats).map((k) => byName[k])
   const dog = {
@@ -109,7 +118,7 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
       const away = s.index && s.until < period
       s.away = !!away
       if (!s.away && !(s.y > 0 || s.motion?.climb)) {
-        const p = road.outside(s, s.r + 0.015)
+        const p = roadOf(s).outside(s, s.r + 0.015)
         s.x = p.x
         s.z = p.z
       }
@@ -292,7 +301,7 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
     }
     if (cryAt < t && period < 2) {
       cryAt = t + 3.87
-      const hawkers = folk.filter((s) => calls[s.name] && s.cool <= t && !s.busy && s.action === 'call')
+      const hawkers = folk.filter((s) => !s.zone && calls[s.name] && s.cool <= t && !s.busy && s.action === 'call')
       const a = hawkers.find((s) => audible(s, 7.5)) || pick(hawkers)
       if (a) {
         speak(a, pick(calls[a.name]), chat[a.name][0], 'call', 2.94)
@@ -389,9 +398,53 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
           )
           fuss(a, 4.4, [a])
         } else if (!b.away && !b.busy && !b.order && b.cool < t && distance(a, b) < 14) {
-          order(b, road.outside(point(a.x + 1.04, a.z + 0.19)), a, 'bow', t + 12, false, 1.39)
+          order(b, roadOf(b).outside(point(a.x + 1.04, a.z + 0.19)), a, 'bow', t + 12, false, 1.39)
           order(a, point(a.x, a.z), b, 'listen', t + 12)
         }
+      }
+    }
+  }
+  // Talk inside a zone: pairs who meet, and calls heard by Will. It draws
+  // on the zone's own random numbers, never on the market's.
+  function zoneLife(zone) {
+    const t = sim.clock,
+      life = zone.life
+    if (t >= life.chatAt) {
+      life.chatAt = t + 2.3
+      const options = []
+      for (const [name, friend, source, ...text] of zone.pairs) {
+        const a = byName[name],
+          b = byName[friend]
+        if (
+          a.busy ||
+          b.busy ||
+          a.cool > t ||
+          b.cool > t ||
+          a.away ||
+          b.away ||
+          distance(a, b) > 3.86 ||
+          life.previous.get(text[0]) > t
+        )
+          continue
+        options.push({ rating: distance(will, a) + zone.random() * 5, a, b, text, source })
+      }
+      options.sort((a, b) => a.rating - b.rating)
+      for (const q of options)
+        if (pair(q.a, q.b, q.text, q.source)) {
+          life.previous.set(q.text[0], t + 53)
+          life.chatAt = t + 5.75
+          break
+        }
+    }
+    if (life.cryAt < t && period < 2) {
+      life.cryAt = t + 3.87
+      const a = zone.people.find(
+        (s) => zone.calls[s.name] && !s.away && s.cool <= t && !s.busy && s.action === 'call' && audible(s, 7.5),
+      )
+      if (a) {
+        const lines = zone.calls[a.name]
+        speak(a, lines[floor(zone.random() * lines.length)], chat[a.name][0], 'call', 2.94)
+        a.cool = t + 9 + zone.random() * 5
       }
     }
   }
@@ -525,7 +578,7 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
     const reply = s.speech?.until > t ? s.speech : null
     const stop = s.order?.until > t ? s.order : null
     if (!stop) s.order = null
-    let { goal, facing, pace, action } = stop || workday(sim, s, random)
+    let { goal, facing, pace, action } = stop || workday(sim, s, s.zone ? s.zone.random : random)
     if (stop && distance(goal, s) > 0.42) action = 'walk'
     if (s === Joan && row.decision === 'move') {
       goal = point(-3.48, 0.02)
@@ -557,7 +610,7 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
       s.action = action
       s.since = t
     }
-    walkTo(s, age, goal, facing, pace, sim, road)
+    walkTo(s, age, goal, facing, pace, sim, roadOf(s))
   }
   function collide(e) {
     const s = people[e.source]
@@ -586,6 +639,7 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
   function step(input) {
     casework()
     social()
+    for (const zone of zones) zoneLife(zone)
     tick(sim, input, road, collide)
     doDog()
     if (alarm && alarm.until < sim.clock) alarm = null
@@ -656,6 +710,12 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
       hits: sim.hits,
       clock: sim.clock,
       locks: [...sim.locks].map((key) => [people[Math.floor(key / 65536)].id, people[key % 65536].id]),
+      zones: Object.fromEntries(
+        zones.map((z) => [
+          z.id,
+          { random: z.random.read(), chatAt: z.life.chatAt, cryAt: z.life.cryAt, previous: [...z.life.previous] },
+        ]),
+      ),
     }
     return JSON.parse(
       JSON.stringify(data, (_, v) => (v?.id && rosterById.get(v.id) === v ? { person: v.id } : v)),
@@ -686,6 +746,15 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
     cues.splice(0, cues.length, ...data.cues)
     previous.clear()
     for (const [k, v] of data.previous) previous.set(k, v)
+    // A save made before a zone existed leaves that zone as it starts.
+    for (const z of zones) {
+      const saved = data.zones?.[z.id]
+      if (!saved) continue
+      z.random.restore(saved.random)
+      z.life.chatAt = saved.chatAt
+      z.life.cryAt = saved.cryAt
+      z.life.previous = new Map(saved.previous)
+    }
   }
   return {
     snapshot,
@@ -714,6 +783,7 @@ export function community({ seed, player, wardrobe, solids, memories, hear, hit,
     get road() {
       return road
     },
+    zones,
     get alarm() {
       return alarm
     },

@@ -28,7 +28,8 @@ export function scuffs(parent) {
       const a = random() * Math.PI * 2,
         energy = 0.4 + random() * 1.36
       p.x = s.x + 0.16 * Math.cos(a)
-      p.y = s.y + 0.04 + heightAt(s.x, s.z)
+      // Height above the ground; the ground is read where the grit falls.
+      p.y = s.y + 0.04
       p.z = s.z + 0.17 * Math.sin(a)
       p.vx = Math.cos(a) * energy + speed * s.vx
       p.vz = Math.sin(a) * energy + speed * s.vz
@@ -49,7 +50,9 @@ export function scuffs(parent) {
       const u = p.age
       if (u < 0 || u > p.life) continue
       const h = Math.max(0.003, u * (p.vy - 5.9 * u))
-      tmp.position.set(p.x + p.vx * u, p.y + h, p.z + p.vz * u)
+      const x = p.x + p.vx * u,
+        z = p.z + p.vz * u
+      tmp.position.set(x, heightAt(x, z) + p.y + h, z)
       tmp.rotation.set(11 * u, p.angle + u * 9, p.angle + 13 * u)
       const k = p.size * (1 - (u / p.life) ** 2)
       tmp.scale.set(k * p.length, k * 0.31, k * 0.72)

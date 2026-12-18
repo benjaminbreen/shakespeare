@@ -183,9 +183,20 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     $('county').textContent = ['Market morning', 'Sundown', 'Moonlight'][period]
     return world.layout
   }
+  // Tilt a shadow into the plane of the ground under it, keeping its turn.
+  // On level ground the tilt is zero and the shadow lies as it always has.
+  function lie(shadow, s) {
+    const gx = (heightAt(s.x + 0.3, s.z) - heightAt(s.x - 0.3, s.z)) / 0.6,
+      gz = (heightAt(s.x, s.z + 0.3) - heightAt(s.x, s.z - 0.3)) / 0.6
+    const n = Math.sqrt(1 + gx * gx + gz * gz),
+      ax = Math.asin(-gz / n)
+    shadow.rotation.set(ax, s.angle, Math.asin(clamp(gx / (n * Math.cos(ax)), -1, 1)), 'ZXY')
+  }
   function dress(f, s, act, clock, elapsed, level = 1) {
     let phase = clock - (s.since || 0)
     s.face = f.task?.face(clock, act, phase)
+    // Each shoe is set on the ground under it, so feet meet a slope.
+    f.body.ground = heightAt
     const madeStep = pose(f, s)
     if (f.task) {
       f.task.setLoaded(s.loaded)
@@ -203,6 +214,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     const y = (place.roomAt(s.x, s.z) ? 0.016 : 0.001) + heightAt(s.x, s.z)
     f.actor.root.position.y = y
     f.shadow.position.y = y + 0.007
+    lie(f.shadow, s)
     if (madeStep && !s.index)
       footfall(
         'step',
@@ -924,6 +936,10 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
         job: s.job,
         x: s.x,
         z: s.z,
+        // Where the figure is drawn, if it is drawn, and its zone.
+        y: figures[s.index]?.actor.root.visible ? figures[s.index].actor.root.position.y : null,
+        zone: s.zone?.id || 'market',
+        speech: s.speech?.until > sim.clock ? s.speech.line : null,
         a: s.angle,
         action: s.action,
         stop: s.stop,

@@ -2,6 +2,7 @@
 // Place of origin describes a journey, not a rule for drawing a face.
 import { colors } from '../people.js'
 import { visitorHomes } from '../writing/life/world-roster.js'
+import { hillHomes } from './hill.js'
 
 const homes = [
   [
@@ -152,6 +153,8 @@ const homes = [
     ],
   ],
   ...visitorHomes,
+  // The south walk, down to Paul’s Wharf (hill.js).
+  ...hillHomes,
 ]
 export const households = new Map()
 export const citizens = new Map()

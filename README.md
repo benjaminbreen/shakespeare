@@ -167,7 +167,7 @@ A few things to try away from the crowd
 | M | Mute or resume sound. H opens the mixer. Speech is subtitled. |
 | T | Switch between market morning, sundown and moonlight |
 
-The morning cast now includes the 28 original townspeople and 26 more on the western route. There are 19 households. Friends stop and talk, remember visits and spread rumours. The city save keeps up to 64 distinct lines. The Commonplace Book also preserves the lines it has collected across walks. The incident pauses when you leave the City or open a panel. It continues while you walk between the market and the cathedral. The older film shows the original market.
+The morning cast now includes the 28 original townspeople and 26 more on the western route. There are 19 households. Twelve more invented people in six households keep to the way down to Paul’s Wharf. Friends stop and talk, remember visits and spread rumours. The city save keeps up to 64 distinct lines. The Commonplace Book also preserves the lines it has collected across walks. The incident pauses when you leave the City or open a panel. It continues while you walk between the market and the cathedral. The older film shows the original market.
 
 Gestures use browser storage where available. To carry them to the lab, open N → Gestures and save a copy. Open The Street and use Load notebook. File URLs can have separate storage. Replays use the recorded movement of the pair on a clear section of the street. Occupational props and the rest of the crowd are left out.
 
