@@ -12,9 +12,11 @@ Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repositor
 
 | Web address | Destination |
 | --- | --- |
-| `/` | The Western Walk, or the last saved City walk |
+| `/` | The title screen, then the place last saved, or the Western Walk on a first visit |
 | `/?place=city&room=west` | Little Conduit |
 | `/?place=city&room=yard` | Paul’s Churchyard |
+| `/?place=city&room=chain` | The South Chain of St Paul’s |
+| `/?place=city&room=wharf` | Paul’s Wharf |
 | `/?place=helen` | Great St Helen’s, Bishopsgate |
 | `/?place=helen&room=chamber` | Will’s room |
 | `/?place=bank` | Bankside |
@@ -22,6 +24,24 @@ Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repositor
 | `/lab.html` | Character Lab |
 | `/lab.html?street` | Street |
 | `/lab.html?workshop` | Workshop |
+
+An address that names a place goes straight there without the title screen.
+
+## Title, saved games and the clock
+
+The game opens on a title screen over the street: Continue, New game, Saved games and Settings. Press **P** in the game, or click the game’s name, to open it again as a pause screen. The street and the clock stand still while it is open.
+
+The game saves itself as you play. Under Saved games, **Keep this game** stores a named copy, and the list holds twelve. **Load** puts a kept game in play and first keeps a copy of the game it replaces. **New game** does the same. **Save to a file** downloads the whole game as one file and **Open a file** reads one back. A save holds the City walk, the room at St Helen’s, the writing ledger and the clock. Games saved by earlier builds are taken up on first use.
+
+One clock runs the whole game. It starts at half past nine on 1 October 1593, Old Style. Time passes as Will walks, and work at the desk and the other actions of the writing game spend it. A day lasts an hour of play unless you change **Length of a day** under Settings → Light & weather. The evening light comes on at four and the night at eight. Walking never carries the day past midnight: the next day begins when Will sleeps. **T** holds the morning, sundown or moonlight for a look, and a fourth press gives the hour back to the clock.
+
+## From St Paul’s to the Rose
+
+The City now runs on south of the cathedral. From Paul’s Cross go round the east end of the choir, along the south churchyard and out at the South Chain. Paul’s Chain and Paul’s Wharf Hill run down across Carter Lane, Knightrider Street and Thames Street to the wharf, which lies about ten and a half metres below the churchyard. The stair goes down to a landing at the water. Travel (**G**) has stops at the South Chain and at Paul’s Wharf.
+
+At the foot of the stair press **E** to take a wherry to Bankside. From Bankside’s west stairs the waterman rows either along the bank or back across. On Bankside, walk up the lane to the Rose, which opens inside the game.
+
+This stretch is a blockout. The streets, their falls and the named buildings stand where [the route notes](src/south/Route.md) put them, in plain masses without detail. The notes list what follows evidence and what is invented. The two shores are not yet drawn in one set of coordinates, so a crossing changes place behind a short veil in mid-stream. [src/game/crossing.js](src/game/crossing.js) says what remains.
 
 ## Vercel
 
@@ -172,7 +192,7 @@ Both the original game and the Cheapside start include all six walks. Press **G*
 
 ## The Rose
 
-Open `/rose.html` or press R while exploring Bankside. The southern end of the lane also offers the trip. From Character Lab use Files → Visit the Rose as this figure. The theatre is a separate walkable scene. Links between scenes need the HTML files to stay together. If a browser has an older copy of the game open, reload that tab to get the new route.
+Open `/rose.html` or press R while exploring Bankside. The southern end of the lane also offers the trip. From the game the Rose opens over the street in the same page, and Controls (**H**) → Return goes back to where Will stood. From Character Lab use Files → Visit the Rose as this figure. `/rose.html` is the same theatre as a page of its own. Links between pages need the HTML files to stay together. If a browser has an older copy of the game open, reload that tab to get the new route.
 
 [Check the sources](Rose-records.md) · [Download the measurement register](<release/Rose measurements.csv>)
 
@@ -289,6 +309,8 @@ The London skyline is an interpretation. The river is narrow, the buildings on t
 Bankside tests movement, art direction, lighting and encounters. The two memories last for the current session. The Workshop plays a short writing scene. At St Helen’s you can write and export a draft. There is no live language model, combat or staging of a player’s text. There is no unpublished archival material in the game.
 
 ## Development
+
+`npm run build` and then `npm run check` runs every check, one line for each, in seven groups: world, writing, walk, city, plays, rose and figures. `npm run check -- world plays` runs the named groups and `npm run check -- --list` shows what is in each. The output of each check is kept in `review/checks/`. The paragraphs below describe the checks one by one.
 
 For a quick playtest without a build, run `npm run play -- tests/plays/home.play`, `tests/plays/city.play` or `tests/plays/looks.play`. Each script starts the dev server, plays with the ordinary keys and mouse at fixed time steps, checks what it expects and saves stills and contact sheets in `review/play`. The first two take a few seconds. `looks.play` makes reference sheets of Will, the street faces, the walk and run, and each light and weather. To try things by hand, run `npm run play -- serve` in one terminal and send commands from another, for example `npm run play -- do "open city west; goto Cicely; use; shot talk"`. `npm run play -- help` lists the commands. Add `--built` to play the production build in `dist`, `--file "release/Will at Home.html"` for a standalone page, or `--webkit`. The commands live in [tests/play.mjs](tests/play.mjs). [tests/kit.mjs](tests/kit.mjs) holds the browser session for other test scripts to import.
 
