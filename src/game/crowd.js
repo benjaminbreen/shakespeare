@@ -16,7 +16,7 @@ export function assignCast() {
   G.residents = place.people.map((data) => {
     const which = available.findIndex((m) => m.kind === data.kind)
     const [m] = available.splice(max(which, 0), 1)
-    Object.assign(m, { x: data.x, z: data.z, a: data.a, path: data.path, story: data.story })
+    Object.assign(m, { x: data.x, z: data.z, a: data.a, path: data.path, story: data.story, beat: null, held: 0 })
     m.root.position.set(m.x, place.footing.body, m.z)
     m.root.rotation.y = m.a
     return m
@@ -34,7 +34,10 @@ export function people(dt) {
       goal = m.a
     if (m.path) {
       const k = m.path
-      const u = t * 0.092 + k.phase
+      // A walker stopped in talk takes up the beat again from where they
+      // stand, so the time spent talking is left out of it.
+      if (focus === m) m.held = (m.held || 0) + dt
+      const u = (t - (m.held || 0)) * 0.092 + k.phase
       let dx = m.x + k.x * sin(u),
         dz = m.z + k.z * sin(u)
       // A passerby steps aside for a stationary neighbor or a waiting visitor.
@@ -47,14 +50,26 @@ export function people(dt) {
       }
       if (!ride) avoid(p)
       for (const other of residents) if (!other.path) avoid(other.root.position)
-      if (focus !== m) {
-        const d = hypot(dx - a.x, dz - a.z)
+      // The way the beat runs. A walker faces it while turning at either end.
+      goal = atan2(k.x * cos(u), k.z * cos(u))
+      if (m.beat !== k) {
+        // New to this beat: already on it, wherever it has got to.
+        m.beat = k
+        a.x = dx
+        a.z = dz
+        m.root.rotation.y = goal
+      } else if (focus !== m) {
+        const ex = dx - a.x,
+          ez = dz - a.z,
+          d = hypot(ex, ez)
         speed = min(1.57, d / max(0.001, dt))
         const h = min(1, (dt * 1.57) / max(0.0001, d))
-        a.x += (dx - a.x) * h
-        a.z += (dz - a.z) * h
+        a.x += ex * h
+        a.z += ez * h
+        // Face the way the feet go. A walker making up ground, or stepping
+        // round a neighbour, is not always going the way the beat runs.
+        if (speed > 0.25) goal = atan2(ex, ez)
       }
-      goal = atan2(k.x * cos(u), k.z * cos(u))
     }
     const nearby = hypot(a.x - p.x, a.z - p.z)
     const quiet = G.writing?.field.sneaking()

@@ -45,13 +45,16 @@ try {
   await page.waitForTimeout(600)
   await page.screenshot({ path: 'review/front-first.jpg', quality: 85 })
 
-  // Begin: the street, on the Western Walk, and Will can walk.
+  // Begin: the lane on Bankside, and Will can walk.
   await choose('Begin')
   await page.waitForFunction(() => !window.debugGame().paused)
-  assert.equal((await state()).walk, 'city')
+  assert.equal((await state()).walk, 'bank')
   assert.equal(await page.locator('#hud').isVisible(), true)
   await page.keyboard.down('w')
-  await page.waitForFunction((z) => Math.abs(window.debugGame().p[2] - z) > 0.5, before.p[2])
+  await page.waitForFunction(
+    ([x, , z]) => Math.hypot(window.debugGame().p[0] - x, window.debugGame().p[2] - z) > 0.5,
+    before.p,
+  )
   await page.keyboard.up('w')
 
   // Travel to St Helen's, and leave. The game saves as the page closes.

@@ -12,7 +12,7 @@ Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repositor
 
 | Web address | Destination |
 | --- | --- |
-| `/` | The title screen, then the place last saved, or the Western Walk on a first visit |
+| `/` | The title screen, then the place last saved, or Bankside on a first visit |
 | `/?place=city&room=west` | Little Conduit |
 | `/?place=city&room=yard` | Paul’s Churchyard |
 | `/?place=city&room=chain` | The South Chain of St Paul’s |

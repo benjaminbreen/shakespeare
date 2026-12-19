@@ -346,10 +346,10 @@ export function startTravel() {
   })
   bank.props = outfit(bank, G.will, () => G.yaw, say)
   reset(fitting ? 6 : 1)
-  // The hosted front door follows the standalone Western Walk. Character
-  // fittings, Bankside and explicit travel links keep their own destinations.
-  // An address or an offline page that names a place goes there. A plain
-  // start goes where the save says Will was.
+  // A new game begins on Bankside, in the lane below the Crow, where reset()
+  // has just put Will. An address or an offline page that names a place
+  // goes there, and a plain start goes where the save says Will was. A room
+  // named at the front door without a place is one of the City's.
   const kept = fitting || wardrobe ? null : save.meta()?.place
   const initial =
     params.get('place') ||
@@ -359,7 +359,7 @@ export function startTravel() {
   if (initial && initial !== 'bank') {
     const stop = initial === 'city' && readWalk(G.seed) ? null : document.body.dataset.stop
     visit(initial, params.get('room') || stop, false, true)
-  } else if (!initial && frontDoor) {
-    visit('city', params.get('room') || (readWalk(G.seed) ? null : 'west'))
+  } else if (!initial && frontDoor && params.has('room')) {
+    visit('city', params.get('room'))
   }
 }

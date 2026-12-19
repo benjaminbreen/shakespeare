@@ -37,7 +37,10 @@ try {
   }
   const game = () => window.debugGame?.().ready
   const state = () => page.evaluate(() => window.debugGame())
+  // A plain start is Bankside. The jump and its sounds are tried in the City.
   await open('/', game)
+  assert.equal((await state()).walk, 'bank')
+  await open('/?place=city&room=west', game)
   const start = await state()
   assert.equal(start.walk, 'city')
   assert(Math.abs(start.p[2] + 25.4) < 0.3 && start.draws > 0)
