@@ -1439,9 +1439,18 @@ export const roomTypes = {
   bakehouse: { name: 'Bakehouse', device: 5, stone: true, hearth: true, arrange: bakehouse },
 }
 export function furnish(b, o) {
+  const job = furnishSteps(b, o)
+  for (;;) {
+    const part = job.next()
+    if (part.done) return part.value
+  }
+}
+export function* furnishSteps(b, o) {
   const m = kit(b, o.material ? o : { ...o, material: (k, v) => b.material(k, v) })
   lining(m)
-  return roomTypes[o.room].arrange(m)
+  yield
+  const plan = roomTypes[o.room].arrange(m)
+  return plan.next ? yield* plan : plan
 }
 
 // This room follows the footprint and trade of its street front. Keep the

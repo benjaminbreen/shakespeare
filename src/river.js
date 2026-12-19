@@ -183,6 +183,13 @@ export function day(scene, renderer) {
   const val = (value) => ({ value })
   const reflected = new T.WebGLRenderTarget(832, 480)
   const mirror = new T.PerspectiveCamera()
+  const clip = new T.Matrix4(), view = new T.Frustum()
+  const waterBounds = new T.Box3(
+    vec(frame.x - 4, thames - 0.1, frame.z - 270),
+    vec(frame.x + 112, thames + 0.1, frame.z + 270),
+  )
+  const lastEye = vec(), lastAngle = new T.Quaternion()
+  let lastWater, reflectedAt = -Infinity
   const u = {
     time: val(0),
     clouds: val(clouds),
@@ -244,11 +251,12 @@ export function day(scene, renderer) {
     shower = rain(scene),
     puffs = dust(scene)
   const quayPositions = lamps.map((l) => l.position.clone())
+  const gateLight = new T.Vector3()
   let mist = 0,
     shadeInside = 0
   let dusk = 0.12,
     moon = 0,
-    i = 0
+    previousDusk = 0
   const c = (h) => new T.Color(h)
   const shade = (target, a, b, c2) => target.copy(c(a)).lerp(c(b), dusk).lerp(c(c2), moon)
   return function draw(
@@ -299,7 +307,6 @@ export function day(scene, renderer) {
     // air. `district` is null on Bankside and on the water.
     const london = !district || district.id === 'city'
     const river = london && riverInSight(cam.position.x)
-    sea.visible = river
     reach.visible = london
     // In the westward views north is camera-right. Light London from the
     // southeast during the morning market, and from the west at sundown.
@@ -314,6 +321,16 @@ export function day(scene, renderer) {
       u.sunDir.value
         .set(west ? -0.82 + 0.32 * dusk : -0.74, 0.79 - 0.54 * dusk - 0.4 * moon, west ? -0.67 : 0.69 - 0.48 * dusk)
         .normalize()
+    // Carry the same sun through each arch. North in Cheapside is +X,
+    // while north in Bishopsgate is -Z, a quarter turn of the scene.
+    if (district?.id === 'helen') {
+      const f = T.MathUtils.smoothstep(-cam.position.x, 46, 57) *
+        T.MathUtils.smoothstep(Math.abs(cam.position.z), 10, 34)
+      if (cam.position.z > 0)
+        gateLight.set(.885 - 1.8*dusk - 1.41*moon, .549 - .265*dusk - .29*moon, .363 - .052*dusk)
+      else gateLight.set(-.74, .79 - .54*dusk - .4*moon, .69 - .48*dusk)
+      u.sunDir.value.lerp(gateLight.normalize(), f).normalize()
+    }
     // Keep the shadow grid stable in light space, including while Will turns.
     const target = light.target.position
     cam.getWorldDirection(forward)
@@ -381,8 +398,8 @@ export function day(scene, renderer) {
     sky.position.copy(cam.position)
     if (river) flock(t, moon, wet.value)
     spray.visible = river && speed > 0.01
-    cam.updateMatrixWorld()
-    const d = cam.getWorldDirection(vec(0, 0, 0))
+    // getWorldDirection above has already updated the camera matrices.
+    const d = forward
     const pond = district?.water
     // The river mirrors the sky and both shores. The mirror is drawn only
     // while water can be in the picture: always from over the water, from
@@ -392,14 +409,33 @@ export function day(scene, renderer) {
     const cx = cam.position.x
     const south = cx < frame.x - 4,
       north = cx > wharfEdge + 3
-    if (
-      (pond && !room) ||
-      (!pond &&
-        river &&
-        (!room || (south && d.x > 0.3)) &&
-        (south ? d.x > -0.5 : !north || d.x < 0.6) &&
-        (!lightMode || i++ % 2 === 0))
-    ) {
+    if (river || pond) {
+      clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      view.setFromProjectionMatrix(clip)
+    }
+    const inView = river && view.intersectsBox(waterBounds)
+    sea.visible = inView
+    if (pond) pond.pond.updateWorldMatrix(true, false)
+    const visible = pond ? !room && view.intersectsObject(pond.pond) :
+      sea.visible && (!room || (south && d.x > 0.3)) && (south ? d.x > -0.5 : !north || d.x < 0.6)
+    // A reflection is projected from the camera that took it. Let the
+    // water ripple at full rate over the last view between updates.
+    // Reproject immediately on a turn, zoom, jump or change of water.
+    const surfaceMesh = pond?.pond || sea
+    const distant = room || cx < frame.x - 11 || cx > wharfEdge + 16
+    const interval = Math.max(pond || distant ? 1 / 20 : 1 / 30, lightMode ? dt * 1.9 : 0)
+    const changed = lastWater !== surfaceMesh || t < reflectedAt ||
+      lastEye.distanceToSquared(cam.position) > 0.12 ** 2 ||
+      Math.abs(lastAngle.dot(cam.quaternion)) < 0.9999 ||
+      !cam.projectionMatrix.equals(mirror.projectionMatrix) ||
+      Math.abs(dusk - previousDusk) > 0.03
+    const refresh = visible && (changed || t - reflectedAt + 0.0001 >= interval)
+    if (refresh) {
+      lastWater = surfaceMesh
+      reflectedAt = t
+      previousDusk = dusk
+      lastEye.copy(cam.position)
+      lastAngle.copy(cam.quaternion)
       mirror.copy(cam, false)
       mirror.position.y = 2 * (pond ? 0.008 : thames) - cam.position.y
       d.y *= -1
@@ -417,15 +453,23 @@ export function day(scene, renderer) {
       renderer.render(scene, mirror)
       renderer.setRenderTarget(null)
       renderer.shadowMap.autoUpdate = true
-      sea.visible = river
+      sea.visible = inView
       if (pond) pond.pond.visible = true
     }
     const air = (1 - moon) * (1 + 0.24 * dusk + 0.36 * mist) * (1 - 0.88 * wet.value)
     // The two streets stand at different heights in the river's frame.
     const paved = district?.id === 'helen' || london
     const streetY = london && cam.position.x < midstream ? frame.y - 0.005 : 0
-    finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, paved && !room,
-      (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t,
-      u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
+    // The mirror has already updated the world matrices for this frame.
+    // Only the camera changes between it and the player's view.
+    const update = scene.matrixWorldAutoUpdate
+    if (refresh) scene.matrixWorldAutoUpdate = false
+    try {
+      finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, paved && !room,
+        (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t,
+        u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
+    } finally {
+      scene.matrixWorldAutoUpdate = update
+    }
   }
 }

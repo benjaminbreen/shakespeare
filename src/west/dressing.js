@@ -380,7 +380,7 @@ function weeds(b, x, z, r) {
   }
 }
 
-export function dressing({ root, land, plots, seed, lamps }) {
+export function* dressing({ root, land, plots, seed, lamps }) {
   const r = rng(seed ^ 0x7f946)
   const sectors = []
   // Each group stays cheap to cull. Distances are in street metres.
@@ -425,6 +425,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['ivy', 0.446, 1.8],
     ['pot', 0.43],
   ])
+  yield
   shop(8, -2, [
     ['lantern', 0.205],
     ['cloth', 0.395, 0],
@@ -436,6 +437,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['pot', 0.46],
   ])
 
+  yield
   shop(-8, -13, [
     ['cloth', 0.29, 3],
     ['ivy', 0.47, 2.27],
@@ -448,6 +450,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['cloth', -0.11, 1],
     ['ivy', 0.43, 1.9],
   ])
+  yield
   shop(-8, -30, [
     ['lantern', 0.124],
     ['braid', 0.317],
@@ -458,6 +461,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['ivy', -0.362, 1.86],
     ['lantern', 0.288],
   ])
+  yield
   shop(8, -34, [
     ['lantern', 0.33],
     ['ivy', 0.457, 2.21],
@@ -474,6 +478,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['cloth', 0.26, 0],
   ])
 
+  yield
   shop(8, -14, [
     ['ivy', 0.242, 1.79],
     ['pot', 0.286],
@@ -487,6 +492,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['cloth', 0.314, 1],
     ['ivy', -0.449, 1.88],
   ])
+  yield
   shop(8, 12, [
     ['lantern', 0.34],
     ['pot', 0.419],
@@ -501,6 +507,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
   ])
   shop(8, 34, [['ivy', 0.396, 2.18]])
 
+  yield
   shop(-14.4, -49, [
     ['lantern', 0.283],
     ['ivy', -0.447, 1.92],
@@ -513,6 +520,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['cloth', -0.15, 3],
     ['lantern', 0.382],
   ])
+  yield
   shop(12.5, -48, [
     ['cloth', 0.251, 1],
     ['ivy', -0.417, 1.79],
@@ -530,6 +538,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['ivy', -0.46, 1.97],
   ])
 
+  yield
   shop(27, -83, [
     ['ivy', 0.362, 1.71],
     ['pot', 0.377],
@@ -543,6 +552,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['ivy', 0.421, 2.51],
     ['pot', 0.42],
   ])
+  yield
   shop(27, -119, [
     ['lantern', 0.348],
     ['ivy', -0.442, 1.8],
@@ -556,6 +566,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
     ['pot', 0.39],
   ])
 
+  yield
   // Tendrils trail down the two high returns at the junction. Anchor on
   // the gable end, clear of the scaffold and the shop shutters.
   for (const [x, z] of [
@@ -576,6 +587,7 @@ export function dressing({ root, land, plots, seed, lamps }) {
   washing(frame(30), 10.7, 26.94, 14, 31.31, 4.88, r)
   washing(frame(-124), 28, -118.16, 29, -128.4, 5.72, r)
 
+  yield
   for (const [x, z] of [
     [4.5, 9.3],
     [-5.2, -22],
@@ -613,7 +625,10 @@ export function dressing({ root, land, plots, seed, lamps }) {
     for (let i = 0; i < 5; i++)
       sweepings(frame(z), land, x + (r() - 0.5) * 6, z + (r() - 0.5) * 7, r, 9, true)
   }
-  for (const q of sectors) q.b.complete()
+  for (const q of sectors) {
+    yield
+    q.b.complete()
+  }
   const animate = drift(root, r)
   return (t, p) => {
     if (!p) return

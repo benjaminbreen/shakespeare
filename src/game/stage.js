@@ -19,15 +19,17 @@ function fail(s) {
   $('status').textContent = s
 }
 
+const viewport = new T.Vector2()
 export function resize() {
-  const w = innerWidth,
-    h = innerHeight
-  renderer.setPixelRatio(
-    min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) *
-      S.picture.scale *
-      pace.scale,
-  )
-  renderer.setSize(w, h, false)
+  const w = Math.max(innerWidth, 1),
+    h = Math.max(innerHeight, 1)
+  const ratio = min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) *
+    S.picture.scale * pace.scale
+  // setPixelRatio calls setSize itself. Size the backing store just once,
+  // and leave it intact on a settings change that kept the resolution.
+  renderer.getSize(viewport)
+  if (viewport.x !== w || viewport.y !== h || renderer.getPixelRatio() !== ratio)
+    renderer.setDrawingBufferSize(w, h, ratio)
   cam.aspect = w / h
   cam.updateProjectionMatrix()
 }

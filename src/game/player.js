@@ -50,9 +50,9 @@ export const inRoom = () => {
   return !!room && !room.outside
 }
 
-export function place(x, z, a, tilt, level) {
+export function place(x, z, a, tilt, level, onFoot = false) {
   G.place.props?.warp()
-  steady()
+  if (!onFoot) steady()
   roamMoves.reset()
   roamMoves.setCourse({ ...G.place.course, heading: () => G.yaw })
   G.traveller.diving = false
@@ -62,9 +62,9 @@ export function place(x, z, a, tilt, level) {
   G.pitch = tilt
   G.will.root.rotation.y = PI - a
   G.city?.warp(x, z, PI - a)
-  G.place.stream?.update(G.p, true)
+  if (!onFoot) G.place.stream?.update(G.p, true)
   vx = vz = G.moving = 0
-  G.boom = G.zoom
+  if (!onFoot) G.boom = G.zoom
 }
 
 const held = (...codes) => (codes.some((c) => G.keys.has(c)) ? 1 : 0)

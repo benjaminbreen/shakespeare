@@ -146,7 +146,7 @@ export function startHooks() {
             const e = (out[label || '(unnamed)'] ||= { meshes: 0, tris: 0 })
             e.meshes++
             const g = o.geometry
-            e.tris += Math.round(((g.index ? g.index.count : g.attributes.position?.count || 0) / 3) * (o.count || 1))
+            e.tris += Math.round((Math.min(g.drawRange.count, g.index ? g.index.count : g.attributes.position?.count || 0) / 3) * (o.count || 1))
           }
           for (const c of o.children) walk(c, label, level + 1)
         }

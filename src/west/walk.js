@@ -1,10 +1,13 @@
+import { eastPeople } from './east-people.js'
+import { eastWalk } from './east.js'
+import { eastOpen, eastName } from '../world/east.js'
 import { dressing } from './dressing.js'
 import { scaffold } from '../play/scaffold.js'
 import { greyhoundWindow } from './print.js'
 import { waterTub } from './water.js'
 import * as T from 'three'
 import { streets } from './streets.js'
-import { cathedral, eastEnd, cathedralBlocks, pulpit } from './cathedral.js'
+import { cathedralSteps, eastEnd, cathedralBlocks, pulpit } from './cathedral.js'
 import { querne, querneBlocks, conduit, conduitBlocks } from './conduit.js'
 import { gold } from './gold.js'
 import { Frame } from '../places/craft.js'
@@ -28,6 +31,8 @@ export const westViews = {
 export function districtName({ x, z }) {
   const south = southName({ x, z })
   if (south) return south
+  const east = eastName({x,z})
+  if (east) return east
   if (z < -77) return x > 18 ? 'Paul’s bookshops' : 'Paul’s Churchyard'
   if (z < -51)
     return Math.abs(x) < 5.5 ? 'St Michael le Querne' : x > 0 ? 'North of St Michael' : 'By St Michael'
@@ -39,21 +44,25 @@ export function landmarks({ x, z }) {
   if (test(...cross, 9)) return ['Recall the September sermon', 'hill']
   if (test(0, -46, 7.7) || test(0, -73.5, 5.45)) return ['St Michael and the water supply', 'water']
   if (z < -77 && x > -105 && (x < -10 || (z < -134 && x < 13))) return ['The lost cathedral', 'pauls']
-  if (x < -5.5 && z > 10 && z < 35) return ['The painted woodmen', 'gold']
+  if (x < -5.5 && x > -11 && z > 10 && z < 35) return ['The painted woodmen', 'gold']
 }
-export function westWalk(site) {
+export function* westWalk(site) {
   const { root, block, land, plot, tree, plants } = site
   // The way south to the river lays its sloping ground before any house is built.
-  const south = southWalk(site)
+  const south = yield* southWalk(site)
   const stream = streets(site),
     { row } = stream
   const monuments = []
-  function landmark(name, [x, z], a, draw, solids, range, show) {
+  function* landmark(name, [x, z], a, draw, solids, range, show) {
     const g = new T.Group(),
       b = new Frame(g)
     g.name = name
     root.add(g)
-    b.local(x, 0, z, a, () => draw(b))
+    yield* b.localSteps(x, 0, z, a, function* () {
+      const work = draw(b)
+      if (work?.next) yield* work
+    })
+    yield
     b.complete()
     monuments.push({ g, z, range, show })
     for (const [dx, dz, w, d] of solids) block(x + dx, z + dz, w, d)
@@ -67,7 +76,7 @@ export function westWalk(site) {
     // The display case projects into the shop and a little into the street.
     block(rowX - 0.1, z - shop.windowX, 1.02, shop.width - 1.54)
   }
-  landmark('Goldsmiths’ Row', [rowX, rowZ], n, (b) => gold(b, goldsmith), [], 114)
+  yield* landmark('Goldsmiths’ Row', [rowX, rowZ], n, (b) => gold(b, goldsmith), [], 114)
   // The stationer occupies an older opening in the playable model.
   for (const [a, b] of [
     [-9.95, 1.11],
@@ -75,17 +84,20 @@ export function westWalk(site) {
   ]) {
     land.plot(rowX - 4.45, (a + b) / 2, b - a, 8.9, n)
   }
-  landmark('Receiving tub', [6.95, -28], 0, waterTub, [[0, 0, 0.64, 0.64]], 75)
-  landmark('Little Conduit', [0, -46], 0, conduit, conduitBlocks, 122)
-  landmark('St Michael le Querne', [0, -51.5], 0, querne, querneBlocks, 152)
+  yield* landmark('Receiving tub', [6.95, -28], 0, waterTub, [[0, 0, 0.64, 0.64]], 75)
+  yield* landmark('Little Conduit', [0, -46], 0, conduit, conduitBlocks, 122)
+  yield* landmark('St Michael le Querne', [0, -51.5], 0, querne, querneBlocks, 152)
   block(0, -73.5, 10.7, 2.45, 'lintel')
   // The cathedral is drawn twice. North of the choir its south elevations
   // are in silhouette; from the south churchyard and the hill the copy with
   // their full detail is shown instead. Only one is ever drawn.
   const southward = (p) => p.x < -40 || (p.x < -14 && p.z < -38)
-  landmark('St Paul’s', crossing, 0, cathedral, cathedralBlocks, Infinity, (p) => !southward(p))
-  landmark('St Paul’s from the south', crossing, 0, (b) => cathedral(b, { south: true }), [], Infinity, southward)
-  landmark('Paul’s Cross', cross, 0, pulpit, [], 125)
+  yield
+  yield* landmark('St Paul’s', crossing, 0, cathedralSteps, cathedralBlocks, Infinity, (p) => !southward(p))
+  yield
+  yield* landmark('St Paul’s from the south', crossing, 0, (b) => cathedralSteps(b, { south: true }), [], Infinity, southward)
+  yield
+  yield* landmark('Paul’s Cross', cross, 0, pulpit, [], 125)
   for (let i = -4; i <= 4; i++) {
     const r = Math.sqrt(5.29 ** 2 - (Math.abs(i) * 1.12) ** 2)
     block(cross[0] + i * 1.12, cross[1], 1.14, 2 * r)
@@ -171,11 +183,16 @@ export function westWalk(site) {
   ])
     land.spot(x, z, w, d, 0.94)
 
-  plot(-8.18, 5.05, n, 7.88, 8.15, 3, 'stationer')
-  plot(8.18, -1.7, s, 7.88, 8.15, 4, 'mercer')
-  plot(...greyhound, s, 7.88, 7.7, 3, 'greyhound')
-  south.tavern()
-  landmark('Sheets at the White Greyhound', greyhound, s, greyhoundWindow, [], 78)
+  yield
+  yield* plot(-8.18, 5.05, n, 7.88, 8.15, 3, 'stationer')
+  yield
+  yield* plot(8.18, -1.7, s, 7.88, 8.15, 4, 'mercer')
+  yield
+  yield* plot(...greyhound, s, 7.88, 7.7, 3, 'greyhound')
+  yield
+  yield* south.tavern()
+  yield
+  yield* landmark('Sheets at the White Greyhound', greyhound, s, greyhoundWindow, [], 78)
   for (const dir of [-1, 1]) block(greyhound[0] - 0.48, greyhound[1] + dir * 2.38, 0.89, 2.28, false)
   row('cheap.silver', -8.21, -21.7, n, 22, 4)
   row('cheap.drapers', 8.28, -16.48, s, 21.62, 4)
@@ -194,20 +211,14 @@ export function westWalk(site) {
   row('yard.books', 27.21, -109.4, s, 24.6, 5, 2, 6.86)
   row('yard.north', 28.9, -141.6, s, 34, 7, 3, 5.33)
   row('yard.west', 26, -173.9, s, 22.9, 5, 3)
-  row('yard.end', 18, -185, 0, 15.1, 3, 4)
+  row('yard.end', 17.4, -185, 0, 13.8, 3, 4)
   row('yard.distant', 10, -195, 0, 48, 7, 3, 8, true)
-  for (const m of [-1, 1]) {
-    row('cheap.back' + m, 25 * m, 3, -m * n, 111, 16, 3, 8, true)
-    row('cheap.end' + m, m * 5.5, 68, Math.PI, 10.78, 2, 4, 7, true)
-    block(m * 24.1, 6, 2.4, 118)
-  }
+  yield
+  const east = yield* eastWalk(site, row)
   // The alley round the east end of the choir opens south of this wall.
   block(-32.8, -55.15, 2.3, 28.3)
   // Close the blind backs of the last rendered plots.
-  block(-27.5, -4, 9.2, 82)
   block(35.62, -116.5, 1.7, 81)
-  block(29.75, -15.5, 13.5, 105)
-  block(23.1, -56.65, 2, 25.3)
   row('yard.back', 39, -119, s, 128, 18, 3, 8, true)
   // The last house turns to face the lane beside the school gate.
   row('south.back', -37, -12.8, n, 80.6, 11, 3, 8, true)
@@ -219,15 +230,20 @@ export function westWalk(site) {
     [-11, -118, 5.6, 'oak'],
     [18.6, -172, 9, 'oak'],
   ]) {
+    yield
     tree(x, z, h, k)
     land.spot(x, z, 2, 2, 0.6)
   }
   scaffold(site)
-  const detail = dressing(site)
-  plants.finish()
-  stream.finish()
+  yield
+  const detail = yield* dressing(site)
+  const people = eastPeople(root,site.seed)
+  yield
+  yield* plants.finishSteps()
+  yield* stream.prepare()
   return {
     update(p, instant = false) {
+      east(p)
       stream.update(p, instant)
       south.update(p, instant)
       // A landmark shows within its range along the street, or by a rule of
@@ -236,12 +252,15 @@ export function westWalk(site) {
       for (const { g, z, range, show } of monuments)
         g.visible = (show ? show(p) : Math.abs(z - p.z) < range) && (range === Infinity || p.x > -150)
     },
-    detail,
+    detail(t,p) {
+      detail(t,p)
+      people(t,p)
+    },
     stats: stream.stats,
     // Continue to the end of the visible shop fronts. The market crowd
     // and its destinations still use the original simulation limits.
     open: (x, z, r = 0.28) =>
-      (x >= -8.88 + r && x <= 8.2 - r && z >= 35 && z <= 66.8 - r) ||
+      eastOpen(x, z, r) ||
       (x >= 10.42 + r && x <= 26 - r && z >= -185 + r && z <= -163.1) ||
       south.open(x, z, r),
     dispose: south.dispose,

@@ -151,7 +151,7 @@ function cloister({ b, block, tree, lamps, land }, r) {
 
 // x is east, z is south. Keep the sequence from west to east in Marsh
 // fig. I.11 but straighten the approach and shorten the run to the gate.
-export function greatHelens(site) {
+export function* greatHelens(site) {
   const { root, seed, plot, b, tree, lamps, land, plants, goods, block, people, rooms, enclosure } = site
   const r = rng(seed ^ 0x527a)
   const x = -27,
@@ -262,29 +262,43 @@ export function greatHelens(site) {
     0.94,
   )
   rect(x, z - 4.5, 12.5, 9)
-  church(site)
-  gate(site)
+  yield
+  yield* church(site)
+  yield
+  yield* gate(site)
+  yield
   cloister(site, r)
+  yield
   // The rear houses face lanes along the backs of the church and
   // lodgings. There is a footway at either end of the former convent.
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < 6; i++) {
+    yield
     plot(3.51 + 5.83 * i, -16, 0, 5.76, 12, i % 3 === 2 ? 3 : 2, null, false, 'city', true)
-  for (let i = 0; i < 6; i++) plot(-39 + i * 5.62, -19.2, 0, 5.5, 8, 2 + (i % 2), null, false, 'city', true)
+  }
+  for (let i = 0; i < 6; i++) {
+    yield
+    plot(-39 + i * 5.62, -19.2, 0, 5.5, 8, 2 + (i % 2), null, false, 'city', true)
+  }
+  yield
   enclosure(-20.75, -6.7, -7.02, -6.7, 1.62)
   enclosure(-49.98, -3.96, -47, -3.96, 2.29)
   enclosure(-44.62, -3.96, -42.4, -3.96, 2.29)
   for (const X of [-20.97, -7.22]) {
     plants.hedge(X, -11, X, -17, 1.71)
   }
+  yield
   plants.garden(-12, -14.5, 6.6, 6.3)
+  yield
   plants.hedge(-19, -7.4, -8, -7.4, 1.72)
   for (let i = 0; i < 23; i++) plants.patch(-20 + r() * 12, -6.19 + r() * 0.42, 0.42, 10)
+  yield
   for (const i of [0, 1]) plot(-40.08 + i * 4.53, -4, 0, 4.45, 8, 2, null, false, 'city', true)
   enclosure(-33.15, -4, -33.15, -15, 3.12)
   // The Crane estate. Ten distinct residential frontages face the yard.
   for (let i = 0; i < 10; i++) {
     const X = -33.64 + 4.694 * i
     const Z = 14.81 + 0.18 * sin(i * 3.61)
+    yield
     plot(X, Z, PI, 4.622, 8.94, i === 0 || i === 1 || i === 6 || i === 9 ? 3 : 2, null, false, 'city', true)
     b.local(X, 0, Z, PI, () => {
       if (i % 3 === 0) lantern(b, 1.67, lamps)
@@ -295,11 +309,19 @@ export function greatHelens(site) {
     weeds(b, X + 0.51, Z - 0.4, r)
     sweepings(b, land, X, Z - 0.55, r, 18)
   }
+  yield
   // South exit, further yards and a glimpse of the garden to the east.
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < 5; i++) {
+    yield
     plot(10.96, 26.9 + 6.08 * i, east, 5.93, 8, 2 + (i % 2), null, i > 1, 'city', true)
-  for (let i = 0; i < 5; i++) plot(22.15, 29.48 + 5.08 * i, west, 4.91, 7.3, 3, null, i > 1, 'city', true)
+  }
+  for (let i = 0; i < 5; i++) {
+    yield
+    plot(22.15, 29.48 + 5.08 * i, west, 4.91, 7.3, 3, null, i > 1, 'city', true)
+  }
+  yield
   for (let i = 0; i < 4; i++) plot(32.98 + 6.44 * i, 27.21, PI, 6.29, 9, 2, null, true, 'city', true)
+  yield
   for (let i = 0; i < 10; i++)
     plot(54.35, -36 + 7.22 * i, west, 7.15, 7, 2 + (i % 2), null, true, 'city', true)
   enclosure(45, -23, 45, 26.54, 2.46)
@@ -308,6 +330,7 @@ export function greatHelens(site) {
   enclosure(21.91, 26.46, 45, 26.46, 2.16)
   // Shops crowd both sides of the through street. Leave the gate passage free.
   for (let i = -10; i < 10; i++) {
+    yield
     const Z = i * 6.83 + 3.42
     plot(-68.4, Z, east, 6.77, 9.5, 2 + (i % 3 ? 1 : 0), null, Math.abs(Z) > 32, 'city')
     if (Z < -7 || Z > 41) plot(-56, Z, west, 6.76, 8.44, 2 + (i % 2 ? 1 : 0), null, Math.abs(Z) > 32, 'city')
@@ -318,11 +341,13 @@ export function greatHelens(site) {
         if (i % 3 === 0) ivy(b, 2.86, r, 1.69)
       })
   }
+  yield
   enclosure(-56, -5, -56, -6.6, 3.3)
   enclosure(-56, 37, -56, 41, 3.3)
   plot(-51, -66, 0, 18, 8, 3, null, true, 'city')
   plot(-65, 64, PI, 18, 8, 3, null, true, 'city')
   plot(16, 56, PI, 17, 8, 2, null, true, 'city')
+  yield
   goods(-65.3, 13.62, 0.014, true, false)
   goods(-58.65, -16.29, west, false, true)
   goods(-65.87, -9.82, east, false, false)
@@ -338,18 +363,22 @@ export function greatHelens(site) {
   ]
   const leaves = []
   for (const [X, Z, H] of ashes) {
+    yield
     tree(X, Z, H, 'ash')
     for (let i = 0; i < 8; i++) sweepings(b, land, X + (r() - 0.5) * 5, Z + (r() - 0.5) * 4, r, 28, true)
     leaves.push([X, Z, 5, 5, 12])
   }
+  yield
   for (let i = 0; i < 12; i++) plants.tree(47 + r() * 4, 0, 22 - i * 4.1, 6 + r() * 7, 'elm', true)
   for (let i = 0; i < 54; i++) {
     const X = -25 + r() * 21,
       Z = -3 + r() * 8
     if (Math.abs(X + 14.5) < 4.01 && Z > 1) plants.patch(X, Z, 0.48, 9)
   }
+  yield
   for (let i = 0; i < 23; i++) sweepings(b, land, -66.6 + r() * 8.7, -28 + 59 * r(), r, 21)
   for (let i = 0; i < 7; i++) sweepings(b, land, -33.1 + 1.81 * i, -3.42, r, 22, true)
+  yield
   const rustle = drift(root, r, leaves)
   const well = pump(site, -18.77, 10.44)
   const laundry = new Group()
@@ -360,8 +389,10 @@ export function greatHelens(site) {
     block(i, -5.8, 0.134, 0.134)
   }
   washing(linens, -13.95, -5.8, -8.54, -5.8, 2.34, r)
+  yield
   linens.complete()
-  const upstairs = lodging({ ...site, x, z })
+  yield
+  const upstairs = yield* lodging({ ...site, x, z })
   const [left, back, right, front] = upstairs.bounds
   const point = ([u, v]) => [x + u, z + v]
   const camera = ([u, y, v]) => [x + u, y, z + v]

@@ -17,11 +17,11 @@ const black = '#29282b',
   indigo = '#183c52',
   blue = '#427083'
 
-export function atelier(w, h, scale) {
+export function atelier(w, h, scale, options) {
   const canvas = document.createElement('canvas')
   canvas.width = w * scale
   canvas.height = h * scale
-  const c = canvas.getContext('2d')
+  const c = canvas.getContext('2d', options)
   c.scale(scale, scale)
   c.lineCap = c.lineJoin = 'round'
   function path(d, fill, edge, size = 1.4) {
@@ -59,9 +59,15 @@ export function atelier(w, h, scale) {
   return { canvas, c, path, line, oval, at, finish }
 }
 
-export function arrasMap(windsor) {
-  const { canvas, c, path, line, oval, at } = atelier(1200, 900, 1.5)
+export function* arrasMapSteps(windsor) {
+  // Both sides are read back in full. A single pixel read at each break
+  // flushes that batch of strokes so they don't all wait for the last read.
+  const { canvas, c, path, line, oval, at } = atelier(1200, 900, 1.5, { willReadFrequently: true })
   const roll = random(1583)
+  function* pause() {
+    c.getImageData(0, 0, 1, 1)
+    yield
+  }
   function rose(x, y, r, dye) {
     at(x, y, 0, r / 13, () => {
       for (let i = 0; i < 5; i++) {
@@ -160,9 +166,12 @@ export function arrasMap(windsor) {
       }
     })
   }
+  yield* pause()
   tree(166, 656, 1.03, 1)
+  yield* pause()
   tree(1034, 624, 0.99, -1)
   for (let i = 0; i < 435; i++) {
+    if (i % 145 === 0) yield* pause()
     const x = 66 + roll() * 1070,
       y = 437 + roll() * 396
     const k = (y - 220) / 870
@@ -173,6 +182,7 @@ export function arrasMap(windsor) {
       rose(x + 2, y - 42 * k, (9 + roll() * 8) * k, [red, ivory, blue, gold][i % 4])
     }
   }
+  yield* pause()
   if (windsor) {
     // The angel's wings, the dalmatic and the offering. All figures share
     // the same outlines and palette as the border.
@@ -333,6 +343,7 @@ export function arrasMap(windsor) {
 
   // Stagger the weft over and under the warp. Uneven dye and scattered
   // pale threads soften the outlines. Mipmaps average them at a distance.
+  yield
   const pixels = c.getImageData(0, 0, canvas.width, canvas.height)
   const data = pixels.data
   const warp = Array.from(
@@ -340,16 +351,20 @@ export function arrasMap(windsor) {
     (_, x) => 0.96 + 0.09 * roll() - (x % 3 === 0 ? 0.075 : 0),
   )
   for (let y = 0, p = 0; y < canvas.height; y++) {
+    if (y % 72 === 0) yield
     const weft = 0.96 + 0.1 * roll() - (y % 3 === 0 ? 0.11 : 0)
     for (let x = 0; x < canvas.width; x++, p += 4) {
       const light = weft * warp[x] * (0.94 + 0.19 * roll() + ((x + y) % 4 === 0 ? 0.16 : 0))
-      const fibre = roll() ** 8 * 27
+      const dye = roll()
+      const square = dye * dye, fourth = square * square
+      const fibre = fourth * fourth * 27
       for (let i = 0; i < 3; i++) data[p + i] = data[p + i] * light + fibre
     }
   }
   // Reuse the canvas to draw the reverse. Slubs and loose lengths of yarn
   // interrupted the pattern where the weaver changed colours. Put this
   // relief in the spare alpha channel of the opaque cloth.
+  yield
   c.fillStyle = '#777'
   c.fillRect(0, 0, 1200, 900)
   for (let i = 0; i < 460; i++) {
@@ -358,6 +373,7 @@ export function arrasMap(windsor) {
     line(`M${x + 0.9} 0v900`, '#919191', 0.71)
   }
   for (let i = 0; i < 4100; i++) {
+    if (i % 1024 === 0) yield* pause()
     // Find a place where the dye changes. Most knots follow the outlines.
     const x = Math.floor(roll() * (canvas.width - 7))
     const y = Math.floor(roll() * (canvas.height - 21))
@@ -372,6 +388,7 @@ export function arrasMap(windsor) {
       if (i % 5 === 1) line('M1 1Q5 4 7 13T13 23', '#e4e4e4', 1.15)
     })
   }
+  yield* pause()
   const relief = c.getImageData(0, 0, canvas.width, canvas.height).data
   for (let p = 0; p < data.length; p += 4) data[p + 3] = relief[p]
   const map = new T.DataTexture(new Uint8Array(data.buffer), canvas.width, canvas.height)

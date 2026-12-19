@@ -50,6 +50,9 @@ const gripY = (p) => grips[p.kind]
 const radius = (p) => (p.kind === 'barrel' ? 0.233 : p.kind === 'broom' ? 0.101 : 0.061)
 const length = (p) => lengths[p.kind]
 const words = { barrel: 'barrel', broom: 'broom', club: 'cudgel', pike: 'pike' }
+// Walking can unload a district and later rebuild it. Keep only the plain
+// records of objects moved between streets, never a retired scene or mesh.
+const transfers = new WeakMap()
 function floor(p) {
   const c = abs(cos(p.tilt)),
     s = abs(sin(p.tilt)),
@@ -111,20 +114,54 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   const assets = propAssets(group)
   const state = (will.props ??= { items: [], index: -1, phase: 'free', since: 0, aim: 0 })
   const { items } = state
-  items.push(...makeItems(world.road, positions, items.length))
-  const drawings = items.map((p, i) => assets(p.kind, i))
+  const stalls = positions.map((row) => row.join(':'))
+  const street = stalls[0]
+  if (!transfers.has(actor)) transfers.set(actor, new Map())
+  const moved = transfers.get(actor)
+  // City saves before road crossings contained only the native slots.
+  // Keep any imports after those slots when the layout gains more goods.
+  const count = state.nativeCount ?? items.length
+  const extra = makeItems(world.road, positions, count)
+  items.splice(count, 0, ...extra)
+  if (state.index >= count) state.index += extra.length
+  state.nativeCount = positions.length
+  function slot(key) {
+    const home = stalls.indexOf(key)
+    if (home !== -1) return home
+    const i = items.findIndex((p) => (p.away || p.origin) === key)
+    return i < 0 ? items.length : i
+  }
+  // A returned prop fills its own place. In particular, removing a barrel
+  // must not turn the next barrel into the stand for its leaning pike.
+  for (let i = 0; i < items.length; i++) {
+    const p = items[i]
+    if (p.origin) moved.set(p.origin, { street, item: p })
+    if (p.away && i < stalls.length && !moved.has(p.away)) {
+      // A loaded game only restores the City. A prop taken to a walk
+      // that was never saved can go back to its original stand.
+      items[i] = makeItems(world.road, positions, i)[0]
+    }
+  }
+  for (const [key, record] of moved) {
+    const i = slot(key)
+    if (record.street === street) items[i] = record.item
+    else if (i < items.length) items[i] = { away: key }
+  }
+  const drawings = items.map((p, i) => (p.away ? null : assets(p.kind, p.design ?? i)))
   const hit = new Set()
-  let contactTime = -1, swished = false
+  // An impact carried into a newly loaded walk can predate its clock.
+  let contactTime = null, swished = false
   const current = () => items[state.index]
   function begin(phase) {
     state.phase = phase
     state.since = sim.clock
     hit.clear()
-    contactTime = -1
+    contactTime = null
     swished = false
   }
 
   function depict(p, i, attached = false) {
+    if (p.away) return
     const { mesh, shade } = drawings[i]
     if (!attached) {
       mesh.position.set(p.x, p.y, p.z)
@@ -150,8 +187,9 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       index = -1
     const yaw = ui.heading()
     for (let i = 0; i < items.length; i++) {
-      const p = items[i],
-        d = dist(will, p)
+      const p = items[i]
+      if (p.away) continue
+      const d = dist(will, p)
       if (d > 1.72 || p.y - heightAt(will.x, will.z) > 1.49 || hypot(p.vx, p.vz) > 2.46) continue
       const aim = delta(atan2(p.x - will.x, will.z - p.z), yaw)
       if (abs(aim) > 1.92 && d > 0.83) continue
@@ -230,6 +268,58 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     begin('free')
   }
 
+  // Cross the same plane as Will. The two walks have different clocks
+  // and bearings, so carry elapsed time and rotate the aim and the grip.
+  function depart(gate) {
+    const p = current()
+    if (!p) {
+      warp()
+      return null
+    }
+    const i = state.index
+    const { mesh, shade } = drawings[i]
+    const [x, z] = gate.point(mesh.position.x, mesh.position.z)
+    const [u, v] = state.phase === 'lift' ? gate.point(p.x, p.z) : [x, z]
+    const item = {
+      ...p, origin: p.origin ?? stalls[i], design: p.design ?? i,
+      x: u, z: v, y: state.phase === 'lift' ? p.y : mesh.position.y,
+      yaw: p.yaw + gate.angle, base: 0, active: false, rolling: false, lean: false,
+      vx: 0, vy: 0, vz: 0, cool: 0, ignore: 0,
+    }
+    const load = {
+      item, phase: state.phase, queued: state.queued, aim: state.aim + gate.angle,
+      age: sim.clock - state.since, swished, struck: hit.has(entries),
+      recoil: contactTime == null ? null : sim.clock - contactTime,
+      position: vec(x, mesh.position.y, z),
+      rotation: angular(gate.angle).multiply(mesh.quaternion),
+    }
+    mesh.visible = shade.visible = false
+    items[i] = { away: item.origin }
+    state.index = -1
+    state.queued = false
+    begin('free')
+    return load
+  }
+  function arrive(load) {
+    if (!load) return
+    const p = load.item
+    const i = slot(p.origin)
+    items[i] = p
+    moved.set(p.origin, { street, item: p })
+    const drawing = (drawings[i] ??= assets(p.kind, p.design))
+    drawing.mesh.position.copy(load.position)
+    drawing.mesh.quaternion.copy(load.rotation)
+    state.index = i
+    state.aim = load.aim
+    state.queued = load.queued
+    begin(load.phase)
+    state.since -= load.age
+    swished = load.swished
+    if (load.struck && entries) hit.add(entries)
+    if (load.recoil != null) contactTime = sim.clock - load.recoil
+    depict(p, i, true)
+  }
+
   // A strike or a fast rolling cask gives one physical shove and one
   // spoken response. This never changes the ownership of the purse.
   function startle(s, nx, nz, force, tool) {
@@ -303,7 +393,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
         startle(s, sin(a), cos(a), 0.95, true)
       }
     for (const p of items)
-      if (p !== current() && touch(p, p.y + 0.38)) {
+      if (!p.away && p !== current() && touch(p, p.y + 0.38)) {
         const a = atan2(p.x - will.x, p.z - will.z) - 0.41
         wake(p, sin(a) * 4.62, cos(a) * 4.62, 1.46)
         effect(p.kind === 'barrel' ? 'wood' : 'bump', p)
@@ -343,8 +433,8 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       : arc(t, 0.107, 0.26, 0.517)
     const align = pike && swinging ? ease(t, 0.091, 0.247) * (1 - ease(t, 0.387, 0.673)) : 0
     const age = sim.clock - contactTime
-    const recoil = contactTime < 0 ? 0 : sin(34 * age) * exp(-13 * age)
-    const flex = contactTime < 0 ? 0 : sin(69 * age) * exp(-16 * age)
+    const recoil = contactTime == null ? 0 : sin(34 * age) * exp(-13 * age)
+    const flex = contactTime == null ? 0 : sin(69 * age) * exp(-16 * age)
     if (lifting || swinging || casting) {
       const turn = delta(state.aim, will.angle)
       will.angle += clamp(turn, -0.26, 0.26)
@@ -495,7 +585,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       r = radius(p)
     if (p.lean) {
       const support = items[i - 1]
-      if (!support || current() === support || dist(p, support) > 0.6 || support.rolling) wake(p, 0, 0)
+      if (!support || support.away || current() === support || dist(p, support) > 0.6 || support.rolling) wake(p, 0, 0)
     }
     // Barrels give when someone barges into them. A brush knocks the
     // propped tools over but doesn't send loose tools skating forever.
@@ -569,7 +659,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     }
     // Transfer momentum to a second cask, or tip over a leaning broom.
     for (const q of items) {
-      if (q === p || q === current() || (!cask && q.kind !== 'barrel')) continue
+      if (q.away || q === p || q === current() || (!cask && q.kind !== 'barrel')) continue
       if (abs(p.y - q.y) > r + radius(q)) continue
       const d = dist(p, q)
       if (d >= r + radius(q) || d < 0.001) continue
@@ -592,7 +682,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     remaining -= steps * DT
     for (let i = 0; i < items.length; i++) {
       const p = items[i]
-      if (p === current()) continue
+      if (p.away || p === current()) continue
       for (let k = 0; k < steps; k++) move(p, i)
       depict(p, i)
     }
@@ -601,7 +691,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     return {
       held: current()?.kind || null,
       phase: state.phase,
-      items: items.map((p, i) => ({ ...p, ...drawings[i].mesh.position })),
+      items: items.map((p, i) => p.away ? null : { ...p, ...drawings[i].mesh.position }).filter(Boolean),
     }
   }
   return {
@@ -610,6 +700,8 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     drop,
     step,
     warp,
+    depart,
+    arrive,
     debug,
     get held() {
       return current()?.kind || null

@@ -104,12 +104,32 @@ const texts = {
     'Walk through a signed doorway and press E to examine the work inside. G opens the travel book. Look for an entry beside the local landmark.',
 }
 
+// The follow camera can ask about dozens of points on several possible
+// lines of sight. Only visit the blocks along the ray. The shell of a
+// house stays in its bin as its door and furniture move within it.
+function neighbourhood(boxes) {
+  const size = 6
+  const bin = n => Math.floor(n / size)
+  const index = (i,j) => i * 65536 + j
+  const cells = new Map(), empty = []
+  for (const b of boxes) {
+    for (let i=bin(b.x-.85);i<=bin(b.X+.85);i++)
+      for (let j=bin(b.z-.85);j<=bin(b.Z+.85);j++) {
+        const key = index(i,j)
+        let row = cells.get(key)
+        if (!row) cells.set(key, row = [])
+        row.push(b)
+      }
+  }
+  return (x,z) => cells.get(index(bin(x),bin(z))) || empty
+}
+
 // A generated walk from settlement(id, seed), as a place. `game` holds what
 // the walk may ask of the game: say, display, close, record, inspect,
 // visit, place, roam and cross.
-export function generated(district, game) {
+export function generated(district, game, preparedHouse) {
   const { id, recipe, close, house } = district
-  const household = house && openHouse(district, game)
+  const household = preparedHouse || (house && openHouse(district, game))
   const heist = district.yard && magpie(district, game)
   const city = id === 'city'
   const shops = city ? openShops(district, game) : null
@@ -127,6 +147,14 @@ export function generated(district, game) {
   }
   // St Helen's sets out the draft on the desk and the washing on the line.
   if (close) prepareHome(close)
+  let indexed, near
+  function nearby(x,z) {
+    if (indexed !== place.blocks) {
+      indexed = place.blocks
+      near = neighbourhood(indexed)
+    }
+    return near(x,z)
+  }
   const place = {
     id,
     household,
@@ -157,7 +185,7 @@ export function generated(district, game) {
     free(x, z, r, height = 0) {
       if ((x < x0 || x > x1 || z < z0 || z > z1) && !district.open?.(x, z, r)) return false
       if (heist && height < 1.25 && !heist.free(x, z, r)) return false
-      return !blocked(place.blocks, x, z, r, height) && (!house || household.free(x, z, r))
+      return !blocked(r <= .8 ? nearby(x,z) : place.blocks, x, z, r, height) && (!house || household.free(x, z, r))
     },
     // A floor or the paving, on the ground as it rises and falls
     // (src/world/ground.js).
@@ -178,7 +206,7 @@ export function generated(district, game) {
       e.y < place.groundAt(e.x, e.z) + 0.14 ||
       underRoof(place, e, heist ? e : p) ||
       house?.screens(e) ||
-      screened(place.blocks, e.x, e.y, e.z),
+      screened(nearby(e.x,e.z), e.x, e.y, e.z),
     shown: () => true,
     who(m) {
       const name = close && neighbour(m.story)

@@ -74,9 +74,13 @@ export function streetEntries(root, blocks, id, seed) {
   const key = (x, z) => x * 65536 + z
   const neighbours = (x, z) => cells.get(key(cell(x), cell(z)))
   const frustum = new T.Frustum(), projection = new T.Matrix4()
-  let last, screens, here
+  let last, screens, here, lastHour
   const panel = new T.Object3D()
-  const roof = new Frame(root)
+  // A larger grid is enough for door motions and the little roofs.
+  // Fit a whole activation radius in one cell in either direction.
+  const district = new Map()
+  const size = 40
+  const square = (v) => Math.floor(v / size)
   function register(o) {
     const q = address(o)
     const { x, z, a, y = 0, width: w, depth: d, doorX: u, doorWidth: span } = q
@@ -146,7 +150,16 @@ export function streetEntries(root, blocks, id, seed) {
     q.awningWidth ||= min(3.24, w * 0.48)
     q.lip = built ? 1.24 : bank && !['inn', 'house'].includes(q.trade) ? 1.76 : 1.38
     q.top = built ? 2.42 : 2.48
-    if (!built) roof.local(x, y, z, a, () => pentice(roof, q))
+    const i = square(x), j = square(z), k = key(i, j)
+    if (!district.has(k)) district.set(k, {
+      lots: [], x: (i + 0.5) * size, z: (j + 0.5) * size, roof: new T.Group(),
+    })
+    const tile = district.get(k)
+    tile.lots.push(q)
+    if (!built) {
+      const roof = tile.b ??= new Frame(tile.roof)
+      roof.local(x, y, z, a, () => pentice(roof, q))
+    }
     const [X, Z] = q.at(q.windowX, q.lip - 0.378)
     const sideways = bank ? c : s
     decks.push({
@@ -171,7 +184,12 @@ export function streetEntries(root, blocks, id, seed) {
   }
   function finish() {
     if (!lots.length) return
-    roof.complete()
+    for (const tile of district.values()) {
+      if (!tile.b) continue
+      tile.b.complete()
+      tile.b = null
+      root.add(tile.roof)
+    }
     screens = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial({ color: 0x351e13 }), lots.length)
     screens.name = 'Distant doorways'
     lots.forEach((q) => cover(q, true))
@@ -249,46 +267,79 @@ export function streetEntries(root, blocks, id, seed) {
     const h = hour()
     here = roomAt(x, z)
     let dropped = false
-    for (const q of lots) {
-      const dist = (x - q.x) ** 2 + (z - q.z) ** 2
-      if (h < q.opens || h >= q.closes) q.unlatched = false
-      if (dist > 32 ** 2) {
-        if (q.leaf) { clear(q); dropped = true }
-        continue
-      }
-      const inside = q === here
-      const at = q.rel(x, z)
-      const near = abs(at.x - q.doorX) < q.doorWidth / 2 + 0.35 && abs(at.z) < 0.61
-      // Never close across a body, including a saved walk resumed indoors.
-      if (!inside && !near) q.exiting = false
-      const current = access(q, h)
-      const open = current === 'broken' || current === 'open' || q.exiting || (q.swing > 0.5 && (inside || near))
-      const step = dt * (q.broken ? 6.9 : 2.72)
-      q.swing = !q.leaf ? +open : open ? min(1, q.swing + step) : max(0, q.swing - step)
-      if (!q.leaf) leaf(q)
-      stepLeaf(q, dt)
-      q.parts[5] = q.swing >= 0.81 ? q.swung : q.closed
-      const visible = at.z > -0.65 && dist < (q.room ? 21 : 17) ** 2
-      if (inside || (open && visible)) furnish(q)
-      if (q.room) {
-        q.occupied = (h >= q.opens && h < q.closes) || (inside && q.occupied)
-        q.room.visible = inside || ((open || q.swing > 0) && visible)
-        cover(q, !q.room.visible)
+    // Doors out of sight still lock at closing time. Only their clock
+    // boundaries require a pass through the entire address book.
+    if (Math.floor(h) !== lastHour) {
+      lastHour = Math.floor(h)
+      for (const q of lots) if (h < q.opens || h >= q.closes) q.unlatched = false
+    }
+    for (const q of active) {
+      if ((x - q.x) ** 2 + (z - q.z) ** 2 <= 32 ** 2) continue
+      clear(q)
+      dropped = true
+    }
+    for (const tile of district.values()) {
+      const dx = max(0, abs(tile.x - x) - size / 2), dz = max(0, abs(tile.z - z) - size / 2)
+      const d = dx * dx + dz * dz
+      tile.roof.visible = d < 81 ** 2
+      if (d > 32 ** 2) continue
+      for (const q of tile.lots) {
+        const dist = (x - q.x) ** 2 + (z - q.z) ** 2
+        if (dist <= 32 ** 2) updateDoor(q, x, z, dist, h, dt)
       }
     }
     if (dropped) prune()
   }
-  // A room can fill the camera's field of view behind a solid wall.
-  // Outside, keep its contents in the draw only if we see the opening.
+  function updateDoor(q, x, z, dist, h, dt) {
+    const inside = q === here
+    const at = q.rel(x, z)
+    const near = abs(at.x - q.doorX) < q.doorWidth / 2 + 0.35 && abs(at.z) < 0.61
+    // Never close across a body, including a saved walk resumed indoors.
+    if (!inside && !near) q.exiting = false
+    const staffed = h >= q.opens && h < q.closes
+    if (!staffed) q.unlatched = false
+    const current = access(q, h)
+    const open = current === 'broken' || current === 'open' || q.exiting || (q.swing > 0.5 && (inside || near))
+    const step = dt * (q.broken ? 6.9 : 2.72)
+    q.swing = !q.leaf ? +open : open ? min(1, q.swing + step) : max(0, q.swing - step)
+    if (!q.leaf) leaf(q)
+    stepLeaf(q, dt)
+    q.parts[5] = q.swing >= 0.81 ? q.swung : q.closed
+    // Collision, action prompts and a resumed indoor walk cannot wait
+    // on the camera. Prepare these before the player can cross the sill.
+    if (inside || (open && abs(at.z) < 3 && abs(at.x - q.doorX) < 2.5)) furnish(q)
+    q.preview = (open || q.swing > 0) && at.z > -0.65 && dist < (q.room ? 21 : 17) ** 2
+    q.occupied = staffed || (inside && q.occupied)
+    if (q.room) {
+      if (inside || !q.preview) q.room.visible = inside
+      cover(q, !inside && !q.preview)
+    }
+  }
+  // Outside, build a distant room only when the camera sees its doorway.
+  // A turn can expose many addresses. Show the closest first and spread
+  // the rest over subsequent frames, keeping their door screens in place.
   function view(cam) {
     if (!active.size) return
     cam.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     const [x, z] = local(cam.position.x, cam.position.z)
+    let next, nearest = Infinity
     for (const q of active) {
-      if (q.room?.visible && q !== here && !frustum.intersectsBox(q.sight) && !q.has(x, z, 0.2))
-        q.room.visible = false
+      // From the next street the house itself hides the door hardware.
+      const depth = q.rel(x, z).z
+      q.leaf.visible = q === here || depth > -1.5 || q.has(x, z, 0.2)
+      if (q === here || !q.preview) continue
+      const visible = q.has(x, z, 0.2) || (frustum.intersectsBox(q.sight) && depth >= -0.27)
+      if (q.room) q.room.visible = visible
+      else if (visible) {
+        const d = q.sight.distanceToPoint(cam.position)
+        if (d < nearest) {
+          nearest = d
+          next = q
+        }
+      }
     }
+    if (next) furnish(next)
   }
   // Use the same field looking through the open door and crossing it.
   // Build it on first sight, never for a closed house or on low detail.

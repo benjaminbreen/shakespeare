@@ -9,7 +9,7 @@ import { paused } from './front.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
 import { people, indoors } from './crowd.js'
-import { remember, deadline, shores } from './travel.js'
+import { remember, deadline, shores, onFoot } from './travel.js'
 import { boat } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
 import { hud } from './hud.js'
@@ -72,6 +72,7 @@ function render(now) {
   voice()
   G.thief.before()
   walk(dt)
+  onFoot()
   G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
   if (G.t >= deadline) remember()
   if (!G.city) {

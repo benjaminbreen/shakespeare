@@ -179,6 +179,7 @@ function upload(c) {
 export function undrape(actor) {
   const c = cache.get(actor)
   if (!c) return
+  c.pending = null
   if (c.bag) actor.satchel.position.copy(c.bag)
   for (const f of c.folds) for (const v of f.verts) c.position.setXYZ(v.k / 3, v.x, v.y, v.z)
   for (const v of c.vertices) {
@@ -229,21 +230,34 @@ function init(actor, state) {
   }
 }
 function pleats(c, p, dt, ax, az, hit) {
-  const pos = c.position.array
-  for (const { arm, limb, verts, side } of c.folds) {
+  for (const panel of c.folds) {
+    const { arm, limb, side } = panel
     const lag = (arm ? p.sleeves : p.breeches)[Number(side === 1)]
     const angle = (arm ? limb.shoulder : limb.thigh).rotation.x
     const throwBack = clamp(angle - (lag.angle ?? angle), -0.5, 0.5)
     lag.angle = angle
     const bend = arm ? abs(limb.elbow.rotation.x) : limb.knee.rotation.x
-    const fold = clamp(0.8 * bend + 0.26 * hit, 0, 1.38)
-    const ripple = pull(lag, 0, 0.8 * throwBack - 0.041 * az + 0.014 * ax * side, 18, 0.016, dt)
+    panel.fold = clamp(0.8 * bend + 0.26 * hit, 0, 1.38)
+    panel.ripple = pull(lag, 0, 0.8 * throwBack - 0.041 * az + 0.014 * ax * side, 18, 0.016, dt)
+  }
+}
+
+// The springs and the knees solve on every step. A long frame can take
+// several steps, but only its last solution needs to reach the mesh.
+function draw(c) {
+  const p = c.pending
+  if (!p) return
+  c.pending = null
+  const pos = c.position.array
+  for (const { verts, fold, ripple } of c.folds) {
     for (const v of verts) {
       pos[v.k] = v.x + v.dx * fold
       pos[v.k + 1] = v.y + v.dy * fold
       pos[v.k + 2] = v.z + v.dz * fold + v.w * ripple
     }
   }
+  if (c.hem) apply(c, p)
+  upload(c)
 }
 function updateFeet(c, actor) {
   // Use local transforms directly. The actor can be anywhere on the
@@ -379,8 +393,8 @@ function solve(c, p, actor, state, dt, forces) {
   }
 }
 
-function apply(c, p, actor) {
-  const gather = clamp(actor.spine.rotation.x * 3.5, 0, 1.5)
+function apply(c, p) {
+  const gather = c.gather
   const pos = c.position.array,
     norm = c.normal.array,
     n = c.nodes
@@ -415,7 +429,6 @@ function apply(c, p, actor) {
     norm[k + 1] = v.ny + v.nx * da + v.ny * db + v.nz * dc + free * 1.2
     norm[k + 2] = v.nz - v.tz * tangent
   }
-  upload(c)
 }
 
 export function drape(actor, state, dt) {
@@ -423,6 +436,7 @@ export function drape(actor, state, dt) {
   if (!c) {
     c = makeCloth(actor)
     cache.set(actor, c)
+    if (actor.root.isLOD) actor.root.drawCloth = () => draw(c)
   }
   const p = state.cloth ?? (state.cloth = init(actor, state))
   dt = clamp(dt, 0, 0.09)
@@ -469,8 +483,9 @@ export function drape(actor, state, dt) {
     bag.rotation.x += 0.32 * back
   }
   pleats(c, p, dt, ax, az, hit)
+  c.pending = p
   if (!c.hem) {
-    upload(c)
+    if (!actor.root.defer) draw(c)
     return
   }
   actor.gown.scale.setScalar(1)
@@ -485,5 +500,6 @@ export function drape(actor, state, dt) {
     pull(p.right, gust + curl, (-az - ax) * 0.32 * soft, freq, 0.135, dt)
   }
   solve(c, p, actor, state, dt, { sway, trail, spin, flutter, velocity, across, run })
-  apply(c, p, actor)
+  c.gather = clamp(actor.spine.rotation.x * 3.5, 0, 1.5)
+  if (!actor.root.defer) draw(c)
 }

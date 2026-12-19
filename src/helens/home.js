@@ -296,8 +296,7 @@ export function atHome(ui) {
         credit: 'Marsh · parish plan and west front',
       }),
     )
-  if (p.z < -32 && p.x < -56) return offer('North to Spital Fields', () => visit('edge'))
-  if ((p.z > 32 && p.x < -56) || (p.z > 32 && p.x > 10))
+  if (p.z > 32 && p.x > 10)
     return offer('Return to Cheapside', () => visit('city'))
   let near = 2.2,
     who

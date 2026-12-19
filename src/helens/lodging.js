@@ -443,18 +443,19 @@ function threshold(b, x, z, block, land, R) {
   }
 }
 
-export function lodging({ root, x, z, lamps, chimneys, seed, block, land }) {
+export function* lodging({ root, x, z, lamps, chimneys, seed, block, land }) {
   const b = new Frame(root)
   const random = rng(seed ^ 7559)
   let room
   quarries(b)
-  b.local(x, 0, z, 0, () => {
-    envelope(b, lamps, chimneys, x, z)
-    threshold(b, x, z, block, land, rng(seed ^ 3982))
-    b.local(0, 3.2, 0, 0, () => {
-      room = chamber(b, { x, z, root, lamps, random })
-    })
+  b.local(x, 0, z, 0, () => envelope(b, lamps, chimneys, x, z))
+  yield
+  b.local(x, 0, z, 0, () => threshold(b, x, z, block, land, rng(seed ^ 3982)))
+  yield
+  b.local(x, 3.2, z, 0, () => {
+    room = chamber(b, { x, z, root, lamps, random })
   })
+  yield
   b.complete()
   for (const mesh of root.children) if (mesh.material === b.accents.quarries) mesh.castShadow = false
   return room

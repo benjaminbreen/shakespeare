@@ -448,9 +448,10 @@ function sheets({ o, b }) {
   }
 }
 
-export function greyhoundShop(m) {
+export function* greyhoundShop(m) {
   const { b, o, R, pick, box, block, stool, shelf, table, candle, band } = m
   const print = sheets(m)
+  yield
   const paint = (x, y, z, w, h, d, c, a = null) => box(x, y, z, w, h, d, c, 'base', a)
   const dot = (x, y, z, r, c = brass) => b.ball(x, y, z, r, r, r, c, null, 5)
   const fabric = (x, y, z, w, h, d, c) => box(x, y, z, w, h, d, c, 'cloth')
@@ -505,6 +506,7 @@ export function greyhoundShop(m) {
     for (const s of sides) b.beam([s * 3.611, 2.162, z], [s * 2.968, 2.775, z], 0.131, 0.129, oak)
   }
 
+  yield
   // The light edges are the fore-edges of the books. The larger volumes
   // have clasps and raised bands. Keep some of the stock in the sheet.
   function stock(y, j, w) {
@@ -599,6 +601,7 @@ export function greyhoundShop(m) {
     )
   }
   shelf(-2.702, -4.428, 1.645, 0.381, 4, 0.636, 0.394, stock)
+  yield
   // A turned-down wrapper. The torn corner and the stripes across the edge
   // break up the stacks of repeated copies of one edition.
   function wrapper(w, d, h, col) {

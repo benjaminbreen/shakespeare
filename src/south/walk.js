@@ -38,7 +38,7 @@ const paved = (x, z) => paving.some(([a, b, c, d]) => x >= a && x <= b && z >= c
 
 // The hillside has two sheets, earth south of the seam and paving a
 // little above it on the streets. The sill of the tavern is level.
-function ground(group, cuts) {
+function* ground(group, cuts) {
   const xs = new Set()
   for (let x = seam; x > plan.wharfEdge; x -= 1) xs.add(+x.toFixed(3))
   for (const [a, b] of paving) xs.add(a).add(Math.min(b, seam))
@@ -60,20 +60,28 @@ function ground(group, cuts) {
     colour = [],
     index = []
   const earth = new T.Color(0xc7b392)
-  for (const x of rows)
+  for (const x of rows) {
+    const y = fall(x) - 0.06
     for (const z of zs) {
-      pos.push(x, fall(x) - 0.06, z)
+      pos.push(x, y, z)
       uv.push(x / 2.4, z / 2.4)
       colour.push(earth.r, earth.g, earth.b)
     }
-  for (let i = 0; i < rows.length - 1; i++)
+  }
+  yield
+  for (let i = 0; i < rows.length - 1; i++) {
+    // The edges of every house are already row boundaries. Only test
+    // the few houses on this strip when cutting out each square.
+    const across = cuts.filter(([a, b]) => rows[i] <= b && rows[i + 1] >= a)
     for (let j = 0; j < zs.length - 1; j++) {
       if (rows[i] <= north && rows[i + 1] >= south && zs[j] >= front && zs[j + 1] <= rear) continue
-      if (cuts.some(([a, b, c, d]) => rows[i] <= b && rows[i + 1] >= a && zs[j] >= c && zs[j + 1] <= d)) continue
+      if (across.some((cut) => zs[j] >= cut[2] && zs[j + 1] <= cut[3])) continue
       const a = i * zs.length + j,
         b = a + zs.length
       index.push(a, b, a + 1, b, b + 1, a + 1)
     }
+    if (i % 64 === 63) yield
+  }
   const sheet = (material) => {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
@@ -87,10 +95,12 @@ function ground(group, cuts) {
     return mesh
   }
   sheet(m.earth).name = 'Hillside'
+  yield
   // The paving, strip by strip.
   pos.length = uv.length = colour.length = index.length = 0
   const stone = new T.Color(0xe9ddcc)
   for (let i = 0; i < rows.length - 1; i++) {
+    if (i % 64 === 63) yield
     const x = rows[i],
       X = rows[i + 1],
       mid = (x + X) / 2
@@ -191,7 +201,7 @@ function houses(row) {
 // How far off a row's roofs are drawn for someone on the river.
 const fromWater = (strip) => (strip.id.startsWith('river.') ? 260 : 70)
 
-export function southWalk(site) {
+export function* southWalk(site) {
   const { root, block, blocks, land, plots, seed } = site
   const owner = {}
   lay(owner, plan.patch)
@@ -202,6 +212,12 @@ export function southWalk(site) {
   const slope = new T.DataTexture(lies, 1024, 1, T.RedFormat, T.FloatType)
   slope.needsUpdate = true
   lie.value = slope
+  function dispose() {
+    lift(owner)
+    if (lie.value === slope) lie.value = flat
+    slope.dispose()
+  }
+  if (site.cleanup) site.cleanup.cancel = dispose
   // The City's ground plane stops at the seam. South of it the hillside
   // takes over, and footsteps there sound on paving or earth.
   land.trim((x) => x < seam + 0.01)
@@ -234,12 +250,15 @@ export function southWalk(site) {
     hill = streets({ root: far, ...street })
   const choose = (id, ...rest) => (id.startsWith('south.') ? stream : hill).row(id, ...rest)
   houses(choose)
+  yield
 
   // Masses round the cathedral.
   const yard = new Frame(near)
   M.school(yard, solid)
   M.southDoor(yard, solid)
+  yield
   M.cloister(yard, solid)
+  yield
   // The wall closing the yard by St Michael's; its solid is the City's.
   M.yardWall(yard)
   // Close the blind back of the row south of Cheapside where the way opens,
@@ -247,23 +266,28 @@ export function southWalk(site) {
   solid([-37.37, -32, -60.2, -59.2])
   M.gate(yard, () => {}, -37, -33.2, -59.75)
   yard.complete()
+  yield
   // Masses down the hill.
   const b = new Frame(far)
   M.paulsHead(b, solid, register)
   M.bakehouse(b, solid)
   M.southChain(b, solid)
+  yield
   // The chain is low enough to clear with a jump.
   block(plan.chain[0], axis, 0.3, 3.2, false)
   blocks.at(-1).top = 0.62
   M.doctorsCommons(b, solid)
   M.derbyHouse(b, solid)
   M.woodmongers(b, solid)
+  yield
   M.stBenet(b, solid)
   M.stPeter(b, solid)
   M.huntington(b, solid)
   M.scropes(b, solid)
+  yield
   M.wharf(b, solid)
   M.baynards(b, solid)
+  yield
   // The carts stop traffic but leave space for pedestrians to pass
   // on either side. Leave a footpath beside the Knightrider gate.
   M.cart(b, solid, -134, -182, PI / 2)
@@ -274,17 +298,19 @@ export function southWalk(site) {
   M.cart(b, solid, -237.5, -176.2, 0)
   M.cart(b, solid, -237.5, -213.2, 0.2)
   b.complete()
+  yield
   // The hillside goes with the churchyard, so the cut in the City's ground never shows from there.
-  ground(near, cuts)
-  stream.finish()
-  hill.finish()
+  yield* ground(near, cuts)
+  yield
+  yield* stream.prepare()
+  yield* hill.prepare()
 
   return {
     // Keep the order of the City doors. Add the walk-in gable after
     // the churchyard shops, with the seed of the original street front.
     tavern() {
       const { x, z, width, depth, y, seed } = paulsHead
-      site.plot(x, z, PI, width, depth, 2, 'paulshead', false, 'city', false, { y, seed, parent: far })
+      return site.plot(x, z, PI, width, depth, 2, 'paulshead', false, 'city', false, { y, seed, parent: far })
     },
     // Beyond the last stop on each cross street Will can walk the
     // remaining shop fronts, including the turn round the blind house.
@@ -303,10 +329,6 @@ export function southWalk(site) {
       if (far.visible) hill.update(p, instant, p.x < plan.wharfEdge - 1 ? fromWater : null)
     },
     stats: () => [stream.stats(), hill.stats()],
-    dispose() {
-      lift(owner)
-      if (lie.value === slope) lie.value = flat
-      slope.dispose()
-    },
+    dispose,
   }
 }

@@ -38,6 +38,12 @@ The game saves itself as you play. Under Saved games, **Keep this game** stores 
 
 One clock runs the whole game. It starts at half past nine on 1 October 1593, Old Style. Time passes as Will walks, and work at the desk and the other actions of the writing game spend it. A day lasts an hour of play unless you change **Length of a day** under Settings → Light & weather. The evening light comes on at four and the night at eight. Walking never carries the day past midnight: the next day begins when Will sleeps. **T** holds the morning, sundown or moonlight for a look, and a fourth press gives the hour back to the clock.
 
+## On foot from Cheapside to Stoke Newington
+
+Walk east along Cheapside, away from St Paul’s. The lanes behind the shops rejoin the market at Poultry and Cornhill. Turn north at the covered market and follow the signs through St Helen’s and Spital Fields. Follow the country road through Shacklewell, keeping left of the pond, to reach Stoke Newington. Walk through the arches and over the timber crossings in either direction. **G** still opens Travel.
+
+The connecting streets, market hall and country crossings are imagined, with the distances shortened for play. The game builds the next district as you approach and releases distant streets. It keeps your direction, camera view and time of day as you cross.
+
 ## From St Paul’s to the Rose
 
 The City now runs on south of the cathedral. From Paul’s Cross go round the east end of the choir, along the south churchyard and out at the South Chain. Paul’s Chain and Paul’s Wharf Hill run down across Carter Lane, Knightrider Street and Thames Street to the wharf, which lies about ten and a half metres below the churchyard. The stair goes down to a landing at the water. Travel (**G**) has stops at the South Chain and at Paul’s Wharf.

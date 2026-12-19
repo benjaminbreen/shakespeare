@@ -189,9 +189,10 @@ function tables({ b, box, band }) {
   }
 }
 
-export function tavern(m, hearth, bartmann) {
+export function* tavern(m, hearth, bartmann) {
   const { b, box, R, block, o, post, candle, table, stool } = m
-  vineMaterials(b)
+  yield* vineMaterials(b)
+  yield
   frame(m)
   hearth({ ...m, liveFire: true })
   b.material('blaze', blaze())
@@ -237,6 +238,7 @@ export function tavern(m, hearth, bartmann) {
         i % 5 ? 0x513329 : 0xff6b19,
       )
   })
+  yield
   // Broken rushes catch under the settles and along the edge of the bar.
   for (const [x, z] of [
     [-3.24, -2.935],
@@ -261,6 +263,7 @@ export function tavern(m, hearth, bartmann) {
   }
   paintedCloth(m, -4.275, -9.56, PI / 2, 3.11, 1.933)
   paintedCloth(m, 4.263, -3.51, -PI / 2, 2.44, 1.485)
+  yield
   // Long bar. The customer sees the reckoning against the casks behind.
   block(-2.625, -3.577, 3.535, 0.844, () => {
     box(0, 0.487, 0, 3.393, 0.968, 0.668, dark)
@@ -299,7 +302,9 @@ export function tavern(m, hearth, bartmann) {
     o.block(x, -5.946, 0.994, 1.255)
     cask(m, x, 0.01, -5.946)
   }
+  yield
   reckon(m, -1.943, 1.045, -3.53)
+  yield
   candle(-2.763, 1.045, -3.436, 0.214, 1.23)
   bartmann(m, -3.55, 1.044, -3.438)
   m.jug(-3.263, 1.045, -3.71, 1.38, green)
@@ -307,6 +312,7 @@ export function tavern(m, hearth, bartmann) {
   m.herbs(-3.73, 2.292, -3.551)
   m.hang(-1.983, -5.297, 2.094, 1.738)
   m.cupboard(-4.063, -1.51, PI / 2)
+  yield
   // The window table, with two stools left askew.
   settle(m, 3.976, -3.409, 2.69, -PI / 2)
   block(2.794, -3.302, 1.16, 2.597, () => {
@@ -345,6 +351,7 @@ export function tavern(m, hearth, bartmann) {
       'cloth',
       [0, i * 0.058, 0],
     )
+  yield
   // Table for the offer of service, beyond the screen.
   const x = -1.24,
     z = -9.028
@@ -371,6 +378,7 @@ export function tavern(m, hearth, bartmann) {
     b.cyl(s * 0.476, 1.692, -11.64, 0.172, 0.17, 0.031, 0xd2ac76, 20, [1.52, 0, 0])
   }
   b.wall([-1.055, -11.343], [1.055, -11.343], 1.542, 1.913, 0xffffff, 'vine', undefined, [1, 1])
+  yield
   // Serving passage, washing place and return shelf outside the hatch.
   m.hang(3.718, -8.509, 2.02, 1.22)
   m.tub(3.81, -12.03)

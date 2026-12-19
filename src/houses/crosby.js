@@ -24,11 +24,11 @@ const west = -44.7,
 const mid = (east + west) / 2
 const span = (south - north) / 8
 
-export function crosby(site, parts) {
+export function* crosby(site, parts) {
   const { root, house, lamps, chimneys } = site
   const { front, cap, stack, archway, lamp, window } = parts
   const b = new Frame(root)
-  const fabric = finishes()
+  const fabric = yield* finishes()
   house.anchors = {
     start: [-61.5, 30, half, 0],
     coat: [-53.6, y, 31.64, Math.PI],
@@ -118,7 +118,7 @@ export function crosby(site, parts) {
     b.local(-48, 0, 32.11, Math.PI, () => window(b, 0, 1.83, 0.01, 3.19, 4.85, 4))
   }
 
-  function hall() {
+  function* hall() {
     house.room('hall', 'Crosby Place · Great hall', -44.9, 11.8, -36.27, south, y, 9.4)
     house.room('passage', 'Screens passage', -45.1, south, -36.27, 32.31, y, 3.47)
     house.room('bay', 'Great hall · Bay window', -47.8, 16.03, -44.69, 20.08, y, 7.85)
@@ -140,7 +140,7 @@ export function crosby(site, parts) {
     for (let i = 0; i <= 6; i++) b.box(mid, 3.4, 28.26 + i * 0.62, 8.24, 0.19, 0.135, 0x4a291e, null, 'wood')
     b.box(mid, 9.8, 30.06, 8.24, 0.23, 4.15, 0x56321f, null, 'wood')
     screen(b, house)
-    vault(b, mid, north, east - west, span)
+    yield* vault(b, mid, north, east - west, span)
     b.local(mid, 0, 22, half, () => cap(b, 21.03, 9.32, 10.16, 2.79))
     for (const s of both) {
       const X = s < 0 ? west : east
@@ -162,6 +162,7 @@ export function crosby(site, parts) {
       for (const h of [0.32, 3.65]) b.box(front, h, 24.18, 0.23, 0.18, 8.22, pale)
       for (let i = 4; i <= 8; i++) b.box(front - 0.05, 4.87, north + span * i, 0.19, 9.74, 0.13, shadow)
     }
+    yield
     bayWindow(b, house, west, north + span * 3, span)
     b.local(-45.1, 0, 28.03, -half, () => lamp(b, 0, 2.91, 0))
     lamps.push([[-45.61, 2.65, 28.03], 2.32])
@@ -259,11 +260,16 @@ export function crosby(site, parts) {
       b.local(x, 1.27, 32.76, 0, () => window(b, 0, 0, 0.01, 1.72, 1.58, 3, true, false))
     }
   }
+  yield
   foregate()
-  hall()
+  yield
+  yield* hall()
+  yield
   northRange()
+  yield
   kitchen()
-  furnish(b, house, lamps)
+  yield* furnish(b, house, lamps)
+  yield
   b.complete(fabric)
   for (const o of root.children)
     if (o.material === fabric.sunlight || o.material === fabric.lights || o.material === fabric.coals)

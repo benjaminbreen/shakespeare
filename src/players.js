@@ -5,6 +5,7 @@ import { Batch, group, tau, tint, raw } from './players/geometry.js'
 import { rings, sweep, sheet } from './players/sculpt.js'
 import { makeTraits, lockMaterial } from './players/likeness.js'
 import { portrait } from './players/portrait.js'
+import { Figure, streetPattern } from './players/detail.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
 import { gesture, mouthing } from './players/speech.js'
@@ -510,6 +511,7 @@ function rig(root, fit) {
   function finish() {
     const bin = b.bins.get('base')
     const geo = raw(bin.pos, bin.uv, bin.index, bin.norm)
+    if (b.panels) root.patterns.push(streetPattern(geo, b.panels, true))
     geo.setAttribute('color', new T.Float32BufferAttribute(bin.color, 3))
     const surface = new Float32Array(bin.kind.length * 2)
     for (let i = 0; i < bin.kind.length; i++) {
@@ -531,6 +533,7 @@ function rig(root, fit) {
     ranges.clear()
     indices.length = weights.length = 0
   }
+  if (root instanceof Figure) b.panels = []
   return { part, blend, finish }
 }
 
@@ -658,7 +661,7 @@ function tailor(d, shape) {
   }
 }
 export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine = false, workshop = false) {
-  const root = new T.Group()
+  const root = profile.streetDetail && !workshop && kind !== 'will' ? new Figure() : new T.Group()
   root.name = kind
   const will = kind === 'will',
     female = profile.female,
@@ -726,6 +729,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       veil: d.hat === 'coif' || d.hat === 'hood',
       cut: profile.seed % 3,
       hairMat: lockMaterial(materials, false),
+      figure: root instanceof Figure ? root : null,
     },
     d.fine,
   )

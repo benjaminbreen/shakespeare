@@ -30,7 +30,9 @@ function lantern(person) {
   }
 }
 
-export function servants({ root, house }, windsor, state) {
+// Tailoring one figure is the expensive part. Keep the same cast and
+// duty roster whether the house is approached on foot or opened at once.
+export function* servantSteps({ root, house }, windsor, state) {
   const cast = {}
   function add(role, name, trade, kind, slot, dress, at = house.anchors[role]) {
     const uniform =
@@ -59,6 +61,7 @@ export function servants({ root, house }, windsor, state) {
     hat: 'felt',
   })
   const dayPorter = cast.porter
+  yield
   const nightPorter = add(
     'relief',
     windsor ? 'Samuel' : 'Peter',
@@ -71,6 +74,7 @@ export function servants({ root, house }, windsor, state) {
   nightPorter.role = 'porter'
   delete cast.relief
   const keepers = [dayPorter, nightPorter]
+  yield
   add(
     'keeper',
     windsor ? 'Mistress Kent' : 'Agnes',
@@ -79,6 +83,7 @@ export function servants({ root, house }, windsor, state) {
     windsor ? 642 : 481,
     { apron: 'linen', hat: 'coif' },
   )
+  yield
   add(
     'man',
     windsor ? 'A gentleman' : 'The man in velvet',
@@ -87,12 +92,15 @@ export function servants({ root, house }, windsor, state) {
     windsor ? 784 : 4,
     { outfit: 'velvet', collar: 'ruff', hat: 'none' },
   )
+  yield
   add('clerk', 'A clerk', 'In private conference', 'player', windsor ? 376 : 105, {
     outfit: 'coat',
     collar: 'band',
   })
+  yield
   if (windsor) {
     add('usher', 'Nicholas', 'At the back door', 'player', 228, { outfit: 'coat', beard: 'short' })
+    yield
     add(
       'chamberer',
       'Joan',
@@ -102,9 +110,12 @@ export function servants({ root, house }, windsor, state) {
       { apron: 'linen', hat: 'coif' },
       house.anchors.patrol[0],
     )
+    yield
     add('guest', 'Barnaby', 'A gentleman’s man', 'player', 417, { outfit: 'doublet' })
+    yield
     add('watch', 'Henry', 'On watch', 'porter', 375, { outfit: 'coat' }, [-33, 4.2, -2.2, 1.57])
   } else add('watch', 'Robin', 'Kitchen boy', 'porter', 64, {}, [-32.5, 0.04, 30, -1.57])
+  yield
   const light = lantern(cast.watch)
   // Wait at each end. At Crosby the kitchen boy crosses the same opening
   // Will needs. At Windsor the watch passes the fireplace and the north bays.

@@ -353,7 +353,7 @@ function front(b, width) {
   }
 }
 
-export function gate(site) {
+export function* gate(site) {
   const { root, block, lamps } = site
   const b = new Frame(root)
   b.local(-53.34, 0, 0, -half, () => close(b))
@@ -363,5 +363,6 @@ export function gate(site) {
   }
   block(-53.34, 0, 6, 2.54, 'lintel')
   b.complete()
-  crosby(site, { front, cap, stack, archway, lamp, window })
+  yield
+  yield* crosby(site, { front, cap, stack, archway, lamp, window })
 }

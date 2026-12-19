@@ -433,6 +433,17 @@ export function stocks() {
   return mats
 }
 export class Frame extends Timber {
+  // Resume each part of a long build in the same local coordinates,
+  // restoring the parent transform before yielding to the game.
+  *localSteps(x, y, z, angle, build) {
+    const job = build()
+    for (;;) {
+      let part
+      this.local(x, y, z, angle, () => { part = job.next() })
+      if (part.done) return part.value
+      yield
+    }
+  }
   // Remember horizontal surfaces before the meshes are batched. The
   // shop, the table and its contents may each have their own rotation.
   tabletop(w, d, h, trade) {

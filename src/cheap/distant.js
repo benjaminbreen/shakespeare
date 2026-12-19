@@ -7,25 +7,33 @@ export function distant(group, capacity, ground = null) {
   const mat = new T.MeshLambertMaterial()
   const round = new T.InstancedMesh(new T.SphereGeometry(1, 8, 5), mat, capacity * 20)
   const flared = new T.InstancedMesh(new T.CylinderGeometry(0.56, 1, 1, 10), mat, capacity)
-  const base = new T.Object3D(),
-    piece = new T.Object3D()
-  const colour = new T.Color(),
-    matrix = new T.Matrix4()
+  const matrix = new T.Matrix4(), colours = new Map()
+  let originX, originY, originZ, scale, right, forward
   for (const mesh of [round, flared]) {
     mesh.count = 0
+    mesh.tints = []
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.castShadow = mesh.receiveShadow = true
     mesh.frustumCulled = false
     group.add(mesh)
   }
   function part(x, y, z, w, h, l, tint, a = 0, mesh = round) {
-    piece.position.set(x, y, z)
-    piece.rotation.x = a
-    piece.scale.set(w, h, l)
-    piece.updateMatrix()
-    matrix.multiplyMatrices(base.matrix, piece.matrix)
-    mesh.setMatrixAt(mesh.count, matrix)
-    mesh.setColorAt(mesh.count++, colour.set(tint))
+    // Every part pitches around the same right axis. Compose that single
+    // rotation with the walker's heading once, without a scene node per limb.
+    const c = Math.cos(a), s = Math.sin(a)
+    matrix.set(
+      right * w, forward * s * h, forward * c * l, originX + right * x + forward * z,
+      0, scale * c * h, -scale * s * l, originY + scale * y,
+      -forward * w, right * s * h, right * c * l, originZ - forward * x + right * z,
+      0, 0, 0, 1,
+    )
+    const i = mesh.count++
+    mesh.setMatrixAt(i, matrix)
+    if (mesh.tints[i] === tint) return
+    if (!colours.has(tint)) colours.set(tint, new T.Color(tint))
+    mesh.setColorAt(i, colours.get(tint))
+    mesh.tints[i] = tint
+    mesh.tintsChanged = true
   }
   function draw(s, t) {
     const d = s.d,
@@ -33,10 +41,12 @@ export function distant(group, capacity, ground = null) {
     const gait = Math.sin(t * (s.speed > 2.2 ? 11 : 7.5) + s.index) * Math.min(1, s.speed * 0.69)
     const bounce = 0.024 * Math.abs(gait)
     const wide = 1 + d.weight * 0.18 + d.shoulders * 0.1
-    base.position.set(s.x, ground ? ground(s.x, s.z) : 0, s.z)
-    base.rotation.y = s.angle
-    base.scale.setScalar(d.height / 177.5)
-    base.updateMatrix()
+    originX = s.x
+    originY = ground ? ground(s.x, s.z) : 0
+    originZ = s.z
+    scale = d.height / 177.5
+    right = Math.cos(s.angle) * scale
+    forward = Math.sin(s.angle) * scale
     part(0, 1.18 + bounce, 0, 0.215 * wide, 0.37, 0.151 * wide, body)
     part(0, 0.96 + bounce, 0, 0.203 * wide, 0.054, 0.16 * wide, 0x563622)
     part(0, 1.49 + bounce, 0, 0.14, 0.037, 0.14, 0xffe7c7)
@@ -69,8 +79,13 @@ export function distant(group, capacity, ground = null) {
     for (const mesh of [round, flared]) {
       mesh.visible = mesh.count > 0
       if (!mesh.visible) continue
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16)
       mesh.instanceMatrix.needsUpdate = true
-      mesh.instanceColor.needsUpdate = true
+      if (mesh.tintsChanged) {
+        mesh.instanceColor.needsUpdate = true
+        mesh.tintsChanged = false
+      }
     }
   }
   return update

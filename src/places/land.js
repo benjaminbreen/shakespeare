@@ -6,8 +6,8 @@ const { sin, cos, max, min, hypot, PI } = Math
 // actual street and plot positions. Gravel and wheel tracks share the bends.
 export function earth(group, style, seed) {
   const n = 2048,
-    d = style === 'city' ? 270 : 174,
-    shift = style === 'city' ? 56 : 0,
+    d = style === 'city' ? 376 : 174,
+    shift = style === 'city' ? 10 : 0,
     K = n / d
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = n
@@ -88,6 +88,9 @@ export function earth(group, style, seed) {
     }
     g.restore()
   }
+  // Clip each ground to its side of a shared threshold. The paving,
+  // wheel ruts and grass stay fixed when the active district changes.
+  const seam = new T.Vector3(0,0,-1)
   function finish() {
     const plan = new T.CanvasTexture(canvas)
     plan.flipY = false
@@ -99,9 +102,11 @@ export function earth(group, style, seed) {
       specular: 0x857463,
       shininess: 37,
     })
+    material.customProgramCacheKey = () => "ground-" + d
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, {
         estate: { value: plan },
+        seam: { value: seam },
         pave: { value: m.cobble.map },
         relief: { value: m.relief },
         hummock: { value: m.noise },
@@ -112,12 +117,13 @@ export function earth(group, style, seed) {
         'varying vec3 atlasGround;\n' +
         s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\natlasGround=position;')
       s.fragmentShader =
-        'uniform sampler2D estate,pave,relief,hummock; uniform float wet,glow; varying vec3 atlasGround;\n' +
+        'uniform vec3 seam; uniform sampler2D estate,pave,relief,hummock; uniform float wet,glow; varying vec3 atlasGround;\n' +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
             `
      vec2 p=atlasGround.xz;
+     if (dot(seam,vec3(p,1.))>0.) discard;
      vec2 f=texture2D(hummock,p*.058).rg;
      float field=texture2D(hummock,p*.01183).r;
      float grit=texture2D(hummock,p*.5).r;
@@ -232,7 +238,7 @@ export function earth(group, style, seed) {
     if (grid[i + 1] >= 120) return 'stone'
     return grid[i] < 115 ? 'grass' : 'dirt'
   }
-  return { spot, plot, way, fill, finish, surface, trim }
+  return { spot, plot, way, fill, finish, surface, trim, seam }
 }
 
 export function pool(group, b, x, z, w, d, seed) {

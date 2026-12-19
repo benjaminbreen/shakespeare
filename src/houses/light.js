@@ -34,11 +34,11 @@ for (let i = 0; i < 8; i++) {
   if (i >= 4) crosby.push([-44.5, 5.75, 13 + i * 2.02, 6.3, 7.7, 2.39])
 }
 
-export function houseLight(house, fixtures, castle) {
+export function* houseLight(house, fixtures, castle) {
   const pitch = 0.25
   const origin = castle ? new Vector3(-39, -1, -9) : new Vector3(-58, -1, 3)
   const size = castle ? new Vector3(72, 12, 32) : new Vector3(34, 13, 35)
-  return bake(house, fixtures, castle ? windsor : crosby, origin, size, pitch)
+  return yield* bake(house, fixtures, castle ? windsor : crosby, origin, size, pitch)
 }
 
 // In a street room, use the actual footprint of each piece of furniture.
@@ -64,24 +64,37 @@ export function streetLight(q, solids) {
   walls.push(bounds(0, -q.depth + 0.14, q.width, 0.12, 2.82))
   const fixtures = q.lamps.map(({pos, power}) => [pos.toArray(), power * 0.64])
   const window = [[...q.viewAt([q.windowX, 1.28, -0.75]), 3.66, 3.1, 3.66]]
-  const field = bake({ rooms: [room], walls }, fixtures, window, origin, size, pitch)
+  // Street rooms are small and must be lit in the same frame.
+  const job = bake({ rooms: [room], walls }, fixtures, window, origin, size, pitch)
+  let step = job.next()
+  while (!step.done) step = job.next()
+  const field = step.value
   field.door = new Vector3(...q.viewAt([q.doorX, 1.09, -0.41]))
   return field
 }
 
-function bake(house, fixtures, windows, origin, size, pitch) {
+function* bake(house, fixtures, windows, origin, size, pitch) {
   const nx = Math.round(size.x / pitch),
     ny = Math.round(size.y / pitch),
     nz = Math.round(size.z / pitch)
   const data = new Uint8Array(nx * ny * nz * 4)
-  function fill(x, y, z, X, Y, Z, fn) {
+  // A whole hall can span hundreds of thousands of cells. Pause between
+  // slices, keeping the original order of overlapping lights and shadows.
+  let cells = 0
+  function* fill(x, y, z, X, Y, Z, fn) {
     const left = max(0, floor((x - origin.x) / pitch)),
       right = min(nx, ceil((X - origin.x) / pitch))
     const front = max(0, floor((z - origin.z) / pitch)),
       back = min(nz, ceil((Z - origin.z) / pitch))
     const low = max(0, floor((y - origin.y) / pitch)),
       high = min(ny, ceil((Y - origin.y) / pitch))
-    for (let k = front; k < back; k++)
+    if (right <= left || high <= low) return
+    for (let k = front; k < back; k++) {
+      cells += (right - left) * (high - low)
+      if (cells > 65536) {
+        cells = 0
+        yield
+      }
       for (let j = low; j < high; j++) {
         let u = origin.x + (left + 0.5) * pitch
         const v = origin.y + (j + 0.5) * pitch,
@@ -89,11 +102,12 @@ function bake(house, fixtures, windows, origin, size, pitch) {
         let offset = ((k * ny + j) * nx + left) * 4
         for (let i = left; i < right; i++, u += pitch, offset += 4) fn(offset, u, v, w)
       }
+    }
   }
   for (const q of house.rooms) {
     if (q.outside) continue
     const { x, z, X, Z, floor: y, ceiling: Y } = q
-    fill(x - 0.6, y - 0.32, z - 0.6, X + 0.6, Y + 0.32, Z + 0.6, (i, u, v, w) => {
+    yield* fill(x - 0.6, y - 0.32, z - 0.6, X + 0.6, Y + 0.32, Z + 0.6, (i, u, v, w) => {
       const distance = min(u - x, X - u, w - z, Z - w, (v - y) * 2, (Y - v) * 2)
       const amount = max(0, min(1, 0.8 + distance * 1.36))
       data[i + 3] = max(data[i + 3], 255 * amount)
@@ -106,7 +120,7 @@ function bake(house, fixtures, windows, origin, size, pitch) {
     const { x, y, z, X, Y, Z } = q
     const furnishing = q.kind === 'furniture'
     const r = furnishing ? 0.69 : 1.13
-    fill(x - r, y - r, z - r, X + r, Y + r, Z + r, (i, u, v, w) => {
+    yield* fill(x - r, y - r, z - r, X + r, Y + r, Z + r, (i, u, v, w) => {
       if (!data[i + 3]) return
       const dx = max(x - u, u - X, 0),
         dy = max(y - v, v - Y, 0),
@@ -117,17 +131,17 @@ function bake(house, fixtures, windows, origin, size, pitch) {
       data[i] = 255 - (255 - data[i]) * (1 - shade * f * f * f)
     })
   }
-  function pool(channel, x, y, z, w, h, d, power) {
-    fill(x - w, y - h, z - d, x + w, y + h, z + d, (i, u, v, k) => {
+  function* pool(channel, x, y, z, w, h, d, power) {
+    yield* fill(x - w, y - h, z - d, x + w, y + h, z + d, (i, u, v, k) => {
       if (!data[i + 3]) return
       const f = max(0, 1 - ((u - x) / w) ** 2 - ((v - y) / h) ** 2 - ((k - z) / d) ** 2)
       data[i + channel] = 255 - (255 - data[i + channel]) * (1 - power * f * f)
     })
   }
-  for (const source of windows) pool(1, ...source, 0.93)
+  for (const source of windows) yield* pool(1, ...source, 0.93)
   for (const [[x, y, z], power] of fixtures) {
     const reach = min(5.35, 1.89 + power * 0.86)
-    pool(2, x, y, z, reach, reach * 0.85, reach, min(1, 0.26 + power * 0.21))
+    yield* pool(2, x, y, z, reach, reach * 0.85, reach, min(1, 0.26 + power * 0.21))
   }
   const map = new Data3DTexture(data, nx, ny, nz)
   map.minFilter = map.magFilter = LinearFilter

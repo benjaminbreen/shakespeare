@@ -336,16 +336,17 @@ function stringcourses(b, width, choir) {
   }
 }
 
-function sideWall(b, length, marks, s, gothic, choir, eave, rich, distant) {
+function* sideWall(b, length, marks, s, gothic, choir, eave, rich, distant) {
   const span = length - aisle,
     offset = high - aisle
-  b.local(s * aisle, 0, (length + aisle) * 0.5, (s * PI) / 2, () => {
+  yield* b.localSteps(s * aisle, 0, (length + aisle) * 0.5, (s * PI) / 2, function* () {
     if (!distant) stringcourses(b, span, choir)
     for (const y of [22.56, eave - 1.27, eave - 0.27, eave])
       b.box(s * 3.5, y, offset + 0.081, span + 7, 0.262, 0.52, honey)
     const station = (z) => s * ((length + aisle) * 0.5 - z)
     if (!distant) light(b, station(11.45), 22.972, offset, 3.15, eave - 24.88, 2)
     for (let i = 1; i < marks.length; i++) {
+      if (i % 2 === 1 && !distant) yield
       const x = station((marks[i - 1] + marks[i]) * 0.5)
       const pitch = marks[i] - marks[i - 1]
       const width = pitch * (gothic ? 0.64 : 0.45)
@@ -379,8 +380,8 @@ function sideWall(b, length, marks, s, gothic, choir, eave, rich, distant) {
   })
 }
 
-function arm(b, angle, length, marks, { choir = false, nave = false, north = false, full = false, south = false } = {}) {
-  b.local(0, 0, 0, angle, () => {
+function* arm(b, angle, length, marks, { choir = false, nave = false, north = false, full = false, south = false } = {}) {
+  yield* b.localSteps(0, 0, 0, angle, function* () {
     const eave = choir ? 34.21 : 32.57,
       summit = choir ? 43.57 : 39.62
     b.box(0, 8.653, (length + aisle) * 0.5, aisle * 2, 17.666, length - aisle, caen, null, 'stone')
@@ -398,7 +399,7 @@ function arm(b, angle, length, marks, { choir = false, nave = false, north = fal
     for (const s of sides) {
       const eastAisle = north ? s < 0 : s > 0
       const rich = choir ? s > 0 : north && eastAisle
-      sideWall(
+      yield* sideWall(
         b,
         length,
         marks,
@@ -443,6 +444,7 @@ function arm(b, angle, length, marks, { choir = false, nave = false, north = fal
       'stone',
       [6, 4.6],
     )
+    yield
     b.local(0, 0, length, 0, () => {
       if (choir) eastFront(b)
       else otherFront(b, nave, north, full, south)
@@ -679,11 +681,20 @@ function sermonHouse(b) {
 // With south set, the south elevations of the choir, nave and transept get
 // their full detail, for the view from the south churchyard. Without it they
 // are drawn in silhouette, as the north yard sees them.
-export function cathedral(b, { full = false, south = false } = {}) {
+export function cathedral(b, options) {
+  for (const _ of cathedralSteps(b, options)) { /* synchronous build */ }
+}
+export function* cathedralSteps(b, { full = false, south = false } = {}) {
   crossing(b)
-  arm(b, 0, eastEnd, eastBays, { choir: true, full, south })
-  arm(b, PI, westEnd, divisions(westEnd, 11, false), { nave: true, full, south })
-  for (const s of sides) arm(b, (s * PI) / 2, transept, transeptBays, { north: s > 0, full, south })
+  yield
+  yield* arm(b, 0, eastEnd, eastBays, { choir: true, full, south })
+  yield
+  yield* arm(b, PI, westEnd, divisions(westEnd, 11, false), { nave: true, full, south })
+  for (const s of sides) {
+    yield
+    yield* arm(b, (s * PI) / 2, transept, transeptBays, { north: s > 0, full, south })
+  }
+  yield
   // Valleys where aisle roofs meet at the four corners of the crossing.
   for (const x of sides)
     for (const z of sides) {

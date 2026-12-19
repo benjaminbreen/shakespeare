@@ -251,7 +251,7 @@ function handwork(b, books = 5) {
   candle(b, -0.949, 0.88, 0.15)
 }
 
-export function furnish(b, house, lamps) {
+export function* furnish(b, house, lamps) {
   function object(x, z, y, angle, width, depth, h, work) {
     b.local(x, y, z, angle, () => work(b))
     const across = Math.abs(sin(angle)) > 0.9
@@ -277,6 +277,7 @@ export function furnish(b, house, lamps) {
       b.cyl(i * 0.527, 8.26, 0.152, 0.069, 0.126, 0.082, gilt, 8, [PI / 2, 0, 0])
     }
   })
+  yield
   // N. Nothing between the west screen and the door at the high end.
   object(-36.95, 16.25, 0.04, -half, 3.15, 0.945, 0.29, () => b.local(0, 0, -0.48, 0, () => hearth(b)))
   lamps.push([[-37.02, 0.667, 16.25], 4.07])
@@ -295,6 +296,7 @@ export function furnish(b, house, lamps) {
     b.beam([x, 3.04, 12], [x, 3.04, 13.1], 0.051, 0.052, brass, 'metal')
     b.rod([x, 3.04, 13.1], [x, 2.95, 13.1], 0.028, brass, 5)
   }
+  yield
   // Linen and iron-bound coffers along the south side of the passage.
   for (const x of [-42.5, -39.79]) {
     object(x, 31.56, 0.04, PI, 1.41, 0.65, 0.587, chest)
@@ -316,6 +318,7 @@ export function furnish(b, house, lamps) {
   candle(b, -42.96, 0.63, 31.6)
   lamps.push([[-42.96, 1.08, 31.6], 1.32])
 
+  yield
   // The north lodging and the work left out by its occupants.
   for (const x of [-37.37, -40.98]) object(x, 10.31, 0.04, PI, 1.29, 2.03, 0.671, truckle)
   object(-37.03, 7.21, 0.04, -half, 1.41, 0.65, 0.587, chest)
@@ -349,6 +352,7 @@ export function furnish(b, house, lamps) {
       const x = -50.83 + i * 1.092
       b.box(x, h * 1.26 + 3.65, 11.72, 0.137, 0.177, 5.41, oak, null, 'wood')
     }
+  yield
   // Parlour. Leave the postern and the stair door in view from one another.
   for (const level of [0.04, 4.04]) {
     b.local(-51.1, level, 11.75, half, () => panel(b, 5.16, 1.21, 10, true))
@@ -359,6 +363,7 @@ export function furnish(b, house, lamps) {
   object(-49.17, 12.26, 0.04, 0, 2.34, 1.02, 0.891, handwork)
   lamps.push([[-50.119, 1.375, 12.41], 1.26])
   object(-49.07, 13.71, 0.04, 0, 1.31, 0.35, 0.41, () => board(b, 1.31, 0.41, 0.35))
+  yield
   // Great chamber. The old carved ceiling had gilded pendants. A simple
   // cusped canopy over the floor distinguishes it from the flat parlour.
   for (let i = 0; i < 5; i++) {
@@ -413,6 +418,7 @@ export function furnish(b, house, lamps) {
   object(-46.59, 12.38, 4.04, half, 2.34, 1.02, 0.891, () => handwork(b, 3))
   object(-46.5, 9.64, 4.04, 0, 1.41, 0.65, 0.587, chest)
   lamps.push([[-46.44, 5.37, 13.33], 2.02])
+  yield
   // Kitchen. A central path links both doors. Smoke discolours the breast.
   object(-33.76, 26.02, 0.04, 0, 3.17, 0.96, 1.45, () =>
     b.local(0, 0, -0.47, 0, () => {
@@ -471,6 +477,7 @@ export function furnish(b, house, lamps) {
     b.cyl(x, h, z, 0.333, 0.333, 0.064, oak, 14)
     house.box(x, z, 0.781, 0.78, 0, 0.891, 'furniture')
   }
+  yield
   // Open shelves against the kitchen’s east wall.
   b.local(-27.4, 0, 28.88, -half, () => {
     for (const x of [-1.47, 1.47]) b.box(x, 1.28, 0.294, 0.135, 2.51, 0.43, oak, null, 'wood')

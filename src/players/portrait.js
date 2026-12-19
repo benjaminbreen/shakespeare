@@ -5,6 +5,7 @@ import { sheet, sweep } from './sculpt.js'
 import { random } from './random.js'
 import { complexion } from './likeness.js'
 import { coiffure } from './coiffure.js'
+import { streetPattern } from './detail.js'
 import { pinna } from './ear.js'
 import { S } from '../settings.js'
 import { look } from './surface.js'
@@ -56,6 +57,8 @@ export function portrait(parent, mats, traits, kit, fine) {
     skin = col(traits.skin)
   const rand = random(id + 221),
     b = new Batch()
+  const figure = kit.figure
+  if (figure) b.panels = []
   const warmth = Math.min(1, skin.r * 1.63)
   const blush = skin.clone().lerp(col(0xb84835), 0.18 + 0.57 * warmth)
   const temple = col(0x735060)
@@ -934,7 +937,7 @@ export function portrait(parent, mats, traits, kit, fine) {
   }
   // When the chin dips, bend the free ends forward along the ruff.
   // Work in the doublet's frame, where the linen stays level.
-  function clearRuff(pos) {
+  function clearRuff(pos, rows) {
     const neck = parent.parent
     neck.updateMatrix()
     const m = neck.matrix.elements
@@ -943,8 +946,8 @@ export function portrait(parent, mats, traits, kit, fine) {
       nz = m[9] * parent.scale.z
     const gap = neck.position.y * 0.098
     const lift = 1 / max(0.25, ny + 0.55 * nz)
-    for (let i = chinStart; i < moving.length; i++) {
-      const k = moving[i][0]
+    for (let i = rows.length - 1; i >= 0 && rows[i] >= chinStart * strideSize; i--) {
+      const k = weights[rows[i]]
       const depth = 0.012 - gap - (nx * pos[k] + ny * pos[k + 1] + nz * pos[k + 2])
       if (depth <= 0) continue
       const bend = (depth * depth * lift) / (depth + 0.012)
@@ -956,15 +959,34 @@ export function portrait(parent, mats, traits, kit, fine) {
   furrows()
   beard()
   shape(b.bins.get('base'))
-  for (const point of moving) {
-    const k = point[0],
-      pos = b.bins.get('base').pos
-    point[1] = pos[k]
-    point[2] = pos[k + 1]
-    point[3] = pos[k + 2]
+  // Each row starts with the vertex and its fitted position, followed by
+  // the weights computed by panel. Keep the hot loop on contiguous data.
+  const strideSize = 14
+  const weights = new Float64Array(moving.length * strideSize)
+  const rows = new Uint32Array(moving.length)
+  const fitted = b.bins.get('base').pos
+  for (let i = 0; i < moving.length; i++) {
+    const row = rows[i] = i * strideSize
+    const k = moving[i][0]
+    weights.set(moving[i], row)
+    weights[row + 1] = fitted[k]
+    weights[row + 2] = fitted[k + 1]
+    weights[row + 3] = fitted[k + 2]
   }
+  moving.length = 0
   b.finish(base, { base: complexion(mats) })
-  const { position, uv, color } = base.children[0].geometry.attributes
+  const geometry = base.children[0].geometry
+  const { position, uv, color } = geometry.attributes
+  let streetRows
+  if (figure) {
+    const pattern = streetPattern(geometry, b.panels)
+    figure.patterns.push(pattern)
+    b.panels.length = 0
+    const used = new Uint8Array(position.count)
+    const indices = geometry.index.array
+    for (let i = pattern.first; i < indices.length; i++) used[indices[i]] = 1
+    streetRows = rows.filter((row) => used[weights[row] / 3])
+  }
   position.setUsage(T.DynamicDrawUsage)
   uv.setUsage(T.DynamicDrawUsage)
   // The shader needs the eye's rest position as well as the moving iris
@@ -974,6 +996,11 @@ export function portrait(parent, mats, traits, kit, fine) {
   base.children[0].geometry.setAttribute('eyeRest', new T.BufferAttribute(rest, 4))
   cache.clear()
   const hairMotion = coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape)
+  if (figure) {
+    figure.patterns.push(streetPattern(parent.getObjectByName('Hair').children[0].geometry, b.panels))
+    b.panels = null
+    figure.drawFace = drawFace
+  }
   const wear = group(parent)
   wear.name = 'Headwear'
 
@@ -1002,6 +1029,7 @@ export function portrait(parent, mats, traits, kit, fine) {
   const ownLid = 0.7 + 0.6 * (lidSeed - Math.floor(lidSeed))
   const ivory = S.figures.skinDetail ? [0.62, 0.56, 0.47] : [0.48, 0.34, 0.22]
 
+  let frame, dirty
   return (t, blink, gaze, brow, speak, smile, close, emotion, pose, stride) => {
     if (!close && !wasClose) return
     wasClose = close
@@ -1033,6 +1061,18 @@ export function portrait(parent, mats, traits, kit, fine) {
     const innerBrow = tired ? 0.005 : wary ? -0.0038 : 0
     // O and U round the lips forward. E and I draw the corners apart.
     const round = close ? (pose?.round ?? speak * (0.27 - 0.23 * smile)) : 0
+    hairMotion(t, stride, pose)
+    frame = { shut, raise, open, grin, press, bite, lift, tuck, smileFold, uneven, innerBrow, round,
+      gaze, close, tired, up }
+    dirty = true
+    if (!figure?.defer) drawFace(false)
+  }
+
+  function drawFace(far, changed) {
+    if (!dirty && !changed) return
+    dirty = false
+    const { shut, raise, open, grin, press, bite, lift, tuck, smileFold, uneven, innerBrow, round,
+      gaze, close, tired, up } = frame
     const showTeeth = ss((open - 0.002) / 0.006) * (1 - 0.8 * max(0, round))
     if (showTeeth !== lastTeeth) {
       for (const [i, k] of teeth.entries()) {
@@ -1044,8 +1084,13 @@ export function portrait(parent, mats, traits, kit, fine) {
       lastTeeth = showTeeth
     }
     const pos = position.array
-    for (let i = 0; i < moving.length; i++) {
-      const [k, x, y, z, fold, arch, jaw, corner, lip, cheek, blinkZ, purse, blinkX = 0, upper = 0] = moving[i]
+    const active = far ? streetRows : rows
+    for (let i = 0; i < active.length; i++) {
+      const r = active[i]
+      const k = weights[r], x = weights[r + 1], y = weights[r + 2], z = weights[r + 3]
+      const fold = weights[r + 4], arch = weights[r + 5], jaw = weights[r + 6], corner = weights[r + 7]
+      const lip = weights[r + 8], cheek = weights[r + 9], blinkZ = weights[r + 10], purse = weights[r + 11]
+      const blinkX = weights[r + 12], upper = weights[r + 13]
       const side = Math.sign(x)
       // The near corner of a smile rises first. The lower lid follows
       // the cheek, while a full blink still meets on the shared seam.
@@ -1062,7 +1107,7 @@ export function portrait(parent, mats, traits, kit, fine) {
         z - open * 0.25 * jaw + round * purse * 0.008 + smileSide * (0.39 * cheek - 0.25 * corner)
         + blinkZ * lid - lip * 0.004 * bite + purse * 0.002 * press
     }
-    if (chinStart >= 0) clearRuff(pos)
+    if (chinStart >= 0) clearRuff(pos, active)
     position.needsUpdate = true
     const glance = close ? gaze * 0.72 : 0,
       down = tired ? 0.38 : 0
@@ -1076,6 +1121,5 @@ export function portrait(parent, mats, traits, kit, fine) {
     uv.clearUpdateRanges()
     uv.addUpdateRange(pupils[0][0], pupils.at(-1)[0] + 2 - pupils[0][0])
     uv.needsUpdate = true
-    hairMotion(t, stride, pose)
   }
 }

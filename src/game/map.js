@@ -19,6 +19,7 @@ import { G, $, sin, cos, PI, hypot, min, max, clamp, atan2, vec } from './sessio
 import { bank } from '../places/bankside.js'
 import { frame as south, width as river } from '../world/thames.js'
 import { wharfEdge, axis, ways, fronts } from '../south/plan.js'
+import { lanes } from '../world/east.js'
 import { bounds } from '../places/place.js'
 import { greyhound, cross, crossing } from '../west/walk.js'
 import { farShore } from './travel.js'
@@ -45,6 +46,9 @@ const EW = PI / 2
 const london = () => [
   { t: 'St Paul’s', x: crossing[0], z: crossing[1] + 41, a: EW, k: 'great' },
   { t: 'Cheapside', x: 0, z: 14, a: EW, k: 'street', run: [-7, 66] },
+  { t: 'Poultry', x: 0, z: 86, a: EW, k: 'street' },
+  { t: 'Cornhill', x: 0, z: 118, a: EW, k: 'street' },
+  { t: 'To St Helen’s', x: 34, z: 136, k: 'lane' },
   { t: 'Paul’s Churchyard', x: 9, z: -121, a: EW, k: 'street', or: [18, 0.5] },
   { t: 'Thames', x: wharfEdge - river * 0.5, z: axis + 22, a: EW, k: 'water' },
   { t: 'Bankside', x: south.x - 3.6, z: south.z + 44, a: EW, k: 'street', run: [south.z - 110, south.z + 110] },
@@ -280,11 +284,13 @@ function survey() {
     const past = solid.filter((b) => b.z > bounds.city[3] && b.x > -30 && b.X < 30)
     const north = min(9, ...past.filter((b) => b.x > 0).map((b) => b.x)),
       low = max(-9, ...past.filter((b) => b.X < 0).map((b) => b.X))
-    road(low, north, bounds.city[3], 900)
+    road(low, north, bounds.city[3], 69)
     for (const k of ['carter', 'knight', 'thames']) road(...fronts[k])
     road(south.x - 6.9, south.x - 0.25)
     ground = new Path2D()
     lay(...bounds.city)
+    for (const box of lanes) lay(...box)
+    lay(34,42,130.55,141.45)
     for (const k in ways) lay(...ways[k])
     for (const [a, b, c, d] of [
       [-33.55, 33.55, 0.25, 34.4],
@@ -300,6 +306,7 @@ function survey() {
     road(-68, -56.4)
     ground = new Path2D()
     lay(...bounds.helen)
+    lay(-67.45,-56.55,-41,41)
   } else if (here.id === 'windsor') {
     ground = new Path2D()
     lay(...bounds.windsor)
@@ -310,7 +317,20 @@ function survey() {
     { t: 'The playwright’s desk', x: 0, z: -14, k: 'place' },
     { t: 'The green gate', x: 0, z: 15.9, k: 'place' },
   )
-  if (here.id === 'helen') labels.push({ t: 'Crosby Place', x: -46, z: 22, k: 'place' })
+  if (here.id === 'helen') labels.push(
+    { t: 'Crosby Place', x: -46, z: 22, k: 'place' },
+    { t: 'To Cheapside', x: -62, z: 39, k: 'lane' },
+    { t: 'To Spital Fields', x: -62, z: -39, k: 'lane' },
+  )
+  if (here.id === 'edge') labels.push(
+    { t: 'To St Helen’s', x: 0, z: 39, k: 'lane' },
+    { t: 'To Shacklewell', x: -1.8, z: -39, k: 'lane' },
+  )
+  if (here.id === 'hamlet') labels.push(
+    { t: 'To Spital Fields', x: 1, z: 39, k: 'lane' },
+    { t: 'To Stoke Newington', x: 5.4, z: -39, k: 'lane' },
+  )
+  if (here.id === 'village') labels.push({ t: 'To Shacklewell', x: 0, z: 39, k: 'lane' })
   if (here.id === 'windsor')
     labels.push(
       { t: 'Kitchen Court', x: 16, z: 14, k: 'place' },

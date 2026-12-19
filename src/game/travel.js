@@ -1,8 +1,10 @@
 // Going from one walk to another, the views of Bankside, and keeping the
 // City walk in the browser.
+import { roads } from './roads.js'
 import { readWalk, saveWalk } from '../cheap/save.js'
 import { prune } from '../things/labels.js'
 import { settlement, walks } from '../places/settlements.js'
+import { openHouseSteps } from '../houses/household.js'
 import { generated } from '../places/place.js'
 import { outfit } from '../play/street-tools.js'
 import { journal, street } from '../cheap/street.js'
@@ -64,12 +66,12 @@ export const farShore = () => kept?.district || null
 // Build the City: its district, its place, its book and its street.
 // `fresh` forgets the walk kept in the browser. Will's figure is lent to
 // the street, so he is put back where he stood.
-function raiseCity(fresh) {
+function raiseCity(fresh, prepared) {
   const at = G.p.clone(),
     turn = G.will.root.rotation.y
-  const district = settlement('city', G.seed)
+  const district = prepared ?? settlement('city', G.seed)
   const here = generated(district, game)
-  scene.add(district.root)
+  if (!prepared) scene.add(district.root)
   const book = (G.bookOfCheap = journal(say, G.bookOfCheap?.clips))
   let saved = fresh ? null : readWalk(G.seed)
   if (saved) {
@@ -101,6 +103,7 @@ function razeCity(c) {
 // Leave whatever place Will is in. Bankside is hidden, a generated walk
 // is taken down, and the City is kept if Will stays in London.
 function leave(stay) {
+  approaches.clear()
   G.place.props?.warp()
   G.thief?.reset()
   remember()
@@ -234,6 +237,57 @@ export function visit(id, shop = null, fresh = false, resume = false) {
   if (city) city.day(G.period)
   if (door) roam()
   moor()
+}
+
+// On foot, the departing walk stays available for the return journey.
+// It keeps the same actors, rooms and story. The next walk has its own
+// coordinate frame but shares the clock, player and direction of travel.
+const approaches = roads({ add(root) { scene.add(root) } }, function* (district) {
+  if (district.id === 'city') {
+    const c = raiseCity(false,district)
+    c.city.leave()
+    $('county').textContent = G.place.label
+    return c
+  }
+  const household = district.house ? yield* openHouseSteps(district,game) : null
+  const here = generated(district,game,household)
+  here.props = outfit(here,G.will,()=>G.yaw,say)
+  return {place: here}
+})
+
+function enterRoad(row,gate) {
+  const actor = G.city?.world.will || G.traveller
+  const [x,z] = gate.point(G.p.x,G.p.z)
+  const [vx,vz] = gate.vector(actor.vx,actor.vz)
+  const angle = G.will.root.rotation.y + gate.angle
+  const speed = G.moving
+  const yaw = G.yaw - gate.angle
+  const carried = G.props?.depart(gate)
+  G.thief?.reset()
+  remember()
+  G.city?.leave()
+  G.district = row.district
+  G.place = row.place
+  G.city = row.city || null
+  G.district.root.visible = true
+  $('county').textContent = G.place.label
+  if (G.city) {
+    G.city.leave(false)
+    G.place.blocks = G.city.day(G.period)
+  }
+  assignCast()
+  place(x,z,yaw,G.pitch,0,true)
+  Object.assign(G.city?.world.will || G.traveller,{vx,vz,speed,angle})
+  G.will.root.rotation.y = angle
+  G.moving = speed
+  G.props?.arrive(carried)
+  G.target = null
+  moor()
+  save.note({place:G.place.id})
+}
+
+export function onFoot() {
+  approaches.step(G,enterRoad)
 }
 
 // Each frame in London, keep the other shore in sight. On Bankside and on

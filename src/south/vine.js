@@ -10,7 +10,7 @@ const ink = '#372521',
   chalk = '#ffe1a1',
   ivy = '#29554a'
 const { sin, cos, PI } = Math
-function painting(wide) {
+function* painting(wide) {
   const w = wide ? 630 : 810,
     h = wide ? 116 : 510
   const { c, line, path, oval, at, finish } = atelier(w, h, 1.5)
@@ -137,6 +137,7 @@ function painting(wide) {
     for (const x of [4, 10, 26, 784, 800, 806]) line('M' + x + ' 0v510', x % 10 ? brass : ink, 5)
   }
   for (let i = 0; i < 14000; i++) {
+    if (i % 3500 === 0) yield
     c.fillStyle = i % 2 ? '#45170421' : '#fff3b42b'
     c.fillRect(w * r(), h * r(), 0.21 + r(), 0.3 + 2 * r())
   }
@@ -145,9 +146,10 @@ function painting(wide) {
   return new T.MeshStandardMaterial({ map, vertexColors: true, side: T.DoubleSide, roughness: 0.94 })
 }
 
-export function vineMaterials(b) {
-  b.material('fox', painting(false))
-  b.material('vine', painting(true))
+export function* vineMaterials(b) {
+  b.material('fox', yield* painting(false))
+  yield
+  b.material('vine', yield* painting(true))
 }
 
 export function paintedCloth({ b, box }, x, z, a, w, h) {

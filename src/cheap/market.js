@@ -2,6 +2,7 @@ import * as T from 'three'
 import { heightAt } from '../world/ground.js'
 import { rng } from '../motion.js'
 import { Batch, raw, tint } from '../players/geometry.js'
+import { sheetNormals } from '../players/sculpt.js'
 import { mark } from '../things/labels.js'
 import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
@@ -838,6 +839,7 @@ function cloth(group) {
   mesh.name = 'Silk • display lengths'
   const field = geo.attributes.position
   field.setUsage(T.DynamicDrawUsage)
+  geo.attributes.normal.setUsage(T.DynamicDrawUsage)
   return (t) => {
     const gust = 0.65 + 0.35 * sin(1.17 * t)
     for (const p of points) {
@@ -846,7 +848,7 @@ function cloth(group) {
       field.setXYZ(p.k, p.x + p.dirX * (p.folds + wave), p.y + 0.21 * wave, p.z + p.dirZ * (p.folds + wave))
     }
     field.needsUpdate = true
-    geo.computeVertexNormals()
+    sheetNormals(geo)
   }
 }
 function provisions(group, r) {

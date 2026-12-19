@@ -36,9 +36,33 @@ export function lanes(solids, paths = true) {
   function line(a, b, r = 0.36, obstacles) {
     const dx = b.x - a.x,
       dz = b.z - a.z
+    // Follow the segment through the six-metre cells. Boxes spill .8 m
+    // into neighbouring cells, including at a diagonal corner. Test the
+    // original segment against each candidate, so a doorway keeps its
+    // exact clearance even when its leaf lies in the next cell.
+    if (!Number.isFinite(dx) || !Number.isFinite(dz)) return false
+    if (!obstacles && r <= .8 && abs(dx) + abs(dz) < 1024) {
+      let x = cell(a.x), z = cell(a.z)
+      const X = cell(b.x), Z = cell(b.z)
+      const sx = Math.sign(dx), sz = Math.sign(dz)
+      let tx = dx ? ((x + (dx > 0 ? 1 : 0)) * 6 - a.x) / dx : Infinity
+      let tz = dz ? ((z + (dz > 0 ? 1 : 0)) * 6 - a.z) / dz : Infinity
+      for (;;) {
+        const list = bins.get(key(x,z))
+        if (list && !line(a,b,r,list)) return false
+        if (x === X && z === Z) return true
+        if (x !== X && (z === Z || tx < tz)) {
+          x += sx
+          tx += abs(6 / dx)
+        } else {
+          z += sz
+          tz += abs(6 / dz)
+        }
+      }
+    }
     const ix = 1 / (dx || 1e-8),
       iz = 1 / (dz || 1e-8)
-    for (const k of obstacles || (Math.abs(dx) + Math.abs(dz) + r < 0.8 ? nearby(a) : blocks)) {
+    for (const k of obstacles || blocks) {
       if (
         (a.x < k.x - r && b.x < k.x - r) ||
         (a.x > k.X + r && b.x > k.X + r) ||
@@ -145,7 +169,10 @@ export function lanes(solids, paths = true) {
 // sight of each other. `line(a, b, r)` says whether a body of radius r can
 // pass straight from a to b.
 export function routes(posts, line) {
-  const graph = posts.map((p) => posts.map((q) => (line(p, q) ? distance(p, q) : Infinity)))
+  // An actor usually walks straight to the next stop. Build a row of
+  // the visibility graph only when a detour actually visits that post.
+  const graph = new Array(posts.length)
+  const links = (i) => graph[i] ??= posts.map(q => line(posts[i], q) ? distance(posts[i], q) : Infinity)
   function path(start, end) {
     if (line(start, end)) return [end]
     const visits = posts.map((p) => (line(start, p, 0.24) ? distance(start, p) : Infinity))
@@ -172,8 +199,9 @@ export function routes(posts, line) {
         return route
       }
       closed.add(i)
+      const row = links(i)
       for (let k = 0; k < posts.length; k++) {
-        const d = visits[i] + graph[i][k]
+        const d = visits[i] + row[k]
         if (d < visits[k]) {
           visits[k] = d
           prev[k] = i

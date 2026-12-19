@@ -1084,6 +1084,10 @@ export function grove(parent, seed = 1593) {
   }
   let flutter
   function finish() {
+    const job = finishSteps()
+    while (!job.next().done) continue
+  }
+  function* finishSteps() {
     grain ??= barkTexture()
     canopy ??= foliageTexture()
     contactTexture ??= contactMap()
@@ -1119,10 +1123,14 @@ export function grove(parent, seed = 1593) {
       depthWrite: false,
     })
     wood.paint(parent, timber)
+    yield
     solid.paint(parent, new T.MeshLambertMaterial(options))
     soil.paint(parent, new T.MeshLambertMaterial({ ...options, map: earth }))
+    yield
     leaves.paint(parent, foliage, true, depth)
+    yield
     meadow.paint(parent, foliage, false)
+    yield
     shade.paint(parent, darken, false)
     if (drift.length) {
       const geo = new T.IcosahedronGeometry(1, 0)
@@ -1155,5 +1163,5 @@ export function grove(parent, seed = 1593) {
     })
     flutter.instanceMatrix.needsUpdate = true
   }
-  return { tree, hedge, garden, patch, finish, update }
+  return { tree, hedge, garden, patch, finish, finishSteps, update }
 }

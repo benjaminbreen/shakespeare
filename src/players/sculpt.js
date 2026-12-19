@@ -1,5 +1,37 @@
 // Adapted from the Plague Simulator V2 portrait renderer.
-import { raw, tau, vec, tint } from './geometry.js'
+import { BufferAttribute, BufferGeometry, Float32BufferAttribute } from 'three'
+import { tau, vec } from './geometry.js'
+
+// Area-weighted vertex normals on an indexed sheet. Accumulate directly
+// into packed XYZ triples, both at tailoring time and for windblown cloth.
+export function sheetNormals(geometry) {
+  const { position, normal } = geometry.attributes
+  const p = position.array, n = normal.array, index = geometry.index.array
+  n.fill(0)
+  for (let i = 0; i < index.length; i += 3) {
+    const a = 3 * index[i], b = 3 * index[i + 1], c = 3 * index[i + 2]
+    const ux = p[c] - p[b], uy = p[c + 1] - p[b + 1], uz = p[c + 2] - p[b + 2]
+    const vx = p[a] - p[b], vy = p[a + 1] - p[b + 1], vz = p[a + 2] - p[b + 2]
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
+    n[a] += x
+    n[a + 1] += y
+    n[a + 2] += z
+    n[b] += x
+    n[b + 1] += y
+    n[b + 2] += z
+    n[c] += x
+    n[c + 1] += y
+    n[c + 2] += z
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const x = n[i], y = n[i + 1], z = n[i + 2]
+    const scale = 1 / (Math.sqrt(x * x + y * y + z * z) || 1)
+    n[i] = x * scale
+    n[i + 1] = y * scale
+    n[i + 2] = z * scale
+  }
+  normal.needsUpdate = true
+}
 
 // A shaped sheet, optionally joined around a seam. Keep two UVs at the join
 // but average the normals so light passes over the seam without a crease.
@@ -27,7 +59,12 @@ export function sheet(
       if (i && j) index.push(k - columns - 2, k - columns - 1, k, k - columns - 2, k, k - 1)
     }
   if (reverse) index.reverse()
-  const shape = raw(pos, tex, index)
+  const shape = new BufferGeometry()
+  shape.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  shape.setAttribute('uv', new Float32BufferAttribute(tex, 2))
+  shape.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length), 3))
+  shape.setIndex(index)
+  sheetNormals(shape)
   if (wrap) {
     const n = shape.attributes.normal,
       a = vec(),
@@ -41,6 +78,10 @@ export function sheet(
     }
   }
   const offset = b.bins.get(material)?.color.length || 0
+  if (b.panels) {
+    const first = b.bins.get(material)?.index.length || 0
+    b.panels.push({ first, offset: offset / 3, columns, rows, reverse, wrap })
+  }
   b.add(shape, 0, 0, 0, 1, 1, 1, color, null, material, uv)
   const values = b.bins.get(material).color
   for (let i = 0; i < light.length; i++) {

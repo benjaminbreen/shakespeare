@@ -444,7 +444,7 @@ function roof(b, half, n, r) {
   board(b, x, stack + 0.078, z, 0.55, 0.029, 0.59, iron)
 }
 
-function range(b, start, end, houses, shops, offset, register) {
+function* range(b, start, end, houses, shops, offset, register) {
   const w = end - start,
     x = (start + end) / 2
   // A continuous back wall with one partition between each pair of bays.
@@ -476,18 +476,21 @@ function range(b, start, end, houses, shops, offset, register) {
   }
   const width = w / shops
   for (let i = 0; i < shops; i++) {
+    if (i % 2 === 0) yield
     const u = start + (i + 0.5) * width
     b.local(u, 0, 0, 0, () => {
       const front = shop(b, width, i + offset)
       register(u, { ...front, width, depth: 8.9, seed: 1511 * (i + offset) + 61 })
     })
   }
-  for (let i = 0; i < houses; i++)
+  for (let i = 0; i < houses; i++) {
+    if (i % 2 === 0) yield
     b.local(start + ((i + 0.5) * w) / houses, 0, 0, 0, () => dwelling(b, w / houses, i + offset))
+  }
 }
 
-export function gold(b, register) {
-  range(b, -24, 5.06, 7, 10, 1, register)
+export function* gold(b, register) {
+  yield* range(b, -24, 5.06, 7, 10, 1, register)
   // The caller sets an eighth house with a playable shop at x = 9.
-  range(b, 12.94, 24, 2, 3, 12, register)
+  yield* range(b, 12.94, 24, 2, 3, 12, register)
 }

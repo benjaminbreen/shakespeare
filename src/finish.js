@@ -74,6 +74,7 @@ const shade =
   common +
   `
 uniform float focus, weight, sunPower;
+uniform bool dense;
 uniform float exposure, contrast, saturation, shafts, bloom, mirror, vignette, grainAmount;
 uniform sampler2D veil;
 uniform vec3 sunColour;
@@ -222,25 +223,37 @@ void main(){
     daylight*=mix(vec3(1.),tint,light.a*(.30+.70*mid));
   }
   float occlusion=0.;
-  if(d<clipRange.y*.97){
+  if(weight>.001 && d<clipRange.y*.97){
     float r=clamp(.26/(d*pixel.y*focus),2.3,13.);
     float angle=fract(dot(floor(gl_FragCoord.xy),vec2(.25,.625)))*.78;
     vec2 a=vec2(cos(angle),sin(angle));
     vec2 b=vec2(-a.y,a.x);
     occlusion=slice(a,d,1.86)+slice(b,d,1.86);
-    occlusion+=slice((a+b)*.707,d,r)+slice((b-a)*.707,d,r);
-    occlusion+=.65*(slice(a,d,r*1.72)+slice(b,d,r*1.72));
+    // In a dense picture neighbouring pixels already sample several
+    // directions. Combine the two outer rings at their weighted radius.
+    if(dense){
+      occlusion+=1.65*(slice((a+b)*.707,d,r*1.28)+slice((b-a)*.707,d,r*1.28));
+    }else{
+      occlusion+=slice((a+b)*.707,d,r)+slice((b-a)*.707,d,r);
+      occlusion+=.65*(slice(a,d,r*1.72)+slice(b,d,r*1.72));
+    }
     occlusion=min(.87,occlusion*.205)*(1.-.72*smoothstep(33.,99.,d));
   }
 
   // Four narrow taps put the shafts in focus. Spread the brightest details
   // over a wider angle to soften backlit roof edges and pool the lamplight.
   vec2 v=vec2(.00265*pixel.x/pixel.y,.00265);
-  vec4 light=.25*(texture2D(veil,tex+v)+texture2D(veil,tex-v)+
-    texture2D(veil,tex+vec2(v.x,-v.y))+texture2D(veil,tex+vec2(-v.x,v.y)));
-  vec2 u=v*4.7;
-  vec3 broad=.25*(texture2D(veil,tex+vec2(u.x,0.)).rgb+texture2D(veil,tex-vec2(u.x,0.)).rgb+
-    texture2D(veil,tex+vec2(0.,u.y)).rgb+texture2D(veil,tex-vec2(0.,u.y)).rgb);
+  vec4 light=vec4(0.);
+  vec3 broad=vec3(0.);
+  if(shafts*sunPower>.002 || bloom>.001){
+    light=.25*(texture2D(veil,tex+v)+texture2D(veil,tex-v)+
+      texture2D(veil,tex+vec2(v.x,-v.y))+texture2D(veil,tex+vec2(-v.x,v.y)));
+    if(bloom>.001){
+      vec2 u=v*4.7;
+      broad=.25*(texture2D(veil,tex+vec2(u.x,0.)).rgb+texture2D(veil,tex-vec2(u.x,0.)).rgb+
+        texture2D(veil,tex+vec2(0.,u.y)).rgb+texture2D(veil,tex-vec2(0.,u.y)).rgb);
+    }
+  }
   daylight*=1.-vec3(.91,.837,.74)*occlusion*weight;
   float facing=max(0.,dot(normalize(view),sunView));
   float phase=.29+2.25*pow(facing,4.)+1.42*pow(facing,22.);
@@ -362,6 +375,7 @@ export function finishingPass(renderer, light) {
     pixel: { value: new T.Vector2() },
     clipRange: { value: new T.Vector2() },
     focus: { value: 1 },
+    dense: { value: false },
     weight: { value: 1 },
     sunPower: { value: 0 },
     drift: { value: null },
@@ -479,15 +493,22 @@ export function finishingPass(renderer, light) {
     renderer.getDrawingBufferSize(size)
     const w = size.x,
       h = size.y
-    if (!target || target.width !== w || target.height !== h) {
+    // Keep four samples at normal resolution. A large high-DPI buffer
+    // still has two samples for silhouettes, with half the multisampled
+    // colour and depth storage on devices that support this sample count.
+    const ratio = renderer.getPixelRatio()
+    const dense = (ratio >= 1.42 && w * h > 1500000) || (ratio > 1.05 && w * h > 2100000)
+    if (!target || target.width !== w || target.height !== h || uniforms.dense.value !== dense) {
       release()
+      uniforms.dense.value = dense
       target = new T.WebGLRenderTarget(w, h, {
         colorSpace: T.SRGBColorSpace,
-        samples: Math.min(4, renderer.capabilities.maxSamples),
+        samples: Math.min(dense ? 2 : 4, renderer.capabilities.maxSamples),
         depthTexture: new T.DepthTexture(w, h),
         generateMipmaps: false,
       })
-      small = new T.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), {
+      const stride = dense ? 5 : 4
+      small = new T.WebGLRenderTarget(Math.ceil(w / stride), Math.ceil(h / stride), {
         depthBuffer: false,
         generateMipmaps: false,
       })
@@ -546,10 +567,12 @@ export function finishingPass(renderer, light) {
       uniforms.sunView.value
         .subVectors(light.position, light.target.position)
         .transformDirection(camera.matrixWorldInverse)
-      uniforms.sunPower.value = air
+      uniforms.sunPower.value = P.shafts ? air : 0
       uniforms.sunDepth.value = shadow.map.depthTexture
-      renderer.setRenderTarget(small)
-      renderer.render(haze, screen)
+      if (air * P.shafts > 0.002 || P.bloom > 0.001) {
+        renderer.setRenderTarget(small)
+        renderer.render(haze, screen)
+      }
       // In a conversation the graded picture goes to a buffer and a second
       // pass softens what lies off the subject. Otherwise nothing is added.
       const open = Math.min(2, lens.amount * P.focus)

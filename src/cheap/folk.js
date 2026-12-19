@@ -816,6 +816,9 @@ export function roster(seed, player, wardrobe, memories) {
     }
     const resident = citizens.get(name)
     if (name !== template || !wardrobe?.some((x) => x.slot === base.slot)) d.skin = resident.skin
+    // Only these pedestrians use the camera-dependent street meshes.
+    // Household costumes add their own fittings after the rig is made.
+    d.streetDetail = true
     const start = stops[0]
     const s = figure(d, i, start.x, start.z, start.a)
     const memory = (memories[name] ??= { visits: 0, favour: 0, wrong: 0, shared: false, news: false })

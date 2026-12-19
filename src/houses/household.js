@@ -1,9 +1,10 @@
+import { Group } from 'three'
 import { save } from '../world/save.js'
 import { clock } from '../world/clock.js'
 import { streetSound } from '../sound.js'
 import { doors } from './doors.js'
-import { houseProps } from './props.js'
-import { servants, eyes } from './staff.js'
+import { housePropSteps } from './props.js'
+import { servantSteps, eyes } from './staff.js'
 import { errands } from './errands.js'
 import { octoberEvening } from './day.js'
 import { court } from './court.js'
@@ -13,10 +14,41 @@ const records = save.section('households')
 const range = (p, [x, y, z]) => (abs(p.y - y) > 1.35 ? Infinity : hypot(p.x - x, p.z - z))
 
 export function openHouse(district, game) {
+  const job = openHouseSteps(district, game)
+  for (;;) {
+    const step = job.next()
+    if (step.done) return step.value
+  }
+}
+
+// A caller can pause at 'ready' or finish the district for a preview.
+// Calling return() before completion cancels the unfinished work.
+export function* openHouseSteps(district, game) {
   const { root, id, house, recipe } = district
   const windsor = id === 'windsor'
   const a = house.anchors
-  const state = {
+  const pending = new Group()
+  const state = {}
+  let staff, props, entering = false
+  try {
+    staff = yield* servantSteps({ root: pending, house }, windsor, state)
+    props = yield* housePropSteps(pending, a, windsor)
+    yield 'ready'
+    entering = true
+  } finally {
+    if (!entering) {
+      // Nothing in this group has been drawn. Release the private meshes,
+      // keeping shared materials and the contact texture in use elsewhere.
+      props?.dispose()
+      pending.traverse((o) => {
+        o.geometry?.dispose()
+        o.skeleton?.dispose()
+        if (o.isMesh && o.parent === pending) o.material.dispose()
+      })
+      pending.clear()
+    }
+  }
+  Object.assign(state, {
     doors: {},
     coat: false,
     linen: 'stand',
@@ -25,7 +57,7 @@ export function openHouse(district, game) {
     known: {},
     heard: {},
     ...records.read(id),
-  }
+  })
   if (windsor && document.body.dataset.audience && !state.position) {
     state.admitted = true
     state.doors.gallery = true
@@ -35,10 +67,12 @@ export function openHouse(district, game) {
   const [ax, ay, az, turn, width, height] = a.arras
   house.box(ax, az, width, 0.086, ay, ay + height, 'cloth')
   house.box(a.coat[0], a.coat[2] - 0.13, 0.56, 0.49, a.coat[1], 1.74, 'furniture')
-  const staff = servants(district, windsor, state)
+  // The neighbouring district may be on screen before the first step
+  // here. Wait to show the correct porter and place the hand props.
+  pending.visible = false
+  root.add(pending)
   const { cast } = staff
-  let props,
-    current,
+  let current,
     listener = 0,
     pause = 0,
     rustle = false,
@@ -249,12 +283,12 @@ export function openHouse(district, game) {
   }
   function update(t, dt, g) {
     current = g
+    pending.visible = true
     const { p } = g
     house.active = active(p)
-    props ??= houseProps(root, a, g.will, windsor)
     if (lean && (!edge(p) || g.moving > 0.18 || g.mode)) drawBack()
     house.night?.(g.period === 2, p)
-    props.update(t, dt, state, p, lean * cos(turn))
+    props.update(t, dt, state, p, lean * cos(turn), g.will)
     for (const q of leaves) q.update(dt)
     castle?.update(t, dt, g)
     staff.update(t, dt, g, speaker, castle?.service)
@@ -476,7 +510,7 @@ export function openHouse(district, game) {
       return castle ? [...staff.all, ...castle.people] : staff.all
     },
     orders: castle?.orders,
-    dispose: () => props?.dispose(),
+    dispose: () => props.dispose(),
     debug: (p) => ({
       room: house.roomAt(p.x, p.z)?.key,
       level: house.level,

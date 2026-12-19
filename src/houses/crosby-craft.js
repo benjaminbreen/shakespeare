@@ -15,18 +15,36 @@ const stone = 0xd9bb92,
   bronze = 0xa16b2c,
   gold = 0xedb652
 
-function pigment(g, n, r, wool = false) {
-  const a = g.getImageData(0, 0, n, n)
-  for (let y = 0, p = 0; y < n; y++)
+// Paint the full-resolution maps in strips. The two broad waves of
+// pigment use sin(x+y), with the column terms shared across rows.
+function* pigment(g, n, r, wool) {
+  const image = g.getImageData(0, 0, n, n)
+  const data = image.data
+  const sx = new Float64Array(n), cx = new Float64Array(n)
+  const dx = new Float64Array(n), ex = new Float64Array(n)
+  for (let x = 0; x < n; x++) {
+    sx[x] = sin(x * (wool ? 2 : 0.088))
+    cx[x] = cos(x * (wool ? 2 : 0.088))
+    dx[x] = sin(x * 0.014)
+    ex[x] = cos(x * 0.014)
+  }
+  for (let y = 0, p = 0; y < n; y++) {
+    if (y % 48 === 0) yield
+    const a = wool ? y : sin(y * 0.12) * 2.5
+    const c = cos(a), s = sin(a)
+    const u = cos(y * 0.041), v = sin(y * 0.041)
+    const thread = 9 * cos(y * PI)
     for (let x = 0; x < n; x++, p += 4) {
-      const k =
-        15 * (r() - 0.5) +
-        (wool
-          ? 9 * cos(y * PI) + 12 * sin(x * 2 + y)
-          : 6 * sin(x * 0.088 + sin(y * 0.12) * 2.5) + 5 * sin(y * 0.041 + x * 0.014))
-      for (let i = 0; i < 3; i++) a.data[p + i] += k
+      const wave = sx[x] * c + cx[x] * s
+      const k = 15 * (r() - 0.5) + (wool
+        ? thread + 12 * wave
+        : 6 * wave + 5 * (dx[x] * u + ex[x] * v))
+      data[p] += k
+      data[p + 1] += k
+      data[p + 2] += k
     }
-  g.putImageData(a, 0, 0)
+  }
+  g.putImageData(image, 0, 0)
 }
 
 function lozenges(g, n) {
@@ -68,7 +86,7 @@ function lozenges(g, n) {
     }
     g.restore()
   }
-  pigment(g, n, r)
+  return r
 }
 
 // Leaded diamond quarries. Pale amber and blue border strips reflect into
@@ -103,7 +121,7 @@ function glazing(g, n) {
       g.fillRect(x + 2, (j * n) / 12, 13, 39)
     }
   }
-  pigment(g, n, r)
+  return r
 }
 
 function brocade(g, n) {
@@ -135,15 +153,21 @@ function brocade(g, n) {
       g.fill()
       g.restore()
     }
-  pigment(g, n, rng(117), true)
+  return rng(117)
 }
 
-export function finishes() {
-  const finish = (n, draw) => {
-    const map = texture(n, n, draw)
+export function* finishes() {
+  function* finish(n, draw) {
+    let wash
+    const map = texture(n, n, (g) => {
+      const random = draw(g, n)
+      wash = pigment(g, n, random, draw === brocade)
+    })
+    yield
+    yield* wash
     return new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, map, shininess: 12 })
   }
-  const lights = finish(512, glazing)
+  const lights = yield* finish(512, glazing)
   lights.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { night: glow, shower: wet })
     s.fragmentShader =
@@ -182,12 +206,13 @@ export function finishes() {
         'diffuseColor.a *= (1.-night)*(1.-.75*shower);\n#include <opaque_fragment>',
       )
   }
+  yield
   return {
     lights,
     coals: flames(),
-    arms: finish(1024, achievement),
-    lozenges: finish(1024, lozenges),
-    brocade: finish(512, brocade),
+    arms: yield* finish(1024, achievement),
+    lozenges: yield* finish(1024, lozenges),
+    brocade: yield* finish(512, brocade),
     sunlight,
   }
 }
@@ -354,7 +379,7 @@ export function screen(b, house) {
 // Eight bays by four divisions, with 27 pendant positions including the
 // ends. See Caröe, pp. 58–60, plates 10–12, 28, 29. The tracery is reduced
 // to the outlines visible from below. The roof ends at the gallery face.
-export function vault(b, mid, z0, width, pitch) {
+export function* vault(b, mid, z0, width, pitch) {
   const x = (i) => mid + ((i - 2) * width) / 4
   const z = (i) => z0 + pitch * i
   const y = (i) => 9.28 + 1.24 * (1 - ((i - 2) / 2) ** 2)
@@ -373,6 +398,7 @@ export function vault(b, mid, z0, width, pitch) {
     if (i % 4 === 0) b.box(x(a), y(a) - 0.16, z(4), 0.067, 0.066, pitch * 8, maple, null, 'wood')
   }
   for (let j = 0; j <= 16; j++) {
+    if (j % 4 === 0) yield
     for (let i = 0; i < 8; i++) {
       const a = i / 2,
         c = (i + 1) / 2
@@ -652,7 +678,7 @@ function achievement(g, n) {
   ram(158, -184)
   ram(0, 104)
   g.setTransform(1, 0, 0, 1, 0, 0)
-  pigment(g, n, rng(1475))
+  return rng(1475)
 }
 
 // The tongues share the street animation clock. Three groups of low flames

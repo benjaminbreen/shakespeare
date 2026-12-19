@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Batch, group, tau, vec } from '../players/geometry.js'
 import { rings, sheet, sweep } from '../players/sculpt.js'
 import { hold } from '../play/propModels.js'
-import { arrasMap, twoSidedWeave } from './textiles.js'
+import { arrasMapSteps, twoSidedWeave } from './textiles.js'
 import { miniature } from './queen.js'
 
 const { sin, cos, abs, PI, hypot } = Math
@@ -22,7 +22,7 @@ function surface(batch, parent, options = {}) {
 
 // Hang the piece from rings. Folds start at the fastenings, with slightly
 // different depths at the hem. Only the free corners yield to a shoulder.
-function arras(root, [x, floor, z, yaw, width, height], windsor) {
+function arras(root, [x, floor, z, yaw, width, height], windsor, map) {
   const frame = group(root, x, floor, z)
   frame.rotation.y = yaw
   frame.name = windsor ? 'Clovis and the lilies' : 'The hart at bay'
@@ -78,7 +78,6 @@ function arras(root, [x, floor, z, yaw, width, height], windsor) {
     },
     0xffffff,
   )
-  const map = arrasMap(windsor)
   const cloth = surface(b, frame, { map, emissiveMap: map, emissive: 0x56514a, roughness: 0.93 })
   cloth.material.onBeforeCompile = twoSidedWeave
   const g = cloth.geometry,
@@ -621,14 +620,20 @@ function pan(root) {
   return { basin, burn }
 }
 
-export function houseProps(root, anchors, will, windsor) {
+export function* housePropSteps(root, anchors, windsor) {
   const all = group(root)
-  const sway = anchors.arras && arras(all, anchors.arras, windsor)
+  const map = anchors.arras && (yield* arrasMapSteps(windsor))
+  yield
+  const sway = anchors.arras && arras(all, anchors.arras, windsor, map)
+  yield
   const tree = anchors.coat && coatTree(all, anchors.coat, !windsor)
-  const wear = tree && livery(tree, will, windsor)
   const linen = windsor && anchors.linen && linens(all)
   const fume = !windsor && tree && pan(all)
+  yield
   if (windsor && anchors.miniature) miniature(all, anchors.miniature)
+  // The clothes and carried objects belong to the current player. Bind
+  // them only once the walk is active, even if the room was built earlier.
+  let will, wear
   const point = vec(),
     angle = new T.Quaternion()
   function carry(item, bundle) {
@@ -648,7 +653,11 @@ export function houseProps(root, anchors, will, windsor) {
     }
   }
   return {
-    update(t, dt, state, p, lift) {
+    update(t, dt, state, p, lift, actor) {
+      if (!will) {
+        will = actor
+        wear = tree && livery(tree, will, windsor)
+      }
       sway?.(dt, p, lift)
       wear?.(!!state.coat)
       if (linen) {

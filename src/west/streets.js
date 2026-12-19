@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Frame, stocks } from '../places/craft.js'
+import { Skyline, skylineMaterial } from './skyline.js'
 import { building, frontage } from '../places/building.js'
 import { occupancy } from '../places/thresholds.js'
 import { sign } from '../places/effects.js'
@@ -10,26 +11,35 @@ import { heightAt } from '../world/ground.js'
 // walk. Replace only its render group. No simulation state lives here.
 export function streets({ root, block, land, plots, seed, chimneys, register }) {
   const strips = []
-  function draw(strip, near) {
+  // Reuse each painted sign while it hangs anywhere along this walk.
+  const signs = new Map()
+  const skyline = skylineMaterial()
+  function begin(strip, near) {
     const group = new T.Group()
     group.name = strip.id + (near ? ' · trade' : ' · roofs')
-    const b = new Frame(group)
-    for (const { x, y: ground, z, a, device, design, footing } of strip.lots) {
-      b.local(x, ground, z, a, () => {
-        const { chimney } = building(b, { ...design, entry: near && design.entry, quality: near ? 'near' : 'far' })
-        // On a hill the sill is level with the door. Stone fills the fall beneath it.
-        if (footing > 0.03)
-          b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
-        if (near && device != null) sign(b, -design.width * 0.3, device)
-        if (!near && chimney && device != null) {
-          const [u, y, v] = chimney
-          chimneys.push([x + Math.cos(a) * u + Math.sin(a) * v, ground + y, z - Math.sin(a) * u + Math.cos(a) * v])
-        }
-      })
-    }
-    b.complete({}, near)
+    group.visible = false
     root.add(group)
-    return group
+    return near ? new Frame(group) : new Skyline(group)
+  }
+  function draw(b, { x, y: ground, z, a, device, design, footing }, near) {
+    b.local(x, ground, z, a, () => {
+      const { chimney } = building(b, { ...design, entry: near && design.entry, quality: near ? 'near' : 'far' })
+      // On a hill the sill is level with the door. Stone fills the fall beneath it.
+      if (footing > 0.03)
+        b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
+      if (device == null) return
+      if (near) {
+        const skin = 'device' + device
+        const cached = signs.get(device)
+        if (cached) b.material(skin, cached.paint)
+        sign(b, -design.width * 0.3, device)
+        if (cached) cached.count++
+        else signs.set(device, { paint: b.accents[skin], count: 1 })
+      } else if (chimney) {
+        const [u, y, v] = chimney
+        chimneys.push([x + Math.cos(a) * u + Math.sin(a) * v, ground + y, z - Math.sin(a) * u + Math.cos(a) * v])
+      }
+    })
   }
   const shared = new Set(Object.values(stocks()))
   function drop(group) {
@@ -37,6 +47,11 @@ export function streets({ root, block, land, plots, seed, chimneys, register }) 
     const own = new Set()
     group.traverse((o) => {
       if (o.geometry) own.add(o.geometry)
+      if (o.userData.sign) {
+        const { device } = o.userData.sign
+        if (--signs.get(device).count) return
+        signs.delete(device)
+      }
       if (o.material && !shared.has(o.material)) {
         own.add(o.material)
         if (o.material.map && !o.material.map.userData.persistent) own.add(o.material.map)
@@ -117,35 +132,72 @@ export function streets({ root, block, land, plots, seed, chimneys, register }) 
       }
     }
   }
+  function* prepare() {
+    for (const strip of strips) {
+      if (strip.proxy) continue
+      const b = begin(strip, false)
+      for (const lot of strip.lots) draw(b, lot, false)
+      b.complete({ skyline }, false)
+      strip.proxy = b.g
+      strip.proxy.visible = true
+      yield
+    }
+  }
   function finish() {
-    for (const strip of strips) strip.proxy = draw(strip, false)
+    for (const _ of prepare()) { /* synchronous start */ }
   }
   let loads = 0,
     releases = 0,
     peak = 0
+  // Normally add one lot per tick and present a whole strip at once.
+  // The group stays attached but hidden while the remaining shops are
+  // being made, so pruning other streets cannot lose its item labels.
+  function advance(strip, instant) {
+    const start = performance.now()
+    const b = strip.build ??= begin(strip, true)
+    do {
+      draw(b, strip.lots[strip.next++], true)
+    } while (instant && strip.next < strip.lots.length)
+    if (strip.next === strip.lots.length) {
+      b.complete()
+      strip.build = null
+      strip.detail = b.g
+      strip.detail.visible = strip.dist < 40
+      if (strip.detail.visible) strip.proxy.visible = false
+      loads++
+    }
+    peak = Math.max(peak, performance.now() - start)
+  }
   // `sight` may give how far off a strip's roofs are drawn, for a walk
   // that is also seen from a long way off.
   function update(p, instant = false, sight = null) {
-    const pending = []
+    let nearest = null
     for (const strip of strips) {
-      const d = Math.min(...strip.lots.map((l) => Math.hypot(l.x - p.x, l.z - p.z)))
-      strip.dist = d
+      let distance = Infinity
+      for (const l of strip.lots)
+        distance = Math.min(distance, (l.x - p.x) ** 2 + (l.z - p.z) ** 2)
+      const d = strip.dist = Math.sqrt(distance)
       if (strip.detail && d > 71) {
         drop(strip.detail)
         strip.detail = null
         releases++
       }
-      strip.proxy.visible = !strip.detail && d < (sight ? sight(strip) : 148)
-      if ((!strip.far || strip.close) && !strip.detail && d < 49) pending.push(strip)
+      if (strip.build && d > 53) {
+        drop(strip.build.g)
+        strip.build = null
+      }
+      // Keep the geometry warm around a turn, but do not render the
+      // whole eviction margin at full detail behind a moving player.
+      // Start making stock at 49 m, before it enters view at 40 m.
+      // A second radius avoids a visible swap on each step back and forth.
+      if (strip.detail) strip.detail.visible = d < (strip.detail.visible ? 46 : 40)
+      strip.proxy.visible = !strip.detail?.visible && d < (sight ? sight(strip) : 148)
+      if ((strip.far && !strip.close) || strip.detail || d >= 49) continue
+      if (!strip.build) strip.next = 0
+      if (instant) advance(strip, true)
+      else if (!nearest || d < nearest.dist) nearest = strip
     }
-    for (const strip of pending.sort((a, b) => a.dist - b.dist)) {
-      const start = performance.now()
-      strip.detail = draw(strip, true)
-      strip.proxy.visible = false
-      peak = Math.max(peak, performance.now() - start)
-      loads++
-      if (!instant) break
-    }
+    if (nearest) advance(nearest, nearest.dist < 15)
   }
   function stats() {
     return {
@@ -156,5 +208,5 @@ export function streets({ root, block, land, plots, seed, chimneys, register }) 
       total: strips.length,
     }
   }
-  return { row, update, finish, stats }
+  return { row, update, prepare, finish, stats }
 }

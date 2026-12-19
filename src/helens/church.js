@@ -17,7 +17,7 @@ const sides = [-1, 1]
 
 // Small, irregular stones in pale mortar. Vary the height of adjacent
 // courses and split some blocks along a seam. Wrap at the ends of each row.
-function rubble() {
+function* rubble() {
   const r = rng(1093)
   const map = texture(768, 768, (g, n) => {
     g.fillStyle = '#beb099'
@@ -85,21 +85,38 @@ function rubble() {
       }
       y += h
     }
-    const image = g.getImageData(0, 0, n, n),
-      data = image.data
-    for (let i = 0; i < data.length; i += 4) {
-      const x = (((i / 4) % n) * 2 * PI) / n,
-        y = (floor(i / (4 * n)) * 2 * PI) / n
+  })
+  yield
+  // Evaluate the lime wash in thin strips. Its repeating terms have a
+  // whole number of cycles across each row, so they can share a table.
+  const g = map.image.getContext('2d'), n = map.image.width
+  const image = g.getImageData(0, 0, n, n), data = image.data
+  const wave = new Float64Array(n), chalk = new Float64Array(n)
+  const grain = new Float64Array(n), mortar = new Float64Array(n)
+  for (let col = 0; col < n; col++) {
+    const x = (col * 2 * PI) / n
+    wave[col] = sin(x)
+    chalk[col] = sin(1.6 * sin(4 * x))
+    grain[col] = cos(1.6 * sin(4 * x))
+    mortar[col] = cos(x)
+  }
+  for (let row = 0, i = 0; row < n; row++) {
+    if (row % 32 === 0) yield
+    const y = (row * 2 * PI) / n
+    const a = sin(y * 3), b = cos(y * 3)
+    const c = sin(0.6 * cos(y * 11)), d = cos(0.6 * cos(y * 11))
+    for (let col = 0; col < n; col++, i += 4) {
+      const x5 = (col * 5) % n
       const wash =
-        0.49 * sin(y * 3 + 1.6 * sin(x * 4)) +
-        0.43 * sin(x * 5 + 0.6 * cos(y * 11)) +
-        sin(18 * y + 21 * x) * 0.08
+        0.49 * (a * grain[col] + b * chalk[col]) +
+        0.43 * (wave[x5] * d + mortar[x5] * c) +
+        wave[(18 * row + 21 * col) % n] * 0.08
       const lime = max(0, wash - 0.28)
-      const grit = (r() - 0.5) * 26 + 4 * cos(132 * x + 111 * y)
+      const grit = (r() - 0.5) * 26 + 4 * mortar[(132 * col + 111 * row) % n]
       for (let j = 0; j < 3; j++) data[i + j] += (220 - data[i + j]) * lime + grit
     }
-    g.putImageData(image, 0, 0)
-  })
+  }
+  g.putImageData(image, 0, 0)
   return new MeshPhongMaterial({
     map,
     bumpMap: map,
@@ -510,9 +527,9 @@ function clock(b) {
   circle(0.065, 0.035, 0.964, gold)
 }
 
-export function church({ root, block }) {
+export function* church({ root, block }) {
   const b = new Frame(root)
-  b.material('rubble', rubble())
+  b.material('rubble', yield* rubble())
   const len = 39,
     parish = 8.6,
     nuns = 9.5,
@@ -524,6 +541,7 @@ export function church({ root, block }) {
     projection = end - parish
   block(len * 0.5, (parish - nuns) * 0.5, len, width)
   block((transept + len) * 0.5, (end + parish) * 0.5, breadth, projection)
+  yield
   b.local(0, 0, -nuns, -PI / 2, () => {
     elevation(b, width, height, 14)
     b.local(width - 0.768, 7.552, 0, 0, () => clock(b))
@@ -545,6 +563,7 @@ export function church({ root, block }) {
       block(-0.366, x - nuns, 0.79, 0.79)
     }
   })
+  yield
   b.local(0, 0, parish, 0, () => {
     elevation(b, transept, height, 18)
     baseCourse(b, transept, 12.2, 1.17)
@@ -555,6 +574,7 @@ export function church({ root, block }) {
       block(x, parish + 0.357, 0.8, 0.783)
     }
   })
+  yield
   b.local(len, 0, parish, PI / 2, () => {
     elevation(b, width, height, 14)
     baseCourse(b, width)
@@ -562,6 +582,7 @@ export function church({ root, block }) {
     buttress(b, parish, 9)
     block(len + 0.369, 0, 0.783, 0.79)
   })
+  yield
   b.local(len, 0, -nuns, PI, () => {
     elevation(b, len, height, 0)
     baseCourse(b, len)
@@ -572,6 +593,7 @@ export function church({ root, block }) {
 
   // The south transept and the chapels immediately east of it.
   const low = 8.77
+  yield
   b.local(transept, 0, end, 0, () => {
     elevation(b, breadth, low, 11)
     baseCourse(b, breadth)
@@ -585,16 +607,19 @@ export function church({ root, block }) {
       block(transept + x, end + 0.357, 0.795, 0.792)
     }
   })
+  yield
   b.local(transept, 0, parish, -PI / 2, () => {
     elevation(b, projection, low, 7)
     baseCourse(b, projection)
     for (const x of [4.329, 7.526]) windowBay(b, x, 2.641, 1.168, 4.451, 1, true)
     for (const level of [1.489, 4.41]) squint(b, 1.329, level)
   })
+  yield
   b.local(len, 0, end, PI / 2, () => {
     elevation(b, projection, low, 7)
     baseCourse(b, projection)
     for (const x of [2.49, 7.36]) windowBay(b, x, 2.26, 2.42, 4.84, 2)
   })
+  yield
   b.complete()
 }

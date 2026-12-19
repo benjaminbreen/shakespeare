@@ -65,6 +65,7 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
   const recent = meter(window)
   let scale = 1,
     enabled = on,
+    elapsed = 0,
     // Frames at pace since the scale last changed.
     held = 0,
     // Frames at pace to wait before trying a step up.
@@ -73,6 +74,7 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
     trial = false
   function clear() {
     scale = 1
+    elapsed = 0
     held = 0
     wait = patience
     trial = false
@@ -95,9 +97,15 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
     frame(ms) {
       if (!enabled || !(ms > 0) || ms > 250) return null
       recent.add(ms)
-      if (recent.count < window) return null
+      // At thirty frames a second the old 45-frame sample took 1.5 s
+      // per step down. Allow the same time as at sixty, while requiring
+      // enough frames to reject occasional long stalls.
+      elapsed += Math.min(ms, 2.5 * budget)
+      const frames = recent.count
+      if (frames < window && (frames < 18 || elapsed < window * budget)) return null
       const typical = recent.typical()
       recent.clear()
+      elapsed = 0
       if (typical > budget * 1.12) {
         if (trial) wait = Math.min(longest, wait * 2)
         trial = false
@@ -109,7 +117,7 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
         scale = Math.max(floor, +(scale - drop).toFixed(3))
         return scale
       }
-      held += window
+      held += frames
       // A step up that has held for a couple of seconds is kept.
       if (trial && held >= window * 3) {
         trial = false
