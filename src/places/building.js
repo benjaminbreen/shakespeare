@@ -5,7 +5,9 @@
 // from moving the chimney or changing the upper-storey window pattern.
 import { rng } from '../motion.js'
 import { tint } from '../players/geometry.js'
-import { fish } from './goods.js'
+import { aleWindow, fish, garland } from './goods.js'
+import { panel as print } from './house-cloth.js'
+import { fabric } from './line-cloth.js'
 import { shopGlass } from './quarries.js'
 
 const { min, max, abs, hypot, ceil, floor, round, sin, PI } = Math
@@ -398,6 +400,22 @@ function counter(b, m, r, x, w) {
   const baker = m.trade === 'bakehouse'
   const type = mercer ? 0 : baker ? 2 : ['potter', 'grocer'].includes(m.trade) ? 1 : floor(r() * 3)
   if (m.trade === 'fish') {
+    // Smoked fish hang by the tail above the wet slab.
+    b.bar([l, -0.214], [h, -0.214], 2.187, 0.047, 0.043, m.frame)
+    for (let j = 0, count = min(7, floor(w / 0.267)); j < count; j++) {
+      const u = span(l, h, (j + 0.5) / count)
+      const y = 1.77 + 0.061 * sin(j * 2.499)
+      b.rod([u, 2.209, -0.212], [u, y + 0.161, -0.212], 0.006, 0xc09153, 4)
+      const scale = (j % 3) * 0.069 + 0.927
+      b.ball(u, y, -0.212, 0.14, 0.438 * scale, 0.099, j % 2 ? 0xd09048 : 0xab6c36, [0, 0.18, 0.035], 8)
+      b.oval(u - 0.036, y + 0.025, -0.18, 0.052, 0.303, 0.032, 0x784428, [0, 0, -0.055])
+      for (const sign of sides) {
+        b.oval(u + sign * 0.032, y + 0.212 * scale, -0.214, 0.049, 0.153, 0.044, 0x9c5b2c, [0, 0, -sign * 0.691])
+        b.oval(u + sign * 0.062, y - 0.032, -0.211, 0.036, 0.116, 0.026, 0x844637, [0, 0, -sign * 0.663])
+      }
+      b.oval(u + 0.014, y - 0.132, -0.167, 0.029, 0.029, 0.021, 0xedc584)
+      b.oval(u + 0.014, y - 0.132, -0.161, 0.019, 0.019, 0.019, soot)
+    }
     const n = max(1, floor(w / 0.24))
     rect(x, low + 0.055, 0.19, w, 0.046, 0.655, 0x97867a, 'stone')
     for (let i = 0; i < n; i++)
@@ -405,6 +423,12 @@ function counter(b, m, r, x, w) {
     return
   }
   if (m.trade === 'stationer') {
+    // A ballad pinned to the upright in the open bay.
+    const u = r() > 0.5 ? l + 0.211 : h - 0.211
+    print(b, 5, [[u - 0.153, 2.229, 0.037], [u + 0.153, 2.229, 0.037],
+      [u + 0.164, 1.752, 0.095], [u - 0.142, 1.752, 0.095]])
+    rect(u, 2.246, 0.009, 0.344, 0.055, 0.1, m.oak)
+    rect(u, 2.21, 0.051, 0.017, 0.016, 0.024, brass, 'metal')
     const covers = [0x893a30, 0x563827, 0x94643b, 0x354946, 0x63503e, 0xc9923e]
     const n = Math.max(3, Math.floor(w / 0.3))
     rect(x, low + 0.024, 0.21, w, 0.016, 0.6, 0x783432, 'cloth')
@@ -416,9 +440,23 @@ function counter(b, m, r, x, w) {
         if (r() < 0.2) continue
         const height = 0.12 + r() * 0.14
         const c = choose(r, covers)
-        rect(k, y + 0.02 + height / 2, -0.21, w / n - 0.028, height, 0.25, c, 'base')
-        rect(k, y + 0.02 + height / 2, -0.08, w / n - 0.057, height - 0.015, 0.027, 0xf0d49f, 'base')
-        if (r() < 0.4) rect(k, y + 0.087, -0.064, w / n - 0.072, 0.012, 0.01, c, 'base')
+        const books = 2 + ((j + i) % 3)
+        const width = ((w - 0.08) / n - 0.011) / books
+        for (let l = 0; l < books; l++) {
+          const u = k + (l - (books - 1) / 2) * width
+          const top = y + 0.018 + min(0.249, height * (1 - 0.12 * sin(l * 4.392)))
+          const start = y + 0.018, dx = width / 2 - 0.002
+          const ink = l ? covers[(i + j + 2 * l) % covers.length] : c
+          rect(u, (start + top) / 2, -0.21, 2 * dx, top - start, 0.25, ink, 'base')
+          if ((i + j + l) % 3) {
+            for (const t of [0.18, 0.717, 0.817]) {
+              const v = span(start, top, t)
+              plane(u - dx, u + dx, v, v + 0.006, -0.082, 0xe4b355, 'base')
+            }
+          } else {
+            plane(u - dx + 0.006, u + dx - 0.006, start + 0.008, top - 0.008, -0.082, 0xf0d49f, 'base')
+          }
+        }
       }
     }
     for (let i = 0; i < n; i++) {
@@ -461,6 +499,7 @@ function counter(b, m, r, x, w) {
     }
   } else if (type === 0) {
     const count = max(2, floor(w / 0.67))
+    rect(x, 1.448, -0.205, w, 0.066, 0.374, m.frame)
     for (let i = 0; i < count; i++) {
       const X = span(l, h, (i + 0.5) / count),
         y = low + 0.077
@@ -489,12 +528,40 @@ function counter(b, m, r, x, w) {
           tint,
           'cloth',
         )
-        plane(u, v, low - 0.471, low + 0.046, 0.58, tint, 'cloth')
-        for (let j = 0; j < 2; j++)
-          line(u, low - 0.39 + j * 0.059, v, low - 0.39 + j * 0.059, 0.583, 0.017, 0xeacd84)
+        const hem = (t, f) => [span(u, v, t), low + 0.046 - f * 0.514,
+          0.58 + f * (0.052 + 0.027 * sin(t * PI * 5))]
+        for (let j = 0; j < 8; j++) {
+          const a = j / 8, c = (j + 1) / 8
+          for (const [top, end] of [[0, 0.32], [0.32, 0.68], [0.68, 0.717], [0.717, 0.813], [0.813, 0.876], [0.876, 1]])
+            fabric(b, [hem(a, top), hem(c, top), hem(c, end), hem(a, end)],
+              top === 0.68 || top === 0.813 ? 0xeacd84 : tint, a, c, top * 0.123, end * 0.123)
+        }
+        // A roll on the shelf behind the folded samples.
+        b.cyl(X, 1.808, -0.141, 0.096, 0.096, 0.648, tint, 8, null, 'cloth')
+        b.cyl(X, 2.131, -0.141, 0.031, 0.031, 0.066, m.frame, 6, null, 'wood')
+        for (const y of [1.609, 2.014]) b.cyl(X, y, -0.141, 0.098, 0.098, 0.017, 0xdeb364, 8, null, 'cloth')
+      } else {
+        for (const k of sides) {
+          const dy = k === 1 ? 0.487 : 0.339
+          const at = X + k * min(0.108, w * 0.132 / count)
+          b.cyl(at, 1.486 + dy / 2, -0.17, 0.071, 0.071, dy, k === 1 ? 0xa73425 : 0xe3b24d, 8, null, 'cloth')
+          for (const h of [1.501, 1.486 + dy]) b.cyl(at, h, -0.17, 0.084, 0.084, 0.023, m.frame, 8, null, 'wood')
+        }
       }
     }
   } else if (type === 1) {
+    if (m.trade === 'grocer') {
+      for (const side of sides) garland(b, x + side * w * 0.327, 2.305, 0.066, m.seed + side)
+    }
+    if (m.trade === 'potter') {
+      const n = min(6, floor(w / 0.39))
+      for (let j = 0; j < n; j++) {
+        const u = span(l, h, (j + 0.5) / n)
+        for (const [d, radius, c] of [[-0.206, 0.161, 0xb34b2c], [-0.194, 0.144, 0xe7be86], [-0.183, 0.103, 0x387673]])
+          b.cyl(u, 2.047, d, radius, radius, 0.013, c, 14, [PI / 2, 0, 0])
+      }
+      rect(x, 1.875, -0.207, w, 0.031, 0.264, m.frame)
+    }
     rect(x, 1.502, -0.174, w, 0.038, 0.373, m.frame)
     const count = min(8, floor(w / 0.317))
     for (let j = 0; j < 2; j++)
@@ -503,25 +570,33 @@ function counter(b, m, r, x, w) {
           Y = low + 0.041 + j * 0.491
         const c = choose(r, [0xae6a46, 0x8b6227, 0x665731, 0xdba864, 0xad7a54])
         const H = pitch(r, 0.143, 0.243)
-        b.cyl(X, Y + H * 0.5, -0.13, 0.086, 0.097, H, c, 6)
-        b.cyl(X, Y + H, -0.13, 0.106, 0.104, 0.023, 0xaf8c55, 6)
+        if (m.trade === 'potter' && (i + j) % 3) {
+          b.lathe(X, Y, -0.13, [[0, 0.059], [0.021, 0.071], [H * 0.51, 0.096],
+            [H * 0.89, 0.07], [H, 0.04], [H + 0.042, 0.057], [H + 0.042, 0.043], [H, 0.029]],
+            [0x398474, 0xcf9548, c][(i + 2 * j) % 3], 8)
+          b.rod([X + 0.039, Y + H, -0.131], [X + 0.122, Y + H - 0.023, -0.131], 0.012, c, 4)
+          b.rod([X + 0.122, Y + H - 0.023, -0.131], [X + 0.085, Y + H * 0.552, -0.131], 0.011, c, 4)
+        } else {
+          b.cyl(X, Y + H * 0.5, -0.13, 0.086, 0.097, H, c, 7)
+          b.cyl(X, Y + H, -0.13, 0.106, 0.104, 0.023, 0xaf8c55, 7)
+          rect(X, Y + H * 0.56, -0.036, 0.076, 0.053, 0.009, 0xe5c896, 'base')
+        }
       }
   } else {
-    const count = min(9, floor(w / 0.364))
+    const count = max(1, min(9, floor(w / 0.364)))
+    rect(x, 1.546, -0.162, w, 0.059, 0.435, m.frame)
     for (let i = 0; i < count; i++) {
       const X = span(l, h, (i + 0.5) / count)
-      for (let j = 0; j < 3; j++)
-        b.oval(
-          X,
-          low + 0.126 + 0.139 * (j === 2 ? 1 : 0),
-          0.051 + j * 0.146,
-          0.362,
-          0.199,
-          0.264,
-          choose(r, [0xa75428, 0xda8637, 0xcc9945, 0x985021]),
-          [0, 0.312 * sin(i), 0],
-        )
+      for (let j = 0; j < 3; j++) {
+        const Y = j === 2 ? 1.652 : low + 0.122
+        const z = j === 2 ? -0.14 : 0.043 + 0.262 * j
+        b.ball(X, Y, z, 0.328, 0.193, 0.243, choose(r, [0xa75428, 0xda8637, 0xcc9945, 0x985021]),
+          [0, 0.183 * sin(i), 0], 7)
+        for (const k of [-1, 0, 1])
+          b.oval(X + 0.062 * k, Y + 0.091 - 0.009 * abs(k), z, 0.024, 0.015, 0.127, 0xffd28a, [0, 0.228, 0])
+      }
     }
+    for (const side of sides) garland(b, x + side * w * 0.342, 2.304, 0.04, m.seed + side)
   }
   if (m.entry) return // The projecting roof shelters this shutter.
   const shade = cloth ? m.stain : m.frame
@@ -659,6 +734,8 @@ function groundFront(b, m) {
   } else {
     panel(l, h, 0.408, 3.05)
     const n = W > 4.4 ? 2 : 1
+    if (m.entry && m.trade === 'inn' && W > 1.15)
+      aleWindow(b, start + W / (2 * n), 0.932, W * 0.754 / n, 0.043, m.seed)
     for (let k = 0; k < n; k++) {
       const x = span(start, end, (k + 0.5) / n),
         width = min(((farm ? 0.62 : 0.836) * W) / n, 2.48)

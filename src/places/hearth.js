@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { wind } from './craft.js'
+import { wind, glow } from './craft.js'
+import { S } from '../settings.js'
 
 // Two planes of flame, fed at different rates by the same clock.
 export function blaze() {
@@ -49,4 +50,66 @@ export function blaze() {
         gl_FragColor=vec4(mix(col,vec3(1.,.71,.21),spark),max(spark,.95*a));
       }`,
   })
+}
+
+// One batch for all the lantern glass and candle halos in a street room.
+// The wick stays on its stand while the tip bends and shortens in a draught.
+export function lamplight(lamps) {
+  const pos = [], uv = [], kind = []
+  for (const lamp of lamps) {
+    if (!lamp.kind) continue
+    for (const [x, y] of [[-1,-1], [1,-1], [1,1], [-1,-1], [1,1], [-1,1]]) {
+      pos.push(...lamp.local)
+      uv.push(x, y)
+      kind.push(lamp.kind === 'wick' ? 1 : 0)
+    }
+  }
+  if (!pos.length) return
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('wick', new T.Float32BufferAttribute(kind, 1))
+  const m = new T.ShaderMaterial({
+    uniforms: {
+      time: wind, evening: glow,
+      flicker: { get value() { return S.light.flicker } },
+      lamps: { get value() { return S.light.lamps * S.light.flare } },
+    },
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: `
+      attribute float wick;
+      varying vec2 st;
+      varying float candle, phase;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        phase=dot(position.xz,vec2(2.37,5.86));
+        candle=wick;
+        st=uv;
+        p.xy+=st*mix(.49,.25,wick);
+        p.z+=mix(.144,.019,wick);
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader: `
+      uniform float time, evening, flicker, lamps;
+      varying vec2 st;
+      varying float candle, phase;
+      void main(){
+        float t=time*5.1+phase;
+        float breath=flicker*(.64*sin(t)+.36*sin(2.17*t+phase));
+        vec2 p=st;
+        p.x+=.021*breath;
+        float r=length(p);
+        float haze=pow(max(0.,1.-r),3.4)*(.14+.18*evening+.032*breath);
+        vec3 colour=vec3(1.,.46,.084)*haze*lamps;
+        if(candle>.5){
+          float h=clamp((st.y+.15)/(.31+.041*breath),0.,1.);
+          float width=.074*sqrt(h)*(1.-h)*2.45;
+          float x=abs(st.x-.044*h*h*breath);
+          float edge=1.-smoothstep(width*.39,width+.004,x);
+          colour+=vec3(1.,.85-h*.34,.23)*edge*smoothstep(.0,.22,h)*(1.-smoothstep(.76,1.,h));
+        }
+        gl_FragColor=vec4(colour,1.);
+      }`,
+  })
+  return new T.Mesh(g, m)
 }

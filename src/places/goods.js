@@ -1,5 +1,6 @@
 // Street furniture in metres. The cart handles and counter face local +Z.
 // Everything bakes into the surrounding street's ordinary Frame materials.
+import { fabric } from './line-cloth.js'
 import { rng } from '../motion.js'
 import { tint } from '../players/geometry.js'
 import { mark } from '../things/labels.js'
@@ -165,7 +166,8 @@ function awning(b, dye, r) {
   for (let i = 0; i < 2 * n; i++) {
     const colour = floor(i / 2) % 2 ? linen : dye
     for (let j = 0; j < 5; j++)
-      b.face(fold(i, j), fold(i + 1, j), fold(i + 1, j + 1), fold(i, j + 1), colour, 'cloth')
+      fabric(b, [fold(i, j), fold(i + 1, j), fold(i + 1, j + 1), fold(i, j + 1)], colour,
+        i / n, (i + 1) / n, 0.116 * sin(PI * j / 5), 0.116 * sin(PI * (j + 1) / 5))
     const edge = (k, drop) => {
       const [x, y, z] = fold(k, 5)
       return [x, y - drop * (0.162 + (k % 2) * 0.057), z + drop * (0.015 + (k % 2) * 0.038)]
@@ -175,7 +177,8 @@ function awning(b, dye, r) {
       [0.78, 0.87, 0xe6ac55],
       [0.87, 1, colour],
     ])
-      b.face(edge(i, a), edge(i + 1, a), edge(i + 1, c), edge(i, c), tint, 'cloth')
+      fabric(b, [edge(i, a), edge(i + 1, a), edge(i + 1, c), edge(i, c)], tint,
+        i / n, (i + 1) / n, 0.218 * a, 0.218 * c)
   }
 }
 
@@ -273,8 +276,10 @@ export function stall(b, seed, produce = true) {
     b.box(0, 0.864, 0.075 + j * 0.176, 2.742, 0.081, 0.174, tint(ash, 0.84 + 0.2 * r()), null, 'wood')
   for (const z of [0.03, 0.59]) b.bar([-1.463, z], [1.463, z], 0.754, 0.14, 0.091, oak)
   awning(b, dye, r)
-  if (produce) greengrocer(b, r)
-  else mercer(b, dye, r)
+  if (produce) {
+    greengrocer(b, r)
+    balance(b, 0, 2.18, 0.613)
+  } else mercer(b, dye, r)
 }
 
 // Used both on the fishmonger's shutter and on the stone slab inside.
@@ -282,7 +287,158 @@ export function fish(b) {
   b.ball(0, 0, 0.055, 0.138, 0.089, 0.416, 0x9bb4b1, null, 10)
   b.oval(-0.042, 0.027, 0.055, 0.058, 0.045, 0.381, 0x385961)
   b.oval(0, 0.018, -0.181, 0.042, 0.018, 0.181, 0x587777)
+  b.oval(0.037, 0.026, 0.046, 0.052, 0.038, 0.287, 0xd8dac5, [0, 0, -0.33])
+  b.oval(-0.042, 0.033, -0.029, 0.054, 0.022, 0.086, 0x48737c, [0, 0.431, 0])
+  for (let i = 0; i < 5; i++)
+    b.oval(-0.006, 0.042, 0.117 - 0.041 * i, 0.031, 0.009, 0.011, 0x58777f, [0, 0.391, 0])
   for (const j of sides)
     b.oval(j * 0.034, 0.015, -0.223, 0.041, 0.02, 0.142, 0x5c7674, [0, -j * 0.64, 0])
   b.ball(0, 0.035, 0.203, 0.024, 0.017, 0.024, 0x2a181a, null, 6)
+}
+
+// Narrow horizontal strips alternate over and under the upright withies.
+// All the strips use the ordinary wood batch, including the turned lip.
+function hamper(b, x, y, z, w, d) {
+  const n = 20
+  const ring = (j, k) => {
+    const a = j * PI * 2 / n
+    const scale = 0.832 + 0.026 * k + ((j + k) % 2) * 0.034
+    return [x + w * scale * cos(a), y + 0.031 * k, z + d * scale * sin(a)]
+  }
+  for (let i = 0; i < n; i++) {
+    const p = ring(i, 0), q = ring(i, 6)
+    b.rod(p, q, 0.011, 0xaf7436, 4)
+    for (let j = 0; j < 6; j++)
+      b.face(ring(i, j), ring(i + 1, j), ring(i + 1, j + 1), ring(i, j + 1),
+        j % 2 === 0 ? 0xc49050 : 0xe7b770, 'wood', [0.17, 0.03], [0.52, 0.67, 1.1, 1.11])
+    b.rod(q, ring(i + 1, 6), 0.017, 0xc7904d, 5)
+  }
+  b.ball(x, y + 0.115, z, 1.82 * w, 0.086, 1.76 * d, 0x59311b, null, 10)
+}
+
+function apple(b, x, y, z, size, c, pear, angle) {
+  const top = (pear ? 0.78 : 0.447) * size
+  b.ball(x, y, z, size, 0.918 * size, size, c, [0, angle, 0.058], 7)
+  if (pear) b.ball(x, y + size * 0.35, z, size * 0.686, 0.84 * size, size * 0.68, c, [0, angle, -0.14], 6)
+  const tip = [x + 0.014 * sin(angle), y + top + 0.029, z + 0.014 * cos(angle)]
+  b.rod([x, y + top - 0.016, z], tip, 0.005, 0x5c3520, 4)
+  if (angle > 0) {
+    const dx = 0.093 * cos(angle), dz = 0.093 * sin(angle)
+    b.face(tip, [x + dx * 0.52 - 0.23 * dz, tip[1] + 0.02, z + dz * 0.52 + 0.23 * dx],
+      [x + dx, tip[1] + 0.009, z + dz],
+      [x + dx * 0.52 + 0.23 * dz, tip[1] - 0.011, z + dz * 0.52 - 0.23 * dx],
+      0x739348, 'base', null, [0.6, 1.15, 0.85, 0.67])
+  }
+}
+
+// Apples and pears are heaped into three wicker baskets. The grocer
+// measures pepper and ginger out of open sacks beside the fruit.
+export function quayWares(b, x, w, fruit, seed) {
+  const r = random(seed)
+  const width = Math.min(w * 0.131, 0.495)
+  for (const j of [-1, 0, 1]) {
+    const X = x + j * w * 0.298
+    if (j === 0 && !fruit) {
+      for (const dir of sides) {
+        const at = X + dir * width * 0.48
+        const h = dir > 0 ? 0.363 : 0.285
+        const a = width * 0.39
+        b.lathe(at, 0.868, 0.78, [[0, a * 0.77], [0.089, a], [h - 0.073, a * 0.942],
+          [h - 0.044, a * 1.043], [h, a], [h, a * 0.87], [h - 0.042, a * 0.83]], 0xd6b081, 12, 1.18, 0.119)
+        b.cyl(at, 0.856 + h, 0.78, a * 0.801, a * 0.8, 0.043, dir > 0 ? 0x42251c : 0x94602c, 10)
+        for (let i = 0; i < 23; i++) {
+          const phase = i * 2.4, d = a * 0.15 * Math.sqrt(i)
+          b.oval(at + sin(phase) * d, 0.893 + h - d * 0.118, 0.78 + cos(phase) * d,
+            0.032, 0.026, dir > 0 ? 0.031 : 0.063, dir > 0 ? 0x573727 : 0xe8ad59, [0, phase, 0])
+        }
+        b.rod([at, 0.885 + h, 0.78], [at + dir * 0.076, 1.057 + h, 0.693], 0.015, ash, 5, 0.009)
+      }
+      continue
+    }
+    const pear = j === 1
+    const dye = pear ? 0xb8bc50 : j === 0 ? 0xb8281b : 0xd88927
+    hamper(b, X, 0.867, 0.763, width, 0.325)
+    mark(b, X, 1.102, 0.763, width, pear ? foods.pears : foods.apples)
+    for (let i = 0; i < 17; i++) {
+      const a = i * 2.4, radius = Math.sqrt(i / 17)
+      const y = 1.187 - radius * 0.159 + r() * 0.032
+      apple(b, X + sin(a) * radius * width * 0.8, y, 0.762 + cos(a) * radius * 0.243,
+        0.132 + r() * 0.028, tint(dye, 0.71 + r() * 0.67), pear, i % 3 ? a : -a)
+    }
+  }
+}
+
+// A merchant's small hanging balance, suspended from the front crossbar.
+export function balance(b, x, y, z) {
+  const brass = 0xc99039, thread = 0xe3c58e
+  b.rod([x, y, z], [x, y - 0.201, z], 0.008, iron, 5)
+  b.rod([x - 0.304, y - 0.195, z], [x + 0.304, y - 0.207, z], 0.012, brass)
+  b.ball(x, y - 0.199, z, 0.056, 0.054, 0.055, 0xe1be64, null, 6)
+  for (const i of sides) {
+    const u = x + 0.261 * i, h = y - 0.2 - i * 0.005
+    for (let j = 0; j < 3; j++) {
+      const a = j * PI * 2 / 3
+      b.rod([u, h, z], [u + 0.153 * sin(a), h - 0.308, z + 0.153 * cos(a)], 0.0035, thread, 4)
+    }
+    b.lathe(u, h - 0.361, z, [[0, 0], [0.002, 0.057], [0.019, 0.111], [0.053, 0.159],
+      [0.062, 0.162], [0.061, 0.15], [0.011, 0.053], [0.011, 0]], brass, 12)
+    b.cyl(u, h - 0.304, z, 0.164, 0.163, 0.01, 0xf6c365, 12, null, 'metal')
+  }
+}
+
+export function garland(b, x, y, z, seed, clock) {
+  const r = random(seed)
+  const end = [x, y - 0.147, z]
+  b.rod([x, y, z], end, 0.008, hemp, 4)
+  mark(b, x, y - 0.334, z, 0.17, foods.herbs)
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.4, d = 0.03 + 0.127 * r()
+    const h = 0.173 + r() * 0.198, u = sin(a), v = cos(a)
+    const at = (t, w) => [x + u * d * t + w * v, end[1] - h * t, z + v * d * t - w * u]
+    const c = pick(r, [0x71822f, 0x98ae52, 0x596831, 0x678849])
+    fabric(b, [at(1, 0), at(0.67, 0.032), at(0.13, 0.001), end], c, 0, 0.04, h * 0.43, 0,
+      [0.59, 1.22, 0.82, 0.42], clock)
+    fabric(b, [at(0.67, -0.032), at(1, 0), end, at(0.13, -0.001)], c, 0, 0.04, h * 0.43, 0,
+      [0.85, 0.5, 0.45, 0.83], clock)
+  }
+  b.cyl(x, end[1] - 0.01, z, 0.046, 0.045, 0.024, 0xad5530, 7)
+}
+
+// A bush of ivy over the serving ledge. The sill and both brackets sit
+// against the wall, leaving the doorway and centre of the casement clear.
+export function aleWindow(b, x, y, w, z, seed) {
+  const r = random(seed)
+  const side = seed & 8 ? 1 : -1
+  const ink = 0x44271e, cup = 0xc1bfad
+  b.local(x, y, z, 0, () => {
+    const len = Math.min(w, 2.149)
+    b.box(0, -0.04, 0.137, len, 0.081, 0.279, oak, null, 'wood')
+    b.box(0, -0.022, 0.277, len, 0.022, 0.022, 0xc48954, null, 'wood')
+    for (const sign of sides) {
+      const u = sign * len * 0.389
+      b.beam([u, -0.076, 0.221], [u, -0.288, -0.061], 0.066, 0.063, ink)
+      b.cyl(u, -0.046, 0.288, 0.015, 0.015, 0.014, hemp, 6, [PI / 2, 0, 0], 'metal')
+    }
+    if (w < 1.06) return
+    const j = side * len * 0.31
+    b.lathe(j, 0, 0.139, [[0, 0.063], [0.025, 0.073], [0.111, 0.094], [0.177, 0.09], [0.243, 0.045],
+      [0.291, 0.051], [0.306, 0.05], [0.306, 0.04], [0.275, 0.039]], 0xb76731, 10)
+    const h = (t) => [j + side * (0.047 + 0.074 * sin(PI * t)), 0.175 + 0.072 * cos(PI * t), 0.139]
+    for (let i = 0; i < 5; i++) b.rod(h(i / 5), h((i + 1) / 5), 0.012, ash, 5)
+    for (const u of [j - side * 0.22, -j]) {
+      b.lathe(u, 0, 0.174, [[0, 0.053], [0.014, 0.061], [0.022, 0.045], [0.151, 0.062], [0.154, 0.054]], cup, 8)
+      b.cyl(u, 0.146, 0.174, 0.054, 0.054, 0.004, ink, 8)
+    }
+    const u = -side * len * 0.41
+    b.rod([u, 1.397, -0.08], [u, 1.397, 0.391], 0.023, iron, 5)
+    b.rod([u, 1.404, 0.36], [u, 1.182, 0.36], 0.009, hemp, 5)
+    for (let j = 0; j < 42; j++) {
+      const a = j * 2.4, rad = 0.127 + r() * 0.113
+      const dx = cos(a), dz = sin(a)
+      const y = 1.277 - r() * 0.246
+      const point = (t, v) => [u + dx * t - dz * v, y - t * 0.73, 0.359 + dz * t + dx * v]
+      b.face(point(0.043, 0), point(rad * 0.6, 0.071), point(rad, 0), point(rad * 0.6, -0.067),
+        pick(r, [0x687831, 0x829441, 0x56734c, 0x516032, 0xad732a]), 'base', null, [0.6, 1, 0.78, 0.66])
+    }
+  })
 }

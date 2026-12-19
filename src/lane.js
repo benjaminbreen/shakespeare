@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { stocks, wet, glow, wind, breeze } from './places/craft.js'
+import { aleWindow, balance, garland, quayWares } from './places/goods.js'
+import { fabric, linen } from './places/line-cloth.js'
+import { Frame, stocks, wet, glow, wind, breeze } from './places/craft.js'
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
@@ -12,6 +14,8 @@ export function makeLane(scene, block, register) {
   // Keep the street layout independent of the joinery inside each door.
   let seed = 3506889225
   const stock = stocks()
+  const waresFrame = new Frame(scene)
+  const clothClock = { value: 0 }
   const shared = {
     plaster: stock.plaster,
     oak: stock.wood,
@@ -308,8 +312,17 @@ export function makeLane(scene, block, register) {
           c.beginPath()
           c.arc(148, 213, 12, 0, 7)
           c.fill()
-          for (let i = 0; i < 5; i++)
-            line(c, field, 5, 206 + i * 27, 194, 222 + i * 27, 229, 202 + i * 27, 264)
+          c.fill(new Path2D('M79 232L120 231L81 240ZM179 184Q222 222 172 275Q209 219 179 184'))
+          for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
+            const x = 211 + i * 21 + (j % 2) * 8, y = 198 + j * 25
+            c.beginPath()
+            c.arc(x, y, 13, -0.37 * PI, 0.37 * PI)
+            c.lineWidth = 3
+            c.strokeStyle = field
+            c.stroke()
+          }
+          c.strokeStyle = '#ffdf9c'
+          c.stroke(new Path2D('M113 298q19 -21 38 0t38 0t38 0t38 0t38 0t38 0t38 0M153 321q17 -18 34 0t34 0t34 0t34 0t34 0t34 0'))
         } else {
           for (let j = 0; j < 12; j++) {
             c.translate(256, 239)
@@ -320,6 +333,22 @@ export function makeLane(scene, block, register) {
           c.beginPath()
           c.arc(256, 239, 84, 0, 7)
           c.fill()
+          c.save()
+          c.translate(256, 239)
+          for (let j = 0; j < 12; j++) {
+            c.rotate(PI / 6)
+            c.fillStyle = '#dc8b37'
+            c.fill(new Path2D('M13 -83Q14 -121 50 -141Q30 -106 32 -77Z'))
+          }
+          c.restore()
+          c.fillStyle = border
+          c.fill(new Path2D('M196 219Q220 193 243 217Q224 208 196 219M269 217Q296 192 316 219Q290 209 269 217M199 228Q217 210 240 228Q218 238 199 228M272 228Q295 210 312 228Q294 238 272 228M257 219L248 255L263 253L255 248ZM226 269Q256 279 286 269Q255 293 226 269'))
+          for (const x of [221, 293]) {
+            c.beginPath()
+            c.arc(x, 224, 3, 0, 2 * PI)
+            c.fillStyle = '#fff7ca'
+            c.fill()
+          }
         }
       }
       fill(c, field, 33, 381, 447, 85)
@@ -329,9 +358,15 @@ export function makeLane(scene, block, register) {
       c.fillText(['THE CROW', 'THE PIKE', 'THE SUN'][pattern], 256, 442, 409)
       for (const x of [68, 443])
         for (const y of [71, 447]) {
-          c.beginPath()
-          c.arc(x, y, 6, 0, 7)
-          c.fill()
+          c.save()
+          c.translate(x, y)
+          for (let j = 0; j < 8; j++) {
+            c.rotate(PI / 4)
+            c.beginPath()
+            c.ellipse(11, 0, 8, 3.5, 0, 0, 7)
+            c.fill()
+          }
+          c.restore()
         }
       noise(c, n, 0.47)
     })
@@ -462,28 +497,25 @@ export function makeLane(scene, block, register) {
   }
   function stall(P, x, w, h, col) {
     const front = 1.44
-    label(P(x, 1.02, 0.73), Math.min(0.7, w * 0.4), foods.fruit)
+    // In the walk a boarded, climbable pentice sits above the stall.
+    // Let the cloth fall from its lip so that the handhold stays clear.
+    if (register) h = 2.793
     for (let i of [-1, 1]) {
       const X = x + i * w * 0.48
       rod(P(X, 0.01, front), P(X, h - 0.28, front), 0.056, 0xa57a51)
       rod(P(X, h - 0.34, front), P(X, h, 0.12), 0.042, timber)
     }
-    const hem = (u, k) => P(u, h - 0.318 - 0.117 * sin((PI * k) / 18), front + 0.13)
-    for (let i = 0; i < 18; i++) {
-      const a = x + w * (i / 18 - 0.5),
-        b = a + w / 18
-      const c = i === 1 || i === 16 ? 0xffe4ab : col
-      const A = hem(a, i),
-        B = hem(b, i + 1)
+    const rim = register ? 1.802 : front + 0.13
+    const hem = (u, k, t) => P(u, h - 0.313 - (0.177 + 0.039 * sin(k * PI / 2)) * t,
+      rim + 0.028 + t * (0.031 + 0.029 * sin(k * PI / 2)))
+    for (let i = 0; i < 36; i++) {
+      const a = x + w * (i / 36 - 0.5), b = a + w / 36
+      const c = (i >> 2) % 2 ? 0xffdfac : col
+      const A = hem(a, i, 0), B = hem(b, i + 1, 0)
       face('canvas', c, A, B, P(b, h, 0.04), P(a, h, 0.04), [1, 1, 0.67, 0.67])
-      const low = (u, k, off = 0) =>
-        P(
-          u,
-          h - 0.492 - 0.117 * sin((PI * k) / 18) - 0.034 * cos(k * PI * 0.66667) + off,
-          front + 0.144 - off * 0.076,
-        )
-      face('canvas', c, low(a, i, 0.026), low(b, i + 1, 0.026), B, A)
-      face('canvas', 0xeab771, low(a, i), low(b, i + 1), low(b, i + 1, 0.026), low(a, i, 0.026))
+      for (const [t, v, color] of [[0, 0.68, c], [0.68, 0.811, 0xefb65f], [0.811, 1, c]])
+        fabric(waresFrame, [hem(a, i, t), hem(b, i + 1, t), hem(b, i + 1, v), hem(a, i, v)], color,
+          a, b, t * 0.202, v * 0.202, [0.8, 0.86, 1, 0.94], clothClock)
     }
     box(P, x, 0.407, 0.728, w * 0.87, 0.782, 0.749, timber)
     box(P, x, 0.82, 0.728, w * 0.91, 0.094, 0.894, 0xb6895c)
@@ -495,41 +527,34 @@ export function makeLane(scene, block, register) {
       }
       for (let j = 0; j < 5; j++) fillet(P, x, (j + 1) * 0.124, 1.104, w * 0.855, 0.012, black)
     })
-    const apples = col === 0x3a7260
-    for (let k = 0; k < 3; k++) {
-      const X = x + (k - 1) * w * 0.3
-      box(P, X, 0.894, 0.753, w * 0.28, 0.13, 0.654, 0x91683f)
-      for (let i = 0; i < 12; i++) {
-        const z = 0.54 + Math.floor(i / 4) * 0.2,
-          u = X + ((i % 4) - 1.5) * w * 0.063 + R(-0.024, 0.024)
-        const Y = 0.963 + R(0, 0.061),
-          t = (apples ? [0x9fa251, 0xb33624, 0xc89844] : [0xd49f35, 0xb94c32, 0x879337])[k],
-          r = R(0.073, 0.116)
-        rod(P(u, Y - 0.063, z), P(u, Y, z), r * 0.69, t, 'flat', 5, r)
-        const crown = Y + 0.083
-        rod(P(u, Y, z), P(u, crown, z), r, t, 'flat', 5, 0.029)
-        face(
-          'flat',
-          0x705126,
-          P(u - 0.022, crown, z - 0.022),
-          P(u + 0.022, crown, z - 0.022),
-          P(u + 0.022, crown, z + 0.022),
-          P(u - 0.022, crown, z + 0.022),
-        )
-        if (i % 3) {
-          const s = i % 2 ? 1 : -1
-          face(
-            'flat',
-            k === 1 ? 0x536734 : 0x7a793b,
-            P(u, crown, z),
-            P(u + s * 0.067, crown + 0.033, z - 0.029),
-            P(u + s * 0.108, crown + 0.043, z),
-            P(u + s * 0.066, crown + 0.025, z + 0.024),
-            [0.58, 1.13, 1, 0.7],
-          )
+    const base = P(0, 0, 0), out = P(0, 0, 1)
+    waresFrame.local(...base, Math.atan2(out[0] - base[0], out[2] - base[2]), () => {
+      const b = waresFrame
+      const fruit = col === 0x3a7260
+      // A striped apron over the lower boards. The small ripples at its
+      // hem move independently of the skirting on the canopy.
+      const u = (t, v) => [x + (t - 0.5) * w * 0.334, 0.866 - 0.532 * v, 1.184 + v * (0.03 + 0.028 * cos(t * 27))]
+      for (let j = 0; j < 15; j++) {
+        const l = j / 15, r = (j + 1) / 15
+        for (const [t, v] of [[0, 0.14], [0.14, 0.18], [0.18, 0.51], [0.51, 0.81], [0.81, 0.88], [0.88, 1]]) {
+          const dye = t === 0.14 || t === 0.81 ? 0xe1ac59 : j === 1 || j === 13 ? 0xe2cca2 : col
+          fabric(b, [u(l, t), u(r, t), u(r, v), u(l, v)], dye, l, r, t * 0.16, v * 0.16, undefined, clothClock)
         }
       }
-    }
+      quayWares(b, x, w, fruit, seed)
+      b.box(x, h - 0.343, front, w * 0.99, 0.066, 0.085, timber, null, 'wood')
+      balance(b, x + 0.252 * w, h - 0.345, front)
+      for (const s of [-0.36, -0.264, -0.172])
+        garland(b, x + w * s, h - 0.339, front, seed + Math.round(s * 270), clothClock)
+      for (const s of [-1, 1]) {
+        b.beam([x + s * w * 0.48, h - 0.726, front], [x + s * w * 0.397, h - 0.34, front], 0.053, 0.038, timber)
+        for (let j = 0; j < 4; j++)
+          b.cyl(x + s * w * 0.48, h - 0.511 + j * 0.027, front, 0.073, 0.073, 0.023, 0xc99851, 8)
+      }
+    })
+    // Original trays consumed twelve wood offsets and thirty-six fruit
+    // positions per tray. Keep the next building at its original address.
+    for (let i = 0; i < 3 * (12 + 36); i++) R()
     solid(P, x, 0.65, w * 0.91, 1.16)
   }
   function cask(P, x, z, r, h, walk = true) {
@@ -715,7 +740,11 @@ export function makeLane(scene, block, register) {
             fillet(P, w * 0.133, 0.488, 0.106, w * 0.55, 0.121, beam)
           })
         if (shop) stall(P, w * 0.154, w * 0.581, eave - 0.17, shop)
-        if (sign) hanging(P, -du - 0.42, eave + 0.34, sign)
+        if (sign) {
+          hanging(P, -du - 0.42, eave + 0.34, sign)
+          waresFrame.local(x, 0, z, Math.atan2(sx, sz), () =>
+            aleWindow(waresFrame, w * 0.133, eave * 0.561 - 0.69, w * 0.417, 0.152, address))
+        }
         if (quality === 2) {
           lantern(P, -du + 0.844, 2.03, 0.452)
           if (!shop) {
@@ -1043,19 +1072,7 @@ export function makeLane(scene, block, register) {
       const w = R(0.071, 0.139),
         h = R(0.695, 1.34),
         col = pick(palette)
-      for (let k = 0; k < 12; k++) {
-        const pt = (j, f) => {
-          const [x, y, z] = curve(t + (w * j) / 12)
-          return [x, y - f * h + 0.034 * sin(j + 0.4), z + 0.049 * cos(j * 1.52) + f * 0.127]
-        }
-        const shade = 0.927 + 0.218 * sin(k * 1.52)
-        face('cloth', col, pt(k, 1), pt(k + 1, 1), pt(k + 1, 0), pt(k, 0), [
-          shade * 0.8,
-          shade * 0.8,
-          shade,
-          shade,
-        ])
-      }
+      linen(waresFrame, curve, t, w, h, col, i % 2 ? 0xe0c89a : 0x87442f, i === 1 || i === 4, clothClock)
       t += w + R(0.019, 0.06)
     }
   }
@@ -1166,7 +1183,7 @@ export function makeLane(scene, block, register) {
       [0.8, 1.24, 0.92, 0.58], pivot,
     )
   }
-  let clothClock = { value: 0 }
+  waresFrame.complete()
   for (const [key, B] of Object.entries(batches)) {
     const geo = new T.BufferGeometry()
     for (const [src, name, n] of [
@@ -1213,21 +1230,6 @@ export function makeLane(scene, block, register) {
       mat.transparent = true
       mat.opacity = 0.153
       mat.depthWrite = false
-    }
-    if (key === 'cloth') {
-      mat.map = stock.cloth.map
-      mat.onBeforeCompile = (s) => {
-        s.uniforms.tide = clothClock
-        s.vertexShader =
-          'uniform float tide;\n' +
-          s.vertexShader.replace(
-            '#include <begin_vertex>',
-            `
-          #include <begin_vertex>
-          transformed.z+=.083*sin(tide*2.+position.x*3.+position.y)*max(0.,5.61-position.y);
-        `,
-          )
-      }
     }
     const mesh = new T.Mesh(geo, mat)
     mesh.name = 'Bankside ' + key

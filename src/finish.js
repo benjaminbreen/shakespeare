@@ -78,6 +78,8 @@ uniform float exposure, contrast, saturation, shafts, bloom, mirror, vignette, g
 uniform sampler2D veil;
 uniform vec3 sunColour;
 uniform vec3 sunView;
+uniform sampler2D drift;
+uniform float movingShade;
 uniform vec2 frustum;
 uniform mat3 viewToWorld;
 uniform vec3 eye;
@@ -85,7 +87,8 @@ uniform float street, streetY, rain, seconds;
 uniform vec2 focal;
 uniform highp sampler3D roomField;
 uniform vec3 lowCorner, roomScale;
-uniform float evening, night, lamps;
+uniform vec4 threshold;
+uniform float evening, night, lamps, flicker;
 
 // How much blur a surface this many metres away wants, as a share of the
 // widest blur. Nothing within about 15% of the subject's distance. What
@@ -182,6 +185,17 @@ void main(){
   float edge=dot(abs(detail),vec3(.24,.68,.08));
   daylight+=clamp(detail,-daylight*.11,daylight*.14)*(.32*(1.-smoothstep(.045,.18,edge)));
   vec3 world=eye+viewToWorld*(view*d);
+  // Project slow cloud shadows back along the sun ray. Roofs and paving
+  // share one patch of light even when they stand several storeys apart.
+  if(movingShade>.001 && d<113.){
+    vec3 ray=viewToWorld*sunView;
+    vec2 ground=world.xz-world.y*ray.xz/max(.24,ray.y);
+    vec2 uv=ground*.0065-vec2(.0047,.0017)*seconds;
+    float cloud=smoothstep(.26,.65,textureLod(drift,uv,1.).b);
+    float lit=smoothstep(.062,.29,dot(daylight,vec3(.25,.66,.09)));
+    float light=(.43-cloud)*lit*(1.-smoothstep(59.,113.,d))*movingShade;
+    daylight*=vec3(1.)+light*vec3(.43,.314,.161);
+  }
   vec3 uvw=(world-lowCorner)*roomScale;
   if(roomScale.x>0. && all(greaterThan(uvw,vec3(0.))) && all(lessThan(uvw,vec3(1.)))){
     // Light is sampled in the same space as the walls, even on moving cloth.
@@ -190,6 +204,19 @@ void main(){
     float sky=light.g*(1.-evening*.77);
     vec3 tint=mix(vec3(.71,.75,.82),vec3(.45,.50,.65),night);
     tint+=sky*vec3(.44,.52,.64)+pool*mix(vec3(.38,.23,.079),vec3(.86,.46,.13),evening);
+    if(threshold.w>=0.){
+      // Light spills in as the door swings. In a closed room the only
+      // cool light comes through the panes, including on moving figures.
+      vec3 toDoor=(world-threshold.xyz)*vec3(.295,.46,.295);
+      float entry=max(0.,1.-dot(toDoor,toDoor))*threshold.w;
+      float day=1.-evening*.83;
+      float window=light.g*(1.-rain*.27);
+      float fire=pool*(.96+.04*flicker*sin(5.*seconds+world.x*.84));
+      tint=mix(vec3(.65,.71,.81),vec3(.36,.47,.76),night);
+      tint+=vec3(.49,.65,.88)*(window+.75*entry*entry)*day;
+      tint+=vec3(.12,.22,.47)*night*(window+entry);
+      tint+=mix(vec3(.45,.24,.065),vec3(.97,.48,.11),evening)*fire;
+    }
     float mid=1.-smoothstep(.42,.96,max(daylight.r,max(daylight.g,daylight.b)));
     tint*=1.-min(.74,light.r*.61*weight);
     daylight*=mix(vec3(1.),tint,light.a*(.30+.70*mid));
@@ -323,7 +350,9 @@ export function finishingPass(renderer, light) {
     roomField: { value: null },
     lowCorner: { value: new T.Vector3() },
     roomScale: { value: new T.Vector3() },
+    threshold: { value: new T.Vector4(0, 0, 0, -1) },
     lamps: { value: 1 },
+    flicker: { value: 1 },
     evening: { value: 0 },
     night: { value: 0 },
     picture: { value: null },
@@ -335,6 +364,8 @@ export function finishingPass(renderer, light) {
     focus: { value: 1 },
     weight: { value: 1 },
     sunPower: { value: 0 },
+    drift: { value: null },
+    movingShade: { value: 0 },
     sunColour: { value: light.color },
     toShadow: { value: new T.Matrix3() },
     origin: { value: new T.Vector3() },
@@ -438,7 +469,7 @@ export function finishingPass(renderer, light) {
       }
     },
   }
-  return (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, streetY=0, rain=0, seconds=0) => {
+  return (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, streetY=0, rain=0, seconds=0, drift, movingShade=0) => {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
       renderer.render(scene, camera)
@@ -473,12 +504,16 @@ export function finishingPass(renderer, light) {
     const P = S.picture
     uniforms.roomField.value = field?.map || null
     if (field) {
+      const door = field.door
+      if (door) uniforms.threshold.value.set(door.x, door.y, door.z, field.open)
+      else uniforms.threshold.value.w = -1
       uniforms.lowCorner.value.copy(field.origin)
       uniforms.roomScale.value.copy(field.scale)
     } else uniforms.roomScale.value.setScalar(0)
     uniforms.evening.value = evening
     uniforms.night.value = night
     uniforms.lamps.value = S.light.lamps
+    uniforms.flicker.value = S.light.flicker
     uniforms.weight.value = strength * P.shade
     uniforms.exposure.value = P.exposure
     uniforms.contrast.value = P.contrast
@@ -504,6 +539,8 @@ export function finishingPass(renderer, light) {
       uniforms.streetY.value = streetY
       uniforms.rain.value = rain
       uniforms.seconds.value = seconds
+      uniforms.drift.value = drift || null
+      uniforms.movingShade.value = movingShade
       uniforms.toShadow.value.setFromMatrix4(transform)
       uniforms.origin.value.setFromMatrixPosition(transform)
       uniforms.sunView.value

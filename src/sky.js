@@ -66,14 +66,31 @@ void main(){
   vec3 col=mix(mid,top,smoothstep(.09,.72,y));
   col+=vec3(.48,.28,.17)*veil*.31;
   col=mix(col,mix(vec3(.265,.34,.539),vec3(.018,.043,.14),smoothstep(0.,.54,y)),night);
-  vec2 stars=p.xz/(y+.17)*118.;
-  float sparkle=hash(floor(stars));
-  col+=night*vec3(.76,.9,1.)*smoothstep(.976,1.,sparkle)*(1.-smoothstep(.025,.28,length(fract(stars)-.5)))*smoothstep(.06,.4,y);
+  // An equal-area projection avoids compressing the stars at the horizon.
+  // Use the angular width of a pixel for the dimmest points of light.
+  vec2 stars=p.xz*inversesqrt(1.+y)*48.;
+  float px=clamp(length(fwidth(stars)),.024,.115);
+  if(night>.01){
+    vec2 cell=floor(stars);
+    float sparkle=hash(cell);
+    vec2 centre=.23+.54*vec2(hash(cell+8.),hash(cell+51.));
+    float r=length(fract(stars)-centre);
+    float mag=smoothstep(.68,1.,sparkle);
+    float pulse=.91+.09*sin(time*(1.45+centre.x)+centre.y*137.);
+    vec3 hue=mix(vec3(.68,.84,1.),vec3(1.,.83,.61),smoothstep(.51,.72,centre.x));
+    float core=1.-smoothstep(0.,px+.048*mag,r);
+    float glow=.26*mag*exp(-21.*r);
+    col+=night*hue*mag*pulse*(core+glow)*smoothstep(.04,.37,y);
+  }
   vec3 shadow=mix(vec3(.466,.57,.668),vec3(.27,.156,.324),gold);
   vec3 lit=mix(vec3(1.,.958,.804),vec3(1.,.611,.346),gold);
   vec3 cumulus=mix(shadow,lit,shade);
   cumulus+=pow(facing,8.)*vec3(.39,.223,.127)*(.46+shade);
-  float silver=4.*edge*(1.-edge);
+  // Small convolutions on the sunward edge of the cloud bank. Sample the
+  // same drifting layer towards the disc so the warm edge moves with it.
+  vec2 toward=vec2(dot(sunDir,vec3(-p.z,0.,p.x))*.005,(sunDir.y-p.y)*.019);
+  float rim=textureGrad(clouds,uv+.006*wind+toward,du,dv).r;
+  float silver=3.1*edge*(1.-edge)+1.35*max(0.,edge-rim);
   cumulus+=silver*vec3(.39,.32,.206)*(.37+pow(facing,4.));
   cumulus=mix(cumulus,vec3(.079,.116,.245)+shade*vec3(.23,.269,.32),night);
   col=mix(col,lit,.18*wisps.r*smoothstep(.22,.68,y)*(1.-night));
@@ -82,16 +99,33 @@ void main(){
   col=mix(col,distant,.77*bank.r*smoothstep(.0,.049,y)*(1.-smoothstep(.1,.19,y))*(1.-night));
   vec3 flare=mix(vec3(1.,.771,.397),vec3(.61,.706,1.),night);
   float h=exp(-halo*4.3)+.46*exp(-halo*11.);
-  col+=flare*h*(.69-.46*edge)*(1.-.85*overcast);
+  float cover=edge*smoothstep(.014,.086,y)*(1.-smoothstep(.44,.68,y));
+  col+=flare*h*(.67-.46*cover)*(1.-.85*overcast)*(1.-.66*night);
   col=mix(col,mix(vec3(.54,.58,.706),vec3(.087,.14,.265),smoothstep(.01,.51,y))*(.74+.44*shade),storm*.89);
   // A closed sky is the colour of the air below it, a little brighter
   // overhead and faintly mottled, with no blue left between the clouds.
   vec3 pall=haze*(1.04+.2*smoothstep(0.,.6,y)-.07*y+.08*(shade-.5));
   col=mix(col,pall,overcast*.97);
   col=mix(horizon,col,smoothstep(.012,.34,y));
-  float disc=mix(.041,.027,night);
-  col+=flare*(1.-smoothstep(disc-.002,disc+.002,halo))*(1.-.92*storm)*1.27*(1.-overcast);
-  col+=flare*(.19*exp(-abs(p.y-sunDir.y)*69.)+.64*exp(-halo*24.))*pow(facing,14.)*(1.-storm)*(1.-overcast);
+  float disc=mix(.036,.031,night);
+  float clear=(1.-storm)*(1.-overcast)*(1.-.85*cover);
+  float limb=1.-smoothstep(disc-.0014,disc+.0014,halo);
+  col+=flare*limb*clear*1.36*(1.-night);
+  col+=flare*(.15*exp(-abs(p.y-sunDir.y)*69.)+.65*exp(-halo*24.))*pow(facing,14.)*clear*(1.-.8*night);
+  if(night>.01 && halo<.13){
+    // A lit sphere with darker seas, earthshine at its trailing edge and
+    // a faint ice-coloured aureole. Keep it on the path of the reflection.
+    vec3 east=normalize(vec3(-sunDir.z,0.,sunDir.x));
+    vec2 face=vec2(dot(p,east),dot(p,cross(east,sunDir)))/disc;
+    float z=sqrt(max(0.,1.-dot(face,face)));
+    float sun=smoothstep(-.05,.09,.69*face.x+.21*face.y+.69*z);
+    vec3 stone=textureLod(chop,face*.31+vec2(.28,.61),.4).rgb;
+    float seas=.23*smoothstep(.33,.71,stone.b)+.11*(stone.r-.5);
+    vec3 pearl=vec3(1.,.972,.84)*(.89+.16*z-seas);
+    vec3 earth=vec3(.25,.32,.46)*(.97-seas);
+    col=mix(col,mix(earth,pearl,sun),limb*night*clear);
+    col+=vec3(.046,.063,.083)*night*clear*exp(-abs(halo-disc)*54.);
+  }
   col+=flare*exp(-halo*1.6)*.1*overcast*(1.-darkness);
   col=distanceSky(col,p,gold,night,storm);
   col+=.0035*(hash(gl_FragCoord.xy)-.5);

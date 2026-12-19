@@ -198,11 +198,14 @@ export function complexion(mats) {
         float aa=clamp(.55*fwidth(r),.016,.31);
         // A darker outer ring, with sky reflected above and a warm
         // crescent of light through the lower half of the iris.
-        float fibres=sin(atan(p.y,p.x)*31.+r*4.)*(1.-smoothstep(.045,.14,aa));
-        vec3 iris=diffuseColor.rgb*(1.21-.81*p.y+.16*fibres);
+        float a=atan(p.y,p.x+.00001);
+        float ray=sin(27.*a+1.6*sin(11.*a)+3.*r);
+        float fibres=(ray+.63*cos(57.*a-2.*r+ray))*(1.-smoothstep(.034,.13,aa));
+        float collar=exp(-96.*pow(abs(r-.596-.021*fibres),2.));
+        vec3 iris=diffuseColor.rgb*(1.37-.91*p.y+.22*fibres+.36*collar);
         iris+=sqrt(diffuseColor.rgb)*vec3(.33,.26,.15)*smoothstep(.03,.68,-p.y);
-        iris*=1.-.82*smoothstep(.77,.95,r);
-        iris=mix(vec3(.006,.004,.008),iris,smoothstep(.54-aa,.54+aa,r));
+        iris*=1.-.77*smoothstep(.79,.965,r);
+        iris=mix(vec3(.006,.004,.008),iris,smoothstep(.464-aa,.464+aa,r));
         iris+=vec3(.045,.062,.09)*smoothstep(.03,.62,p.y)*(1.-smoothstep(.62,.96,r));
         vec3 white=mix(vec3(.67,.58,.50),vec3(.93,.895,.85),clamp((lookEyeWhite-.7)/.3,0.,1.3));
         // The white reddens and dims toward each corner.
@@ -210,11 +213,22 @@ export function complexion(mats) {
         vec3 eye=mix(iris,white,smoothstep(.96-aa,.96+aa,r));
         float oldShade=clamp(.79-.48*p.y-.075*p.x*p.x,.24,1.);
         // The upper lid and its lashes shade the top third of the ball.
-        float lidShade=(1.-.48*smoothstep(.55,1.,up))*(.9+.1*smoothstep(0.,.23,up))*(1.-.2*along*along);
+        float lidShade=(1.-.62*smoothstep(.5,.98,up))*(.86+.14*smoothstep(0.,.23,up))*(1.-.26*along*along);
         eye*=mix(oldShade,lidShade,fresh);
-        vec2 glint=vec2(mix(p.x,fixedAt.x,.36),p.y)-vec2(-.29,.22);
-        eye+=lookCatchlight*vec3(1.77,1.88,2.)*(1.-smoothstep(.121-aa,.16+aa,length(glint)));
-        eye+=lookCatchlight*vec3(.72,.56,.37)*(1.-smoothstep(.044-aa,.082+aa,length(p-vec2(.34,-.29))));
+        // The cornea catches the brightest patch of sky. Both eyes share
+        // its direction, and it travels less than the pupil on a glance.
+        vec2 source=vec2(-.28,.18);
+        vec3 lightTint=vec3(.96,1.,1.08);
+        #if NUM_DIR_LIGHTS > 0
+          source+=vec2(.18,.115)*directionalLights[0].direction.xy;
+          lightTint+=.19*min(vec3(2.),directionalLights[0].color);
+        #endif
+        vec2 glass=mix(p,fixedAt,.49);
+        vec2 glint=glass-source;
+        float visible=lookCatchlight*(1.-smoothstep(.8,1.,up))*(1.-smoothstep(.73,.98,abs(along)));
+        eye+=visible*lightTint*(1.-smoothstep(.079-aa,.142+aa,length(glint*vec2(.89,1.21))));
+        eye+=visible*vec3(.15,.23,.31)*(1.-smoothstep(.081,.47,length((glint+vec2(.08,0.))*vec2(.81,1.76))));
+        eye+=visible*vec3(.67,.46,.25)*(1.-smoothstep(.04-aa,.071+aa,length(glass+source*.8)));
         // The wet inner corner sits against the nose as the iris moves.
         // Let its lower edge run out into a fine pink waterline.
         float edge=along+.31*(up-.28)*(up-.28);
@@ -227,7 +241,23 @@ export function complexion(mats) {
         diffuseColor.rgb=mix(eye,flesh*(.98-.33*smoothstep(.52,1.,up)),duct);
       } else {
         diffuseColor.rgb=skinTone(diffuseColor.rgb);
-        if(vPortrait.x<-.5){
+        if(vPortrait.x>=2.){
+          // The stroke changes direction between upper lip and temple.
+          float u=fract(vPortrait.x),v=vPortrait.y;
+          float sweep=vPortrait.x<3. ? 64.*v+3.4*sin(4.7*u+v) : 152.*u-6.*v+sin(u*25.);
+          float fade=1.-smoothstep(1.2,3.3,fwidth(sweep));
+          diffuseColor.rgb*=1.+fade*(.21*sin(sweep)+.11*cos(sweep*1.63));
+        } else if(vPortrait.x< -3.){
+          // Warm, broken colour in close views. At street distance the
+          // fine grain fades well before a texel becomes a whole pixel.
+          vec2 local=vec2(vPortrait.x+4.,vPortrait.y);
+          float footprint=length(fwidth(local));
+          vec2 p=local*vec2(338.,281.);
+          float cloud=sin(p.x+sin(p.y*1.27))*cos(p.y-.76*cos(p.x*.88));
+          float fleck=sin(4.55*p.x+cloud)*cos(5.76*p.y+sin(p.x));
+          diffuseColor.rgb*=1.+vec3(.009,.016,.022)*cloud*(1.-smoothstep(.003,.012,footprint))
+            +.026*fleck*(1.-smoothstep(.00045,.0024,footprint));
+        } else if(vPortrait.x<-.5){
           float u=vPortrait.x+2., v=abs(vPortrait.y);
           moisture=(1.-smoothstep(.38,.87,v))*smoothstep(0.,.31,min(u,1.-u));
           // Fine folds follow the lip as the mouth opens. Fade at distance.
@@ -311,11 +341,15 @@ export function lockMaterial(mats, player) {
         '#include <color_fragment>',
         `
      #include <color_fragment>
-     float w=lockUV.x*6.2831853+.043*sin(5.*lockUV.y+lockUV.x*8.);
-     float fade=1.-smoothstep(.03,.16,fwidth(w));
-     float fibre=.18*sin(w*17.)+.12*cos(w*26.+lockUV.y*2.)+.14*cos(w*9.-.5);
-     float sheen=pow(max(0.,sin(7.*lockUV.y+.42*sin(w*2.)-.7)),6.);
-     diffuseColor.rgb*=1.+fade*(fibre*mix(.6,1.,min(1.,lookHairGloss))+.23*sheen*lookHairGloss);
+     float v=lockUV.y;
+     float w=lockUV.x*6.2831853+.042*sin(5.*v+lockUV.x*8.);
+     float bend=.46*sin(7.*w+2.*v)+.12*sin(9.*v);
+     float coarse=1.-smoothstep(.093,.39,fwidth(w));
+     float fine=1.-smoothstep(.029,.105,fwidth(w));
+     float fibre=coarse*(.18*sin(w*8.-bend)+.14*cos(w*4.+v-.5));
+     fibre+=fine*(.21*sin(w*24.+bend)+.14*cos(w*33.+v*2.)+.10*sin(w*51.-4.*bend));
+     float sheen=pow(max(0.,sin(8.*v+1.12*sin(w*2.)-.7+bend)),8.);
+     diffuseColor.rgb*=1.+fibre*mix(.62,1.,min(1.,lookHairGloss))+.3*coarse*sheen*lookHairGloss;
    `,
       )
     fibres(shader, 1.12)

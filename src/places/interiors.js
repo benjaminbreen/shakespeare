@@ -143,7 +143,7 @@ function kit(b, o) {
       b.box(x, a + 0.034, z, 0.019, 0.046, 0.019, 0xffe17d, [0.03, 0, -0.13], 'flame')
       b.box(x + 0.005, a + 0.062, z, 0.009, 0.021, 0.008, 0xffb83a, [0, 0, -0.18], 'flame')
     }
-    o.lamp(x, y + 0.337 + h, z, power)
+    o.lamp(x, y + 0.337 + h, z, power, 'wick')
   }
   const hang = (x, z, y = 1.96, power = 2.1) => {
     mark(b, x, y + 0.16, z, 0.2, wares.lantern)
@@ -169,7 +169,7 @@ function kit(b, o) {
     }
     b.box(x, y + 0.151, z, 0.119, 0.267, 0.119, 0xffba58, null, 'flame')
     b.box(x, y + 0.151, z, 0.149, 0.278, 0.149, 0xffd47d, [0, 0.78, 0], 'flame')
-    o.lamp(x, y + 0.156, z, power)
+    o.lamp(x, y + 0.156, z, power, 'horn')
   }
   const crate = (x, z, w = 1.26, d = 0.66, h = 0.59, a = 0) =>
     block(

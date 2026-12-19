@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { Frame, stocks } from './craft.js'
 import { makeLeaf, strikeLeaf, stepLeaf } from './leaf.js'
+import { lamplight } from './hearth.js'
 import { furnishStreet } from './interiors.js'
+import { streetLight } from '../houses/light.js'
 import { S } from '../settings.js'
 import { windowLight, waver } from './effects.js'
 import { address, access, strikes } from './thresholds.js'
@@ -201,11 +203,11 @@ export function streetEntries(root, blocks, id, seed) {
       ...q,
       material: (name, m) => b.material(name, m),
       block(i, k, w, d, high = false) {
-        solids.push([i, k, w, d])
+        solids.push([i, k, w, d, high])
         q.parts.push(q.box(i, k, w, d, high))
       },
-      lamp(i, j, k, power) {
-        q.lamps.push({ pos: new T.Vector3(...q.viewAt([i, j, k])), power })
+      lamp(i, j, k, power, kind) {
+        q.lamps.push({ pos: new T.Vector3(...q.viewAt([i, j, k])), local: transform([i,j,k]), power, kind })
       },
     }
     b.local(q.x, q.baseY, q.z, q.a, () => {
@@ -219,6 +221,9 @@ export function streetEntries(root, blocks, id, seed) {
       q.item = { ...item, name: q.name, view: q.viewAt(item.view), focus: q.viewAt(item.focus) }
     })
     b.complete()
+    const light = lamplight(q.lamps)
+    if (light) group.add(light)
+    q.solids = solids
     windowLight(group, q, transform, solids, 0.83)
     cover(q, false)
   }
@@ -226,6 +231,8 @@ export function streetEntries(root, blocks, id, seed) {
     if (q.leaf) release(q.leaf)
     q.leaf = null
     if (q.room) {
+      q.field?.map.dispose()
+      q.field = q.solids = null
       release(q.room)
       q.parts.length = q.wallCount
       q.room = q.item = q.people = q.lamps = null
@@ -283,6 +290,28 @@ export function streetEntries(root, blocks, id, seed) {
         q.room.visible = false
     }
   }
+  // Use the same field looking through the open door and crossing it.
+  // Build it on first sight, never for a closed house or on low detail.
+  function field(cam) {
+    let target = here
+    if (!target) {
+      let nearest = 6
+      for (const q of active) if (q.room?.visible) {
+        const d = q.sight.distanceToPoint(cam.position)
+        if (d < nearest) {
+          nearest = d
+          target = q
+        }
+      }
+    }
+    if (!target?.room) return null
+    const f = target.field ??= streetLight(target, target.solids)
+    // The street frees a streamed room here, or the entire district
+    // on travel. Register the texture with the latter disposal pass too.
+    target.room.userData.surface = f.map
+    f.open = target.swing
+    return f
+  }
   function light(t, cam, lamps, inside) {
     if (inside && !here) return
     const candidates = []
@@ -308,7 +337,8 @@ export function streetEntries(root, blocks, id, seed) {
       l.position.copy(f.pos)
       l.distance = S.light.lampReach
       const pulse = waver(t, f.pos.x * 0.73 + f.pos.z * 0.31)
-      l.intensity = f.power * (1.4 + 0.16 * pulse) * S.light.lamps * pulse *
+      const power = f.kind === 'wick' ? 0.96 : f.kind === 'horn' ? 1.08 : 1.4
+      l.intensity = f.power * (power + 0.16 * pulse) * S.light.lamps * pulse *
         (1 - T.MathUtils.smoothstep(f.distance, 31, 55))
     })
   }
@@ -398,5 +428,5 @@ export function streetEntries(root, blocks, id, seed) {
     }
     return false
   }
-  return { register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light }
+  return { register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field }
 }

@@ -38,9 +38,41 @@ export function houseLight(house, fixtures, castle) {
   const pitch = 0.25
   const origin = castle ? new Vector3(-39, -1, -9) : new Vector3(-58, -1, 3)
   const size = castle ? new Vector3(72, 12, 32) : new Vector3(34, 13, 35)
-  const nx = size.x / pitch,
-    ny = size.y / pitch,
-    nz = size.z / pitch
+  return bake(house, fixtures, castle ? windsor : crosby, origin, size, pitch)
+}
+
+// In a street room, use the actual footprint of each piece of furniture.
+// The room, like the camera, can be in either of the two Thames frames.
+export function streetLight(q, solids) {
+  const pitch = 0.22
+  function bounds(i, k, w, d, h, kind) {
+    const [x, y, z] = q.viewAt([i - w / 2, 0, k - d / 2])
+    const [X, Y, Z] = q.viewAt([i + w / 2, h, k + d / 2])
+    return { x: min(x,X), y, z: min(z,Z), X: max(x,X), Y, Z: max(z,Z), kind }
+  }
+  const room = bounds(0, -q.depth / 2, q.width - 0.32, q.depth - 0.32, 2.82)
+  room.floor = room.y
+  room.ceiling = room.Y
+  const origin = new Vector3(room.x - 0.52, room.y - 0.34, room.z - 0.52)
+  const size = new Vector3(room.X - room.x + 1.04, 3.5, room.Z - room.z + 1.04)
+    .divideScalar(pitch).ceil().multiplyScalar(pitch)
+  const walls = solids.map(([i, k, w, d, tall]) =>
+    bounds(i, k, w, d, tall ? 1.86 : max(w, d) < 0.66 ? 0.47 : 0.79, 'furniture'))
+  // Shading at the foot of the wainscot and at the joints of the plaster.
+  for (const side of [-1, 1])
+    walls.push(bounds(side * (q.width / 2 - 0.12), -q.depth / 2, 0.1, q.depth, 2.82))
+  walls.push(bounds(0, -q.depth + 0.14, q.width, 0.12, 2.82))
+  const fixtures = q.lamps.map(({pos, power}) => [pos.toArray(), power * 0.64])
+  const window = [[...q.viewAt([q.windowX, 1.28, -0.75]), 3.66, 3.1, 3.66]]
+  const field = bake({ rooms: [room], walls }, fixtures, window, origin, size, pitch)
+  field.door = new Vector3(...q.viewAt([q.doorX, 1.09, -0.41]))
+  return field
+}
+
+function bake(house, fixtures, windows, origin, size, pitch) {
+  const nx = Math.round(size.x / pitch),
+    ny = Math.round(size.y / pitch),
+    nz = Math.round(size.z / pitch)
   const data = new Uint8Array(nx * ny * nz * 4)
   function fill(x, y, z, X, Y, Z, fn) {
     const left = max(0, floor((x - origin.x) / pitch)),
@@ -92,7 +124,7 @@ export function houseLight(house, fixtures, castle) {
       data[i + channel] = 255 - (255 - data[i + channel]) * (1 - power * f * f)
     })
   }
-  for (const source of castle ? windsor : crosby) pool(1, ...source, 0.93)
+  for (const source of windows) pool(1, ...source, 0.93)
   for (const [[x, y, z], power] of fixtures) {
     const reach = min(5.35, 1.89 + power * 0.86)
     pool(2, x, y, z, reach, reach * 0.85, reach, min(1, 0.26 + power * 0.21))

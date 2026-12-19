@@ -50,6 +50,8 @@ The streets, their falls and the named buildings stand where [the route notes](s
 
 ## Vercel
 
+[Play Shakespeare in Trouble](https://shakespeare-eta.vercel.app/). The public game follows `main`.
+
 [Import the GitHub repository](https://vercel.com/new) and select `benjaminbreen/shakespeare`. Use the repository root and the `main` branch. [vercel.json](vercel.json) selects Vite, runs `npm ci` and `npm run build:web`, and serves `dist`. The game needs no environment variables or server functions. Each HTML page has its own entry point. Only the hashed files in `/assets/` receive year-long caching. For account setup see [Vercel’s GitHub guide](https://vercel.com/docs/git/vercel-for-github).
 
 ## Offline copies

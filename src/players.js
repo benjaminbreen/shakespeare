@@ -799,6 +799,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const poise = sin(profile.slot * 7.7)
   const plant = cos(profile.slot * 1.395)
   const ease = sin(profile.slot * 2.1)
+  const armDrive = T.MathUtils.clamp(1 + 0.073 * plant - 0.071 * d.weight - 0.052 * d.stoop, 0.84, 1.13)
+  const carriage = 1 - 0.13 * traits.reserve + 0.056 * poise
   const distance2 = (limb, shift) => (limb.restX - shift) ** 2 + limb.restZ ** 2
   let previous = false,
     nextFace = 0
@@ -831,6 +833,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     n: 0,
   }
   let pace = 0,
+    slow = 0,
+    heading,
+    bank = 0,
     script = null,
     speakingSince,
     lastYaw,
@@ -847,6 +852,14 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     sprint = lerp(sprint, T.MathUtils.smoothstep(speed, 1.89, 4.22), f)
     const run = sprint
     const walking = move && !sit
+    const deltaHeading = root.rotation.y - (heading ?? root.rotation.y)
+    heading = root.rotation.y
+    const live = previous && dt > 0 && dt < 0.16 && !acting?.reset && !acting?.reacting
+    const turnRate = live ? Math.atan2(sin(deltaHeading), cos(deltaHeading)) / dt : 0
+    // Let the eyes and chin acquire the new direction first. The chest
+    // and free arm recover as the body comes out of a bend.
+    bank = live ? lerp(bank, T.MathUtils.clamp(turnRate * 0.101, -1, 1), f) : 0
+    slow = live && !sit ? lerp(slow, T.MathUtils.clamp((pace - speed) * 0.54, 0, 1), f) : 0
     seated = lerp(seated, +sit, f)
     // A line that has been said through leaves the speaker at rest.
     const line = M.speech === 'words' ? self.say || self.aside : null
@@ -854,7 +867,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     else if (script?.line !== line || t < script.from)
       script = { line, from: t, track: mouthing(line.text, traits.tempo) }
     const said = script?.track(t - script.from)
-    const speakingNow = (action === 'talk' || !!line) && !said?.done
+    const speakingNow = (action === 'talk' || acting?.speaking || !!line) && !said?.done
     if (speakingNow && (speakingSince == null || t < speakingSince)) speakingSince = t
     speech = lerp(speech, +speakingNow, previous ? 1 - Math.exp(-(speakingNow ? 13 : 6) * dt) : 1)
     if (!speakingNow && speech < 0.005) {
@@ -892,6 +905,11 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       tuck = max(0, 1 - rest) * (1 - seated) * (1 - rowing)
     const balance = Math.tanh(1.7 * sin(q * 0.64 + 0.3 * sin(q * 1.08)))
     // A standing figure rests on one leg for a while, then changes over.
+    if (!walking && !sit && gait > 0.78 && live && !acting?.planted) {
+      weight.side = swing > 0 ? -1 : 1
+      weight.since = t
+      weight.until = t + 4 + 6 * chance(weight.n + 0.36)
+    }
     if (t >= weight.until || t < weight.since) {
       if (previous) weight.side = -weight.side
       weight.since = t
@@ -917,11 +935,13 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const walkDip = 0.011 + (1 - over * over) * min(0.057, stride * stride * 0.022)
     const hipY = hip - lift - gait * lerp(walkDip, 0.065 * over * over + 0.004, run)
     const sideStep = (0.028 - 0.012 * run) * gait * over
-    const beatHand = bench && acting.table ? max(0, sin(q * (1 + plant * 0.15) + seed * 0.38)) ** 6 : 0
+    const beatHand = bench && acting.table ? max(speaking, 0.49 * max(0, sin(q * (1 + plant * 0.15) + seed * 0.38)) ** 6) : 0
     // Free gait and the planted solver use different stride references.
     // Begin the arm drive as the opposite knee recovers under the hips.
-    const phaseArm = acting?.planted ? phase - 0.11 - 0.36 * run : phase - PI * 0.5
+    const phaseArm = acting?.planted ? phase - 0.11 - 0.36 * run : phase - PI * 0.5 + (0.5 - support) * 1.13
     const swingArm = sin(phaseArm)
+    const corner = bank * gait * M.lean
+    const settleBack = slow * M.lean * (acting?.planted ? 0.024 : 0.058)
     hips.rotation.set(0, 0, 0)
     hips.position.set((1 - seated) * sideStep + shift, hipY, 0)
     spine.rotation.set(
@@ -930,14 +950,14 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         (0.009 + 0.016 * still) * breath +
         gait * (0.043 + 0.221 * run + (0.018 + 0.036 * run) * hop) +
         0.239 * rowing * cos(stroke) -
-        0.05 * seated + (bench ? 0.182 + 0.046 * rock + 0.071 * beatHand : 0),
-      swingArm * gait * (0.113 + 0.119 * run) +
+        0.05 * seated + (bench ? 0.182 + 0.046 * rock + 0.071 * beatHand : 0) - settleBack,
+      swingArm * gait * (0.113 + 0.119 * run) * carriage +
         (0.035 * rock + 0.037 * balance) * (1 - gait) -
         0.093 * lead * speaking + 0.12 * tableHand * beatHand,
       (0.041 + 0.02 * run) * (acting?.planted ? step : over) * gait +
         0.008 * breath +
         (0.048 * poise + 0.042 * balance + 0.04 * rests) * still +
-        0.04 * lead * speaking + (bench ? 0.057 * ease + 0.019 * balance : 0),
+        0.04 * lead * speaking + (bench ? 0.057 * ease + 0.019 * balance : 0) - 0.036 * corner,
     )
     head.rotation.set(
       -0.77 * spine.rotation.x +
@@ -960,7 +980,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const glance = M.glances && !aim && !acting?.reacting && !workshop ? eyes.to * still * (1 - speech) : 0
     eyes.glance += (glance - eyes.glance) * follow
     spine.rotation.y += 0.15 * eyes.chest * (bench ? 0.48 : 1 - seated) + 0.092 * eyes.glance
-    head.rotation.y += 0.6 * eyes.yaw + 0.55 * eyes.glance
+    head.rotation.y += 0.6 * eyes.yaw + 0.55 * eyes.glance + 0.117 * corner
     head.rotation.z -= 0.061 * eyes.yaw + 0.098 * eyes.glance
     head.rotation.x -= 0.5 * eyes.pitch
     // Let loose hair trail a turn, including turns across the ±π seam.
@@ -1053,7 +1073,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
             0.015 * say)
       shoulder.rotation.set(
         0.103 +
-          drive * gait * (0.409 + 0.343 * run) -
+          drive * gait * (0.409 + 0.343 * run) * armDrive -
+          slow * 0.084 -
           (aside ? 0.4 : 0.52) * say -
           0.268 * seated -
           0.036 * breath * still +
@@ -1071,7 +1092,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
             (0.057 + 0.101 * run) * gait * (1 - forward) +
             (aside ? 0.32 : 0.123) * say +
             0.146 * clear +
-            0.069 * rowing +
+            0.069 * rowing + max(0, -d * corner) * 0.095 +
             0.02 * rock),
       )
       // Restore the complete joint frame after a grip, guard or recoil.
@@ -1089,14 +1110,14 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         0,
         0,
       )
-      const trail = d * cos(phaseArm - 0.46)
+      const trail = d * cos(phaseArm - 0.46 - run * 0.23 + 0.052 * poise)
       const relax = 0.67 + still * (0.064 * sin(breathing - d * 0.9) + 0.071 * d * rests) +
         gait * (0.088 * trail - 0.077 * forward)
       const curl = S.figures.fingerCurl * relax * (1 - 0.77 * open)
       grasp?.(min(1.04, curl + 0.43 * run + 0.6 * rowing), open)
       wrist.rotation.set(
-        0.088 + 0.25 * say - 0.36 * open + 0.13 * gait * trail,
-        d * (0.22 + (aside ? 1.15 : 0.73) * open - 0.25 * gait * forward),
+        0.088 + 0.25 * say - 0.36 * open + 0.143 * gait * trail + 0.058 * slow,
+        d * (0.22 + (aside ? 1.15 : 0.73) * open - (0.25 + 0.12 * run) * gait * forward),
         d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
         'XYZ',
       )
@@ -1130,12 +1151,13 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
             t + (chance(++eyes.blinks + 0.1) < 0.13 ? 0.34 : (1.9 + 4.4 * chance(eyes.blinks)) / traits.tempo)
         }
         const b = t - eyes.shut
-        blink = b < 0 || b > 0.19 ? 0 : b < 0.06 ? b / 0.06 : 1 - (b - 0.06) / 0.13
+        // Even a speaker drawn at half rate needs one fully closed frame.
+        blink = b < 0 || b > 0.21 ? 0 : b < 0.055 ? b / 0.055 : min(1, (0.21 - b) / 0.108)
         dart =
           lerp(eyes.from, eyes.to, T.MathUtils.smoothstep(t - eyes.at, 0, 0.07)) *
             (aim || acting?.gaze != null ? 0.23 : 1 - 0.6 * speech) +
           0.64 * (wantYaw - eyes.yaw) +
-          0.32 * eyes.yaw
+          0.32 * eyes.yaw + 0.15 * corner
       } else {
         const b = (q * traits.tempo) % 3.78
         blink = b < 0.18 ? sin((PI * b) / 0.18) : 0
@@ -1159,7 +1181,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         acting?.smile ?? smile,
         true,
         acting?.emotion || '',
-        { run, phase, turn, round: said?.round, preview: acting?.reset, up: eyes.pitch },
+        { run, phase, turn, round: said?.round, press: said?.press, bite: said?.bite, preview: acting?.reset, up: eyes.pitch },
         gait,
       )
       nextFace = t + 1 / (will || speech > 0.1 || aim ? 30 : 17)

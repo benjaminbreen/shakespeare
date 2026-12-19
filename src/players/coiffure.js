@@ -31,9 +31,9 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
   // A lock has one continuous surface. The broad face carries a few curved
   // ridges, with the fine fibres supplied by the material. Keep the seam
   // under the lock. Carry the frame around bends in the tips of curls.
-  const cols = fine ? (stranded ? 12 : 9) : 6
-  const rowSize = 3 * (cols + 1)
   function lock(pts, depth, seed, pale = 1, freedom = 1) {
+    const cols = fine ? (stranded ? 12 : 9) : 6
+    const rowSize = 3 * (cols + 1)
     const roll = random(id + seed * 739)
     const tone = base.clone().multiplyScalar(pale * (0.92 + roll() * 0.2))
     if (roll() < (abs(pts.at(-1)[0]) > 0.13 ? grey : grey * 0.2))
@@ -55,7 +55,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
       right = across.normalize()
       const v = j / rows
       const w = freedom * ss((v - 0.48) / 0.52) * (bare ? 1 : ss((0.23 - y) / 0.11))
-      if (w) loose.push([start + j * rowSize, w, v, sin(seed)])
+      if (w) loose.push([start + j * rowSize, w, v, sin(seed), rowSize])
       return [new T.Vector3().crossVectors(right, dir), right]
     })
     panel(
@@ -68,7 +68,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
         const h = cos(a),
           s = sin(a)
         const ridge = stranded ? sin(a * 5 + 1.5 * v + seed) + 0.45 * cos(3 * a - 2 * v) : 0
-        const D = r * depth * (h + 0.055 * ridge + 0.12 * sin(3 * v + seed) * s),
+        const D = r * depth * (h + 0.071 * ridge + 0.12 * sin(3 * v + seed) * s),
           W = r * s * (stranded ? 1 : 1.04)
         const light = (0.83 + 0.33 * h + 0.08 * ridge) * (0.65 + 0.43 * sin(PI * v))
         return [
@@ -85,6 +85,47 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
       false,
       true,
     )
+    if (!stranded || !fine || !freedom) return
+    const nape = seed >= 11 && seed <= 25 && !braid
+    if (!nape && seed % 3 === 0) return
+
+    // Peel a smaller wisp from the side of the lock. It keeps the same
+    // root, follows the curvature of its parent, then curls off on its own.
+    const count = nape && seed % 3 ? 2 : 1
+    for (let strandNo = 0; strandNo < count; strandNo++) {
+      const first = Math.floor(rows * (0.33 + 0.17 * roll()))
+      const side = (seed % 2 ? 1 : -1) * (strandNo ? -1 : 1)
+      const tip = (0.004 + 0.011 * roll()) * freedom
+      const strand = b.bins.get('hair').pos.length
+      const hue = tone.clone().multiplyScalar(0.86 + 0.51 * roll())
+      panel(
+        3, rows - first,
+        (u, v, i, j) => {
+          const k = j + first, f = k / rows
+          const [up, lateral] = frames[k]
+          const [x, y, z, r] = points[k]
+          const open = ss((v - 0.36) / 0.64)
+          const arc = sin(v * PI)
+          const width = 0.00022 + (strandNo ? 0.0067 : 0.0048) * arc * (0.4 + 0.6 * f)
+          const ridge = 1 - (2 * u - 1) ** 2
+          const across = (2 * u - 1) * width + side *
+            (r * (0.51 + 0.26 * sin(v * 4 + seed)) + (strandNo ? 0.023 : 0.012) * open * sin(seed * 4.7 + 3 * v))
+          const out = depth * r * (0.78 + 0.31 * arc) + open * (0.004 + tip) + 0.55 * ridge * width
+          // Comb back the short hair that would otherwise spear the ear.
+          const ear = ss((abs(x) - 0.145) / 0.024) * ss((0.19 - y) / 0.074) * ss((0.047 - z) / 0.055)
+          if (!i) {
+            const weight = freedom * open * (bare ? 1 : ss((0.23 - y) / 0.11))
+            if (weight) loose.push([strand + j * 12, weight * 1.32, f, cos(seed + strandNo), 12])
+          }
+          return [
+            x + lateral.x * across + up.x * out,
+            y + lateral.y * across + up.y * out - tip * open,
+            z + lateral.z * across + up.z * out - 0.032 * ear,
+            hue, (0.64 + 0.61 * ridge) * (1 - 0.21 * v), u * 0.12, f,
+          ]
+        }, 'hair',
+      )
+    }
   }
 
   // The underlayer turns into the skin along the hairline. Leave a wider
@@ -128,7 +169,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
       const roll = random(id + 191 + i)
       const start = thin ? 0.96 + 0.18 * side : bare ? 0.06 + 0.12 * roll() : 0.77
       const end = 2.13 - 0.49 * side + 0.18 * (roll() - 0.5)
-      const length = (will ? 0.035 : 0.016 * locks) + (roll() - 0.5) * 0.044
+      const length = (will ? 0.03 : 0.016 * locks) + (roll() - 0.5) * 0.058
       const wave = (straight || braid ? 0.063 : 0.136) * (0.8 + roll() * 0.4)
       const radius = (fine ? 0.041 : 0.054) * (0.8 + 0.32 * roll())
       const rows = bare && curl ? 14 : 9
@@ -138,6 +179,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
         const t = start + (end - start) * v
         const bend = v * (coil ? 13 : curl ? 10 : will ? 8.2 : 6) + angle * 2.2 + 0.35 * i
         const a = angle + wave * sin(bend) + sin(angle) * (0.55 * v - 0.31)
+          + ss((v - 0.69) / 0.31) * (straight ? 0.065 : 0.145) * cos(2.7 * i + v * 4)
         const tuck = thin ? 0.053 * ss(1 - 3 * v) : 0
         const lift = (curl ? 0.014 : will ? 0.011 : 0.008) * cos(bend) + 0.003 - tuck
         const tip = ss((v - 0.58) / 0.42)
@@ -149,7 +191,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
           (0.184 * r + lift - 0.011 * tuckEar) * sin(a) + part * (1 - v) ** 3,
           0.172 + (0.212 + lift) * cos(t) - length * tip + 0.012 * sin(2.3 * i) * v,
           (0.216 * r + lift) * cos(a) - 0.024 - 0.036 * tuckEar,
-          0.0005 + radius * pow(sin(PI * v), 0.95),
+          0.0005 + radius * pow(sin(PI * v), 0.87 + 0.16 * cos(i * 2.85)),
         ])
       }
       lock(points, 0.53, i + 11, 0.92)
@@ -249,6 +291,17 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
   // Shorter locks bridge the hairline and ear. Keep a little of the
   // temple visible below hats even when the crown is tucked away.
   for (const d of [-1, 1]) {
+    if (stranded && !veil && fine) {
+      const dip = 0.012 * sin(id + d) - (will ? 0.017 : 0)
+      lock([
+        [d * 0.136, 0.243, 0.093, 0.0006],
+        [d * 0.152, 0.193, 0.103, 0.012],
+        [d * 0.163, 0.157, 0.083, 0.013],
+        [d * 0.17, 0.127, 0.064, 0.009],
+        [d * 0.165, 0.105 + dip, 0.051, 0.006],
+        [d * 0.154, 0.092 + dip, 0.066, 0.0003],
+      ], 0.56, 129 + d, 0.83, 0.35)
+    }
     const count = veil ? 1 : 2
     for (let u = 0; u < count; u++) {
       const fore = (thin ? 0.025 : 0.09) + 0.042 * u
@@ -334,21 +387,34 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
     pos.array.set(rest)
     pos.needsUpdate = true
   }
+  let previous, trailing = 0, drift = 0
   return (time, stride, pose) => {
+    // A short damped recovery after turning. Reset discontinuities between
+    // a portrait preview, a distant actor and the active street.
+    const dt = time - previous
+    previous = time
+    if (!(dt > 0 && dt < 0.17) || pose?.preview) trailing = drift = 0
+    else {
+      const target = pose?.turn || 0
+      const x = trailing - target
+      const fall = Math.exp(-12 * dt), wave = sin(15 * dt), rest = cos(15 * dt)
+      trailing = target + fall * (x * rest + (drift + 12 * x) / 15 * wave)
+      drift = fall * (drift * rest - (369 * x + 12 * drift) / 15 * wave)
+    }
     const wet = pose?.wet || 0,
       run = (pose?.run || 0) * stride,
       wind = time * 2.8 + (id % 30),
       step = pose?.phase ?? time * 5
     // The tips trail a turn and lift a little after each footfall.
-    for (const [first, w, v, offset] of loose) {
-      const phase = step - v * 0.62
-      const breeze = 0.0023 * sin(wind - v + offset)
+    for (const [first, w, v, offset, size] of loose) {
+      const phase = step - v * 0.76 + 0.38 * offset
+      const breeze = 0.0027 * sin(wind - v + offset) + 0.0016 * sin(0.64 * wind + 4 * offset)
       const sway = (0.003 * stride + 0.006 * run) * sin(phase)
-      const dx = w * (breeze + sway - 0.02 * (pose?.turn || 0)) * (1 - wet)
+      const dx = w * (breeze + sway - 0.036 * trailing) * (1 - wet)
       const dy = w * ((0.003 * stride + 0.006 * run) * cos(phase * 2) - 0.012 * wet)
       const dz = -w * (0.004 * stride + 0.007 * run)
       const shrink = 1 - wet * 0.043 * w
-      for (let k = first; k < first + rowSize; k += 3) {
+      for (let k = first; k < first + size; k += 3) {
         pos.array[k] = rest[k] * shrink + dx
         pos.array[k + 1] = rest[k + 1] + dy
         pos.array[k + 2] = rest[k + 2] * shrink + dz

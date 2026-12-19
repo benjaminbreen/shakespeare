@@ -1,7 +1,8 @@
 // Run with node tests/street-rooms.mjs. Check the actual batches before
 // Frame.complete loads the browser's canvas textures.
 import assert from 'node:assert/strict'
-import { Group } from 'three'
+import { Group, Vector3 } from 'three'
+import { streetLight } from '../src/houses/light.js'
 import { Frame } from '../src/places/craft.js'
 import { furnishStreet } from '../src/places/interiors.js'
 
@@ -37,6 +38,28 @@ function check(trade, width, depth, side, seed) {
   }
   assert(lamps.length && lamps.every((p) => inside(p) && p[3] > 0), label + ' lamps')
   assert(b.bins.size && blocks.length, label + ' empty room')
+
+  // A quarter turn and a change of elevation put the room in the other
+  // bank's coordinates. Its furniture and window light must turn with it.
+  const viewAt = ([x, y, z]) => side > 0 ? [x, y, z] : [37 - z, y - 4, -5 + x]
+  const field = streetLight({
+    width, depth, doorX, windowX: -doorX, viewAt,
+    lamps: lamps.map(([x,y,z,power]) => ({ pos: new Vector3(...viewAt([x,y,z])), power })),
+  }, blocks.map(({x,z,w,d}) => [x,z,w,d]))
+  const { data, width: nx, height: ny, depth: nz } = field.map.image
+  const sample = (point) => {
+    const unit = new Vector3(...viewAt(point)).sub(field.origin).multiply(field.scale)
+    assert(unit.toArray().every((v) => v >= 0 && v < 1), label + ' field bounds')
+    const i = 4 * (Math.floor(unit.x * nx) + nx * (Math.floor(unit.y * ny) + ny * Math.floor(unit.z * nz)))
+    return data.subarray(i, i + 4)
+  }
+  assert.equal(data.length, 4 * nx * ny * nz)
+  assert.deepEqual(field.door.toArray(), viewAt([doorX, 1.09, -0.41]))
+  assert(sample([-doorX, 1.28, -0.75])[1] > sample([0, 1.28, -depth + 0.45])[1], label + ' casement')
+  assert(sample([0, 1.2, -depth / 2])[3] > 240, label + ' inside')
+  assert(sample(lamps[0])[2] > 50, label + ' candle')
+  assert(sample([blocks[0].x, 0.1, blocks[0].z])[0] > 50, label + ' shade')
+  field.map.dispose()
   for (const [surface, bin] of b.bins) {
     for (const attr of ['pos', 'norm', 'uv', 'color'])
       assert(bin[attr].length && bin[attr].every(Number.isFinite), label + ' ' + surface + ' ' + attr)

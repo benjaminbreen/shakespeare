@@ -476,7 +476,7 @@ export function fires(root, smoking, fixtures) {
 export function rain(scene) {
   const r = rng(922),
     p = []
-  for (let i = 0; i < 2350; i++) {
+  for (let i = 0; i < 3220; i++) {
     const x = r() * 31 - 15.5,
       y = r() * 16,
       z = r() * 31 - 15.5
@@ -497,13 +497,23 @@ export function rain(scene) {
       float tip=mod(float(gl_VertexID),2.);
       vec3 drop=vec3(-.05,.235,-.023)*tip;
       p-=drop;
-      p=mod(p-vec3(cameraPosition.x,min(0.,cameraPosition.y),cameraPosition.z)+vec3(now*2.,-now*9.4,now), vec3(31.,16.,31.))-vec3(15.5,0.,15.5);
-      a=(1.-tip*.86)*smoothstep(.55,3.,length(p.xz));
-      p+=drop+vec3(cameraPosition.x,min(0.,cameraPosition.y),cameraPosition.z);
+      // A drop keeps its speed through both ends of a streak. A passing
+      // gust draws the fine rain farther sideways than the heavy drops.
+      float size=fract(floor(float(gl_VertexID)*.5)*.61803399);
+      float gust=sin(now*.87)+.3*sin(now*2.4);
+      float weight=1.27-.61*size;
+      vec3 wind=vec3((1.73+gust*.87)*weight,-7.1-4.9*size,.77+.41*gust);
+      vec3 air=vec3(1.73*now-cos(now*.87)-.109*cos(now*2.4),wind.y*now,.77*now-.47*cos(now*.87));
+      air.x*=weight;
+      vec3 centre=vec3(cameraPosition.x,cameraPosition.y-3.65,cameraPosition.z);
+      p=mod(p-centre+air, vec3(31.,16.,31.))-vec3(15.5,0.,15.5);
+      float dist=length(p.xz);
+      a=(1.-tip*.89)*smoothstep(.62,2.65,dist)*(1.-smoothstep(9.,15.5,dist))*(.47+1.18*size);
+      p+=centre-tip*wind*(.011+.013*size);
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
     fragmentShader: `uniform float amount;varying float a;
-   void main(){gl_FragColor=vec4(.68,.8,.91,.27*amount*a);}`,
+   void main(){gl_FragColor=vec4(.73,.845,.96,.32*amount*a);}`,
   })
   const lines = new T.LineSegments(g, m)
   lines.frustumCulled = false

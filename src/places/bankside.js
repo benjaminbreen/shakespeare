@@ -8,10 +8,11 @@
 // City (src/world/thames.js, and `shores` in src/game/travel.js).
 import * as T from 'three'
 import { footrest, pull } from '../rowing.js'
+import { floatHull, berths, swing, wherryCourse, rowingAt } from '../thames-water.js'
 import { makeReach, makeWherry } from '../reach.js'
 import { makeLane } from '../lane.js'
 import { quay, inn, contact } from '../inn.js'
-import { G, PI, sin, cos, atan2, hypot, abs, min, vec } from '../game/session.js'
+import { G, PI, sin, hypot, abs, min, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
 import { townsperson, place } from '../game/player.js'
 import { say, display, close, help, toRose } from '../game/panels.js'
@@ -20,7 +21,7 @@ import { blocked, screened } from './place.js'
 import { streetEntries } from './entries.js'
 import { lay } from '../world/ground.js'
 import { frame, toLocal, toWorld, yawToWorld, turnToWorld, midstream } from '../world/thames.js'
-import { water, mooring, riverFront } from '../south/plan.js'
+import { water, riverFront } from '../south/plan.js'
 
 // Bankside keeps its own numbers: the lane, the inn, the quay and the reach
 // are built in them, and so are the points and headings in this file. Its
@@ -152,7 +153,7 @@ export const bank = {
   update(t, dt, s) {
     bank.entries.update(t, s.p)
     lane(t, dt)
-    reach(t, dt, s.period, s.ride ? boat.position : null)
+    reach(t, dt, s.period, s.ride)
   },
   // The fires and candles of the inn, and whether its inside is worth
   // drawing from where the camera stands, in Bankside's own numbers.
@@ -252,49 +253,11 @@ function member(kind, x, z, a, seed, line, path) {
   return npc
 }
 
-// Where the wherry lies with no one aboard, in Bankside's own numbers: at
-// the west stairs (0), the east stairs (1), or across the river at the foot
-// of Paul's Wharf stairs ('north'), bow out and stern to the landing.
-const paulsWharf = toLocal(mooring.x, mooring.z)
-const berths = { 0: [2.5, -4.9], 1: [26.5, -4.9], north: paulsWharf }
 // The way its bow points as it lies: out over the water at every stair, so
 // it leaves without turning. After a ride the waterman brings it about.
 const lying = { 0: PI, 1: PI, north: 0 }
 let heading = PI,
   bringAbout = 0
-// Turn a heading towards another at a steady rate, slowing as it arrives.
-function swing(a, b, rate, dt) {
-  const d = atan2(sin(b - a), cos(b - a))
-  return a + Math.sign(d) * min(abs(d), rate * dt, 0.02 + abs(d) * 2.4 * dt)
-}
-// The wherry's courses: along the bank between the two stairs, out from
-// the west stairs to Paul's Wharf, and back in. Paul's Wharf lies upstream
-// of these stairs, so the crossing bears west. It keeps clear of the boats
-// that sail up and down the reach, which turn east of here.
-const outward = [
-  [2.5, -4.9],
-  [2.1, -10.8],
-  [-3.2, -30],
-  [-17, -56],
-  [-31, -76],
-  [paulsWharf[0], paulsWharf[1] + 5],
-  paulsWharf,
-]
-function course(kind, from) {
-  const s = from ? -1 : 1
-  const along = [
-    [from ? 26.5 : 2.5, -4.9],
-    [from ? 25.8 : 3.2, -10.6],
-    [14.5 - s * 6.6, -16.9],
-    [14.5, -18.4],
-    [14.5 + s * 6.6, -16.9],
-    [from ? 3.2 : 25.8, -10.6],
-    [from ? 2.5 : 26.5, -4.9],
-  ]
-  const points = kind === 'along' ? along : kind === 'out' ? outward : outward.toReversed()
-  return new T.CatmullRomCurve3(points.map(([x, z]) => vec(x, 0, z)))
-}
-
 // The choice at the west stairs.
 function hail() {
   display('choice', 'Water stairs', 'A wherry', '<p>A waterman waits at the foot of the stairs.</p>', [
@@ -302,8 +265,6 @@ function hail() {
     ['Across to Paul’s Wharf', () => (close(), board('out', 0))],
   ])
 }
-// How fast the wherry goes on a crossing, in metres a second.
-const stroke = 3.1
 
 // Will takes his seat. `kind` is along, out or in. `from` is the stairs
 // the boat leaves on a ride along the bank, 0 west or 1 east. A ride out
@@ -312,17 +273,13 @@ export function board(kind, from = 0) {
   const { will, p } = G
   if (G.ride) return
   G.dock = kind === 'in' ? 'north' : from
-  const path = course(kind, from)
   G.ride = {
-    kind,
+    ...wherryCourse(kind, from),
     from: G.dock,
     // Where the boat lands: one of the two stairs, or the north shore.
     to: kind === 'along' ? 1 - from : kind === 'out' ? 'north' : 0,
-    elapsed: 0,
-    time: kind === 'along' ? 15 : path.getLength() / stroke,
     // Will's feet on the boards, once his pose for the frame is set.
     seat: passenger,
-    path,
   }
   boat.add(will.root)
   p.set(0, -0.019, -1.42)
@@ -333,7 +290,7 @@ export function board(kind, from = 0) {
   G.yaw = yawToWorld(kind === 'along' ? (from ? -0.35 : 0.35) : kind === 'out' ? -0.42 : PI - 0.42)
   G.pitch = 0.115
   G.boom = 5.17
-  boat.position.copy(path.getPointAt(0))
+  boat.position.copy(G.ride.path.getPointAt(0))
   say(
     kind === 'out'
       ? 'Across the Thames, to Paul’s Wharf'
@@ -379,14 +336,11 @@ export function wherry(dt) {
   let pace = 0
   if (ride) {
     ride.elapsed += dt
-    const u = min(1, ride.elapsed / ride.time)
-    // The stroke eases as the boat leaves a stair and as it comes in.
-    pace = min(1, u * ride.time * 0.75, (1 - u) * ride.time * 0.75)
-    const v = ride.path.getPointAt(u),
-      d = ride.path.getTangentAt(u)
-    heading = swing(heading, atan2(d.x, d.z), 2.6, dt)
-    boat.position.copy(v)
-    if (u === 1) land()
+    const at = rowingAt(ride, t, heading, dt)
+    heading = at.heading
+    pace = at.pace
+    boat.position.copy(at.position)
+    if (at.landed) land()
   } else {
     boat.position.set(berths[G.dock][0], 0, berths[G.dock][1])
     // For a few seconds after a ride the boat is brought about where it
@@ -394,8 +348,9 @@ export function wherry(dt) {
     bringAbout -= dt
     heading = bringAbout > 0 ? swing(heading, lying[G.dock], 0.85, dt) : lying[G.dock]
   }
-  boat.position.y = -0.745 + 0.031 * sin(t * 1.9) + 0.02 * cos(t * 1.08)
-  boat.rotation.set(0.018 * sin(t * 1.49), heading, 0.028 * sin(t * 1.23))
+  boat.rotation.y = heading
+  floatHull(boat, t, 1.82, 0.68)
+  boat.rotation.x -= 0.012 * pace * sin(t * 2.36)
   ferryman.update(t, dt, 0, G.ride ? 'row' : 'sit')
   G.stroke = pace
   feet()

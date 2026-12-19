@@ -14,16 +14,28 @@ export function mouthing(text, tempo = 1) {
       continue
     }
     const word = token.toLowerCase()
-    const vowels = word.match(/[aeiouyàâäéèêëîïôöùûü]+/g) || ['e']
+    const vowels = [...word.matchAll(/[aeiouyàâäéèêëîïôöùûü]+/g)]
+    if (!vowels.length) vowels.push({ 0: 'e', index: 0 })
     // A final e after a consonant is silent: name, like, hope.
     if (vowels.length > 1 && /[^aeiouyl]e$/.test(word)) vowels.pop()
     if (!accents.length || at - accents.at(-1) > (word.length > 4 ? 1.36 : 1.85)) {
       accents.push(at + (accents.length ? 0.08 : 0.28))
     }
-    for (const v of vowels) {
+    let lastEnd = 0
+    for (const match of vowels) {
+      const v = match[0]
       const length = pace * (vowels.length === 1 ? 1.25 : 1) * (v.length > 1 ? 1.2 : 1)
       const round = /[ouôöùûü]/.test(v[0]) ? 1 : /[eiéèêëîï]/.test(v[0]) ? -0.4 : 0
-      beats.push([at, length, opening[v[0]] ?? 0.7, round])
+      // B, P and M press both lips together. F and V tuck the lower lip
+      // against the upper teeth. Keep the timing of the vowels and pauses.
+      const consonants = word.slice(lastEnd, match.index)
+      lastEnd = match.index + v.length
+      const final = match === vowels.at(-1) ? word.slice(lastEnd) : ''
+      beats.push({
+        at, length, round, wide: opening[v[0]] ?? 0.7,
+        press: /[bpm]/.test(consonants), bite: /[fv]/.test(consonants),
+        endPress: /[bpm]/.test(final), endBite: /[fv]/.test(final),
+      })
       at += length
     }
     // The lips meet between words.
@@ -34,15 +46,22 @@ export function mouthing(text, tempo = 1) {
     accent = 0
   return (time) => {
     if (!beats.length) return { open: 0, done: true }
-    if (beats[i][0] > time) i = accent = 0
+    if (beats[i].at > time) i = accent = 0
     while (accent + 1 < accents.length && time >= accents[accent + 1] - 0.53) accent++
-    while (i < beats.length - 1 && beats[i + 1][0] <= time) i++
-    const [start, length, wide, shape] = beats[i]
-    const u = (time - start) / length
-    const open = u >= 0 && u <= 1 ? wide * Math.sin(Math.PI * u) ** 0.75 : 0
+    while (i < beats.length - 1 && beats[i + 1].at <= time) i++
+    const beat = beats[i], next = beats[i + 1]
+    const u = (time - beat.at) / beat.length
+    const lead = ease(1 - Math.abs(u) / 0.34)
+    const endBeat = ease(1 - Math.abs(1 - u) / 0.36)
+    const anticipation = next ? ease(1 - Math.abs(next.at - time) / 0.074) : 0
+    const press = Math.max(lead * beat.press, endBeat * beat.endPress, anticipation * !!next?.press)
+    const bite = Math.max(lead * beat.bite, endBeat * beat.endBite, anticipation * !!next?.bite)
+    const wide = u >= 0 && u <= 1 ? beat.wide * Math.sin(Math.PI * u) ** 0.75 : 0
+    const open = (wide + 0.14 * bite) * (1 - press)
     return {
       open,
-      round: shape * open,
+      press, bite,
+      round: (beat.round * open + 0.19 * (next?.round || 0) * anticipation) * (1 - press),
       done: time >= end,
       accent,
       time: time - accents[accent],

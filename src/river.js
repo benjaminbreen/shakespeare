@@ -5,6 +5,7 @@ import { rain } from './places/effects.js'
 import { dust } from './places/dust.js'
 import { skyFragment } from './sky.js'
 import { seabirds, ripples } from './motion.js'
+import { level as surface, bands, strokes, wakes, drops } from './thames-water.js'
 import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
@@ -14,7 +15,6 @@ const vec = (x, y, z) => new T.Vector3(x, y, z)
 // The height of the river in Bankside's own numbers, in which the reach
 // is drawn: the water, its piers and the wake of the wherry. The reach
 // stands in the world by the frame in world/thames.js.
-const surface = -0.74
 // Sky and river share cloud banks and slope noise with Monsoon. Shade to
 // linear RGB for both the mirror texture and the final painterly grade.
 // `here` is a point of the water in the reach's own numbers, and `world`
@@ -25,12 +25,17 @@ varying vec3 world, here;
 varying vec2 slope;
 uniform float time;
 uniform vec3 origin;
+uniform vec4 bands[4];
 void main(){
   vec3 p=position+origin;
-  vec3 a=vec3(.65*p.x+1.31*p.z+time*1.8,-1.5*p.x+.39*p.z+time*1.42,2.2*p.z+2.9*p.x+time*2.5);
-  float swell=dot(sin(a),vec3(.024,.018,.009));
-  vec3 c=cos(a);
-  slope=vec2(dot(c,vec3(.0156,-.027,.026)),dot(c,vec3(.031,.007,.02)));
+  float swell=0.;
+  slope=vec2(0.);
+  for(int i=0;i<4;i++){
+    vec4 b=bands[i];
+    float a=dot(b.xy,p.xz)+time*b.w;
+    swell+=sin(a)*b.z;
+    slope+=cos(a)*b.xy*b.z;
+  }
   here=p+vec3(0.,swell,0.);
   vec4 w=modelMatrix*vec4(position.x,position.y+swell,position.z,1.);
   world=w.xyz;
@@ -43,45 +48,97 @@ uniform mat4 reflectMatrix;
 uniform mat3 turn;
 uniform vec3 sunDir, haze;
 uniform vec4 vessel;
-uniform float time,dusk,darkness,speed,level;
+uniform vec4 wakes[${wakes.length}], strokes[4];
+uniform float time,dusk,darkness,speed,level,storm,overcast;
 void main(){
   vec2 pos=here.xz;
   float d=length(cameraPosition-world);
   vec3 v=turn*normalize(cameraPosition-world);
   vec3 n1=texture2D(chop,pos*vec2(.055,.13)+vec2(-.023,.006)*time).rgb-.5;
   vec3 n2=texture2D(chop,pos*vec2(.126,.274)+vec2(.012,.032)*time+.21*n1.xy).rgb-.5;
-  vec2 rs=(n1.xy*.38+n2.xy*.19+slope)*(.43+.57/(1.+.014*d));
+  float wind=.84+.36*storm+.24*n1.z;
+  vec2 rs=(wind*(n1.xy*.35+n2.xy*.17)+slope)*(.36+.64/(1.+.021*d));
+  // Rain rings vanish before they get small enough to shimmer.
+  if(storm>.28 && d<23.){
+    vec2 q=pos*1.65;
+    vec2 cell=floor(q);
+    float seed=fract(52.982*fract(dot(cell,vec2(.06711,.00584))));
+    vec2 offset=fract(q)-.5+.24*(fract(seed*vec2(7.4,13.1))-.5);
+    float r=length(offset);
+    float age=fract(time*(1.5+seed)+seed*23.);
+    rs+=offset/max(.03,r)*sin(81.*(r-.32*age))*exp(-22.*abs(r-.32*age))
+        *.18*(1.-age)*(storm-.28)*(1.-smoothstep(9.,23.,d));
+  }
   vec2 f=vessel.zw;
   vec2 rel=pos-vessel.xy;
-  float along=dot(f,rel),across=abs(dot(vec2(f.y,-f.x),rel));
-  float wake=across-.58+.245*along;
-  float stern=clamp(-along,0.,14.);
-  float wakeStrength=speed*(1.-smoothstep(2.,14.,stern))*(1.-smoothstep(.4,2.,along));
-  rs+=.092*sin(wake*12.-time*5.)*exp(-abs(wake))*wakeStrength;
+  vec2 beam=vec2(f.y,-f.x);
+  float along=dot(f,rel),side=dot(beam,rel),across=abs(side);
+  float wake=across-.68+.255*along+.38*n2.z+.08*sin(2.5*along+time*4.);
+  float stern=clamp(-along,0.,17.);
+  float wakeStrength=speed*(1.-smoothstep(2.,17.,stern))*(1.-smoothstep(.8,2.7,along));
+  rs+=.16*sin(wake*11.-time*3.)*exp(-abs(wake))*wakeStrength*(beam*sign(side)+.255*f);
+  float foam=wakeStrength*(.71*exp(-abs(wake)*4.8)+.22*exp(-abs(wake+.48)*7.));
+  // Aerated water follows the stern between the two divergent waves.
+  foam+=wakeStrength*smoothstep(1.9,3.1,stern)*.49*exp(-across/(.55+.058*stern));
+  for(int i=0;i<4;i++){
+    vec4 mark=strokes[i];
+    float age=time-mark.z;
+    if(age>=0. && age<2.45 && dot(rel,rel)<142.){
+      vec2 p=pos-mark.xy-vec2(.19,.043)*age;
+      float r=length(p);
+      float phase=r-age*.63-.065 + (.14*n1.z+.21*n2.z)*min(1.,age);
+      float ripple=exp(-7.*abs(phase))*mark.w*(1.-smoothstep(.12,2.45,age));
+      rs+=.24*p/max(r,.01)*sin(phase*27.)*ripple;
+      foam+=ripple*(.71+.34*cos(phase*20.))*(1.-smoothstep(.16,1.33,age));
+    }
+  }
+  float shade=0.;
+  for(int i=0;i<${wakes.length};i++){
+    vec4 boat=wakes[i];
+    vec2 p=pos-boat.xy;
+    if(dot(p,p)>350.)continue;
+    float strength=length(boat.zw);
+    if(strength<.01)continue;
+    vec2 front=boat.zw/strength;
+    float u=dot(p,front),v=abs(dot(p,vec2(front.y,-front.x)));
+    shade+=1.-smoothstep(.54,1.69,length(vec2(v,.29*u)));
+    float lane=v-.94+.24*u+.2*n1.z;
+    float wash=(1.-smoothstep(2.,4.2,u))*smoothstep(-17.,-3.,u)*strength;
+    foam+=wash*(.74*exp(-abs(lane)*3.)+.21*exp(-v)*step(u,-2.5));
+    rs+=.084*front*sin(lane*8.-time*2.)*wash*exp(-abs(lane));
+  }
+  // The current splits at the pointed timbers under London Bridge.
+  float pierZ=abs(mod(pos.y+4.9,9.8)-4.9);
+  float distPier=length(vec2((pos.x-59.)*.55,pierZ))-1.8;
+  float rapids=exp(-1.73*abs(distPier+.28*n1.z));
+  rapids+=exp(-2.*abs(pierZ-2.12+.32*n2.z))*smoothstep(57.,60.,pos.x)*(1.-smoothstep(70.,81.,pos.x));
+  rs+=rapids*n2.xy*.39;
+  foam+=.88*rapids;
   vec3 N=normalize(vec3(-rs.x,1.,-rs.y));
   vec3 ray=reflect(-v,N);
   float fresnel=pow(1.-clamp(dot(N,v),0.,1.),3.1);
   vec4 uv=reflectMatrix*vec4(world.x,level,world.z,1.);
   vec2 screen=uv.xy/uv.w*.5+.5;
-  vec2 offset=vec2((rs.x*v.z-rs.y*v.x)*.12, dot(rs,v.xz)*.42);
+  vec2 offset=vec2((rs.x*v.z-rs.y*v.x)*.13, dot(rs,v.xz)*.37);
   vec3 refl=texture2D(reflection,clamp(screen+offset,.002,.998)).rgb;
   float bars=sin(2.21*pos.y+1.6*n1.z+.37*time);
-  vec3 deep=mix(vec3(.026,.104,.114),vec3(.124,.234,.218),.44+.38*n1.z+.08*bars);
+  vec3 deep=mix(vec3(.026,.091,.099),vec3(.154,.229,.18),.44+.55*n1.z+.13*bars);
   deep*=1.-.50*dusk-.86*darkness;
   vec3 color=mix(deep,refl,.27+.62*fresnel);
   float pier=min(max(abs(pos.x)-1.6,-pos.y-8.),max(abs(pos.x-29.)-1.6,-pos.y-8.));
-  float dock=1.-smoothstep(.15,2.7,min(-pos.y,pier));
+  float shore=min(min(-pos.y,pier),pos.y+97.9);
+  float dock=1.-smoothstep(.15,2.7,shore);
   float hull=length(vec2(across,along*.31));
-  color*=1.-.48*dock-.47*(1.-smoothstep(.42,1.3,hull));
+  color*=1.-.48*dock-.47*(1.-smoothstep(.42,1.3,hull))-.37*min(shade,1.);
   float gleam=max(dot(ray,turn*sunDir),0.);
   float shine=pow(gleam,540.)*1.9+pow(gleam,52.)*.15;
   vec3 highlight=mix(vec3(1.,.8,.47),vec3(1.,.46,.17),dusk);
   highlight=mix(highlight,vec3(.27,.43,.86),darkness);
-  color+=shine*highlight;
-  float spray=smoothstep(.03,.28,n1.z+n2.z*.78)*(.37+.56*texture2D(chop,pos*vec2(.9,1.6)+vec2(time*.7,0.)).a);
-  color+=vec3(.69,.76,.73)*(1.-.79*darkness)*spray*(
-    .36*wakeStrength*exp(-abs(wake)*3.4)+.27*exp(-abs(hull-.82)*13.)+
-    .29*exp(-abs(min(-pos.y,pier)-.15)*6.));
+  color+=shine*highlight*(1.-.8*overcast);
+  float bubbles=texture2D(chop,pos*vec2(.7,1.26)-vec2(time*.27,0.)+.28*n2.xy).a;
+  float spray=smoothstep(-.21,.21,n1.z+n2.z*.8+bubbles*.3)*(.34+.66*bubbles);
+  foam+=.31*exp(-abs(hull-.82)*13.)+.44*exp(-abs(shore-.15)*4.4);
+  color=mix(color,vec3(.79,.88,.84)*(1.-.83*darkness-.28*dusk),min(.88,foam*spray));
   color=mix(color,haze,smoothstep(56.,210.,d)*.89);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
@@ -130,6 +187,9 @@ export function day(scene, renderer) {
     time: val(0),
     clouds: val(clouds),
     chop: val(ripples()),
+    bands: val(bands),
+    strokes: val(strokes),
+    wakes: val(wakes),
     grade: val(0),
     storm: val(0),
     overcast: val(0),
@@ -178,7 +238,8 @@ export function day(scene, renderer) {
   reach.updateMatrixWorld()
   u.turn.value.setFromMatrix4(reach.matrixWorld).transpose()
   scene.add(sky, reach)
-  const flock = seabirds(reach)
+  const flock = seabirds(reach, true)
+  const spray = drops(reach, u.time, u.darkness)
   const finish = finishingPass(renderer, light),
     shower = rain(scene),
     puffs = dust(scene)
@@ -291,14 +352,14 @@ export function day(scene, renderer) {
     // Keep a little of the slate-blue sky in the distant city silhouette.
     if (london) {
       const riverAir = 1 - T.MathUtils.smoothstep(cam.position.x, midstream, wharfEdge)
-      scene.fog.color.lerp(c(0x88a4be), 0.39 * riverAir * (1 - dusk) * (1 - moon))
-      scene.fog.density *= 1 - 0.19 * riverAir * (1 - mist)
+      scene.fog.color.lerp(c(0x88a4be), 0.49 * riverAir * (1 - dusk) * (1 - moon))
+      scene.fog.density *= 1 - 0.28 * riverAir * (1 - mist)
     }
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
-    scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8f9cac), wet.value * 0.58)
+    scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8091a8), wet.value * 0.7)
     shade(light.color, 0xffe2b8, 0xffa669, 0xa4c9ff)
-    shade(dome.color, 0xb5d4ff, 0xa4b8e5, 0x6c80a7)
-    shade(dome.groundColor, 0xe8b6a3, 0xc38b77, 0x754e4c)
+    shade(dome.color, 0xbad8ff, 0xa4b8e5, 0x6c80a7)
+    shade(dome.groundColor, 0xe2bcaa, 0xc38b77, 0x754e4c)
     shade(fill.color, 0xf1e6d5, 0xffcbaf, 0x9caee2)
     // Under a closed sky little light comes straight from the sun. It
     // arrives from the whole sky, so shadows are faint and wide. On a dark
@@ -318,7 +379,8 @@ export function day(scene, renderer) {
     u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))
     u.speed.value = speed
     sky.position.copy(cam.position)
-    flock(t, moon)
+    if (river) flock(t, moon, wet.value)
+    spray.visible = river && speed > 0.01
     cam.updateMatrixWorld()
     const d = cam.getWorldDirection(vec(0, 0, 0))
     const pond = district?.water
@@ -363,6 +425,7 @@ export function day(scene, renderer) {
     const paved = district?.id === 'helen' || london
     const streetY = london && cam.position.x < midstream ? frame.y - 0.005 : 0
     finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, paved && !room,
-      district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t)
+      (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t,
+      u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
   }
 }

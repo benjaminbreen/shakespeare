@@ -4,6 +4,7 @@ export { sweepings, drift, washing, lantern, ivy, herbPot, silks, weeds }
 // conjectural details. The plot walls supply positions for the brackets.
 import * as T from 'three'
 import { Frame, wet, mul } from '../places/craft.js'
+import { fabric, linen } from '../places/line-cloth.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
 import { plants, wares } from '../things/catalogue.js'
@@ -191,10 +192,13 @@ function silks(b, x, r, hue) {
           const t = bands[k],
             v = bands[k + 1]
           const colour = k === 1 || k === 5 || k === 8 ? edge : k === 7 ? (i % 2 ? tint : edge) : tint
-          b.face(point(a, v), point(c, v), point(c, t), point(a, t), colour, 'cloth')
+          fabric(b, [point(a, v), point(c, v), point(c, t), point(a, t)], colour,
+            a * w, c * w, v * len * 0.72, t * len * 0.72)
         }
-        let p = point(a, 1)
-        stem(b, p, [p[0] + 0.009, p[1] - 0.038 - r() * 0.025, p[2] + 0.009], 0.006, edge)
+        const u = a + 0.033, q = point(a, 1), Q = point(u, 1)
+        const d = 0.038 + r() * 0.025
+        fabric(b, [[q[0], q[1] - d, q[2]], [Q[0], Q[1] - d, Q[2]], Q, q],
+          edge, a * w, u * w, (len + d) * 0.72, len * 0.72)
       }
     }
   })
@@ -233,28 +237,10 @@ function washing(b, x, z, X, Z, height, r) {
     const k = 0.14 + i * 0.176
     const w = 0.54 + r() * 0.44
     const h = 0.414 + r() * 0.546
-    const unit = w / l
-    const v = (u, d) => {
-      const [x, y, z] = p(k + u * unit)
-      const drape = 0.053 * cos(12 * u + 1.3 * d) + d * d * (0.128 + 0.057 * i)
-      return [
-        x + (drape * (Z - p(0)[2])) / l,
-        y - 0.024 - h * d - 0.062 * sin(PI * u * d),
-        z - (drape * (X - p(0)[0])) / l,
-      ]
-    }
-    for (let j = 0; j < 7; j++) {
-      const a = j / 7,
-        c = (j + 1) / 7
-      const dye = i === 2 ? 0xba5e38 : 0xffe8bf
-      b.face(v(a, 1), v(c, 1), v(c, 0.944), v(a, 0.944), i ? mul(dye, 0.72) : 0x8f3f31, 'cloth')
-      b.face(v(a, 0.944), v(c, 0.944), v(c, 0.051), v(a, 0.051), dye, 'cloth')
-      b.face(v(a, 0.051), v(c, 0.051), v(c, 0), v(a, 0), mul(dye, 0.78), 'cloth')
-    }
-    for (const a of [0.08, 0.92]) {
-      const [x, y, z] = v(a, 0)
-      b.box(x, y, z, 0.047, 0.138, 0.053, oak)
-    }
+    const shirt = i === 1 || i === 3
+    const dye = i === 2 ? 0xba5e38 : i === 0 ? 0xf0d8a8 : 0xffeed0
+    linen(b, p, k, min(w / l, 0.163), h + (shirt ? 0.14 : 0.062),
+      dye, i ? mul(dye, 0.58) : 0x8f3f31, shirt)
   }
 }
 

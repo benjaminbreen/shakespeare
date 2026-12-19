@@ -130,7 +130,10 @@ export function indoors(dt) {
   rooms.sort((a, b) => a.d - b.d)
   const quiet = G.writing?.field.sneaking()
   for (const { q } of rooms.slice(0, 3)) {
-    for (const seat of q.people) {
+    // A common clock gives the pair at the long table a turn each,
+    // leaving time for the other guest to answer or look at the board.
+    const phrase = (t + (q.seed >>> 5) % 17) % 10.6
+    for (const [index, seat] of q.people.entries()) {
       const { slot, position: [x, y, z], angle } = seat
       const m = company[slot] ??= performer(slot)
       if (m.root.visible) continue
@@ -145,10 +148,21 @@ export function indoors(dt) {
       const a = atan2(p.x - x, p.z - z) - angle
       const yaw = atan2(sin(a), cos(a))
       const lookUp = !quiet && abs(yaw) < 1.47 && hypot(x - p.x, z - p.z) < 4.3
-      const look = lookUp ? { yaw: yaw * (seat.counter ? 0.72 : 0.55), pitch: 0.16 } :
-        { yaw: 0.16 * sin(t * 0.88 + slot), pitch: -0.23 + 0.12 * sin(t * 0.61 + slot) }
+      const pair = q.trade === 'inn' && q.people.length === 2
+      const turn = index ? phrase > 4.36 && phrase < 7.64 : phrase < 3.77 || (phrase > 8.1 && phrase < 8.95)
+      if (m.seat !== seat) seat.seen = false
+      if (lookUp && !seat.seen) seat.arrival = t
+      seat.seen = lookUp
+      const since = t - (seat.arrival ?? -10)
+      const attending = lookUp && (seat.counter || since < 1.3 + slot * 0.12)
+      const nod = attending && since < 0.82 ? sin(since * 7.66) * sin(since * 3.83) : 0
+      const look = attending ? { yaw: yaw * (seat.counter ? 0.72 : 0.55), pitch: (seat.counter ? -0.02 : 0.16) - 0.14 * nod }
+        : pair && phrase < 8.95
+          ? { yaw: 0.07 * sin(t * 0.9 + slot), pitch: -0.022 + 0.055 * sin(t * (turn ? 3.7 : 2.1)) }
+          : { yaw: 0.16 * sin(t * 0.88 + slot), pitch: -0.23 + 0.12 * sin(t * 0.61 + slot) }
+      const speaking = seat.counter ? attending && since > 0.21 && since < 2.28 : pair && !attending && turn
       m.update(t, m.seat === seat ? dt : 0.6, 0, seat.counter ? 'idle' : 'sit', undefined, {
-        look, bench: !seat.counter, table: q.trade === 'inn',
+        look, speaking, bench: !seat.counter, table: q.trade === 'inn',
       })
       m.seat = seat
     }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bladeTrail } from './thames-water.js'
 const V = (...v) => new T.Vector3(...v),
   down = V(0, -1, 0)
 const bones = (root, key) => {
@@ -30,25 +31,35 @@ export function footrest(person) {
 // through the drive as well as the recovery.
 export function pull(ferryman, blades) {
   const arms = bones(ferryman.root, 'Shoulder')
+  const arm = new T.Quaternion(), forearm = new T.Quaternion(), grip = new T.Quaternion()
   const a = 0.309,
     b = 0.254
   return (t, moving) => {
     const phase = t * 2.36
+    const pull = Math.sin(phase)
+    const water = T.MathUtils.smoothstep(pull, -0.21, 0.39)
+    const catchGrip = T.MathUtils.smoothstep(moving, 0.08, 0.97)
+    blades[0].parent.updateMatrix()
     for (let i = 0; i < 2; i++) {
       const side = i ? -1 : 1
       const blade = blades[i]
       blade.rotation.set(
-        0,
-        side * (moving * 0.34 * Math.cos(phase) + (1 - moving) * 1.402),
-        -side * (0.32 + 0.116 * Math.sin(phase) * moving),
-        'YXZ',
+        // Square the blades for the drive and feather them on the return.
+        side * 1.35 * (1 - water) * moving,
+        side * (-moving * 0.4 * Math.cos(phase) + (1 - moving) * 1.402),
+        -side * (0.31 + moving * (0.18 * water - 0.077 + pull * 0.028)),
+        'YZX',
       )
-      if (moving < 0.92) continue
+      bladeTrail(blade, i, t, moving)
+      if (catchGrip === 0) continue
       const upper = arms.find((arm) => arm.position.x * side < 0)
       if (!upper) continue
       const lower = upper.children[0],
         hand = lower.children[0],
         chest = upper.parent
+      arm.copy(upper.quaternion)
+      forearm.copy(lower.quaternion)
+      grip.copy(hand.quaternion)
       const target = chest.worldToLocal(blade.localToWorld(V(-side * 0.55, 0, 0)))
       const direction = target.clone().sub(upper.position).normalize()
       const wrist = target.clone().addScaledVector(direction, -0.062)
@@ -72,6 +83,9 @@ export function pull(ferryman, blades) {
       hand.quaternion
         .setFromUnitVectors(down, handDir)
         .premultiply(upper.quaternion.clone().multiply(lower.quaternion).invert())
+      upper.quaternion.slerp(arm, 1 - catchGrip)
+      lower.quaternion.slerp(forearm, 1 - catchGrip)
+      hand.quaternion.slerp(grip, 1 - catchGrip)
     }
   }
 }
