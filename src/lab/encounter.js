@@ -153,7 +153,7 @@ function walls(s, blocks, limits, beyond) {
     s.z = clamp(s.z, z0, z1)
   }
   for (const b of blocks.nearby ? blocks.nearby(s) : blocks) {
-    if (!s.index && b.top && (s.motion?.climb || (s.y || 0) + 0.008 >= b.top)) continue
+    if (!s.index && b.top && (s.motion?.climb || s.motion?.grip || (s.y || 0) + 0.008 >= b.top)) continue
     const dx = s.x - clamp(s.x, b.x, b.X),
       dz = s.z - clamp(s.z, b.z, b.Z)
     if (abs(dx) > r || abs(dz) > r) continue
@@ -204,7 +204,7 @@ function react(a, b, nx, nz, force, slant) {
   return r
 }
 function bump(sim, a, b, dt, emit, pass) {
-  if (a.away || b.away || (!a.index && (a.motion?.climb || a.y > 1.18))) return
+  if (a.away || b.away || (!a.index && (a.motion?.climb || a.motion?.grip || a.y > 1.18))) return
   const dx = b.x - a.x,
     dz = b.z - a.z
   const gap = hypot(dx, dz),

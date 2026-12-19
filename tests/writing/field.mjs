@@ -47,7 +47,10 @@ try {
       hips: new T.Group(),
       spine: new T.Group(),
       head: new T.Group(),
-      limbs: [],
+      limbs: [-1, 1].map((d) => ({
+        d, thigh: new T.Group(), knee: new T.Group(), ankle: new T.Group(),
+        shoulder: new T.Group(), elbow: new T.Group(), wrist: new T.Group(),
+      })),
       root: new T.Group(),
       L: 0.5,
     }
@@ -61,7 +64,8 @@ try {
       residents,
       dt: 1 / 60,
       district: { id: 'helen', roomAt: () => null },
-      traveller: { vx: 0, vz: 0, y: 0 },
+      t: 0,
+      traveller: { vx: 0, vz: 0, y: 0, speed: 0 },
     }
     const found = new Map()
     let ctx
@@ -84,7 +88,15 @@ try {
       for (let i = 0; i < n; i++) {
         cam.position.set(-29, 2, 4)
         cam.lookAt(-27, 1.9, 1.7)
+        // The game refreshes the walk pose before applying a crouch.
+        frame.t += frame.dt
+        will.hips.position.set(0, 1, 0)
+        will.spine.rotation.set(0, 0, 0)
+        will.head.rotation.set(0, 0, 0)
+        for (const { d, ...joints } of will.limbs)
+          for (const joint of Object.values(joints)) joint.rotation.set(0, 0, 0)
         field.update(frame)
+        if (!Number.isFinite(will.limbs[0].ankle.rotation.x)) throw Error('Invalid crouch')
       }
       renderer.render(scene, cam)
     }

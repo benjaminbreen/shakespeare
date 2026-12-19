@@ -5,6 +5,7 @@ import { S } from '../settings.js'
 import { mark } from '../things/labels.js'
 import { signFor } from '../things/catalogue.js'
 import { heightAt } from '../world/ground.js'
+import { headSign } from '../south/tavern-door.js'
 const { sin, cos, PI, floor, exp } = Math
 const fract = (x) => x - floor(x)
 const smooth = T.MathUtils.smoothstep
@@ -89,23 +90,8 @@ function signboard(device) {
       }
       path('M0 -42Q-32 -63 0 -96 Q32 -63 0 -42 M-5 20H5L8 87H-8Z')
     } else if (device === 6) path('M54 -79A85 85 0 1 0 54 79 A90 90 0 0 1 54 -79')
-    else if (device === 9) {
-      // The head and shoulders of St Paul, bearded, his sword behind him.
-      path('M-72 92 L52 -96 L61 -90 L-62 98Z M22 -42 L48 -24 L53 -31 L27 -49Z')
-      g.lineWidth = 5
-      path('M-52 -18A52 52 0 1 1 52 -18', false)
-      g.fillStyle = '#f3dcc0'
-      path('M-66 98 Q-62 40 -12 30 L12 30 Q62 40 66 98Z')
-      g.fillStyle = '#ecc9a3'
-      g.beginPath()
-      g.ellipse(0, -18, 33, 41, 0, 0, 2 * PI)
-      g.fill()
-      g.fillStyle = '#6d4a34'
-      path('M-33 -6 Q-30 52 0 60 Q30 52 33 -6 Q22 14 0 16 Q-22 14 -33 -6Z M-31 -30 Q-26 -62 0 -60 Q26 -62 31 -30 Q14 -46 0 -44 Q-14 -46 -31 -30Z')
-      g.fillStyle = '#2a1d18'
-      g.fillRect(-16, -24, 9, 4)
-      g.fillRect(7, -24, 9, 4)
-    } else path('M-72 9 L-85 -60 -31 -19 0 -86 31 -19 85 -60 72 9 -72 9 M-70 21L70 21 63 48 -63 48Z')
+    else if (device === 9) headSign(g)
+    else path('M-72 9 L-85 -60 -31 -19 0 -86 31 -19 85 -60 72 9 -72 9 M-70 21L70 21 63 48 -63 48Z')
     const r = rng(91)
     for (let i = 0; i < 4300; i++) {
       g.fillStyle = r() < 0.45 ? '#280e0929' : '#ffeead1a'
@@ -530,11 +516,57 @@ export function rain(scene) {
   }
 }
 
+// A sheared volume runs from the diamond panes to the patch of light on
+// the floor. Integrate only the stretch of a view ray inside that volume.
+function shaft(width, dx, exposure) {
+  const mat = new T.ShaderMaterial({
+    uniforms: { glow, wet, exposure: { value: exposure } },
+    transparent: true, depthWrite: false, side: T.BackSide, blending: T.AdditiveBlending,
+    vertexShader: `
+      varying vec3 boxEye, surface;
+      void main() {
+        boxEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;
+        surface = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      varying vec3 boxEye, surface;
+      uniform float glow, wet, exposure;
+      void main() {
+        vec3 ray=surface-boxEye;
+        vec3 span=(sign(ray)*.5+surface)/(abs(ray)+1e-6)*sign(ray);
+        float len=clamp(min(span.x,min(span.y,span.z)),0.,1.);
+        vec3 p=surface-ray*(.125*len);
+        float scatter=0.;
+        for(int i=0;i<4;i++) {
+          float frame=smoothstep(.005,.146,.5-max(abs(p.x),abs(p.y)));
+          float mullion=smoothstep(.015,.128,abs(fract((p.x+.5)*4.+.5)-.5));
+          float dust=.65+.35*cos(27.*p.x+17.*p.y);
+          scatter+=frame*mix(.23,1.,mullion)*dust*(.6+p.z);
+          p-=ray*(len*.25);
+        }
+        float sun=exposure*(1.-glow)*(1.-wet*.94);
+        gl_FragColor=vec4(1.,.795,.48,sun*scatter*.044*min(1.,len*length(ray)));
+      }`,
+  })
+  const mesh = new T.Mesh(new T.BoxGeometry(), mat)
+  // The far rectangle shears down onto the floor, directly under the pane.
+  mesh.matrixAutoUpdate = false
+  mesh.matrix.set(width, 0, -dx, dx / 2,
+    0, 1.23, 1.62, 0.81,
+    0, 0, 2.04, -1.204,
+    0, 0, 0, 1)
+  mesh.name = 'Casement light'
+  mesh.matrixWorldNeedsUpdate = true
+  return mesh
+}
+
 // Project the lead lines onto the boards and soften the light along each
 // edge. Dust motes are confined to the space between the pane and its pool.
 export function windowLight(parent, o, transform, solids, exposure) {
   const R = rng(o.seed ^ 11776)
-  const map = texture(768, 768, (g, w, h) => {
+  const resolution = o.street ? 256 : 768
+  const map = texture(resolution, resolution, (g, w, h) => {
     g.scale(w / o.width, h / o.depth)
     g.translate(o.width / 2, 0)
     for (const [x, z, width, depth] of solids) {
@@ -585,10 +617,14 @@ export function windowLight(parent, o, transform, solids, exposure) {
     }`,
   })
   const dust = []
-  for (const u of [-1, 1]) {
-    const pane = u * 0.305 * o.width
-    const mesh = new T.Mesh(new T.PlaneGeometry(0.242 * o.width, 1.825), light)
+  for (const u of o.street ? [Math.sign(o.windowX)] : [-1, 1]) {
+    const pane = o.street ? o.windowX : u * 0.305 * o.width
+    const width = o.street ? Math.min(2.45, o.awningWidth * 0.8) : 0.242 * o.width
+    const mesh = new T.Mesh(new T.PlaneGeometry(width, 1.825), light)
     const dx = -u * 0.442
+    const rays = shaft(width, dx, exposure)
+    rays.matrix.elements[12] += pane
+    group.add(rays)
     mesh.rotation.x = -PI / 2
     mesh.position.set(pane + dx, 0.016, -2.224)
     group.add(mesh)
@@ -620,7 +656,10 @@ export function windowLight(parent, o, transform, solids, exposure) {
      fade=(.5+.5*sin(phase))*smoothstep(.37,1.2,-view.z);
     }`,
       fragmentShader: `uniform float glow;varying float fade;
-    void main(){gl_FragColor=vec4(1.,.8,.43,.47*(1.-glow*.83)*fade);}`,
+    void main(){
+      float dust=1.-smoothstep(.06,.5,length(gl_PointCoord-.5));
+      gl_FragColor=vec4(1.,.83,.56,.58*(1.-glow*.83)*fade*dust);
+    }`,
     }),
   )
   group.add(motes)

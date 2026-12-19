@@ -1,5 +1,8 @@
 import { clamp, delta, smooth } from '../lab/encounter.js'
 import { restingLead, restingStance, restingHeading } from '../players/footing.js'
+import { traverse } from './traverse.js'
+import { gripPose } from './gripPose.js'
+import { onDeck } from './route.js'
 import { staging, decks } from './scaffold.js'
 const { sin, cos, atan2, hypot, min, max, abs, exp, PI, sqrt } = Math
 const blend = (x, y, q) => x + (y - x) * q
@@ -37,11 +40,11 @@ function crossingChest(s, direction, speed) {
 
 // Look ahead to the point on the downward arc that intersects each
 // board. Passing above a chest is not the same as landing on its lid.
-function timeToGround(s, city, vy) {
+function timeToGround(s, surfaces, vy) {
   const time = (level) => (vy + sqrt(vy * vy + 35.6 * (s.y - level))) / 17.8
   let timeLeft = time(0)
-  if (city && vy < 0) {
-    for (const b of decks) {
+  if (vy < 0) {
+    for (const b of surfaces) {
       if (b.top > s.y) continue
       const t = time(b.top)
       if (t < timeLeft && t < 0.23 && onDeck(b, s.x + s.vx * t, s.z + s.vz * t)) timeLeft = t
@@ -50,13 +53,14 @@ function timeToGround(s, city, vy) {
   return timeLeft
 }
 
-const onDeck = (b, x, z) => abs(x - b.x) <= b.w / 2 + 0.042 && abs(z - b.z) <= b.d / 2 + 0.042
 const landTime = 0.259
 const loadPulse = (elapsed, peak, end) => ramp(elapsed, 0, peak) * (1 - ramp(elapsed, peak, end))
 
-// Position and velocity are world metres. A ladder is the only movement
-// that constrains both horizontal axes. Walking off a board uses gravity.
+// Position and velocity are world metres. During a grab or climb the
+// point of contact drives the body. On release, gravity takes over.
 export function agility(s, city, sound, indoors) {
+  const grips = traverse(s, sound)
+  if (city) grips.setCourse({ decks })
   const blank = () => ({
     vy: 0,
     air: false,
@@ -80,13 +84,13 @@ export function agility(s, city, sound, indoors) {
   }
   const a = () => s.motion
   function floor() {
-    if (city)
-      for (const b of decks) {
-        if (onDeck(b, s.x, s.z)) return b.top
-      }
+    for (const b of grips.decks()) {
+      if ((!b.overhead || s.y >= b.top - 0.13) && onDeck(b, s.x, s.z)) return b.top
+    }
     return 0
   }
   function jump() {
+    if (grips.jump()) return
     const m = a()
     if (m.climb) {
       // A jump off a ladder always pushes away from its face.
@@ -160,6 +164,7 @@ export function agility(s, city, sound, indoors) {
       climb(m.climb, dt)
       return
     }
+    if (age > 0.26 && grips.drive(ix, iz, dt)) return
     const speed = hypot(s.vx, s.vz),
       requested = hypot(ix, iz)
     const moving = requested > 0.01
@@ -170,6 +175,7 @@ export function agility(s, city, sound, indoors) {
     m.land = max(0, m.land - dt)
     m.cool = max(0, m.cool - dt)
     if (!m.air && !m.squat && s.y > foot + 0.05) {
+      m.lastLip = grips.below(0.18)
       m.leap = 'drop'
       m.side = leadingSide(s, speed)
       m.air = true
@@ -192,6 +198,7 @@ export function agility(s, city, sound, indoors) {
     if (m.squat > 0) {
       m.squat = max(0, m.squat - dt)
       if (!m.squat) {
+        m.lastLip = null
         m.air = true
         m.vy = indoors() ? 3.5 : s.carryingBarrel ? 4.91 : 6.05
         m.hang = 0
@@ -205,14 +212,16 @@ export function agility(s, city, sound, indoors) {
       s.y += m.vy * dt - 8.9 * dt * dt
       m.vy -= 17.8 * dt
       if (s.y <= foot + 0.001 && m.vy < 0) {
+        m.lastLip = null
         s.y = foot
+        if (grips.roll()) return
         m.land = landTime
         m.impact = clamp(-m.vy * 0.144, 0.28, 1.24)
         m.air = false
         m.vy = 0
         sound('land', s)
         pushOff.delete(m)
-      } else m.untilGround = timeToGround(s, city, m.vy)
+      } else m.untilGround = timeToGround(s, grips.decks(), m.vy)
     } else m.grace = 0.106
     // The first part of a reversal still travels in the old direction.
     // Turn the shoulders first, let the hips catch up, then push away.
@@ -244,7 +253,11 @@ export function agility(s, city, sound, indoors) {
       s.vx = blend(s.vx, ix * control, alpha)
       s.vz = blend(s.vz, iz * control, alpha)
       const turnSpeed = m.air ? 7.5 : 13.1
-      if (moving && !['swing', 'throw', 'lift'].includes(s.props?.phase))
+      if (m.turnBack) {
+        const q = ramp(m.hang, 0, 0.33)
+        s.angle = m.turnBack.angle + m.turnBack.dir * PI * q
+        if (q === 1 || !m.air) m.turnBack = null
+      } else if (moving && !['swing', 'throw', 'lift'].includes(s.props?.phase))
         s.angle += clamp(delta(toward, s.angle), -dt * turnSpeed, dt * turnSpeed)
     }
     // Keep the ordinary planted solver active through the wind-up and
@@ -267,24 +280,43 @@ export function agility(s, city, sound, indoors) {
       angle: s.angle,
       leap: !m.skid && (m.air || m.squat || m.land) ? m.leap : null,
       lead: m.side,
-      action: m.climb
-        ? 'climb'
-        : m.skid
-          ? 'skid'
-          : m.air
-            ? 'air'
-            : m.land
-              ? 'land'
-              : m.squat
-                ? 'crouch'
-                : s.speed > 3
-                  ? 'run'
-                  : s.speed > 0.21
-                    ? 'walk'
-                    : 'idle',
+      grip: m.grip && {
+        target: m.grip.edge?.name,
+        progress: m.grip.q,
+        angle: m.grip.angle,
+        stride: m.grip.stride,
+      },
+      guide: grips.guide(),
+      action: m.grip
+        ? m.grip.kind
+        : m.climb
+          ? 'climb'
+          : m.skid
+            ? 'skid'
+            : m.air
+              ? 'air'
+              : m.land
+                ? 'land'
+                : m.squat
+                  ? 'crouch'
+                  : s.speed > 3
+                    ? 'run'
+                    : s.speed > 0.21
+                      ? 'walk'
+                      : 'idle',
     }
   }
-  return { drive, reset, jump, ladder, floor, debug }
+  return {
+    drive,
+    reset,
+    jump,
+    ladder,
+    floor,
+    debug,
+    drop: grips.drop,
+    guide: grips.guide,
+    setCourse: grips.setCourse,
+  }
 }
 
 // Wind-up and landing reuse the walk solver. Away from Cheapside the
@@ -315,6 +347,7 @@ function rememberPushOff(m, { hips, limbs, spine, head }) {
   }
   pose.y = hips.position.y
   pose.x = hips.position.x
+  pose.z = hips.position.z
   pose.pitch = spine.rotation.x
   pose.twist = spine.rotation.y
   pose.look = head.rotation.x
@@ -326,6 +359,7 @@ function rememberPushOff(m, { hips, limbs, spine, head }) {
     leg.ankle = ankle.rotation.x
     leg.roll = thigh.rotation.z
     leg.reach = shoulder.rotation.x
+    leg.yaw = shoulder.rotation.y
     leg.open = shoulder.rotation.z
     leg.bend = elbow.rotation.x
   }
@@ -358,6 +392,19 @@ function contact(actor, s) {
 export function actionPose(actor, s) {
   const m = s.motion
   if (!m) return
+  if (m.grip) {
+    // Catching the lip during a fall starts from the airborne posture.
+    // The weight shifts to the reaching arm as the turn completes.
+    const catching = m.grip.snatch && m.grip.q < 0.36
+    if (catching) freePose(actor, s, m.grip.fallVelocity)
+    gripPose(actor, s)
+    if (!catching) rememberPushOff(m, actor)
+    return
+  }
+  freePose(actor, s, m.vy)
+}
+function freePose(actor, s, vy) {
+  const m = s.motion
   if (!m.climb && !m.air && !m.skid) {
     if (m.land || m.squat) contact(actor, s)
     // On a raised surface the next step may take us over an edge
@@ -383,7 +430,7 @@ export function actionPose(actor, s) {
   const from = m.air && w < 1 ? pushOff.get(m) : null
   // Arms lead, then knees crest. Reach for the ground only as it nears.
   const rise = ramp(m.hang, 0.065, 0.304)
-  const fall = ramp(-m.vy, -0.72, 4.3)
+  const fall = ramp(-vy, -0.72, 4.3)
   const extend = m.air ? 1 - ramp(m.untilGround ?? 0.4, 0.01, 0.202) : 0
   const tuck = (m.air ? 1 - extend : 0) * (0.54 + 0.46 * rise)
   const tilt = spring ? 0.074 : hurdle ? 0.35 : bound ? 0.286 : falling ? 0.016 : loaded ? 0.057 : 0.196
@@ -394,6 +441,7 @@ export function actionPose(actor, s) {
     ? blend(0.064 + tilt * tuck, 0.08 + 0.14 * run, extend)
     : 0.06 - 0.22 * skid + 0.061 * grip
   const bank = m.side * (0.321 * skid + tuck * (launch || falling ? -0.185 : hurdle ? 0.135 : 0.046))
+  if (from) hips.position.z = from.z * (1 - w)
   hips.position.y = blend(from?.y ?? hips.position.y, y, w)
   hips.position.x = blend(
     from?.x ?? hips.position.x,
@@ -521,7 +569,7 @@ export function actionPose(actor, s) {
     ankle.rotation.z = -thigh.rotation.z
     shoulder.rotation.set(
       blend(start?.reach ?? shoulder.rotation.x, reach, w),
-      blend(shoulder.rotation.y, roll, w),
+      blend(start?.yaw ?? shoulder.rotation.y, roll, w),
       blend(start?.open ?? shoulder.rotation.z, d * open, w),
     )
     elbow.rotation.set(blend(start?.bend ?? elbow.rotation.x, bend, w), 0, 0)

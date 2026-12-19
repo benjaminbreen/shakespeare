@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { Frame, stocks } from '../places/craft.js'
-import { building } from '../places/building.js'
+import { building, frontage } from '../places/building.js'
+import { occupancy } from '../places/thresholds.js'
 import { sign } from '../places/effects.js'
 import { rng } from '../motion.js'
 import { heightAt } from '../world/ground.js'
 
 // A strip keeps its coarse silhouette and collision data for the whole
 // walk. Replace only its render group. No simulation state lives here.
-export function streets({ root, block, land, plots, seed, chimneys }) {
+export function streets({ root, block, land, plots, seed, chimneys, register }) {
   const strips = []
   function draw(strip, near) {
     const group = new T.Group()
@@ -15,7 +16,7 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
     const b = new Frame(group)
     for (const { x, y: ground, z, a, device, design, footing } of strip.lots) {
       b.local(x, ground, z, a, () => {
-        const { chimney } = building(b, { ...design, quality: near ? 'near' : 'far' })
+        const { chimney } = building(b, { ...design, entry: near && design.entry, quality: near ? 'near' : 'far' })
         // On a hill the sill is level with the door. Stone fills the fall beneath it.
         if (footing > 0.03)
           b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
@@ -87,7 +88,15 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
         fz = Z - (c * d) / 2
       // Each house stands at the height of the street before its door.
       // footing is how far the ground falls away under the rest of it.
-      const y = heightAt(X, Z)
+      if (!far || close.includes(i)) {
+        design.trade = occupancy(design, device)
+        if (device == null && detail() < 0.38) {
+          const neighbours = { weaver: 'potter', mercer: 'cloth', bakehouse: 'grocer' }
+          design.trade = neighbours[design.trade] || design.trade
+        }
+        design.entry = frontage(design)
+      }
+      const y = heightAt(X + c * (design.entry?.doorX || 0), Z - s * (design.entry?.doorX || 0))
       let low = y
       for (const [du, dv] of [[-w / 2, 0], [w / 2, 0], [-w / 2, -d], [w / 2, -d]])
         low = Math.min(low, heightAt(X + c * du + s * dv, Z - s * du + c * dv))
@@ -96,19 +105,15 @@ export function streets({ root, block, land, plots, seed, chimneys }) {
         y,
         z: Z,
         a,
-        device: design.trade === 'stationer' && i % 2 ? 0 : device,
+        device: design.trade === 'stationer' && (i % 2 || device != null) ? 0 : device,
         design,
         footing: y - low,
       })
       plots.push([fx, fz, w, d, h])
-      if (!far) {
+      if (design.entry) {
         land.plot(fx, fz, w, d, a)
-        block(
-          fx + s * 0.18,
-          fz + c * 0.18,
-          Math.abs(c) * w + Math.abs(s) * (d + 0.55),
-          Math.abs(s) * w + Math.abs(c) * (d + 0.55),
-        )
+        register({ x: X, z: Z, y, a, width: w, depth: d, seed: key, district: 'city',
+          trade: design.trade, ...design.entry })
       }
     }
   }

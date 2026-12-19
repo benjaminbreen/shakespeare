@@ -57,6 +57,7 @@ export const G = {
   // atHome(). New code should use place.
   district: null,
   city: null,
+  get props() { return this.city?.props || this.place?.props },
   residents: [],
   bookOfCheap: null,
 

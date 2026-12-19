@@ -3,23 +3,52 @@
 import * as T from 'three'
 import { Batch, group, tau, tint, raw } from './players/geometry.js'
 import { rings, sweep, sheet } from './players/sculpt.js'
-import { makeTraits, lockMaterial, fibres } from './players/likeness.js'
+import { makeTraits, lockMaterial } from './players/likeness.js'
 import { portrait } from './players/portrait.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
-import { mouthing } from './players/speech.js'
-import { aimShoe, restingHeading, restingLead, restingStance } from './players/footing.js'
+import { gesture, mouthing } from './players/speech.js'
+import { aimShoe, arcTime, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
-import { look, kinds, addLook, lookUniforms } from './players/surface.js'
+import { palm, fingers } from './players/hands.js'
+import { kinds, addLook, lookUniforms } from './players/surface.js'
 
-const { sin, cos, PI, abs, pow, min, max } = Math
+const { sin, cos, PI, abs, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
 const sides = [-1, 1]
+const quiet = { lift: 0, open: 0, nod: 0 }
+
+// A seated guest keeps one palm on the bench-side knee and the other on
+// the table. Solve in chest space so neither hand follows the swaying ribs.
+const armAxis = new T.Vector3(), upper = new T.Vector3(), across = new T.Vector3()
+const basis = new T.Matrix4(), orient = new T.Quaternion()
+function restHand(limb, spine, hips, height, table, beat) {
+  const { shoulder, elbow, wrist, d } = limb
+  const a = -elbow.position.y, b = -wrist.position.y
+  const y = table ? 0.865 + 0.094 * beat : 0.646
+  armAxis.set(d * (table ? 0.15 : 0.135), y, table ? 0.264 - 0.023 * beat : 0.203)
+    .divideScalar(height).sub(hips.position)
+    .applyQuaternion(orient.copy(spine.quaternion).invert()).sub(shoulder.position)
+  const reach = T.MathUtils.clamp(armAxis.length(), abs(a - b) + 0.001, a + b - 0.001)
+  armAxis.normalize()
+  upper.set(d * 0.43, -0.86, table ? -0.83 : -0.37)
+  upper.addScaledVector(armAxis, -upper.dot(armAxis)).normalize()
+  const along = (a * a - b * b + reach * reach) / (2 * reach)
+  upper.multiplyScalar(Math.sqrt(max(0, a * a - along * along))).addScaledVector(armAxis, along)
+  across.crossVectors(armAxis, upper).normalize()
+  upper.normalize().negate()
+  shoulder.quaternion.setFromRotationMatrix(basis.makeBasis(across, upper, armAxis.crossVectors(across, upper)))
+  elbow.rotation.set(-Math.acos((reach * reach - a * a - b * b) / (2 * a * b)), 0, 0)
+  orient.copy(spine.quaternion).multiply(shoulder.quaternion).multiply(elbow.quaternion).invert()
+  wrist.rotation.set(-PI / 2, -d * (0.13 + 0.21 * beat), d * (PI / 2 - 0.51 * beat), 'YZX')
+  wrist.rotateX(-beat * 0.31)
+  wrist.quaternion.premultiply(orient)
+}
 const linen = 0xffefcc,
   brass = 0xe0aa52,
   boot = 0x3f2521,
-  sole = 0x201722,
-  saddle = 0xb26733
+  sole = 0x201722
+
 const materials = { base: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }) }
 const dressMaterial = materials.base.clone()
 dressMaterial.side = T.DoubleSide
@@ -35,7 +64,10 @@ dressMaterial.onBeforeCompile = (s) => {
   addLook(s)
   s.vertexShader =
     'attribute vec2 surface;\nvarying vec2 vSurface;\nvarying vec3 fabric;\n' +
-    s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfabric=position;vSurface=surface;')
+    s.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nfabric=position;vSurface=surface;',
+    )
   s.fragmentShader =
     'varying vec2 vSurface;\nvarying vec3 fabric;\n' +
     lookUniforms +
@@ -95,7 +127,9 @@ dressMaterial.onBeforeCompile = (s) => {
       outgoingLight+=isLeather*lookLeather*directionalLights[0].color*lit*(.1*pow(shine,26.)+.035*grazing);
       float sky=smoothstep(-.3,.9,reflect(-towardEye,normal).y);
       outgoingLight+=isMetal*lookMetal*(diffuseColor.rgb*(.35*sky+.25*grazing)+directionalLights[0].color*lit*diffuseColor.rgb*1.6*pow(shine,60.));
-      outgoingLight+=isSkin*diffuseColor.rgb*vec3(.14,.066,.04)*grazing;
+      // Warm bounce over fingers and forearms matches the light on the face.
+      outgoingLight+=isSkin*(diffuseColor.rgb*vec3(.14,.066,.04)*grazing+
+        reflectedLight.indirectDiffuse*vec3(.19,.115,.084)*(1.+grazing));
     #endif
     #include <opaque_fragment>`,
       )
@@ -112,80 +146,6 @@ function band(b, y, x, z, h, c, offset = 0) {
     c,
   )
 }
-function carved(b, c, levels, count = 12, folds = 6, depth = 0.03) {
-  rings(b, count, levels, c, ([x, y, z, l], a, s, k, j, v) => {
-    const f = sin(folds * a + v * 1.3)
-    return [x * (1 + f * depth), y, z * (1 + f * depth), l * (0.94 + 0.08 * f)]
-  })
-}
-
-function palm(b, d, skin) {
-  b.kind = kinds.skin
-  carved(
-    b,
-    skin,
-    [
-      [-0.099, 0.018, 0.032],
-      [-0.074, 0.024, 0.044],
-      [-0.034, 0.025, 0.036],
-      [0.008, 0.024, 0.03],
-      [0.029, 0.017, 0.018],
-    ],
-    10,
-  )
-  // Tailored hands have slimmer fingers that part toward the tips, so each
-  // one reads from the side.
-  const slim = S.figures.build === 'tailored'
-  const bend = S.figures.fingerCurl
-  for (let i = 0; i < 4; i++) {
-    const z = 0.031 - 0.02 * i,
-      h = 0.156 - 0.008 * abs(i - 1) - 0.009 * (i === 3)
-    const fan = slim ? (1.5 - i) * 0.0042 : 0,
-      r = slim ? 0.0096 : 0.011,
-      curl = slim ? 0.004 * i : 0
-    let path = [
-      [0, -0.076, z, r, slim ? 0.82 : 1],
-      [0.001, -0.1, z + 0.25 * fan, r],
-      [-d * (0.008 + curl), -0.129, z - 0.002 + 0.6 * fan, r - 0.001],
-      [-d * (0.021 + 1.6 * curl), -h, z - 0.004 + fan, r - 0.003],
-      [-d * (0.026 + 1.9 * curl), -h - 0.002, z - 0.004 + fan, 0.002],
-    ]
-    if (bend > 0) {
-      // A resting hand folds at all three joints, the little finger most.
-      const reach = h - 0.076
-      const a1 = bend * (0.34 + 0.07 * i),
-        a2 = a1 + 0.15 + bend * (0.62 + 0.1 * i),
-        a3 = a2 + 0.2 + bend * (0.3 + 0.05 * i)
-      const x1 = -sin(a1) * 0.42 * reach,
-        y1 = -0.076 - cos(a1) * 0.42 * reach
-      const x2 = x1 - sin(a2) * 0.32 * reach,
-        y2 = y1 - cos(a2) * 0.32 * reach
-      const x3 = x2 - sin(a3) * 0.26 * reach,
-        y3 = y2 - cos(a3) * 0.26 * reach
-      path = [
-        [0, -0.076, z, r, slim ? 0.82 : 1],
-        [d * x1, y1, z + 0.25 * fan, r],
-        [d * x2, y2, z - 0.002 + 0.6 * fan, r - 0.001],
-        [d * x3, y3, z - 0.004 + fan, r - 0.003],
-        [d * (x3 - 0.004 * sin(a3)), y3 - 0.004 * cos(a3), z - 0.004 + fan, 0.002],
-      ]
-    }
-    sweep(b, path, skin, 6)
-  }
-  sweep(
-    b,
-    [
-      [-d * 0.009, -0.029, 0.017, 0.017],
-      [-d * 0.018, -0.045, 0.037, 0.016],
-      [-d * 0.023, -0.071, 0.048, 0.013],
-      [-d * 0.028, -0.086, 0.043, 0.01],
-      [-d * 0.03, -0.089, 0.043, 0.004],
-    ],
-    skin,
-    7,
-  )
-}
-
 function calf(b, c, style, side) {
   const high = style === 'boots'
   if (high) c = 0x503223
@@ -270,7 +230,9 @@ function shoe(b, style) {
           [-0.059, 0.056, 0.135, 0, 0.057],
         ],
     sole,
-    slim ? ([x, y, z, l], a, sn, c) => [x * (1 - 0.24 * ramp(c, 0.1, 1) - 0.09 * ramp(-c, 0.45, 1)), y, z, l] : undefined,
+    slim
+      ? ([x, y, z, l], a, sn, c) => [x * (1 - 0.24 * ramp(c, 0.1, 1) - 0.09 * ramp(-c, 0.45, 1)), y, z, l]
+      : undefined,
   )
   rings(
     b,
@@ -296,27 +258,98 @@ function shoe(b, style) {
 function bag(b) {
   // Saddle leather, a pressed flap, brass rivets, papers and a cut goose quill.
   b.kind = kinds.leather
-  b.box(0, 0, 0, 0.258, 0.208, 0.084, 0x874127)
+  const corner = (v) => Math.sign(v) * abs(v) ** 0.38
+  rings(
+    b,
+    36,
+    [
+      [-0.108, 0, 0],
+      [-0.108, 0.097, 0.027],
+      [-0.105, 0.119, 0.036],
+      [-0.094, 0.127, 0.042],
+      [-0.068, 0.13, 0.046],
+      [0.034, 0.127, 0.045],
+      [0.083, 0.126, 0.041],
+      [0.094, 0.122, 0.04],
+      [0.094, 0.116, 0.034],
+    ],
+    0x723623,
+    ([x, y, z], a, s, c) => [
+      abs(s) < 1e-6 ? 0 : (x * corner(s)) / s,
+      y,
+      abs(c) < 1e-6 ? 0 : (z * corner(c)) / c,
+      0.84 + 0.16 * cos(4 * a),
+    ],
+  )
   b.kind = kinds.linen
-  b.box(0, 0.087, -0.005, 0.234, 0.056, 0.053, 0xffedbc)
+  for (let i = 0; i < 4; i++)
+    b.box(0, 0.083 + 0.003 * i, 0.019 - i * 0.012, 0.215, 0.046, 0.01, i % 2 ? 0xffedbc : 0xcaa875, [
+      0,
+      0,
+      (i - 1.5) * 0.048,
+    ])
   b.kind = kinds.leather
-  b.box(0, 0.021, -0.049, 0.262, 0.151, 0.021, saddle)
-  b.box(0, 0.086, 0, 0.261, 0.032, 0.092, saddle)
-  b.box(0, -0.055, -0.065, 0.032, 0.091, 0.011, boot)
+  const flap = (u, v) => {
+    const x = 2 * u - 1
+    const edge = 1 - x ** 4
+    const curl = T.MathUtils.smoothstep(v, 0.79, 1)
+    return [
+      (0.127 - 0.011 * (1 - edge) * (1 - v) ** 4) * x,
+      lerp(-0.036 - 0.03 * edge, 0.098, v) + 0.005 * sin(PI * v),
+      -0.052 - 0.011 * edge + 0.03 * curl,
+      0.78 + 0.25 * edge + 0.18 * curl,
+    ]
+  }
+  sheet(b, 20, 10, flap, 0xa6532c, { reverse: true })
+  // A wheel of six stamped petals follows the curve of the satchel flap.
+  // The slight ridge catches light as the bag swings against the doublet.
+  for (let i = 0; i < 6; i++) {
+    const angle = i * PI / 3, s = sin(angle), c = cos(angle)
+    sheet(b, 4, 8, (u, v) => {
+      const along = 0.004 + 0.041 * v
+      const across = (2 * u - 1) * 0.011 * sin(PI * v)
+      const [x, y, z] = flap(0.5 + (along * s + across * c) / 0.254, 0.54 + (along * c - across * s) / 0.164)
+      const ridge = (1 - abs(2 * u - 1)) * sin(PI * v)
+      return [x, y, z - 0.0011 - ridge * 0.0023, 0.6 + ridge * 0.81]
+    }, 0xac5d2c, { reverse: true })
+  }
+  b.kind = kinds.metal
+  b.ball(0, 0.027, -0.065, 0.013, 0.013, 0.007, brass)
+  b.kind = kinds.leather
+  const piping = (u, v) => {
+    const p = flap(u, v)
+    return [p[0], p[1], p[2] - 0.0015, 0.0017]
+  }
+  sweep(
+    b,
+    Array.from({ length: 21 }, (_, i) => piping(0.04 + i * 0.046, 0.06)),
+    0xefae68,
+    6,
+    [0, 1, 0],
+  )
   for (const d of sides) {
-    b.rod([d * 0.119, -0.048, -0.061], [d * 0.119, 0.093, -0.061], 0.0037, 0xf4bc75)
+    const u = 0.5 + 0.46 * d
+    sweep(
+      b,
+      Array.from({ length: 11 }, (_, i) => piping(u, 0.06 + i * 0.092)),
+      0xefae68,
+      6,
+    )
     b.kind = kinds.metal
-    b.ball(d * 0.115, -0.035, -0.064, 0.012, 0.012, 0.012, brass)
+    b.ball(...piping(u, 0.13).slice(0, 3), 0.013, 0.013, 0.008, brass)
     b.kind = kinds.leather
   }
-  b.rod([-0.117, -0.044, -0.061], [0.117, -0.044, -0.061], 0.0035, 0xf4bc75)
+  b.box(0, -0.053, -0.064, 0.027, 0.088, 0.011, boot)
   b.kind = kinds.metal
-  b.box(0, -0.059, -0.073, 0.041, 0.028, 0.009, brass)
-  b.kind = kinds.leather
-  b.box(0, -0.059, -0.079, 0.028, 0.016, 0.006, boot)
+  for (const d of sides) {
+    b.rod([d * 0.018, -0.067, -0.071], [d * 0.018, -0.043, -0.071], 0.0035, brass)
+    const y = -0.055 + d * 0.012
+    b.rod([-0.018, y, -0.071], [0.018, y, -0.071], 0.0035, brass)
+  }
+  b.rod([0, -0.069, -0.074], [0, -0.052, -0.073], 0.002, brass)
   // A writing quill is a hand and a half long, with most of the barbs cut away.
   const q = S.figures.build === 'tailored' ? 0.66 : 1
-  const along = (t) => [-0.07 - 0.119 * q * t, 0.061 + 0.387 * q * t, -0.005 - 0.05 * q * t]
+  const along = (t) => [0.034 + 0.093 * q * t, 0.061 + 0.387 * q * t, -0.007 - 0.114 * q * t]
   b.kind = kinds.linen
   b.rod(along(0), along(1), 0.0039 * (q < 1 ? 0.85 : 1), linen)
   for (const d of sides) {
@@ -327,60 +360,115 @@ function bag(b) {
       (u, v, i, j) => {
         const r = 0.028 * (q < 1 ? 0.6 : 1) * u * d * sin(PI * v) ** 0.66 * (j % 6 === 3 ? 0.64 : 1)
         const [x, y, z] = along(0.31 + 0.69 * v)
-        return [x + r, y + 0.31 * r + 0.022 * u * q, z + 0.022 * r + 0.006 * u, d === 1 ? 0.94 : 0.78]
+        return [x + r, y - 0.14 * r + 0.022 * u * q, z + 0.4 * r + 0.006 * u, d === 1 ? 0.94 : 0.78]
       },
       0xfff4ca,
     )
   }
 }
 
-function strap(b) {
+// Follow the cut of the doublet all the way from the front of the bag,
+// over the shoulder and back down. The belt and buttons stand proud of it.
+function strap(b, at) {
+  const path = [],
+    facing = []
+  function point(x, y, z, nx, ny, nz) {
+    path.push(new T.Vector3(x, y, z))
+    facing.push(new T.Vector3(nx, ny, nz).normalize())
+  }
+  function fitted(a, y, pad = 0.013) {
+    const [x, , z] = at(a, y, pad)
+    point(x, y, z, 0.8 * sin(a), 0.53 * T.MathUtils.smoothstep(y, 0.39, 0.51), cos(a))
+  }
+  point(-0.243, 0.072, -0.157, -1, 0, 0)
+  point(-0.233, 0.101, -0.104, -1, 0, 0)
+  point(-0.205, 0.143, 0.02, -1, 0.05, 0.25)
+  fitted(-1.02, 0.173, 0.019)
+  fitted(-0.66, 0.207)
+  fitted(-0.35, 0.249, 0.016)
+  fitted(-0.05, 0.292, 0.021)
+  fitted(0.26, 0.34, 0.019)
+  fitted(0.49, 0.391)
+  fitted(0.64, 0.443)
+  fitted(0.79, 0.482)
+  fitted(0.96, 0.507)
+  point(0.115, 0.522, 0.027, 0.43, 1, 0.25)
+  point(0.118, 0.524, 0, 0.43, 1, 0)
+  point(0.118, 0.521, -0.029, 0.43, 1, -0.25)
+  fitted(PI - 0.93, 0.504)
+  fitted(PI - 0.81, 0.481)
+  fitted(PI - 0.65, 0.445)
+  fitted(PI - 0.47, 0.4)
+  fitted(PI - 0.18, 0.341)
+  fitted(PI + 0.09, 0.291)
+  fitted(PI + 0.36, 0.229)
+  fitted(PI + 0.62, 0.154)
+  point(-0.12, 0.108, -0.145, 0, 0.2, -1)
+  point(-0.122, 0.072, -0.152, 0, 0, -1)
+  const curve = new T.CatmullRomCurve3(path)
+  const normals = new T.CatmullRomCurve3(facing)
+  const frame = (v) => {
+    const t = curve.getTangent(v)
+    const edge = t.clone().cross(normals.getPoint(v)).normalize()
+    const out = edge.clone().cross(t)
+    const p = curve.getPoint(v)
+    return (x, h) => p.clone().addScaledVector(edge, x).addScaledVector(out, h).toArray()
+  }
+  const frames = Array.from({ length: 97 }, (_, j) => frame(j / 96))
+  const profile = [
+    [-0.022, -0.004, 0.37],
+    [-0.022, -0.001, 0.56],
+    [-0.021, 0.0005, 1.36],
+    [-0.019, 0.001, 0.94],
+    [-0.017, 0.0005, 0.49],
+    [-0.015, 0.0012, 0.96],
+    [0, 0.002, 1.07],
+    [0.015, 0.0012, 0.96],
+    [0.017, 0.0005, 0.49],
+    [0.019, 0.001, 0.94],
+    [0.021, 0.0005, 1.36],
+    [0.022, -0.001, 0.56],
+    [0.022, -0.004, 0.37],
+    [-0.022, -0.004, 0.37],
+  ]
   b.kind = kinds.leather
-  for (const front of [1, -1]) {
-    const path =
-      front === 1
-        ? [
-            [0.168, 0.49, 0.051],
-            [0.114, 0.401, 0.106],
-            [0, 0.302, 0.155],
-            [-0.1, 0.207, 0.129],
-            [-0.149, 0.128, 0.088],
-            [-0.176, 0.08, 0],
-          ]
-        : [
-            [0.168, 0.49, 0.055],
-            [0.16, 0.513, -0.023],
-            [0.118, 0.419, -0.104],
-            [0, 0.305, -0.143],
-            [-0.134, 0.166, -0.077],
-            [-0.18, 0.083, -0.023],
-          ]
-    const p = new T.CatmullRomCurve3(path.map((a) => new T.Vector3(...a)))
-    sheet(
-      b,
-      6,
-      24,
-      (u, v, i) => {
-        const t = p.getPoint(v),
-          q = p.getTangent(v)
-        const d = new T.Vector3(q.y, -q.x, 0).normalize().multiplyScalar((u - 0.5) * 0.045)
-        t.add(d)
-        return [t.x, t.y, t.z + front * 0.006, i === 1 || i === 5 ? 1.43 : 0.8]
-      },
-      saddle,
-    )
+  sheet(
+    b,
+    profile.length - 1,
+    96,
+    (u, v, i, j) => {
+      const [x, h, l] = profile[i]
+      return [...frames[j](x, h), l]
+    },
+    0x97502b,
+  )
+  // The buckle, tongue and keeper follow the curve, including its twist.
+  const buckle = (x, y, h) => frame((7.56 + y / 0.075) / (path.length - 1))(x, h)
+  const loop = (w, length, h, r, color, offset) => {
+    const points = []
+    for (let j = 0; j < 4; j++) {
+      const x = j === 0 || j === 3 ? w : -w
+      const y = (j < 2 ? length : -length) + offset
+      for (let i = 0; i <= 3; i++) {
+        const a = PI * (0.5 * j + i / 6)
+        points.push([...buckle(x + 0.005 * cos(a), y + 0.005 * sin(a), h), r])
+      }
+    }
+    sweep(b, [...points, points[0]], color, 8)
   }
   b.kind = kinds.metal
-  b.box(0.065, 0.356, 0.147, 0.052, 0.035, 0.012, brass, [0, 0, 0.72])
+  loop(0.021, 0.014, 0.004, 0.0034, brass, 0)
+  b.rod(buckle(0, -0.018, 0.007), buckle(0, 0.008, 0.004), 0.0023, brass)
   b.kind = kinds.leather
-  b.box(0.065, 0.356, 0.154, 0.04, 0.022, 0.005, boot, [0, 0, 0.72])
+  loop(0.019, 0.001, 0.004, 0.003, boot, 0.037)
 }
 
 function rig(root, fit) {
   const bones = [],
     indices = [],
     weights = [],
-    b = new Batch()
+    b = new Batch(),
+    ranges = new Map()
   let last = 0
   function part(parent, x, y, z, name, draw) {
     const n = new T.Bone()
@@ -388,24 +476,36 @@ function rig(root, fit) {
     n.name = name
     parent.add(n)
     const k = bones.push(n) - 1
+    if (!draw) return n
     const pos = n.getWorldPosition(new T.Vector3())
     b.frame.makeTranslation(pos.x, pos.y, pos.z)
     b.kind = kinds.cloth
     draw(b)
     const bin = b.bins.get('base')
     const count = (bin?.pos.length || 0) / 3
+    ranges.set(n, { first: last, count, pos })
     if (count > last) {
       creases(name, bin, pos, last * 3)
       fit(name, bin, pos, last * 3)
     }
-    // Keep the waist of a long garment on the torso as its hem swings.
-    const upper = name === 'Skirt' ? bones.findIndex((bone) => bone.name === 'Doublet') : -1
     for (; last < count; last++) {
-      const bind = upper < 0 ? 0 : T.MathUtils.smoothstep(bin.pos[last * 3 + 1] - pos.y, -0.1, 0.055)
-      indices.push(k, upper < 0 ? 0 : upper, 0, 0)
-      weights.push(1 - bind, bind, 0, 0)
+      indices.push(k, 0, 0, 0)
+      weights.push(1, 0, 0, 0)
     }
     return n
+  }
+  // The first index also identifies the pattern piece for the cloth solver.
+  function blend(piece, joint, influence) {
+    const { first, count, pos } = ranges.get(piece)
+    const other = bones.indexOf(joint)
+    const { pos: q, kind } = b.bins.get('base')
+    for (let i = first; i < count; i++) {
+      const w = influence(q[3 * i + 1] - pos.y, q[3 * i] - pos.x, kind[i])
+      if (!w) continue
+      indices[4 * i + 1] = other
+      weights[4 * i + 1] = w
+      weights[4 * i] = 1 - w
+    }
   }
   function finish() {
     const bin = b.bins.get('base')
@@ -426,8 +526,12 @@ function rig(root, fit) {
     mesh.castShadow = mesh.receiveShadow = true
     mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.25)
     mesh.name = 'Costume'
+    // The buffer attributes now own the fitted vertices.
+    b.bins.clear()
+    ranges.clear()
+    indices.length = weights.length = 0
   }
-  return { part, finish }
+  return { part, blend, finish }
 }
 
 // Shade the places light does not reach: under the jaw, the armpit, the
@@ -447,18 +551,19 @@ function creases(name, g, pos, first) {
     if (name === 'Doublet') {
       const r = Math.hypot(x, z)
       // The throat under the jaw and inside a collar.
-      if (kind[i] === kinds.skin) a -= 0.42 * ramp(y, 0.5, 0.6)
+      if (kind[i] === kinds.skin) a -= 0.1 * ramp(y, 0.575, 0.633) * ramp(z, -0.023, 0.06)
       else if (y > 0.5 && r < 0.085) a -= 0.25
-      a -= 0.34 * bell((y - 0.36) / 0.07) * ramp(abs(x), 0.13, 0.19)
+      a -= 0.36 * bell((y - 0.37) / 0.09) * ramp(abs(x), 0.11, 0.19)
+      if (kind[i] !== kinds.skin) a -= 0.19 * bell((y - 0.5) / 0.062) * (1 - ramp(r, 0.07, 0.136))
       a -= 0.22 * (1 - ramp(y, -0.03, 0.05))
     } else if (name === 'Shoulder') {
       a -= 0.34 * ramp(inner, 0.015, 0.06) * ramp(y, -0.24, -0.05)
-      a -= 0.2 * bell((y + 0.105) / 0.022)
+      a -= 0.22 * bell((y + 0.071) / 0.018)
     } else if (name === 'Elbow') {
-      a -= 0.16 * bell(y / 0.03) + 0.2 * bell((y + 0.262) / 0.012)
+      if (kind[i] !== kinds.skin) a -= 0.14 * bell(y / 0.03) + 0.2 * bell((y + 0.262) / 0.012)
     } else if (name === 'Wrist') {
       // Between the fingers and in the palm.
-      a -= 0.22 * ramp(-y, 0.07, 0.1) * bell((abs(z - 0.001) % 0.02 - 0.01) / 0.004)
+      a -= 0.22 * ramp(-y, 0.07, 0.1) * bell((((abs(z - 0.001) + 0.01) % 0.02) - 0.01) / 0.004)
     } else if (name === 'Thigh') {
       a -= 0.3 * ramp(y, -0.07, 0.06)
       a -= 0.3 * ramp(inner, 0.03, 0.085) * ramp(y, -0.3, -0.06)
@@ -485,7 +590,7 @@ function tailor(d, shape) {
         yScale = 1,
         zScale = 1,
         dy = 0
-      if (name === 'Doublet' || name === 'Skirt' || name === 'Hips') {
+      if (name === 'Doublet' || name === 'Strap' || name === 'Skirt' || name === 'Hips') {
         const middle = slide(hipSpan, waist, (y + 0.01) / 0.119)
         const taper = slide(middle, bulk, (y - 0.145) / 0.18)
         const shoulders = slide(taper, breadth, (y - 0.3) / 0.115)
@@ -526,6 +631,26 @@ function tailor(d, shape) {
       q[k] = pos.x + (q[k] - pos.x) * xScale
       q[k + 1] = pos.y + y * yScale + dy
       q[k + 2] = pos.z + z * zScale
+      // Roll the light under the angle of the jaw instead of leaving
+      // a sharp highlight where the moving skin meets the cheek.
+      if (name === 'Doublet' && g.kind[k / 3] === kinds.skin && y > 0.56) {
+        const under = T.MathUtils.smoothstep(y + d.neckDrop, 0.588, 0.628)
+        n[k + 1] = lerp(n[k + 1], -0.39, 0.74 * under)
+      }
+      // The open wrist has two copies of the same elliptical edge.
+      // Give them a common normal so light crosses it without a seam.
+      if (
+        g.kind[k / 3] === kinds.skin &&
+        ((name === 'Elbow' && abs(y + 0.254) < 0.00001) || (name === 'Wrist' && abs(y) < 0.00001))
+      ) {
+        const nx = q[k] - pos.x,
+          nz = (q[k + 2] - pos.z) * (0.024 / 0.029) ** 2
+        const r = Math.hypot(nx, nz)
+        n[k] = nx / r
+        n[k + 1] = 0
+        n[k + 2] = nz / r
+        continue
+      }
       n[k] /= xScale
       n[k + 1] /= yScale
       n[k + 2] /= zScale
@@ -539,7 +664,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     female = profile.female,
     actor = kind === 'player'
   const rng = random(profile.slot + 286)
-  const d = { ...profile, seed: profile.slot }
+  const drop = profile.collar === 'open' ? 0.028 : profile.collar === 'band' ? 0.017 : 0
+  const d = { ...profile, seed: profile.slot, fine: fine || will }
   const { colors } = d
   const traits = makeTraits(profile)
   const skin = traits.skin
@@ -553,28 +679,40 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const hipSpan = 0.958 + 0.175 * d.hips + 0.105 * d.weight + 0.37 * compact
   const arm = 0.941 + 0.126 * d.limbs + 0.084 * d.weight + 0.395 * compact
   const calfScale = 1.01 + 0.105 * d.limbs + 0.074 * d.weight + 0.375 * compact
-  const headSize = 1 + 0.56 * compact
+  const headSize = 1.055 + 0.56 * compact
   const leg = 0.96 + 0.053 * d.legs - 0.114 * compact,
     L = 0.438 * leg,
     hip = 2 * L + 0.079
   const torso = 1 - (hip - 0.936 + 0.177 * (headSize - 1)) / 0.639
+  d.neckDrop = drop / torso
   const hatSize = headSize + 0.028 * d.faceWidth
-  const { part, finish } = rig(
+  const costume = rig(
     root,
     tailor(d, { breadth, bulk, waist, hipSpan, arm, leg, torso, hatSize, calfScale, compact }),
   )
+  const { part, blend, finish } = costume
   const hips = part(root, 0, hip, 0, 'Hips', (b) => {
     b.ball(0, 0.004, 0, 0.351, 0.228, 0.231, colors[2])
   })
+  let jacket
   const spine = part(hips, 0, 0, 0, 'Doublet', (b) => {
-    top(b, d)
-    if (will && !workshop) strap(b)
+    jacket = top(b, d)
   })
   const satchel = will && !workshop && part(hips, -0.135 * hipSpan, 0.016, -0.156 * hipSpan, 'Satchel', bag)
+  if (satchel) {
+    const leather = part(spine, 0, 0, 0, 'Strap', (b) => strap(b, jacket))
+    blend(leather, satchel, (y) => 1 - T.MathUtils.smoothstep(y, 0.083 * torso, 0.134 * torso))
+  }
   const gown =
     (female || d.outfit === 'coat' || d.apron !== 'none') && part(hips, 0, 0, 0, 'Skirt', (b) => skirt(b, d))
-  const drop = d.collar === 'open' ? 0.028 : d.collar === 'band' ? 0.017 : 0
+  // Keep the waist of a long garment on the torso as its hem swings.
+  if (gown) blend(gown, spine, (y) => T.MathUtils.smoothstep(y, -0.1, 0.055))
   const head = part(spine, 0, 0.639 * torso - drop, 0.023, 'Head', (b) => headwear(b, d))
+  // The tendons follow a turn of the head. The collar stays on the
+  // doublet, as does the skin where it meets the shirt.
+  blend(spine, head, (y, x, kind) =>
+    kind === kinds.skin ? T.MathUtils.smoothstep(y - head.position.y, -0.08, 0.009) : 0,
+  )
   const face = group(head)
   face.scale.set(0.513 * headSize, 0.54 * headSize, 0.527 * headSize)
   const express = portrait(
@@ -583,12 +721,13 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     traits,
     {
       bare: d.hat === 'none',
+      collar: d.collar,
       hat: ['flat', 'felt', 'bonnet'].includes(d.hat),
       veil: d.hat === 'coif' || d.hat === 'hood',
       cut: profile.seed % 3,
       hairMat: lockMaterial(materials, false),
     },
-    fine || will,
+    d.fine,
   )
   const shoulderX = 0.197 * breadth
   const allowance = d.outfit === 'gown' ? 0.095 : d.outfit === 'waistcoat' ? 0.038 : 0
@@ -601,11 +740,37 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const shoulder = part(spine, shoulderX * side, 0.45 * torso, 0, 'Shoulder', (b) =>
       sleeve(b, d, false, side),
     )
-    const elbow = part(shoulder, 0, -0.309, 0, 'Elbow', (b) => sleeve(b, d, true, side))
-    const wrist = part(elbow, 0, -0.254, 0, 'Wrist', (b) => {
-      if (!workshop) palm(b, side, skin)
+    let bare
+    const elbow = part(shoulder, 0, -0.309, 0, 'Elbow', (b) => {
+      bare = sleeve(b, d, true, side)
     })
+    const handScale = 1 + d.limbs * 0.102 + compact * 0.35
+    const wrist = part(elbow, 0, -0.254, 0, 'Wrist', (b) => {
+      if (!workshop) palm(b, side, skin, bare ? arm / handScale : 0)
+    })
+    // A ring at the elbow turns through half the joint angle. Use the
+    // final solved rotation, including later adjustments for oars and props.
+    const bend = part(shoulder, 0, elbow.position.y, 0, 'Elbow fold')
+    bend.updateMatrix = function () {
+      this.quaternion.identity().slerp(elbow.quaternion, 0.5)
+      T.Bone.prototype.updateMatrix.call(this)
+    }
+    const ramp = T.MathUtils.smoothstep
+    blend(shoulder, bend, (y) => 1 - ramp(y - elbow.position.y, 0, 0.105))
+    blend(elbow, bend, (y) => ramp(y, -0.105, 0))
+    blend(shoulder, spine, (y, x) => 0.6 * ramp(y, -0.075, 0.05) * ramp(-side * x, 0, 0.065))
+    const grasp = workshop ? null : fingers(costume, wrist, side, skin, handScale, d.fine)
+    if (grasp) {
+      blend(wrist, elbow, (y) => ramp(y, -0.034, 0.034))
+      if (bare) blend(elbow, wrist, (y) => 1 - ramp(y - wrist.position.y, -0.034, 0.034))
+    }
     const thigh = part(hips, side * 0.091 * hipSpan, 0, 0, 'Thigh', (b) => hose(b, d, side))
+    // The breeches tuck under the tabs. Both move with the waist as
+    // the wearer bends, with more freedom toward the ends of the tabs.
+    if (!female && ['velvet', 'doublet', 'jerkin'].includes(d.outfit)) {
+      blend(thigh, spine, (y) => ramp(y, -0.134 * leg, 0.022 * leg))
+      blend(spine, thigh, (y, x) => 0.35 * ramp(-y, -0.04, 0.068) * ramp(side * x, 0, 0.08))
+    }
     const knee = part(thigh, 0, -L, 0, 'Knee', (b) => calf(b, colors[4], d.shoes, side))
     const ankle = part(knee, 0, -L, 0, 'Ankle', (b) => shoe(b, d.shoes))
     return {
@@ -613,6 +778,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       shoulder,
       elbow,
       wrist,
+      grasp,
       thigh,
       knee,
       ankle,
@@ -644,6 +810,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const eyes = {
     yaw: 0,
     pitch: 0,
+    chest: 0,
+    glance: 0,
     from: 0,
     to: 0,
     at: -9,
@@ -653,25 +821,50 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     blink: 0.6 + 4 * chance(0.9),
     blinks: 0,
   }
-  const weight = { side: poise < 0 ? -1 : 1, on: poise < 0 ? -1 : 1, since: 0, until: 3 + 9 * chance(0.5), n: 0 }
-  let script = null,
-    spoken = false
+  const preferredHand = chance(8.7) < 0.72 ? -1 : 1
+  const tableHand = sin(seed * 5.21) < 0 ? -1 : 1
+  const weight = {
+    side: poise < 0 ? -1 : 1,
+    on: poise < 0 ? -1 : 1,
+    since: 0,
+    until: 3 + 9 * chance(0.5),
+    n: 0,
+  }
+  let pace = 0,
+    script = null,
+    speakingSince,
+    lastYaw,
+    turn = 0
   const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, limbs, hip, say: null }
+  if (face.userData.lip) self.lip = new T.Vector3().fromArray(face.userData.lip).multiply(face.scale)
   function update(t, dt, speed = 0, action = 'idle', previewPhase, acting) {
     if (!acting?.planted) hideContacts(root)
     const M = S.motion
     const move = action === 'walk' || speed > 0.02
     const sit = action === 'sit' || action === 'row'
+    const bench = action === 'sit' && acting?.bench
     const f = previous ? 1 - Math.exp(-14 * dt) : 1
     sprint = lerp(sprint, T.MathUtils.smoothstep(speed, 1.89, 4.22), f)
     const run = sprint
     const walking = move && !sit
     seated = lerp(seated, +sit, f)
     // A line that has been said through leaves the speaker at rest.
-    speech = lerp(speech, +(action === 'talk' && !spoken), f)
+    const line = M.speech === 'words' ? self.say || self.aside : null
+    if (!line) script = null
+    else if (script?.line !== line || t < script.from)
+      script = { line, from: t, track: mouthing(line.text, traits.tempo) }
+    const said = script?.track(t - script.from)
+    const speakingNow = (action === 'talk' || !!line) && !said?.done
+    if (speakingNow && (speakingSince == null || t < speakingSince)) speakingSince = t
+    speech = lerp(speech, +speakingNow, previous ? 1 - Math.exp(-(speakingNow ? 13 : 6) * dt) : 1)
+    if (!speakingNow && speech < 0.005) {
+      speakingSince = undefined
+      speech = 0
+    }
     rowing = lerp(rowing, +(action === 'row'), f)
     gait = lerp(gait, walking ? Math.min(1, Math.max(0.2, speed / 0.85)) : 0, f)
-    const rate = walking ? min(2.15, (0.801 + speed * 0.209 - 0.16 * run) / Math.sqrt(height)) : 0.925
+    pace = lerp(pace, walking ? speed : 0, f)
+    const rate = min(2.15, (0.86 + pace * 0.227 - 0.16 * run) / Math.sqrt(height))
     const wasLeft = phase < PI
     phase = (previewPhase ?? phase + dt * rate * tau) % tau
     const q = t + offset,
@@ -682,9 +875,17 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const swing = sin(phase),
       step = cos(phase),
       hop = cos(phase * 2)
-    const speaking = coast(q * 3.1) * speech,
-      talk = sin(q * 5.6) * speech
-    const smile = actor ? 0.25 : will ? 0.14 : 0.06
+    // Let the gestures follow the words. In an unscripted conversation
+    // each speaker has a different tempo and a favourite hand.
+    const elapsed = (t - (speakingSince ?? t)) * traits.tempo
+    const interval = 1.63 + 0.66 * traits.reserve
+    const accent = said?.accent ?? Math.floor(elapsed / interval)
+    const beat = speech ? gesture(said?.time ?? (elapsed % interval) - 0.54) : quiet
+    const aside = accent % 3 === 1
+    const lead = aside ? -preferredHand : preferredHand
+    const speaking = beat.lift * speech * (1 - 0.21 * traits.reserve) * (1 - 0.84 * gait)
+    const talk = beat.nod * speech
+    const smile = (actor ? 0.25 : will ? 0.16 : 0.07) + 0.21 * speaking
     const still = (1 - gait) * (1 - seated)
     const rest = S.figures.armRest,
       armOut = armOutAt(rest),
@@ -703,39 +904,50 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     // straight as weight settles and leave some play in the other knee.
     const out = max(distance2(limbs[0], shift), distance2(limbs[1], shift))
     const settle = 2 * L - Math.sqrt(4 * L * L - out)
-    const lift = seated * (hip - 0.522) + still * (settle + 0.003)
+    const lift = seated * (hip - (bench ? 0.554 / height : 0.522)) + still * (settle + 0.003)
     // For the portrait turntable and districts without foot anchors,
     // let the pelvis crest over the support leg and dip into the step.
     // At speed the high point moves to the flight between contacts.
-    const length = min(female ? 0.21 : 0.346, speed / (rate * 4 * height))
-    const walkDip = 0.009 + 0.49 * (step * length) ** 2
-    const hipY = hip - lift - gait * lerp(walkDip, 0.045 - 0.054 * step * step, run)
+    // Travel in one stride, then the fraction of it spent on each foot.
+    // A walk has two short periods of double support. A run has flight.
+    const stride = min(3.6, pace / (rate * height))
+    const flight = T.MathUtils.smoothstep(pace, 2.2, 3.74)
+    const support = max(0.5 - 0.31 * flight, min(0.56 - 0.265 * run, (female ? 0.616 : 0.756) / max(stride, 0.01)))
+    const over = cos(phase - PI * (1 + support))
+    const walkDip = 0.011 + (1 - over * over) * min(0.057, stride * stride * 0.022)
+    const hipY = hip - lift - gait * lerp(walkDip, 0.065 * over * over + 0.004, run)
+    const sideStep = (0.028 - 0.012 * run) * gait * over
+    const beatHand = bench && acting.table ? max(0, sin(q * (1 + plant * 0.15) + seed * 0.38)) ** 6 : 0
     // Free gait and the planted solver use different stride references.
     // Begin the arm drive as the opposite knee recovers under the hips.
     const phaseArm = acting?.planted ? phase - 0.11 - 0.36 * run : phase - PI * 0.5
     const swingArm = sin(phaseArm)
-    hips.position.set((1 - seated) * (0.024 * gait * step) + shift, hipY, 0)
+    hips.rotation.set(0, 0, 0)
+    hips.position.set((1 - seated) * sideStep + shift, hipY, 0)
     spine.rotation.set(
       0.009 +
         0.196 * profile.stoop +
         (0.009 + 0.016 * still) * breath +
         gait * (0.043 + 0.221 * run + (0.018 + 0.036 * run) * hop) +
         0.239 * rowing * cos(stroke) -
-        0.05 * seated,
-      swingArm * gait * (0.113 + 0.119 * run) + (0.035 * rock + 0.037 * balance) * (1 - gait) + 0.066 * talk,
-      (0.041 + 0.02 * run) * step * gait +
+        0.05 * seated + (bench ? 0.182 + 0.046 * rock + 0.071 * beatHand : 0),
+      swingArm * gait * (0.113 + 0.119 * run) +
+        (0.035 * rock + 0.037 * balance) * (1 - gait) -
+        0.093 * lead * speaking + 0.12 * tableHand * beatHand,
+      (0.041 + 0.02 * run) * (acting?.planted ? step : over) * gait +
         0.008 * breath +
         (0.048 * poise + 0.042 * balance + 0.04 * rests) * still +
-        0.044 * speaking,
+        0.04 * lead * speaking + (bench ? 0.057 * ease + 0.019 * balance : 0),
     )
     head.rotation.set(
       -0.77 * spine.rotation.x +
         0.017 * sin(breathing - 0.47) +
-        0.025 * gait * sin(2 * phase - 0.58) +
-        0.044 * talk,
+        0.025 * gait * sin(2 * phase - 0.58) -
+        0.062 * talk,
       -0.84 * spine.rotation.y +
-        (1 - 0.87 * gait) * (0.084 * sin(q * 0.87) + 0.065 * Math.tanh(5 * sin(q * 0.55))),
-      -0.57 * spine.rotation.z + 0.021 * sin(q * 1.53) - 0.051 * speaking + 0.039 * ease * still,
+        (1 - 0.87 * gait) *
+          ((1 - 0.65 * speech) * (0.06 * sin(q * 0.87) + 0.057 * Math.tanh(4 * sin(q * 0.55)))),
+      -0.57 * spine.rotation.z + 0.021 * sin(q * 1.53) - 0.065 * lead * speaking + 0.039 * ease * still,
     )
     // Attention. The eyes go first, the head follows and the chest gives a little.
     const aim = acting?.look
@@ -743,9 +955,22 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const quick = previous ? 1 - Math.exp(-dt * (aim ? 7 : 3.5)) : 1
     eyes.yaw += (wantYaw - eyes.yaw) * quick
     eyes.pitch += ((aim ? max(-0.6, min(0.6, aim.pitch || 0)) : 0) - eyes.pitch) * quick
-    spine.rotation.y += 0.15 * eyes.yaw * (1 - seated)
-    head.rotation.y += 0.6 * eyes.yaw
+    const follow = previous && !acting?.reset ? 1 - Math.exp(-4.7 * dt) : 1
+    eyes.chest += (eyes.yaw - eyes.chest) * follow
+    const glance = M.glances && !aim && !acting?.reacting && !workshop ? eyes.to * still * (1 - speech) : 0
+    eyes.glance += (glance - eyes.glance) * follow
+    spine.rotation.y += 0.15 * eyes.chest * (bench ? 0.48 : 1 - seated) + 0.092 * eyes.glance
+    head.rotation.y += 0.6 * eyes.yaw + 0.55 * eyes.glance
+    head.rotation.z -= 0.061 * eyes.yaw + 0.098 * eyes.glance
     head.rotation.x -= 0.5 * eyes.pitch
+    // Let loose hair trail a turn, including turns across the ±π seam.
+    const yaw = root.rotation.y + spine.rotation.y + head.rotation.y
+    const delta = yaw - (lastYaw ?? yaw)
+    lastYaw = yaw
+    turn =
+      previous && !acting?.reset && dt < 0.2
+        ? T.MathUtils.clamp(turn * Math.exp(-10 * dt) + Math.atan2(sin(delta), cos(delta)), -0.65, 0.65)
+        : 0
     if (satchel)
       satchel.rotation.set(
         0.02 + 0.07 * gait * hop,
@@ -762,57 +987,90 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         gown.rotation.x -= gait * (0.071 + 0.029 * run)
       }
     }
-    for (const { d, shoulder, elbow, wrist, thigh, knee, ankle, restX, restZ, toeOut } of limbs) {
-      if (!acting?.planted) {
-        const a = phase + (d < 0 ? PI : 0)
-        const reach = cos(a),
-          air = max(0, sin(a))
+    if (!acting?.planted) {
+      for (const limb of limbs) {
+        const { d, restX, restZ, toeOut } = limb
+        const cycle = ((phase + (d > 0 ? PI : 0)) % tau) / tau
+        const travel = max(0, (cycle - support) / (1 - support))
+        const planted = min(1, cycle / support)
+        const arch = sin(PI * travel)
         // The leg that carries less eases at the knee and lets its heel rise.
         const free = still * max(0, -d * rests)
-        const pitch =
-          0.17 * free +
-          gait *
-            ((0.38 + 0.1 * run) * T.MathUtils.smoothstep(reach, 0.23, 0.96) +
-              (0.21 + 0.53 * run) * air * max(0, reach + 0.3) -
-              0.135 * T.MathUtils.smoothstep(-reach, 0.68, 1))
+        const heel = (0.14 - 0.086 * run) * (1 - T.MathUtils.smoothstep(planted, 0, 0.21)
+          + T.MathUtils.smoothstep(travel, 0.66, 0.97))
+        const toe = T.MathUtils.smoothstep(planted, 0.55, 1) * (1 - T.MathUtils.smoothstep(travel, 0.17, 0.62))
+        const pitch = 0.17 * free + gait * ((0.38 + run * 0.24) * toe - heel + 0.32 * run * arch * toe)
         const pivot = pitch >= 0 ? 0.19 : -0.076
         const roll = pivot * (1 - cos(pitch)) + 0.079 * sin(pitch)
-        const push = 0.057 + length * reach + (female ? 0.037 : 0.12) * run * air
-        const z = lerp(-gait * push, 0.467, seated) + still * restZ + roll
-        const rise = (female ? 0.052 + 0.05 * run : 0.084 + 0.168 * run) * air * air * gait
-        const y = hipY - 0.079 * cos(pitch) - pivot * sin(pitch) - rise
-        const spread = still * restX - shift
+        // A grounded shoe travels back at exactly the speed of the body.
+        // Its return arc starts and ends at the same tangential velocity.
+        const advance = stride * (support * 0.5 - cycle + arcTime(travel))
+        const seatZ = bench ? 0.384 + d * (0.072 * plant + 0.027) : 0.467
+        const z = lerp(gait * (advance - 0.056), seatZ, seated) + still * restZ + roll
+        const rise = (female ? 0.046 + 0.077 * run : 0.059 + 0.171 * run) * arch * arch * gait
+        const floor = 0.079 * cos(pitch) + pivot * sin(pitch) + rise
+        const spread = still * restX - hips.position.x + (bench ? 0.045 * d : 0)
+        // Both legs share a pelvis. Keep a little flex in the supporting
+        // knee even when a fast stride puts the heel well ahead of it.
+        const reach = Math.sqrt(max(0, (2 * L - 0.002) ** 2 - z * z - spread * spread))
+        hips.position.y = min(hips.position.y, floor + reach)
+        limb.footY = floor
+        limb.footX = spread
+        limb.footZ = z
+        limb.pitch = pitch
+        limb.toe = lerp(d * (bench ? 0.19 : 0.057), toeOut, still) + 0.14 * d * free
+      }
+    }
+    for (const limb of limbs) {
+      const { d, shoulder, elbow, wrist, grasp, thigh, knee, ankle } = limb
+      if (!acting?.planted) {
+        const y = hips.position.y - limb.footY, spread = limb.footX, z = limb.footZ
         const limbDist = Math.hypot(y, spread)
         thigh.rotation.set(0, 0, Math.atan2(spread, y), 'ZXY')
         const half = Math.acos(min(1, Math.hypot(z, limbDist) / (2 * L)))
         thigh.rotation.x = -Math.atan2(z, limbDist) - half
         knee.rotation.set(2 * half, 0, 0)
-        aimShoe(thigh, knee, ankle, pitch, lerp(d * 0.057, toeOut, still) + 0.14 * d * free)
+        aimShoe(thigh, knee, ankle, limb.pitch, limb.toe)
       }
-      const hand = d === 1 ? 1 : 0.52,
-        say = speaking * hand
+      const hand = d === lead ? 1 : 0.12 + 0.17 * (1 - traits.reserve)
+      const say = speaking * hand
+      const open = beat.open * speech * hand * (1 - 0.84 * gait)
       // Keep the swing broad at the shoulder. On the forward arc the
       // runner folds the elbow and lets the hand cross towards the chest.
       const drive = d * swingArm
       const forward = 0.5 - 0.5 * drive
       const bend = 0.5 - 0.5 * d * sin(phaseArm - 0.36)
+      // Keep the elbow outside the satchel strap. Turn the upper arm
+      // slightly inward so the wrist still comes back toward the hip.
+      const bagSide = satchel && d < 0 ? 1 - seated : 0
+      const clear = bagSide * (1 - say) * (1 - 0.8 * forward * gait)
       shoulder.position.y =
         0.45 * torso +
-        (workshop ? 0 : still * (0.01 * breath - 0.007 * d * rests) + gait * (0.009 + 0.012 * run) * forward)
+        (workshop
+          ? 0
+          : still * (0.01 * breath - 0.007 * d * rests) +
+            gait * (0.009 + 0.012 * run) * forward +
+            0.015 * say)
       shoulder.rotation.set(
         0.103 +
           drive * gait * (0.409 + 0.343 * run) -
-          0.47 * say -
+          (aside ? 0.4 : 0.52) * say -
           0.268 * seated -
           0.036 * breath * still +
           still * (0.075 * plant * d + 0.053 * ease) +
           rowing * (-0.464 - 0.51 * cos(stroke)),
-        -d * (0.134 + 0.384 * say + 0.2 * seated + gait * forward * (0.087 + 0.151 * run)),
+        -d *
+          (0.134 +
+            0.32 * clear * still +
+            (aside ? 0.22 : 0.6) * say +
+            0.2 * seated +
+            gait * forward * (0.087 + 0.151 * run)),
         d *
           (armOut +
             still * (0.026 * rest + 0.031 * poise * d) +
             (0.057 + 0.101 * run) * gait * (1 - forward) +
-            0.29 * say +
+            (aside ? 0.32 : 0.123) * say +
+            0.146 * clear +
             0.069 * rowing +
             0.02 * rock),
       )
@@ -822,7 +1080,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         -0.245 -
           0.2 * tuck * (1 - 0.6 * gait) -
           still * (0.083 + 0.057 * ease + 0.076 * d * plant) -
-          0.858 * say -
+          1.14 * say -
+          0.083 * open -
           gait * (0.039 + 0.274 * bend + run * (0.855 + 0.463 * bend)) -
           0.506 * seated -
           0.032 * rock -
@@ -830,24 +1089,27 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         0,
         0,
       )
+      const trail = d * cos(phaseArm - 0.46)
+      const relax = 0.67 + still * (0.064 * sin(breathing - d * 0.9) + 0.071 * d * rests) +
+        gait * (0.088 * trail - 0.077 * forward)
+      const curl = S.figures.fingerCurl * relax * (1 - 0.77 * open)
+      grasp?.(min(1.04, curl + 0.43 * run + 0.6 * rowing), open)
       wrist.rotation.set(
-        0.094 + 0.13 * talk + 0.084 * d * gait * cos(phaseArm - 0.4),
-        d * (0.22 + 0.93 * say - 0.25 * gait * forward),
-        -0.071 * d,
+        0.088 + 0.25 * say - 0.36 * open + 0.13 * gait * trail,
+        d * (0.22 + (aside ? 1.15 : 0.73) * open - 0.25 * gait * forward),
+        d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
+        'XYZ',
       )
+      if (bench) {
+        const table = acting.table && d === tableHand
+        restHand(limb, spine, hips, height, table, table ? beatHand : 0)
+        grasp?.(S.figures.fingerCurl * (table ? 0.18 + 0.12 * beatHand : 0.36), table ? 0.42 : 0.14)
+      }
     }
     // Raise the front of the work apron with the leading thigh.
     if (!acting?.planted && gown && !female && profile.apron !== 'none' && gait > 0)
       gown.rotation.x -=
         gait * max(0, -min(limbs[0].thigh.rotation.x, limbs[1].thigh.rotation.x) - 0.155) * 0.91
-    // The mouth follows the words of a line shown to the player.
-    const say = M.speech === 'words' ? self.say : null
-    let said = null
-    if (say) {
-      if (script?.line !== say || t < script.from) script = { line: say, from: t, track: mouthing(say.text, traits.tempo) }
-      said = script.track(t - script.from)
-    } else script = null
-    spoken = !!said?.done
     if (t >= nextFace || !previous || t < nextFace - 0.09 || acting?.reacting) {
       let blink, dart, jaw
       if (M.glances) {
@@ -864,14 +1126,16 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         if (t >= eyes.blink || t < eyes.shut - 9) {
           eyes.shut = t
           // Now and then two blinks come together.
-          eyes.blink = t + (chance(++eyes.blinks + 0.1) < 0.13 ? 0.34 : (1.9 + 4.4 * chance(eyes.blinks)) / traits.tempo)
+          eyes.blink =
+            t + (chance(++eyes.blinks + 0.1) < 0.13 ? 0.34 : (1.9 + 4.4 * chance(eyes.blinks)) / traits.tempo)
         }
         const b = t - eyes.shut
         blink = b < 0 || b > 0.19 ? 0 : b < 0.06 ? b / 0.06 : 1 - (b - 0.06) / 0.13
         dart =
-          lerp(eyes.from, eyes.to, T.MathUtils.smoothstep(t - eyes.at, 0, 0.07)) * (1 - 0.55 * speech) +
-          0.5 * (wantYaw - eyes.yaw) +
-          0.2 * eyes.yaw
+          lerp(eyes.from, eyes.to, T.MathUtils.smoothstep(t - eyes.at, 0, 0.07)) *
+            (aim || acting?.gaze != null ? 0.23 : 1 - 0.6 * speech) +
+          0.64 * (wantYaw - eyes.yaw) +
+          0.32 * eyes.yaw
       } else {
         const b = (q * traits.tempo) % 3.78
         blink = b < 0.18 ? sin((PI * b) / 0.18) : 0
@@ -890,28 +1154,24 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         t,
         max(blink, acting?.blink || 0),
         max(-0.9, min(0.9, (acting?.gaze ?? 0) + dart)),
-        acting?.brow ?? 0.65 * speech + talk,
+        acting?.brow ?? 0.25 * speech + 0.77 * speaking + 0.68 * talk,
         jaw,
         acting?.smile ?? smile,
         true,
         acting?.emotion || '',
-        { run, preview: acting?.reset, up: eyes.pitch },
+        { run, phase, turn, round: said?.round, preview: acting?.reset, up: eyes.pitch },
         gait,
       )
-      nextFace = t + 1 / (will || speech > 0.1 ? 30 : 17)
+      nextFace = t + 1 / (will || speech > 0.1 || aim ? 30 : 17)
     }
     previous = true
     // Free gait lands at the end of each half turn. The City uses the
     // independent heel contact reported by its planted-foot solver.
-    if (walking && speed > 0.15 && wasLeft !== (phase < PI)) return wasLeft ? 1 : -1
+    if (walking && speed > 0.15 && wasLeft !== phase < PI) return wasLeft ? 1 : -1
     return 0
   }
   self.update = update
   update(0, 0)
   previous = false
   return self
-}
-
-function coast(t) {
-  return (0.5 + 0.5 * sin(t)) * (0.72 + 0.28 * cos(t * 0.47))
 }

@@ -104,7 +104,7 @@ try {
   await go(-32.5, 2.84, 0.992, -0.119)
   await step(17)
   await snap('phone')
-  const controls = await page.locator('#field-find .field-tools').boundingBox()
+  const controls = await page.locator('.field-tools').boundingBox()
   assert(controls && controls.x >= 0 && controls.x + controls.width <= 390)
   await press('l')
   assert(await app.isVisible())

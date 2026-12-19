@@ -4,6 +4,9 @@ import { streetSound } from '../sound.js'
 import { S } from '../settings.js'
 import { G, sin, cos, atan2, hypot, abs, min, max, smoothstep, turn, vec } from './session.js'
 import { cast } from '../places/bankside.js'
+import { makePerson } from '../players.js'
+import { contact } from '../inn.js'
+import { scene } from './stage.js'
 
 // Give each resident of the place a figure of the same kind.
 export function assignCast() {
@@ -54,7 +57,8 @@ export function people(dt) {
       goal = atan2(k.x * cos(u), k.z * cos(u))
     }
     const nearby = hypot(a.x - p.x, a.z - p.z)
-    if ((focus === m || (!m.path && nearby < 3.6)) && !ride) goal = atan2(p.x - a.x, p.z - a.z)
+    const quiet = G.writing?.field.sneaking()
+    if ((focus === m || (!m.path && nearby < 3.6 && !quiet)) && !ride) goal = atan2(p.x - a.x, p.z - a.z)
     m.root.rotation.y = turn(m.root.rotation.y, goal, 6.5, dt)
     m.root.visible = m.shade.visible = nearby < 44 && place.shown(a, p)
     if (m.root.visible) {
@@ -62,9 +66,11 @@ export function people(dt) {
       // A passer-by turns their head to Will as he comes near.
       const toWill = atan2(p.x - a.x, p.z - a.z) - m.root.rotation.y
       const sees = atan2(sin(toWill), cos(toWill))
+      // Aim at Will’s eyes even when he is a head taller or shorter.
+      const pitch = atan2(p.y - a.y + 1.62 * (G.will.height - m.height), max(0.65, nearby))
       const notice =
-        S.motion.notice && !ride && nearby < 4.2 && abs(sees) < 1.7
-          ? { look: { yaw: sees * min(1, S.motion.notice), pitch: 0 } }
+        S.motion.notice && !ride && nearby < 4.2 && abs(sees) < (quiet ? 1.1 : 1.7)
+          ? { look: { yaw: sees * min(1, S.motion.notice), pitch: pitch * min(1, S.motion.notice) } }
           : undefined
       const foot = m.update(
         t,
@@ -85,6 +91,66 @@ export function people(dt) {
             speed,
           })
       }
+    }
+  }
+}
+
+// The same small company can play customers at a dozen different inns.
+// A seat keeps its casting when its room is rebuilt. Only the nearest
+// rooms in sight need a performer, even in a street of open shops.
+const company = []
+function performer(slot) {
+  const kind = ['porter', 'player', 'woman', 'porter', 'woman', 'player', 'porter', 'woman'][slot]
+  const actor = makePerson(kind, 480 + slot * 37)
+  actor.root.visible = false
+  scene.add(actor.root)
+  actor.shade = contact(scene, 0.8, 0.71)
+  return actor
+}
+
+export function indoors(dt) {
+  const { p, t, place } = G
+  for (const m of company) {
+    if (!m) continue
+    m.root.visible = m.shade.visible = false
+    // A standing keeper occupies a small part of the floor behind the
+    // counter. Once the keeper leaves, Will can stand in that spot.
+    if (m.parts && m.parts.at(-1) === m.seat.counter) m.parts.pop()
+    m.parts = null
+  }
+  const active = place.entries?.active
+  if (!active?.size || G.ride) return
+  const rooms = []
+  for (const q of active) {
+    if (!q.room?.visible || !q.occupied || !q.people.length) continue
+    const [x, z] = q.at(q.doorX, 0)
+    const d = hypot(x - p.x, z - p.z)
+    if (d < 10.5) rooms.push({ q, d })
+  }
+  rooms.sort((a, b) => a.d - b.d)
+  const quiet = G.writing?.field.sneaking()
+  for (const { q } of rooms.slice(0, 3)) {
+    for (const seat of q.people) {
+      const { slot, position: [x, y, z], angle } = seat
+      const m = company[slot] ??= performer(slot)
+      if (m.root.visible) continue
+      if (seat.counter) {
+        q.parts.push(seat.counter)
+        m.parts = q.parts
+      }
+      m.root.visible = m.shade.visible = true
+      m.root.position.set(x, y, z)
+      m.root.rotation.y = angle
+      m.shade.position.set(x, y + 0.012, z)
+      const a = atan2(p.x - x, p.z - z) - angle
+      const yaw = atan2(sin(a), cos(a))
+      const lookUp = !quiet && abs(yaw) < 1.47 && hypot(x - p.x, z - p.z) < 4.3
+      const look = lookUp ? { yaw: yaw * (seat.counter ? 0.72 : 0.55), pitch: 0.16 } :
+        { yaw: 0.16 * sin(t * 0.88 + slot), pitch: -0.23 + 0.12 * sin(t * 0.61 + slot) }
+      m.update(t, m.seat === seat ? dt : 0.6, 0, seat.counter ? 'idle' : 'sit', undefined, {
+        look, bench: !seat.counter, table: q.trade === 'inn',
+      })
+      m.seat = seat
     }
   }
 }

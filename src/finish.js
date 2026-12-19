@@ -81,8 +81,11 @@ uniform vec3 sunView;
 uniform vec2 frustum;
 uniform mat3 viewToWorld;
 uniform vec3 eye;
-uniform float street;
+uniform float street, streetY, rain, seconds;
 uniform vec2 focal;
+uniform highp sampler3D roomField;
+uniform vec3 lowCorner, roomScale;
+uniform float evening, night, lamps;
 
 // How much blur a surface this many metres away wants, as a share of the
 // widest blur. Nothing within about 15% of the subject's distance. What
@@ -95,16 +98,37 @@ float blurAt(float metres){
 vec2 projected(vec3 p){
   return .5-.5*p.xy/(p.z*frustum);
 }
+// A drop sends a short train of rings across the water. Keep the
+// centre and the time of impact fixed in world coordinates as Will moves.
+vec2 rings(vec2 p, float time) {
+  vec2 cell=floor(p);
+  vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+  h+=dot(h,h.yzx+33.33);
+  vec3 seed=fract((h.xxy+h.yzz)*h.zyx);
+  float t=fract(time+seed.x);
+  vec2 delta=fract(p)-.5-.32*(seed.yz-.5);
+  float r=length(delta);
+  float x=(r-t*.46)*52.;
+  float wave=sin(x)*exp(-.054*x*x)*(1.-smoothstep(.08,.73,t));
+  return delta*(wave/max(.04,r));
+}
 // Trace only damp pavement. If a reflection leaves the picture, keep
 // the diffuse sky already painted by the material. No mirror camera.
 vec3 paving(vec3 colour,vec3 view,float d,float film){
   vec3 p=view*d;
   vec3 world=eye+viewToWorld*p;
-  if(abs(world.y)>.025 || d>26.) return colour;
+  if(abs(world.y-streetY)>.025 || d>26.) return colour;
   vec3 up=vec3(0.,1.,0.)*viewToWorld;
   float glancing=1.-clamp(-dot(normalize(view),up),0.,1.);
   vec2 ripples=.014*vec2(sin(dot(world.xz,vec2(31.,23.))),sin(world.z*54.+.54*sin(28.*world.x)));
-  vec3 r=reflect(view,normalize(up+vec3(ripples*(1.-.64*film),0.)));
+  vec2 drop=vec2(0.);
+  if(rain>.03 && d<13. && film>.1){
+    drop=(rings(world.xz*2.12,seconds*1.27)+rings(world.zx*2.67+19.2,seconds*1.63).yx)
+        *rain*film*(1.-smoothstep(6.,13.,d));
+    colour+=vec3(.073,.091,.11)*dot(drop,drop)*(1.-night*.79);
+  }
+  vec2 tilt=ripples*(1.-.64*film)+drop*.071;
+  vec3 r=reflect(view,normalize(up+vec3(tilt.x,0.,tilt.y)*viewToWorld));
   float low=0., high=.21;
   for(int j=0;j<10;j++){
     vec3 q=p+r*high;
@@ -149,6 +173,27 @@ void main(){
   vec3 daylight=sampleColour.rgb;
   vec3 view=vec3((tex*2.-1.)*frustum,-1.);
   if(street>.5 && mirror>.5 && sampleColour.a<.96) daylight=paving(daylight,view,d,1.-sampleColour.a);
+  // Contrast-limited detail. Keep the silhouette clean against the sky
+  // and keep distant mullions from dissolving into the adjacent masonry.
+  vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
+  vec3 mean=.25*(texture2D(picture,tex-dx).rgb+texture2D(picture,tex+dx).rgb+
+                 texture2D(picture,tex-dy).rgb+texture2D(picture,tex+dy).rgb);
+  vec3 detail=daylight-mean;
+  float edge=dot(abs(detail),vec3(.24,.68,.08));
+  daylight+=clamp(detail,-daylight*.11,daylight*.14)*(.32*(1.-smoothstep(.045,.18,edge)));
+  vec3 world=eye+viewToWorld*(view*d);
+  vec3 uvw=(world-lowCorner)*roomScale;
+  if(roomScale.x>0. && all(greaterThan(uvw,vec3(0.))) && all(lessThan(uvw,vec3(1.)))){
+    // Light is sampled in the same space as the walls, even on moving cloth.
+    vec4 light=textureLod(roomField,uvw,0.);
+    float pool=light.b*lamps;
+    float sky=light.g*(1.-evening*.77);
+    vec3 tint=mix(vec3(.71,.75,.82),vec3(.45,.50,.65),night);
+    tint+=sky*vec3(.44,.52,.64)+pool*mix(vec3(.38,.23,.079),vec3(.86,.46,.13),evening);
+    float mid=1.-smoothstep(.42,.96,max(daylight.r,max(daylight.g,daylight.b)));
+    tint*=1.-min(.74,light.r*.61*weight);
+    daylight*=mix(vec3(1.),tint,light.a*(.30+.70*mid));
+  }
   float occlusion=0.;
   if(d<clipRange.y*.97){
     float r=clamp(.26/(d*pixel.y*focus),2.3,13.);
@@ -272,6 +317,15 @@ export function finishingPass(renderer, light) {
     eye: { value: new T.Vector3() },
     viewToWorld: { value: new T.Matrix3() },
     street: { value: 0 },
+    streetY: { value: 0 },
+    rain: { value: 0 },
+    seconds: { value: 0 },
+    roomField: { value: null },
+    lowCorner: { value: new T.Vector3() },
+    roomScale: { value: new T.Vector3() },
+    lamps: { value: 1 },
+    evening: { value: 0 },
+    night: { value: 0 },
     picture: { value: null },
     depth: { value: null },
     veil: { value: null },
@@ -384,7 +438,7 @@ export function finishingPass(renderer, light) {
       }
     },
   }
-  return (scene, camera, strength = 1, air = 1, lite = false, street = false) => {
+  return (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, streetY=0, rain=0, seconds=0) => {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
       renderer.render(scene, camera)
@@ -417,6 +471,14 @@ export function finishingPass(renderer, light) {
     uniforms.frustum.value.set(scale.x, scale.y)
     uniforms.focus.value = 2 * scale.y
     const P = S.picture
+    uniforms.roomField.value = field?.map || null
+    if (field) {
+      uniforms.lowCorner.value.copy(field.origin)
+      uniforms.roomScale.value.copy(field.scale)
+    } else uniforms.roomScale.value.setScalar(0)
+    uniforms.evening.value = evening
+    uniforms.night.value = night
+    uniforms.lamps.value = S.light.lamps
     uniforms.weight.value = strength * P.shade
     uniforms.exposure.value = P.exposure
     uniforms.contrast.value = P.contrast
@@ -439,6 +501,9 @@ export function finishingPass(renderer, light) {
       uniforms.viewToWorld.value.setFromMatrix4(camera.matrixWorld)
       uniforms.eye.value.setFromMatrixPosition(camera.matrixWorld)
       uniforms.street.value = Number(street)
+      uniforms.streetY.value = streetY
+      uniforms.rain.value = rain
+      uniforms.seconds.value = seconds
       uniforms.toShadow.value.setFromMatrix4(transform)
       uniforms.origin.value.setFromMatrixPosition(transform)
       uniforms.sunView.value

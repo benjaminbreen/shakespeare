@@ -2,10 +2,6 @@
 // the guide, the travel book and the settings menu.
 import { lodgingsNote } from '../helens/home.js'
 import { walks, shops } from '../places/settlements.js'
-import locationNotes from '../../London-sources.md?raw'
-import goldNotes from '../west/Gold.md?raw'
-import conduitNotes from '../west/Conduit.md?raw'
-import cathedralNotes from '../west/Cathedral.md?raw'
 import { mixerHTML, wireMixer } from '../sound.js'
 import { S, settings } from '../settings.js'
 import { clearing, openSettings } from '../menu.js'
@@ -112,15 +108,29 @@ export function help() {
     'Shakespeare in Trouble',
     place.guide.title,
     `<p>${place.guide.text}</p>
+ ${place.entries?.lots.length ? '<p>Try a latch with E. Shops open at seven in the morning, bakers at six. Both close at six in the evening. Alehouses stay open until midnight. To break a latch, pick up a barrel or pike with E, face the door and press Q. For a quiet way in, face the ledge above a window and press Space to catch it. Shimmy to the middle and press E. From the roof, C lowers you over the edge.</p>' : ''}
  ${mixerHTML()}
  <div class="grid">${[
    ['WASD', 'Walk'],
    ['Shift', 'Run'],
-   ['Space', 'Jump'],
+   ['Space', 'Jump or catch a ledge'],
+   ...(place.course || city ? [
+     ['WASD', 'Shimmy along a ledge'],
+     ['Space', 'Climb or release a swing'],
+     ['C', 'Hang from a lip or drop'],
+   ] : []),
+   ['Z', 'Sneak and spot valuables'],
+   ['Q', 'Toss a pebble while sneaking'],
+   ['E', 'Lift a glinting item'],
+   ...(place.heist ? [
+     ['Q', 'Cut, ambush or dive'],
+     ['X', 'Lunge'],
+     ['C', 'Parry as the blade flashes'],
+   ] : []),
    ...(city
      ? [
          ['E', 'Climb or pick up'],
-         ['Q', 'Throw or swing'],
+         ['Q', 'Throw, thrust or swing'],
          ['C', 'Put down'],
        ]
      : []),
@@ -128,8 +138,9 @@ export function help() {
    ['Scroll', 'Zoom'],
    ['V', 'Change view'],
    ['E', 'Interact'],
+   ...(place.props ? [['Q', 'Throw or thrust'], ['C', 'Put down']] : []),
    ['T', 'Time of day'],
-   ['G', 'Travel'],
+   ['G', 'Travel · The Magpie'],
    ['I', 'Will’s satchel & skills'],
    ['N', 'Commonplace book'],
    ['U', 'Muse'],
@@ -148,7 +159,7 @@ export function help() {
  <p>Views on Bankside</p><div class="views">${['Lane', 'Inn', 'Stairs', 'Bridge view', 'Look back', fitting?.name || 'Will'].map((s, i) => '<button data-go="' + (i + 1) + '">' + (i + 1) + ' · ' + s + '</button>').join('')}</div>
  ${heard || read ? '<p>In mind &nbsp; ' + [heard ? 'A king at his own gate' : '', read ? 'A private word through a wall' : ''].filter(Boolean).join(' · ') + '</p>' : ''}`,
     [
-      ['Historical sources', place.guide.sources],
+      ...(place.heist ? [] : [['The Magpie · Players’ lodgings', () => visit('magpie')], ['Historical sources', place.guide.sources]]),
       [
         lite ? 'Restore fine detail' : 'Use lighter graphics',
         () => {
@@ -295,9 +306,17 @@ function preview(part) {
   }
 }
 
-function saveNotes() {
+async function saveNotes() {
+  let text
+  try {
+    const { sourceRegister } = await import('./location-notes.js')
+    text = sourceRegister(lodgingsNote)
+  } catch {
+    say('The location notes could not be loaded. Please try again.')
+    return
+  }
   const url = URL.createObjectURL(
-    new Blob([[locationNotes, goldNotes, conduitNotes, cathedralNotes, lodgingsNote].join('\n\n')], {
+    new Blob([text], {
       type: 'text/markdown;charset=utf-8',
     }),
   )
@@ -315,11 +334,11 @@ export function record(item, object = false) {
     item.title || item.subject,
     '<p>' +
       (item.detail || item.text) +
-      '</p><div class="notes"><a href="' +
+      '</p>' + (item.url ? '<div class="notes"><a href="' +
       item.url +
       '" target="_blank" rel="noopener noreferrer">' +
       (item.source || item.credit) +
-      ' ↗</a></div>',
+      ' ↗</a></div>' : ''),
     object
       ? [['Return to the walk', close]]
       : [
@@ -335,7 +354,7 @@ export function atlas() {
     ...Object.entries(walks).map(([id, r], i) => [
       id,
       r.name,
-      id === 'helen' ? 'J' : String((i + 7) % 10),
+      id === 'helen' ? 'J' : id === 'windsor' ? '4 h' : id === 'magpie' ? '↗' : String((i + 7) % 10),
       r.shops.map((k) => shops[k]),
     ]),
   ]
@@ -346,6 +365,8 @@ export function atlas() {
     'M1 30h41M4 29V6h3v3h4V6h4v23M7 16h4v-3H7zM15 18l15 -7 11 8 -26 -1m1 11h23V18m-18 2v6m6 -6v6m6 -6v6',
     'M1 29h40M6 29V16l9 -7 9 7v13m-20 -12h22m-15 12v-8h5v8m3 -8h2m10 7V15L27 9l3 -5 4 -2 5 3 3 5 -2 6 -6 2v10m-4 -19 4 5 4 -5',
     'M2 29h40M6 29V15L18 4l12 11v14M3 15 18 2l15 13M15 29V19q3-4 6 0v10m12 0V9l4-6 4 6v20M9 16h3v5H9zM24 16h3v5h-3z',
+    'M1 30h42M4 30V8h4v3h4V8h4v22m12 0V8h4v3h4V8h4v22M16 16h12m-9 14v-7q3-6 6 0v7M10 16v5m24-5v5M22 15V2l7 2-7 3',
+    'M3 30h37M7 29V13l14-10 14 10v16M14 29V18h14v11M4 14l17-13 17 13M21 7v8m-4-4h8',
   ]
   const rows = entries
     .map(
@@ -363,14 +384,15 @@ export function atlas() {
     'atlas',
     'Travels &nbsp; · &nbsp; October 1593',
     'London <i>&amp;</i> environs',
-    `<div class="routes">${rows}</div>
+    `${G.place.household?.orders?'<div class="edition"><button id="courtDay">The day at court · Hours and errands</button></div>':''}
+    <div class="routes">${rows}</div>
   <div class="edition"><button data-stop="west">Little Conduit</button><button data-stop="yard">Paul’s Cross</button><button data-stop="sermon">Cathedral</button><button data-stop="chain">South Chain</button><button data-stop="wharf">Paul’s Wharf</button></div>
   <div class="hours">${options([city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'], G.period, 'hour')}<button aria-pressed="${clock.held === null}" data-hour="clock" title="Let the light follow the hour">By the clock · ${reading()}</button></div>
   <div class="hours">${options(skies, G.weather, 'sky')}</div>
   <div class="edition"><label>Layout № <input id="planNo" type="number" required inputmode="numeric" min="1" max="999999" value="${seed}"></label><button id="changePlan">Vary the streets</button>${seed === 1593 ? '' : '<button id="restorePlan">Original</button>'}</div>
   ${city ? '<div class="edition"><button id="saveWalk">Save walk</button><button id="newWalk">New morning…</button></div>' : ''}
-  <p class="fine">Choose a street or doorway. Each walk compresses distance. Landmarks stay fixed while houses and planting vary outside Bankside.</p>
-  <div class="edition"><button id="entry">Historical notes ↗</button><button id="playhouse">The Rose ↗</button></div>`,
+  <p class="fine">${G.thief?.count ? 'Travel now and you’ll leave the goods behind. ' : ''}Choose a street or doorway. Allow four hours each way for Windsor. Each walk compresses distance. Landmarks stay fixed while houses and planting vary outside Bankside.</p>
+  <div class="edition"><button id="entry">${G.place.heist ? 'The manuscript thief · Guide' : 'Historical notes ↗'}</button><button id="playhouse">The Rose ↗</button></div>`,
   )
   if (city) {
     $('saveWalk').onclick = () => {
@@ -430,6 +452,7 @@ export function atlas() {
     vary(seed === number.valueAsNumber ? ((seed * 101 + 137) % 999999) + 1 : number.valueAsNumber)
   }
   if ($('restorePlan')) $('restorePlan').onclick = () => vary(1593)
-  $('entry').onclick = () => G.place.guide.sources()
+  if ($('courtDay')) $('courtDay').onclick=G.place.household.orders
+  $('entry').onclick = G.place.heist ? help : () => G.place.guide.sources()
   $('playhouse').onclick = toRose
 }

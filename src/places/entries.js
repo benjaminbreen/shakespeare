@@ -1,0 +1,402 @@
+import * as T from 'three'
+import { Frame, stocks } from './craft.js'
+import { makeLeaf, strikeLeaf, stepLeaf } from './leaf.js'
+import { furnishStreet } from './interiors.js'
+import { S } from '../settings.js'
+import { windowLight, waver } from './effects.js'
+import { address, access, strikes } from './thresholds.js'
+import { save } from '../world/save.js'
+import { standing, clock } from '../world/clock.js'
+import { prune } from '../things/labels.js'
+import { streetSound } from '../sound.js'
+import { frame, toLocal, toWorld } from '../world/thames.js'
+
+const { sin, cos, abs, min, max, PI } = Math
+const latches = save.section('broken-doors')
+const hour = () => clock.held == null ? clock.hour() : standing[clock.held]
+const identity = (x, z) => [x, z]
+const hinge = -0.09
+
+// A small boarded roof above a casement. The lip the hands can catch
+// is measured from the same points as the boards and their brackets.
+function pentice(b, q) {
+  const { awningWidth: w, windowX: x, lip, top } = q
+  const n = Math.ceil(w / 0.23)
+  const canvas = q.shop && ['cloth', 'mercer', 'weaver'].includes(q.trade)
+  const boards = [0xa96e42, 0x946848, 0x97523b, 0x805d42][q.seed & 3]
+  b.local(x, top, 0, 0, () => {
+    for (let j = 0; j < n; j++) {
+      const u = w * (j / n - 0.5), v = u + w / n - 0.004
+      const color = canvas ? (j % 3 ? q.stain : 0xffdda0) : j % 3 ? boards : 0x92613e
+      if (canvas) b.wall([u, lip], [v, lip], -0.155, 0, color, 'cloth')
+      b.face([u, 0.24, 0.03], [v, 0.24, 0.03], [v, 0, lip], [u, 0, lip],
+        color, canvas ? 'cloth' : 'wood', [0.13, 0.88])
+    }
+    b.box(0, -0.046, lip - 0.032, w + 0.05, 0.098, 0.096, 0x573522, null, 'wood')
+    b.box(0, -0.016, lip + 0.02, w + 0.08, 0.019, 0.029, 0xc49759, null, 'wood')
+    for (const s of [-1, 1]) {
+      const at = s * (w / 2 - 0.09)
+      b.beam([at, 0.18, 0], [at, -0.054, lip], 0.075, 0.091, 0x583222)
+      b.beam([at, -0.48, 0], [at, -0.029, lip * 0.77], 0.053, 0.063, 0x6e452c)
+    }
+  })
+}
+
+function release(group) {
+  group.removeFromParent()
+  const keep = new Set(Object.values(stocks()))
+  const own = new Set()
+  group.traverse((o) => {
+    if (o.geometry) own.add(o.geometry)
+    if (o.material && !keep.has(o.material)) {
+      own.add(o.material)
+      if (o.material.map && !o.material.map.userData.persistent) own.add(o.material.map)
+    }
+  })
+  for (const item of own) item.dispose()
+}
+
+// Each district has one register. In Bankside the boxes and street mesh
+// use lane coordinates, while movement, views and handholds use the world.
+export function streetEntries(root, blocks, id, seed) {
+  const bank = id === 'bank'
+  const world = bank ? toWorld : identity, local = bank ? toLocal : identity
+  const lift = bank ? frame.y : 0
+  const sub = bank ? 'bank' : id + '-' + seed
+  const broken = new Set(latches.read(sub) || [])
+  const lots = [], decks = [], active = new Set()
+  // Movement and camera collision query these boxes several times per
+  // frame. Keep those lookups local even along the full Cheapside walk.
+  const cells = new Map()
+  const cell = (v) => Math.floor(v / 9)
+  const key = (x, z) => x * 65536 + z
+  const neighbours = (x, z) => cells.get(key(cell(x), cell(z)))
+  const frustum = new T.Frustum(), projection = new T.Matrix4()
+  let last, screens, here
+  const panel = new T.Object3D()
+  const roof = new Frame(root)
+  function register(o) {
+    const q = address(o)
+    const { x, z, a, y = 0, width: w, depth: d, doorX: u, doorWidth: span } = q
+    const c = Math.round(cos(a)), s = Math.round(sin(a))
+    q.id = id + '.' + o.seed + '.' + Math.round(x * 100) + '.' + Math.round(z * 100)
+    q.index = lots.length
+    q.broken = broken.has(q.id)
+    q.floor = 0.021
+    q.baseY = y
+    q.street = true
+    q.ceiling = y + 2.59
+    q.project = (i, k) => [x + i * c + k * s, z - i * s + k * c]
+    q.at = (i, k) => world(...q.project(i, k))
+    q.rel = (X, Z) => ({ x: (X - x) * c - (Z - z) * s, z: (Z - z) * c + (X - x) * s })
+    q.viewAt = ([i, j, k]) => {
+      const [X, Z] = q.at(i, k)
+      return [X, j + y + lift, Z]
+    }
+    q.yaw = -a - (bank ? frame.turn : 0)
+    q.box = (i, k, W, D, high = true) => {
+      const [X, Z] = q.project(i, k)
+      const rx = (c ? W : D) / 2, rz = (c ? D : W) / 2
+      return { x: X - rx, X: X + rx, z: Z - rz, Z: Z + rz, high }
+    }
+    const left = u - span / 2, right = u + span / 2
+    q.closed = q.box(u, hinge, span, 0.125)
+    // Swing towards the nearest side wall so the open door leaves a path
+    // from the threshold into the middle of even the narrowest shop.
+    q.hand = u > 0 ? -1 : 1
+    q.hingeX = u - q.hand * span / 2
+    q.swung = q.box(q.hingeX + q.hand * 0.016, hinge - span / 2, 0.08, span)
+    q.parts = [
+      q.box((left - w / 2) / 2, 0, w / 2 + left, 0.31),
+      q.box((right + w / 2) / 2, 0, w / 2 - right, 0.31),
+      q.box(0, -d + 0.1, w, 0.22),
+      ...[-1, 1].map((sign) => q.box(sign * (w / 2 - 0.1), -d / 2, 0.22, d)),
+      q.closed,
+    ]
+    if (q.shop) q.parts.push(q.box(q.windowX, 0.02, w - span - 0.95, 1.04, false))
+    const shell = q.box(0, -d / 2 + 0.24, w, d + 0.66)
+    // Keep the map and route graph at one footprint per address. At
+    // close range the same box yields walls, the current leaf and fittings.
+    Object.defineProperty(shell, 'parts', { value: q.parts })
+    blocks.push(shell, { ...q.box(u, 0, span, 0.28, 'lintel'), bottom: y + q.doorHeight - 0.06 })
+    for (let i = cell(shell.x - 1); i <= cell(shell.X + 1); i++) {
+      for (let j = cell(shell.z - 1); j <= cell(shell.Z + 1); j++) {
+        const k = key(i, j)
+        if (!cells.has(k)) cells.set(k, [])
+        cells.get(k).push(q)
+      }
+    }
+    q.sight = new T.Box3().setFromPoints([-1, 1].map((side) =>
+      new T.Vector3(...q.viewAt([u + side * (span / 2 + 0.15), side < 0 ? 0 : q.doorHeight, side * 0.27]))))
+    q.wallCount = q.parts.length
+    q.has = (X, Z, reach = -0.03) => {
+      if (abs(X - x) > d + w || abs(Z - z) > d + w) return false
+      const k = (Z - z) * c + (X - x) * s
+      return k < reach && k > -d && abs((X - x) * c - (Z - z) * s) < w / 2
+    }
+    const ready = ['open', 'broken'].includes(access(q, hour()))
+    q.swing = ready ? 1 : 0
+    if (ready) q.parts[5] = q.swung
+    lots.push(q)
+    // The outer edge projects beyond the jetty so Will can stand on
+    // the roof and lower himself by hand in front of the window.
+    const built = o.coveredWindow
+    q.awningWidth ||= min(3.24, w * 0.48)
+    q.lip = built ? 1.24 : bank && !['inn', 'house'].includes(q.trade) ? 1.76 : 1.38
+    q.top = built ? 2.42 : 2.48
+    if (!built) roof.local(x, y, z, a, () => pentice(roof, q))
+    const [X, Z] = q.at(q.windowX, q.lip - 0.378)
+    const sideways = bank ? c : s
+    decks.push({
+      x: X, z: Z, w: sideways ? 0.756 : q.awningWidth, d: sideways ? q.awningWidth : 0.756,
+      top: q.top, name: 'window ledge', overhead: true, address: q.index,
+      nx: Math.round(sin(q.yaw)), nz: Math.round(-cos(q.yaw)),
+    })
+  }
+
+  function cover(q, on) {
+    if (q.covered === on) return
+    q.covered = on
+    panel.position.set(q.x, q.baseY + 1.1, q.z)
+    panel.rotation.y = q.a
+    panel.translateX(q.doorX)
+    panel.translateZ(-0.26)
+    if (on) panel.scale.set(q.doorWidth + 0.38, 2.37, 0.04)
+    else panel.scale.setScalar(0)
+    panel.updateMatrix()
+    screens.setMatrixAt(q.index, panel.matrix)
+    screens.instanceMatrix.needsUpdate = true
+  }
+  function finish() {
+    if (!lots.length) return
+    roof.complete()
+    screens = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial({ color: 0x351e13 }), lots.length)
+    screens.name = 'Distant doorways'
+    lots.forEach((q) => cover(q, true))
+    root.add(screens)
+  }
+  function leaf(q) {
+    if (q.leaf) release(q.leaf)
+    q.leaf = makeLeaf(q)
+    const [x, z] = q.project(q.hingeX, hinge)
+    q.leaf.scale.x = q.hand
+    q.leaf.position.set(x, q.baseY, z)
+    q.leaf.rotation.y = q.a + q.hand * PI / 2 * q.swing
+    root.add(q.leaf)
+    active.add(q)
+  }
+  function furnish(q) {
+    if (q.room) return
+    const group = q.room = new T.Group()
+    group.name = q.name
+    q.lamps = []
+    q.sky = new T.Vector3(...q.viewAt([q.windowX, 1.78, -0.52]))
+    root.add(group)
+    const b = new Frame(group), solids = []
+    const transform = ([i, j, k]) => {
+      const [x, z] = q.project(i, k)
+      return [x, q.baseY + j, z]
+    }
+    const options = {
+      ...q,
+      material: (name, m) => b.material(name, m),
+      block(i, k, w, d, high = false) {
+        solids.push([i, k, w, d])
+        q.parts.push(q.box(i, k, w, d, high))
+      },
+      lamp(i, j, k, power) {
+        q.lamps.push({ pos: new T.Vector3(...q.viewAt([i, j, k])), power })
+      },
+    }
+    b.local(q.x, q.baseY, q.z, q.a, () => {
+      const item = furnishStreet(b, options)
+      const people = item.seller ? [item.seller] : item.seats || []
+      q.people = people.map(([x, z, a], i) => ({
+        counter: item.seller && q.box(x, z, 0.41, 0.37, false),
+        position: q.viewAt([x, q.floor, z]), angle: a - q.yaw,
+        slot: ((q.seed >>> 0) + i * 3) % 8,
+      }))
+      q.item = { ...item, name: q.name, view: q.viewAt(item.view), focus: q.viewAt(item.focus) }
+    })
+    b.complete()
+    windowLight(group, q, transform, solids, 0.83)
+    cover(q, false)
+  }
+  function clear(q) {
+    if (q.leaf) release(q.leaf)
+    q.leaf = null
+    if (q.room) {
+      release(q.room)
+      q.parts.length = q.wallCount
+      q.room = q.item = q.people = q.lamps = null
+      q.occupied = false
+      cover(q, true)
+    }
+    active.delete(q)
+  }
+  function update(t, p) {
+    if (!lots.length) return
+    const [x, z] = local(p.x, p.z)
+    const dt = last == null ? 0 : min(0.1, t - last)
+    last = t
+    const h = hour()
+    here = roomAt(x, z)
+    let dropped = false
+    for (const q of lots) {
+      const dist = (x - q.x) ** 2 + (z - q.z) ** 2
+      if (h < q.opens || h >= q.closes) q.unlatched = false
+      if (dist > 32 ** 2) {
+        if (q.leaf) { clear(q); dropped = true }
+        continue
+      }
+      const inside = q === here
+      const at = q.rel(x, z)
+      const near = abs(at.x - q.doorX) < q.doorWidth / 2 + 0.35 && abs(at.z) < 0.61
+      // Never close across a body, including a saved walk resumed indoors.
+      if (!inside && !near) q.exiting = false
+      const current = access(q, h)
+      const open = current === 'broken' || current === 'open' || q.exiting || (q.swing > 0.5 && (inside || near))
+      const step = dt * (q.broken ? 6.9 : 2.72)
+      q.swing = !q.leaf ? +open : open ? min(1, q.swing + step) : max(0, q.swing - step)
+      if (!q.leaf) leaf(q)
+      stepLeaf(q, dt)
+      q.parts[5] = q.swing >= 0.81 ? q.swung : q.closed
+      const visible = at.z > -0.65 && dist < (q.room ? 21 : 17) ** 2
+      if (inside || (open && visible)) furnish(q)
+      if (q.room) {
+        q.occupied = (h >= q.opens && h < q.closes) || (inside && q.occupied)
+        q.room.visible = inside || ((open || q.swing > 0) && visible)
+        cover(q, !q.room.visible)
+      }
+    }
+    if (dropped) prune()
+  }
+  // A room can fill the camera's field of view behind a solid wall.
+  // Outside, keep its contents in the draw only if we see the opening.
+  function view(cam) {
+    if (!active.size) return
+    cam.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    const [x, z] = local(cam.position.x, cam.position.z)
+    for (const q of active) {
+      if (q.room?.visible && q !== here && !frustum.intersectsBox(q.sight) && !q.has(x, z, 0.2))
+        q.room.visible = false
+    }
+  }
+  function light(t, cam, lamps, inside) {
+    if (inside && !here) return
+    const candidates = []
+    for (const q of active) if (q.room?.visible && (!here || q === here))
+      for (const f of q.lamps) {
+        f.distance = f.pos.distanceToSquared(cam.position)
+        if (f.distance < 55) candidates.push(f)
+      }
+    candidates.sort((a, b) => a.distance - b.distance)
+    // Reserve one source for cool daylight at the window. Use the
+    // remaining lights for this room's own flames, in order of distance.
+    const h = hour()
+    const daylight = here?.room && (1 - T.MathUtils.smoothstep(h, 16, 19)) * T.MathUtils.smoothstep(h, 5, 8)
+    if (daylight) {
+      const l = lamps[0]
+      l.position.copy(here.sky)
+      l.distance = 5.9
+      l.color.setHex(0xb4d8ff)
+      l.intensity = 2.2 * daylight * S.light.sky
+    }
+    candidates.slice(0, lamps.length - (daylight ? 1 : 0)).forEach((f, i) => {
+      const l = lamps[lamps.length - i - 1]
+      l.position.copy(f.pos)
+      l.distance = S.light.lampReach
+      const pulse = waver(t, f.pos.x * 0.73 + f.pos.z * 0.31)
+      l.intensity = f.power * (1.4 + 0.16 * pulse) * S.light.lamps * pulse *
+        (1 - T.MathUtils.smoothstep(f.distance, 31, 55))
+    })
+  }
+  const roomAt = (x, z) => neighbours(x, z)?.find((q) => q.has(x, z))
+  const extendsWalk = (x, z) => !!neighbours(x, z)?.some((q) => q.has(x, z, 0.83))
+  function impact(start, end, radius, kind, speed) {
+    if (kind === 'barrel' ? speed < 4 : !['pike', 'club'].includes(kind)) return false
+    for (const q of active) {
+      if (q.broken || q.swing > 0 || q.unlatched) continue
+      const relative = (p) => ({ ...q.rel(...local(p.x, p.z)), y: p.y - lift - q.baseY })
+      if (!strikes(q, relative(start), relative(end), radius)) continue
+      q.broken = true
+      broken.add(q.id)
+      latches.write([...broken], sub)
+      leaf(q)
+      strikeLeaf(q, kind, speed, relative(end))
+      furnish(q)
+      streetSound('wood', 1, 0, end)
+      streetSound('latch', 1, 0, end)
+      return true
+    }
+    return false
+  }
+
+  function offers(s, offer, { say, place, record }) {
+    const { p } = s
+    const [x, z] = local(p.x, p.z)
+    const actor = s.city?.world.will || s.traveller
+    const grip = actor.motion.grip
+    if (grip?.kind === 'hang' && grip.edge.address != null) {
+      const q = lots[grip.edge.address]
+      const at = q.rel(x, z)
+      if (abs(at.x - q.windowX) > 0.56 || at.z < q.lip) return false
+      offer('Slip through the window · ' + q.name, () => {
+        furnish(q)
+        // Try the space under the casement, then the clear passage by
+        // the door in case a press or a counter stands beneath the sill.
+        for (const k of [-0.87, -1.36, -1.78])
+          for (const i of [q.windowX, q.windowX / 2, 0, q.doorX]) {
+            const [X, Z] = q.at(i, k)
+            if (!s.place.free(X, Z, 0.31)) continue
+            Object.assign(grip, {
+              kind: 'window', t: 0, q: 0, duration: 0.58, speed: 0,
+              start: { x: actor.x, z: actor.z, y: actor.y, angle: actor.angle },
+              landing: [X, Z, q.yaw],
+            })
+            streetSound('latch', 0.6, 0, p)
+            return
+          }
+        say('The casement is blocked.')
+      })
+      return true
+    }
+    if (grip || actor.y > 0.25) return false
+    const inside = roomAt(x, z)
+    for (const q of inside ? [inside] : active) {
+      const at = q.rel(x, z)
+      const dx = at.x - q.doorX
+      if (!inside && (at.z < -0.03 || at.z > 1.86 || abs(dx) > 1.15)) continue
+      const facing = cos(s.yaw - q.yaw)
+      if (!inside && facing < 0.34 && at.z > 0.67) continue
+      if (inside && (at.z < -1.75 || abs(dx) > 1.22 || facing > -0.23)) {
+        if (q.item) offer('Examine · ' + q.item.title, () => record(q.item, true))
+        return false
+      }
+      const locked = !inside && access(q, hour()) === 'locked' && q.swing === 0
+      if (locked) {
+        offer('Try the door · ' + q.name, () => {
+          streetSound('wood', 0.6, 0, p)
+          say((q.trade === 'house' ? 'Locked.' : 'Shut until ' + q.opens + ' in the morning.') +
+            ' Try a pike, a thrown barrel or the ledge above the window.')
+        })
+      } else if (q.swing < 0.81) {
+        offer((inside ? 'Unbolt' : 'Open') + ' · ' + q.name, () => {
+          q.unlatched = true
+          if (inside) q.exiting = true
+          furnish(q)
+          streetSound('latch', 1, 0, p)
+        })
+      } else {
+        offer(inside ? 'Step outside' : 'Enter · ' + q.name, () => {
+          const [X, Z] = q.at(q.doorX, inside ? 0.91 : -1.16)
+          if (s.place.free(X, Z, 0.3)) place(X, Z, q.yaw + (inside ? PI : 0), 0.067)
+        })
+      }
+      return false
+    }
+    return false
+  }
+  return { register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light }
+}

@@ -122,13 +122,18 @@ for (const [x, z, h] of [
 check(drawn > 40 && worst < 0.02, `drawn on the ground: ${drawn} sightings, at most ${n(worst * 1000)} mm off`)
 check(!stray, `in the game they keep to the streets (${stray} off)`)
 
-// Talk to a waterman at the foot of the stair, as to anyone in the market.
+// Follow Harry from the common stair. Porters cross this stretch of the
+// wharf, so walk up to him and face him before checking the prompt.
 await game.at(-262.8, axis, -90)
 await game.seconds(1)
 const harry = (await hillActors()).find((a) => a.name === 'Harry')
+check(!!harry, 'Harry is on the wharf')
 let talked = ''
 if (harry) {
-  await game.goto('Harry', { within: 1.6, limit: 20 })
+  await game.goto('Harry', { within: 0.95, limit: 20 })
+  const [x, , z] = (await game.state()).p
+  const target = (await hillActors()).find((a) => a.name === 'Harry')
+  await game.set({ yaw: Math.atan2(target.x - x, z - target.z) })
   const prompt = await game.prompt()
   if (prompt.includes('Harry')) {
     await game.key('e', 4)

@@ -4,7 +4,7 @@ import { clamp, delta, ease, DT } from '../lab/encounter.js'
 const { abs, hypot, atan2, sin, cos, min, max, exp } = Math
 export const distance = (a, b) => hypot(a.x - b.x, a.z - b.z)
 export const point = (x, z) => ({ x, z })
-export function lanes(solids) {
+export function lanes(solids, paths = true) {
   const blocks = solids.filter((b) => b.high !== 'lintel')
   const bins = new Map(),
     cell = (x) => Math.floor(x / 6)
@@ -17,18 +17,28 @@ export function lanes(solids) {
         if (!bins.has(id)) bins.set(id, [])
         bins.get(id).push(b)
       }
-  const nearby = (p) => bins.get(key(cell(p.x), cell(p.z))) || empty
+  const nearby = (p) => {
+    const list = bins.get(key(cell(p.x), cell(p.z))) || empty
+    if (!list.some((b) => b.parts)) return list
+    const out = []
+    for (const b of list) {
+      if (!b.parts) out.push(b)
+      else if (p.x > b.x - 0.8 && p.x < b.X + 0.8 && p.z > b.z - 0.8 && p.z < b.Z + 0.8)
+        out.push(...b.parts)
+    }
+    return out
+  }
   function clear(p, r = 0.39) {
     return !(r > 0.8 ? blocks : nearby(p)).some(
       (b) => p.x > b.x - r && p.x < b.X + r && p.z > b.z - r && p.z < b.Z + r,
     )
   }
-  function line(a, b, r = 0.36) {
+  function line(a, b, r = 0.36, obstacles) {
     const dx = b.x - a.x,
       dz = b.z - a.z
     const ix = 1 / (dx || 1e-8),
       iz = 1 / (dz || 1e-8)
-    for (const k of Math.abs(dx) + Math.abs(dz) + r < 0.8 ? nearby(a) : blocks) {
+    for (const k of obstacles || (Math.abs(dx) + Math.abs(dz) + r < 0.8 ? nearby(a) : blocks)) {
       if (
         (a.x < k.x - r && b.x < k.x - r) ||
         (a.x > k.X + r && b.x > k.X + r) ||
@@ -36,6 +46,10 @@ export function lanes(solids) {
         (a.z > k.Z + r && b.z > k.Z + r)
       )
         continue
+      if (k.parts) {
+        if (!line(a, b, r, k.parts)) return false
+        continue
+      }
       const l = (k.x - r - a.x) * ix,
         h = (k.X + r - a.x) * ix,
         d = (k.z - r - a.z) * iz,
@@ -44,6 +58,7 @@ export function lanes(solids) {
     }
     return true
   }
+  if (!paths) return { nearby, clear, line, outside }
   const posts = []
   function node(x, z, junction = false) {
     if (

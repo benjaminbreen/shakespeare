@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Batch, vec, tint } from '../players/geometry.js'
+import { Batch, vec, tint, raw } from '../players/geometry.js'
 import { rng } from '../motion.js'
 
 const { PI, sin, cos, sqrt } = Math
@@ -154,6 +154,47 @@ function cudgel(b) {
   }
 }
 
+// A short pike. The socket straps continue down the shaft and a narrow
+// ridge picks up the light on either face of the head as it turns.
+function pike(b) {
+  b.cyl(0, -0.117, 0, 0.021, 0.025, 2.09, willow, 10)
+  b.cyl(0, -1.117, 0, 0.028, 0.032, 0.116, band, 10)
+  for (const y of [-1.068, -0.542, -0.072, 0.704, 0.822])
+    b.cyl(0, y, 0, 0.028, 0.028, 0.017, brass, 10)
+  for (let i = 0; i < 22; i++)
+    b.cyl(0, -0.525 + 0.021 * i, 0, 0.026, 0.026, 0.02, i % 3 ? 0x642c1c : 0x80402a, 10, [0, 0, 0.13])
+  for (const s of [-1, 1]) {
+    b.box(0, 0.725, s * 0.021, 0.021, 0.36, 0.005, band)
+    for (const y of [0.56, 0.674, 0.777])
+      b.ball(0, y, s * 0.024, 0.013, 0.013, 0.009, brass, null, 5)
+  }
+  b.cyl(0, 0.874, 0, 0.016, 0.034, 0.12, band, 10)
+  b.cyl(0, 0.804, 0, 0.033, 0.033, 0.037, red, 10)
+  for (const y of [0.783, 0.824, 0.912])
+    b.cyl(0, y, 0, y > 0.9 ? 0.024 : 0.035, y > 0.9 ? 0.026 : 0.035, 0.01, 0xffce6b, 12)
+  // The two polished bevels meet a darker ridge. Each plane has a
+  // separate normal so the blade flashes as it drops into line.
+  const metal = (a, c, d, color) => {
+    const tri = raw([...a, ...c, ...d], [0, 0, 1, 0, 0, 1], [0, 1, 2])
+    b.add(tri, 0, 0, 0, 1, 1, 1, color)
+    tri.dispose()
+  }
+  const point = [0, 1.175, 0]
+  for (const side of [-1, 1]) for (const face of [-1, 1]) {
+    const heel = [0, 0.904, face * 0.012], ridge = [0, 0.97, face * 0.019]
+    const bevel = [side * 0.046, 0.97, face * 0.004], edge = [side * 0.056, 0.973, 0]
+    const facet = (a, c, d, color) => side === face ? metal(a, c, d, color) : metal(a, d, c, color)
+    facet(heel, bevel, ridge, 0x92969b)
+    facet(heel, edge, bevel, 0xf8f6df)
+    facet(ridge, bevel, point, side === face ? 0x8998a4 : 0xc6d4e5)
+    facet(bevel, edge, point, 0xfffbee)
+    if (side === 1) {
+      b.rod(heel, ridge, 0.005, 0x535665, 5)
+      b.rod(ridge, point, 0.005, 0x535665, 5, 0.0005)
+    }
+  }
+}
+
 export function propAssets(group) {
   const wood = new T.MeshPhongMaterial({ vertexColors: true, shininess: 16, specular: 0x271914 })
   const templates = new Map()
@@ -176,7 +217,11 @@ export function propAssets(group) {
       if (kind === 'barrel') cask(b, r, [0xf2ce7c, 0x7e2e23, 0x284644][index % 3])
       if (kind === 'broom') besom(b, r)
       if (kind === 'club') cudgel(b)
-      b.finish(g, { base: wood })
+      if (kind === 'pike') pike(b)
+      const surface = kind === 'pike'
+        ? new T.MeshPhongMaterial({ vertexColors: true, shininess: 32, specular: 0x65594b })
+        : wood
+      b.finish(g, { base: surface })
       templates.set(model, g.children[0])
     }
     const mesh = templates.get(model).clone()
@@ -192,11 +237,14 @@ export function propAssets(group) {
 
 // Two-link IK in the actor’s shoulder frame. Rotate the upper arm so the
 // elbow bends out and down. The hinge never straightens past its stop.
-export function hold(limb, point, amount) {
+export function hold(limb, point, amount, grip, socket) {
   if (amount <= 0) return
   const { shoulder, elbow, wrist, d } = limb
-  const hand = new T.Quaternion().setFromEuler(new T.Euler(-1.47, -0.29 * d, 0.09 * d, 'YXZ'))
-  const aim = point.sub(shoulder.position).sub(vec(-0.016 * d, -0.083, 0.006).applyQuaternion(hand))
+  // For a narrow stem or a sheet of paper the caller sets both the
+  // orientation of the palm and the point between the fingers to pin.
+  const hand = grip || new T.Quaternion().setFromEuler(new T.Euler(-1.47, -0.29 * d, 0.09 * d, 'YXZ'))
+  const offset = socket ? vec().copy(socket) : vec(-0.016 * d, -0.083, 0.006)
+  const aim = point.sub(shoulder.position).sub(offset.applyQuaternion(hand))
   const a = elbow.position.length(),
     b = wrist.position.length(),
     r = T.MathUtils.clamp(aim.length(), Math.abs(a - b) + 0.003, a + b - 0.002)
@@ -218,5 +266,5 @@ export function hold(limb, point, amount) {
   shoulder.quaternion.slerp(q, amount)
   elbow.rotation.x += (angle - elbow.rotation.x) * amount
   q.multiply(new T.Quaternion().setFromAxisAngle(vec(1, 0, 0), angle))
-  wrist.quaternion.slerp(hand.premultiply(q.invert()), amount)
+  wrist.quaternion.slerp(q.invert().multiply(hand), amount)
 }

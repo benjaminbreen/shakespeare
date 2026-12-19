@@ -1,8 +1,16 @@
 # Building a place
 
-The streets and rooms use metres. The camera looks towards negative Z at yaw zero. Every house has a local origin at the centre of its front door, with the street towards positive Z. A room extends from the door to minus its depth. Changing the street side turns the whole house, furniture, lights, object view, entry and collision bounds together.
+The streets and rooms use metres. The camera looks towards negative Z at yaw zero. Each house has its origin at the centre of the street wall, with the street towards positive Z. Its room extends back along negative Z. The entrance to a named room sits in the middle of the wall. Other doors have a horizontal offset called `doorX`. Changing the street side turns the whole house, furniture, lights, object view, entry and collision bounds together.
 
-## A new interior
+## Ordinary houses and shops
+
+The builders in [settlements.js](settlements.js), [streets.js](../west/streets.js), [gold.js](../west/gold.js), [hill.js](../south/hill.js) and [lane.js](../lane.js) give [entries.js](entries.js) the same measurements they use to draw each opening. The register holds the walls, door, window ledge and address. Rooms load when an open doorway comes into view or Will gets inside. Walking away releases the meshes. The address seed restores the same furnishings on a return visit.
+
+[thresholds.js](thresholds.js) sets the hours and the chances of finding a house locked, shut or open. Broken latches stay in the saved game. A person inside can always unbolt the door. [street-rooms.js](street-rooms.js) fits the furniture, lights, work and seating to the trade and the available space. The game's named interiors keep their own entrances and interactions.
+
+Run `npm run check -- world` for the layout and furniture checks. After building the game, run `node tests/street-doors.mjs` to check the latch, ledge, window, pike, barrel, saved damage and shop hours in Chromium.
+
+## A new named interior
 
 1. Open [interiors.js](interiors.js). Add an arrangement function beside the six examples. Receive the existing kit, which supplies the interior limits, a seeded random stream and helpers for casework, pots, candles, hearths and work surfaces. The shared lining builds floors, panelling and ceiling timbers.
 2. Put each solid group of furniture inside the kit’s block function. It rotates the piece, records its footprint and supplies the soft shadow. Use the candle and hanging lamp helpers to register the light source. Keep the first two metres behind the centre of the door clear. Place the inspection camera and its target in the same local coordinates. Return title, detail, source, url, view and focus.

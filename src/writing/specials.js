@@ -82,7 +82,7 @@ export const specialHints = [
     title: 'The Merchant’s Laurel',
     hint: 'Reach Italian 3/3 with Marco, then take his Petrarch packet.',
   },
-  { id: 'stolen', title: 'The rival’s unfinished play', hint: 'In Day, look inside a rival’s lodging.' },
+  { id: 'stolen', title: 'The rival’s unfinished play', hint: 'Try a locked box at the Magpie. The lodgers change when you escape.' },
   { id: dream.id, title: dream.title, hint: 'Fall asleep with at least 50 intoxication.' },
   {
     id: lostPlay.id,

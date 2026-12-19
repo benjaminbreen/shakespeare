@@ -83,7 +83,7 @@ function liftFoot(f, a, span, emergency) {
 // Ease the first and last part of the arc, then let the foot pass through
 // at speed. A long ease-out makes it kick beyond its landing point, then
 // rise a second time to clear the cobbles just before contact.
-function arcTime(u) {
+export function arcTime(u) {
   const shoulder = 0.094
   const d = min(u, 1 - u)
   const progress = (d < shoulder ? (d * d) / (2 * shoulder) : d - shoulder / 2) / (1 - shoulder)

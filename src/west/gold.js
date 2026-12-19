@@ -1,5 +1,5 @@
 // Thomas Wood's rebus on Cheapside. See Gold.md for the evidence and the
-// open stationer's bay. All surfaces join the street's existing batches.
+// stationer's bay. Each shop has its own door below the shared frame.
 import { mul } from '../places/craft.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
@@ -237,21 +237,34 @@ function display(b, width, n) {
   }
 }
 
+// A lean-to over the plate, with a lead cap and an oak lip. Leave the
+// woodmen above it clear. The player can catch the edge over the display.
+function pentice(b, width, stain) {
+  const lip = 1.24
+  const l = -width / 2,
+    r = width / 2
+  b.face([l, 2.656, 0.32], [r, 2.656, 0.32], [r, 2.42, lip], [l, 2.42, lip], 0x978b7d, 'metal')
+  for (let i = 0; i <= 5; i++) {
+    const x = l + 0.038 + (width - 0.076) * i / 5
+    b.beam([x, 2.651, 0.32], [x, 2.416, lip], 0.036, 0.035, i % 5 ? 0x796b5f : oak)
+  }
+  for (const x of [l + 0.045, r - 0.045])
+    b.beam([x, 2.013, 0.06], [x, 2.389, 1.096], 0.057, 0.062, oak)
+  board(b, 0, 2.372, lip - 0.039, width, 0.095, 0.078, stain)
+  panel(b, 0, 2.382, lip + 0.002, width, 0.012, leaf, 'metal')
+}
+
 function shop(b, w, n) {
   const s = n % 2 ? 1 : -1,
-    x = s * (w / 2 - 0.573)
+    x = s * (w / 2 - 0.75)
   const stain = [0x76604a, 0x755034, 0x526350, 0x8f412b, 0x4d4740][n % 5]
-  board(b, x, 0.09, 0.05, 0.99, 0.18, 0.47, 0xdabf96, 'stone')
-  board(b, x, 1.16, -0.06, 0.96, 2.16, 0.064, stain)
-  for (let i = -2; i <= 2; i++) panel(b, x + i * 0.16, 0.17, -0.023, 0.008, 2.04, shadow)
-  for (const y of [0.48, 1.9]) {
-    panel(b, x + s * 0.1, y, -0.017, 0.63, 0.045, iron, 'metal')
-    panel(b, x - s * 0.185, y - 0.021, -0.016, 0.04, 0.09, iron, 'metal')
-  }
-  board(b, x - s * 0.28, 1.053, -0.016, 0.108, 0.195, 0.024, iron, 'metal')
-  b.cyl(x - s * 0.28, 1.03, -0.007, 0.046, 0.057, 0.059, leaf, 8, [PI / 2, 0, 0], 'metal')
-  const width = w - 1.218
-  b.local(-s * 0.508, 0, 0, 0, () => {
+  const doorWidth = 1.1, doorHeight = 2.19
+  const windowX = -s * 0.64,
+    width = w - 1.58,
+    awningWidth = width + 0.19
+  board(b, x, 0.018, 0.05, 1.23, 0.046, 0.47, 0xdabf96, 'stone')
+  b.local(windowX, 0, 0, 0, () => {
+    pentice(b, awningWidth, stain)
     board(b, 0, 0.415, -0.184, width + 0.09, 0.83, 0.36, stain)
     board(b, 0, 0.114, -0.13, width + 0.1, 0.23, 0.4, 0xdac7a9, 'stone')
     if (n === 3 || n === 10) {
@@ -260,8 +273,20 @@ function shop(b, w, n) {
       for (const y of [1.07, 1.97]) board(b, 0, y, 0.04, width, 0.1, 0.066, oak)
       b.beam([-0.43 * width, 1.12, 0.035], [0.43 * width, 1.92, 0.035], 0.09, 0.074, oak)
     } else display(b, width, n)
+    // Inside the shop the plate sits in a deep boarded case. The light
+    // over the shelves shines through a row of small leaded panes.
+    board(b, 0, 1.015, -0.566, width + 0.07, 2.03, 0.059, stain)
+    for (let i = -1; i <= 1; i++) {
+      const u = i * width / 3
+      panel(b, u, 0.166, -0.597, width / 3 - 0.052, 1.754, heart)
+      panel(b, u, 0.202, -0.602, width / 3 - 0.107, 1.682, oak)
+    }
+    for (const y of [0.1, 0.873, 2.001]) board(b, 0, y, -0.602, width + 0.05, 0.096, 0.098, oak)
+    panel(b, 0, 2.045, -0.556, width, 0.49, 0xffdfa3, 'glow')
+    for (let i = -2; i <= 2; i++) board(b, i * width / 4, 2.28, -0.579, 0.048, 0.49, 0.079, oak)
+    for (const d of both) board(b, d * width / 2, 1.272, -0.323, 0.069, 2.545, 0.554, oak)
   })
-  for (const u of [-w / 2 + 0.114, x - s * 0.502]) {
+  for (const u of [x + s * 0.63, x - s * 0.63, -s * (w / 2 - 0.077)]) {
     b.post([u, -0.233], 0.05, 2.44, 0.16, oak)
     board(b, u, 1.31, -0.036, 0.157, 2.56, 0.29, oak)
     board(b, u, 2.19, 0.035, 0.226, 0.113, 0.238, heart)
@@ -270,8 +295,9 @@ function shop(b, w, n) {
     panel(b, u, 0.48, 0.114, 0.037, 1.54, stain)
   }
   panel(b, 0, 2.24, 0.035, w, 0.31, 0xd8b997, 'glass')
-  board(b, 0, 2.238, 0.043, w, 0.099, 0.18, oak)
+  board(b, 0, 2.238, -0.048, w, 0.099, 0.362, oak)
   for (let i = 1; i < 8; i++) panel(b, w * (i / 8 - 0.5), 2.25, 0.058, 0.055, 0.31, oak)
+  return { doorX: x, doorWidth, doorHeight, stain, windowX, awningWidth, coveredWindow: true }
 }
 
 function lights(b, w, h, panes, tint, projected) {
@@ -418,10 +444,15 @@ function roof(b, half, n, r) {
   board(b, x, stack + 0.078, z, 0.55, 0.029, 0.59, iron)
 }
 
-function range(b, start, end, houses, shops, offset) {
+function range(b, start, end, houses, shops, offset, register) {
   const w = end - start,
     x = (start + end) / 2
-  board(b, x, 1.54, -4.741, w, 3.08, 8.318, shadow)
+  // A continuous back wall with one partition between each pair of bays.
+  board(b, x, 1.525, -8.855, w, 3.05, 0.09, 0xf6dab0, 'plaster')
+  for (let i = 0; i <= shops; i++) {
+    const u = start + (i * w) / shops
+    board(b, u, 1.525, -4.45, 0.105, 3.05, 8.89, 0xe8c690, 'plaster')
+  }
   for (const s of both) {
     board(b, x + s * (w / 2 - 0.04), 1.3, -0.251, 0.08, 2.6, 0.662, oak)
   }
@@ -443,14 +474,20 @@ function range(b, start, end, houses, shops, offset) {
     panel(b, x, top + 0.01, z + 0.294, w, 0.031, bronze, 'metal')
     board(b, x, top, -8.87, w, 0.176, 0.175, oak)
   }
-  for (let i = 0; i < shops; i++)
-    b.local(start + ((i + 0.5) * w) / shops, 0, 0, 0, () => shop(b, w / shops, i + offset))
+  const width = w / shops
+  for (let i = 0; i < shops; i++) {
+    const u = start + (i + 0.5) * width
+    b.local(u, 0, 0, 0, () => {
+      const front = shop(b, width, i + offset)
+      register(u, { ...front, width, depth: 8.9, seed: 1511 * (i + offset) + 61 })
+    })
+  }
   for (let i = 0; i < houses; i++)
     b.local(start + ((i + 0.5) * w) / houses, 0, 0, 0, () => dwelling(b, w / houses, i + offset))
 }
 
-export function gold(b) {
-  range(b, -24, 5.06, 7, 10, 1)
+export function gold(b, register) {
+  range(b, -24, 5.06, 7, 10, 1, register)
   // The caller sets an eighth house with a playable shop at x = 9.
-  range(b, 12.94, 24, 2, 3, 12)
+  range(b, 12.94, 24, 2, 3, 12, register)
 }

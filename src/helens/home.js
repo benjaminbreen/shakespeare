@@ -116,7 +116,7 @@ function write(ui) {
     'A loose leaf',
     '<div class="quarto"><label for="folioDraft">Write a speech or a scene</label>' +
       '<textarea id="folioDraft" spellcheck="false" placeholder="Enter …"></textarea>' +
-      '<small id="inkState" aria-live="polite"></small><label for="overheard">From the street</label>' +
+      '<small id="inkState" aria-live="polite"></small><label for="overheard">From the Commonplace Book</label>' +
       '<select id="overheard"></select><button id="takeLine">Copy into the draft</button>' +
       '<button id="seeLeaf">Look at the page</button></div>',
     [
@@ -278,11 +278,11 @@ export function atHome(ui) {
         credit: 'St Helen’s vestry · June 1696',
       }),
     )
-  if (dist(-56, 25) < 4.06)
-    return offer('Peer into Crosby Place', () =>
+  if (dist(-57.7, 30) < 4.6)
+    return offer('Read about Crosby Place', () =>
       record({
         subject: 'Crosby Place',
-        text: 'The stone and timber mansion stood behind the street houses. In Richard III, Gloucester tells Lady Anne to meet him at Crosby Place.',
+        text: 'Walk in under the arch. The entrance across the court leads to the passage beneath the hall gallery. In Richard III, Gloucester tells Lady Anne to meet him at Crosby Place.',
         url: 'https://mapoflondon.uvic.ca/stow_1598_BISH1.htm',
         credit: 'John Stow · Bishopsgate Ward, 1598',
       }),

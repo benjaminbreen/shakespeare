@@ -16,7 +16,7 @@ export const parishWalk = {
   label: 'Bishopsgate',
   north: 0,
   start: [-32.5, 2.84, 0.992, -0.119],
-  shops: ['chamber', 'yard', 'gate'],
+  shops: ['chamber', 'yard', 'gate', 'crosby'],
   marker: [-27, -4],
   subject: 'The house on the close',
   text: 'A tax record dated 15 November 1597 places William Shakespeare in St Helen’s parish, or recently gone from it. Nobody has found his address for October 1593. Geoffrey Marsh suggests lodgings among the Leathersellers’ properties on the north side of the close. We have given Will one upper chamber here.',
@@ -265,12 +265,14 @@ export function greatHelens(site) {
   church(site)
   gate(site)
   cloister(site, r)
-  // Former convent enclosure and gardens behind the private houses.
+  // The rear houses face lanes along the backs of the church and
+  // lodgings. There is a footway at either end of the former convent.
   for (let i = 0; i < 6; i++)
-    plot(2.94 + 5.83 * i, -10.21, PI, 5.76, 12, i % 3 === 2 ? 3 : 2, null, true, 'city', true)
-  for (let i = 0; i < 6; i++) plot(-39 + i * 6.4, -19.2, 0, 6.22, 8, 2 + (i % 2), null, true, 'city', true)
+    plot(3.51 + 5.83 * i, -16, 0, 5.76, 12, i % 3 === 2 ? 3 : 2, null, false, 'city', true)
+  for (let i = 0; i < 6; i++) plot(-39 + i * 5.62, -19.2, 0, 5.5, 8, 2 + (i % 2), null, false, 'city', true)
   enclosure(-20.75, -6.7, -7.02, -6.7, 1.62)
-  enclosure(-49.98, -3.96, -42.4, -3.96, 2.29)
+  enclosure(-49.98, -3.96, -47, -3.96, 2.29)
+  enclosure(-44.62, -3.96, -42.4, -3.96, 2.29)
   for (const X of [-20.97, -7.22]) {
     plants.hedge(X, -11, X, -17, 1.71)
   }
@@ -278,7 +280,7 @@ export function greatHelens(site) {
   plants.hedge(-19, -7.4, -8, -7.4, 1.72)
   for (let i = 0; i < 23; i++) plants.patch(-20 + r() * 12, -6.19 + r() * 0.42, 0.42, 10)
   for (const i of [0, 1]) plot(-40.08 + i * 4.53, -4, 0, 4.45, 8, 2, null, false, 'city', true)
-  enclosure(-33.36, -4, -33.36, -20, 3.12)
+  enclosure(-33.15, -4, -33.15, -15, 3.12)
   // The Crane estate. Ten distinct residential frontages face the yard.
   for (let i = 0; i < 10; i++) {
     const X = -33.64 + 4.694 * i
@@ -296,18 +298,19 @@ export function greatHelens(site) {
   // South exit, further yards and a glimpse of the garden to the east.
   for (let i = 0; i < 5; i++)
     plot(10.96, 26.9 + 6.08 * i, east, 5.93, 8, 2 + (i % 2), null, i > 1, 'city', true)
-  for (let i = 0; i < 5; i++) plot(22.15, 28.42 + 6.08 * i, west, 5.93, 8, 3, null, i > 1, 'city', true)
+  for (let i = 0; i < 5; i++) plot(22.15, 29.48 + 5.08 * i, west, 4.91, 7.3, 3, null, i > 1, 'city', true)
   for (let i = 0; i < 4; i++) plot(32.98 + 6.44 * i, 27.21, PI, 6.29, 9, 2, null, true, 'city', true)
   for (let i = 0; i < 10; i++)
     plot(54.35, -36 + 7.22 * i, west, 7.15, 7, 2 + (i % 2), null, true, 'city', true)
   enclosure(45, -23, 45, 26.54, 2.46)
-  enclosure(39.4, -9.18, 45, -9.18, 3)
+  enclosure(39.4, -9.18, 41.48, -9.18, 3)
+  enclosure(43.68, -9.18, 45, -9.18, 3)
   enclosure(21.91, 26.46, 45, 26.46, 2.16)
   // Shops crowd both sides of the through street. Leave the gate passage free.
   for (let i = -10; i < 10; i++) {
     const Z = i * 6.83 + 3.42
     plot(-68.4, Z, east, 6.77, 9.5, 2 + (i % 3 ? 1 : 0), null, Math.abs(Z) > 32, 'city')
-    if (Z < -7 || Z > 41) plot(-56, Z, west, 6.76, 8.44, 2 + (i % 2 ? 1 : 0), null, Math.abs(Z) > 29, 'city')
+    if (Z < -7 || Z > 41) plot(-56, Z, west, 6.76, 8.44, 2 + (i % 2 ? 1 : 0), null, Math.abs(Z) > 32, 'city')
     if (Math.abs(Z) < 32)
       b.local(-68.35, 0, Z, east, () => {
         if (i % 2) lantern(b, 2.42, lamps)
@@ -315,15 +318,15 @@ export function greatHelens(site) {
         if (i % 3 === 0) ivy(b, 2.86, r, 1.69)
       })
   }
-  enclosure(-56, -5, -56, -6.86, 3.3)
+  enclosure(-56, -5, -56, -6.6, 3.3)
   enclosure(-56, 37, -56, 41, 3.3)
   plot(-51, -66, 0, 18, 8, 3, null, true, 'city')
   plot(-65, 64, PI, 18, 8, 3, null, true, 'city')
   plot(16, 56, PI, 17, 8, 2, null, true, 'city')
-  goods(-66.3, 13.62, 0.014, true, false)
-  goods(-57.68, -16.29, west, false, true)
+  goods(-65.3, 13.62, 0.014, true, false)
+  goods(-58.65, -16.29, west, false, true)
   goods(-65.87, -9.82, east, false, false)
-  goods(20.65, 28.7, 0, true, false)
+  goods(19.28, 28.7, 0, true, false)
   washing(b, 10.79, 27.53, 22.17, 29.3, 5.08, r)
   // No stone markers on the churchyard grass. See Marsh, note 24.
   const ashes = [
@@ -397,12 +400,13 @@ export function greatHelens(site) {
   person('porter', -62.4, 10.09, 0, 'errand', { x: 0, z: 20, phase: 0.24 })
   person('woman', -60.36, -13.7, 0, 'silk', { x: 0, z: 16, phase: 3.14 })
   person('porter', -65.86, -3.53, 1.61, 'pack')
-  person('player', -57.84, 23.93, -1.43, 'bill')
+  person('player', -57.84, 28.65, -1.43, 'bill')
   person('woman', -15, 8.11, 1.56, 'note', { x: 18, z: 0, phase: 1.82 })
   person('porter', 15, 19.62, 0, 'key', { x: 0, z: 8.18, phase: 3.8 })
   person('player', -40.55, 0.11, -1.54, 'player', { x: 9, z: 0, phase: 2.37 })
   const stops = {
     chamber: entry(upstairs.entry),
+    desk: [room.desk[0] - 1.88, room.desk[1], Math.PI / 2, 0.08],
     yard: [-16.6, 6.54, 1.31, -0.151],
     gate: [-62.71, 0.26, 1.57, -0.21],
   }

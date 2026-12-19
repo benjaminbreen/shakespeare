@@ -27,7 +27,6 @@ export function startInput() {
   for (const [id, k] of Object.entries({
     atlas: 'G',
     view: 'V',
-    sun: 'T',
     audio: 'M',
     cog: 'O',
     folio: 'H',
@@ -39,6 +38,10 @@ export function startInput() {
     }
   for (const [id, key] of [
     ['leap', 'Space'],
+    ['cut', 'KeyQ'],
+    ['pebble', 'KeyQ'],
+    ['thrust', 'KeyX'],
+    ['defend', 'KeyC'],
     ['toss', 'KeyQ'],
     ['putDown', 'KeyC'],
   ]) {
@@ -104,8 +107,8 @@ export function startInput() {
           if (e.type === 'pointerup' && drag.travel < 7 && e.button === 0 && !G.mode) {
             // A press that does not move, on a named thing, keeps its note
             // open. Otherwise a quick click swings or throws what Will holds.
-            const taken = !G.city?.props.held && tips.click(e)
-            if (!taken && e.timeStamp - drag.start < 350) G.city?.props.act()
+            const taken = !G.props?.held && tips.click(e)
+            if (!taken && e.timeStamp - drag.start < 350) action('KeyQ')
           }
           G.drag = null
         }

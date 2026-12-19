@@ -23,7 +23,9 @@ export function resize() {
   const w = innerWidth,
     h = innerHeight
   renderer.setPixelRatio(
-    min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) * S.picture.scale * pace.scale,
+    min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) *
+      S.picture.scale *
+      pace.scale,
   )
   renderer.setSize(w, h, false)
   cam.aspect = w / h
@@ -65,8 +67,9 @@ export function startSky() {
 
 // What the sound of the street needs to know each moment.
 export function startHearing() {
-  listen(
-    () => ({
+  listen(() => {
+    const room = G.place.roomAt(G.p.x, G.p.z)
+    return {
       district: G.district,
       p: G.p,
       yaw: G.yaw,
@@ -74,21 +77,19 @@ export function startHearing() {
       period: G.period,
       weather: G.weather,
       ride: !!G.ride,
-      room: G.place.roomAt(G.p.x, G.p.z)?.key,
-      deck: G.city && G.city.moves.floor() > 0.08,
+      room: room?.outside ? null : room?.key,
+      deck: G.city ? G.city.moves.floor() > 0.08 : !!G.place.course && G.traveller.y > 0 && !G.traveller.motion.air,
       writing: G.mode === 'object' && !!G.focus?.writing,
-    }),
-    params.has('check'),
-  )
+    }
+  }, params.has('check'))
 }
 
-// The sunburst, the rays behind the title and the compass rose.
+// The rays behind the crow and the compass rose.
 export function drawHud() {
   const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
-  $('rays').innerHTML = repeat(27, (i) => '<use href="#fan" transform="rotate(' + (360 * i) / 27 + ' 52 47)"/>')
-  $('sunburst').innerHTML = repeat(
-    16,
-    (i) => '<path d="M16 7V' + (i % 2 ? 4 : 1.8) + '" transform="rotate(' + i * 22.5 + ' 16 16)"/>',
+  $('rays').innerHTML = repeat(
+    27,
+    (i) => '<use href="#fan" transform="rotate(' + (360 * i) / 27 + ' 52 47)"/>',
   )
   $('compass').innerHTML =
     '<circle r="29" fill="#1d19189c" stroke="#e4c586"/><circle r="26" fill="none" stroke="#e4c586" stroke-width=".6"/>' +

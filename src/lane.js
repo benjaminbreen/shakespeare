@@ -1,16 +1,15 @@
 import * as T from 'three'
-import { stocks, wind } from './places/craft.js'
+import { stocks, wet, glow, wind, breeze } from './places/craft.js'
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
 
 // Our local carpenter faces out along v. u runs across a shopfront.
 // Faces are batched by finish, including the dressed stone and window leads.
-export function makeLane(scene, block) {
+export function makeLane(scene, block, register) {
   // Says what a thing is, for the pointer. pt is a placed point.
   const label = (pt, r, thing, tall) => mark({ root: scene }, pt.x ?? pt[0], pt.y ?? pt[1], pt.z ?? pt[2], r, thing, tall)
-  // State at the first signboard in the original lane. The shared textures
-  // now use their own seeds, keeping all 64 original collision bounds intact.
+  // Keep the street layout independent of the joinery inside each door.
   let seed = 3506889225
   const stock = stocks()
   const shared = {
@@ -366,35 +365,39 @@ export function makeLane(scene, block) {
     hung = null
   }
   function door(P, x, w, h, tint) {
-    box(P, x, h * 0.5, 0.056, w + 0.24, h + 0.16, 0.105, black)
     const n = Math.round(w / 0.158)
-    for (let i = 0; i < n; i++)
-      box(
-        P,
-        x + w * ((i + 0.5) / n - 0.5),
-        h * 0.5,
-        0.137,
-        w / n - 0.009,
-        h,
-        0.07,
-        tint,
-        'oak',
-        R(0.91, 1.15),
-      )
-    for (const s of [-1, 1]) {
-      box(P, x + s * (w * 0.5 + 0.058), h * 0.5, 0.146, 0.12, h + 0.18, 0.205, timber)
-      const y = h * (0.5 + s * 0.33)
-      box(P, x - w * 0.18, y, 0.19, w * 0.66, 0.067, 0.033, iron, 'flat')
+    if (register) {
+      // The moving leaf has its own seed. Advance past the old backboard
+      // and its planks (two texture offsets per face, one tint per plank).
+      for (let i = 0; i < 12 + n * 13; i++) R()
+    } else {
+      // The Character Lab still uses a single, closed street backdrop.
+      box(P, x, h * 0.5, 0.056, w + 0.24, h + 0.16, 0.105, black)
+      for (let i = 0; i < n; i++)
+        box(P, x + w * ((i + 0.5) / n - 0.5), h * 0.5, 0.137, w / n - 0.009, h, 0.07, tint, 'oak', R(0.91, 1.15))
     }
-    box(P, x, h + 0.085, 0.127, w + 0.38, 0.19, 0.248, timber)
-    box(P, x, 0.083, 0.28, w + 0.44, 0.166, 0.59, 0x958571, 'stone')
+    for (const s of [-1, 1]) {
+      box(P, x + s * (w * 0.5 + 0.06), h * 0.5, 0.035, 0.12, h + 0.18, 0.426, timber)
+      const y = h * (0.5 + s * 0.33)
+      if (!register) box(P, x - w * 0.18, y, 0.19, w * 0.66, 0.067, 0.033, iron, 'flat')
+    }
+    box(P, x, h + 0.093, 0.032, w + 0.38, 0.186, 0.438, timber)
+    box(P, x, 0.016, 0.16, w + 0.44, 0.046, 0.59, 0x958571, 'stone')
     detail(() => {
-      // Light over the lintel and chased ends to the iron straps.
       fillet(P, x, h + 0.349, 0.114, w + 0.133, 0.364, timber)
       fillet(P, x, h + 0.338, 0.124, w - 0.021, 0.272, 0xfde2aa, 'glass')
       for (const u of [-0.25, 0, 0.25]) fillet(P, x + w * u, h + 0.338, 0.136, 0.035, 0.274, black)
       box(P, x, h + 0.553, 0.13, w + 0.329, 0.086, 0.231, timber)
       fillet(P, x, h + 0.109, 0.253, w + 0.306, 0.029, 0xdaae65)
+      if (register) {
+        for (const s of [-1, 1]) {
+          const u = x + s * (w / 2 + 0.059)
+          fillet(P, u, h / 2, 0.249, 0.013, h - 0.34, 0xb57d47)
+          for (const y of [0.13, h - 0.13]) sprig(P, u, y, 0.25, 0.024, 0.035, gold)
+          box(P, u + s * 0.051, h * 0.5, -0.16, 0.058, h, 0.057, 0x875735)
+        }
+        return
+      }
       for (const s of [-1, 1]) {
         const v = h * (0.5 + s * 0.33)
         sprig(P, x + 0.134 * w, v, 0.211, 0.096, 0.073, iron)
@@ -403,7 +406,43 @@ export function makeLane(scene, block) {
       const pt = (i) => P(x + w * 0.33 + 0.083 * cos(i * PI * 0.25), 0.93 + 0.083 * sin(i * PI * 0.25), 0.226)
       for (let j = 0; j < 8; j++) rod(pt(j), pt(j + 1), 0.013, iron, 'flat')
     })
-    rod(P(x + w * 0.33, 1, 0.17), P(x + w * 0.33, 1, 0.249), 0.061, gold, 'flat', 7)
+    if (!register) rod(P(x + w * 0.33, 1, 0.17), P(x + w * 0.33, 1, 0.249), 0.061, gold, 'flat', 7)
+  }
+
+  function shopFront(P, w, d, h, brick, wash, beam, du, dw, dh) {
+    const W = w / 2, a = -du - dw / 2, b = -du + dw / 2
+    const x = w * 0.133, y = h * 0.561, span = w * 0.417
+    const l = x - span / 2, r = x + span / 2
+    const skin = brick ? 'brick' : 'plaster', col = brick ? 0xffffff : wash
+    const [ru, rv] = repeat[skin]
+    // All panels share the same course lines, including over the openings.
+    function panel(i, j, low, high) {
+      const u = (i + W) / ru, v = low / rv, U = (j + W) / ru, V = high / rv
+      const c = 0.67 + 0.33 * low / h, C = 0.67 + 0.33 * high / h
+      face(skin, col, P(i, low), P(j, low), P(j, high), P(i, high), [c, c, C, C], [u, v, U, v, U, V, u, V])
+      face('plaster', 0xf4dbb1, P(j, low, -0.12), P(i, low, -0.12), P(i, high, -0.12), P(j, high, -0.12), [c, c, C, C])
+    }
+    panel(-W, a, 0, h)
+    panel(a, b, dh, h)
+    panel(b, l, 0, h)
+    panel(l, r, 0, y - 0.685)
+    panel(l, r, y + 0.685, h)
+    panel(r, W, 0, h)
+    for (const [i, j] of [[-W, a], [b, W]]) {
+      box(P, (i + j) / 2, 0.235, 0, j - i, 0.47, 0.17, 0xae9581, 'stone')
+      box(P, (i + j) / 2, 0.092, -0.139, j - i, 0.184, 0.07, beam)
+    }
+    for (const s of [-1, 1]) {
+      box(P, s * (W - 0.06), h / 2, -d / 2, 0.12, h, d, col, skin)
+      box(P, x + s * span / 2, y, -0.056, 0.116, 1.42, 0.265, beam)
+      box(P, x, y + s * 0.685, -0.057, span + 0.25, 0.119, 0.32, beam)
+    }
+    box(P, 0, h / 2, -d + 0.06, w, h, 0.12, col, skin)
+    box(P, x, y - 0.737, -0.214, span + 0.36, 0.058, 0.25, 0x976046)
+    box(P, x, y + 0.217, -0.018, span, 0.067, 0.166, beam)
+    const count = Math.max(2, Math.round(span / 0.5))
+    for (let j = 1; j < count; j++)
+      box(P, l + span * j / count, y, -0.027, 0.05, 1.37, 0.166, beam)
   }
   // Shutter leaves sit open on their pintles. They follow the reveal even
   // on the angled returns of the inn and the corner plot.
@@ -548,6 +587,7 @@ export function makeLane(scene, block) {
   const lime = [0xffe9c0, 0xffffe9, 0xe8d4aa, 0xe2a576, 0xe9cda6, 0xd6cab2, 0xffeacb, 0xf5ddac]
   const slate = [0xe1b898, 0xf6dccc, 0xf3e2da, 0xe1d5c1, 0xaaacb3, 0xfff1cf]
   function house(x, z, sx, sz, w, d, levels, opt = {}) {
+    const address = seed
     const { inn = false, quality = 2, shop, sign, brick = false } = opt
     const P = frame(x, z, sx, sz),
       hw = w / 2,
@@ -642,12 +682,26 @@ export function makeLane(scene, block) {
       cask(P, -3.27, 0.732, 0.455, 1.167)
       cask(P, -2.361, 0.692, 0.37, 0.89)
     } else {
-      if (quality > 0) solid(P, 0, -d / 2, w, d)
-      box(P, 0, eave * 0.5, -d / 2, w, eave, d, brick ? 0xffffff : col, brick ? 'brick' : 'plaster')
+      if (quality && !register) solid(P, 0, -d / 2, w, d)
+      // Two rows of distant roofs stand over the lane. Their solid bases
+      // would run through the rooms of the nearer houses.
+      const roofOnly = register && !quality && z > 20 && abs(x) < 21
+      if ((!quality || !register) && !roofOnly)
+        box(P, 0, eave * 0.5, -d / 2, w, eave, d, brick ? 0xffffff : col, brick ? 'brick' : 'plaster')
       if (quality > 0) {
         const du = w * 0.295
-        door(P, -du, Math.min(1.24, w * 0.229), 2.223, paint)
-        box(P, 0, 0.235, 0, w + 0.094, 0.47, 0.17, 0xae9581, 'stone')
+        const doorWidth = Math.min(1.24, w * 0.229), doorHeight = 2.223
+        if (register) {
+          detail(() => shopFront(P, w, d, eave, brick, col, beam, du, doorWidth, doorHeight))
+          const trade = sign ? 'inn' : !shop ? 'house' : shop === 0x3a7260 ? 'fruit' : 'grocer'
+          const name = sign === 'sun' ? 'The Sun' : sign === 'pike' ? 'The Pike' :
+            trade === 'fruit' ? 'Fruiterer’s shop' : shop ? 'Grocer’s shop' : 'Private house'
+          register({
+            x, z, a: Math.atan2(sx, sz), width: w, depth: d, doorX: -du, doorWidth, doorHeight,
+            stain: paint, trade, name, seed: address, windowX: w * (shop ? 0.154 : 0.133),
+          })
+        } else box(P, 0, 0.235, 0, w + 0.094, 0.47, 0.17, 0xae9581, 'stone')
+        door(P, -du, doorWidth, doorHeight, paint)
         windowFrame(P, w * 0.133, eave * 0.561, 0.082, w * 0.417, 1.37, beam, R() < 0.44 ? 'light' : 'glass')
         if (!shop)
           detail(() => {
@@ -938,12 +992,13 @@ export function makeLane(scene, block) {
           quality: 0,
         })
       }
-    // Returning wings close inaccessible slivers between party walls.
-    block(s === 1 ? 12.04 : -34, 10, s === 1 ? 34 : -12.04, 36)
+    if (!register) block(s === 1 ? 12.04 : -34, 10, s === 1 ? 34 : -12.04, 36)
   }
-  block(-13.42, 8.27, -12.18, 16)
-  block(-12.7, 16, -5, 35)
-  block(5, 14, 12.8, 35)
+  if (!register) {
+    block(-13.42, 8.27, -12.18, 16)
+    block(-12.7, 16, -5, 35)
+    block(5, 14, 12.8, 35)
+  }
   for (let i = -4; i <= 4; i++)
     house(i * 8.78, 52 + R(1, 7), 0, -1, R(7, 8.6), 10, pick([2, 3, 4]), { quality: 0 })
 
@@ -1010,19 +1065,22 @@ export function makeLane(scene, block) {
   const ground = new T.MeshPhongMaterial({
     map: stock.cobble.map,
     side: T.DoubleSide,
-    shininess: 15,
-    specular: 0x25190c,
+    shininess: 39,
+    specular: 0x90765b,
   })
   const groundGeo = new T.PlaneGeometry(226, 76).rotateX(-PI / 2)
   groundGeo.translate(0, -0.005, 38)
   ground.onBeforeCompile = (shader) => {
     shader.uniforms.wash = { value: stock.noise }
+    shader.uniforms.relief = { value: stock.relief }
+    shader.uniforms.wet = wet
+    shader.uniforms.glow = glow
     shader.uniforms.silt = { value: stock.earth.map }
     shader.vertexShader =
       'varying vec3 localGround;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalGround=position;')
     shader.fragmentShader =
-      'uniform sampler2D wash,silt;varying vec3 localGround;\n' +
+      'uniform sampler2D wash,silt,relief;uniform mat3 normalMatrix;uniform float wet,glow;varying vec3 localGround;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -1040,38 +1098,38 @@ export function makeLane(scene, block) {
       vec2 st=p*vec2(.416,.444)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
       vec3 stones=texture2D(map,st).rgb;
       vec3 earth=texture2D(silt,p*.42).rgb*vec3(.42,.31,.24)*(.76+.5*grain.g);
-      vec3 soil=mix(stones,earth,wear);
-      diffuseColor.rgb*=soil*ao*(1.-rut*.39)*(.81+blot.g*.58);
+      vec3 crown=texture2D(relief,st).rgb;
+      vec3 soil=mix(stones*(.83+.17*crown.b),earth,wear*.86);
+      // Water settles in the ruts and the joints between the raised stones.
+      float hollow=texture2D(wash,p*vec2(.351,.223)+.28*blot.xy).r;
+      float basin=.61*hollow+.29*blot.b+.1*grain.g+.105*rut+.038*(1.-crown.b);
+      float puddle=smoothstep(.634-.13*wet,.683-.105*wet,basin)*(.28+.72*wet);
+      float film=clamp(.21*wet+.053*rut+.86*puddle,0.,1.);
+      diffuseColor.rgb*=soil*ao*(1.-rut*.37)*(.78+blot.g*.61)*(1.-.27*wet-.13*puddle);
     `,
+      ).replace(
+        '#include <normal_fragment_maps>',
+        `
+        vec2 slope=(crown.rg*2.-1.)*(1.-wear*.82)*(1.-.91*puddle);
+        slope+=(grain.rg-.5)*(.095+.1*wear)*(1.-puddle);
+        normal=normalize(normal+normalMatrix*vec3(slope.x,0.,slope.y));`,
+      ).replace(
+        '#include <specularmap_fragment>',
+        '#include <specularmap_fragment>\nspecularStrength=.022+.74*film;',
+      ).replace(
+        '#include <opaque_fragment>',
+        `
+        float edgeLight=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        vec3 sky=mix(vec3(.062,.081,.117),vec3(.27,.365,.49),ao)*(1.-.85*glow);
+        outgoingLight=mix(outgoingLight,sky,film*(.096+.51*edgeLight*edgeLight));
+        #include <opaque_fragment>
+        gl_FragColor.a=1.-film;`,
       )
   }
   const pavement = new T.Mesh(groundGeo, ground)
   pavement.name = 'Quay and lane'
   pavement.receiveShadow = true
   scene.add(pavement)
-  for (let i = 0; i < 73; i++) {
-    let x = R(-31, 33),
-      z = R(0.7, 5.38)
-    if (i < 24) {
-      x = R(-2.94, 2.94)
-      z = R(4, 34)
-    }
-    const a = R(0.087, 0.548),
-      b = R(0.12, 0.783)
-    const point = (k) => [
-      x + a * cos((k * PI) / 8) * R(0.63, 1.22),
-      0.004,
-      z + b * sin((k * PI) / 8) * R(0.62, 1.22),
-    ]
-    let p = point(0)
-    const start = p,
-      middle = [x, 0.004, z]
-    for (let j = 1; j <= 16; j++) {
-      const q = j === 16 ? start : point(j)
-      face('wet', 0x6a645a, p, middle, middle, q)
-      p = q
-    }
-  }
   // A little straw, fallen autumn foliage, shells and grit collect by the walls.
   for (let i = 0; i < 2661; i++) {
     let x = R(-34, 34),
@@ -1085,6 +1143,19 @@ export function makeLane(scene, block) {
       t = R(0, 6.283)
     const p = (u, v, h) => [x + u * cos(t) - v * sin(t), h, z + v * cos(t) + u * sin(t)]
     const c = pick([0xe7b759, 0x96371f, 0xcf8839, 0x6a5541, 0xbb9753, 0xb9a481, 0x955128, 0x6b4529])
+    // The vertices of a leaf share a pivot. Light gusts lift one edge
+    // first, then send it tumbling down the ruts.
+    const pivot = [x, z, x, z, x, z, x, z]
+    if (a > 0.048 && i % 3 === 0) {
+      const stem = p(-a, 0, 0.011), tip = p(a, 0, 0.018), ridge = p(0, 0, 0.023)
+      for (const side of [-1, 1]) {
+        const lobe = p(-a * 0.34, b * side, 0.011)
+        const corner = p(a * 0.44, b * side * 0.77, 0.009)
+        face('scatter', c, stem, lobe, corner, ridge, [0.57, 1.16, 0.82, 1.04], pivot)
+        face('scatter', c, ridge, corner, tip, tip, [1.12, 0.81, 0.93, 0.93], pivot)
+      }
+      continue
+    }
     face(
       'scatter',
       c,
@@ -1092,7 +1163,7 @@ export function makeLane(scene, block) {
       p(0, b, 0.018),
       p(a, 0, 0.011),
       p(0, -b, 0.013),
-      [0.8, 1.24, 0.92, 0.58],
+      [0.8, 1.24, 0.92, 0.58], pivot,
     )
   }
   let clothClock = { value: 0 }
@@ -1115,15 +1186,24 @@ export function makeLane(scene, block) {
       shared[key] ||
       (key === 'glow'
         ? new T.MeshBasicMaterial(config)
-        : key === 'wet'
-          ? new T.MeshPhongMaterial({
-              ...config,
-              shininess: 62,
-              specular: 0xffedd4,
-              transparent: true,
-              opacity: 0.64,
-            })
-          : new T.MeshLambertMaterial(config))
+        : new T.MeshLambertMaterial(config))
+    if (key === 'scatter') {
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, { wind, breeze, wet })
+        shader.vertexShader = 'uniform float wind,breeze,wet;\n' + shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec2 pivot=uv;
+          float pick=fract(sin(dot(pivot,vec2(12.9898,78.233)))*43758.5453);
+          float time=wind*.118+.071*pivot.y-.04*pivot.x;
+          float gust=max(0.,sin(time*6.283+pick*2.))*(.17+.83*breeze)*(1.-.82*wet);
+          float lift=gust*gust*smoothstep(.71,.95,pick);
+          float sway=sin(wind*5.+pivot.y);
+          transformed.xz+=lift*vec2(.13*sway-.22,.56+.26*sway);
+          transformed.y+=lift*(.12+.09*sin(wind*8.+pivot.x)+.29*(position.x-pivot.x));`,
+        )
+      }
+    }
     if (icon) {
       mat.emissiveMap = mat.map
       mat.emissive.setScalar(0.32)
@@ -1151,7 +1231,7 @@ export function makeLane(scene, block) {
     }
     const mesh = new T.Mesh(geo, mat)
     mesh.name = 'Bankside ' + key
-    mesh.castShadow = !['pane', 'wet', 'scatter', 'glow'].includes(key)
+    mesh.castShadow = !['pane', 'scatter', 'glow'].includes(key)
     mesh.receiveShadow = true
     scene.add(mesh)
     if (sign) {

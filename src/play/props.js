@@ -28,11 +28,28 @@ const goods = [
   ['broom', -11.76, -55],
   ['barrel', 10.9, -58],
   ['club', 11.33, -58],
+  // Append new positions so a traveller saved holding a prop keeps it.
+  ['barrel', -5.65, 7.86],
+  ['pike', -5.21, 7.86],
+  ['barrel', 4.54, -19.38],
+  ['pike', 4.98, -19.38],
+  ['barrel', 22.01, -112.75],
+  ['pike', 22.45, -112.75],
+  ['barrel', -64.2, -107],
+  ['pike', -63.76, -107],
+  ['barrel', -123.14, -195.64],
+  ['pike', -122.7, -195.64],
+  ['barrel', -220.9, -192.62],
+  ['pike', -220.46, -192.62],
+  ['barrel', -248.21, -197.95],
+  ['pike', -247.77, -197.95],
 ]
-const gripY = (p) => (p.kind === 'broom' ? -0.308 : -0.274)
+const grips = { broom: -0.308, club: -0.274, pike: -0.43 }
+const lengths = { broom: 0.608, club: 0.412, pike: 1.175 }
+const gripY = (p) => grips[p.kind]
 const radius = (p) => (p.kind === 'barrel' ? 0.233 : p.kind === 'broom' ? 0.101 : 0.061)
-const length = (p) => (p.kind === 'broom' ? 0.608 : 0.412)
-const words = { barrel: 'barrel', broom: 'broom', club: 'cudgel' }
+const length = (p) => lengths[p.kind]
+const words = { barrel: 'barrel', broom: 'broom', club: 'cudgel', pike: 'pike' }
 function floor(p) {
   const c = abs(cos(p.tilt)),
     s = abs(sin(p.tilt)),
@@ -43,9 +60,11 @@ function floor(p) {
 function orient(p) {
   return angular(p.yaw).multiply(angular(p.tilt, Z)).multiply(angular(p.roll))
 }
-function makeItems(road) {
-  return goods.map(([kind, a, b], i) => {
+function makeItems(road, positions, start) {
+  return positions.slice(start).map(([kind, a, b], index) => {
+    const i = start + index
     const cask = kind === 'barrel'
+    const support = positions[i - 1]
     const { x, z } = road.outside({ x: a, z: b }, cask ? 0.31 : 0.14)
     const p = {
       kind,
@@ -54,9 +73,9 @@ function makeItems(road) {
       vx: 0,
       vy: 0,
       vz: 0,
-      yaw: cask ? i * 1.26 : 0,
+      yaw: cask ? i * 1.26 : support ? atan2(support[2] - b, a - support[1]) : 0,
       roll: 0,
-      tilt: cask ? 0 : PI - 0.253,
+      tilt: cask ? 0 : kind === 'pike' ? -0.265 : PI - 0.253,
       lean: !cask,
       rolling: false,
       active: false,
@@ -86,19 +105,23 @@ function bounce(a, nx, nz, elasticity) {
   a.vz -= (1 + elasticity) * along * nz
 }
 
-export function streetProps(group, world, actor, ui, effect) {
+export function streetProps(group, world, actor, ui, effect, entries, positions = goods) {
   const { sim, will, folk } = world
-  const { root, hips, spine, limbs, height } = actor
+  const { root, spine, limbs, height } = actor
   const assets = propAssets(group)
-  const state = (will.props ??= { items: makeItems(world.road), index: -1, phase: 'free', since: 0, aim: 0 })
+  const state = (will.props ??= { items: [], index: -1, phase: 'free', since: 0, aim: 0 })
   const { items } = state
+  items.push(...makeItems(world.road, positions, items.length))
   const drawings = items.map((p, i) => assets(p.kind, i))
   const hit = new Set()
+  let contactTime = -1, swished = false
   const current = () => items[state.index]
   function begin(phase) {
     state.phase = phase
     state.since = sim.clock
     hit.clear()
+    contactTime = -1
+    swished = false
   }
 
   function depict(p, i, attached = false) {
@@ -114,7 +137,7 @@ export function streetProps(group, world, actor, ui, effect) {
     if (!visible) return
     const cask = p.kind === 'barrel',
       lying = abs(abs(p.tilt) - PI / 2) < 0.05
-    const altitude = max(0, shadow.y - floor(p) - (attached ? 0 : p.base || 0))
+    const altitude = max(0, shadow.y - (attached ? heightAt(shadow.x, shadow.z) : floor(p) + (p.base || 0)))
     shade.position.set(shadow.x, 0.004 + heightAt(shadow.x, shadow.z) + (attached ? 0 : p.base || 0), shadow.z)
     shade.rotation.y = p.yaw
     shade.scale.set(cask ? 0.96 : lying ? 2.4 * length(p) : 0.53, 1, cask ? 0.84 : 0.34)
@@ -129,7 +152,7 @@ export function streetProps(group, world, actor, ui, effect) {
     for (let i = 0; i < items.length; i++) {
       const p = items[i],
         d = dist(will, p)
-      if (d > 1.72 || p.y > 1.49 || hypot(p.vx, p.vz) > 2.46) continue
+      if (d > 1.72 || p.y - heightAt(will.x, will.z) > 1.49 || hypot(p.vx, p.vz) > 2.46) continue
       const aim = delta(atan2(p.x - will.x, will.z - p.z), yaw)
       if (abs(aim) > 1.92 && d > 0.83) continue
       const score = d + 0.83 * (1 - cos(aim))
@@ -152,7 +175,7 @@ export function streetProps(group, world, actor, ui, effect) {
         state.aim = atan2(p.x - will.x, p.z - will.z)
         begin('lift')
         effect('step', p)
-        ui.say(p.kind === 'barrel' ? 'Aim with the camera' : 'Face your target and swing')
+        ui.say(p.kind === 'barrel' ? 'Aim with the camera' : p.kind === 'pike' ? 'Face your target and thrust' : 'Face your target and swing')
       },
     ]
   }
@@ -247,6 +270,17 @@ export function streetProps(group, world, actor, ui, effect) {
   // Check contact along the moving shaft, in addition to its tip. The
   // wall test prevents hitting somebody through a shutter.
   function sweep(start, tip) {
+    const { kind } = current()
+    // One blow per swing. A haft that struck a door cannot hit the person
+    // behind it as the wood gives way.
+    if (entries && kind !== 'broom') {
+      if (hit.has(entries)) return
+      if (entries.impact(start, tip, 0.075, kind, kind === 'pike' ? 8 : 5)) {
+        hit.add(entries)
+        contactTime = sim.clock
+        return
+      }
+    }
     const x = tip.x - start.x,
       z = tip.z - start.z
     const reach = x * x + z * z || 1
@@ -264,9 +298,9 @@ export function streetProps(group, world, actor, ui, effect) {
       return true
     }
     for (const s of folk)
-      if (!s.away && touch(s, s.d.height * 0.01)) {
+      if (!s.away && touch(s, heightAt(s.x, s.z) + (s.y || 0) + s.d.height * 0.01)) {
         const a = atan2(s.x - will.x, s.z - will.z) - 0.61
-        startle(s, sin(a), cos(a), 0.95, current().kind === 'broom')
+        startle(s, sin(a), cos(a), 0.95, true)
       }
     for (const p of items)
       if (p !== current() && touch(p, p.y + 0.38)) {
@@ -292,7 +326,8 @@ export function streetProps(group, world, actor, ui, effect) {
     const cask = p.kind === 'barrel',
       lifting = state.phase === 'lift',
       casting = state.phase === 'throw',
-      swinging = state.phase === 'swing'
+      swinging = state.phase === 'swing',
+      pike = p.kind === 'pike'
     const pull = lifting ? ease(t, 0.072, 0.417) : 1
     const grip = lifting ? ease(t, 0, 0.172) : 1
     const dip = lifting ? arc(t, 0, 0.142, 0.434) : 0
@@ -301,19 +336,28 @@ export function streetProps(group, world, actor, ui, effect) {
     const wind = swinging ? arc(t, 0, 0.115, 0.245) : 0
     const sweepTime = swinging ? ease(t, 0.087, 0.39) : 0
     const reset = swinging ? ease(t, 0.376, 0.702) : 0
-    const drive = swinging ? arc(t, 0.107, 0.26, 0.517) : 0
+    // The point drops before the thrust. A hard strike recoils through
+    // both hands and shoulders, then the shaft settles back on guard.
+    const drive = !swinging ? 0 : pike
+      ? ease(t, 0.121, 0.28) * (1 - ease(t, 0.329, 0.612))
+      : arc(t, 0.107, 0.26, 0.517)
+    const align = pike && swinging ? ease(t, 0.091, 0.247) * (1 - ease(t, 0.387, 0.673)) : 0
+    const age = sim.clock - contactTime
+    const recoil = contactTime < 0 ? 0 : sin(34 * age) * exp(-13 * age)
+    const flex = contactTime < 0 ? 0 : sin(69 * age) * exp(-16 * age)
     if (lifting || swinging || casting) {
       const turn = delta(state.aim, will.angle)
       will.angle += clamp(turn, -0.26, 0.26)
       root.rotation.y = will.angle
     }
     const right = -1
-    const bodyTurn = right * (0.58 * wind - 0.88 * sweepTime) * (1 - reset)
+    const bodyTurn = pike ? -0.17 * wind + 0.07 * drive : right * (0.58 * wind - 0.88 * sweepTime) * (1 - reset)
     spine.rotation.x += 0.575 * dip + (cask ? -0.112 * pull + 0.097 * load + 0.201 * fling : 0.247 * drive)
-    spine.rotation.y += bodyTurn
+    spine.rotation.x -= 0.139 * recoil + (pike ? 0.055 * wind : 0)
+    spine.rotation.y += bodyTurn + 0.04 * recoil
     spine.rotation.z += right * (0.085 * wind - 0.141 * drive)
     actor.head.rotation.y -= 0.57 * bodyTurn
-    actor.head.rotation.x += 0.17 * dip - 0.1 * fling
+    actor.head.rotation.x += 0.17 * dip - 0.1 * fling + 0.106 * recoil - 0.13 * align
     const mesh = drawings[state.index].mesh
     const offset = cask
       ? vec(0, 0.161 - 0.047 * load + 0.191 * fling, 0.414 - 0.035 * load + 0.097 * fling)
@@ -322,8 +366,20 @@ export function streetProps(group, world, actor, ui, effect) {
           0.141 + 0.165 * wind + 0.025 * drive,
           0.296 + 0.13 * drive,
         )
-    const angle = right * lerp(1.031 + 0.69 * wind, -0.934, sweepTime) * (1 - reset)
-    const pitch = lerp(0.45 + 0.081 * sin(sim.clock * 2.77), 1.78, drive) - 0.173 * wind
+    // Bring the pike across the body with both hands, lower the point
+    // and drive it forward as the shoulder follows the rear hand.
+    if (pike)
+      offset.set(
+        -0.22 + 0.046 * drive,
+        0.187 + 0.054 * wind + 0.095 * drive + 0.026 * recoil,
+        0.19 - 0.096 * wind + 0.056 * drive - 0.112 * recoil,
+      )
+    const angle = pike
+      ? lerp(0.94 + 0.19 * wind, 0.062, align) + 0.035 * flex
+      : right * lerp(1.031 + 0.69 * wind, -0.934, sweepTime) * (1 - reset)
+    const pitch = pike
+      ? lerp(0.825 + 0.035 * sin(sim.clock * 2.77), 1.36, align) + 0.067 * flex
+      : lerp(0.45 + 0.081 * sin(sim.clock * 2.77), 1.78, drive) - 0.173 * wind
     const axis = cask ? vec(0, 1, 0) : vec(sin(angle) * sin(pitch), cos(pitch), cos(angle) * sin(pitch))
     const local = cask
       ? angular(0.069 * sin(sim.clock * 2.9), Z)
@@ -336,15 +392,16 @@ export function streetProps(group, world, actor, ui, effect) {
     mesh.quaternion.copy(orient(p)).slerp(turn, pull)
     const point = vec()
     for (const l of limbs) {
-      if (!cask && l.d !== right) {
+      if (!cask && !pike && l.d !== right) {
         l.shoulder.rotation.x += drive * 0.48 - wind * 0.29
         l.shoulder.rotation.z += l.d * (0.215 * drive + 0.2 * wind)
         continue
       }
       if (cask) point.set(l.d * 0.224, -0.027, -0.019)
-      else point.set(-right * 0.008, gripY(p), 0)
+      else point.set(-l.d * 0.008, gripY(p) + (pike && l.d !== right ? 0.26 : 0), 0)
       mesh.localToWorld(point)
       hold(l, spine.worldToLocal(point), grip)
+      l.grasp?.(lerp(0.16, cask ? 0.43 : 1.03, grip * (1 - fling)), cask ? 0.42 : 0)
     }
     depict(p, state.index, true)
     if (lifting && t >= 0.426) {
@@ -360,7 +417,10 @@ export function streetProps(group, world, actor, ui, effect) {
       begin('recover')
     }
     if (swinging) {
-      if (t >= 0.124 && t < 0.144) effect('swish', will)
+      if (!swished && t >= 0.124) {
+        effect('swish', will)
+        swished = true
+      }
       if (t > 0.145 && t < 0.418) {
         const hand = mesh.localToWorld(vec(0, gripY(p), 0))
         const tip = mesh.localToWorld(vec(0, length(p), 0))
@@ -377,16 +437,29 @@ export function streetProps(group, world, actor, ui, effect) {
   }
   function wall(p, r) {
     const { minX, minZ, maxX, maxZ } = sim.limits
-    // Where the place opens beyond the rectangle, only walls stop a throw.
-    const free = sim.beyond?.(p.x, p.z, 0)
-    const x = free ? p.x : clamp(p.x, minX + r, maxX - r),
-      z = free ? p.z : clamp(p.z, minZ + r, maxZ - r)
-    if (p.x !== x) p.vx *= -0.42
-    if (p.z !== z) p.vz *= -0.42
-    p.x = x
-    p.z = z
+    const inside = (x, z) =>
+      (x >= minX + r && z >= minZ + r && x <= maxX - r && z <= maxZ - r) || sim.beyond?.(x, z, 0)
+    // Stop at the edge of the actual street. The south walk extends
+    // hundreds of metres beyond the market rectangle.
+    const x = p.x + p.vx * DT, z = p.z + p.vz * DT
+    const next = { x: p.x, z: p.z, y: p.y + p.vy * DT }
+    if (inside(x, p.z)) next.x = x
+    else p.vx *= -0.42
+    if (inside(next.x, z)) next.z = z
+    else p.vz *= -0.42
+    const speed = hypot(p.vx, p.vz)
+    if (p.kind === 'barrel' && speed >= 4 && entries?.impact(p, next, r, p.kind, speed)) {
+      p.vx *= 0.38
+      p.vz *= 0.38
+      p.vy = max(0.54, p.vy * -0.18)
+      p.roll += 0.16
+      // The broken door is still in this tick's collision list.
+      return
+    }
+    p.x = next.x
+    p.z = next.z
     for (const b of world.road.nearby(p)) {
-      if ((!b.high && p.y > 1.54) || (b.top && p.y - floor(p) > b.top - 0.022)) continue
+      if ((!b.high && p.y - heightAt(p.x, p.z) > 1.54) || (b.top && p.y - floor(p) > b.top - 0.022)) continue
       const dx = p.x - clamp(p.x, b.x, b.X),
         dz = p.z - clamp(p.z, b.z, b.Z)
       const d = hypot(dx, dz)
@@ -405,22 +478,35 @@ export function streetProps(group, world, actor, ui, effect) {
       bounce(p, dx / d, dz / d, 0.46)
     }
   }
+  // The long shaft can come to rest beside a wall. Give it the nearest
+  // angle that keeps both ends on this side of the wall.
+  function settlePike(p) {
+    for (let i = 0; i <= 18; i++) {
+      const angle = p.yaw + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * PI / 18
+      const dx = length(p) * cos(angle), dz = length(p) * sin(angle)
+      if (world.road.line({ x: p.x - dx, z: p.z + dz }, { x: p.x + dx, z: p.z - dz }, 0.025)) {
+        p.yaw = angle
+        return
+      }
+    }
+  }
   function move(p, i) {
     const cask = p.kind === 'barrel',
       r = radius(p)
     if (p.lean) {
       const support = items[i - 1]
-      if (current() === support || dist(p, support) > 0.6 || support.rolling) wake(p, 0, 0)
+      if (!support || current() === support || dist(p, support) > 0.6 || support.rolling) wake(p, 0, 0)
     }
     // Barrels give when someone barges into them. A brush knocks the
     // propped tools over but doesn't send loose tools skating forever.
     if (cask || p.lean || p.active) {
       for (const s of sim.people) {
         if (s.away || (!s.index && sim.clock < p.ignore)) continue
-        if ((s.y || 0) > p.y + r || p.y - r > s.d.height / 100) continue
         const dx = s.x - p.x,
           dz = s.z - p.z
         if (abs(dx) > 1 || abs(dz) > 1) continue
+        const feet = heightAt(s.x, s.z) + (s.y || 0)
+        if (feet > p.y + r || p.y - r > feet + s.d.height / 100) continue
         const d = hypot(dx, dz),
           overlap = s.r + r - d
         if (overlap <= 0) continue
@@ -446,8 +532,6 @@ export function streetProps(group, world, actor, ui, effect) {
       }
     }
     if (!p.active) return
-    p.x += p.vx * DT
-    p.z += p.vz * DT
     wall(p, r)
     const speed = hypot(p.vx, p.vz)
     if (cask) {
@@ -479,6 +563,7 @@ export function streetProps(group, world, actor, ui, effect) {
       p.vz *= drag
       if (!hard && speed < 0.053 && (cask ? !p.rolling || p.tilt <= -1.57 : abs(p.tilt - PI / 2) < 0.01)) {
         p.vx = p.vz = 0
+        if (p.kind === 'pike') settlePike(p)
         p.active = false
       }
     }
@@ -499,12 +584,16 @@ export function streetProps(group, world, actor, ui, effect) {
       knock(p, impact)
     }
   }
-  function step() {
+  let remaining = 0
+  function step(dt = DT) {
     carry()
+    remaining += dt
+    const steps = Math.floor(remaining / DT)
+    remaining -= steps * DT
     for (let i = 0; i < items.length; i++) {
       const p = items[i]
       if (p === current()) continue
-      move(p, i)
+      for (let k = 0; k < steps; k++) move(p, i)
       depict(p, i)
     }
   }

@@ -19,7 +19,11 @@ const each = (dir, suffix) =>
     .sort()
 const groups = {
   // Plain logic with no browser: the clock, the save, ids, ground, the frame budget.
-  world: each('world', '.mjs').map((f) => ['world-' + f.slice(0, -4), node('world/' + f)]),
+  world: [
+    ...each('world', '.mjs').map((f) => ['world-' + f.slice(0, -4), node('world/' + f)]),
+    ['street-layout', node('street-layout.mjs')],
+    ['street-rooms', node('street-rooms.mjs')],
+  ],
   // The writing system. stored.mjs is a helper, not a check.
   writing: each('writing', '.mjs')
     .filter((f) => f !== 'stored.mjs')
@@ -27,10 +31,18 @@ const groups = {
   // Walking each place, saving and reloading.
   walk: [
     ['walk', node('walk.mjs')],
+    ['street-doors', node('street-doors.mjs')],
     ['west-flow', node('west.mjs', 'flow')],
     ['west', node('west.mjs')],
+    ['chain', node('chain.mjs')],
     ['home', node('home.mjs')],
+    ['houses', node('houses.mjs')],
+    ['court', node('court.mjs')],
+    ['hands', node('hands.mjs')],
     ['agility', node('agility.mjs')],
+    ['magpie', node('magpie.mjs', '--file')],
+    ['light-fingers', node('light-fingers.mjs', '--file')],
+    ['scaffold-grab', node('scaffold-grab.mjs', 'release/The Western Walk.html')],
     ['places-layout', node('places.mjs', 'layout')],
     ['places', node('places.mjs')],
     ['light', node('light.mjs')],
@@ -58,7 +70,7 @@ const groups = {
     ['rose-stage', node('rose-stage.mjs')],
   ],
   // Bodies, clothes, movement and the workshop.
-  figures: ['drape', 'figures', 'footing', 'gait', 'leaps', 'props', 'score', 'stature', 'lab', 'workshop', 'workshop-motion'].map(
+  figures: ['character-motion', 'drape', 'figures', 'footing', 'gait', 'leaps', 'props', 'score', 'stature', 'lab', 'workshop', 'workshop-motion'].map(
     (name) => [name, node(name + '.mjs')],
   ),
 }

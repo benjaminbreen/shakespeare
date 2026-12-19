@@ -62,6 +62,28 @@ export function fall(x) {
   return (under(u + soften) - under(u - soften)) / (2 * soften)
 }
 
+// The northern gable of the Paul's Head. The road falls 42 cm across
+// the front, but the boards and the sill are level with the door centre.
+export const paulsHead = {
+  x: -117.7,
+  z: axis + 3,
+  y: fall(-117.7),
+  width: 9.4,
+  depth: 13,
+  seed: 59313,
+}
+
+// Flatten just the paving at the jambs. Keep the rest of Paul's Chain
+// on its old grade, including the approach from either end of the hill.
+export function streetHeight(x, z) {
+  const dx = Math.abs(x - paulsHead.x)
+  const dz = z - paulsHead.z
+  if (dx > paulsHead.width / 2 || dz < -0.6 || dz > paulsHead.depth) return fall(x)
+  if (dz > 0) return paulsHead.y
+  const u = Math.min(1, Math.max(0, (1.6 - dx) / 0.6)) * (1 + dz / 0.6)
+  return fall(x) * (1 - u) + paulsHead.y * u
+}
+
 // The common stair: three metres wide, down from the wharf edge to a
 // landing at the water. Invented for the game, following Route.md's
 // suggestion of 2–3 m of drop over 4–6 m.
@@ -98,7 +120,7 @@ export const patch = {
   // Past the edge of the wharf the ground is the river, so that a camera
   // behind Will on the stair may stand out over the water.
   at(x, z) {
-    return { y: onStair(x, z) ? stairAt(x) : x < wharfEdge ? water : fall(x), weight: 1 }
+    return { y: onStair(x, z) ? stairAt(x) : x < wharfEdge ? water : streetHeight(x, z), weight: 1 }
   },
 }
 
@@ -129,6 +151,8 @@ export const ways = {
   cloister: [-105, -95, -197, -170],
   gate: [-112.5, -104, -197, -191],
   chain: [-163, -111.5, fronts.chainWest, fronts.chainEast],
+  // Overlap the street so a body with a radius can cross the sill.
+  paulshead: [paulsHead.x - paulsHead.width / 2, paulsHead.x + paulsHead.width / 2, paulsHead.z - 1, paulsHead.z + paulsHead.depth],
   carter: [-136.25, -131.75, -214, -183],
   knight: [-167.25, -161.75, -206, -180],
   hill: [-235.5, -160, fronts.hillWest, fronts.hillEast],

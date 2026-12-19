@@ -1,10 +1,15 @@
 import { toLocal } from '../world/thames.js'
-import { wharfEdge } from '../south/plan.js'
+import { paulsHead, wharfEdge } from '../south/plan.js'
 const { abs, min, max, sin, cos, hypot } = Math
 export const clamp = (n) => max(0, min(1, n))
 export function floorAt(district, room, x, z, onDeck) {
   if (onDeck) return 'wood'
   if (room) {
+    if (
+      district?.house &&
+      ['kitchen-court', 'hall', 'passage', 'foregate', 'bay', 'kitchen', 'vestibule'].includes(room)
+    )
+      return 'stone'
     if (room === 'farm' || room === 'bakehouse') return 'stone'
     if (room === 'chamber' && abs(x + 24.557) < 0.58 && abs(z + 6.464) < 1.015) return 'mat'
     return 'wood'
@@ -21,7 +26,7 @@ export function floorAt(district, room, x, z, onDeck) {
 export function surroundings({ district, p, room, weather, period, ride, yaw, writing, t, deck }) {
   const id = district?.id || 'bank'
   const city = id === 'city',
-    home = id === 'helen',
+    home = id === 'helen' || id === 'magpie',
     bank = id === 'bank'
   // Bankside is heard in its own numbers (src/world/thames.js). On a ride
   // Will's position is his seat in the boat, so he is put on the water.
@@ -63,10 +68,21 @@ export function surroundings({ district, p, room, weather, period, ride, yaw, wr
       : id === 'hamlet'
         ? near(6.8, -5.4, 17) * 0.55
         : 0
-  const hearth = room === 'chamber' ? [-22.69, -9.45] : bank && room ? [-12.1, 11.8] : null
+  const hearth =
+    room === 'hall' || room === 'bay'
+      ? [-37.25, 16.25]
+      : room === 'gallery'
+        ? [-30.5, -0.95]
+        : room === 'chamber'
+          ? [-22.69, -9.45]
+          : room === 'paulshead'
+            ? [paulsHead.x, paulsHead.z + paulsHead.depth - 1.1]
+            : bank && room
+              ? [-12.1, 11.8]
+              : null
   const fire = hearth
     ? 0.32 + 0.68 * near(...hearth, 6)
-    : ['inn', 'bakehouse', 'farm'].includes(room)
+    : ['inn', 'bakehouse', 'farm', 'kitchen'].includes(room)
       ? 0.78
       : 0
   const bell = home ? [-53.34, 0] : city ? [-2, -73.5] : [-14, 26]

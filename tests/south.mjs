@@ -11,7 +11,11 @@ import { heightAt } from '../src/world/ground.js'
 import { patch, junctions, fronts, wharfEdge, stair, axis } from '../src/south/plan.js'
 
 const shots = process.argv.includes('shots')
-const game = await start({ out: 'review/south', log: (s) => s.startsWith('!') && console.log(s) })
+const game = await start({
+  source: process.argv.includes('--file') ? 'release/Shakespeare in Trouble.html' : 'dev',
+  out: 'review/south',
+  log: (s) => s.startsWith('!') && console.log(s),
+})
 await game.open('city')
 const failures = []
 const check = (ok, message) => {
@@ -76,7 +80,7 @@ for (const [name, target] of route) {
 // He cannot leave the street. Each push runs for three seconds into a wall,
 // a closure or the river.
 const pushes = [
-  ['into the Paul’s Head', [-120, axis], 180, (x, z) => z < fronts.chainEast],
+  ['through the wall beside the Paul’s Head door', [-120, axis], 180, (x, z) => z < fronts.chainEast],
   ['into the Bakehouse', [-120, axis], 0, (x, z) => z > fronts.chainWest],
   ['past the cart in Carter Lane', [-134, -186], 180, (x, z) => z < -180.5],
   ['past the blind house in Carter Lane', [-134, -208], 0, (x, z) => z > -214.3],

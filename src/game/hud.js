@@ -1,0 +1,343 @@
+// What the HUD does on its own: the title that gives way to the errand in
+// hand, the keys for moving that go once each has been used, and Will's
+// likeness in the crest.
+import * as T from 'three'
+import { G, $, hypot, vec } from './session.js'
+import { cam } from './stage.js'
+import { roamMoves } from './player.js'
+import { help } from './panels.js'
+import { pause } from './front.js'
+
+// Seconds of play for which the title stands before it gives way.
+const titleFor = 6
+let header,
+  cameo,
+  played = 0,
+  held = false,
+  letGo = 0,
+  sitter = null
+
+// The keys for moving, and how much use teaches each: seconds of walking,
+// pixels of dragging, seconds of running, one jump. What has been learned
+// belongs to the device, like the settings, and is kept under its own key.
+const lessons = { walk: 2.4, look: 260, run: 1.2, jump: 1 }
+const used = { walk: 0, look: 0, run: 0, jump: 0 }
+const learnedKey = 'sit-keys-learned'
+const learned = new Set()
+let dragged = 0
+
+function teach(name, at) {
+  if (learned.has(name)) return
+  learned.add(name)
+  const el = document.querySelector('[data-learn=' + name + ']')
+  if (!el) return
+  if (at === undefined) {
+    el.hidden = true
+    return
+  }
+  el.classList.add('learned')
+  setTimeout(() => (el.hidden = true), 1500)
+  try {
+    localStorage.setItem(learnedKey, [...learned].join(' '))
+  } catch {
+    // Without storage the keys are taught again next time.
+  }
+}
+
+function learn(dt) {
+  if (learned.size === 4 || G.mode) return
+  const k = G.keys
+  const walking =
+    ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].some((c) => k.has(c)) ||
+    hypot(G.stickX, G.stickY) > 0.3
+  if (walking) used.walk += dt
+  if (walking && (k.has('ShiftLeft') || k.has('ShiftRight'))) used.run += dt
+  if (k.has('Space')) used.jump = 1
+  const travel = G.drag?.travel || 0
+  if (travel > dragged) used.look += travel - dragged
+  dragged = travel
+  for (const name in lessons) if (used[name] >= lessons[name]) teach(name, G.t)
+}
+
+// The pointer has come onto the crest, or left the header.
+function hold(on) {
+  if (held === on) return
+  held = on
+  header.toggleAttribute('data-held', on)
+  if (on) sitter.sit()
+  else letGo = performance.now()
+  face()
+}
+
+function face() {
+  const now = held || (!G.place.heist && played < titleFor) ? 'title' : 'errand'
+  if (header.dataset.face !== now) header.dataset.face = now
+}
+
+// Will's head and shoulders, drawn in the ring of the crest: the very
+// figure that walks the street, as he stands at this moment, against the
+// blue of a limner's miniature. It has a renderer of its own, made the
+// first time it is asked for, and draws only while the crest is held.
+function likeness(canvas) {
+  let renderer,
+    ready = false,
+    failed = false,
+    width = 0
+  const room = new T.Scene(),
+    lens = new T.PerspectiveCamera(25, 1, 0.05, 9),
+    mount = new T.Group()
+  mount.matrixAutoUpdate = false
+  room.add(mount)
+  const lamp = (tone, power, x, y, z) => {
+    const l = new T.DirectionalLight(tone, power)
+    l.position.set(x, y, z)
+    room.add(l)
+  }
+  room.add(new T.HemisphereLight(0xfff2e8, 0x8d97b4, 1.15))
+  lamp(0xffe2b8, 2.3, -1.6, 1.9, 2.6)
+  lamp(0xffc980, 2.4, 1.9, 1.5, -1.7)
+  lamp(0xbcd6ff, 0.5, 2.6, 0.6, 1.4)
+  const eyes = vec(),
+    size = new T.Matrix4()
+
+  // Stand Will in the room for one drawing, then put him back. His own
+  // place in the street is undone, not changed: the walk, the save and the
+  // contact of his feet all read it.
+  function seated(draw) {
+    const will = G.will,
+      actor = will?.root
+    if (!actor?.parent) return
+    const parent = actor.parent,
+      visible = actor.visible
+    actor.updateMatrix()
+    mount.matrix
+      .copy(actor.matrix)
+      .invert()
+      .premultiply(size.makeScale(will.height, will.height, will.height))
+    mount.matrixWorldNeedsUpdate = true
+    mount.add(actor)
+    actor.visible = true
+    try {
+      room.updateMatrixWorld(true)
+      // The camera keeps to his eyes, so the face holds still in the ring
+      // while he walks, and stands a little to his left.
+      eyes.set(0, 0.075, 0.03)
+      will.head.localToWorld(eyes)
+      const k = will.height,
+        a = 0.36
+      lens.position.set(eyes.x + Math.sin(a) * 1.08 * k, eyes.y + 0.02 * k, eyes.z + Math.cos(a) * 1.08 * k)
+      lens.lookAt(eyes.x, eyes.y - 0.052 * k, eyes.z)
+      draw()
+    } finally {
+      actor.visible = visible
+      mount.remove(actor)
+      parent.add(actor)
+    }
+  }
+  function fit() {
+    const w = canvas.clientWidth
+    if (!w || w === width) return
+    width = w
+    renderer.setPixelRatio(Math.min(devicePixelRatio * 1.28, 3))
+    renderer.setSize(w, w, false)
+  }
+  function make() {
+    try {
+      renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
+    } catch {
+      failed = true
+      return
+    }
+    fit()
+    // The first drawing builds his materials for this renderer. Where the
+    // browser can, that is done off to one side, and the crow stays until
+    // the likeness is ready.
+    seated(() => {
+      const done = () => (ready = true)
+      if (renderer.compileAsync) renderer.compileAsync(room, lens).then(done, done)
+      else done()
+    })
+  }
+  return {
+    sit() {
+      if (!renderer && !failed) make()
+    },
+    // Each frame. `showing` while the crest is held. `closing` for a moment
+    // after, so that the ring shuts on a living face.
+    frame(showing, closing) {
+      const drawn = ready && !failed && (showing || closing)
+      if (drawn) {
+        fit()
+        seated(() => renderer.render(room, lens))
+      }
+      cameo.classList.toggle('sitting', drawn && showing)
+    },
+  }
+}
+
+export function startHud() {
+  header = $('hud').querySelector('header')
+  cameo = $('cameo')
+  sitter = likeness($('likeness'))
+  try {
+    for (const name of (localStorage.getItem(learnedKey) || '').split(' ')) if (name in lessons) teach(name)
+  } catch {
+    // Nothing kept.
+  }
+  cameo.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'touch') hold(true)
+  })
+  header.addEventListener('pointerleave', () => hold(false))
+  cameo.addEventListener('focus', () => {
+    if (cameo.matches(':focus-visible')) hold(true)
+  })
+  cameo.addEventListener('blur', () => hold(false))
+  cameo.onclick = () => {
+    cameo.blur()
+    hold(false)
+    if (!G.mode && !G.ride) G.writing?.open('person')
+  }
+  $('errand').onclick = help
+  $('logotype').onclick = () => pause()
+  // A new errand is written in afresh.
+  const errand = $('hue')
+  new MutationObserver(() => {
+    if (header.dataset.face !== 'errand') return
+    errand.classList.remove('fresh')
+    void errand.offsetWidth
+    errand.classList.add('fresh')
+  }).observe($('task'), { childList: true, characterData: true, subtree: true })
+  errand.addEventListener('animationend', () => errand.classList.remove('fresh'))
+}
+
+// Each frame of play.
+export function hud(dt) {
+  if (!G.mode) played += dt
+  face()
+  awareness()
+  courseHud()
+  learn(dt)
+  sitter.frame(held, performance.now() - letGo < 560)
+}
+
+const mark = vec()
+const devices = {
+  purse: 'M17 14L15 10L20 12L25 10L23 14Q33 27 20 27Q7 27 17 14M16 15H25M20 18V24M18 21H22',
+  letter: 'M11 13H29V25H11ZM11 13L20 20L29 13M12 24L17 18M28 24L23 18',
+  book: 'M20 14Q16 11 11 12V25Q16 24 20 27Q24 24 29 25V12Q24 11 20 14V27M14 16L17 17M14 19L17 20',
+  key: 'M18 17A4 4 0 1 0 18.1 17M18 17L27 26L29 24M23 22L25 20',
+  ring: 'M20 16A5.5 5.5 0 1 0 20.1 16M20 16L15 12L17 10H23L25 12Z',
+  silk: 'M12 16Q18 6 22 17Q26 7 28 14Q26 20 21 18L27 26L23 25L20 20L16 27L12 26L19 18Q15 20 12 16Z',
+}
+function awareness() {
+  const panel = $('watchful'),
+    marker = $('quarry'),
+    pebble = $('pebble')
+  const a = G.thief.status
+  const visible = !G.mode && !G.hidden && !G.ride && !G.composition && !G.place.heist?.done
+  panel.hidden = !visible || !(a.quiet || a.count || a.key || a.exposure)
+  const hot = a.alert || a.exposure > 0.05
+  if (!panel.hidden) {
+    const name = a.hidden
+      ? 'Under cover'
+      : a.watcher
+        ? a.watcher.name + ' sees you'
+        : a.alert
+          ? 'Spotted'
+          : a.exposure > 0.05
+            ? 'Suspicious'
+            : a.quiet
+              ? 'Unseen'
+              : a.count
+                ? 'Getting away'
+                : 'Key in hand'
+    const haul = [a.key && (a.quiet || a.count) ? 'Brass key' : '', a.count ? a.count + ' in hand' : '']
+      .filter(Boolean)
+      .join(' · ')
+    panel.classList.toggle('danger', hot && !a.hidden)
+    if ($('attention').textContent !== name) $('attention').textContent = name
+    if ($('takings').textContent !== haul) $('takings').textContent = haul
+    panel.style.setProperty('--seen', Math.min(1, a.exposure || a.watcher?.seen * 0.55 || 0))
+    pebble.hidden = !G.thief.canToss()
+    if (!pebble.hidden) {
+      const label = a.cooldown ? 'Ready in ' + Math.ceil(a.cooldown) + 's' : 'Throw pebble'
+      if (pebble.lastChild.textContent !== label) pebble.lastChild.textContent = label
+      pebble.disabled = !!a.cooldown
+    }
+  }
+  const item = a.focused
+  marker.hidden = true
+  if (!visible || !item || item.edge || G.place.household?.peek()) return
+  const kind = item.boxed && G.thief.locked ? 'key' : item.item.kind
+  mark.copy(item.point)
+  mark.y += item.actor ? 1.13 * item.actor.height : item.boxed ? 0.55 : 0.4
+  cam.updateMatrixWorld()
+  mark.project(cam)
+  if (mark.z > 1 || mark.z < -1 || Math.abs(mark.x) > 0.93 || Math.abs(mark.y) > 0.77) return
+  marker.hidden = false
+  if (marker.dataset.kind !== kind) {
+    marker.dataset.kind = kind
+    $('token').setAttribute('d', devices[kind])
+  }
+  marker.classList.toggle('danger', hot && !a.hidden)
+  marker.style.left = 50 + mark.x * 50 + '%'
+  marker.style.top = 50 - mark.y * 50 + '%'
+}
+const touchControls = matchMedia('(pointer:coarse), (max-width:690px)')
+function promptText(text) {
+  if (!touchControls.matches) return text
+  return text
+    .replace(/A D|W S/g, 'Stick')
+    .replace(/\bSpace\b/g, '↑')
+    .replace(/\bZ  /g, 'Sneak  ·  ')
+    .replace(/\b[QCX] (?:· )?/g, '')
+    .replace(/·  Stick$/, 'with the stick')
+}
+let courseVisible = false
+function courseHud() {
+  const { heist, course } = G.place
+  const theft = G.thief.hint()
+  if (!courseVisible && !heist && !course && !G.city && !theft) return
+  courseVisible = !!(heist || course || G.city || theft)
+  const cue = $('cue'),
+    lip = $('lip'),
+    errand = $('errand')
+  const active = !G.mode && !G.hidden && !G.ride && !G.composition
+  const route = active && (course || G.city) ? (G.city?.moves || roamMoves).guide() : null
+  const courseHint = active && heist ? heist.cue(route) : route
+  const grip = (G.city?.world.will || G.traveller).motion.grip
+  const hint = active && theft && !grip && !heist?.guard.danger ? theft : courseHint
+  if (errand.hidden !== !heist) errand.hidden = !heist
+  if (heist && errand.lastChild.textContent !== heist.objective)
+    errand.lastChild.textContent = heist.objective
+  if (cue.hidden !== !hint?.text) cue.hidden = !hint?.text
+  if (!cue.hidden) {
+    const text = promptText(hint.text)
+    if (cue.firstChild.textContent !== text) cue.firstChild.textContent = text
+    cue.classList.toggle('danger', !!hint.danger)
+    cue.classList.toggle('now', !!hint.meter && hint.odds === 1)
+    if (cue.lastChild.hidden !== !hint.meter) cue.lastChild.hidden = !hint.meter
+    if (hint.meter) cue.lastChild.style.transform = 'scaleX(' + hint.meter + ')'
+  }
+  const option = heist?.guard.option
+  const fight = option === 'cut' || option === 'seize' || (heist?.guard.danger && !route?.drop)
+  const hide = (button, value) => {
+    if (button.hidden !== value) button.hidden = value
+  }
+  hide($('cut'), !fight && !option)
+  hide($('thrust'), !fight)
+  hide($('defend'), !fight && !route?.drop)
+  const primary = option === 'dive' ? 'Dive' : option === 'seize' ? 'Disarm' : 'Cut'
+  const secondary = fight ? 'Parry' : (G.city?.world.will || G.traveller).motion.grip ? 'Drop' : 'Hang'
+  if ($('cut').textContent !== primary) $('cut').textContent = primary
+  if ($('defend').textContent !== secondary) $('defend').textContent = secondary
+  if (!route?.aim || heist?.guard.danger || option) return hide(lip, true)
+  const { x, y, z } = route.aim
+  cam.updateMatrixWorld()
+  mark.set(x, y + G.place.groundAt(x, z) + 0.09, z).project(cam)
+  if (Math.abs(mark.x) > 0.96 || Math.abs(mark.y) > 0.95 || mark.z > 1 || mark.z < -1) return hide(lip, true)
+  lip.style.left = 50 + mark.x * 50 + '%'
+  lip.style.top = 50 - mark.y * 50 + '%'
+  lip.classList.toggle('risk', route.odds < 1)
+  hide(lip, false)
+}

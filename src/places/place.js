@@ -6,7 +6,7 @@
 // coordinates. A place may keep its own numbers inside.
 //
 // place = {
-//   id                 'bank', 'city', 'edge', 'village', 'hamlet' or 'helen'
+//   id                 'bank', 'city', 'edge', 'village', 'hamlet', 'helen', 'magpie' or 'windsor'
 //   name, label        the title of the walk and the county line in the HUD
 //   north              the compass bearing of north, in radians
 //   guide              { title, text, sources() } for the guide panel
@@ -37,6 +37,10 @@
 // }
 //
 // `s` is the game's shared state, G in src/game/session.js.
+import { magpie } from '../play/heist.js'
+import { yardDecks, yardRope } from '../play/route.js'
+import { openHouse } from '../houses/household.js'
+import { openShops } from '../west/company.js'
 import { atHome, prepareHome, neighbour, trade } from '../helens/home.js'
 import { westViews, districtName, landmarks } from '../west/walk.js'
 import { readWalk } from '../cheap/save.js'
@@ -49,7 +53,9 @@ const { sin, cos, atan2, hypot } = Math
 // [least x, most x, least z, most z]. The City's limits are also kept in
 // src/cheap/clock.js as sim.limits, which hold the City's people and props
 // inside the same edge; change both together.
-const bounds = {
+export const bounds = {
+  magpie: [-8, 8, -16, 16],
+  windsor: [-43, 36, -12, 24],
   helen: [-68.18, 44.9, -36.2, 36.7],
   city: [-31.6, 36, -165, 36.3],
   other: [-37, 37, -36, 36],
@@ -57,9 +63,10 @@ const bounds = {
 
 // Is any solid box in the way of a body of radius r at x, z. A lintel only
 // stops what passes under it.
-export function blocked(blocks, x, z, r) {
+export function blocked(blocks, x, z, r, height = 0) {
   for (const b of blocks)
-    if (b.high !== 'lintel' && x > b.x - r && x < b.X + r && z > b.z - r && z < b.Z + r) return true
+    if ((!b.top || b.top > height + 0.008) && b.high !== 'lintel' && x > b.x - r && x < b.X + r && z > b.z - r && z < b.Z + r &&
+      (!b.parts || blocked(b.parts, x, z, r, height))) return true
   return false
 }
 // Would a solid box hide Will from a camera at x, y, z.
@@ -68,25 +75,31 @@ export function screened(blocks, x, y, z) {
     (b) =>
       b.high &&
       (!b.top || y < b.top + 0.08) &&
-      (b.high !== 'lintel' || y > 2.22) &&
+      (b.high !== 'lintel' || y > (b.bottom ?? 2.22)) &&
       x > b.x - 0.21 &&
       x < b.X + 0.21 &&
       z > b.z - 0.21 &&
-      z < b.Z + 0.21,
+      z < b.Z + 0.21 &&
+      (!b.parts || screened(b.parts, x, y, z)),
   )
 }
 // Indoors, a camera above the ceiling or below the floor of Will's room
 // would not see him.
 export function underRoof(place, e, p) {
-  if (!place.roomAt(p.x, p.z)) return false
+  const room = place.roomAt(p.x, p.z)
+  if (!room || room.outside) return false
   const floor = place.groundAt(p.x, p.z)
-  return e.y > floor + 2.79 || e.y < floor + 0.12
+  return e.y > (room.ceiling ?? floor + 2.79) || e.y < floor + 0.12
 }
 
 const texts = {
-  city: 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the commonplace book. At the Little Conduit, climb the scaffold on the left or pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.',
+  magpie:
+    'New players come and go. Search the boards, look behind the red hanging or try the desk. Take what you like and leave by the green gate. To open a locked box, pinch Ned’s key from behind or look along the gallery lip. Hold sideways to shimmy round a corner. A running start improves a risky catch. Tap Space once if you slip. Leap as the rope swings towards the gallery. Crouch behind the hanging to hide and listen. The yard, its lodgers and their plays are invented.',
+  city: 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Go behind the counter to fold a sheet. On the south side of Paul’s look for the tavern at the Chain. You can listen through the hatch beyond the right arch. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the commonplace book. At the Little Conduit use E on the ladder or Space to catch the side of the scaffold. Pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.',
   helen:
-    'Look for the green door on the north side of the close. E takes you upstairs. At the table you can write your own lines and copy remarks from neighbours or Cheapside. Visit the pump, both doors of the church and the washing by the little garden. Press J to return to the close.',
+    'Look for the green door on the north side of the close. E takes you upstairs. At the table you can write your own lines and copy remarks from neighbours or Cheapside. Visit the pump, both doors of the church and the washing by the little garden. South of the belfry, pass through the arch into Crosby Place. Z lets you creep behind the arras. Press J to return to the close.',
+  windsor:
+    'The lodgings stand across Kitchen Court from the stair. Find out who sleeps where before taking up the linen. Speak with E, creep with Z and open the travel book with G.',
   other:
     'Walk through a signed doorway and press E to examine the work inside. G opens the travel book. Look for an entry beside the local landmark.',
 }
@@ -95,24 +108,42 @@ const texts = {
 // the walk may ask of the game: say, display, close, record, inspect,
 // visit, place, roam and cross.
 export function generated(district, game) {
-  const { id, recipe, close } = district
+  const { id, recipe, close, house } = district
+  const household = house && openHouse(district, game)
+  const heist = district.yard && magpie(district, game)
   const city = id === 'city'
+  const shops = city ? openShops(district, game) : null
   const [x0, x1, z0, z1] = bounds[id] || bounds.other
   // Where Will may start on this walk, by name. A stop of St Helen's comes
   // before a shop door, and a door before one of the City's views.
   const doors = {}
   for (const room of district.rooms) if (!Object.hasOwn(doors, room.key)) doors[room.key] = room.approach
-  const starts = { start: recipe.start, ...(city ? westViews : {}), ...doors, ...close?.stops }
+  const starts = {
+    start: recipe.start,
+    ...(city ? westViews : {}),
+    ...doors,
+    ...close?.stops,
+    ...household?.starts,
+  }
   // St Helen's sets out the draft on the desk and the washing on the line.
   if (close) prepareHome(close)
   const place = {
     id,
+    household,
+    entries: district.entries,
+    heist,
+    course: !heist ? (district.entries.decks.length ? {
+      decks: district.entries.decks, scale: game.will.height, clear: (x, z) => place.free(x, z, 0.29),
+    } : null) : {
+      decks: [...yardDecks, ...district.entries.decks], rope: yardRope, scale: game.will.height, vault: true, roll: true,
+      clear: (x, z) => !blocked(district.blocks, x, z, 0.29, Infinity),
+    },
     name: recipe.name,
     label: recipe.label,
     north: recipe.north || 0,
     guide: {
       title: recipe.name,
-      text: texts[city ? 'city' : close ? 'helen' : 'other'],
+      text: texts[id] || texts.other,
       sources: () => game.record(recipe),
     },
     root: district.root,
@@ -123,21 +154,31 @@ export function generated(district, game) {
     stream: district.stream,
     // The rectangle, and any ground the walk opens beyond it: the City's
     // way south to the river (src/south/plan.js).
-    free(x, z, r) {
+    free(x, z, r, height = 0) {
       if ((x < x0 || x > x1 || z < z0 || z > z1) && !district.open?.(x, z, r)) return false
-      return !blocked(place.blocks, x, z, r)
+      if (heist && height < 1.25 && !heist.free(x, z, r)) return false
+      return !blocked(place.blocks, x, z, r, height) && (!house || household.free(x, z, r))
     },
     // A floor or the paving, on the ground as it rises and falls
     // (src/world/ground.js).
     groundAt(x, z) {
       const room = district.roomAt(x, z)
+      if (room?.street) return room.baseY + room.floor
       return (room ? (room.floor ?? 0.036) : 0.001) + heightAt(x, z)
     },
-    setDown: (x, z) => place.groundAt(x, z),
+    setDown(x, z, level = 0) {
+      if (house) house.level = level
+      const floor = place.groundAt(x, z)
+      if (house) house.level = floor
+      return floor
+    },
     roomAt: district.roomAt,
     // A camera under the ground of a slope is hidden as well.
     walled: (e, p) =>
-      e.y < heightAt(e.x, e.z) + 0.15 || underRoof(place, e, p) || screened(place.blocks, e.x, e.y, e.z),
+      e.y < place.groundAt(e.x, e.z) + 0.14 ||
+      underRoof(place, e, heist ? e : p) ||
+      house?.screens(e) ||
+      screened(place.blocks, e.x, e.y, e.z),
     shown: () => true,
     who(m) {
       const name = close && neighbour(m.story)
@@ -146,8 +187,12 @@ export function generated(district, game) {
     placeName: (p) =>
       district.roomAt(p.x, p.z)?.name || close?.name(p) || (city ? districtName(p) : recipe.name),
     offers(s, offer) {
+      if (district.entries.roomAt(s.p.x, s.p.z)) return
+      if (heist) return heist.offers(s, offer)
+      if (household?.offers(s, offer)) return
       const { p, yaw } = s
       const q = district.roomAt(p.x, p.z)
+      if (q && shops?.offers(s, q, offer)) return
       const door = district.rooms.find((k) => hypot(p.x - k.x, p.z - k.z) < 3.44)
       const facingDoor = door && cos(atan2(door.x - p.x, p.z - door.z) - yaw) > 0.9
       const conversation = s.city?.near()
@@ -174,13 +219,8 @@ export function generated(district, game) {
           sleep: () => s.writing.bedtime(),
           rememberLine: (name, line) => s.writing.keep(name, line, 'voice', true),
           get lines() {
-            return s.bookOfCheap?.lines || readWalk(s.seed)?.lines || []
+            return [...(s.bookOfCheap?.lines || readWalk(s.seed)?.lines || []), ...s.writing.houseLines()]
           },
-        })
-      else if (q?.key === 'greyhound')
-        offer('Read the dedication', () => {
-          s.focus = q
-          s.city.dedication()
         })
       else if (q) offer('Examine · ' + q.title, () => game.record(q, true))
       else if (
@@ -215,12 +255,20 @@ export function generated(district, game) {
     carry() {},
     update(t, dt, s) {
       district.update(t, s.p)
+      heist?.update(t, dt, s)
+      household?.update(t, dt, s)
+      shops?.update(t, dt, s)
       close?.writer?.update(t, s.mode === 'object' && !!s.focus?.writing && !s.focus.paper)
     },
     // river.js lights the generated walks itself, inside draw(), through
     // district.light(t, cam, lamps), because it holds the lamps.
     light() {},
-    dispose: district.dispose,
+    dispose() {
+      heist?.dispose()
+      household?.dispose()
+      shops?.dispose()
+      district.dispose()
+    },
   }
   return place
 }

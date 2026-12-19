@@ -385,8 +385,21 @@ export function stocks() {
        #include <map_fragment>
        vec2 strokeUV=vec2(mortar.x+mortar.z,mortar.y);
        float patchy=texture2D(powder,strokeUV*.163).r-.5;
+       // Sample across long timbers as well as up the wall. The slow
+       // variation survives at a distance and breaks up repeated courses.
+       vec2 grainUV=strokeUV+vec2(.24*mortar.y,.57*mortar.z-.32*mortar.x);
+       float fleck=texture2D(powder,grainUV*2.27).r-.5;
+       float age=texture2D(powder,grainUV*.36).r-.5;
        float foot=1.-smoothstep(-.06,.92+patchy*1.45,mortar.y-texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r);
        diffuseColor.rgb*=vec3(1.+.17*patchy)*(1.-vec3(.46,.456,.398)*foot)*(1.-waterFilm*.098);
+       ${
+         key === 'stone' || key === 'brick' ?
+          `diffuseColor.rgb*=1.+age*vec3(.24,.29,.32)+fleck*.17;
+           diffuseColor.rgb+=vec3(.073,.041,.011)*smoothstep(.15,.38,age+fleck*.52);` :
+         key === 'wood' ?
+          `float grain=texture2D(powder,vMapUv*vec2(7.5,.43)+.22*age).r-.5;
+           diffuseColor.rgb*=1.+grain*.23+age*vec3(.20,.26,.30)+fleck*.09;` : ''
+       }
        ${
          key === 'plaster'
            ? `float wash=texture2D(powder,strokeUV*vec2(.63,.072)).r-.5;
@@ -420,6 +433,14 @@ export function stocks() {
   return mats
 }
 export class Frame extends Timber {
+  // Remember horizontal surfaces before the meshes are batched. The
+  // shop, the table and its contents may each have their own rotation.
+  tabletop(w, d, h, trade) {
+    if (h < 0.56 || Math.min(w, d) < 0.46) return
+    const m = this.frame.elements
+    const tops = (this.g.userData.tables ??= [])
+    tops.push({ x: m[12], y: m[13] + h, z: m[14], a: Math.atan2(m[8], m[10]), w, d, trade })
+  }
   constructor(parent) {
     super(parent)
     this.accents = {}
@@ -447,7 +468,7 @@ export class Frame extends Timber {
     const n = this.g.children.length
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {
-      if (o.material === mats.flame) o.castShadow = false
+      if (o.material === mats.flame || o.material === mats.quarries) o.castShadow = false
       o.name = 'Surface · ' + Object.keys(mats).find((k) => mats[k] === o.material)
     }
     // Lit windows stay with the group, so they go when the group is dropped.

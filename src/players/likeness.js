@@ -186,6 +186,7 @@ export function complexion(mats) {
           `
       #include <color_fragment>
       float onEye=step(4.,vPortrait.x);
+      float moisture=0.;
       if(onEye>.5){
         vec2 p=vPortrait-vec2(10.,0.);
         // Where this point sits on the eye whatever the gaze.
@@ -194,37 +195,75 @@ export function complexion(mats) {
         // The new shading of the ball comes in as the whites brighten.
         float fresh=clamp((lookEyeWhite-.7)/.12,0.,1.);
         float r=length(p);
-        float aa=clamp(fwidth(r),.025,.35);
-        float fibres=sin(atan(p.y,p.x)*31.+r*4.);
-        vec3 iris=diffuseColor.rgb*(.91-.48*p.y+.14*fibres);
-        iris*=1.-.74*smoothstep(.72,.97,r);
-        iris=mix(vec3(.009,.005,.009),iris,smoothstep(.57-aa,.57+aa,r));
+        float aa=clamp(.55*fwidth(r),.016,.31);
+        // A darker outer ring, with sky reflected above and a warm
+        // crescent of light through the lower half of the iris.
+        float fibres=sin(atan(p.y,p.x)*31.+r*4.)*(1.-smoothstep(.045,.14,aa));
+        vec3 iris=diffuseColor.rgb*(1.21-.81*p.y+.16*fibres);
+        iris+=sqrt(diffuseColor.rgb)*vec3(.33,.26,.15)*smoothstep(.03,.68,-p.y);
+        iris*=1.-.82*smoothstep(.77,.95,r);
+        iris=mix(vec3(.006,.004,.008),iris,smoothstep(.54-aa,.54+aa,r));
+        iris+=vec3(.045,.062,.09)*smoothstep(.03,.62,p.y)*(1.-smoothstep(.62,.96,r));
         vec3 white=mix(vec3(.67,.58,.50),vec3(.93,.895,.85),clamp((lookEyeWhite-.7)/.3,0.,1.3));
         // The white reddens and dims toward each corner.
         white*=mix(vec3(1.),vec3(.86,.74,.72),smoothstep(.45,1.,abs(along))*fresh);
         vec3 eye=mix(iris,white,smoothstep(.96-aa,.96+aa,r));
         float oldShade=clamp(.79-.48*p.y-.075*p.x*p.x,.24,1.);
         // The upper lid and its lashes shade the top third of the ball.
-        float lidShade=(1.-.5*smoothstep(.5,1.,up))*(1.-.12*smoothstep(.25,0.,up))*(1.-.2*along*along);
+        float lidShade=(1.-.48*smoothstep(.55,1.,up))*(.9+.1*smoothstep(0.,.23,up))*(1.-.2*along*along);
         eye*=mix(oldShade,lidShade,fresh);
-        vec2 glint=fixedAt-vec2(-.28,.16);
-        eye+=lookCatchlight*vec3(1.3,1.13,.96)*(1.-smoothstep(.051,.113+aa,length(glint)));
-        eye+=min(1.,lookCatchlight)*vec3(.51,.35,.18)*(1.-smoothstep(.04,.14+aa,length(p-vec2(.39,-.42))));
-        diffuseColor.rgb=eye;
-      } else diffuseColor.rgb=skinTone(diffuseColor.rgb);`,
+        vec2 glint=vec2(mix(p.x,fixedAt.x,.36),p.y)-vec2(-.29,.22);
+        eye+=lookCatchlight*vec3(1.77,1.88,2.)*(1.-smoothstep(.121-aa,.16+aa,length(glint)));
+        eye+=lookCatchlight*vec3(.72,.56,.37)*(1.-smoothstep(.044-aa,.082+aa,length(p-vec2(.34,-.29))));
+        // The wet inner corner sits against the nose as the iris moves.
+        // Let its lower edge run out into a fine pink waterline.
+        float edge=along+.31*(up-.28)*(up-.28);
+        float duct=1.-smoothstep(-.85,-.72,edge);
+        vec2 pad=vec2((along+.864)*8.,(up-.38)*2.4);
+        vec3 flesh=mix(vec3(.29,.057,.044),vec3(.72,.21,.16),exp(-dot(pad,pad)));
+        flesh+=vec3(.28,.22,.15)*(1.-smoothstep(.04,.34,length(pad-vec2(.26,.15))));
+        float rim=(1.-smoothstep(.0,.09,up))*(.28+.28*(1.-smoothstep(-.72,.06,along)));
+        eye=mix(eye,vec3(.79,.32,.265),rim);
+        diffuseColor.rgb=mix(eye,flesh*(.98-.33*smoothstep(.52,1.,up)),duct);
+      } else {
+        diffuseColor.rgb=skinTone(diffuseColor.rgb);
+        if(vPortrait.x<-.5){
+          float u=vPortrait.x+2., v=abs(vPortrait.y);
+          moisture=(1.-smoothstep(.38,.87,v))*smoothstep(0.,.31,min(u,1.-u));
+          // Fine folds follow the lip as the mouth opens. Fade at distance.
+          float phase=u*158.+sin(47.*u)+v*(u-.5)*6.;
+          float ridges=sin(phase)*(1.-smoothstep(.004,.021,fwidth(u)));
+          float sheen=exp(-50.*(v-.36)*(v-.36))*step(vPortrait.y,0.);
+          diffuseColor.rgb*=1.+.054*ridges*moisture;
+          diffuseColor.rgb+=vec3(.086,.047,.039)*sheen*moisture*(1.+.42*ridges);
+        }
+      }`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `
       #include <roughnessmap_fragment>
       // A wet eye is glossy. Skin takes a soft highlight.
-      roughnessFactor=mix(mix(.86,.5,lookSkinGlow),mix(.7,.28,clamp((lookEyeWhite-.7)/.12,0.,1.)),onEye);`,
+      float skinRoughness=mix(mix(.86,.5,lookSkinGlow),.43,moisture);
+      roughnessFactor=mix(skinRoughness,mix(.7,.28,clamp((lookEyeWhite-.7)/.12,0.,1.)),onEye);`,
         )
         .replace(
           '#include <opaque_fragment>',
           `
-      float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-      outgoingLight+=diffuseColor.rgb*vec3(.14,.066,.04)*grazing*(1.-onEye);
+      vec3 towardEye=normalize(vViewPosition);
+      float grazing=pow(1.-clamp(dot(normal,towardEye),0.,1.),3.);
+      // Bounce some of the ambient light into the shadow side of the face.
+      outgoingLight+=(1.-onEye)*(
+        diffuseColor.rgb*vec3(.14,.066,.04)*grazing+
+        reflectedLight.indirectDiffuse*vec3(.19,.115,.084)*(1.+grazing));
+      #if NUM_DIR_LIGHTS > 0
+        // Let the sun warm the edges of the ears and jaw from behind.
+        vec3 keyLight=directionalLights[0].direction;
+        float back=smoothstep(-.15,.76,-dot(towardEye,keyLight));
+        float edge=back*grazing*smoothstep(-.51,.23,dot(normal,keyLight));
+        outgoingLight+=(1.-onEye)*sqrt(diffuseColor.rgb)*directionalLights[0].color*
+          vec3(.21,.096,.068)*edge;
+      #endif
       #include <opaque_fragment>`,
         )
   }

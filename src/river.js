@@ -201,6 +201,7 @@ export function day(scene, renderer) {
     lightMode = false,
     district = null,
     weather = 0,
+    entries,
   ) {
     let blend = 1 - Math.exp(-dt * 2.9)
     // period is a number, 0 to 2, or the sky the clock gives for the
@@ -208,7 +209,7 @@ export function day(scene, renderer) {
     const aim = typeof period === 'object' ? period : { dusk: period === 1 ? 0.94 : period === 2 ? 0 : 0.12, moon: period === 2 ? 1 : 0 }
     dusk += (aim.dusk - dusk) * blend
     moon += (aim.moon - moon) * blend
-    shadeInside += ((room && district ? 1 : 0) - shadeInside) * blend
+    shadeInside += ((room ? 1 : 0) - shadeInside) * blend
     const cloud = weather === 1 ? 1 : weather === 2 ? 0.48 : 0
     mist += (cloud - mist) * blend
     wet.value += ((weather === 2 ? 1 : 0) - wet.value) * blend
@@ -256,7 +257,14 @@ export function day(scene, renderer) {
     const target = light.target.position
     cam.getWorldDirection(forward)
     target.copy(cam.position).addScaledVector(forward, district ? 8 : 3)
-    target.y = 1.7 + heightAt(target.x, target.z)
+    // Keep the upstairs casements in the same fine shadow grid as Will.
+    const interior = !!room
+    const radius = interior ? 18 : 31
+    if (light.shadow.camera.right !== radius) {
+      Object.assign(light.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius})
+      light.shadow.camera.updateProjectionMatrix()
+    }
+    target.y = interior ? cam.position.y : 1.7 + heightAt(target.x, target.z)
     across.crossVectors(light.shadow.camera.up, u.sunDir.value).normalize()
     above.crossVectors(u.sunDir.value, across)
     const pitch = (2 * light.shadow.camera.right) / light.shadow.mapSize.x
@@ -272,12 +280,20 @@ export function day(scene, renderer) {
         l.distance = 5
         l.intensity = (0.72 + 3.1 * dusk + 8.2 * moon + 0.22 * Math.sin(t * 6 + j * 2.1)) * (1 + (L.lamps - 1) * glow.value)
       })
+    for (const l of lamps) l.color.setHex(0xff9c40)
+    entries?.light(t, cam, lamps, room)
     const town = london || district?.id === 'helen'
     scene.fog.density =
       ((town ? 0.00735 : 0.0097) + mist * 0.022 + wet.value * 0.002) *
       L.haze *
       (london ? londonHaze(cam.position.x) : 1)
     shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
+    // Keep a little of the slate-blue sky in the distant city silhouette.
+    if (london) {
+      const riverAir = 1 - T.MathUtils.smoothstep(cam.position.x, midstream, wharfEdge)
+      scene.fog.color.lerp(c(0x88a4be), 0.39 * riverAir * (1 - dusk) * (1 - moon))
+      scene.fog.density *= 1 - 0.19 * riverAir * (1 - mist)
+    }
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8f9cac), wet.value * 0.58)
     shade(light.color, 0xffe2b8, 0xffa669, 0xa4c9ff)
@@ -343,8 +359,10 @@ export function day(scene, renderer) {
       if (pond) pond.pond.visible = true
     }
     const air = (1 - moon) * (1 + 0.24 * dusk + 0.36 * mist) * (1 - 0.88 * wet.value)
-    // Wet paving shines in the streets of a town, not on Bankside's earth.
-    const paved = district?.id === 'helen' || (london && cam.position.x > midstream)
-    finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, paved && !room)
+    // The two streets stand at different heights in the river's frame.
+    const paved = district?.id === 'helen' || london
+    const streetY = london && cam.position.x < midstream ? frame.y - 0.005 : 0
+    finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, paved && !room,
+      district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t)
   }
 }

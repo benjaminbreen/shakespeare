@@ -315,6 +315,7 @@ export function installWriting(host) {
     })
     if (mode === 'import') return true
     record(s, findEvent(e))
+    if (mode === 'listen') {save(); return true}
     if (e.acquired !== 'Example') {
       if (tier(e) === 'special') sound('special')
       else field.chime(e.rarity)
@@ -1006,8 +1007,10 @@ export function installWriting(host) {
    <div class="tools">${['Ale', 'Wine', 'Tobacco', 'Opium', 'Henbane'].map((v, i) => button('effect:' + i, v)).join('')}</div></div>`
        : `<div class="sample"><h2>At the stalls</h2><p>Look for Walter’s mortar in Cheapside, or follow the book sign to Ruth at St Paul’s. Trade, take on work or study what you have bought.</p>${button('go:person', 'Will’s satchel & skills')}</div>`
    }
-   <div class="sample"><h2>A rival’s lodging</h2>
-   ${has(stolen.id) ? '<p>The play is missing. Someone saw Will leave. Its owner has begun asking questions.</p>' : '<p>A play lies unattended. Steal it to borrow nine parts of an outline and raise suspicion.</p>' + button('steal', 'Take the manuscript · 30 min', 'soft')}</div>
+   ${demo ? `<div class="sample"><h2>A rival’s lodging</h2>
+   ${has(stolen.id) ? '<p>The play is missing. Someone saw Will leave. Its owner has begun asking questions.</p>' : '<p>A play lies unattended. Steal it to borrow nine parts of an outline and raise suspicion.</p>' + button('steal', 'Take the manuscript · 30 min', 'soft')}</div>` :
+   `<div class="sample"><h2>Light fingers</h2><p>Press Z to look for loose purses, letters and plays. Watch who turns your way. Q throws a pebble. Slip out of sight with your find, then try the lines at your desk.</p>
+   ${button('magpie', 'Visit the players’ lodgings')}</div>`}
    <div class="sample"><h2>In the parish</h2><p>Press P outside the green door and look for the snail. Sneak with Z at the pump. Jump into the parrot’s path, or look for the coffer. L opens the book and U calls the Muse.</p>${button('walk', 'Step outside →')}</div></div>`
   }
   function settings() {
@@ -1402,7 +1405,12 @@ export function installWriting(host) {
         )
           render(true)
         return
+      case 'magpie':
+        open('')
+        host.visit('magpie')
+        return
       case 'steal':
+        if (!demo) return
         s.heat = Math.min(100, s.heat + 50)
         record(s, 'stole a rival’s unfinished manuscript')
         collect({ ...stolen }, 'import')
@@ -1575,6 +1583,32 @@ export function installWriting(host) {
   })
   return {
     ...connection,
+    purse: () => ({ pence: s.life.pence, heat: s.heat }),
+    takings(items, heat, event) {
+      let coins = 0
+      const leaves = []
+      for (const { entry, pence } of items) {
+        coins += pence
+        if (entry) {
+          if (collect(entry, 'import')) leaves.push(entry.title)
+          else coins += 2
+        }
+      }
+      s.life.pence = Math.min(999999, s.life.pence + coins)
+      s.heat = Math.max(0, Math.min(100, s.heat + heat))
+      record(s, event)
+      save()
+      return { coins, leaves }
+    },
+    hasLine: has,
+    houseEntry: (e, listening) => collect(e, listening?'listen':'quiet'),
+    houseLines: () =>
+      s.book
+        .filter((e) =>
+          (e.kind === 'voice' && /^(house-|aside-)/.test(e.id) && e.witness) ||
+          (['text', 'packet'].includes(e.kind) && /^(magpie-|lift-|stolen$)/.test(e.id)),
+        )
+        .map((e) => ({ name: e.kind === 'voice' ? e.witness : e.title, line: e.text })),
     near: market.near,
     meet: market.meet,
     streetUpdate: market.streetUpdate,

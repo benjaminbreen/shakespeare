@@ -26,9 +26,13 @@ export function startHooks() {
       p: G.will.root.getWorldPosition(vec()).toArray(),
       // On Bankside and on the water, where Will is in Bankside's own
       // numbers (src/world/thames.js), and where the wherry lies.
+      carried: G.props?.held,
       local: G.place.id === 'bank' ? bankside(G.will.root.getWorldPosition(vec())) : null,
       dock: G.dock,
       room: inRoom(),
+      heist: G.place.heist?.debug(),
+      theft: G.thief?.debug(),
+      house: G.place.household?.debug(G.p),
       city: G.city?.debug(),
       writing: G.district?.close?.writer?.group.visible,
       merchant: G.writing?.near()?.id,
@@ -70,16 +74,23 @@ export function startHooks() {
       t: G.t,
       ready: G.ready,
     })
+    window.streetTools = () => G.props?.debug()
     window.streetMap = () => G.district?.blocks
+    window.streetDoors = () => G.place.entries?.lots.map((q) => ({
+      id: q.id, trade: q.trade, name: q.name, latch: q.latch, broken: q.broken,
+      swing: q.swing, built: !!q.room, yaw: q.yaw, door: q.at(q.doorX, 0),
+      approach: q.at(q.doorX, 1.3), window: q.at(q.windowX, q.lip + 1.35),
+      inside: q.at(q.doorX, -1.15), width: q.width, depth: q.depth,
+    }))
     window.composeView = (eye, aim, fov = 51, subject = false) => {
       G.composition = eye ? { eye, aim, fov, subject } : null
     }
-    window.inspectView = (x, z, a, v, f = false) => {
+    window.inspectView = (x, z, a, v, f = false, level) => {
       G.composition = null
       close()
       G.inspecting = false
       G.first = f
-      place(x, z, a, v)
+      place(x, z, a, v, level)
     }
     // Playtest hooks for tests/play.mjs. Each person reports an eye-level point
     // and the way the head faces, so a script can frame anyone by name.
@@ -91,14 +102,18 @@ export function startHooks() {
         x: person.root.position.x,
         z: person.root.position.z,
         height: person.height,
-        eyes: person.head.localToWorld(vec(0, 0.075, 0.03)).toArray(),
-        facing: vec(0, 0, 1).transformDirection(person.head.matrixWorld).toArray(),
+        eyes: person.head
+          ? person.head.localToWorld(vec(0, 0.075, 0.03)).toArray()
+          : person.root.localToWorld(vec(0, person.eye, 0.03)).toArray(),
+        facing: vec(0, 0, 1).transformDirection((person.head || person.root).matrixWorld).toArray(),
         shown: person.root.visible,
         ...extra,
       }
     }
     const roster = () => [
       [G.will, 'Will'],
+      ...(G.place.heist ? [[G.place.heist.guard.actor, 'Ned', 'Watchman']] : []),
+      ...(G.place.household?.people || []).filter((m) => m.root.visible).map((m) => [m, m.name, m.trade]),
       ...(G.city
         ? G.city.portraits()
         : G.residents.map((m) => [

@@ -63,7 +63,7 @@ Special packets supply several ideas. Use the packet preview to accept individua
 | Find | How to unlock it |
 | --- | --- |
 | Petrarch · The Merchant’s Laurel | Learn Italian to 3/3 with Marco and accept his gift. |
-| The rival’s unfinished play | Take it from the rival’s lodging in **Day**. |
+| The rival’s unfinished play | Search the locked boxes at the Magpie. A new company moves in after an escape. In the standalone Writing Lab the shortcut is in **Day**. |
 | A dream under London Bridge | Sleep at 50 or more intoxication. |
 | Burbage’s lost play | Befriend him and speak to him a third time. |
 | A letter in the lining | Overhear the secret by the pump and learn French to 3/3 with Colette, in either order. |
@@ -139,4 +139,4 @@ node tests/writing/reader.mjs --webkit
 
 ## Next work
 
-Review the layout, architecture, lighting and movement on the Western Walk, then the river approach. Follow the same residents and saved possessions across districts. Replace the theft shortcut with a physical route, witnesses, rumour and consequences. Extend collaboration and rehearsal beyond a single pair. Preserve the exact timing of each take. Test authoring with real models after choosing a service and consent flow. Build the public performance, finances and video download after the rehearsal loop works. Continue checking the archive, accessibility and source notes. Keep the illustration survey for a later pass.
+Review the layout, architecture, lighting and movement on the Western Walk, then the river approach. Follow the same residents and saved possessions across districts. Extend collaboration and rehearsal beyond a single pair. Preserve the exact timing of each take. Test authoring with real models after choosing a service and consent flow. Build the public performance, finances and video download after the rehearsal loop works. Continue checking the archive, accessibility and source notes. Keep the illustration survey for a later pass.

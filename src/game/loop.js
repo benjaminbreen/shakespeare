@@ -8,10 +8,12 @@ import { voice, hideToast, say, inRose } from './panels.js'
 import { paused } from './front.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
-import { people } from './crowd.js'
+import { people, indoors } from './crowd.js'
 import { remember, deadline, shores } from './travel.js'
 import { boat } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
+import { hud } from './hud.js'
+import { chart } from './map.js'
 
 let last = 0,
   frames = 0,
@@ -28,7 +30,7 @@ function render(now) {
     tips.update(now / 1000, false)
     sound()
     if (G.repaintBook && writing.reading() && !window.skipDrawing) {
-      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
+      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
       G.repaintBook = false
     }
     requestAnimationFrame(render)
@@ -46,7 +48,7 @@ function render(now) {
     last = 0
     sound()
     if ((!held || G.repaintBook) && !window.skipDrawing)
-      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
+      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
     held = true
     G.repaintBook = false
     requestAnimationFrame(render)
@@ -68,6 +70,7 @@ function render(now) {
   }
   hideToast()
   voice()
+  G.thief.before()
   walk(dt)
   G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
   if (G.t >= deadline) remember()
@@ -77,11 +80,14 @@ function render(now) {
     pose(dt)
   }
   G.place.update(G.t, dt, G)
+  G.thief.update(dt)
   shores(dt)
   camera(dt)
+  G.place.entries?.view(cam)
+  indoors(dt)
   if (G.city) {
     cam.updateMatrixWorld()
-    G.city.update(cam, G.mode, G.hidden || !!G.composition)
+    G.city.update(cam, G.mode, G.hidden || !!G.composition,G.thief.listening)
   }
   G.place.light(G.t, cam)
   G.writing?.streetUpdate({
@@ -96,10 +102,13 @@ function render(now) {
     hidden: G.hidden || !!G.composition,
   })
   nearby()
+  hud(dt)
+  chart(dt)
   // A press is a drag only once it has moved. Until then it may be a click on the note.
   tips.update(now / 1000, !!G.drag && G.drag.travel >= 7)
   sound()
   G.writing?.frame({
+    filching: !!G.thief.hint(),
     p: G.p,
     yaw: G.yaw,
     cam,
@@ -118,8 +127,9 @@ function render(now) {
     bookOfCheap: G.bookOfCheap,
     city: G.city,
   })
+  G.thief.pose()
   if (!params.has('check') || !window.skipDrawing)
-    draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather)
+    draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
   if (!G.ready && ++frames >= 2) {
     G.ready = true
     $('start').style.opacity = '0'

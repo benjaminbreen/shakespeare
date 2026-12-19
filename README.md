@@ -19,6 +19,9 @@ Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repositor
 | `/?place=city&room=wharf` | Paul’s Wharf |
 | `/?place=helen` | Great St Helen’s, Bishopsgate |
 | `/?place=helen&room=chamber` | Will’s room |
+| `/?place=helen&room=crosby` | Crosby Place, Bishopsgate Street |
+| `/?place=windsor` | Kitchen Court, Windsor Castle |
+| `/?place=magpie` | The Magpie, the players’ lodgings |
 | `/?place=bank` | Bankside |
 | `/rose.html` | The Rose |
 | `/lab.html` | Character Lab |
@@ -31,7 +34,7 @@ An address that names a place goes straight there without the title screen.
 
 The game opens on a title screen over the street: Continue, New game, Saved games and Settings. Press **P** in the game, or click the game’s name, to open it again as a pause screen. The street and the clock stand still while it is open.
 
-The game saves itself as you play. Under Saved games, **Keep this game** stores a named copy, and the list holds twelve. **Load** puts a kept game in play and first keeps a copy of the game it replaces. **New game** does the same. **Save to a file** downloads the whole game as one file and **Open a file** reads one back. A save holds the City walk, the room at St Helen’s, the writing ledger and the clock. Games saved by earlier builds are taken up on first use.
+The game saves itself as you play. Under Saved games, **Keep this game** stores a named copy, and the list holds twelve. **Load** puts a kept game in play and first keeps a copy of the game it replaces. **New game** does the same. **Save to a file** downloads the whole game as one file and **Open a file** reads one back. A save holds the City walk, the room at St Helen’s, the two households, the writing ledger and the clock. Games saved by earlier builds are taken up on first use.
 
 One clock runs the whole game. It starts at half past nine on 1 October 1593, Old Style. Time passes as Will walks, and work at the desk and the other actions of the writing game spend it. A day lasts an hour of play unless you change **Length of a day** under Settings → Light & weather. The evening light comes on at four and the night at eight. Walking never carries the day past midnight: the next day begins when Will sleeps. **T** holds the morning, sundown or moonlight for a look, and a fourth press gives the hour back to the clock.
 
@@ -51,11 +54,11 @@ The streets, their falls and the named buildings stand where [the route notes](s
 
 ## Offline copies
 
-`npm run build` also generates nine self-contained HTML files in `release/`. Open `The Western Walk.html` there for the current route or `Shakespeare in Trouble.html` for Bankside. Keep the HTML files together for links between scenes. Generated pages, large recordings and local test captures stay out of Git. The game imports the [Rose measurement register](<release/Rose measurements.csv>) at build time.
+`npm run build` also generates self-contained HTML files in `release/`. Open `The Western Walk.html` there for the current route or `Shakespeare in Trouble.html` for Bankside. Keep the HTML files together for links between scenes. Generated pages, large recordings and local test captures stay out of Git. The game imports the [Rose measurement register](<release/Rose measurements.csv>) at build time.
 
 ## Will at home
 
-Open `release/Will at Home.html`, press **J** on a London walk, or use **Travel → St Helen’s**. At the start press **E** to examine the evidence for the lodging. Choose **Find the green door** and press **E** again to go upstairs. The door stands in for the stairs. The church and Crosby Place can be seen from outside.
+Open `release/Will at Home.html`, press **J** on a London walk, or use **Travel → St Helen’s**. At the start press **E** to examine the evidence for the lodging. Choose **Find the green door** and press **E** again to go upstairs. The door stands in for the stairs. The church is seen from outside. Walk south down Bishopsgate Street to enter Crosby Place.
 
 ![Great St Helen’s with the lodging on the left](<release/Great St Helens.jpg>)
 
@@ -64,6 +67,57 @@ Before going up, talk to Alice near the linen. Keep her line, or look at the was
 ![Will with his quill at the casement](<release/Will writing.jpg>)
 
 The tax records associate Shakespeare with St Helen’s in 1597–98. His whereabouts in October 1593 are unknown. We follow Geoffrey Marsh’s proposed site and invent the household, room and conversations. See the evidence for the [lodgings](src/helens/Lodgings.md), [church](src/helens/Church.md) and [gate and Crosby Place](src/helens/Gate.md).
+
+## Crosby Place and Windsor Castle
+
+Open `release/Crosby Place.html` or use **G → St Helen’s → Crosby Place**. Take the arch into the court. Look for the smoking pan beside the coat. **E** handles an object, a door or a conversation. **V** changes the view. Walk through the screen to the high end of the hall.
+
+Use **Z** to creep and stand still to listen. **E** at a loose end lets you peep when you are behind the cloth. Press it again to let the hanging fall. Try listening from the other side of the parlour door. For a second way home, go through the parlour and look for the passage to the Close.
+
+Open `release/Windsor Castle.html` or use **G → Windsor Castle**. Travel from London costs four game hours in either direction. At the table by the gate press **E** for the order of the day. This names a person offering an errand and gives the next change of duty. Use **G → The day at court** to consult it anywhere at Windsor. Choose **Wait for Essex** to reach the evening of 13 October.
+
+At half past nine on the first morning, look for Abel Finch in the red cap on the west side of Kitchen Court. Press **Z** to creep near him and **E** to watch his hands. Choose **Keep the mark** when he takes out his letter. Try using what you saw at the door to the Presence Chamber. You can also read the list in the east lodging, earn a recommendation or carry the linen up the servants’ stair.
+
+Between eleven and noon Helen Crosse drinks wine by the Presence Chamber windows. At noon look for Christopher Hales in gold near the chair. Watch his hands and compare his ring with the seal. See the notes on [the jewels](src/houses/Jewels.md) and [the letters and cup](src/houses/Tokens.md).
+
+For a short visit open `release/Essex at Windsor.html`. You start in the gallery beside Elizabeth and Essex at six on 13 October. This page starts afresh on every load and keeps its own temporary book. The two figures are posed. The people around them move and change duties. See [the routine and sources](Windsor-court.md), [the portraits](src/houses/Likenesses.md) and [the six kinds of dress](src/houses/Dress.md).
+
+**N** opens the Commonplace Book. At the desk in Will’s room you can copy lines you heard into your draft. Travel within the same game to keep a single book across locations. See the [measurements, sources and invented encounters](Crosby-and-Windsor.md).
+
+After building, run `node tests/houses.mjs` for both walks, `node tests/court.mjs` for the household and audience and `node tests/hands.mjs` for the seal and ring. Add `--pictures` for views in `review/`. Run `node tests/portrait-preview.mjs` to compare faces. With FFmpeg installed, `node tests/hands-film.mjs --film` records the three encounters in `review/Windsor.mp4`. The floor, sight and sound tests run with `npm run check -- world`.
+
+## The manuscript thief
+
+Try **Z** in a busy part of [Cheapside](<release/The Western Walk.html>), in a shop or at Windsor. Look for a glint on a belt, a table or a scaffold. The place, the day and the owner’s trade help decide what turns up. Empty pockets stay empty for the day. A clerk might carry a sealed letter and a player might have a whole play on him.
+
+Pause a few paces to the side of two neighbours. They may turn to one another and talk about what they’re carrying. Stay out of their sight to hear the answer. Will keeps the exchange in his Commonplace Book. You can also take advantage of the moment when they look away.
+
+The eye names the person who can see Will most clearly. Turn the camera and tap **Q** to cast a pebble into open space. Watch who turns towards the sound. Get close and tap **E** once to reach. Stand up with **Z** to talk or trade as usual.
+
+Once the goods are in hand, get out of sight and put five paces between you and the spot, or crouch still and unseen for three seconds. You can take more on the way. Getting caught loses the lot and raises suspicion by 16. People recognise Will more quickly while suspicion is high. It falls overnight. Travel and reload also leave unsecured items behind.
+
+Goods sell for the price shown. Check the purse with **I**. Letters and manuscripts go into the Commonplace Book with the overheard lines. Press **N** to read them or **J** to return to St Helen’s and copy them into a draft. A second copy sells for 2d.
+
+### The Magpie
+
+Choose **G → The Magpie** or open [The Magpie](<release/The Magpie.html>). Different companies lodge here. Check the boards, the red hanging and the desk in any order. If the box is locked, slip behind Ned and take the key from his belt or shimmy along the gallery to the spare. Hold sideways to follow the lip around a corner. Bring whatever you want to keep back to the green gate and press **E**. Here everything stays at risk until you leave.
+
+Try the chest for a way up, or take the alley on the right. The diamond marks where Will can land or grab. A percentage appears for uncertain catches. Move closer, square up to the edge or take a run at it. A gold diamond means a sure catch. The open sides of the City scaffolds work the same way.
+
+| Control | Action |
+| --- | --- |
+| Space | Leap, vault or catch the marked edge. Press once more if Will slips. |
+| Movement keys | Hold toward the wall to climb, release to dangle, or move along the edge to shimmy. |
+| Space while hanging | Pull up. Hold away from the wall to jump back instead. |
+| C | Lower yourself over a lip, catch it just after stepping off, or let go while hanging. |
+| Space on the rope | Leap on the forward swing. Wait for the next pass if you miss the moment. |
+| Z | Toggle a crouch. Keep still behind the red hanging to overhear the watchman. |
+| Q | Throw a pebble while sneaking. In reach of Ned, cut, disarm him from behind or strike from above. |
+| X | Lunge. The longer reach costs time to recover. |
+| C in a fight | Parry as the blade flashes. Will counters on his own. |
+| E | Lift a find, unlock the box or leave through the green gate. |
+
+Ned’s beat changes with the lodgers. The first sound can draw him away. Try the same trick twice in quick succession and he only looks up briefly. Getting out unseen lowers suspicion by 2. An escape after a fight or an alarm adds 10. The yard, its lodgers, their letters and their plays are fictional.
 
 ## Will and the market
 
@@ -110,10 +164,10 @@ Turn around at the Little Conduit to see sunlight across the paving. **T** chang
 | --- | --- |
 | WASD or arrows | Walk and turn |
 | Shift | Sprint. Reverse direction sharply to skid. |
-| Space | Jump, leap off a deck or push away from a ladder |
+| Space | Jump, catch a ledge, pull up or push away from a ladder |
 | E | Use a ladder, pick up a loose object or interact with someone nearby |
-| Q or a short click or tap | Throw a held barrel or swing a broom or cudgel towards the view |
-| C | Put down the object |
+| Q or a short click or tap | Throw a barrel, thrust a pike or swing a broom or cudgel |
+| C | Put down an object, lower yourself from a ledge or let go |
 | V | Switch between first and third person |
 
 A dotted arc shows the approximate first landing of a barrel. People and other barrels can change its path. A hand on an object keeps it out of the way of idle gestures. Put the object down before climbing. Walk off a board to drop, jump from its edge, or use E again beside the top rung. On touch screens use the jump button and the action buttons that appear when carrying something.
@@ -122,7 +176,15 @@ Will’s head and eyes follow the view, as far as the shoulder. People within a 
 
 At night the lantern flames waver, and the lit windows of the lower floors throw a warm patch on the paving. Hanging signs swing in the wind, and swing further in rain. A run or a landing raises a puff of dust on dry ground and a splash in rain. A walker still puts the pigeons up one at a time, and a runner puts up the whole group. The settings for these are on the Movement and Light pages. “As before” in the presets turns off the head and eye movement, the standing pose, the speaking mouth, the focus, the flicker, the window light, the dust and the swing of the signs. It leaves the lean, the satchel, the idle habits and the pigeons as they are.
 
-Jumps and sprint reversals work on the ordinary walks, including Bankside. The three scaffold ladders, five low chests and loose objects are in the linked City. Other scenery stays fixed. The laboratory and the Rose retain their own controls.
+Jumps and sprint reversals work on the ordinary walks, including Bankside. Look for the three scaffold ladders and five low chests in the City. The laboratory and the Rose retain their own controls.
+
+## Doors and windows
+
+Look for The Sun on the Bankside wharf. When the door stands open, walk straight in. At a closed door press **E** to try the latch. The rooms behind ordinary street fronts keep the same layout and furnishings each time you return to that address. Inside, look around and press **E** to examine the work on the table.
+
+Most homes are locked. Shops open at seven in the morning, bakers at six. Both close at six in the evening. Alehouses open at six and stay open until midnight. These hours are game rules. The White Greyhound and other story locations keep their own arrangements.
+
+Pick up a pike or barrel with **E**, face the door and press **Q**. A broken latch stays broken in a saved game. For a quieter way in, leave both hands free and face the ledge above the front window. Catch it with **Space**, shimmy into position and press **E**. If you have climbed onto the ledge, press **C** to lower yourself first. Turn towards the door from inside and press **E** to unbolt it.
 
 ## What the pointer names
 
@@ -145,6 +207,16 @@ Head west towards St Michael’s. A loose sheet blows towards the conduit. Get c
 Look for Paul’s Cross in front of the cathedral and listen for a memory of last month’s sermon. Across the yard a white greyhound on a red sign marks the shop. Walk inside, press **E** and try the phrase in the dedication as a plot, character or line. **N → Ideas** keeps your selection. Choose an entry to use it in Muse.
 
 **G** opens travel, including the conduit, yard, cathedral and shop shortcuts. The City saves automatically in the current browser where local storage is available. The game resumes that layout on your next visit. File URLs may have separate storage for each standalone page. **G → New morning** lets you restart that layout. Gestures have their own notebook.
+
+### Two cups at Paul’s Chain
+
+Open [The White Greyhound](<release/White Greyhound.html>) or choose **G → Cheapside → The White Greyhound**. Press **E** at the door. At the counter, look for the printer’s anchor. Turn back to the daybook by the window or go round the right end of the counter to Judith Bell’s bench. One sheet there makes an eight-page book. Look at the green pamphlet before you leave.
+
+Follow the churchyard round to the south side of St Paul’s or use **G → Cheapside → Paul’s Head**. To carry discoveries across the two addresses in the offline game, stay in the same tab and use **G**. You can also start at [Paul’s Head](<release/Pauls Head.html>) without visiting the shop.
+
+Read the bill, look at the throw on the tables board or follow the serving passage through the right arch. Press **E** at the hatch. The bargain can end several ways. The glasses, the drawer and Judith tell you what happened. **N** opens your commonplace book. **G → New morning** restores the two cups when you restart this walk.
+
+[The shop and the books](src/west/Greyhound.md) · [The tavern and its glassware](src/south/Vintner.md) · [The sites and the invented encounter](London-sources.md#at-the-white-greyhound)
 
 ## A day in Cheapside
 
@@ -177,12 +249,12 @@ Gestures use browser storage where available. To carry them to the lab, open N �
 
 [Read the location and object notes](London-sources.md)
 
-Both the original game and the Cheapside start include all six walks. Press **G** or tap **Travel**. Choose the name of a place to visit its street, or a trade to start facing its door. Walk through or use **E**. Inside, **E** examines an object and opens its source note. At a landmark the same key opens the historical entry. The link in each entry uses the web. The walk and downloadable location notes work offline.
+Both the original game and the Cheapside start include all the walks. Press **G** or tap **Travel**. Choose the name of a place to visit its street, or a trade to start facing its door. Walk through or use **E**. Inside, **E** examines an object and opens its source note. At a landmark the same key opens the historical entry. The link in each entry uses the web. The walk and downloadable location notes work offline.
 
 | Key | Destination or action |
 | --- | --- |
 | 1 | Bankside, the Crow and the river |
-| 7 | Cheapside, stationer, mercer and the White Greyhound |
+| 7 | Cheapside, stationer, mercer, the White Greyhound and Paul’s Head |
 | 8 | Spital Fields, weaver and bakehouse |
 | 9 | Stoke Newington, alehouse and dairy |
 | 0 | Shacklewell, dairy and bakehouse |
@@ -308,9 +380,11 @@ The London skyline is an interpretation. The river is narrow, the buildings on t
 - [Henslowe to Alleyn, 28 September 1593](https://henslowe-alleyn.org.uk/catalogue/mss-1/article-014/) is the source for the report about Pembroke’s Men pawning their clothes. Ned’s proposed scene is invented.
 - [Golding’s Ovid, printed in London in 1593](https://catalog.folger.edu/record/400620) is represented by a newly drawn book. The brief quotation from Book IV follows the [modernized extract printed by Shakespeare’s Globe](https://cdn.shakespearesglobe.com/uploads/2020/06/AMSND-Programme-for-digital-release-2.pdf#page=5).
 
-Bankside tests movement, art direction, lighting and encounters. The two memories last for the current session. The Workshop plays a short writing scene. At St Helen’s you can write and export a draft. There is no live language model, combat or staging of a player’s text. There is no unpublished archival material in the game.
+Bankside tests movement, art direction, lighting and encounters. The two memories last for the current session. The Workshop plays a short writing scene. At St Helen’s you can write and export a draft. There is no live language model or staging of a player’s text. There is no unpublished archival material in the game.
 
 ## Development
+
+Run `node tests/magpie.mjs` to play two routes through to the gate with the ordinary controls. Run `node tests/light-fingers.mjs` for the shops, street, overheard lines, palace and watchman’s key. Add `--file` for the offline build. Run `node tests/scaffold-grab.mjs` for the Cheapside ledges. The tests for belongings, sight, hand contact, slips, rope timing and dagger combat run with `npm run check -- world`.
 
 `npm run build` and then `npm run check` runs every check, one line for each, in seven groups: world, writing, walk, city, plays, rose and figures. `npm run check -- world plays` runs the named groups and `npm run check -- --list` shows what is in each. The output of each check is kept in `review/checks/`. The paragraphs below describe the checks one by one.
 
@@ -330,7 +404,7 @@ Run `node tests/light.mjs` to compare lighting at several positions and check th
 
 Run `node tests/cheap.mjs` after building to check market conversations, the chase, gestures, time changes, navigation and phone views. That test records the active collision bounds in review. Run `node tests/cheap-flow.mjs` next for five simulated minutes of pedestrian traffic and five additional chase variations on that plan. Use `node tests/cheap-film.mjs video` with FFmpeg to render the tour with staged cameras and the game’s audio. The market scripts live in [src/cheap](src/cheap/). They share the Street lab’s fixed-step collisions, foot placement, costume motion and gesture format.
 
-Run `npm ci` and `npm run dev`. Run `npm run build` for the web build and all nine standalone HTML files. The browser checks use Playwright with its installed browsers. Run `npm test`, `node tests/walk.mjs route` or `node tests/walk.mjs webkit`. Run `node tests/lab.mjs` or `node tests/lab.mjs webkit` to check the lab and the transfer to Bankside. These write images into `review`. Run `node tests/preview.mjs` with FFmpeg installed to record the preview using fixed frame steps and staged camera positions. Run `node tests/lab-preview.mjs` for a recording of the lab.
+Run `npm ci` and `npm run dev`. Run `npm run build` for the web build and the standalone HTML files. The browser checks use Playwright with its installed browsers. Run `npm test`, `node tests/walk.mjs route` or `node tests/walk.mjs webkit`. Run `node tests/lab.mjs` or `node tests/lab.mjs webkit` to check the lab and the transfer to Bankside. These write images into `review`. Run `node tests/preview.mjs` with FFmpeg installed to record the preview using fixed frame steps and staged camera positions. Run `node tests/lab-preview.mjs` for a recording of the lab.
 
 Use `node tests/street.mjs` and `node tests/street.mjs webkit` for Street in Chromium and WebKit. Use `node tests/encounters.mjs`, `node tests/footing.mjs` and `node tests/drape.mjs` for the movement checks. `node tests/street-preview.mjs` records the Street study using Chromium and FFmpeg.
 

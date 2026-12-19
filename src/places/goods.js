@@ -276,3 +276,13 @@ export function stall(b, seed, produce = true) {
   if (produce) greengrocer(b, r)
   else mercer(b, dye, r)
 }
+
+// Used both on the fishmonger's shutter and on the stone slab inside.
+export function fish(b) {
+  b.ball(0, 0, 0.055, 0.138, 0.089, 0.416, 0x9bb4b1, null, 10)
+  b.oval(-0.042, 0.027, 0.055, 0.058, 0.045, 0.381, 0x385961)
+  b.oval(0, 0.018, -0.181, 0.042, 0.018, 0.181, 0x587777)
+  for (const j of sides)
+    b.oval(j * 0.034, 0.015, -0.223, 0.041, 0.02, 0.142, 0x5c7674, [0, -j * 0.64, 0])
+  b.ball(0, 0.035, 0.203, 0.024, 0.017, 0.024, 0x2a181a, null, 6)
+}

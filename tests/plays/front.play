@@ -21,7 +21,7 @@ wait 1
 see window.debugGame().t > window.before.t
 
 # The game's name opens it too, and a kept copy appears in the list.
-see (document.querySelector('#hud header').click(), true)
+see (document.querySelector('#logotype').click(), true)
 expect s.paused
 see (document.querySelector('#title').shadowRoot.querySelector('[data-act=saves]').click(), true)
 see (document.querySelector('#title').shadowRoot.querySelector('[data-act=keep]').click(), true)

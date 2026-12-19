@@ -135,9 +135,203 @@ header {
   transform: scale(0.78);
   opacity: 0.87;
 }
-#crest {
+/* While the pointer is on the crest the header is as it was when the game
+   began, and the whole of it holds the pointer, so it can cross to the
+   title and press that. */
+.roam header[data-held] {
+  pointer-events: auto;
+  transform: none;
+  opacity: 1;
+  transition:
+    opacity 0.4s,
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* The crest is a button. Under the pointer the crow leaves the ring and
+   Will's likeness opens in its place; a press opens his satchel and skills. */
+#cameo {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: relative;
+  flex: none;
   width: clamp(65px, 6.2vw, 113px);
+  padding: 0;
   color: var(--gold);
+  border-radius: 46%;
+}
+#cameo:hover {
+  color: var(--gold);
+}
+#crest {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+#crow,
+#rays {
+  transform-box: view-box;
+  transform-origin: 52px 47px;
+}
+#rays {
+  transform: translate(-1px, 0);
+  transition: transform 1.1s var(--ease);
+}
+#crow {
+  transition:
+    transform 0.6s var(--ease),
+    opacity 0.36s ease-out;
+}
+/* The ring is 40 of the crest's 102 units across, about its point 51, 47. */
+#likeness,
+#cameo:after {
+  position: absolute;
+  left: 11.4%;
+  top: 6.85%;
+  width: 77.2%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  clip-path: circle(0 at 50% 50%);
+  transition:
+    clip-path 0.5s var(--ease),
+    opacity 0.3s ease-out;
+}
+/* The blue ground of a limner's miniature. */
+#likeness {
+  background: radial-gradient(circle at 50% 38%, #34507a, #1c2d4d 58%, #101a30);
+}
+#cameo:after {
+  content: '';
+  pointer-events: none;
+  background: radial-gradient(circle, transparent 56%, #0a0f1c8c 96%);
+}
+#cameo.sitting #rays {
+  transform: translate(-1px, 0) rotate(26.667deg);
+}
+#cameo.sitting #crow {
+  opacity: 0;
+  transform: translate(-13px, -15px) rotate(-9deg) scale(0.86);
+  transition:
+    transform 0.6s cubic-bezier(0.5, 0, 0.8, 0.4),
+    opacity 0.3s ease-in 0.1s;
+}
+#cameo.sitting #likeness,
+#cameo.sitting:after {
+  opacity: 1;
+  clip-path: circle(50% at 50% 50%);
+  transition:
+    clip-path 0.7s var(--ease) 0.12s,
+    opacity 0.25s ease-out 0.12s;
+}
+/* The title stands here as the game begins, then gives way to the errand
+   in hand. Both keep the one place, so nothing else moves. */
+#lockup {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+}
+#lockup > * {
+  grid-area: 1 / 1;
+}
+#logotype {
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    opacity 0.5s ease-out 0.12s,
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s,
+    filter 0.5s ease-out 0.12s,
+    visibility 0s;
+}
+header[data-face='errand'] #logotype {
+  opacity: 0;
+  transform: translateX(-0.5em);
+  filter: blur(5px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 1.2s ease-in-out,
+    transform 1.4s ease-in,
+    filter 1.2s ease-in,
+    visibility 0s 1.4s;
+}
+#hue {
+  display: grid;
+  justify-items: start;
+  padding: 0;
+  text-align: left;
+  color: var(--milk);
+  text-shadow: 1px 2px 6px #150b06b5;
+  font:
+    clamp(27px, 2.7vw, 51px) / 1.06 Fell,
+    serif;
+  transition:
+    opacity 0.9s ease-out 0.75s,
+    transform 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.75s,
+    filter 0.9s ease-out 0.75s,
+    visibility 0s 0.75s,
+    color 0.2s;
+}
+#hue small {
+  margin: 0 0 0.3em 0.08em;
+  font-size: clamp(13px, 1.02vw, 19px);
+}
+#hue small:before {
+  content: 'Street business';
+}
+#hue.bookQuest small:before {
+  content: 'A sheet of verse';
+}
+/* A rule under the errand, drawn from the crest outward each time the
+   errand comes into view or changes. */
+#hue:after {
+  content: '';
+  width: 100%;
+  min-width: 4.6em;
+  height: 1px;
+  margin-top: 0.3em;
+  background: linear-gradient(90deg, #f6d593d9, #f6d59359 52%, transparent);
+  transform-origin: 0 50%;
+  transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 1.05s;
+}
+#hue:hover {
+  color: var(--gold);
+}
+header[data-face='title'] #hue {
+  opacity: 0;
+  transform: translateX(-0.4em);
+  filter: blur(4px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.28s ease-in,
+    transform 0.28s ease-in,
+    filter 0.28s ease-in,
+    visibility 0s 0.28s;
+}
+header[data-face='title'] #hue:after {
+  transform: scaleX(0);
+  transition: none;
+}
+#hue.fresh #task {
+  animation: errand 1.1s ease-out;
+}
+#hue.fresh:after {
+  animation: rule 1.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes errand {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+@keyframes rule {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* Outside the City there is no errand, and the street's two keys go too.
+   In the City its own key for the book, with the count, stands for the other. */
+body:not(.cheap) :is(#hue, #streetNotes, #whistle),
+body.cheap #verbs [data-code='KeyL'] {
+  display: none;
 }
 h1 {
   margin: 0;
@@ -205,8 +399,208 @@ nav button[aria-pressed='true'] #muteline {
   flex-shrink: 0;
   gap: 13px;
 }
-#where svg {
-  width: 73px;
+/* The compass is a button. Under the pointer its ring widens into a glass
+   with the streets about Will drawn in it; a press opens the whole map.
+   --c is the compass across, and the glass is 3.6 of it, so that the ring
+   of the compass and the rim of the glass are the same ring at each end. */
+#where {
+  --c: 73px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#chart {
+  position: relative;
+  flex: none;
+  width: var(--c);
+  height: var(--c);
+  padding: 0;
+  border-radius: 50%;
+}
+#chart svg {
+  display: block;
+  width: 100%;
+  transition:
+    transform 0.55s var(--ease),
+    opacity 0.3s ease-out 0.12s;
+}
+#glass {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(var(--c) * 3.6);
+  height: calc(var(--c) * 3.6);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(calc(var(--c) * -1.3), calc(var(--c) * 1.3)) scale(0.2);
+  transition:
+    transform 0.45s cubic-bezier(0.5, 0, 0.75, 0.3),
+    opacity 0.3s ease-in 0.1s;
+}
+#where > div {
+  transition: transform 0.5s var(--ease);
+}
+#chart.open svg {
+  opacity: 0;
+  transform: translate(calc(var(--c) * 1.3), calc(var(--c) * -1.3)) scale(5.03);
+  transition:
+    transform 0.6s var(--ease),
+    opacity 0.28s ease-out;
+}
+#chart.open #glass {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.6s var(--ease),
+    opacity 0.25s ease-out;
+}
+#where:has(#chart.open) > div {
+  transform: translateX(calc(var(--c) * 2.6));
+  transition: transform 0.6s var(--ease);
+}
+#chart.open #glass {
+  pointer-events: auto;
+}
+/* The whole walk, on a plate over the darkened street. The HUD stands
+   down behind it and the plate keeps the HUD's own manner: words on the
+   scene, gold line, nothing boxed. */
+#survey {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 50%, #1a1311a8, #0c0909e0 74%);
+  backdrop-filter: blur(5px) saturate(0.75);
+  opacity: 0;
+  transition: opacity 0.3s ease-in;
+  filter: drop-shadow(0 1px 4px #160e0b96);
+}
+#survey.open {
+  opacity: 1;
+  transition: opacity 0.45s ease-out;
+}
+#survey canvas {
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 18px 70px #0009;
+  transition: transform 0.76s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#survey canvas:active {
+  cursor: grabbing;
+}
+#survey .mast {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--edge) * 0.74 + 6px);
+  pointer-events: none;
+}
+#survey .mast b {
+  display: block;
+  font:
+    clamp(23px, 2.35vw, 41px) / 1.15 Fell,
+    serif;
+}
+#survey .keys {
+  position: absolute;
+  right: var(--edge);
+  bottom: calc(var(--edge) * 0.74 + 12px);
+  display: flex;
+  align-items: center;
+  gap: 9px 18px;
+  font-size: 16px;
+}
+#survey .keys :is(span, button) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  white-space: nowrap;
+}
+#survey .keys button:hover {
+  color: var(--gold);
+}
+#survey .x {
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #ffebb7;
+  background: #201c1bc9;
+  font-size: 26px;
+  line-height: 1;
+  box-shadow:
+    0 0 0 1px currentColor,
+    inset 0 0 0 2px #2c201b,
+    inset 0 0 0 2.8px #e7c1839c;
+}
+#survey .x:hover {
+  background: #63331e;
+}
+.surveying #hud,
+.surveying #wash {
+  opacity: 0;
+}
+.surveying #hud * {
+  pointer-events: none;
+}
+@media (pointer: coarse), (max-width: 875px) {
+  #survey .keys :is(span, kbd) {
+    display: none;
+  }
+  #survey .keys button {
+    min-height: 36px;
+  }
+}
+@media (max-width: 690px), (max-height: 490px) {
+  #survey .mast {
+    left: 16px;
+    bottom: 14px;
+  }
+  #survey .mast b {
+    font-size: 21px;
+  }
+  #survey .mast small {
+    font-size: 9px;
+  }
+  #survey .keys {
+    right: 16px;
+    bottom: 14px;
+  }
+  #survey .x {
+    top: 16px;
+    right: 16px;
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
+  }
+}
+/* For those who ask for less motion the crest, the errand and the glass
+   change at once. The plate's own opening is cut short in src/game/map.js. */
+@media (prefers-reduced-motion: reduce) {
+  #cameo *,
+  #cameo:after,
+  #logotype,
+  #hue,
+  #hue *,
+  #hue:after,
+  #chart svg,
+  #glass,
+  #survey,
+  #survey * {
+    transition-duration: 0.01s !important;
+    animation: none !important;
+  }
+}
+/* The keys stand aside if the name of the place would run under them. */
+#legend {
+  transition: opacity 0.3s;
+}
+.charted #legend {
+  opacity: 0;
 }
 #place {
   font:
@@ -224,18 +618,60 @@ small,
   letter-spacing: 0.15em;
   color: var(--gold);
 }
+/* One strip of keys. The keys for moving come first and go once each has
+   been used, which leaves the game's own. When the row is too long they
+   stand on a line above. */
 #legend {
   margin: 0 var(--edge) calc(var(--edge) * 0.74 + 12px) auto;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px 18px;
+  gap: 9px 18px;
   font-size: 16px;
 }
-#legend span {
+#moves,
+#verbs,
+.field-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: inherit;
+}
+#verbs {
+  flex-wrap: wrap;
+}
+#moves:not(:has(span:not([hidden]))),
+.field-tools:not(:has(button:not([hidden]))) {
+  display: none;
+}
+#legend span,
+#legend button {
   display: flex;
   align-items: center;
   gap: 7px;
+  padding: 0;
   white-space: nowrap;
+}
+#legend button {
+  text-shadow: 0 1px 2px #170f0a;
+  transition: color 0.2s;
+}
+#legend button:hover,
+#legend button[aria-pressed='true'] {
+  color: var(--gold);
+}
+#legend button[aria-pressed='true'] kbd {
+  background: var(--gold);
+  color: #271912;
+}
+#moves span {
+  transition: opacity 1.4s ease-in-out;
+}
+#moves span.learned {
+  opacity: 0;
+}
+#scraps {
+  color: var(--gold);
+  font-size: 0.9em;
 }
 kbd {
   color: var(--gold);
@@ -470,7 +906,8 @@ body:has(#scrim.speech) #legend {
     font-size: 14px;
     gap: 10px;
   }
-  #legend span {
+  #legend span,
+  #legend button {
     gap: 5px;
   }
   #legend kbd {
@@ -478,20 +915,19 @@ body:has(#scrim.speech) #legend {
   }
 }
 @media (max-width: 1010px) {
-  #legend span {
+  #legend span,
+  #legend button {
     gap: 4px;
   }
   #legend kbd {
     padding-inline: 3px;
     min-width: 20px;
   }
-  #where svg {
-    width: 56px;
-  }
   #where small {
     font-size: 10px;
   }
   #where {
+    --c: 56px;
     gap: 9px;
     flex-shrink: 1;
   }
@@ -509,24 +945,16 @@ body:has(#scrim.speech) #legend {
   }
 }
 @media (pointer: coarse) {
-  #legend {
-    display: none;
-  }
   #where {
+    --c: 56px;
     margin: 0 18px 10px auto;
     max-width: calc(100% - 164px);
-  }
-  #where svg {
-    max-width: 56px;
   }
   #stick {
     display: block;
   }
 }
 @media (max-width: 690px), (max-height: 490px) {
-  #legend {
-    display: none;
-  }
   nav {
     gap: 7px;
     top: 16px;
@@ -537,17 +965,23 @@ body:has(#scrim.speech) #legend {
     height: 34px;
     padding: 6px;
   }
-  #crest {
+  #cameo {
     width: 42px;
   }
   h1 {
     font-size: 13px;
   }
+  #hue {
+    font-size: 19px;
+  }
+  #hue small {
+    font-size: 11px;
+  }
   #place {
     font-size: 21px;
   }
-  #where svg {
-    width: 46px;
+  #where {
+    --c: 46px;
   }
   #where small {
     font-size: 9px;
@@ -581,7 +1015,7 @@ body:has(#scrim.speech) #legend {
   }
 }
 @media (max-width: 430px) {
-  #where svg {
+  #chart {
     display: none;
   }
   #where {
@@ -593,7 +1027,7 @@ body:has(#scrim.speech) #legend {
   }
 }
 @media (max-width: 360px) {
-  #crest {
+  #cameo {
     display: none;
   }
   #place {
@@ -769,6 +1203,17 @@ body:has(#scrim.speech) #legend {
 #scrim.object #panel p {
   font-size: 18px;
 }
+#scrim.object:has(.watching) {
+  background: linear-gradient(90deg, transparent 47%, #130c0ab8 72%, #100907e6);
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  body:has(#scrim.object .watching) #writingLab {
+    --field-alert-top: max(12px, env(safe-area-inset-top));
+  }
+  #scrim.object:has(.watching) {
+    background: linear-gradient(transparent 45%, #130c0ade 66%, #100907f2);
+  }
+}
 body:has(#scrim.object) #hud {
   visibility: hidden;
 }
@@ -855,7 +1300,7 @@ body:has(#scrim.object) #hud {
   }
 }
 @media (max-width: 405px) {
-  #crest {
+  #cameo {
     display: none;
   }
   header {
@@ -897,16 +1342,6 @@ body:has(#scrim.object) #hud {
   }
 }
 
-#errands {
-  position: absolute;
-  right: var(--edge);
-  top: calc(var(--edge) + 59px);
-  display: grid;
-  justify-items: end;
-  gap: 5px;
-  filter: drop-shadow(0 2px 3px #221309aa);
-}
-#errands button,
 #keepAct {
   display: flex;
   align-items: center;
@@ -917,34 +1352,14 @@ body:has(#scrim.object) #hud {
   text-shadow: 0 1px 1px #170f0a;
   line-height: 1.15;
 }
-#errands kbd,
 #keepAct kbd {
   font-size: 13px;
   min-width: 20px;
   padding: 2px 4px;
   background: none;
 }
-#errands button:hover,
 #keepAct:hover {
   color: var(--gold);
-}
-#errands #hue {
-  padding-block: 5px;
-  border-right: 2px solid #ecc784;
-  color: #ffdd9c;
-  font-size: 21px;
-}
-#errands svg {
-  width: 26px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.9;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-#scraps {
-  font-size: 0.9em;
-  color: #ecc784;
 }
 #keepAct {
   position: absolute;
@@ -1071,14 +1486,6 @@ body:has(#scrim.playback) #hud {
   line-height: 1.4;
 }
 @media (max-width: 860px) {
-  #errands {
-    top: 70px;
-    right: 16px;
-  }
-  #errands button,
-  #errands #hue {
-    font-size: 16px;
-  }
   #echo {
     font-size: 18px;
   }
@@ -1088,21 +1495,6 @@ body:has(#scrim.playback) #hud {
   }
 }
 @media (max-width: 600px), (pointer: coarse) {
-  #errands {
-    top: 60px;
-    gap: 4px;
-  }
-  #errands button {
-    font-size: 16px;
-    min-height: 34px;
-  }
-  #errands svg {
-    width: 21px;
-  }
-  #errands #hue {
-    font-size: 16px;
-  }
-  #errands kbd,
   #keepAct kbd {
     display: none;
   }
@@ -1124,13 +1516,6 @@ body:has(#scrim.playback) #hud {
   }
 }
 @media (max-height: 510px) {
-  #errands {
-    gap: 0;
-  }
-  #errands button {
-    padding-block: 4px;
-    min-height: 26px;
-  }
   #keepAct {
     top: 95px;
   }
@@ -1145,14 +1530,6 @@ body:has(#scrim.playback) #hud {
   }
 }
 
-#hue.bookQuest svg {
-  display: none;
-}
-#hue.bookQuest:before {
-  content: '✦';
-  color: #dfbb77;
-  font-size: 0.88em;
-}
 #panel blockquote.heir {
   margin: 0.6em 0;
   padding: 0.38em 0;
@@ -1211,8 +1588,7 @@ body:has(#scrim.playback) #hud {
   font-weight: 400;
 }
 body:not([data-hold]) .hasItem,
-body[data-hold=''] .hasItem,
-body[data-hold]:not([data-hold='']) #legend .empty {
+body[data-hold=''] .hasItem {
   display: none !important;
 }
 @media (pointer: coarse), (max-width: 690px) {
@@ -1228,16 +1604,51 @@ body[data-hold]:not([data-hold='']) #legend .empty {
 }
 @media (max-width: 1100px) {
   #legend {
-    gap: 6px;
+    gap: 6px 10px;
   }
-  #legend .empty,
-  #legend > span:last-child {
+  #moves {
     display: none;
   }
 }
-@media (max-width: 875px) {
+/* With no keyboard, or in a narrow window, the keys for moving go and the
+   rest are buttons to press, under the crest. */
+@media (pointer: coarse), (max-width: 875px), (max-height: 490px) {
   #legend {
+    display: contents;
+  }
+  #moves,
+  #verbs > span {
     display: none;
+  }
+  #verbs {
+    position: absolute;
+    left: var(--edge);
+    top: calc(var(--edge) + clamp(58px, 7vw, 100px));
+    max-width: calc(100% - 2 * var(--edge));
+    justify-content: flex-start;
+    gap: 2px 15px;
+    font-size: 16px;
+    filter: drop-shadow(0 1px 4px #160e0b96);
+  }
+  #verbs button {
+    min-height: 36px;
+  }
+  #verbs kbd {
+    display: none;
+  }
+}
+@media (max-width: 690px), (max-height: 490px) {
+  #verbs {
+    left: 14px;
+    top: 62px;
+    max-width: calc(100% - 28px);
+    gap: 0 13px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 440px) {
+  #verbs {
+    top: 52px;
   }
 }
 @media (max-height: 490px) {
@@ -3156,4 +3567,172 @@ body.nohints #panel .settings .status {
   #tip b {
     font-size: 18px;
   }
+}
+
+/* Hours of service in the Windsor duty book. */
+.court-order ol {
+  list-style: none;
+  margin: 12px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--p-rule);
+  column-count: 2;
+  column-gap: 14px;
+  font-size: 15px;
+  line-height: 1.24;
+}
+.court-order li {
+  padding: 4px 0;
+  display: flex;
+  break-inside: avoid;
+}
+.court-order time {
+  min-width: 4.6em;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-accent);
+}
+.court-order li[aria-current] {
+  font-weight: 700;
+  background: linear-gradient(90deg, #99602225, transparent);
+}
+@media(max-width:530px) {
+  .court-order ol {column-count:1}
+}
+
+/* Mark the lip that the next leap would catch. */
+#lip {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 2px solid #fff2be;
+  box-shadow: inset 0 0 0 2px #431f0b, 0 0 0 1px #3d250a, 0 0 12px #ffdc83;
+  background: #ffce69;
+}
+#lip.risk { background: #ca5122; }
+#errand {
+  text-align: left;
+  padding: 0;
+  font: clamp(19px,2.25vw,36px)/1.1 Fell,serif;
+  text-shadow: 0 1px 4px #2e1506;
+  transition: opacity .25s;
+}
+#errand small { margin-bottom: .3em; font-size: .46em; }
+header[data-face='title'] #errand { visibility: hidden; }
+#cue {
+  position: absolute;
+  bottom: max(14%, 96px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 95vw;
+  width: max-content;
+  background: linear-gradient(90deg,transparent,#170e0ae8 10%,#170e0ae8 90%,transparent);
+  font-size: clamp(17px,1.45vw,24px);
+  padding: 9px 36px;
+  text-shadow: 0 1px 3px #180902;
+  white-space: pre-wrap;
+  text-align: center;
+}
+#hud:has(#use:not([hidden])) #cue { bottom: max(22%, 154px); }
+#cue i {
+  position: absolute;
+  bottom: 0;
+  left: 10%;
+  width: 80%;
+  height: 3px;
+  background: var(--gold);
+  transform-origin: left;
+}
+#cue.danger { background: linear-gradient(90deg,transparent,#5b1714ee 10%,#5b1714ee 90%,transparent); }
+#cue.now { color: #ffe499; }
+@media (pointer:coarse), (max-width:690px) {
+  #cue { bottom: 175px; font-size: 16px; padding: 7px 20px; }
+  #hud:has(#thrust:not([hidden])) #cue { bottom: calc(221px + env(safe-area-inset-bottom)); }
+  #hud:has(#use:not([hidden])) #cue { bottom: max(34%, 219px); }
+  #actionPad { max-width: 160px; flex-wrap: wrap; justify-content: flex-end; }
+  #actionPad #cut { background-color: #802921eb; }
+}
+body:has(#errand:not([hidden])) #writingLab { --field-alert-top: max(16%, 104px); }
+body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195px); }
+@media (max-width:520px) {
+  #errand { max-width: 40vw; font-size: 16px; }
+  #errand small { font-size: 8px; }
+}
+@media (max-height:500px) {
+  #cue, #hud:has(#use:not([hidden])) #cue, #hud:has(#thrust:not([hidden])) #cue { bottom: 16px; max-width: 53vw; font-size: 15px; }
+}
+
+#lockup:has(#errand:not([hidden])) #logotype { transition: none; }
+
+/* Will can see at a glance whether he has a clear opening. */
+#watchful, #quarry {
+  position: absolute;
+  color: #ffe2a2;
+  pointer-events: none;
+}
+#watchful {
+  top: calc(var(--edge) + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  width: max-content;
+  max-width: 94vw;
+  align-items: center;
+  padding: 6px 23px;
+  background: linear-gradient(90deg,transparent,#140f0af2 7%,#251913f2 50%,#140f0af2 93%,transparent);
+  text-shadow: 0 1px 4px #190b00;
+  font: 19px/1.02 Fell,serif;
+}
+#watchful[hidden], #watchful button[hidden] { display: none }
+#watchful svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  width: 38px;
+}
+#watchful.danger, #quarry.danger {color:#ffae80}
+#watchful.danger {background:linear-gradient(90deg,transparent,#501612f5 8%,#451510f5 92%,transparent)}
+#watchful div {position:relative; padding-block:3px; text-align:left}
+#watchful i {
+  position:absolute;
+  height:2px;
+  bottom:-1px;
+  left:0;right:0;
+  background:currentColor;
+  transform-origin:left;
+  transform:scaleX(var(--seen));
+}
+#takings:not(:empty) {display:block;font-size:14px;color:#fff7df;margin-top:3px}
+#watchful button {
+  border-left:1px solid #e7c8905c;
+  color:#fff7df;
+  padding:5px 5px 5px 11px;
+  font-size:16px;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+#watchful button:disabled {opacity:.74}
+#watchful kbd {margin-right:6px}
+#quarry {
+  width:36px;
+  transform:translate(-50%,-98%);
+  filter:drop-shadow(0 1px 3px #200b05);
+}
+#quarry svg {fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+#quarry .enamel {fill:#321a12}
+#quarry.danger .enamel {fill:#7d1e16}
+#quarry circle {stroke-width:.65}
+@media(max-width:1220px) {
+  #watchful {top:calc(var(--edge) + 80px)}
+}
+@media(pointer:coarse),(max-width:875px) {
+  #watchful {top:calc(var(--edge) + 113px);font-size:17px}
+  #watchful button {color:#ffe099; min-height:36px;}
+  #watchful button kbd {display:none}
+  #quarry {width:30px}
+}
+@media(max-height:510px) {
+  #watchful {top:54px;right:4px;left:auto;transform:none;padding:3px 14px;gap:5px;max-width:50%}
+  #watchful svg {width:26px}
+  #watchful button {padding:3px 7px}
 }

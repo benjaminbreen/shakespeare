@@ -1,6 +1,7 @@
 // +X east, +Z south. The entrance to the Close and the entrance to
 // Crosby Place are separate passages from Bishopsgate Street. See Gate.md.
 import { Frame, mul } from '../places/craft.js'
+import { crosby } from '../houses/crosby.js'
 
 const { PI, cos, sin } = Math
 const half = PI / 2,
@@ -260,32 +261,6 @@ function close(b) {
   chime(b)
 }
 
-// The stones of the great hall framed an oriel facing the court. Use
-// three faces and deep bars to give it parallax from the street.
-function oriel(b, x, z, w, h) {
-  const u = w / 2,
-    d = w * 0.37
-  b.box(x, h / 2, z + d * 0.49, w * 0.57, h, d * 0.97, ashlar, null, 'stone')
-  const segments = [
-    [-u, 0],
-    [-0.57 * u, d],
-    [0.57 * u, d],
-    [u, 0],
-  ]
-  for (let i = 0; i < 3; i++) {
-    const p = segments[i],
-      q = segments[i + 1]
-    b.along([x + p[0], z + p[1]], [x + q[0], z + q[1]], 0, (span) => {
-      b.wall([-span / 2, 0], [span / 2, 0], 0, h, ashlar, 'stone')
-      for (let j = 0; j < 2; j++)
-        window(b, 0, 0.98 + j * h * 0.449, 0, span - 0.232, h * 0.37, i === 1 ? 3 : 2, j === 0)
-      for (const y of [0.61, h * 0.515, h - 0.164]) b.box(0, y, 0.04, span + 0.126, 0.188, 0.23, mould)
-      b.box(span / 2 - 0.028, h / 2, 0.085, 0.17, h + 0.152, 0.168, plinth)
-    })
-  }
-  b.box(x - u + 0.122, h / 2, z + 0.057, 0.218, h, 0.164, plinth)
-}
-
 function cap(b, w, d, y, h, colour = lead, skin = 'base') {
   for (const s of sides) {
     b.face(
@@ -347,7 +322,7 @@ function front(b, width) {
     window(b, x - 0.58, 1.09, 0.076, 1.475, 1.256, 2, false, false)
     const dx = x + 0.97
     b.box(dx, 1.185, 0.087, 1.292, 2.37, 0.112, beam, null, 'wood')
-    const paint = [0x874729, 0x326866, 0x723132, 0x924f32][i]
+    const paint = [0x874729, 0x326866, 0x723132, 0x924f32][i % 4]
     for (let j = 0; j < 7; j++)
       b.box(
         dx + (j - 3) * 0.151,
@@ -378,85 +353,8 @@ function front(b, width) {
   }
 }
 
-function crosby(b) {
-  // Bishopsgate's older houses remain in front of the great court.
-  b.local(-56, 0, 13.25, -half, () => front(b, 16.5))
-  b.local(-56, 0, 32.75, -half, () => front(b, 8.5))
-  b.local(-53.55, 0, 25, -half, () => {
-    const apex = archway(b, 7, 4.9, 2.17, 2.83, 1.33)
-    b.box(0, apex + 1.646, 0, 7, 3.292, 4.9, ashlar, null, 'stone')
-    b.box(0, apex + 0.168, 0, 7.22, 0.29, 5.068, mould)
-    for (const y of [apex + 0.32, apex + 3.17]) b.box(0, y, 0, 7.37, 0.12, 5.33, chalk)
-    cap(b, 7.23, 5.18, apex + 3.31, 1.08)
-    window(b, 0, apex + 0.871, 2.456, 3.98, 1.91, 6, true)
-    // Openwork leaves keep the player at the threshold but give a
-    // view straight through to the doors at the screens end of the hall.
-    for (let i = -9; i <= 9; i++) {
-      const height = 2.118 + 0.325 * cos((i * PI) / 20)
-      b.box(i * 0.226, height / 2, 2.4, 0.047, height, 0.056, iron)
-      b.cyl(i * 0.226, height + 0.059, 2.4, 0.005, 0.066, 0.163, i % 3 === 0 ? gold : bronze, 4)
-    }
-    for (const a of [0.14, 0.464, 1.868]) b.box(0, a, 2.432, 4.46, 0.064, 0.06, iron)
-    for (const s of sides) {
-      b.box(s * 0.068, 1.124, 2.459, 0.09, 2.247, 0.079, iron)
-      lamp(b, s * 2.995, 3.2, 2.45)
-    }
-  })
-  b.box(-47.56, 0.014, 21, 7.25, 0.033, 22, 0xd7cfb8, null, 'cobble', [2.73, 8])
-  // Great parlour and upper chamber, north side of the court.
-  b.box(-43.69, 4.93, 8.114, 15.24, 9.86, 6.228, ashlar, null, 'stone')
-  b.local(-43.69, 0, 5, PI, () => {
-    for (const y of [0.48, 4.47, 8.878, 9.786]) b.box(0, y, 0.026, 15.32, 0.188, 0.38, mould)
-    for (let i = 0; i < 5; i++) {
-      const x = (i - 2) * 2.974
-      window(b, x, 1.61, 0, 1.96, 2.249, 3, i === 2)
-      window(b, x, 5.18, 0, 2.134, 2.909, 3, true)
-    }
-    for (let j = -2.5; j <= 2.5; j++) {
-      const x = j * 2.974
-      b.box(x, 4.5, 0.071, 0.303, 9, 0.238, mould)
-      b.box(x, 0.58, 0.125, 0.41, 1.156, 0.363, plinth)
-      b.box(x, 1.197, 0.126, 0.445, 0.11, 0.414, chalk)
-      b.box(x, 8.698, 0.116, 0.343, 0.215, 0.273, chalk)
-    }
-    for (let j = 0; j < 16; j++) b.box((j - 7.5) * 0.954, 9.35, 0.013, 0.652, 0.573, 0.079, plinth)
-  })
-  b.local(-43.69, 0, 8.11, 0, () => cap(b, 15.28, 6.217, 9.857, 1.345))
-  oriel(b, -47.51, 11.23, 3.23, 8.8)
-  stack(b, -48.57, 7.12, 10.17)
-  // Hall with high lights and the projecting window at the dais end.
-  b.box(-40.025, 5.514, 21.5, 8.05, 11.028, 20.61, ashlar, null, 'stone')
-  b.local(-40.025, 0, 21.5, half, () => cap(b, 20.652, 8.183, 11.01, 1.68))
-  for (const s of sides)
-    b.local(-40.025 + s * 4.025, 0, 21.5, s * half, () => {
-      for (const y of [0.37, 3.58, 9.968, 10.907]) b.box(0, y, 0.089, 20.72, 0.189, 0.239, mould)
-      for (let j = -3; j <= 3; j++) {
-        if (s === -1 && j === -2) continue
-        window(b, -s * j * 2.816, 4.29, 0, 1.964, 4.409, 3, j % 3 === 0)
-      }
-      if (s < 0) {
-        oriel(b, -5.634, 0, 3.13, 9.39)
-        b.box(3.45, 1.54, 0.038, 2.191, 3.08, 0.253, oak, null, 'wood')
-        hood(b, 3.45, 3.08, 0.167, 2.191, 0.701, 0.147, 5, oak)
-        for (const side of sides) b.box(3.45 + side * 1.16, 1.57, 0.138, 0.171, 3.14, 0.211, mould)
-        b.box(3.45, 1.536, 0.176, 0.082, 3.075, 0.112, beam)
-        for (const y of [0.57, 2.29]) b.box(3.45, y, 0.202, 2.156, 0.093, 0.073, iron)
-        lamp(b, 1.517, 3.13, 0)
-      }
-    })
-  b.local(-36.04, 0, 8.062, half, () => {
-    window(b, 0, 1.56, 0.016, 2.183, 2.27, 3)
-    window(b, 0, 5.1, 0.016, 3.26, 3.137, 5, true)
-    for (const y of [0.48, 4.47, 8.878, 9.786]) b.box(0, y, 0.046, 6.127, 0.188, 0.352, mould)
-    for (const s of sides) b.box(2.602 * s, 4.52, 0.057, 0.341, 9.04, 0.374, mould)
-  })
-  stack(b, -41.64, 11.72, 10.86)
-  b.box(-43.64, 4.05, 34.36, 15.22, 8.1, 5.287, 0xce9072, null, 'brick')
-  b.local(-43.64, 0, 34.36, 0, () => cap(b, 15.255, 5.38, 8.1, 1.15))
-  b.local(-47.57, 0, 31.716, PI, () => window(b, 0, 2.215, 0.166, 3.19, 4.288, 4))
-}
-
-export function gate({ root, block, lamps, chimneys }) {
+export function gate(site) {
+  const { root, block, lamps } = site
   const b = new Frame(root)
   b.local(-53.34, 0, 0, -half, () => close(b))
   for (const s of sides) {
@@ -464,9 +362,6 @@ export function gate({ root, block, lamps, chimneys }) {
     lamps.push([[-56.855, 2.29, 3.43 * s], 1.41])
   }
   block(-53.34, 0, 6, 2.54, 'lintel')
-  block(-46, 21, 20.18, 32.08)
-  crosby(b)
-  lamps.push([[-56.51, 2.94, 22.005], 1.52], [[-56.51, 2.94, 27.995], 1.52], [[-44.56, 2.87, 23.017], 2.12])
-  chimneys.push([-48.259, 13.4, 7.12], [-41.951, 14.08, 11.72])
   b.complete()
+  crosby(site, { front, cap, stack, archway, lamp, window })
 }

@@ -346,4 +346,6 @@ export function makeSave(storage = browserStore()) {
 }
 
 // The game's save. Tests make their own with makeSave(memoryStore()).
-export const save = makeSave()
+// The short offline audience opens on the same evening every time.
+// Its notes and actions last for this visit and never replace a campaign.
+export const save = globalThis.document?.body?.dataset?.audience ? makeSave(null) : makeSave()

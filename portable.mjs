@@ -97,6 +97,29 @@ for (const [source, script, cssSource, dest] of [
         .replace('<body>', '<body data-tour="helen">')
         .replace('Shakespeare in Trouble · London, 1593', 'Will at Home · St Helen’s, October 1593'),
     )
+  if (source === 'index.html') {
+    writeFileSync(
+      'release/Essex at Windsor.html',
+      page
+        .replace('<body>', '<body data-tour="windsor" data-stop="audience" data-audience="13">')
+        .replace('Shakespeare in Trouble · London, 1593', 'Essex at Windsor · Saturday, 13 October 1593'),
+    )
+    for (const [name, tour, stop, title = name] of [
+      ['The Magpie', 'magpie', 'start'],
+      ['Crosby Place', 'helen', 'crosby'],
+      ['Windsor Castle', 'windsor', 'court'],
+      ['White Greyhound', 'city', 'greyhound', 'The White Greyhound'],
+      ['Pauls Head', 'city', 'paulshead', 'Paul’s Head'],
+    ]) {
+      const destination = tour === 'city' ? 'room' : 'stop'
+      writeFileSync(
+        'release/' + name + '.html',
+        page
+          .replace('<body>', `<body data-tour="${tour}" data-${destination}="${stop}">`)
+          .replace('Shakespeare in Trouble · London, 1593', title + ' · October 1593'),
+      )
+    }
+  }
   if (source === 'lab.html')
     writeFileSync('release/The Street.html', page.replace('<body>', '<body data-street>'))
   if (source === 'lab.html')

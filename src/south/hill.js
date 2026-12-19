@@ -2,10 +2,10 @@
 // plan, the solid ground plan and the height of the blockout's mass, and
 // takes its looks from the kit. See "How the buildings look" in Route.md
 // for what each follows and what is invented.
-import { fall, axis, fronts } from './plan.js'
+import { fall, axis, fronts, paulsHead as tavern } from './plan.js'
 import { tone, hall, facade, pierced, course, framing, strip, both } from './kit.js'
-import { building } from '../places/building.js'
-import { sign } from '../places/effects.js'
+import { building, frontage } from '../places/building.js'
+import { tavernDoor } from './tavern-door.js'
 import { tint } from '../players/geometry.js'
 const { PI, floor, sin, cos } = Math
 
@@ -63,31 +63,43 @@ export function doctorsCommons(b, solid) {
   solid([x0, x1, z0, z1])
 }
 
-// The Paul's Head tavern near the South Chain, "of olde time called Powles
-// Brewhouse" (Stow): two timber-framed houses with their gables to the
-// street, built with the City's own house kit, and its sign over the way.
-// Two storeys, not three, so the cathedral tower shows over them from the
-// Carter Lane crossing.
-export function paulsHead(b, solid) {
-  const front = fronts.chainEast
-  for (const [x0, x1, seed, levels] of [
-    [-122.4, -113, 59313, 2],
-    [-131.6, -122.8, 59377, 2],
-  ]) {
-    const x = (x0 + x1) / 2,
-      y = fall(x),
-      low = fall(x0)
-    b.local(x, y, front, PI, () => {
-      building(b, { seed, district: 'city', width: x1 - x0, depth: 13, levels, trade: 'house', quality: 'near' })
-      b.box(0, (low - y) / 2 - 0.1, -6.5, x1 - x0 + 0.08, y - low + 0.2, 13.08, 0x8a8073, null, 'stone')
-      if (x1 === -113) sign(b, -3.1, 9)
-    })
+// These two houses stand on their own stone foundations outside a row.
+// Set the floor at the level of the paving under the offset door.
+function dwelling(b, register, seed, x, z, a, width, depth, levels) {
+  const design = { seed, district: 'city', width, depth, levels, trade: 'house', quality: 'near' }
+  const entry = frontage(design)
+  const y = fall(x + cos(a) * entry.doorX)
+  const low = fall(x - width / 2) - 0.2
+  b.local(x, y, z, a, () => {
+    building(b, { ...design, entry })
+    b.box(0, (low - y) / 2, -depth / 2, width + 0.08, y - low, depth + 0.08, 0x8a8073, null, 'stone')
+  })
+  register({ ...design, ...entry, x, z, y, a })
+}
+
+// Two storeys so the cathedral tower shows over the roofs from Carter
+// Lane. The tavern itself is an open shop in walk.js. Keep the neighbouring
+// house, gate and the foundations of both gables here.
+export function paulsHead(b, solid, register) {
+  const { x, z: front, y, width, depth } = tavern
+  const south = x - width / 2
+  function plinth(centre, level, span) {
+    const base = fall(centre - span / 2) - 0.2
+    b.box(centre, (level + base) / 2, front + depth / 2, span + 0.08, level - base, depth + 0.08, 0x8a8073, null, 'stone')
   }
+  plinth(x, y, width)
+  b.local(x, y, front, PI, () => tavernDoor(b))
+  for (const s of [-1, 1]) {
+    const u = x + 1.29 * s
+    solid([u - 0.43, u + 0.43, front - 0.31, front])
+  }
+  const centre = (-131.6 - 122.8) / 2
+  dwelling(b, register, 59377, centre, front, PI, 8.8, depth, 2)
   // The slit between the two houses is closed by a boarded gate.
-  b.local(-122.6, fall(-122.4), front + 0.25, PI / 2, () => {
+  b.local(-122.6, fall(south), front + 0.25, PI / 2, () => {
     b.box(0, 1.2, 0, 0.42, 2.4, 0.06, tone.oak, null, 'wood')
   })
-  solid([-131.6, -113, front, -178])
+  solid([-122.8, south, front, front + depth])
 }
 
 // Paul's Bakehouse, "one other great building, ouer against Powles
@@ -383,13 +395,6 @@ export function gate(b, solid, x0, x1, z) {
   }
   solid([x0, x1, z - 0.3, z + 0.3])
 }
-export function blind(b, solid, x0, x1, z0, z1) {
-  const x = (x0 + x1) / 2,
-    y = fall(x1),
-    low = fall(x0)
-  b.local(x, y, z1, 0, () => {
-    building(b, { seed: 77101, district: 'city', width: x1 - x0, depth: z1 - z0, levels: 3, trade: 'house', quality: 'near' })
-    b.box(0, (low - y) / 2 - 0.1, -(z1 - z0) / 2, x1 - x0 + 0.08, y - low + 0.2, z1 - z0 + 0.08, 0x8a8073, null, 'stone')
-  })
-  solid([x0, x1, z0, z1])
+export function blind(b, register, x0, x1, z0, z1) {
+  dwelling(b, register, 77101, (x0 + x1) / 2, z1, 0, x1 - x0, z1 - z0, 3)
 }

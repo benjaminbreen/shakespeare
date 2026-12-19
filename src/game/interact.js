@@ -3,8 +3,8 @@
 import { walks } from '../places/settlements.js'
 import { toggleSound } from '../sound.js'
 import { G, $ } from './session.js'
-import { roamMoves } from './player.js'
-import { say, close, help, atlas, menu, toRose, skies } from './panels.js'
+import { roamMoves, place } from './player.js'
+import { say, record, close, help, atlas, menu, toRose, skies } from './panels.js'
 import { visit, reset } from './travel.js'
 import { clock, periodAt, reading } from '../world/clock.js'
 import { pause } from './front.js'
@@ -18,12 +18,16 @@ export function nearby() {
     choice = f
   }
   G.place.offers(G, offer)
+  const pick = !ride && G.place.props?.near()
+  if (pick) offer(...pick)
+  G.thief.offers(offer,label)
   const sm = city?.world.will.motion || G.traveller.motion
-  G.target = sm?.air || sm?.climb ? null : choice
-  const item = city?.props.held
+  const windowEntry = !ride && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
+  G.target = (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
+  const item = G.props?.held
   if (document.body.dataset.hold !== (item || '')) {
     document.body.dataset.hold = item || ''
-    $('toss').textContent = item === 'barrel' ? 'Throw' : 'Swing'
+    $('toss').textContent = item === 'barrel' ? 'Throw' : item === 'pike' ? 'Thrust' : 'Swing'
     $('verb').textContent = $('toss').textContent
   }
   $('actionPad').hidden = !!(ride || G.mode)
@@ -65,20 +69,25 @@ export function action(key) {
     G.writing.open('day')
     return
   }
+  if (G.thief.busy && ['Space','KeyQ','KeyX','KeyE','KeyC'].includes(key)) return
+  if (!G.ride && G.props?.held && key === 'KeyQ') return G.props.act()
+  if (!G.ride && G.props?.held && key === 'KeyC') return G.props.drop()
+  if (!G.ride && G.place.heist?.key(key, G)) return
+  if (!G.ride && key==='KeyQ' && G.thief.toss()) return
+  const moves = G.city?.moves || roamMoves
+  if (key === 'KeyC' && !G.ride && !G.props?.held && !G.place.heist?.locked && moves.drop()) return
   if (key === 'Space' && !G.ride) {
-    ;(G.city?.moves || roamMoves).jump()
+    if (!G.place.heist?.locked) moves.jump()
     return
   }
   if (key === 'KeyJ') {
     visit('helen')
     return
   }
-  if (key === 'KeyQ') G.city?.props.act()
-  if (key === 'KeyC') G.city?.props.drop()
   if (key === 'KeyK') G.city?.keep()
   if (key === 'KeyX') G.city?.world.whistle()
   if (key === 'KeyE') {
-    G.target?.()
+    if (!G.place.heist?.locked) G.target?.()
     return
   }
   if (key === 'KeyB') {

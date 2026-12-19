@@ -4,6 +4,7 @@ import { readWalk, saveWalk } from '../cheap/save.js'
 import { prune } from '../things/labels.js'
 import { settlement, walks } from '../places/settlements.js'
 import { generated } from '../places/place.js'
+import { outfit } from '../play/street-tools.js'
 import { journal, street } from '../cheap/street.js'
 import { G, $, params, vec } from './session.js'
 import { scene } from './stage.js'
@@ -14,6 +15,7 @@ import { bank, endRide, wherry } from '../places/bankside.js'
 import { cross } from './crossing.js'
 import { midstream, riverInSight } from '../world/thames.js'
 import { clock } from '../world/clock.js'
+import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
 import { S, settings } from '../settings.js'
@@ -25,8 +27,8 @@ export let deadline = 0,
 export function remember() {
   const { city } = G
   deadline = G.t + 6
-  // The hour and the place are kept wherever Will is. Only the City has a
-  // walk of its own to keep.
+  // Keep the clock everywhere. The City and each household also save the walk.
+  G.place.household?.remember(G)
   keepClock()
   save.note({ place: G.place.id })
   if (!city) return
@@ -44,7 +46,7 @@ export function remember() {
 }
 
 // What a generated walk may ask of the game.
-const game = { say, display, close, record, inspect, visit, place, roam, cross }
+const game = { get will() { return G.will }, say, display, close, remember, record, inspect, visit, place, roam, cross }
 // Bankside's views, in the order of the number keys 1 to 6.
 const views = ['lane', 'inn', 'stairs', 'bridge', 'back', 'will']
 
@@ -56,6 +58,8 @@ const views = ['lane', 'inn', 'stairs', 'bridge', 'back', 'will']
 // its place and its street with all its people.
 let kept = null
 const eye = vec()
+// The City's district while it is kept across the river, for the map.
+export const farShore = () => kept?.district || null
 
 // Build the City: its district, its place, its book and its street.
 // `fresh` forgets the walk kept in the browser. Will's figure is lent to
@@ -71,6 +75,7 @@ function raiseCity(fresh) {
   if (saved) {
     book.lines = saved.lines.filter((q) => q && typeof q.line === 'string')
     book.leaves = saved.leaves || []
+    if (saved.twoCups) book.twoCups = { ...saved.twoCups }
   }
   const city = street(district, G.will, G.avatarShade, wardrobe, book, {
     openNotes: (shelf) => G.writing?.book(shelf),
@@ -96,6 +101,8 @@ function razeCity(c) {
 // Leave whatever place Will is in. Bankside is hidden, a generated walk
 // is taken down, and the City is kept if Will stays in London.
 function leave(stay) {
+  G.place.props?.warp()
+  G.thief?.reset()
   remember()
   if (G.city && stay) {
     kept = { district: G.district, place: G.place, city: G.city }
@@ -110,6 +117,7 @@ function leave(stay) {
 // into the wherry at Paul's Wharf.
 export function toBank() {
   if (G.place === bank) return
+  journey('bank')
   leave(true)
   G.place = bank
   bank.root.visible = true
@@ -127,6 +135,7 @@ function moor() {
 
 // Back to Bankside, at one of its six views.
 export function reset(n = 1) {
+  G.thief?.reset()
   toBank()
   G.inspecting = n === 6
   close()
@@ -144,7 +153,15 @@ export function reset(n = 1) {
   moor()
 }
 
-export function visit(id, shop = null, fresh = false) {
+function journey(id) {
+  if (!G.writing || (id === 'windsor') === (G.place.id === 'windsor')) return
+  clock.spend(240)
+  G.writing.drift(240)
+  say('Four hours on the road · ' + (id === 'windsor' ? 'Windsor' : 'Back in London'))
+}
+
+export function visit(id, shop = null, fresh = false, resume = false) {
+  G.thief?.reset()
   if (!Object.hasOwn(walks, id)) {
     reset()
     return
@@ -152,10 +169,12 @@ export function visit(id, shop = null, fresh = false) {
   close()
   if (G.ride) endRide()
   G.inspecting = false
+  const fromWindsor = G.place.id === 'windsor'
   const change = id !== G.district?.id || G.seed !== G.district.seed || fresh
   let saved = null,
     back = false
   if (change) {
+    if (!resume) journey(id)
     leave(false)
     if (id === 'city') {
       // The City as it was kept across the river, or built now.
@@ -174,7 +193,7 @@ export function visit(id, shop = null, fresh = false) {
       saved = c.saved || null
       if (saved) {
         // A walk kept before the clock was saved carries its own hour.
-        if (saved.world.period !== G.period) G.period = saved.world.period
+        if (!fromWindsor && saved.world.period !== G.period) G.period = saved.world.period
         ;({ first: G.first, weather: G.weather, yaw: G.yaw, pitch: G.pitch, zoom: G.zoom } = saved.camera)
         G.boom = G.zoom
       }
@@ -188,6 +207,7 @@ export function visit(id, shop = null, fresh = false) {
       const next = settlement(id, G.seed)
       G.district = next
       G.place = generated(next, game)
+      G.place.props = outfit(G.place, G.will, () => G.yaw, say)
       scene.add(next.root)
     }
     prune()
@@ -205,7 +225,12 @@ export function visit(id, shop = null, fresh = false) {
     if (back) city.warp(w.x, w.z, w.angle)
     here.stream.update(p, true)
     say('Walk resumed · G opens travel')
-  } else place(...(Object.hasOwn(here.starts, shop) ? here.starts[shop] : here.starts.start))
+  } else {
+    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
+    const at = resume && (!shop || reload) && here.household?.resume()
+    place(...(at || (Object.hasOwn(here.starts, shop) ? here.starts[shop] : here.starts.start)))
+  }
+  here.heist?.start(G)
   if (city) city.day(G.period)
   if (door) roam()
   moor()
@@ -250,6 +275,11 @@ export function shores(dt) {
 export function startTravel() {
   // The hour first, so the first place opens in its light. In the checks
   // time stands still unless the address sets the length of a day.
+  if (document.body.dataset.audience) {
+    clock.minutes = octoberEvening
+    keepClock()
+    G.first=true
+  }
   restoreClock()
   const stepped = params.has('check') && !/light\.dayLength/.test(params.get('set') || '')
   clock.dayLength = stepped ? 0 : S.light.dayLength
@@ -260,6 +290,7 @@ export function startTravel() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) remember()
   })
+  bank.props = outfit(bank, G.will, () => G.yaw, say)
   reset(fitting ? 6 : 1)
   // The hosted front door follows the standalone Western Walk. Character
   // fittings, Bankside and explicit travel links keep their own destinations.
@@ -272,7 +303,8 @@ export function startTravel() {
     (Object.hasOwn(walks, kept) || kept === 'bank' ? kept : undefined)
   const frontDoor = location.pathname === '/' && !fitting && !wardrobe
   if (initial && initial !== 'bank') {
-    visit(initial, params.get('room') || (readWalk(G.seed) ? null : document.body.dataset.stop))
+    const stop = initial === 'city' && readWalk(G.seed) ? null : document.body.dataset.stop
+    visit(initial, params.get('room') || stop, false, true)
   } else if (!initial && frontDoor) {
     visit('city', params.get('room') || (readWalk(G.seed) ? null : 'west'))
   }

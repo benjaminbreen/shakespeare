@@ -175,6 +175,8 @@ export function street({ host, field, has, collect, open, active, record, save, 
     )
   }
   function panel(type, title, guide) {
+    // A close look has its own Keep action once the gesture is visible.
+    if (type === 'object' && guide.querySelector('.watching')) return
     const add = (text, fn) => {
       const btn = document.createElement('button')
       btn.className = 'choose'
@@ -237,11 +239,15 @@ export function street({ host, field, has, collect, open, active, record, save, 
     if (oldDistrict !== zone) {
       oldDistrict = zone
       const text =
-        zone === 'helen'
-          ? 'On one side of the wall they pray. On the other, a woman beats a shirt against a stone.'
-          : zone === 'bank'
-            ? 'The boatmen cry for fares. A passenger waits for the tide to turn.'
-            : 'The street is a stage. Who has business here and who has come to watch?'
+        zone === 'magpie'
+          ? 'The players change lodgings. The watchman stays. He takes his wages in advance.'
+          : zone === 'windsor'
+          ? 'Each man knows the chambers of his betters. Ask him where the boy who brings his linen sleeps.'
+          : zone === 'helen'
+            ? 'On one side of the wall they pray. On the other, a woman beats a shirt against a stone.'
+            : zone === 'bank'
+              ? 'The boatmen cry for fares. A passenger waits for the tide to turn.'
+              : 'The street is a stage. Who has business here and who has come to watch?'
       if (!has('visit-' + zone))
         collect(
           {

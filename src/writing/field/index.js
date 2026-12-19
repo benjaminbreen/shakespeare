@@ -56,14 +56,21 @@ export function overheard(p, a, b, quiet) {
   return 'clear'
 }
 
-function bend(will, amount) {
+function bend(will, amount, time, pace, cover = 0) {
   // Leave the ankle at its current height and stride offset as the hips drop.
   const { hips, spine, head, limbs, L } = will
-  const drop = 0.173 * amount
+  const move = min(1, pace)
+  const breath = sin(time * 3.4)
+  const lead = sin(limbs[0].thigh.rotation.x - limbs[1].thigh.rotation.x)
+  const watch = (1 - move) * sin(1.4 * time) ** 5
+  const drop = (0.181 + 0.038 * cover + 0.012 * breath - 0.025 * lead * lead) * amount
   hips.position.y -= drop
-  spine.rotation.x += 0.44 * amount
-  head.rotation.x -= 0.31 * amount
-  for (const { thigh, knee, ankle, shoulder, elbow } of limbs) {
+  spine.rotation.x += (0.35 + 0.15 * move + 0.04 * breath) * amount
+  spine.rotation.y += (0.14 * lead + 0.13 * watch - 0.18 * cover) * amount
+  spine.rotation.z -= (0.09 * lead + 0.07 * cover) * amount
+  head.rotation.x -= (0.28 + 0.11 * move) * amount
+  head.rotation.y += (0.26 * watch - 0.16 * lead + 0.32 * cover) * amount
+  for (const { thigh, knee, ankle, shoulder, elbow, wrist, d } of limbs) {
     const a = thigh.rotation.x,
       b = a + knee.rotation.x
     const down = L * (cos(a) + cos(b)) - drop
@@ -73,8 +80,11 @@ function bend(will, amount) {
     thigh.rotation.x = angle - half
     knee.rotation.x = half * 2
     ankle.rotation.x += b - angle - half
-    shoulder.rotation.x -= 0.23 * amount
-    elbow.rotation.x -= 0.31 * amount
+    const high = d < 0 ? cover : 0
+    shoulder.rotation.x += (0.13 - 0.26 * d + 0.22 * d * lead - 1.25 * high) * amount
+    shoulder.rotation.z += d * (0.15 + 0.1 * move) * amount
+    elbow.rotation.x -= (0.51 + 0.17 * d + 0.39 * high) * amount
+    wrist.rotation.z += d * amount * (0.19 + 0.49 * high)
   }
 }
 
@@ -129,7 +139,8 @@ export function installField({
     prompt = '',
     allowed = false,
     blocked = true
-  let crouch = 0,
+  let cover = 0,
+    crouch = 0,
     focus = 0,
     listen = 0,
     clock = 0,
@@ -217,7 +228,10 @@ export function installField({
 
   function update(frame) {
     const { district, p, cam, will, traveller, dt, residents, mode, hidden, ride } = frame
-    blocked = !!(mode || hidden || ride)
+    // A conversation or an errand brings Will out of hiding. Checking
+    // the map, guide or settings lets him stay behind the hanging.
+    const canHide = district?.yard || !mode || mode === 'atlas' || mode === 'help' || mode === 'settings'
+    blocked = !!(mode || (hidden && !canHide) || ride)
     const helen = district?.id === 'helen'
     if (cast !== residents) {
       release()
@@ -226,37 +240,55 @@ export function installField({
       if (helen && cast) stage(cast)
     }
     const trading = !!frame.city && !district.roomAt(p.x, p.z)
-    allowed = (trading || (helen && !district.roomAt(p.x, p.z))) && !ride
+    const household = district?.house?.active
+    const close = helen && !household && !district.roomAt(p.x,p.z)
+    allowed = !ride && !(helen && district.roomAt(p.x,p.z)?.key === 'chamber')
     prompt = ''
-    root.visible = helen && allowed && !hidden
+    root.visible = close && allowed && !hidden
     if (!allowed || blocked) {
-      stance = ''
-      crouch = focus = listen = 0
+      if (!allowed || !canHide) {
+        stance = ''
+        cover = crouch = focus = listen = 0
+      }
       if (blocked) hud.hide()
       else hud.show(false, '')
       return
     }
 
-    if (trading) {
+    if (frame.city) {
       if (stance === 'look') stance = ''
       const w = frame.city.world.will
-      const quiet = !!stance && !w.motion.air && !w.motion.climb && w.y < 0.15
+      const quiet = !!stance && !w.motion.air && !w.motion.climb
       crouch += ((quiet ? 1 : 0) - crouch) * (1 - Math.exp(-dt * 13))
       if (crouch > 0.001 && !w.motion.air && !w.motion.climb) {
-        bend(will, crouch)
+        bend(will, crouch, frame.t, w.speed)
         cam.position.y -= 0.21 * crouch
       }
-      const { message, amount } = market.listen(frame, quiet && w.speed < 1.45)
-      hud.show(true, stance, message, '', false, amount, false)
+      const { message, amount } = market.listen(frame, trading && quiet && w.y<.15 && w.speed < 1.45)
+      if (hidden) hud.hide()
+      else hud.show(true, stance, frame.filching || (message && frame.city.moves.guide()) ? '' : message, '', false, amount, false)
       return
     }
     clock += dt
-    const air = traveller.motion?.air || traveller.y > 0.06
+    const air = traveller.motion?.air || (!district?.yard && traveller.y > 0.06) || district?.yard?.busy
     const quiet = !!stance && !air && hypot(traveller.vx, traveller.vz) < 1.4
     crouch += ((quiet ? 1 : 0) - crouch) * (1 - Math.exp(-dt * 13))
     if (crouch > 0.001 && !air) {
-      bend(will, crouch)
+      cover += ((district?.yard?.hidden || district?.house?.concealed ? 1 : 0) - cover) * (1 - Math.exp(-10 * dt))
+      bend(will, crouch, frame.t, traveller.speed, cover)
       cam.position.y = max(0.18, cam.position.y - 0.24 * crouch)
+    }
+    if (district?.yard || (!household && !close)) {
+      stance = stance === 'sneak' ? stance : ''
+      if (hidden) hud.hide()
+      else hud.show(true, stance, '', '', false, 0, false)
+      return
+    }
+    if (household) {
+      if (stance === 'look') stance = ''
+      if (hidden) hud.hide()
+      else hud.show(true, stance, frame.filching ? '' : district.house.message, '', false, district.house.progress, false)
+      return
     }
     const range = (v) => hypot(p.x - v.x, p.z - v.z)
     glint.step(dt)
@@ -318,7 +350,8 @@ export function installField({
     else if (looking && has('snail') && !has('whisper')) message = 'Voices carry from the parish pump.'
     else if (looking && has('snail') && unopened) message = 'Something gleams beneath the washing.'
     else if (looking && has('snail') && !bird.visible) message = 'You have kept all four finds in the close.'
-    hud.show(true, stance, message, action, prompt === 'snail', listen / 1.65)
+    if (hidden) hud.hide()
+    else hud.show(true, stance, frame.filching ? '' : message, action, prompt === 'snail', listen / 1.65)
   }
 
   function dispose() {
@@ -339,6 +372,7 @@ export function installField({
     update,
     key,
     crouching: () => !!stance,
+    sneaking: () => stance === 'sneak',
     active: () => !!stance,
     chime: (rarity) => sound(findTone, rarity),
     dispose,

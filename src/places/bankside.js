@@ -17,6 +17,7 @@ import { townsperson, place } from '../game/player.js'
 import { say, display, close, help, toRose } from '../game/panels.js'
 import { cross } from '../game/crossing.js'
 import { blocked, screened } from './place.js'
+import { streetEntries } from './entries.js'
 import { lay } from '../world/ground.js'
 import { frame, toLocal, toWorld, yawToWorld, turnToWorld, midstream } from '../world/thames.js'
 import { water, mooring, riverFront } from '../south/plan.js'
@@ -46,7 +47,8 @@ const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
 const inInn = (x, z) => x < -4 && z > 8
 // May Will stand at a point, in Bankside's numbers.
 function open(x, z, r) {
-  if (abs(x) > 33.55 || z > 34.4 || z < -7.69) return false
+  if (x < -43.1 || x > 37.46 || z > 47 || z < -7.69) return false
+  if ((abs(x) > 33.55 || z > 34.4) && !bank.entries.extendsWalk(x, z) && !(z <= 8.8 && z >= 0.25) && !(abs(x) < 4.4 && z < 40.1)) return false
   if (z < 0.25 && min(abs(x), abs(x - 29)) > 1.17) return false
   return !blocked(quayBlocks, x, z, r)
 }
@@ -91,7 +93,7 @@ export const bank = {
   setDown: () => lift + 0.052,
   roomAt(x, z) {
     const [lx, lz] = toLocal(x, z)
-    return inCrow(lx, lz) ? crow : null
+    return inCrow(lx, lz) ? crow : bank.entries?.roomAt(lx, lz)
   },
   walled(e, p) {
     const [x, z] = toLocal(e.x, e.z),
@@ -113,7 +115,7 @@ export const bank = {
   placeName(p) {
     const [x, z] = toLocal(p.x, p.z)
     if (G.ride) return 'On the Thames'
-    return inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside'
+    return bank.entries.roomAt(x, z)?.name || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
   },
   offers(s, offer) {
     if (s.ride) {
@@ -122,6 +124,7 @@ export const bank = {
     }
     const { p } = s
     const [x, z] = toLocal(p.x, p.z)
+    if (bank.entries.roomAt(x, z)) return
     const indoors = inCrow(x, z)
     let best = 2.54
     for (const m of cast) {
@@ -137,7 +140,7 @@ export const bank = {
         offer('Talk to ' + words[m.line][0], () => speak(m))
       }
     }
-    if (z > 29.6) offer('Go to the Rose playhouse', toRose)
+    if (z > 29.6 && abs(x) < 1.5) offer('Go to the Rose playhouse', toRose)
     if (indoors && hypot(x + 9.55, z - 9.73) < 2.24) offer('Read Ovid', book)
     // Two ways from the west stairs, one from the east.
     if (z < -2.75) {
@@ -147,6 +150,7 @@ export const bank = {
   },
   carry: (dt) => wherry(dt),
   update(t, dt, s) {
+    bank.entries.update(t, s.p)
     lane(t, dt)
     reach(t, dt, s.period, s.ride ? boat.position : null)
   },
@@ -184,7 +188,10 @@ export function buildBankside() {
   // The City fills the north bank from the far end of its western river
   // front to the far end of its eastern one (src/south/walk.js).
   reach = makeReach(bankside, [toLocal(0, riverFront.west)[0], toLocal(0, riverFront.east)[0]])
-  lane = makeLane(bankside, block)
+  bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
+  lane = makeLane(bankside, block, bank.entries.register)
+  bank.entries.finish()
+  bank.course = { decks: bank.entries.decks, get scale() { return G.will.height }, clear: (x, z) => bank.free(x, z, 0.29) }
   room = inn(bankside, block)
   quay(bankside, block)
 }

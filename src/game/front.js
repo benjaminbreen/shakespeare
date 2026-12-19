@@ -5,7 +5,7 @@ import { save } from '../world/save.js'
 import { timeOf } from '../writing/ledger.js'
 import { walks } from '../places/settlements.js'
 import { fitting } from './player.js'
-import { G, $, params } from './session.js'
+import { G, params } from './session.js'
 import { remember } from './travel.js'
 import { menu, close } from './panels.js'
 import { releaseStick } from './input.js'
@@ -71,7 +71,6 @@ export function startFront() {
     },
     settings: () => menu(),
   })
-  $('hud').querySelector('header').addEventListener('click', () => pause())
   // A check, a fitting from the Character Lab, a link or an offline page
   // that names a place, and the return from a settings change all go
   // straight to the street.

@@ -1,3 +1,5 @@
+import { decks } from '../play/scaffold.js'
+import { blocked } from '../places/place.js'
 import { catAtCheap } from '../play/cat.js'
 import { castGuide } from '../play/aim.js'
 import { scuffs } from '../play/scuffs.js'
@@ -104,13 +106,19 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const tabby = catAtCheap(animals)
   const trail = scuffs(animals)
   const aim = castGuide(animals, world, actor, ui)
-  const props = streetProps(animals, world, actor, ui, effect)
+  const props = streetProps(animals, world, actor, ui, effect, place.entries)
   const moves = agility(
     will,
     true,
     effect,
     () => !!place.roomAt(will.x, will.z) || (Math.abs(will.x) < 6 && Math.abs(will.z + 73.5) < 1.5),
   )
+  moves.setCourse({
+    decks: [...decks, ...place.entries.decks],
+    scale: actor.height,
+    heading: ui.heading,
+    clear: (x, z) => !blocked(world.layout, x, z, 0.31, Infinity),
+  })
   const leaf = looseSheet(animals, world, book, ui, effect)
   const farWalkers = distant(group, folk.length, heightAt)
   const detail = 21
@@ -165,7 +173,8 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     moves.reset()
     world.warp(x, z, a)
     figures[0].body = {}
-    actor.root.position.set(x, (place.roomAt(x, z) ? 0.036 : 0.001) + heightAt(x, z), z)
+    const room = place.roomAt(x, z)
+    actor.root.position.set(x, room?.street ? room.baseY + room.floor : (room ? 0.036 : 0.001) + heightAt(x, z), z)
     clips.reset()
     selectTime = -99
     acc = 0
@@ -215,7 +224,8 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
         s.index % 2 ? 1 : -1,
       )
     }
-    const y = (place.roomAt(s.x, s.z) ? 0.016 : 0.001) + heightAt(s.x, s.z)
+    const room = place.roomAt(s.x, s.z)
+    const y = room?.street ? room.baseY + room.floor : (room ? 0.016 : 0.001) + heightAt(s.x, s.z)
     f.actor.root.position.y = y
     f.shadow.position.y = y + 0.007
     lie(f.shadow, s)
@@ -295,7 +305,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       actor.root.position.y += will.y
       const ground = moves.floor()
       shadow.position.y += ground
-      shadow.visible = !will.motion.climb
+      shadow.visible = !will.motion.climb && !will.motion.grip
       shadow.material.opacity = 0.89 / (1 + max(0, will.y - ground) * 2.47)
       actionPose(actor, will)
       props.step()
@@ -668,7 +678,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     ],
     ['Dialogue', 'My father left me nothing but a name, and that he printed in another’s book.'],
   ]
-  function dedication() {
+  function dedication(apprentice) {
     display(
       'object',
       'The White Greyhound · 1593',
@@ -694,12 +704,13 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
                     say(kind + ' saved · N opens the commonplace book')
                   },
                 ],
-                ['Try another use', dedication],
+                ['Try another use', () => dedication(apprentice)],
                 ['Leave it', close],
               ],
             )
           },
         ]),
+        ...(apprentice ? [['Ask the apprentice about the imprint', apprentice]] : []),
         ['Read the evidence', () => evidence('dedication')],
         ['Put down the poem', close],
       ],
@@ -881,13 +892,34 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
         : clamp(y, el.offsetHeight + 16, innerHeight * 0.68)) + 'px'
     return !dock
   }
-  function update(cam, mode, hidden) {
+  // Whoever or whatever the errand leads to at this moment, or nothing.
+  function goal() {
+    return score.stage === 'return'
+      ? sim.byName.James
+      : world.active() && !world.period && world.dog.follow > sim.clock
+        ? world.dog
+        : leaf.target()
+  }
+  const goalName = (target) =>
+    target === leaf.position ? 'Verse' : target === leaf.peter ? 'Peter' : target === world.dog ? 'Patch' : 'James'
+  // For the map: where the errand leads, with a name to set beside it. By
+  // night James has gone home, as on the street.
+  function quest() {
+    if (absent) return null
+    const target = goal()
+    // Until the purse is cut the errand is to hear the singers out.
+    if (!target && score.stage === 'tune' && !inWest() && !world.period && sim.byName.James)
+      return { x: sim.byName.James.x, z: sim.byName.James.z, name: 'The singers' }
+    if (!target || (world.period > 0 && target === sim.byName.James)) return null
+    return { x: target.x, z: target.z, name: goalName(target) }
+  }
+  function update(cam, mode, hidden, listening=false) {
     pane.hidden = !!mode || hidden
     aim(!pane.hidden)
     if (mode) return
     const s = world.caption()
     if (pane.hidden) return
-    banner.hidden = !s
+    banner.hidden = !s||listening
     if (s) {
       if (s.speech.id !== lastHeard) {
         lastHeard = s.speech.id
@@ -897,7 +929,8 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       anchor(banner, s, (2.04 * s.d.height) / 177.5 + 0.17, cam)
     }
     const step = score.stage
-    job.hidden = world.period > 0 && !inWest()
+    const inTavern = place.roomAt(will.x, will.z)?.key === 'paulshead'
+    job.hidden = inTavern || (world.period > 0 && !inWest())
     job.classList.toggle('bookQuest', inWest())
     const prompt = inWest()
       ? leaf.state.status === 'carry'
@@ -913,14 +946,10 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
             ? 'Purse restored'
             : 'The ballad singers'
     if ($('task').textContent !== prompt) $('task').textContent = prompt
-    const target =
-      step === 'return'
-        ? sim.byName.James
-        : world.active() && !world.period && world.dog.follow > sim.clock
-          ? world.dog
-          : leaf.target()
+    const target = goal()
     const paper = target === leaf.position
     sign.hidden =
+      inTavern ||
       !target ||
       !!will.motion.climb ||
       !!props.held ||
@@ -932,9 +961,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       const angle = delta(atan2(target.x - will.x, will.z - target.z), ui.heading())
       sign.textContent = ok
         ? '◆'
-        : (abs(angle) > 2.36 ? '↶' : angle < 0 ? '‹' : '›') +
-          ' ' +
-          (paper ? 'Verse' : target === leaf.peter ? 'Peter' : target === world.dog ? 'Patch' : 'James')
+        : (abs(angle) > 2.36 ? '↶' : angle < 0 ? '‹' : '›') + ' ' + goalName(target)
       if (!ok) {
         sign.style.top = '33%'
         sign.style.left =
@@ -997,7 +1024,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   }
   // The detailed figures currently on the street, for playtest cameras.
   const portraits = () =>
-    onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job])
+    onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job, s.id])
   // What the pointer can name here that moves: the people, the dog, the
   // cat, the pigeons and the things Will can pick up.
   const cards = new Map()
@@ -1064,6 +1091,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     exportGestures: file,
     bookTrail,
     brief,
+    quest,
     lens,
     update,
     leaveFilm,

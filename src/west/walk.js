@@ -12,8 +12,9 @@ import { southWalk, southName } from '../south/walk.js'
 
 const n = Math.PI / 2,
   s = -n
-const crossing = [-35, -74 - eastEnd]
-const cross = [crossing[0] + 27.8, crossing[1] + 61.3]
+// The crossing of St Paul's under its tower, and Paul's Cross in the churchyard.
+export const crossing = [-35, -74 - eastEnd]
+export const cross = [crossing[0] + 27.8, crossing[1] + 61.3]
 export const greyhound = [27, -93]
 export const westViews = {
   west: [3.65, -25.4, -0.26, -0.078],
@@ -57,14 +58,22 @@ export function westWalk(site) {
     monuments.push({ g, z, range, show })
     for (const [dx, dz, w, d] of solids) block(x + dx, z + dz, w, d)
   }
-  landmark('Goldsmiths’ Row', [-8.18, 14.05], n, gold, [], 114)
+  // The bookshop projects a little farther into the street than the
+  // shared frame. Leave a footway behind the scaffolding at its east end.
+  const rowX = -8.87, rowZ = 14.05
+  function goldsmith(u, shop) {
+    const z = rowZ - u
+    site.register({ ...shop, x: rowX, z, a: n, trade: 'goldsmith', name: 'Goldsmith’s shop' })
+    // The display case projects into the shop and a little into the street.
+    block(rowX - 0.1, z - shop.windowX, 1.02, shop.width - 1.54)
+  }
+  landmark('Goldsmiths’ Row', [rowX, rowZ], n, (b) => gold(b, goldsmith), [], 114)
   // The stationer occupies an older opening in the playable model.
   for (const [a, b] of [
     [-9.95, 1.11],
     [8.99, 38.05],
   ]) {
-    block(-12.43, (a + b) / 2, 9.3, b - a)
-    land.plot(-12.63, (a + b) / 2, b - a, 8.9, n)
+    land.plot(rowX - 4.45, (a + b) / 2, b - a, 8.9, n)
   }
   landmark('Receiving tub', [6.95, -28], 0, waterTub, [[0, 0, 0.64, 0.64]], 75)
   landmark('Little Conduit', [0, -46], 0, conduit, conduitBlocks, 122)
@@ -165,6 +174,7 @@ export function westWalk(site) {
   plot(-8.18, 5.05, n, 7.88, 8.15, 3, 'stationer')
   plot(8.18, -1.7, s, 7.88, 8.15, 4, 'mercer')
   plot(...greyhound, s, 7.88, 7.7, 3, 'greyhound')
+  south.tavern()
   landmark('Sheets at the White Greyhound', greyhound, s, greyhoundWindow, [], 78)
   for (const dir of [-1, 1]) block(greyhound[0] - 0.48, greyhound[1] + dir * 2.38, 0.89, 2.28, false)
   row('cheap.silver', -8.21, -21.7, n, 22, 4)
@@ -173,19 +183,19 @@ export function westWalk(site) {
   row('cheap.bow', 8.2, 47.8, s, 34, 6)
   row('cheap.bread', -8.2, 54, n, 25, 4)
   row('cheap.corner', 8.3, -36.75, s, 12, 2)
-  row('cheap.foster', -8.32, -39, n, 8.8, 2)
-  // Ends 1.5 m short of the old line to open the alley round the east end.
-  row('cheap.south', -14.6, -57.9, n, 23.2, 5)
-  row('cheap.querne', 12.57, -60.43, s, 30.8, 6, 2)
-  // Shallow enough to leave an alley behind them round the east end.
-  row('cheap.lane', -24, -66, 0, 17.9, 3, 3, 3.3)
-  row('yard.change', 20.4, -76, Math.PI, 16.1, 3, 3)
-  row('yard.corner', 27.12, -82.6, s, 12.8, 3, 2)
-  row('yard.books', 27.21, -109.4, s, 24.6, 5, 2)
-  row('yard.north', 28.9, -141.6, s, 34, 7, 3)
-  row('yard.west', 26, -176, s, 26.7, 5, 3)
-  row('yard.end', 19, -185, 0, 17, 3, 4)
-  row('yard.distant', 10, -192, 0, 48, 7, 3, 8, true)
+  row('cheap.foster', -8.88, -39, n, 8.8, 2)
+  // Stop both runs before the returns. Even the deepest plots must
+  // leave room for the shops facing the alley and the churchyard.
+  row('cheap.south', -14.6, -55.6, n, 18.6, 5)
+  row('cheap.querne', 12.57, -57.1, s, 24.1, 6, 2)
+  row('cheap.lane', -23.1, -69.02, Math.PI, 16.2, 3, 3, 3.65)
+  row('yard.change', 19.4, -76, Math.PI, 13.8, 3, 3, 5.9)
+  row('yard.corner', 27.12, -82.6, s, 12.8, 3, 2, 6.96)
+  row('yard.books', 27.21, -109.4, s, 24.6, 5, 2, 6.86)
+  row('yard.north', 28.9, -141.6, s, 34, 7, 3, 5.33)
+  row('yard.west', 26, -173.9, s, 22.9, 5, 3)
+  row('yard.end', 18, -185, 0, 15.1, 3, 4)
+  row('yard.distant', 10, -195, 0, 48, 7, 3, 8, true)
   for (const m of [-1, 1]) {
     row('cheap.back' + m, 25 * m, 3, -m * n, 111, 16, 3, 8, true)
     row('cheap.end' + m, m * 5.5, 68, Math.PI, 10.78, 2, 4, 7, true)
@@ -197,11 +207,11 @@ export function westWalk(site) {
   block(-27.5, -4, 9.2, 82)
   block(35.62, -116.5, 1.7, 81)
   block(29.75, -15.5, 13.5, 105)
-  block(23.1, -60, 2, 32)
+  block(23.1, -56.65, 2, 25.3)
   row('yard.back', 39, -119, s, 128, 18, 3, 8, true)
-  // The west end of this row stands on the way round to the south side,
-  // beside the gated alley, so its last houses are drawn in full.
-  row('south.back', -37, -16, n, 87, 12, 3, 8, true, [11])
+  // The last house turns to face the lane beside the school gate.
+  row('south.back', -37, -12.8, n, 80.6, 11, 3, 8, true)
+  row('south.return', -40.51, -60.32, Math.PI, 6.18, 1, 3, 6.36)
   for (const [x, z, h, k] of [
     [18.8, -82.2, 8.6, 'oak'],
     [14, -114, 10, 'oak'],
@@ -228,7 +238,12 @@ export function westWalk(site) {
     },
     detail,
     stats: stream.stats,
-    open: south.open,
+    // Continue to the end of the visible shop fronts. The market crowd
+    // and its destinations still use the original simulation limits.
+    open: (x, z, r = 0.28) =>
+      (x >= -8.88 + r && x <= 8.2 - r && z >= 35 && z <= 66.8 - r) ||
+      (x >= 10.42 + r && x <= 26 - r && z >= -185 + r && z <= -163.1) ||
+      south.open(x, z, r),
     dispose: south.dispose,
   }
 }

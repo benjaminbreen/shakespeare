@@ -114,7 +114,7 @@ function makeCloth(actor) {
       const bone = arm ? limb.shoulder : limb.thigh
       const idx = parts.indexOf(bone)
       const center = hip + (arm ? bone.position.y : 0)
-      const end = arm ? 0.305 : (profile.breeches === 'trunk' ? 0.268 : 0.364) * length
+      const end = arm ? 0.296 : (profile.breeches === 'trunk' ? 0.268 : 0.364) * length
       const verts = []
       for (let i = 0; i < skinIndex.count; i++) {
         if (skinIndex.getX(i) !== idx) continue

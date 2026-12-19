@@ -11,7 +11,8 @@ import { place } from './player.js'
 import { close } from './panels.js'
 import { visit } from './travel.js'
 import { releaseStick } from './input.js'
-import { endRide } from '../places/bankside.js'
+import { endRide, words } from '../places/bankside.js'
+import { lightFingers } from '../play/thief.js'
 
 export function startWriting() {
   G.writing = installWriting({
@@ -20,6 +21,7 @@ export function startWriting() {
     canvas: world,
     will: G.will,
     findTone,
+    visit,
     leave() {
       close()
       G.keys.clear()
@@ -35,4 +37,5 @@ export function startWriting() {
     fromHome: keptVoices,
     fromCity: () => readWalk(G.seed),
   })
+  G.thief = lightFingers(G, scene, words)
 }

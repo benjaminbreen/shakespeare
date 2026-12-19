@@ -4,6 +4,9 @@ import { mul, texture } from '../rose/fabric.js'
 import { mark } from '../things/labels.js'
 import { foods, wares } from '../things/catalogue.js'
 import { bookFor, byId } from '../things/books.js'
+import { greyhoundShop } from '../west/greyhound.js'
+import { streetRoom } from './street-rooms.js'
+import { tavern } from '../south/pauls-head.js'
 
 // All dimensions in metres. The front door is at (0,0), with the room
 // extending along -Z. Furniture registers its bounds in this coordinate
@@ -50,6 +53,7 @@ function kit(b, o) {
   const band = (x, y, z, r, h, c, n = 12) => b.cyl(x, y, z, r, r, h, c, n)
   const disc = (x, y, z, r, c) => band(x, y, z, r, 0.003, c, 14)
   const table = (w, d, h = 0.87, c = oak, ornate = false) => {
+    b.tabletop(w, d, h, o.room)
     const n = Math.ceil(d / 0.245)
     for (let j = 0; j < n; j++)
       box(0, h - 0.037, ((j + 0.5) / n - 0.5) * d, w, 0.074, d / n - 0.004, mul(c, 0.92 + 0.23 * R()))
@@ -88,10 +92,10 @@ function kit(b, o) {
     }
     if (ornate) for (const y of [h - 0.095, h - 0.172]) box(0, y, 0, w - 0.12, 0.018, d - 0.063, edge)
   }
-  const block = (x, z, w, d, draw, a = 0) => {
+  const block = (x, z, w, d, draw, a = 0, high = false) => {
     const co = Math.abs(cos(a)),
       si = Math.abs(sin(a))
-    o.block(x, z, co * w + si * d, co * d + si * w)
+    o.block(x, z, co * w + si * d, co * d + si * w, high)
     b.local(x, 0, z, a, draw)
   }
   const stool = (x, z, w = 0.46, d = 0.395, a = 0) => block(x, z, w, d, () => table(w, d, 0.477, chestnut), a)
@@ -125,8 +129,20 @@ function kit(b, o) {
     b.cyl(x, y + 0.286 + h / 2, z, 0.021, 0.024, h, 0xffdb91, 10)
     const a = y + 0.286 + h
     b.rod([x, a - 0.01, z], [x + 0.003, a + 0.024, z], 0.003, ink, 5)
-    b.box(x, a + 0.034, z, 0.019, 0.046, 0.019, 0xffe17d, [0.03, 0, -0.13], 'flame')
-    b.box(x + 0.005, a + 0.062, z, 0.009, 0.021, 0.008, 0xffb83a, [0, 0, -0.18], 'flame')
+    if (o.room === 'paulshead' || o.room === 'greyhound' || o.trade) {
+      for (let i = 0; i < 3; i++) {
+        const t = h * 120 + i * 2.21
+        const end = a - (0.036 + 0.011 * i)
+        const u = x + 0.02 * cos(t), v = z + 0.02 * sin(t)
+        b.rod([u, a - 0.004, v], [u, end, v], 0.0042, 0xffe2ab, 6, 0.0025)
+        b.oval(u, end, v, 0.008, 0.014, 0.008, 0xffedc4)
+      }
+      b.cyl(x, a + 0.023, z, 0.011, 0.005, 0.015, 0xffb42a, 10, null, 'flame')
+      b.cyl(x + 0.002, a + 0.048, z, 0.001, 0.011, 0.037, 0xffedaa, 10, [0, 0, -0.11], 'flame')
+    } else {
+      b.box(x, a + 0.034, z, 0.019, 0.046, 0.019, 0xffe17d, [0.03, 0, -0.13], 'flame')
+      b.box(x + 0.005, a + 0.062, z, 0.009, 0.021, 0.008, 0xffb83a, [0, 0, -0.18], 'flame')
+    }
     o.lamp(x, y + 0.337 + h, z, power)
   }
   const hang = (x, z, y = 1.96, power = 2.1) => {
@@ -138,6 +154,18 @@ function kit(b, o) {
       const u = x + 0.117 * sin((i * PI) / 3),
         v = z + 0.117 * cos((i * PI) / 3)
       b.rod([u, y, v], [u, y + 0.308, v], 0.009, iron, 5)
+    }
+    // A banded crown and crossed wires give each face a dark edge
+    // against the light inside the horn.
+    for (const h of [y + 0.027, y + 0.285]) band(x, h, z, 0.127, 0.012, brass, 6)
+    b.cyl(x, y - 0.029, z, 0.091, 0.032, 0.047, iron, 6)
+    b.ball(x, y - 0.067, z, 0.061, 0.081, 0.061, brass, null, 6)
+    for (let j = 0; j < 6; j++) {
+      const a = j * PI / 3, u = a + PI / 3
+      const v = (a + u) / 2
+      const p = [x + 0.132 * sin(v), y + 0.158, z + 0.132 * cos(v)]
+      for (const t of [a, u])
+        b.rod([x + 0.117 * sin(t), y + 0.283, z + 0.117 * cos(t)], p, 0.0047, iron, 4)
     }
     b.box(x, y + 0.151, z, 0.119, 0.267, 0.119, 0xffba58, null, 'flame')
     b.box(x, y + 0.151, z, 0.149, 0.278, 0.149, 0xffd47d, [0, 0.78, 0], 'flame')
@@ -192,6 +220,7 @@ function kit(b, o) {
         }
       },
       a,
+      true,
     )
   }
   const cupboard = (x, z, a = 0) => {
@@ -313,7 +342,21 @@ function kit(b, o) {
       [0.79, 0.274],
       [0.83, 0.27],
     ].map(([v, r]) => [v * s, r * s])
-    b.lathe(x, y, z, pr, pick([oak, honey, edge]), 14)
+    // Meet the hoops with individually shaded staves, leaving a dark
+    // thread between neighbouring boards.
+    const color = pick([oak, honey, edge])
+    for (let j = 0; j < 14; j++) {
+      const a = j * PI / 7, u = a + PI / 7
+      const P = (t, [h, r]) => [x + r * sin(t), y + h, z + r * cos(t)]
+      const wood = mul(color, 0.957 + 0.174 * sin(j * 15.26))
+      for (let k = 1; k < pr.length; k++) {
+        const lo = pr[k - 1], hi = pr[k]
+        b.face(P(a + 0.018, lo), P(u, lo), P(u, hi), P(a + 0.018, hi), wood, 'wood', [0.155, 0.56], [0.67, 0.97, 1, 0.73])
+        b.face(P(a, lo), P(a + 0.018, lo), P(a + 0.018, hi), P(a, hi), walnut, 'base')
+      }
+      if (!(j % 2))
+        b.oval(x + 0.304 * s * sin(a), y + 0.66 * s, z + 0.304 * s * cos(a), 0.028, 0.025, 0.028, brass)
+    }
     for (const [a, r] of [
       [0.057, 0.281],
       [0.158, 0.304],
@@ -382,18 +425,18 @@ function kit(b, o) {
   }
 }
 
-function lining(m) {
+function lining(m, finish) {
   const { b, o, W, D, L, K, R, box, post } = m
-  const { panel, stone } = roomTypes[o.room]
+  const { panel, stone } = finish || roomTypes[o.room]
   const shop = panel === 'tall'
   const n = stone ? 14 : Math.round(D / 0.274)
   for (let j = 0; j < n; j++) {
     const a = (-D * j) / n,
       c = (-D * (j + 1)) / n + 0.003
-    const cols = stone ? 13 : 3
+    const cols = finish ? Math.ceil(W / (stone ? 0.58 : 2.6)) : stone ? 13 : 3
     let x = -W / 2
     for (let k = 1; k <= cols; k++) {
-      const u = k === cols ? W * 0.5 : -W * 0.5 + (W * k) / cols + (R() - 0.5) * (stone ? 0.065 : 1.7)
+      const u = k === cols ? W * 0.5 : -W * 0.5 + (W * k) / cols + (R() - 0.5) * (stone ? 0.065 : Math.min(1.7, 0.75 * W / cols))
       const fade = (l) => 0.48 + 0.53 * Math.min(1, l * 6, (1 - l) * 6)
       const v1 = fade((x + W * 0.5) / W),
         v2 = fade((u + W * 0.5) / W)
@@ -422,6 +465,7 @@ function lining(m) {
     [L, -D * 0.5, D - 0.4, -PI / 2],
   ]) {
     b.local(x, 0, z, a, () => {
+      if (finish) b.wall([-w / 2, 0], [w / 2, 0], 0, 2.85, finish.wash, 'plaster', [0.48, 0.55, 0.87, 0.8])
       for (const [y, t] of [
         [0.085, 0.17],
         [2.802, 0.197],
@@ -445,6 +489,16 @@ function lining(m) {
           if (j * v < 2) b.beam([u, 2.084, 0.048], [u + v * 0.614, 2.768, 0.048], 0.134, 0.099, chestnut)
       }
     })
+  }
+  // A street room has a single shop window or shutter and an offset door.
+  // The facade builder supplies their jambs and reveals.
+  if (finish) {
+    box(0, 2.855, -D / 2, W, 0.07, D, 0xd4b386)
+    const count = Math.ceil(D / 0.63)
+    for (let j = 0; j < count; j++)
+      box(0, 2.775, (-D * (j + 0.5)) / count, W - 0.28, 0.11, 0.104, chestnut)
+    for (const s of W > 5 ? pair : [0]) box(s * W * 0.22, 2.708, -D / 2, 0.182, 0.189, D - 0.29, walnut)
+    return
   }
   for (const s of pair) {
     const x = s * W * 0.305
@@ -914,7 +968,7 @@ function weaver(m) {
       }
     b.oval(0.151, 1.059, 0.799, 0.47, 0.059, 0.109, edge, [0, -0.14, 0])
     b.cyl(0.15, 1.087, 0.799, 0.027, 0.027, 0.216, trim, 8, [0, -0.14, PI * 0.5])
-  })
+  }, 0, true)
   stool(x, z + 1.584, 1.538, 0.379)
   shelf(
     flip * (L - 0.343),
@@ -998,7 +1052,7 @@ function hearth(m, bake = false) {
       const x = (R() - 0.5) * r * 1.69,
         v = R() * 0.38 - 0.029
       b.oval(x, h + 0.072, v, 0.28, 0.11, 0.177, i % 4 ? 0x54261b : 0xc55022, [R() * 0.67, R(), 0])
-      if (i % 2 === 0)
+      if (!m.liveFire && i % 2 === 0)
         b.box(
           x,
           h + 0.139,
@@ -1011,7 +1065,7 @@ function hearth(m, bake = false) {
           'flame',
         )
     }
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; !m.liveFire && i < 14; i++) {
       const x = (R() - 0.5) * r * 1.26,
         a = h + 0.137,
         v = 0.181 * R()
@@ -1375,7 +1429,8 @@ function bakehouse(m) {
 // A single registry connects the menu, sign, floor, wall finish, hearth
 // location and furniture. An unlisted plot remains a closed facade.
 export const roomTypes = {
-  greyhound: { name: 'The White Greyhound', device: 8, panel: 'tall', arrange: stationer },
+  paulshead: { name: 'Paul’s Head', device: 9, panel: 'low', hearth: true, arrange: (m) => tavern(m, hearth, bartmann) },
+  greyhound: { name: 'The White Greyhound', device: 8, panel: 'tall', arrange: greyhoundShop },
   stationer: { name: 'Stationer', device: 0, panel: 'tall', arrange: stationer },
   mercer: { name: 'Mercer', device: 1, panel: 'tall', arrange: mercer },
   weaver: { name: 'Weaver', device: 2, arrange: weaver },
@@ -1387,4 +1442,17 @@ export function furnish(b, o) {
   const m = kit(b, o.material ? o : { ...o, material: (k, v) => b.material(k, v) })
   lining(m)
   return roomTypes[o.room].arrange(m)
+}
+
+// This room follows the footprint and trade of its street front. Keep the
+// same kit as the named shops, including the labels on individual objects.
+export function furnishStreet(b, o) {
+  const m = kit(b, { ...o, room: o.trade })
+  const fine = ['mercer', 'goldsmith', 'stationer'].includes(o.trade)
+  lining(m, {
+    panel: fine ? 'tall' : o.trade === 'inn' || m.R() < 0.42 ? 'low' : null,
+    stone: ['fish', 'potter', 'bakehouse'].includes(o.trade),
+    wash: m.pick([0xfcdca2, 0xeebe91, 0xffebc5, 0xe3dcbf, 0xf8ddb3]),
+  })
+  return streetRoom(m, { hearth, bartmann, clothDrop })
 }

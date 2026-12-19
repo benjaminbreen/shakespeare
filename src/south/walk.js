@@ -11,7 +11,7 @@ import * as M from './masses.js'
 const { PI } = Math
 const n = PI / 2,
   s = -n
-const { fall, axis, fronts, ways } = plan
+const { fall, axis, fronts, ways, paulsHead, streetHeight } = plan
 
 export const southName = plan.name
 // Where the City's level ground stops and the hillside takes over: a line
@@ -27,6 +27,7 @@ const paving = [
   [-112.5, -104, -197.3, -190.7],
   [-161.75, -111.5, -197.3, -190.7],
   [-136.25, -131.75, -222, -150],
+  [-131.75, -130, -222, -212],
   [-150.5, -147.3, -191, -185],
   [-167.25, -161.75, -235, -150],
   [-234, -161.5, -197.5, -190.5],
@@ -35,19 +36,25 @@ const paving = [
 ]
 const paved = (x, z) => paving.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d)
 
-// The hillside as two sheets that follow fall(): earth everywhere south of
-// the seam, and paving a little above it on the streets. Height depends on x
-// alone, so every strip between two rows of points is flat across.
-function ground(group) {
+// The hillside has two sheets, earth south of the seam and paving a
+// little above it on the streets. The sill of the tavern is level.
+function ground(group, cuts) {
   const xs = new Set()
   for (let x = seam; x > plan.wharfEdge; x -= 1) xs.add(+x.toFixed(3))
   for (const [a, b] of paving) xs.add(a).add(Math.min(b, seam))
   xs.add(plan.wharfEdge)
+  const [south, north, , rear] = ways.paulshead
+  const front = paulsHead.z
+  xs.add(south).add(north)
+  for (const offset of [-1.6, -1, 0, 1, 1.6]) xs.add(paulsHead.x + offset)
+  for (const [a, b] of cuts) xs.add(a).add(b)
   const rows = [...xs].filter((x) => x <= seam && x >= plan.wharfEdge).sort((a, b) => b - a)
   const m = stocks()
-  // Earth under everything.
-  const zs = []
+  // Cut the earth away below the tavern. The uphill side would otherwise
+  // rise through the floorboards. Its own stone plinth closes the cut.
+  const zs = [front, rear, ...new Set(cuts.flatMap(([, , z, Z]) => [z, Z]))]
   for (let z = -470; z <= 228; z += 14) zs.push(z)
+  zs.sort((a, b) => a - b)
   const pos = [],
     uv = [],
     colour = [],
@@ -61,6 +68,8 @@ function ground(group) {
     }
   for (let i = 0; i < rows.length - 1; i++)
     for (let j = 0; j < zs.length - 1; j++) {
+      if (rows[i] <= north && rows[i + 1] >= south && zs[j] >= front && zs[j + 1] <= rear) continue
+      if (cuts.some(([a, b, c, d]) => rows[i] <= b && rows[i + 1] >= a && zs[j] >= c && zs[j + 1] <= d)) continue
       const a = i * zs.length + j,
         b = a + zs.length
       index.push(a, b, a + 1, b, b + 1, a + 1)
@@ -93,7 +102,7 @@ function ground(group) {
     for (const [c, d] of spans)
       if (merged.length && c <= merged.at(-1)[1]) merged.at(-1)[1] = Math.max(merged.at(-1)[1], d)
       else merged.push([c, d])
-    for (const [c, d] of merged) {
+    const pave = (c, d) => {
       const k = pos.length / 3
       for (const [px, pz] of [
         [x, c],
@@ -101,11 +110,27 @@ function ground(group) {
         [X, c],
         [X, d],
       ]) {
-        pos.push(px, fall(px) - 0.002, pz)
+        pos.push(px, streetHeight(px, pz) - 0.002, pz)
         uv.push(px / 2.6, pz / 2.6)
         colour.push(stone.r, stone.g, stone.b)
       }
       index.push(k, k + 2, k + 1, k + 2, k + 3, k + 1)
+    }
+    for (const [a, b, z, Z] of cuts) {
+      if (mid < a || mid > b) continue
+      for (let j = merged.length - 1; j >= 0; j--) {
+        const [c, d] = merged[j]
+        if (z >= d || Z <= c) continue
+        merged.splice(j, 1)
+        if (z > c) merged.push([c, z])
+        if (Z < d) merged.push([Z, d])
+      }
+    }
+    for (const [c, d] of merged) {
+      if (mid > south && mid < north && c < front && d > front) {
+        pave(c, front - 0.6)
+        pave(front - 0.6, front)
+      } else pave(c, d)
     }
   }
   sheet(m.cobble).name = 'Paving'
@@ -117,22 +142,22 @@ function ground(group) {
 function houses(row) {
   const { chainWest, hillEast: east, hillWest: west } = fronts
   // The south churchyard: houses against the choir, the precinct opposite.
-  row('south.wall', -58.4, -107.5, s, 61, 13, 2, 5)
+  row('south.wall', -58.4, -107.5, s, 61, 13, 2, 4.6)
   row('south.precinct', -66.2, -90, n, 59, 11, 3)
   row('south.corner', -81.5, -127.8, PI, 30, 6, 3)
   row('south.yard', -96.8, -149, n, 41, 8, 3)
-  row('south.gate', -105.2, -180.55, n, 20.1, 4, 3)
+  row('south.gate', -105.2, -180.55, n, 20.1, 4, 3, 6.85)
   row('south.cloister', -103.9, chainWest - 0.2, 0, 14.8, 3, 3)
   // Paul's Wharf Hill, Carter Lane to Knightrider Street. Sermon Lane
   // opens on the east between the two rows there.
   row('hill.e1', -141.95, east, PI, 10.7, 2, 2)
-  row('hill.e2', -155.95, east, PI, 10.9, 2, 2)
-  row('hill.w1', -149, west, 0, 24.8, 5, 3)
+  row('hill.e2', -155.95, east, PI, 10.9, 2, 2, 7.38)
+  row('hill.w1', -149, west, 0, 24.8, 5, 3, 7.4)
   // Carter Lane, a house or two each way, then on into the distance.
   row('carter.se', -136.6, -175.1, n, 14.2, 3, 3)
   row('carter.ne', -131.4, -171, s, 14, 3, 3)
   row('carter.sw', -136.6, -209.8, n, 8.4, 2, 3)
-  row('carter.nw', -131.4, -216.75, s, 9.5, 2, 3)
+  row('carter.nw', -130.15, -216.75, s, 9.5, 2, 3)
   row('carter.far.n', -131.4, -152, s, 24, 5, 3, 7.6, true)
   row('carter.far.s', -136.6, -154, n, 28, 6, 3, 7.6, true)
   // Knightrider Street.
@@ -142,10 +167,11 @@ function houses(row) {
   row('knight.far.w', -161.4, -224.5, s, 20, 4, 3, 7.6, true)
   // Below the brow.
   row('hill.e3', -203.9, east, PI, 15.8, 3, 2)
-  row('hill.e4', -231.4, east, PI, 4.8, 1, 2)
+  row('hill.e4', -231.4, east, PI, 4.8, 1, 2, 6.96)
   row('hill.w3', -208.4, west, 0, 20.8, 4, 3)
   // Thames Street.
-  row('thames.ne', -233.9, -170.4, s, 24.8, 5, 3)
+  // Shallow plots back onto the woodmongers’ stacks.
+  row('thames.ne', -233.9, -170.4, s, 24.8, 5, 3, 4.78)
   row('thames.nw', -233.9, -224.25, s, 15.5, 3, 3)
   row('thames.se', -241.1, -150.75, n, 21.5, 4, 3, 9)
   row('thames.sw', -241.1, -236.25, n, 19.5, 4, 3, 9)
@@ -193,8 +219,19 @@ export function southWalk(site) {
   far.name = 'Paul’s Wharf Hill'
   root.add(near, far)
   const solid = ([x, X, z, Z], high = true) => block((x + X) / 2, (z + Z) / 2, X - x, Z - z, high)
-  const stream = streets({ root: near, block, land, plots, seed, chimneys: [] }),
-    hill = streets({ root: far, block, land, plots, seed, chimneys: [] })
+  const cuts = []
+  function register(q) {
+    site.register(q)
+    if (q.x > seam) return
+    const c = Math.cos(q.a), s = Math.sin(q.a)
+    const x = q.x - s * q.depth / 2, z = q.z - c * q.depth / 2
+    const w = (Math.abs(c) * q.width + Math.abs(s) * q.depth) / 2
+    const d = (Math.abs(s) * q.width + Math.abs(c) * q.depth) / 2
+    cuts.push([x - w, x + w, z - d, z + d])
+  }
+  const street = { register, block, land, plots, seed, chimneys: [] }
+  const stream = streets({ root: near, ...street }),
+    hill = streets({ root: far, ...street })
   const choose = (id, ...rest) => (id.startsWith('south.') ? stream : hill).row(id, ...rest)
   houses(choose)
 
@@ -207,12 +244,12 @@ export function southWalk(site) {
   M.yardWall(yard)
   // Close the blind back of the row south of Cheapside where the way opens,
   // with a gate across the alley between that row and the wall.
-  solid([-46, -32, -60.2, -59.2])
+  solid([-37.37, -32, -60.2, -59.2])
   M.gate(yard, () => {}, -37, -33.2, -59.75)
   yard.complete()
   // Masses down the hill.
   const b = new Frame(far)
-  M.paulsHead(b, solid)
+  M.paulsHead(b, solid, register)
   M.bakehouse(b, solid)
   M.southChain(b, solid)
   // The chain is low enough to clear with a jump.
@@ -227,22 +264,36 @@ export function southWalk(site) {
   M.scropes(b, solid)
   M.wharf(b, solid)
   M.baynards(b, solid)
-  // Where the cross streets leave the walk.
-  M.cart(b, solid, -134, -182, 0)
-  M.blind(b, solid, -136.25, -131.75, -221, -214.3)
-  M.gate(b, solid, -167.25, -161.75, -180.3)
-  M.cart(b, solid, -164.5, -206.2, 0)
+  // The carts stop traffic but leave space for pedestrians to pass
+  // on either side. Leave a footpath beside the Knightrider gate.
+  M.cart(b, solid, -134, -182, PI / 2)
+  M.blind(b, register, -136.25, -131.75, -221, -214.3)
+  M.gate(b, solid, -167.25, -163.25, -180.3)
+  M.cart(b, solid, -164.5, -206.2, PI / 2)
   M.gate(b, solid, -150.5, -147.3, -186.5)
   M.cart(b, solid, -237.5, -176.2, 0)
   M.cart(b, solid, -237.5, -213.2, 0.2)
   b.complete()
   // The hillside goes with the churchyard, so the cut in the City's ground never shows from there.
-  ground(near)
+  ground(near, cuts)
   stream.finish()
   hill.finish()
 
   return {
-    open: plan.open,
+    // Keep the order of the City doors. Add the walk-in gable after
+    // the churchyard shops, with the seed of the original street front.
+    tavern() {
+      const { x, z, width, depth, y, seed } = paulsHead
+      site.plot(x, z, PI, width, depth, 2, 'paulshead', false, 'city', false, { y, seed, parent: far })
+    },
+    // Beyond the last stop on each cross street Will can walk the
+    // remaining shop fronts, including the turn round the blind house.
+    open: (x, z, r = 0.28) =>
+      (x >= -136.25 + r && x <= -131.75 - r && z >= -214 && z <= -163.85 - r) ||
+      (x >= -132.65 + r && x <= -130 - r && z >= -221.9 + r && z <= -212.2) ||
+      (x >= -167.25 + r && x <= -161.75 - r && z >= -214.3 + r && z <= -171.65 - r) ||
+      (x >= -241 + r && x <= -234 - r && z >= -246.4 + r && z <= -139.85 - r) ||
+      plan.open(x, z, r),
     update(p, instant = false) {
       near.visible = p.x < -40 || (p.x < -14 && p.z < -38)
       far.visible = p.x < -40

@@ -5,6 +5,8 @@
 // from moving the chimney or changing the upper-storey window pattern.
 import { rng } from '../motion.js'
 import { tint } from '../players/geometry.js'
+import { fish } from './goods.js'
+import { shopGlass } from './quarries.js'
 
 const { min, max, abs, hypot, ceil, floor, round, sin, PI } = Math
 const sides = [-1, 1]
@@ -116,6 +118,7 @@ function design(o) {
     dormer,
     near: o.quality !== 'far',
     room: o.room,
+    entry: o.entry,
     trade: o.trade || '',
     windows: [],
   }
@@ -167,7 +170,20 @@ function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = 
   const core = project ? max(2, n - 2) : n
   const offset = ground && m.room ? -0.074 : 0.052
   const paneZ = face + offset
-  plane(left, right, y, top, paneZ, c, kind, glazeUV(right - left, h), [0.69, 0.82, 0.95, 0.78])
+  if (ground && (m.room === 'paulshead' || m.room === 'greyhound')) {
+    // Look through the lead to the street. Two diamonds fit between
+    // each pair of mullions. Thin iron bars support the lower lights.
+    if (!b.accents.quarries) b.material('quarries', shopGlass())
+    plane(left, right, y, top, paneZ, 0xffffff, 'quarries', [core / 2, h / 1.11])
+    for (const t of [0.29, 0.68]) {
+      const bar = span(y, transom, t)
+      rect(x, bar, paneZ - 0.014, right - left, 0.012, 0.014, iron, 'metal')
+      for (let j = 0; j < core; j++) {
+        const u = span(left, right, (j + 0.5) / core)
+        rect(u, bar, paneZ - 0.016, 0.009, 0.023, 0.019, 0xbd8856, 'metal')
+      }
+    }
+  } else plane(left, right, y, top, paneZ, c, kind, glazeUV(right - left, h), [0.69, 0.82, 0.95, 0.78])
   // Keep the lit windows of the ground and first floors, so their light
   // can be laid on the street outside: where the pane meets the ground
   // plan, which way is out, the width, and the floor.
@@ -269,10 +285,10 @@ function shutter(b, m, x, y, w, h, direction) {
 function entrance(b, m, x, width, open) {
   const { rect, plane, line } = facade(b)
   const { oak, mould, frame, stain } = m
-  const h = open ? 2.32 : 2.118,
+  const h = open ? 2.32 : m.entry?.doorHeight ?? 2.118,
     half = width / 2
   const len = width + 0.376
-  if (!open) {
+  if (!open && !m.entry) {
     if (!m.near) {
       plane(x - half, x + half, 0, h, 0.074, oak)
       line(x - half, h, x + half, h, 0.081, 0.14, stain)
@@ -378,9 +394,16 @@ function counter(b, m, r, x, w) {
   }
   const cloth = m.trade === 'mercer' || r() < 0.48
   const skin = cloth ? 'cloth' : 'wood'
-  const mercer = m.trade === 'mercer' || m.trade === 'weaver'
+  const mercer = ['mercer', 'weaver', 'cloth'].includes(m.trade)
   const baker = m.trade === 'bakehouse'
-  const type = mercer ? 0 : baker ? 2 : floor(r() * 3)
+  const type = mercer ? 0 : baker ? 2 : ['potter', 'grocer'].includes(m.trade) ? 1 : floor(r() * 3)
+  if (m.trade === 'fish') {
+    const n = max(1, floor(w / 0.24))
+    rect(x, low + 0.055, 0.19, w, 0.046, 0.655, 0x97867a, 'stone')
+    for (let i = 0; i < n; i++)
+      b.local(span(l, h, (i + 0.5) / n), low + 0.12, 0.19, (i % 2 ? PI : 0) + 0.12 * sin(i), () => fish(b))
+    return
+  }
   if (m.trade === 'stationer') {
     const covers = [0x893a30, 0x563827, 0x94643b, 0x354946, 0x63503e, 0xc9923e]
     const n = Math.max(3, Math.floor(w / 0.3))
@@ -500,6 +523,7 @@ function counter(b, m, r, x, w) {
         )
     }
   }
+  if (m.entry) return // The projecting roof shelters this shutter.
   const shade = cloth ? m.stain : m.frame
   const n = ceil(w / 0.32)
   const deep = cloth ? 0.824 : 0.581
@@ -519,6 +543,26 @@ function counter(b, m, r, x, w) {
   }
   b.beam([l - 0.137, high - 0.078, deep], [h + 0.137, high - 0.078, deep], 0.042, 0.045, m.frame)
   for (const X of [l, h]) b.rod([X, high - 0.486, 0.056], [X, high - 0.092, deep], 0.022, timber, 5)
+}
+
+// Both the collision map and the detailed street mesh use this cut list.
+// Draw the same offset door on the distant version, with the boards shut.
+export function frontage(o) {
+  const m = design(o)
+  const r = rng(m.seed ^ 23761)
+  const doorWidth = max(1.13, min(1.34, m.w * 0.215))
+  const side = r() < 0.5 ? -1 : 1
+  const inset = min(pitch(r, 0.34, 0.56), m.w * 0.11)
+  const doorX = side * (m.w / 2 - doorWidth / 2 - inset)
+  const shop = !m.farm && m.trade !== 'house' && m.trade !== 'inn' && !!m.trade &&
+    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387))
+  const start = side > 0 ? -m.w / 2 + 0.363 : doorX + doorWidth / 2 + 0.327
+  const end = side > 0 ? doorX - doorWidth / 2 - 0.327 : m.w / 2 - 0.363
+  const bay = (end - start) / (shop || end - start <= 4.4 ? 1 : 2)
+  return {
+    doorWidth, doorX, doorHeight: 2.24, stain: m.stain, shop,
+    windowX: start + bay / 2, awningWidth: min(3.72, bay + 0.14),
+  }
 }
 
 // The visible frames in an open room have jambs, returns and interior faces.
@@ -577,26 +621,43 @@ function groundFront(b, m) {
     }
     return
   }
-  const doorW = min(1.27, w * 0.215)
-  const doorX = (r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551))
-  const shop =
+  const doorW = m.entry?.doorWidth ?? min(1.27, w * 0.215)
+  const doorX = m.entry?.doorX ?? ((r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551)))
+  const shop = m.entry?.shop ?? (
     m.near &&
     !farm &&
     m.trade !== 'house' &&
-    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387))
+    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387)))
   const start = doorX > 0 ? l + 0.363 : doorX + doorW * 0.5 + 0.327
   const end = doorX > 0 ? doorX - doorW * 0.5 - 0.327 : h - 0.363
   const W = end - start,
     X = (start + end) / 2
-  fill(l, h, 0, 0.408)
+  const jamb = doorX - doorW / 2
+  function panel(u, v, bottom, top) {
+    if (!m.entry) return fill(u, v, bottom, top)
+    fill(u, min(v, jamb), bottom, top, true, true)
+    fill(max(u, jamb + doorW), v, bottom, top, true, true)
+  }
+  if (m.entry) {
+    fill(jamb, jamb + doorW, m.entry.doorHeight, 3.05, true, true)
+    rect(doorX, 0.019, -0.015, doorW, 0.041, 0.396, 0xaa9175, 'stone')
+    for (const s of sides) rect(doorX + s * (doorW / 2 + 0.048), 1.15, -0.164, 0.098, 2.3, 0.108, m.frame)
+    rect(doorX, 2.3, -0.164, doorW + 0.22, 0.128, 0.112, oak)
+  }
+  panel(l, h, 0, 0.408)
   if (shop) {
-    fill(l, h, 0.408, 1.015)
-    fill(l, start, 1.015, 2.3)
-    fill(end, h, 1.015, 2.3)
-    fill(l, h, 2.3, 3.05)
+    panel(l, h, 0.408, 1.015)
+    panel(l, start, 1.015, 2.3)
+    panel(end, h, 1.015, 2.3)
+    panel(l, h, 2.3, 3.05)
     counter(b, m, r, X, W)
+    if (m.entry) {
+      rect(X, 1.644, -0.439, W + 0.062, 1.31, 0.047, m.oak)
+      for (const y of [1.012, 2.31]) rect(X, y, -0.448, W + 0.192, 0.109, 0.143, m.frame)
+      for (const k of sides) rect(X + k * W / 2, 1.653, -0.436, 0.104, 1.297, 0.131, m.frame)
+    }
   } else {
-    fill(l, h, 0.408, 3.05)
+    panel(l, h, 0.408, 3.05)
     const n = W > 4.4 ? 2 : 1
     for (let k = 0; k < n; k++) {
       const x = span(start, end, (k + 0.5) / n),
@@ -614,6 +675,12 @@ function groundFront(b, m) {
         0,
         r() < 0.64 ? 'glow' : 'glass',
       )
+      if (m.entry) {
+        const H = m.city ? 1.351 : 1.171
+        plane(x - width / 2, x + width / 2, 1, 1 + H, -0.167, 0xffe8b9, 'glow', glazeUV(width, H))
+        for (const y of [0.991, 1 + H]) rect(x, y, -0.199, width + 0.16, 0.114, 0.164, oak)
+        for (const k of [-1, 0, 1]) rect(x + k * width / 2, 1 + H / 2, -0.195, 0.074, H, 0.082, m.frame)
+      }
       if (!m.near) continue
       const outer = (W / n - width) / 2
       if (outer > 0.311)

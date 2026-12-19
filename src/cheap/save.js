@@ -34,6 +34,7 @@ export function readWalk(seed) {
 export function saveWalk(city, book, camera) {
   const world = city.world.snapshot()
   const data = { world, lines: book.lines.slice(), leaves: book.leaves.slice(), camera }
+  if (book.twoCups) data.twoCups = { ...book.twoCups }
   const ok = part.write(data, world.seed)
   save.note({ seed: world.seed, place: 'city' })
   return ok && save.lasting

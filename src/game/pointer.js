@@ -32,6 +32,9 @@ export function startPointer() {
     const stand = (o, h, thing) => out.push({ x: o.x, y: o.y + 0.86 * h, z: o.z, r: 0.3, tall: 0.82 * h, thing })
     if (will.root.visible && !G.first && !G.ride) stand(p, will.height, willCard)
     if (city) return out.concat(city.things())
+    for (const m of G.place.household?.people || []) {
+      if (m.root.visible) stand(m.root.position,m.height,{kind:m.trade,name:m.name})
+    }
     for (const m of G.residents) {
       if (!m.root.visible) continue
       if (!cards.has(m)) {

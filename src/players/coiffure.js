@@ -1,414 +1,358 @@
 // Adapted from the Plague Simulator V2 portrait renderer.
 import * as T from 'three'
-import { group, tau, tint } from './geometry.js'
+import { group, tau } from './geometry.js'
 import { random } from './random.js'
 import { S } from '../settings.js'
 
 const { sin, cos, PI, pow, abs, min, max } = Math
-const col = (h) => new T.Color(h)
 const ss = (x) => {
   const t = max(0, min(1, x))
   return t * t * (3 - 2 * t)
 }
 
-// Sweep each lock in a moving frame. Compress the crown under a headdress
-// and leave only the tips free to move when the wearer walks.
+// Dimensions here are in the portrait's local frame, before the head is
+// graded. Fit the roots to the skull and leave the ends free to move.
 export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape) {
-  const { hairStyle: style, grey, id } = traits
-  const { bare, hat, veil, scarf } = kit
-  const base = col(traits.hair),
+  const { hairStyle: style, grey, id, will } = traits
+  const { bare, veil } = kit
+  const base = new T.Color(traits.hair),
     curl = style === 'curl' || style === 'coil',
+    coil = style === 'coil',
     thin = style === 'recede',
-    braid = style === 'braid'
-  const rand = random(id + 113)
+    braid = style === 'braid',
+    straight = style === 'straight'
   const crown = traits.hairline || 0
   const locks = traits.locks || 0
-  const worn = traits.weather || 0
   const loose = []
   const stranded = S.figures.hair === 'strands'
   const fall = group(parent)
   fall.name = 'Hair'
-  function lock(pts, depth, seed, pale = 1) {
-    const steps = fine ? max(10, pts.length + 2) : pts.length > 20 ? 22 : 6
-    const q = Array.from({ length: steps }, (_, i) => cubic(pts, i / (steps - 1)))
-    const frames = []
-    for (let j = 0; j < q.length; j++) {
-      const [x, y, z] = q[j],
-        a = new T.Vector3(x, y - 0.183, z + 0.024).normalize()
-      const dir = new T.Vector3(...q[min(q.length - 1, j + 1)])
-        .sub(new T.Vector3(...q[max(0, j - 1)]))
+
+  // A lock has one continuous surface. The broad face carries a few curved
+  // ridges, with the fine fibres supplied by the material. Keep the seam
+  // under the lock. Carry the frame around bends in the tips of curls.
+  const cols = fine ? (stranded ? 12 : 9) : 6
+  const rowSize = 3 * (cols + 1)
+  function lock(pts, depth, seed, pale = 1, freedom = 1) {
+    const roll = random(id + seed * 739)
+    const tone = base.clone().multiplyScalar(pale * (0.92 + roll() * 0.2))
+    if (roll() < (abs(pts.at(-1)[0]) > 0.13 ? grey : grey * 0.2))
+      tone.lerp(new T.Color(0xb7a998), grey * (0.44 + roll() * 0.22))
+    const rows = fine ? max(16, 2 * (pts.length - 1)) : max(7, pts.length - 1)
+    const points = Array.from({ length: rows + 1 }, (_, j) => cubic(pts, j / rows))
+    const start = b.bins.get('hair').pos.length
+    let right
+    const frames = points.map(([x, y, z], j) => {
+      const dir = new T.Vector3(...points[min(rows, j + 1)])
+        .sub(new T.Vector3(...points[max(0, j - 1)]))
         .normalize()
-      const right = new T.Vector3().crossVectors(dir, a).normalize(),
-        up = new T.Vector3().crossVectors(right, dir)
-      frames.push([up, right])
-    }
-    const roll = random(id + Math.round(seed * 111 + q[0][0] * 997))
-    const pick = base.clone().multiplyScalar(pale * (0.87 + roll() * 0.32))
-    const temple = abs(q.at(-1)[0]) > 0.13
-    if (roll() < (temple ? grey : grey * 0.24)) pick.lerp(col(0xb7a998), grey * (0.52 + roll() * 0.32))
-    // One lock is either a single round rope or a few flat strands lying
-    // side by side. Strands differ a little in length, lift and colour, so
-    // the hair has a broken edge and no lock reads as a tube.
-    const strands = stranded ? (fine ? 5 : 3) : 1
-    const columns = stranded ? (fine ? 4 : 3) : fine ? 11 : 5
-    for (let n = 0; n < strands; n++) {
-      const across = stranded ? ((n + 0.5) / strands - 0.5) * 1.75 + 0.2 * (roll() - 0.5) : 0,
-        lift = stranded ? 0.42 * (1 - abs(across)) + 0.55 * (roll() - 0.5) : 0,
-        stop = stranded ? 0.74 + 0.26 * roll() : 1,
-        wide = stranded ? 0.34 : 1,
-        deep = stranded ? 0.42 : 1
-      const shade = stranded ? pick.clone().multiplyScalar(0.9 + 0.22 * roll()) : pick
-      const offset = b.bins.get('hair').pos.length
-      panel(
-        columns,
-        q.length - 1,
-        (u, v, i, j) => {
-          const [up, right] = frames[j],
-            a = u * tau,
-            h = cos(a),
-            s = sin(a)
-          const [x, y, z, r] = q[j]
-          const streak = cos(6 * a + 2 * v + seed) * 0.72 + sin(8 * a + 2 * v + seed) * 0.47
-          // A strand that stops short tapers to its own tip.
-          const taper = stop < 1 ? ss((stop - v) / 0.16) : 1
-          const k = r * (1 + 0.012 * streak) * (0.04 + 0.96 * taper),
-            D = k * depth * deep * h + r * depth * lift,
-            W = k * wide * s + r * across
-          if (v > 0.58 && (bare || y < 0.206))
-            loose.push([offset + 3 * (j * (columns + 1) + i), ss((v - 0.58) / 0.42), seed + n])
-          return [
-            x + up.x * D + right.x * W,
-            y + up.y * D + right.y * W,
-            z + up.z * D + right.z * W,
-            shade,
-            stranded
-              ? (0.8 + 0.3 * h + 0.07 * streak) * (0.82 + 0.22 * sin(PI * v)) * (1 - 0.16 * abs(across))
-              : (0.74 + 0.39 * h + 0.17 * streak) * (0.79 + 0.26 * sin(PI * v)),
-          ]
-        },
-        'hair',
-        true,
-        true,
-      )
-    }
+      const out = new T.Vector3(x, y - 0.175, z + 0.024).normalize()
+      const across = new T.Vector3().crossVectors(dir, out)
+      if (right) {
+        const prev = right.clone().projectOnPlane(dir).normalize()
+        across.lerp(prev, 0.46 + 0.49 * ss(0.68 - across.dot(prev)))
+      }
+      right = across.normalize()
+      const v = j / rows
+      const w = freedom * ss((v - 0.48) / 0.52) * (bare ? 1 : ss((0.23 - y) / 0.11))
+      if (w) loose.push([start + j * rowSize, w, v, sin(seed)])
+      return [new T.Vector3().crossVectors(right, dir), right]
+    })
+    panel(
+      cols,
+      rows,
+      (u, v, i, j) => {
+        const [up, lateral] = frames[j],
+          [x, y, z, r] = points[j]
+        const a = (u - 0.5) * tau
+        const h = cos(a),
+          s = sin(a)
+        const ridge = stranded ? sin(a * 5 + 1.5 * v + seed) + 0.45 * cos(3 * a - 2 * v) : 0
+        const D = r * depth * (h + 0.055 * ridge + 0.12 * sin(3 * v + seed) * s),
+          W = r * s * (stranded ? 1 : 1.04)
+        const light = (0.83 + 0.33 * h + 0.08 * ridge) * (0.65 + 0.43 * sin(PI * v))
+        return [
+          x + up.x * D + lateral.x * W,
+          y + up.y * D + lateral.y * W,
+          z + up.z * D + lateral.z * W,
+          tone,
+          light,
+          u,
+          v + 0.07 * sin(seed),
+        ]
+      },
+      'hair',
+      false,
+      true,
+    )
   }
+
+  // The underlayer turns into the skin along the hairline. Leave a wider
+  // brow on Will and an open crown above the temples on a receding cut.
+  const part = braid || veil ? 0 : (will ? 0.045 : 0.027) + 0.013 * crown
+  const high = (will ? 0.04 : 0) + 0.018 * crown
   panel(
-    fine ? 42 : 20,
-    fine ? 16 : 9,
+    fine ? 48 : 26,
+    fine ? 16 : 10,
     (u, v) => {
-      const a = tau * u,
-        c = cos(a),
+      const a = thin ? 1.07 + (tau - 2.14) * u : tau * u
+      const c = cos(a),
         s = sin(a)
-      const end =
-        2.092 -
-        (traits.will ? 0.29 * max(0, c) : 0) -
-        (thin ? (1.13 + 0.22 * worn) * max(0, c) + 0.17 * ss((c + 0.45) / 0.65) : 0) -
-        (crown * 0.103 + worn * 0.068) * max(0, c) -
-        0.895 * c -
-        0.007 * c * c +
-        0.041 * Math.sin(4 * a) +
-        0.027 * sin(a * 9) +
-        // An uneven edge, so the hairline is not a drawn curve.
-        (stranded ? 0.022 * sin(a * 23 + id) * sin(a * 7 + 1.3 * id) : 0)
-      const t = v * max(0.017, end),
-        r = sin(t) * (1 + 0.013 * sin(a * 16 - 2 * v))
+      const front = max(0, c)
+      const edge = 2.058 - 0.78 * c - high * 5.7 * front + 0.04 * sin(5 * a) + 0.024 * sin(9 * a)
+      const start = thin ? 1.12 + 0.13 * c + 0.033 * sin(8 * a) : 0
+      const t = start + v * (edge - start)
+      const tuck = max(ss((v - 0.91) / 0.09), thin ? ss((0.19 - v) / 0.19) : 0)
+      const r = sin(t) * (1 + 0.006 * sin(a * 10 - 2 * v) - 0.14 * tuck)
+      const brow = 0.022 * tuck * front + (thin ? 0.027 * ss((0.17 - v) / 0.17) : 0)
       return [
-        0.186 * r * s,
-        // A receding cut tapers into the scalp. The upper crown is bare.
-        0.172 + 0.212 * cos(t) - (thin ? 0.039 * (1 - ss((t - 0.45) / 0.58)) : 0),
-        0.211 * r * c - 0.024,
+        0.185 * r * s,
+        0.172 + 0.211 * cos(t) - brow + 0.014 * tuck * max(0, -c),
+        0.22 * r * c - 0.022,
         base,
-        0.57 + 0.11 * cos(21 * a - v * 5),
+        0.67 + 0.05 * cos(13 * a - v * 5) - 0.23 * tuck,
       ]
     },
     'hair',
     true,
-    true,
+    !thin,
   )
-  for (let i = 0; i < 18; i += fine ? 1 : 2) {
-    const t = (tau * i) / 18,
-      cs = cos(t)
-    if (cs > (thin ? 0.123 : 0.33)) continue
-    if (braid && cs < -0.25) continue
-    const points = []
-    const sw = (random(id + 191 + i)() - 0.5) * 0.43
-    for (let j = 0; j <= 8; j++) {
-      const f = j / 8,
-        ang =
-          t +
-          f * sw +
-          (style === 'straight' ? 0.046 : 0.225) * sin(5 * f + t * 2) +
-          (curl ? 0.21 * sin(f * 14) : 0.055 * sin(f * 8)) +
-          0.26 * ss((f - 0.6) * 3) * Math.sign(sin(t))
-      const u = 0.55 + (curl ? 1.82 : 1.59) * f
-      const r =
-        0.161 * sin(u) +
-        0.023 +
-        (traits.will ? (stranded ? 0.027 : 0.039) : 0.015) * f * f -
-        0.013 * cos(6 * f + t * 5) -
-        (bare ? 0 : 0.012 * f * f)
-      points.push([
-        sin(ang) * r,
-        0.188 +
-          0.192 * cos(u) -
-          (traits.will
-            ? stranded
-              ? 0.098
-              : 0.134
-            : (bare ? 0.061 : 0.03) + locks * (bare ? 0.071 : 0.039) - (thin ? 0.014 : 0)) *
-            f *
-            f +
-          0.022 * cs +
-          0.029 * sin(i * 2.13) * f +
-          (bare ? 0 : 0.036 * f * f),
-        cos(ang) * r * 1.07 - 0.026,
-        0.001 + 0.035 * pow(sin(PI * f), 0.61),
-      ])
+
+  // Fan from the crown behind the ears. Neighbouring locks turn together
+  // through the wave, then split into shorter and longer points at the nape.
+  const nape = fine ? 15 : 10
+  if (!veil)
+    for (let i = 0; i < nape; i++) {
+      const angle = 1.49 + ((tau - 2.98) * i) / (nape - 1)
+      const side = cos(angle)
+      const roll = random(id + 191 + i)
+      const start = thin ? 0.96 + 0.18 * side : bare ? 0.06 + 0.12 * roll() : 0.77
+      const end = 2.13 - 0.49 * side + 0.18 * (roll() - 0.5)
+      const length = (will ? 0.035 : 0.016 * locks) + (roll() - 0.5) * 0.044
+      const wave = (straight || braid ? 0.063 : 0.136) * (0.8 + roll() * 0.4)
+      const radius = (fine ? 0.041 : 0.054) * (0.8 + 0.32 * roll())
+      const rows = bare && curl ? 14 : 9
+      const points = []
+      for (let j = 0; j <= rows; j++) {
+        const v = j / rows
+        const t = start + (end - start) * v
+        const bend = v * (coil ? 13 : curl ? 10 : will ? 8.2 : 6) + angle * 2.2 + 0.35 * i
+        const a = angle + wave * sin(bend) + sin(angle) * (0.55 * v - 0.31)
+        const tuck = thin ? 0.053 * ss(1 - 3 * v) : 0
+        const lift = (curl ? 0.014 : will ? 0.011 : 0.008) * cos(bend) + 0.003 - tuck
+        const tip = ss((v - 0.58) / 0.42)
+        const r = sin(t) + tip * (0.035 + length * 1.55)
+        // The first locks at the nape part company with the temple curls
+        // above the ear. Carry them back behind the rim as they turn down.
+        const tuckEar = ss((0.45 - abs(side)) / 0.3) * ss((t - 1.31) / 0.34)
+        points.push([
+          (0.184 * r + lift - 0.011 * tuckEar) * sin(a) + part * (1 - v) ** 3,
+          0.172 + (0.212 + lift) * cos(t) - length * tip + 0.012 * sin(2.3 * i) * v,
+          (0.216 * r + lift) * cos(a) - 0.024 - 0.036 * tuckEar,
+          0.0005 + radius * pow(sin(PI * v), 0.95),
+        ])
+      }
+      lock(points, 0.53, i + 11, 0.92)
     }
-    lock(points, 0.71, i, 0.85)
-  }
 
   if (bare && !thin) {
-    const comb = curl ? -0.065 : 0.083
-    for (let i = -8; i <= 8; i += fine ? 1 : 2) {
-      const u = i / 8
-
-      let points = []
-      const o = random(id + 117 + i)()
-      for (let j = 0; j <= 8; j++) {
-        const f = j / 8
-        const a =
-          u * 1.38 - (curl ? -0.14 : 0.42) * sin(f * PI * 0.92) + comb * 2.1 + 0.029 * sin(i * 4 + f * 5)
-        const end =
-          (traits.will ? 0.97 - 0.16 * sin(3.1 * abs(u)) : 1.207) +
-          0.218 * abs(u) +
-          0.084 * sin(i * 1.55) +
-          0.058 * o +
-          (curl ? 0.071 : 0) -
-          crown * 0.122 -
-          worn * 0.08
-        const t = -0.64 + f * (end + 0.64)
-        const extra = cos(u * 5 + f * 4)
-        const h = 0.176 + 0.012 * sin(PI * f) + 0.009 * cos(u * 5 + f * 5) + 0.009 * o
-        let x = h * sin(t) * sin(a) + comb * 0.57 * (1 - f)
-        let y = 0.172 + (0.212 + 0.011 * extra) * cos(t) + 0.008 * sin(f * 6 + u * 7)
-        let z = -0.022 + (0.216 + 0.01 * extra) * sin(t) * cos(a)
-        if (style === 'coil') {
-          x += 0.021 * sin(f * 19 + u * 6)
-          y += 0.023 * cos(f * 18 + u * 9)
-          z += 0.023 * cos(f * 19 + u * 6)
-        } else if (curl) {
-          x += 0.029 * sin(f * 8.2 + u * 7.3)
-          y += 0.015 * cos(f * 7.6 + u * 6.3)
-          z += 0.017 * sin(f * 8 - u * 5.8)
-        } else {
-          x -= 0.049 * sin(PI * f) * sin(t)
-          x += 0.012 * cos(8 * f + u * 6)
+    lock(
+      [
+        [part, 0.338, 0.093, 0.003],
+        [part, 0.373, 0.058, 0.028],
+        [part * 0.8, 0.389, -0.023, 0.043],
+        [0, 0.381, -0.088, 0.04],
+        [-0.019, 0.342, -0.156, 0.027],
+        [-0.042, 0.282, -0.202, 0.001],
+      ],
+      0.46,
+      35,
+      0.98,
+      0,
+    )
+    // Sweep each side from the part to the temple. The largest lock hangs
+    // over the forehead. The following locks roll back towards the ears.
+    for (const d of [-1, 1]) {
+      const count = fine ? 6 : 4
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1)
+        const roll = random(id + 332 + 46 * d + i)
+        const height = high + 0.012 * (roll() - 0.5)
+        const sweep = d < 0 ? 1 : 0
+        const lift = (straight || braid ? 0.004 : curl ? 0.022 : 0.012) * (0.73 + 0.44 * roll())
+        const breadth = (fine ? 0.041 : 0.053) * (0.9 + 0.25 * roll())
+        const points = []
+        for (let j = 0; j <= 10; j++) {
+          const v = j / 10,
+            bow = sin(PI * v)
+          const tuckEar = ss((v - 0.65) / 0.29) * ss((u - 0.25) / 0.24)
+          const yaw = 0.044 + 1.28 * u + v * (1.12 - 0.35 * u) - 0.29 * bow * sweep + 0.13 * tuckEar
+          const t0 = 0.58 - 0.65 * u
+          const t = t0 + (1.5 + 0.48 * u - t0) * v + 0.12 * bow * (1 - u)
+          const wave = v * (coil ? 10 : curl ? 7 : 4) + 2.2 * u + d
+          const ripple = (curl ? 0.015 : straight || braid ? 0.002 : 0.01) * sin(wave) * bow
+          const radius = 0.181 + lift * bow + ripple
+          points.push([
+            d * radius * sin(t) * sin(yaw) + part * (1 - v),
+            0.174 + (0.209 + lift) * cos(t) + height * bow * (1 - u) + ripple - 0.042 * v * u,
+            (0.217 + lift + ripple) * sin(t) * cos(yaw) - 0.018,
+            0.0004 + breadth * pow(bow, 0.78),
+          ])
         }
-        const r = (0.026 + 0.006 * o + 0.004 * extra) * (0.019 + pow(sin(PI * f), 0.46))
-        points.push([x, y, z, r])
+        lock(points, 0.55, 50 + i + 9 * d, 1.04, 0.64)
       }
-      lock(points, 0.65, i, 1.03 + o * 0.2)
+    }
+    if (!braid) {
+      // A stray wave drops from the part and turns back on itself.
+      const drop = 0.012 + 0.008 * locks - high * 0.64
+      const pts = [
+        [part, 0.343, 0.081, 0.001],
+        [part + 0.007, 0.35, 0.137, 0.023],
+        [part - 0.013, 0.327 - 0.32 * drop, 0.173, 0.036],
+        [-0.016, 0.286 - 0.74 * drop, 0.199, 0.04],
+        [-0.058, 0.259 - drop, 0.209, 0.034],
+      ]
+      if (curl) {
+        pts.push(
+          [-0.066, 0.236 - drop, 0.215, 0.024],
+          [-0.051, 0.219 - drop, 0.214, 0.017],
+          [-0.023, 0.217 - drop, 0.209, 0.011],
+          [-0.006, 0.231 - drop, 0.205, 0.005],
+          [-0.009, 0.244 - drop, 0.203, 0.0003],
+        )
+      } else {
+        pts.push(
+          [-0.105, 0.257 - drop, 0.183, 0.022],
+          [-0.139, 0.247 - drop, 0.133, 0.011],
+          [-0.17, 0.211 - drop, 0.101, 0.0003],
+        )
+      }
+      lock(pts, 0.47, 88, 1.14, 0.54)
+      // A finer strand traces the opposite edge of the part.
+      lock(
+        [
+          [part, 0.341, 0.109, 0.001],
+          [part + 0.006, 0.328, 0.156, 0.016],
+          [part + 0.005, 0.293 + high * 0.4, 0.175, 0.019],
+          [0.067, 0.266 + high * 0.6, 0.177, 0.018],
+          [0.102, 0.246 + high * 0.56, 0.154, 0.012],
+          [0.134, 0.223 + high * 0.3, 0.111, 0.0005],
+        ],
+        0.61,
+        89,
+        0.94,
+        0.52,
+      )
     }
   }
-  if (bare && thin) {
-    // Narrow swept-back locks leave the brow and crown visible.
-    for (const d of [-1, 1])
-      for (let j = 0; j < 6; j++) {
-        const u = j / 5,
-          pts = []
-        for (let i = 0; i < 12; i++) {
-          const v = i / 11,
-            t = 1.185 + 0.51 * u + v * (1.64 - 0.4 * u)
-          const p = 0.69 + u * 0.66 + 0.42 * v
-          const r = 0.18 * sin(p)
-          pts.push([
-            d * r * sin(t),
-            0.177 + 0.208 * cos(p),
-            1.16 * r * cos(t) - 0.022,
-            0.001 + 0.021 * pow(sin(PI * v), 0.63),
-          ])
-        }
-        lock(pts, 0.59, 63 + j, 1.02 + 0.15 * u)
-      }
-  }
-  if (bare && (curl || braid)) {
-    for (const d of [-1, 1])
-      for (let k = 0; k < (fine ? 8 : 4); k++) {
-        const u = k / (fine ? 7 : 3),
-          points = []
-        for (let j = 0; j <= 9; j++) {
-          const f = j / 9
-          const angle = (0.2 + u) * 1.19 + 0.15 * sin(f * 5 + u * 6)
-          const a = 0.27 + 0.94 * f + 0.14 * u * f
-          const radius = 0.193 + 0.014 * cos(f * 8 + u * 7)
-          const loose = braid ? 0 : 0.014 * sin(11 * f + u * 9)
-          points.push([
-            d * radius * sin(a) * sin(angle) + loose,
-            0.182 + 0.204 * cos(a) + loose,
-            0.233 * sin(a) * cos(angle) - 0.026,
-            0.0003 + 0.024 * pow(sin(f * PI), 0.6),
-          ])
-        }
-        lock(points, 0.67, 42 + k, 1.06)
-      }
+
+  // Shorter locks bridge the hairline and ear. Keep a little of the
+  // temple visible below hats even when the crown is tucked away.
+  for (const d of [-1, 1]) {
+    const count = veil ? 1 : 2
+    for (let u = 0; u < count; u++) {
+      const fore = (thin ? 0.025 : 0.09) + 0.042 * u
+      lock(
+        [
+          [d * 0.112, 0.29, fore * 0.55, 0.002],
+          [d * 0.153, 0.245, fore * 0.76, 0.024],
+          [d * 0.171, 0.203, 0.049 + 0.04 * u, 0.024],
+          [d * (0.181 - 0.014 * u), 0.168, 0.035 + 0.035 * u, 0.018],
+          [d * 0.171, 0.125 + 0.012 * u, 0.053 + 0.016 * u, 0.009],
+          [d * 0.155, 0.108 + 0.029 * u, 0.073 - 0.006 * u, 0.0005],
+        ],
+        0.58,
+        101 + u + 8 * d,
+        0.86,
+        0.37,
+      )
+    }
   }
   if (bare && braid) {
     for (const d of [-1, 1])
       for (let j = 0; j < 3; j++) {
         const points = []
+        // Alternate over and under the other two strands and draw
+        // the ends together above the collar.
         for (let k = 0; k <= 30; k++) {
           const v = k / 30,
-            a = tau * (v * 5 + j / 3),
-            r = 0.014 * (1 - 0.48 * v)
+            a = tau * (v * 2.7 + j / 3),
+            taper = 1 - ss((v - 0.84) / 0.16),
+            r = 0.019 * (1 - 0.49 * v) * taper
           points.push([
-            d * (0.177 + r * cos(a) + 0.042 * v),
-            0.19 - 0.479 * v,
-            -0.023 + 0.185 * ss(v * 1.59) + r * sin(a),
-            0.017 - 0.008 * v,
+            d * (0.179 + r * cos(a) + 0.047 * sin(v * 2.1)),
+            0.19 - 0.364 * v,
+            -0.026 + 0.116 * ss(v * 1.46) + 0.6 * r * sin(2 * a),
+            0.0004 + (0.015 - 0.005 * v) * taper,
           ])
         }
-        lock(points, 0.94, j, 1.23)
+        lock(points, 0.94, j, 1.16)
       }
-  }
-  if (!thin && !braid && bare)
-    for (let j = 0; j < 6; j += fine ? 1 : 2) {
-      const u = j / 5,
-        r = 0.018 - 0.006 * u
-      const P = [
-        [0.044, 0.34, 0.065, 0.001],
-        [0.054, 0.337 - u * 0.034, 0.136, r],
-        [0.012, 0.31 - u * 0.038, 0.165, r * 1.43],
-        [-0.044, 0.287 - u * 0.049, 0.185 - u * 0.006, r * 1.51],
-        [-0.09, 0.273 - u * 0.045, 0.162 + r * 0.4, r * 1.22],
-        [-0.136, 0.263 - u * 0.054, 0.124 + 0.013 * u, r * 0.92],
-        [-0.153, 0.233 - u * 0.054, 0.094 + 0.017 * u, r * 0.49],
-        [-0.168, 0.215 - u * 0.043, 0.073, 0.0003],
-      ]
-      const Q = [
-        [0.017, 0.349, 0.057, 0.001],
-        [0.052, 0.35 - u * 0.049, 0.124, 0.021],
-        [0.095, 0.316 - u * 0.061, 0.153, 0.022],
-        [0.122, 0.284 - u * 0.064, 0.145, 0.027],
-        [0.148, 0.262 - u * 0.07, 0.112, 0.021],
-        [0.167, 0.222 - u * 0.054, 0.087, 0.014],
-        [0.176, 0.168 - u * 0.025, 0.047, 0.0002],
-      ]
-      if (curl) {
-        for (let [v, point] of P.entries()) {
-          point[0] = -0.084 * sin((v / 7) * 2.6) + 0.046 - (0.113 * v) / 7 + 0.023 * sin(1.36 * v - u)
-          point[1] += 0.028 * sin(1.17 * v + u * 2.6) - 0.01
-          point[2] += 0.016 * sin(v * 1.56 + u * 0.85)
-        }
-      }
-      if (style === 'straight' || style === 'coil')
-        for (const points of [P, Q]) {
-          points.forEach((p, k) => {
-            p[1] -= 0.005 * k
-            p[2] += 0.006
-            if (style === 'coil') {
-              p[0] += 0.024 * cos(k * 2 + u)
-              p[1] += 0.017 * sin(k * 2 + u)
-            }
-          })
-        }
-      lock(P, 0.67, 5 + j, 0.95 + 0.29 * rand())
-      lock(Q, 0.71, j, 0.83 + 0.25 * rand())
-    }
-  for (const d of [-1, 1]) {
-    for (let j = 0; j < 4; j += fine ? 1 : 3) {
-      const r = 0.009 + j * 0.004,
-        u = j / 3
-      lock(
-        [
-          [d * 0.112, 0.293, thin ? 0.025 : 0.095, 0.002],
-          [d * 0.159, 0.259, thin ? 0.042 : 0.078, r],
-          [d * 0.165, 0.224, 0.059, r * 1.56],
-          [d * 0.176, 0.166, 0.031 + 0.015 * u, r * 1.1],
-          [d * 0.166, 0.125 - 0.021 * u, 0.04 + 0.012 * u, r * 0.79],
-          [d * 0.154, 0.107 - 0.019 * u, 0.048 + 0.018 * u, 0.0005],
-        ],
-        0.62,
-        8 + j,
-        0.67,
-      )
-    }
-  }
-
-  if (!bare && !thin && !veil) {
-    // Short separated wisps interrupt the edge of the cap at the temples.
-    for (const d of [-1, 1])
-      for (let i = 0; i < (fine ? 5 : 2); i++) {
-        const u = i / (fine ? 4 : 1)
-        lock(
-          [
-            [d * 0.092, 0.292, 0.101, 0.002],
-            [d * 0.109, 0.26, 0.133, 0.018],
-            [d * (0.118 + 0.014 * u), 0.213, 0.12 - 0.014 * u, 0.016],
-            [d * (0.132 + 0.015 * u), 0.193 - 0.025 * u, 0.106 - 0.012 * u, 0.009],
-            [d * (0.141 + 0.009 * u), 0.185 - 0.057 * u, 0.09 - 0.017 * u, 0.0003],
-          ],
-          0.64,
-          31 + i,
-          1,
-        )
-      }
-  }
-  if (!bare) {
-    const bin = b.bins.get('hair')
-    for (let i = 0; i < bin.pos.length; i += 3) {
-      const w = ss((bin.pos[i + 1] - 0.158) / 0.115)
-      if (veil) {
-        const x = bin.pos[i],
-          z = bin.pos[i + 2] + 0.037
-        const radius = Math.hypot(x, z)
-        const limit = 0.19 - 0.061 * ss((bin.pos[i + 1] - 0.248) / 0.113)
-        const shrink = min(
-          1,
-          (limit + 0.036 * ss((z - 0.132) / 0.046) * ss((0.305 - bin.pos[i + 1]) / 0.071)) /
-            max(0.0001, radius),
-        )
-        bin.pos[i] *= shrink
-        bin.pos[i + 2] = z * shrink - 0.037
-      }
-      bin.pos[i] *= 1 - 0.105 * w
-      bin.pos[i + 2] *= 1 - 0.083 * w
-      bin.pos[i + 1] -= 0.024 * w
-    }
   }
   if (veil && !thin) {
-    // Parted arcs meet above the forehead, inside the opening of the hood.
     for (const d of [-1, 1])
-      for (let i = 0; i < (fine ? 5 : 3); i++) {
-        const k = i / (fine ? 4 : 2)
+      for (let i = 0; i < 2; i++) {
         const points = []
         for (let j = 0; j <= 8; j++) {
           const f = j / 8
-          const a = 0.025 + f * 1.01
-          const y = 0.27 - 0.087 * f - 0.022 * k + 0.008 * sin(PI * f + d * 0.32)
-          const r = 0.181 + 0.007 * sin(PI * f)
-          points.push([d * r * sin(a), y, r * cos(a) + 0.001, 0.001 + 0.013 * pow(sin(f * PI), 0.42)])
+          const a = f * 1.15
+          const y = 0.29 - 0.117 * f - 0.015 * i + 0.014 * sin(PI * f + d * 0.32)
+          const r = 0.183 + 0.009 * sin(PI * f) - 0.018 * ss(1 - 4 * f)
+          points.push([d * r * sin(a), y, r * cos(a) - 0.012, 0.001 + 0.021 * pow(sin(f * PI), 0.42)])
         }
-        lock(points, 0.69, 77 + i, 1.03 - k * 0.18)
+        lock(points, 0.57, 77 + i, 1.03 - i * 0.18, 0.18)
       }
   }
   if (shape) shape(b.bins.get('hair'))
   b.finish(fall, { hair: kit.hairMat })
   const pos = fall.children[0].geometry.attributes.position
   pos.setUsage(T.DynamicDrawUsage)
-  for (const p of loose) p.push(pos.array[p[0]], pos.array[p[0] + 1], pos.array[p[0] + 2])
+  // The wardrobe can put a cap on the existing figure at any time.
+  // Compress only the crown and let the loose ends keep moving below it.
+  function tuckCrown(coords) {
+    for (let k = 0; k < coords.length; k += 3) {
+      const x = coords[k],
+        y = coords[k + 1],
+        z = coords[k + 2] + 0.023
+      const w = ss((y - 0.085 - 0.29 * z) / 0.078)
+      const reach = Math.hypot(x / 0.196, z / 0.221)
+      const limit = 1 - 0.5 * ss((y - 0.254) / 0.16)
+      const fit = 1 - w * (1 - min(1, limit / max(0.001, reach)))
+      coords[k] = x * fit
+      coords[k + 1] = y - 0.039 * ss((y - 0.253) / 0.15)
+      coords[k + 2] = z * fit - 0.023
+    }
+    return coords
+  }
+  if (!bare) tuckCrown(pos.array)
+  const natural = pos.array.slice()
+  let rest = natural,
+    tucked
+  fall.fitHat = (worn) => {
+    if (worn && bare) tucked ??= tuckCrown(natural.slice())
+    rest = worn && bare ? tucked : natural
+    pos.array.set(rest)
+    pos.needsUpdate = true
+  }
   return (time, stride, pose) => {
     const wet = pose?.wet || 0,
       run = (pose?.run || 0) * stride,
-      phase = time * 2.8 + (id % 30)
-    const wind =
-      (0.002 * sin(phase) + 0.004 * stride * sin(phase * 3) + 0.011 * (pose?.turn || 0)) * (1 - wet)
-    const bounce = (0.003 * stride + 0.006 * run) * sin(phase * 4)
-    for (let i = 0; i < loose.length; i++) {
-      const [k, w, offset, x, y, z] = loose[i]
-      pos.array[k] = x + w * (wind + 0.0014 * cos(phase + offset) - wet * x * 0.043)
-      pos.array[k + 1] = y + w * (bounce - 0.012 * wet)
-      pos.array[k + 2] = z - w * (0.006 * stride + 0.007 * run + wet * z * 0.043)
+      wind = time * 2.8 + (id % 30),
+      step = pose?.phase ?? time * 5
+    // The tips trail a turn and lift a little after each footfall.
+    for (const [first, w, v, offset] of loose) {
+      const phase = step - v * 0.62
+      const breeze = 0.0023 * sin(wind - v + offset)
+      const sway = (0.003 * stride + 0.006 * run) * sin(phase)
+      const dx = w * (breeze + sway - 0.02 * (pose?.turn || 0)) * (1 - wet)
+      const dy = w * ((0.003 * stride + 0.006 * run) * cos(phase * 2) - 0.012 * wet)
+      const dz = -w * (0.004 * stride + 0.007 * run)
+      const shrink = 1 - wet * 0.043 * w
+      for (let k = first; k < first + rowSize; k += 3) {
+        pos.array[k] = rest[k] * shrink + dx
+        pos.array[k + 1] = rest[k + 1] + dy
+        pos.array[k + 2] = rest[k + 2] * shrink + dz
+      }
     }
     pos.needsUpdate = true
   }

@@ -14,7 +14,7 @@ export function earth(group, style, seed) {
   const g = canvas.getContext('2d'),
     r = rng(seed + 49),
     urban = style === 'city',
-    flat = urban || style === 'helen'
+    flat = urban || style === 'magpie' || style === 'helen' || style === 'windsor'
   g.setTransform(K, 0, 0, K, n / 2, n / 2 + shift * K)
   g.fillStyle = urban ? '#b47100' : '#000000'
   g.fillRect(-d / 2, -d / 2 - shift, d, d)

@@ -561,7 +561,7 @@ const neighbours = [
     'Lionel',
     'bold',
     0,
-    [hawk(4.91, -35.79, L, 7), work(4.91, -34.44, R, 6), meet(4.52, -35.11, L, 9), step(4.99, -36.49, R)],
+    [hawk(4.14, -35.79, L, 7), work(4.14, -34.44, R, 6), meet(3.94, -35.11, L, 9), step(4.22, -36.49, R)],
   ],
   [
     'Lionel',
@@ -589,12 +589,12 @@ const neighbours = [
     'merry',
     0,
     [
-      hawk(-4.23, -28.17, R, 8),
-      work(-3.91, -28.24, L, 7),
+      hawk(-3.63, -28.17, R, 8),
+      work(-3.31, -28.24, L, 7),
       pass(-4.47, -32.35),
       meet(-4.32, -35.64, L, 7),
       rest(-3.71, -31.68, 0),
-      work(-4.21, -27.06, L, 6),
+      work(-3.61, -27.06, L, 6),
     ],
   ],
   // Cross the public passage in both directions.

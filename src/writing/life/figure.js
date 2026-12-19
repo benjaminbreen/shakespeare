@@ -17,6 +17,7 @@ export function dresser(will) {
       coat = goods[body]?.wear,
       hose = goods[legs]?.wear
     const outfit = { ...will.profile, colors: will.profile.colors.slice() }
+    will.root.getObjectByName('Hair')?.fitHat?.(!!hat)
     if (hat) {
       outfit.hat = head === 'cap' ? 'flat' : 'bonnet'
       outfit.hatColor = hat
