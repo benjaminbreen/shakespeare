@@ -40,8 +40,9 @@ strip <name> <keys> [n] [every]  hold keys and picture every few frames, e.g. st
 cam <ex ey ez> <ax ay az> [fov] · free
 click <text or selector> · type <selector> <text>
 shot <name> · sheet <name> [shots…] [cols=4]
+census [n] [seed] [cols] [front|back|side]   n generated people on plain ground: sheets census-bodies and census-faces, and a count of the variety
 people · state [key] · view · prompt · panel · bench · errors
-expect <expression>          JavaScript over s (state), prompt, panel, view
+expect <expression>          JavaScript over s (state), prompt, panel, view, census (the last census, e.g. census.maxShare.exact < 0.1)
 see <expression>             JavaScript run in the page, e.g. see document.body.dataset.theme === 'candle'
 things [word]                list what the pointer can name in view, e.g. things book
 over <name or kind>          put the pointer on the nearest such thing and print its note
@@ -149,6 +150,11 @@ const commands = {
     const names = rest.filter((s) => !/^cols=/.test(s))
     return g.sheet(name, names.length ? names : undefined, { columns: cols ? +cols.slice(5) : 4 })
   },
+  async census(g, a, log) {
+    const view = ['front', 'back', 'side'].find((v) => a.includes(v))
+    const [n, seed, cols] = a.filter((v) => !isNaN(+v)).map(Number)
+    await g.census(n || 60, seed || 1, cols || 12, view)
+  },
   async people(g, a, log) {
     const all = await g.people()
     const me = all[0]
@@ -171,11 +177,12 @@ const commands = {
   bench: (g) => g.bench(),
   errors: (g, a, log) => log(g.errors.length ? g.errors.join('\n') : 'no errors'),
   async expect(g, a, log, expr) {
-    const ok = new Function('s', 'prompt', 'panel', 'view', 'return (' + expr + ')')(
+    const ok = new Function('s', 'prompt', 'panel', 'view', 'census', 'return (' + expr + ')')(
       await g.state(),
       await g.prompt(),
       await g.panel(),
       await g.view(),
+      g.lastCensus,
     )
     if (!ok) throw Error('Expected ' + expr)
     log('ok ' + expr)

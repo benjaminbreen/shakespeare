@@ -59,3 +59,10 @@ weather mist
 shot light-mist
 weather clear
 sheet light light-morning light-dusk light-night light-mist light-rain light-night-rain cols=3
+
+# The variety of the street's people: sixty generated Londoners in full
+# length and head and shoulders (census-bodies, census-faces), and the
+# count of what they wear. Add `back` or `side` for the other views.
+census 60 1 12
+expect census.n === 60 && census.maxShare.silhouette < 0.15
+expect census.silhouettes >= 35 && census.maxShare.outfit < 0.4

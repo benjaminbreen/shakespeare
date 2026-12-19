@@ -3,7 +3,11 @@
 import { all as allThings } from '../things/labels.js'
 import { settings } from '../settings.js'
 import { G, sin, cos, atan2, abs, max, clamp, vec, params } from './session.js'
-import { Frustum, Matrix4 } from 'three'
+import {
+  Frustum, Matrix4, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, CircleGeometry, SphereGeometry, BackSide,
+} from 'three'
+import { makePerson } from '../players.js'
+import { forGame, roll } from '../people.js'
 import { world, cam, renderer, lite, scene } from './stage.js'
 import { wardrobe, inRoom, place, roamMoves } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
@@ -19,6 +23,102 @@ import { pace } from './stage.js'
 // ?check starts the game for the checks: no title, time stepped by hand.
 // ?hooks installs the same hooks in an ordinary start, so a check can watch
 // the game as a player meets it.
+// The census draws a crowd of generated people for judging variety. This is
+// the one place that asks the generator for a person, so a new generator
+// needs only this function changed.
+function generate(kind, seed, index) {
+  const profile = { ...forGame(kind, seed), streetDetail: true, slot: 4600 + index }
+  return { profile, actor: makePerson(kind, profile.slot, profile) }
+}
+// The mix a street gets: women about two in five, the men's kinds sharing the rest.
+function streetKinds(n, seed) {
+  const men = [...new Set(roll.map((r) => r.kind))].filter((k) => k !== 'will' && k !== 'woman')
+  let a = (seed * 2654435761) >>> 0
+  const next = () => ((a = (Math.imul(a ^ (a >>> 15), 2246822507) + 0x6d2b79f5) >>> 0) / 4294967296)
+  return Array.from({ length: n }, () => (next() < 0.4 ? 'woman' : men[Math.floor(next() * men.length)]))
+}
+// Stand the people in even daylight on plain ground with nothing else drawn.
+// Only one is shown at a time, so the camera never sees a neighbour. The
+// world is hidden by wrapping the render call, so nothing in it needs to
+// know, and stop() puts the call back.
+function census() {
+  let stage = null
+  const out = {
+    start(n, seed) {
+      if (stage) out.stop()
+      const root = world3()
+      const group = new Group()
+      group.name = 'census'
+      const sun = [...lights()].find((l) => l.isDirectionalLight && l.intensity > 0)
+      const toSun = sun ? sun.position.clone().sub(sun.target.position) : vec(0, 1, 1)
+      const kinds = streetKinds(n, seed)
+      const people = kinds.map((kind, i) => {
+        const id = (seed + 1543 * (i + 1)) & 0x7fffffff
+        const { profile, actor } = generate(kind, id, i)
+        actor.root.visible = false
+        group.add(actor.root)
+        return { id, kind, profile, actor }
+      })
+      const ground = new Mesh(new CircleGeometry(60, 48), new MeshLambertMaterial({ color: 0xaaa393 }))
+      ground.rotation.x = -Math.PI / 2
+      ground.receiveShadow = true
+      const dome = new Mesh(new SphereGeometry(59, 24, 12), new MeshBasicMaterial({ color: 0xd8d2c4, side: BackSide, fog: false }))
+      group.add(ground, dome)
+      group.position.copy(root)
+      scene.add(group)
+      const real = renderer.render
+      // Shadows come out of the sun's own box, which follows the player, so
+      // the stage stands where the player stands.
+      renderer.render = function (s, c) {
+        const hidden = s === scene ? scene.children.filter((o) => o.visible && o !== group && !o.isLight) : []
+        for (const o of hidden) o.visible = false
+        try {
+          return real.call(this, s, c)
+        } finally {
+          for (const o of hidden) o.visible = true
+        }
+      }
+      stage = { group, people, real, around: atan2(toSun.x, toSun.z) + 0.5, before: G.composition, t: 0 }
+      return people.map((q) => ({ seed: q.id, kind: q.kind, ...q.profile }))
+    },
+    // Show person i seen from `turn` radians round from the front, whole
+    // ('body') or from the chest up ('face').
+    show(i, part = 'body', turn = 0) {
+      const { group, people, around } = stage
+      people.forEach((q, k) => (q.actor.root.visible = k === i))
+      const { actor, profile } = people[i]
+      actor.root.position.set(0, 0, 0)
+      actor.root.rotation.y = around + turn
+      // Let the breathing and weight settle into an easy stand.
+      for (let k = 0; k < 24; k++) actor.update(stage.t++ / 30, 1 / 30, 0, 'idle')
+      group.updateWorldMatrix(true, true)
+      const eye = actor.head.localToWorld(vec(0, 0.075, 0.03))
+      const c = group.position
+      const body = part === 'body'
+      const d = body ? 6 : 2.5
+      const aimY = body ? c.y + 0.98 : eye.y - 0.14
+      const a = around
+      G.composition = {
+        subject: false,
+        eye: [c.x + sin(a) * d, aimY, c.z + cos(a) * d],
+        aim: [c.x, aimY, c.z],
+        fov: 20,
+      }
+      return { height: profile.height }
+    },
+    stop() {
+      if (!stage) return
+      renderer.render = stage.real
+      scene.remove(stage.group)
+      stage.group.traverse((o) => o.geometry?.dispose())
+      G.composition = stage.before
+      stage = null
+    },
+  }
+  return out
+}
+const lights = () => scene.children.flatMap((o) => (o.isLight ? [o] : []))
+const world3 = () => G.will.root.getWorldPosition(vec())
 const bankside = (v) => [toLocal(v.x, v.z)[0], v.y - frame.y, toLocal(v.x, v.z)[1]]
 export function startHooks() {
   if (location.search.includes('check') || params.has('hooks')) {
@@ -177,6 +277,7 @@ export function startHooks() {
           }
         })
       },
+      census: census(),
       thingAt: (x, y) => tips.at(x, y),
       // Whose mouth is following the line on show, if anyone's.
       // In a trade or language conversation the portrait speaks instead.
