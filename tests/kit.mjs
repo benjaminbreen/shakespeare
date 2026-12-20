@@ -483,7 +483,10 @@ export async function start({
       try {
         for (const [part, w, h] of [['body', 230, 430], ['face', 260, 300]]) {
           await page.setViewportSize({ width: w, height: h })
-          await game.steps(3)
+          // The first view after the cut can come out black, so let the
+          // first person stand a few frames before any picture is taken.
+          await run(([part, turn]) => window.playtest.census.show(0, part, turn), [part, turn])
+          await game.steps(8)
           const names = [],
             captions = {}
           for (let i = 0; i < rows.length; i++) {
