@@ -10,11 +10,13 @@ import { streetProps } from '../play/props.js'
 import { castGuide } from '../play/aim.js'
 import { scuffs } from '../play/scuffs.js'
 import { blocked } from '../places/place.js'
+import { limitsFor } from '../world/limits.js'
+import { goods as tools } from '../play/street-tools.js'
+import { objectMemory } from '../things/memory.js'
 import { streetSound, footfall } from '../sound.js'
 import { S } from '../settings.js'
-import { wares } from '../things/catalogue.js'
 import { population } from './population.js'
-import { forWork } from './folk.js'
+import { streetProfile } from './folk.js'
 import { distance } from './road.js'
 import { distant } from './distant.js'
 export { population } from './population.js'
@@ -28,9 +30,8 @@ export function town(spec) {
     ui,
     ground = {},
     entries,
-    goods,
-    cargo,
-    cargoBounds,
+    site,
+    goods = site ? tools(site) : [],
     climb = {},
     trade,
     card,
@@ -47,6 +48,7 @@ export function town(spec) {
     focus = null,
     uiTime = 0
   const world = population({ ...spec, effect })
+  const morning = world.road
   let restored = false,
     failed = false
   if (spec.saved) {
@@ -62,9 +64,14 @@ export function town(spec) {
   // person comes near and released when they go far.
   const figures = [{ actor, shadow, soles: [{}, {}], body: {} }]
   const trail = scuffs(things)
-  const aim = castGuide(things, world, actor, ui)
-  const props = streetProps(things, world, actor, ui, effect, entries, goods, cargo, cargoBounds)
-  figures[0].cargo = sim.cargo
+  const limits = site?.cargoBounds ?? (site ? limitsFor(site.id) : sim.limits)
+  site?.stock?.(site, morning, limits, goods, folk)
+  const props = streetProps(things, world, actor, ui, effect, entries, goods, {
+    root: site?.root ?? root, bounds: limits, beyond: site?.open, ground: ground.floor ?? ground.height,
+    memory: site && objectMemory(site.id, spec.seed),
+    seed: spec.seed, placeId: site?.id, inventoryInSnapshot: spec.inventoryInSnapshot,
+  })
+  const aim = castGuide(things, world, actor, ui, props.onGround)
   // Will keeps to the place's own ground where it gives one, as a person
   // of a later zone keeps to zone.open (src/lab/encounter.js).
   if (ground.free) will.zone = { id: 'footing', open: (x, z, r) => ground.free(x, z, r, will.y) }
@@ -83,7 +90,7 @@ export function town(spec) {
     if (figures[s.index]) return figures[s.index]
     // An imported Character Lab outfit stays intact on the record. On
     // duty it yields the hands to the job's tools.
-    const f = performer(crowd, forWork(s.d, s.job, s.carry), s.carry, fineFaces)
+    const f = performer(crowd, streetProfile(s.d, s.job, s.carry), s.carry, fineFaces)
     f.task = trade?.(f.actor, s) || null
     f.hide()
     return (figures[s.index] = f)
@@ -153,6 +160,7 @@ export function town(spec) {
   function day(period) {
     if (world.period !== period) {
       world.day(period)
+      props.impacts.layout()
       onStreet = visibleFolk()
       for (const s of folk) {
         if (s.away) release(s)
@@ -245,6 +253,8 @@ export function town(spec) {
       will.carryingBarrel = props.held === 'barrel'
       const drag = will.carryingBarrel ? 0.67 : 1
       world.step({ x: input.x * drag, z: input.z * drag, drive: moves.drive, impacts: props.impacts })
+      const close = props.impacts.nearby(will.x, will.z)
+      figures[0].cargo = close.length || figures[0].body.lifts?.some(Boolean) ? close : null
       dress(figures[0], will, 'idle', sim.clock, DT)
       actor.root.position.y += will.y
       const floor = moves.floor()
@@ -400,7 +410,6 @@ export function town(spec) {
   // own creatures (`scene.things`) and the things Will can pick up.
   const cards = new Map()
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-  const propNames = { barrel: wares.cask, broom: wares.besom, club: wares.cudgel }
   function pointed() {
     const out = []
     for (const s of onStreet) {
@@ -412,12 +421,12 @@ export function town(spec) {
       out.push({ x: s.x, y: actor.root.position.y + 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
     }
     scene.things?.(out)
-    for (const item of will.props?.items || [])
-      if (propNames[item.kind])
-        out.push({ x: item.x, y: (item.y || 0) + 0.4, z: item.z, r: 0.36, tall: 0.2, thing: propNames[item.kind] })
+    props.pointed(out)
     return out
   }
   function dispose() {
+    props.remember()
+    props.dispose()
     for (const s of folk) release(s)
   }
   return {

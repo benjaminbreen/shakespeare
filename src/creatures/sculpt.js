@@ -8,6 +8,7 @@
 // optional), bone, tag } or { type: 'cone', a: [x, y, z], b: [x, y, z],
 // ra, rb, sx (side squash, optional), bone, tag }.
 import * as T from 'three'
+import { finishBuild } from '../world/build.js'
 
 const { sqrt, exp, log, max, min, abs, floor, ceil, sign } = Math
 
@@ -138,6 +139,12 @@ export function field(shapes, k = 0.016) {
 // bones, weighted by how near each bone's shapes are, the tag of its nearest
 // shape and an occlusion term for shading the creases.
 export function surface(f, h = 0.02) {
+  return finishBuild(surfaceSteps(f, h))
+}
+
+// A horse template can take hundreds of milliseconds to build. Work in
+// strips of the grid, keeping the same order of additions and vertices.
+export function* surfaceSteps(f, h = 0.02) {
   const { lo, hi } = f.bounds
   const n = [0, 1, 2].map((i) => ceil((hi[i] - lo[i]) / h) + 1)
   const [nx, ny, nz] = n
@@ -145,10 +152,24 @@ export function surface(f, h = 0.02) {
   const id = (i, j, l) => (i * ny + j) * nz + l
   const reach = f.k * 4.5
   // Splat each shape into the cells it can reach.
-  for (const s of f.shapes) {
+  let samples = 0
+  const spans = f.shapes.map((s) => {
     const a = [0, 1, 2].map((i) => max(0, floor((s.lo[i] - reach - lo[i]) / h)))
     const b = [0, 1, 2].map((i) => min(n[i] - 1, ceil((s.hi[i] + reach - lo[i]) / h)))
+    const slice = (b[1] - a[1] + 1) * (b[2] - a[2] + 1)
+    samples += (b[0] - a[0] + 1) * slice
+    return { s, a, b, slice }
+  })
+  // A few of the larger shapes account for most of the samples.
+  const batch = ceil(samples / 8)
+  let done = 0
+  for (const { s, a, b, slice } of spans) {
     for (let i = a[0]; i <= b[0]; i++) {
+      if (done >= batch) {
+        done = 0
+        yield
+      }
+      done += slice
       const x = lo[0] + i * h
       for (let j = a[1]; j <= b[1]; j++) {
         const y = lo[1] + j * h
@@ -160,6 +181,7 @@ export function surface(f, h = 0.02) {
     }
   }
   // Inside where acc > 1. Each corner as a distance, for interpolation.
+  yield
   const field = new Float32Array(acc.length)
   for (let i = 0; i < acc.length; i++) field[i] = acc[i] > 0 ? -f.k * log(acc[i]) : reach
   const verts = new Int32Array(nx * ny * nz).fill(-1)
@@ -171,7 +193,7 @@ export function surface(f, h = 0.02) {
   const ea = [0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3],
     eb = [1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7]
   const v = new Float64Array(8)
-  for (let i = 0; i < nx - 1; i++)
+  function sliceVertices(i) {
     for (let j = 0; j < ny - 1; j++)
       for (let l = 0; l < nz - 1; l++) {
         const base = (i * ny + j) * nz + l
@@ -198,7 +220,14 @@ export function surface(f, h = 0.02) {
         verts[base] = pos.length / 3
         pos.push(lo[0] + (i + sx / cnt) * h, lo[1] + (j + sy / cnt) * h, lo[2] + (l + sz / cnt) * h)
       }
+  }
+  const strip = ceil((nx - 1) / 4)
+  for (let i = 0; i < nx - 1; i++) {
+    if (i % strip === 0) yield
+    sliceVertices(i)
+  }
   // Quads across each edge where the sign changes.
+  yield
   const index = []
   const quad = (a, b, c, d, flip) => {
     if (a < 0 || b < 0 || c < 0 || d < 0) return
@@ -207,7 +236,7 @@ export function surface(f, h = 0.02) {
   }
   const X = ny * nz,
     Y = nz
-  for (let i = 1; i < nx - 1; i++)
+  function sliceQuads(i) {
     for (let j = 1; j < ny - 1; j++)
       for (let l = 1; l < nz - 1; l++) {
         const o = (i * ny + j) * nz + l
@@ -216,6 +245,11 @@ export function surface(f, h = 0.02) {
         if (inside !== field[o + Y] < 0) quad(verts[o - X - 1], verts[o - X], verts[o], verts[o - 1], !inside)
         if (inside !== field[o + 1] < 0) quad(verts[o - X - Y], verts[o - Y], verts[o], verts[o - X], !inside)
       }
+  }
+  for (let i = 1; i < nx - 1; i++) {
+    if (i === floor(nx / 2)) yield
+    sliceQuads(i)
+  }
   // Settle each vertex on the true surface, then its normal, bones, tag and
   // occlusion.
   const count = pos.length / 3
@@ -225,7 +259,9 @@ export function surface(f, h = 0.02) {
     tags = new Array(count),
     ao = new Float32Array(count)
   const g = [0, 0, 0]
+  const chunk = ceil(count / 17)
   for (let i = 0; i < count; i++) {
+    if (i % chunk === 0) yield
     let x = pos[i * 3],
       y = pos[i * 3 + 1],
       z = pos[i * 3 + 2]

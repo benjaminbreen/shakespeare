@@ -43,7 +43,22 @@ export const toWorld = (x, z) => [frame.x - z, frame.z + x]
 // with parts keeps them, turned the same way when asked for.
 export function boxToWorld(b) {
   const box = { ...b, x: frame.x - b.Z, X: frame.x - b.z, z: frame.z + b.x, Z: frame.z + b.X }
-  if (b.parts) Object.defineProperty(box, 'parts', { get: () => b.parts.map(boxToWorld) })
+  if (b.parts) {
+    // A door replaces its leaf, and a room adds or removes furniture.
+    // The unchanged parts keep their transformed collision boxes.
+    const sources = [], parts = []
+    Object.defineProperty(box, 'parts', {
+      get() {
+        const list = b.parts
+        sources.length = parts.length = list.length
+        for (let i = 0; i < list.length; i++) if (sources[i] !== list[i]) {
+          sources[i] = list[i]
+          parts[i] = boxToWorld(list[i])
+        }
+        return parts
+      },
+    })
+  }
   return box
 }
 // A heading of the game (0 faces -z) from Bankside's numbers to the

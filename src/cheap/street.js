@@ -55,7 +55,7 @@ export function journal(say, clips = notebook(() => {}, say)) {
 // Wharf. Its people run on the shared town engine (src/town/); what is
 // here is the City's own: its story's things and panel, the evidence and
 // the gesture films.
-export function street(place, actor, shadow, wardrobe, book, ui) {
+export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket) {
   const { say, display, close } = ui
   const { clips } = book
   let film = null,
@@ -63,6 +63,8 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     bumped = ''
   const coin = purse()
   const people = town({
+    site: place,
+    inventoryInSnapshot: true,
     ...city({
       seed: place.seed,
       player: actor.profile,
@@ -148,7 +150,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const { world, moves, props, restored } = people
   const { sim, score, will } = world
   const { crowd: group, things: animals } = people.groups
-  const life = market(animals, place.seed)
+  const life = market(animals, place.seed, preparedMarket)
   life.attach(sim, people.effect, () => world.layout)
   const tabby = catAtCheap(animals)
   const leaf = looseSheet(animals, world, book, ui, people.effect)

@@ -182,7 +182,9 @@ Turn around at the Little Conduit to see sunlight across the paving. **T** chang
 
 A dotted arc shows the approximate first landing of a barrel. People and other barrels can change its path. A hand on an object keeps it out of the way of idle gestures. Put the object down before climbing. Walk off a board to drop, jump from its edge, or use E again beside the top rung. On touch screens use the jump button and the action buttons that appear when carrying something.
 
-On Bankside, walk straight into a cask or a loose crate and keep pressing forward to push it. Will braces his hands against the load. Catch the edge of a cask at a run and it can spin aside or knock another one along. The stacked crates stay put. The smaller barrels you can pick up can also tip over and roll.
+Look for loose deliveries beside shops and stalls. Walk into a cask or packing crate and keep pressing forward. Will braces his hands against it. Catch the rim at a run and the cask can spin aside or knock another load along. Small barrels can tip and roll. In a shop, brush past a loose stool to turn it on the floor. Benches, occupied seats and stacked crates stay put.
+
+You can carry a tool or small barrel through a gate on foot. If you leave it on another street, look for it there when you return. Large deliveries stay on their own stretch of ground. The [object guide](src/things/README.md) explains how the game chooses what can move.
 
 Will’s head and eyes follow the view, as far as the shoulder. People within a few steps look at him as he passes. Eyelids rest lower and drop further on a downward look. Eyes hold on a point and jump to the next. In a conversation the speaker’s mouth follows the line on screen: it opens once for each syllable, rests at commas and full stops, and closes when the line is done. The background goes out of focus behind the speaker. Left standing, a figure settles onto one leg and changes after a while, and Will looks about, feels for his satchel or strokes his beard. Hands hang with the fingers curled. On St Helen’s, Bankside and the country walks Will now leans into a start, banks into a turn and lets the satchel swing, as he already did in the City. Each of these has a line on the Movement page of the settings.
 
@@ -345,7 +347,7 @@ The room and movements are invented studies. Tools and work surfaces move with t
 
 Open `/lab.html?street` or choose Street (5) in Character Lab.
 
-Walk straight ahead with W to meet the crowd. Speed, approach, stance, build and carried books change how the characters recover. A light brush can turn a shoulder. Running into John can send Will sideways. Street is a controlled movement study on a short stretch of lane. The larger Bankside game still uses its previous movement and collision system.
+Walk straight ahead with W to meet the crowd. Speed, approach, stance, build and carried books change how the characters recover. A light brush can turn a shoulder. Running into John can send Will sideways. Street is a controlled movement study on a short stretch of lane. It shares its movement and contact calculations with the townspeople in the game.
 
 | Control | Action |
 | --- | --- |

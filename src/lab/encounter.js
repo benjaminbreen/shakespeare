@@ -370,12 +370,15 @@ function traffic(s, sim) {
 // allowance covers one step of movement, even at a sprint.
 function contacts(sim, p) {
   const order = sim.people.filter((s) => !s.away).sort((a, b) => a.z - b.z)
+  // Props can reuse this order after the walkers move. The keys for
+  // this tick are then in oldZ.
+  sim.byZ = order
   const pairs = []
   for (const s of order) {
     s.neighbours = []
     s.distant = hypot(p.x - s.x, p.z - s.z) > 52
     // Walk round the load where it came to rest, even after Will moved it.
-    if (s.index && sim.cargo) for (const b of sim.cargo)
+    if (s.index && sim.cargoAt) for (const b of sim.cargoAt(s.x, s.z))
       if (abs(s.x - b.x) < 1.6 && abs(s.z - b.z) < 1.6) s.neighbours.push(b)
   }
   for (const m of sim.movers || []) {

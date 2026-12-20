@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { Frame, texture } from '../places/craft.js'
 import { blaze } from '../places/hearth.js'
+import { placeCargo } from '../places/street-cargo.js'
 import { rng } from '../motion.js'
 
 const { PI, sin, cos } = Math
@@ -506,40 +507,23 @@ function household(
   bracket(18.261, 1.86, 20.83, PI)
 }
 
-function kitchens({ b, lamps, house }, { piece, table, jug, wood, bracket }) {
+function kitchens({ root, b, lamps, house }, { piece, table, jug, wood, bracket }) {
   const r = rng(1901)
-  // Baskets and barrels beside the north door leave a line across the court.
-  for (const [x, z] of [
-    [9.59, 9.01],
+  // The court floor ends at the gate and corner piers. Leave the
+  // passage by the porter's desk clear as the casks move about.
+  const court = house.rooms.find(q => q.key === 'kitchen-court')
+  const bounds = { minX: court.x + 1.2, maxX: court.X - 1.2, minZ: court.z + 0.38, maxZ: court.Z - 1.36 }
+  const casks = [
+    [9.64, 9.01],
     [10.44, 8.91],
-    [22.77, 9.038],
-    [9.29, 18.74],
-    [10.18, 19.26],
-    [9.42, 19.916],
-  ]) {
-    piece(x, ground, z, 0.742, 0.906, 0.742, 0, () => {
-      b.lathe(
-        0,
-        0,
-        0,
-        [
-          [0, 0.301],
-          [0.2, 0.344],
-          [0.45, 0.368],
-          [0.7, 0.344],
-          [0.9, 0.301],
-        ],
-        timber,
-        14,
-      )
-      for (const h of [0.092, 0.239, 0.701, 0.862]) {
-        const a = 0.321 + 0.047 * sin(h * 3.43)
-        b.cyl(0, h, 0, a, a, 0.041, iron, 14)
-      }
-      b.cyl(0, 0.901, 0, 0.303, 0.303, 0.023, edge, 14)
-      for (let i = -2; i <= 2; i++) wood(i * 0.103, 0.916, 0, 0.006, 0.004, 0.58 - i ** 2 * 0.038, dark)
-    })
-  }
+    [22.39, 9.038],
+    [9.64, 18.32],
+    [10.37, 18.79],
+    [9.64, 19.22],
+  ]
+  placeCargo(root, casks.map(([x, z], i) => ({
+    id: 'kitchen-court/' + i, kind: 'barrel', x, z, y: ground, r: 0.371, h: 0.915, bounds,
+  })))
   piece(16, ground, 1.78, 4.414, 3.383, 2.22, 0, () => {
     b.box(0, 1.196, -0.79, 4.394, 2.42, 0.619, 0x3c2924, null, 'brick')
     b.box(0, 0.079, 0, 4.375, 0.151, 2.13, 0xa67555, null, 'stone')

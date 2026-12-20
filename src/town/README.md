@@ -10,6 +10,7 @@ Will is always on the town of the place he is in (`G.town`, and his own record `
 
 - [population.js](population.js) runs the people with no drawing. Every step is 1/60 s through the shared solver in [encounter.js](../lab/encounter.js), which owns momentum, contact and recovery after a bump. Tests can run it in Node.
 - [index.js](index.js) has `town`, the entry point. It adds the figures, Will's movement and climbing, the things he can carry, and the sounds.
+- [The object guide](../things/README.md) covers loose deliveries, furniture, portable tools and saved positions. A room and a street use the same object registry.
 - [road.js](road.js) builds a road from solid boxes: clear tests, sight lines, route posts and the steering towards a goal.
 - [workday.js](workday.js) moves a person through the day's stops.
 - [distant.js](distant.js) draws people too far to model as shared instanced shapes.
@@ -96,7 +97,9 @@ town({
     indoors(x, z),      // optional: under a roof, for climbing and sound
   },
   entries,              // the place's door register (src/places/entries.js), for props and climbing
-  goods,                // optional: where props stand, [[kind, x, z]]; default the City's stalls
+  site,                 // plan with id, root and optional stock, open and cargoBounds
+  goods,                // override this site's portable goods with [[kind, x, z]]
+  inventoryInSnapshot,  // true if the town already saves Will's full inventory
   climb: {              // what Will can climb (src/play/agility.js)
     ladders,            // boxes with a ladder up the +z face
     hurdles,            // low boxes he hurdles at a run

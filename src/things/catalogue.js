@@ -67,6 +67,9 @@ export function signFor(name) {
   return signCards.get(name)
 }
 export const wares = {
+  crate: entry('Object', 'Packing crate', '', 'A wooden box with battens across the boards.'),
+  stool: entry('Furniture', 'Stool', '', 'A low wooden seat. The rails keep the legs from spreading.'),
+  pike: entry('Object', 'Pike', '', 'A long wooden shaft tipped with an iron point.'),
   cask: entry('Object', 'Cask', '', 'Coopered oak staves bound with hoops. A kilderkin was half a barrel and a firkin a quarter.'),
   besom: entry('Object', 'Besom', '', 'A broom of birch twigs bound to a staff.'),
   cudgel: entry('Object', 'Cudgel', '', 'A short thick stick. The cry of “Clubs!” called London apprentices out to a street fight.'),

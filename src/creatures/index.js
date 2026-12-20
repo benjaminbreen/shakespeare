@@ -2,10 +2,11 @@
 // riders on its roads, droves of cattle or sheep, horses left standing at a
 // door, hens, geese and pigs at their spots, dogs and cats. Every place asks
 // in the same shape and gets back the same object; see README.md.
-import { traffic } from './traffic.js'
+import { prepareTraffic } from './traffic.js'
+import { finishBuild } from '../world/build.js'
 import { livestock } from './livestock.js'
 import { droves } from './drove.js'
-import { pets } from './dogs.js'
+import { preparePets } from './dogs.js'
 import { creatures as catalogue, foods, wares } from '../things/catalogue.js'
 
 const { hypot, sin, cos } = Math
@@ -27,14 +28,17 @@ const usual = [1, 0.4, 0]
 const quiet = () => typeof location !== 'undefined' && /[?&]traffic=off/.test(location.search)
 
 export function creatures(root, plan) {
+  return finishBuild(prepareCreatures(root, plan))
+}
+
+export function* prepareCreatures(root, plan) {
   const seed = plan.seed || 1
   const ground = plan.ground
   const busy = plan.busy || [1, 1, 1]
   const roads = quiet() ? [] : (plan.roads || []).map((d) => ({ ...d, rate: [0, 1, 2].map((h) => (d.rate?.[h] ?? usual[h]) * busy[h]) }))
   const ways = roads.filter((d) => d.kind !== 'drove')
   const droveRoads = roads.filter((d) => d.kind === 'drove')
-  const stock = plan.stock?.length ? livestock(root, { seed, ground, flocks: plan.stock }) : null
-  const drove = droveRoads.length ? droves(root, { seed, ground, routes: droveRoads }) : null
+  let stock, drove
   const standing = quiet() ? [] : plan.standing || []
   const wanted = { cart: 0, pack: 0, rider: 0, ...plan.teams }
   // Enough teams for the standing places, at least.
@@ -42,7 +46,7 @@ export function creatures(root, plan) {
   const any = Object.values(wanted).some((n) => n > 0)
   const carts =
     any && (ways.length || standing.length)
-      ? traffic(root, {
+      ? yield* prepareTraffic(root, {
           seed,
           ground,
           routes: ways,
@@ -52,7 +56,10 @@ export function creatures(root, plan) {
           extra: () => [...(stock?.movers || []), ...(drove?.movers || [])],
         })
       : null
-  const animals = pets(root, { seed, ground, dogs: plan.dogs || [], cats: plan.cats || [], followers: drove ? [drove.owner] : [] })
+  stock = plan.stock?.length ? livestock(root, { seed, ground, flocks: plan.stock }) : null
+  drove = droveRoads.length ? droves(root, { seed, ground, routes: droveRoads }) : null
+  yield
+  const animals = yield* preparePets(root, { seed, ground, dogs: plan.dogs || [], cats: plan.cats || [], followers: drove ? [drove.owner] : [] })
   if (typeof location !== 'undefined' && location.search.includes('check')) {
     window.traffic = carts
     window.livestock = stock

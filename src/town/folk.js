@@ -57,6 +57,13 @@ export function forWork(profile, job, books = false) {
   if ((!profile.carry || profile.carry === 'none') && (!profile.aid || profile.aid === 'none')) return profile
   return { ...profile, carry: 'none', aid: 'none' }
 }
+
+// Detail is a property of the street drawing. Keep a design imported
+// from the Character Lab intact on the person's record.
+export function streetProfile(profile, job, books) {
+  const dressed = forWork(profile, job, books)
+  return dressed.streetDetail ? dressed : { ...dressed, streetDetail: true }
+}
 const take = (list, random) => list[floor(random() * list.length) % list.length]
 
 function keyOf(row) {

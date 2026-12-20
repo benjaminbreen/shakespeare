@@ -1,0 +1,22 @@
+# Push the case along the weaver's wall, then return to that address.
+open edge
+at 5.79 4.25 180
+see streetTools().cargo.some(p => p.kind === 'crate' && Math.hypot(p.x - 5.77, p.z - 6.32) < 0.05)
+walk 1.65
+expect s.motion.pushing > 0.4
+wait 1
+see streetTools().cargo.some(p => p.kind === 'crate' && Math.abs(p.x - 5.77) < 0.05 && p.z > 7.4 && !p.active)
+wait 6.2
+reload
+see streetTools().cargo.some(p => p.kind === 'crate' && Math.abs(p.x - 5.77) < 0.05 && p.z > 7.4 && !p.active)
+errors
+
+# A glancing run in the kitchen court transfers momentum to other casks.
+open windsor
+at 12.62 18.95 -90
+see (window.stand = streetTools().cargo.filter(p => p.id.startsWith('kitchen-court/'))).length === 6
+run 0.73
+expect s.motion.bump?.kind === 'barrel'
+wait 2
+see stand.filter(p => streetTools().cargo.some(q => q.id === p.id && !q.active && Math.hypot(q.x - p.x, q.z - p.z) > 0.04)).length >= 2
+errors

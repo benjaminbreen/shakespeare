@@ -3,7 +3,8 @@
 // sculpt.js). A kind's shape is built once and shared; each animal gets its
 // own bones, size and coat. walk() moves any of the four-legged ones.
 import * as T from 'three'
-import { field, surface } from './sculpt.js'
+import { field, surfaceSteps } from './sculpt.js'
+import { finishBuild } from '../world/build.js'
 import { tint } from './rig.js'
 import { rng } from '../motion.js'
 
@@ -24,11 +25,11 @@ const wave = (x, y, z, k) => (sin(x * k + sin(z * k * 0.7)) + sin(y * k * 1.3 + 
 const made = new Map()
 // A kind's skeleton and skin. `def` gives bones as { name: [parent, x, y, z] }
 // in the order they are made, and shapes as for sculpt.js.
-function template(key, make) {
+function* template(key, make) {
   if (made.has(key)) return made.get(key)
   const def = make()
   const f = field(def.shapes, def.k)
-  const body = surface(f, def.h)
+  const body = yield* surfaceSteps(f, def.h)
   const t = { ...def, f, body }
   made.set(key, t)
   return t
@@ -215,7 +216,7 @@ function cowShape() {
   return { bones: b, shapes, k: 0.03, h: 0.026, gait: { stride: 1.3, leg: 0.85, flex: 0.9, carry: 0.05, reach: 0.95, tail: 0.25 } }
 }
 export function cow(rig, parent, seed) {
-  const t = template('cow', cowShape)
+  const t = finishBuild(template('cow', cowShape))
   const r = rng(seed * 53 + 11)
   r()
   const c = pick(r, cattleCoats)
@@ -320,7 +321,7 @@ function sheepShape() {
   return { bones: b, shapes, k: 0.018, h: 0.017, gait: { stride: 0.55, leg: 0.38, flex: 0.9, carry: 0.1, reach: 0.95, tail: 0.1 } }
 }
 export function sheep(rig, parent, seed) {
-  const t = template('sheep', sheepShape)
+  const t = finishBuild(template('sheep', sheepShape))
   const r = rng(seed * 61 + 3)
   r()
   const wool = new T.Color(pick(r, fleeces))
@@ -441,10 +442,14 @@ function dogShape(kind) {
   return { bones: b, shapes, k: 0.016, h: 0.0125, P, gait: { stride: 0.5 * L, leg: 0.4 * L, flex: 1, carry: 0, reach: 0.9, tail: -0.6 } }
 }
 export function dog(rig, parent, seed, kind = null) {
+  return finishBuild(dogSteps(rig, parent, seed, kind))
+}
+
+export function* dogSteps(rig, parent, seed, kind = null) {
   const r = rng(seed * 71 + 13)
   r()
   kind ??= r() < 0.6 ? 'cur' : r() < 0.55 ? 'mastiff' : r() < 0.6 ? 'spaniel' : 'hound'
-  const t = template('dog-' + kind, () => dogShape(kind))
+  const t = yield* template('dog-' + kind, () => dogShape(kind))
   const P = t.P
   const c = pick(r, dogCoats[kind])
   const size = P.size[0] + r() * (P.size[1] - P.size[0])
@@ -530,7 +535,11 @@ function catShape() {
   return { bones: b, shapes, k: 0.01, h: 0.0085 }
 }
 export function cat(rig, parent, seed) {
-  const t = template('cat', catShape)
+  return finishBuild(catSteps(rig, parent, seed))
+}
+
+export function* catSteps(rig, parent, seed) {
+  const t = yield* template('cat', catShape)
   const r = rng(seed * 83 + 29)
   r()
   const c = pick(r, catCoats)

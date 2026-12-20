@@ -6,7 +6,8 @@ import { sheetNormals } from '../players/sculpt.js'
 import { mark } from '../things/labels.js'
 import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
-import { creatures as animalsOf } from '../creatures/index.js'
+import { prepareCreatures } from '../creatures/index.js'
+import { finishBuild } from '../world/build.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, exp, hypot, atan2, floor } = Math
 const tau = PI * 2,
@@ -502,10 +503,23 @@ export const cityAnimals = {
   cats: [{ at: [7.62, 0.63, -20.4], a: -Math.PI / 2 }],
 }
 
-export function market(root, seed) {
-  const life = animalsOf(root, { seed, ground: heightAt, ...cityAnimals })
+// A direct visit and a walking approach use the same builders. Keep the
+// prepared animals under the hidden street until the town takes ownership.
+export function market(root, seed, prepared) {
+  if (!prepared) return finishBuild(prepareMarket(root, seed))
+  root.add(prepared.root)
+  return prepared
+}
+
+export function* prepareMarket(parent, seed) {
+  const root = new T.Group()
+  parent.add(root)
+  const life = yield* prepareCreatures(root, { seed, ground: heightAt, ...cityAnimals })
+  yield
   const pup = cur(root)
+  yield
   const birds = flock(root, rng(seed ^ 76572))
+  yield
   const westBirds = flock(
     root,
     rng(seed ^ 84133),
@@ -518,6 +532,7 @@ export function market(root, seed) {
     ],
     7,
   )
+  yield
   const yardBirds = flock(
     root,
     rng(seed ^ 44125),
@@ -530,6 +545,7 @@ export function market(root, seed) {
     ],
     10,
   )
+  yield
   const stands = new T.Group()
   root.add(stands)
   const r = rng(seed ^ 224147)
@@ -538,6 +554,7 @@ export function market(root, seed) {
   grain(root, r)
   const shadows = contact(root, [...birds.birds, ...westBirds.birds, ...yardBirds.birds])
   return {
+    root,
     flocks: [birds, westBirds, yardBirds],
     life,
     // The street's sim, so carts stand in people's way, its sound and its

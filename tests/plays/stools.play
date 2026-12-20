@@ -1,0 +1,25 @@
+# Nudge the grocer's stool at an angle. The room unloads beyond 32 metres.
+open bank
+at -376.55 -165.615 90
+see (window.startSeat = streetTools().cargo.find(p => p.kind === 'stool' && Math.hypot(p.x + 375.15, p.z + 165.54) < 0.05))
+see (window.seats = () => streetTools().cargo.filter(p => p.id === startSeat.id))
+walk 0.65
+wait 1.2
+see (window.movedSeat = seats()[0], !movedSeat.active && movedSeat.x > startSeat.x + 0.15 && Math.abs(movedSeat.yaw) > 0.01)
+at -360 -123
+see !seats().length
+at -376.55 -165.615 90
+see seats().length === 1 && Math.hypot(seats()[0].x - movedSeat.x, seats()[0].z - movedSeat.z) < 0.001
+see Math.abs(seats()[0].yaw - movedSeat.yaw) < 0.001
+see playtest.things().some(p => p.name === 'Stool' && Math.hypot(p.at[0] - movedSeat.x, p.at[2] - movedSeat.z) < 0.01)
+errors
+
+# The two loose stools by the window at Paul's Head share a table with
+# a seated player. The long bench and the back room retain their places.
+open city
+at -119.47 -189.49 180
+expect s.city.props.cargo.filter(p => p.kind === 'stool' && p.id.includes('paulshead')).length === 2
+walk 0.87
+wait 1.2
+expect s.city.props.cargo.some(p => p.kind === 'stool' && !p.active && p.z > -187.95 && p.z < -187.2 && Math.abs(p.x + 119.4) < 0.5)
+errors

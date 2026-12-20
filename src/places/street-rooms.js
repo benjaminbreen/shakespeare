@@ -433,7 +433,7 @@ function shop(m) {
     ? [x + s * 0.377, z - 0.821, -s * 0.17] : null
   if (W > 5.3 && generous) {
     const seat = min(L - 0.965, s * x + w / 2 - 0.27)
-    stool(s * seat, z + 0.78, 0.458, 0.403, -s * 0.14)
+    stool(s * seat, z + 0.78, 0.458, 0.403, -s * 0.14, { back: 0.31 - D, front: -o.doorWidth - 0.22 })
   }
   return {
     seller, title: vignette[0], detail: vignette[1],

@@ -4,7 +4,8 @@
 // where they stand so people walk round them and Will cannot pass through.
 import * as T from 'three'
 import { herd } from './rig.js'
-import { horse, horseKind, rider, bridle } from './horse.js'
+import { horseSteps, horseKind, rider, bridle } from './horse.js'
+import { finishBuild } from '../world/build.js'
 import { cart as buildCart, loads } from './cart.js'
 import { cartHarness, packHarness, ridingHarness } from './harness.js'
 import { leader } from './carter.js'
@@ -87,6 +88,10 @@ const riders = [
 // every: [lo, hi] seconds between departures, stands: [{ at: metres along,
 // wait: [lo, hi], chance }], rate: [morning, dusk, night] }.
 export function traffic(root, plan) {
+  return finishBuild(prepareTraffic(root, plan))
+}
+
+export function* prepareTraffic(root, plan) {
   const ground = plan.ground
   const r = rng(plan.seed * 977 + 31)
   r()
@@ -96,7 +101,21 @@ export function traffic(root, plan) {
   const teams = []
   const counts = plan.teams || { cart: 4, pack: 2 }
   let n = 0
-  for (const kind of ['cart', 'pack', 'rider']) for (let i = 0; i < counts[kind]; i++) teams.push(makeTeam(kind, ++n))
+  let ready = false
+  try {
+    for (const kind of ['cart', 'pack', 'rider']) for (let i = 0; i < counts[kind]; i++) {
+      const team = makeTeam(kind, ++n)
+      teams.push(team)
+      yield* dress(team)
+      yield
+    }
+    ready = true
+  } finally {
+    if (!ready) {
+      for (const team of teams) undress(team)
+      group.removeFromParent()
+    }
+  }
   const far = distant(group, teams.length, ground)
   const routes = plan.routes.map((d) => ({ ...d, line: course(d.path), next: d.first ?? 5 + r() * 10 }))
   function makeTeam(kind, i) {
@@ -118,13 +137,12 @@ export function traffic(root, plan) {
       boxes: [],
       man_: { x: 0, z: 0, a: 0, speed: 0 },
     }
-    dress(t)
     return t
   }
   // Each team has its own mesh, so that when it has gone off the street it
   // can come back as a different horse with another cart, load and carter,
   // all drawn afresh from the seed.
-  function dress(t) {
+  function* dress(t) {
     undress(t)
     const kind = t.kind
     const seed = plan.seed * 31 + 1013 * t.n + 7919 * t.uses++
@@ -132,18 +150,23 @@ export function traffic(root, plan) {
     tr()
     const rig = herd(group, 'Traffic • ' + kind + ' ' + t.n)
     const spec = horseKind(seed, kind === 'rider' ? 'riding' : kind)
-    const model = horse(rig, rig.top, spec)
+    const model = yield* horseSteps(rig, rig.top, spec)
+    yield
     const load = kind === 'cart' ? loads[floor(tr() * loads.length)] : kind === 'pack' ? (tr() < 0.6 ? 'panniers' : 'sacks') : null
     let saddle = null
     if (kind === 'cart') cartHarness(rig, model, seed)
     else if (kind === 'pack') packHarness(rig, model, seed, load)
     else saddle = ridingHarness(rig, model, seed)
+    yield
     const wagon = kind === 'cart' ? buildCart(rig, rig.top, seed, load, spec) : null
+    yield
+    // Finish the leader before attaching either drawing. A street can
+    // be abandoned at any yield, or a waiting team called into service.
+    const who = kind === 'rider' ? pick(tr, riders) : { who: kind === 'pack' ? 'packman' : 'carter', kind: kind === 'pack' ? pick(tr, ['porter', 'player']) : 'porter', where: { rank: pick(tr, ['poor', 'servant', 'artisan']) } }
+    const man = leader(group, seed, who.kind, who.where)
     const mesh = rig.bake(5)
     // The mesh's bounds follow the team, so a team out of view is not drawn.
     mesh.frustumCulled = true
-    const who = kind === 'rider' ? pick(tr, riders) : { who: kind === 'pack' ? 'packman' : 'carter', kind: kind === 'pack' ? pick(tr, ['porter', 'player']) : 'porter', where: { rank: pick(tr, ['poor', 'servant', 'artisan']) } }
-    const man = leader(group, seed, who.kind, who.where)
     Object.assign(t, {
       spec,
       model,
@@ -171,6 +194,11 @@ export function traffic(root, plan) {
   }
   // Every bone of a team out of sight: its root scaled to nothing.
   function show(t, on) {
+    if (!t.mesh && !on) return
+    if (on && t.build) {
+      finishBuild(t.build)
+      t.build = null
+    }
     t.mesh.visible = on
     t.model.root.scale.setScalar(t.size)
     t.man.visible = on
@@ -469,9 +497,12 @@ export function traffic(root, plan) {
         const [lo, hi] = route.every || [30, 70]
         route.next = t + (lo + r() * (hi - lo)) / rate
       }
-      // One team a frame is made afresh while off the street.
+      // Replace retired teams in stages while they are off the street.
       const stale = teams.find((q) => q.dirty && q.state === 'off')
-      if (stale) dress(stale)
+      if (stale) {
+        stale.build ??= dress(stale)
+        if (stale.build.next().done) stale.build = null
+      }
       const crowd = sim ? sim.people : people
       extra = plan.extra ? plan.extra() : []
       movers.length = 0
@@ -572,7 +603,10 @@ export function traffic(root, plan) {
       launch(teams[i], routes[routeIndex], s)
     },
     dispose() {
-      for (const t of teams) undress(t)
+      for (const t of teams) {
+        t.build?.return()
+        undress(t)
+      }
       far.dispose?.()
       group.removeFromParent()
     },

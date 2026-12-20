@@ -52,6 +52,7 @@ export function streetPattern(geometry, panels, cloth = false) {
 export class Figure extends LOD {
   patterns = []
   distant = false
+  farViews = new WeakSet()
   defer = false
   update(camera) {
     if (!camera.isPerspectiveCamera) return
@@ -64,16 +65,25 @@ export class Figure extends LOD {
     const projection = camera.projectionMatrix
     const focal = projection.elements[5]
     view.setFromProjectionMatrix(cameraMatrix.multiplyMatrices(projection, camera.matrixWorldInverse))
-    if (!view.intersectsSphere(bounds)) return
+    // A figure behind the camera can still cast a shadow. Use the
+    // smaller pattern there and skip the face and cloth updates.
+    const seen = view.intersectsSphere(bounds)
     const e = camera.matrixWorldInverse.elements, p = bounds.center
     const distance = -(p.x * e[2] + p.y * e[6] + p.z * e[10] + e[14])
-    const far = distance > focal * this.scale.y * (this.distant ? 2.8 : 3.1)
+    // Keep the mirror's distance threshold independent of the main view.
+    const wasFar = this.farViews.has(camera)
+    const far = !seen || distance > focal * this.scale.y * (wasFar ? 2.8 : 3.1)
+    if (seen && far !== wasFar) {
+      if (far) this.farViews.add(camera)
+      else this.farViews.delete(camera)
+    }
     const changed = far !== this.distant
     if (changed) {
       this.distant = far
       for (const { geometry, first, count } of this.patterns)
         geometry.setDrawRange(far ? first : 0, far ? count : first)
     }
+    if (!seen) return
     this.drawFace?.(far, changed)
     this.drawCloth?.()
   }

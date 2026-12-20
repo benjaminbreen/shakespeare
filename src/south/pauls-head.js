@@ -334,8 +334,10 @@ export function* tavern(m, hearth, bartmann) {
       )
   })
   candle(2.45, 0.858, -4.272, 0.28, 1.69)
-  stool(1.697, -2.717, 0.475, 0.432, 0.38)
-  stool(1.83, -4.251, 0.552, 0.432, -0.307)
+  // Keep the passage to the private room and serving hatch clear.
+  const floor = { back: -6.3, front: -1.26 }
+  stool(1.697, -2.717, 0.475, 0.432, 0.38, floor)
+  stool(1.83, -4.251, 0.552, 0.432, -0.307, floor)
   m.hang(0.683, -5.44, 2.093, 1.916)
   // Window seat and a folded cloak left by the door.
   stool(2.6, -0.613, 2.514, 0.421)

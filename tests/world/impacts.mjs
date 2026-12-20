@@ -8,6 +8,7 @@ import { pose } from '../../src/lab/performance.js'
 import { figure, tick } from '../../src/lab/encounter.js'
 import { road } from '../../src/town/road.js'
 import { agility } from '../../src/play/agility.js'
+import { objectsFor } from '../../src/things/scene.js'
 import { streetProps } from '../../src/play/props.js'
 
 const still = () => {}
@@ -23,7 +24,9 @@ function street(cargo, { offset = 0, wall, goods = [], bounds = limits } = {}) {
   const world = { sim, will, folk: [], road: blocks }
   const sounds = []
   const effect = (name) => sounds.push(name)
-  const props = streetProps(new Group(), world, {}, {}, effect, null, goods, cargo, bounds)
+  const root = new Group()
+  cargo.forEach((p, i) => objectsFor(root).add({ ...p, id: 'test/' + i }))
+  const props = streetProps(root, world, {}, {}, effect, null, goods, { bounds })
   const { drive, jump } = agility(will, {}, effect, () => false)
   function step(speed, frames = 1) {
     for (let i = 0; i < frames; i++) {
@@ -36,7 +39,7 @@ function street(cargo, { offset = 0, wall, goods = [], bounds = limits } = {}) {
     assert(will.motion.bump, 'impact reached')
     return will.motion.bump
   }
-  return { will, sounds, step, hit, jump, loads: sim.cargo, props }
+  return { will, sounds, step, hit, jump, loads: sim.cargoAt(0, 0).slice(), props }
 }
 
 function brush(load, speed, offset = 0) {

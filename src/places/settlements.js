@@ -15,6 +15,8 @@ import { Frame, stocks } from './craft.js'
 import { earth, pool } from './land.js'
 import { building, frontage } from './building.js'
 import { streetEntries } from './entries.js'
+import { streetCargo } from './street-cargo.js'
+import { finishBuild } from '../world/build.js'
 import { occupancy } from './thresholds.js'
 import { furnishSteps, roomTypes } from './interiors.js'
 import { citySkyline, parish, cross, pulpit } from './landmarks.js'
@@ -107,11 +109,7 @@ export const walks = {
 // Streets are planned in metres. Separate random streams keep a new detail
 // on one facade from changing the fields or the street plan.
 export function settlement(id, seed) {
-  const job = prepareSettlement(id, seed)
-  for (;;) {
-    const s = job.next()
-    if (s.done) return s.value
-  }
+  return finishBuild(prepareSettlement(id, seed))
 }
 
 // The same builders serve a direct visit and a district approached on
@@ -181,6 +179,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     const solids = []
     const design = {
       rearStack: roomTypes[room]?.hearth,
+      objectsRoot: root,
       district: style,
       seed: site.seed ?? ((seed * 71 + ++number * 3673) | 0),
       quality: far ? 'far' : 'near',
@@ -894,6 +893,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     blocks,
     people,
     booths,
+    stock: streetCargo,
     stream,
     seed,
     light,

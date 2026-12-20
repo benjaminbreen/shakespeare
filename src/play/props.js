@@ -3,6 +3,11 @@ import { DT, clamp, smooth, delta } from '../lab/encounter.js'
 import { vec } from '../players/geometry.js'
 import { propAssets, hold } from './propModels.js'
 import { heightAt } from '../world/ground.js'
+import { inside } from '../world/limits.js'
+import { physical } from '../things/physical.js'
+import { objectsFor } from '../things/scene.js'
+import { transfers } from '../things/transfers.js'
+import { cityGoods } from './street-tools.js'
 import { impacts, propRadius as radius } from './impacts.js'
 
 const { abs, min, max, sin, cos, hypot, PI, atan2, exp } = Math
@@ -13,46 +18,8 @@ const dist = (a, b) => hypot(a.x - b.x, a.z - b.z)
 const Y = vec(0, 1, 0),
   Z = vec(0, 0, 1)
 const angular = (v, axis = Y) => new T.Quaternion().setFromAxisAngle(axis, v)
-const goods = [
-  ['barrel', 4.67, -27.4],
-  ['broom', 5.11, -27.46],
-  ['barrel', 5.36, -28.35],
-  ['barrel', 4.8, 11.75],
-  ['club', 5.23, 11.72],
-  ['barrel', -5.3, 13.94],
-  ['broom', -4.86, 13.94],
-  ['barrel', 10, -87.7],
-  ['broom', 10.44, -87.7],
-  ['barrel', 17, -108],
-  ['club', 17.43, -108],
-  ['barrel', -12.2, -55],
-  ['broom', -11.76, -55],
-  ['barrel', 10.9, -58],
-  ['club', 11.33, -58],
-  // Append new positions so a traveller saved holding a prop keeps it.
-  ['barrel', -5.65, 7.86],
-  ['pike', -5.21, 7.86],
-  ['barrel', 4.54, -19.38],
-  ['pike', 4.98, -19.38],
-  ['barrel', 22.01, -112.75],
-  ['pike', 22.45, -112.75],
-  ['barrel', -64.2, -107],
-  ['pike', -63.76, -107],
-  ['barrel', -123.14, -195.64],
-  ['pike', -122.7, -195.64],
-  ['barrel', -220.9, -192.62],
-  ['pike', -220.46, -192.62],
-  ['barrel', -248.21, -197.95],
-  ['pike', -247.77, -197.95],
-]
-const grips = { broom: -0.308, club: -0.274, pike: -0.43 }
-const lengths = { broom: 0.608, club: 0.412, pike: 1.175 }
-const gripY = (p) => grips[p.kind]
-const length = (p) => lengths[p.kind]
-const words = { barrel: 'barrel', broom: 'broom', club: 'cudgel', pike: 'pike' }
-// Walking can unload a district and later rebuild it. Keep only the plain
-// records of objects moved between streets, never a retired scene or mesh.
-const transfers = new WeakMap()
+const gripY = p => physical[p.kind].carry.grip
+const length = p => physical[p.kind].carry.length
 function floor(p) {
   const c = abs(cos(p.tilt)),
     s = abs(sin(p.tilt)),
@@ -95,7 +62,8 @@ function wake(p, vx, vz, vy = 0) {
   p.vy = vy
   p.active = true
   p.lean = false
-  if (hypot(vx, vz) > 2.25) p.rolling = true
+  p.changed = true
+  if (hypot(vx, vz) > (physical[p.kind].carry.tipSpeed ?? Infinity)) p.rolling = true
   if (p.rolling) p.yaw = atan2(vx, vz)
 }
 
@@ -108,18 +76,43 @@ function bounce(a, nx, nz, elasticity) {
   a.vz -= (1 + elasticity) * along * nz
 }
 
-export function streetProps(group, world, actor, ui, effect, entries, positions = goods, cargo, bounds) {
+export function streetProps(group, world, actor, ui, effect, entries, positions = cityGoods, objects = {}) {
   const { sim, will, folk } = world
   const { root, spine, limbs, height } = actor
   const assets = propAssets(group)
   const state = (will.props ??= { items: [], index: -1, phase: 'free', since: 0, aim: 0 })
   const { items } = state
-  const contacts = impacts(world, cargo, bounds, effect, wake, startle)
+  const limits = objects.bounds ?? sim.limits
+  const beyond = objects.beyond ?? sim.beyond
+  const onGround = (x, z, r) => inside(limits, x, z, r) || beyond?.(x, z, r)
+  const contacts = impacts(world, {
+    scene: objectsFor(objects.root ?? group), bounds: limits,
+    ground: objects.ground, memory: objects.memory,
+  }, effect, wake, startle)
   const stalls = positions.map((row) => row.join(':'))
   // A street with no goods of its own still keeps what is carried into it.
-  const street = stalls[0] ?? group.uuid
-  if (!transfers.has(actor)) transfers.set(actor, new Map())
-  const moved = transfers.get(actor)
+  const street = objects.placeId ?? stalls[0] ?? group.uuid
+  const { moved, flush } = transfers(actor, objects.seed)
+  // The City saves the whole simulation, including in-flight objects.
+  // Elsewhere keep only the final placement of tools that have moved.
+  const placements = objects.inventoryInSnapshot ? null : objects.memory
+  const keyAt = i => 'prop/' + stalls[i]
+  function baseAt(p) {
+    let base = 0
+    for (const b of world.road.nearby(p)) {
+      if (b.top && p.x > b.x && p.z > b.z && p.x < b.X && p.z < b.Z) base = max(base, b.top)
+    }
+    return base
+  }
+  function setDown(p) {
+    const barrel = p.kind === 'barrel'
+    p.rolling = barrel && abs(p.tilt) > PI / 4
+    p.tilt = barrel ? p.rolling ? -PI / 2 : 0 : PI / 2
+    p.lean = p.active = false
+    p.vx = p.vy = p.vz = p.cool = p.ignore = 0
+    p.base = baseAt(p)
+    p.y = floor(p) + p.base
+  }
   // City saves before road crossings contained only the native slots.
   // Keep any imports after those slots when the layout gains more goods.
   const count = state.nativeCount ?? items.length
@@ -137,17 +130,28 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   // must not turn the next barrel into the stand for its leaning pike.
   for (let i = 0; i < items.length; i++) {
     const p = items[i]
-    if (p.origin) moved.set(p.origin, { street, item: p })
+    if (p.origin && (!moved.has(p.origin) || moved.get(p.origin).street === street))
+      moved.set(p.origin, { street, item: p })
+    const saved = !p.away && !p.origin && placements?.read(keyAt(i))
+    if (saved && onGround(saved.x, saved.z, 0)) setDown(Object.assign(p, saved))
     if (p.away && i < stalls.length && !moved.has(p.away)) {
-      // A loaded game only restores the City. A prop taken to a walk
-      // that was never saved can go back to its original stand.
+      // Older saves have no record of the street that received it.
       items[i] = makeItems(world.road, positions, i)[0]
     }
   }
   for (const [key, record] of moved) {
     const i = slot(key)
-    if (record.street === street) items[i] = record.item
-    else if (i < items.length) items[i] = { away: key }
+    if (record.street === street) {
+      if (record.item.y == null) setDown(record.item)
+      items[i] = record.item
+    } else if (i < items.length) {
+      items[i] = { away: key }
+      if (state.index === i) {
+        state.index = -1
+        state.queued = false
+        state.phase = 'free'
+      }
+    }
   }
   const drawings = items.map((p, i) => (p.away ? null : assets(p.kind, p.design ?? i)))
   const hit = new Set()
@@ -208,7 +212,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     if (index === -1) return null
     const p = items[index]
     return [
-      'Pick up ' + words[p.kind],
+      'Pick up ' + physical[p.kind].carry.name,
       () => {
         if (current() || dist(will, p) > 1.85) return
         state.index = index
@@ -240,7 +244,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       z = cos(angle)
     const reach = toss ? 0.535 : 0.543
     const start = { x: will.x + reach * x, z: will.z + reach * z }
-    const clear = world.road.line(will, start, radius(p) + 0.02)
+    const clear = onGround(start.x, start.z, radius(p)) && world.road.line(will, start, radius(p) + 0.02)
     p.x = clear ? start.x : will.x
     p.z = clear ? start.z : will.z
     p.y = max(floor(p), from.y)
@@ -296,6 +300,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       rotation: angular(gate.angle).multiply(mesh.quaternion),
     }
     mesh.visible = shade.visible = false
+    placements?.forget(keyAt(i))
     items[i] = { away: item.origin }
     state.index = -1
     state.queued = false
@@ -394,6 +399,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
         const a = atan2(s.x - will.x, s.z - will.z) - 0.61
         startle(s, sin(a), cos(a), 0.95, true)
       }
+    contacts.strike(kind, touch)
     for (const p of items)
       if (!p.away && p !== current() && touch(p, p.y + 0.38)) {
         const a = atan2(p.x - will.x, p.z - will.z) - 0.41
@@ -528,16 +534,13 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     }
   }
   function wall(p, r) {
-    const { minX, minZ, maxX, maxZ } = sim.limits
-    const inside = (x, z) =>
-      (x >= minX + r && z >= minZ + r && x <= maxX - r && z <= maxZ - r) || sim.beyond?.(x, z, 0)
     // Stop at the edge of the actual street. The south walk extends
     // hundreds of metres beyond the market rectangle.
     const x = p.x + p.vx * DT, z = p.z + p.vz * DT
     const next = { x: p.x, z: p.z, y: p.y + p.vy * DT }
-    if (inside(x, p.z)) next.x = x
+    if (onGround(x, p.z, r)) next.x = x
     else p.vx *= -0.42
-    if (inside(next.x, z)) next.z = z
+    if (onGround(next.x, z, r)) next.z = z
     else p.vz *= -0.42
     const speed = hypot(p.vx, p.vz)
     if (p.kind === 'barrel' && speed >= 4 && entries?.impact(p, next, r, p.kind, speed)) {
@@ -589,10 +592,20 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       const support = items[i - 1]
       if (!support || support.away || current() === support || dist(p, support) > 0.6 || support.rolling) wake(p, 0, 0)
     }
-    // Will has already exchanged momentum during his movement step.
+    // Reuse the walkers' order from the start of this tick. Allow for
+    // a step since then, and check the actual separation at contact.
     if (cask || p.lean || p.active) {
-      for (const s of folk) {
-        if (s.away) continue
+      const people = sim.byZ || folk
+      let first = 0, end = people.length
+      if (sim.byZ) while (first < end) {
+        const mid = (first + end) >> 1
+        if (people[mid].oldZ < p.z - 1.6) first = mid + 1
+        else end = mid
+      }
+      for (let j = first; j < people.length; j++) {
+        const s = people[j]
+        if (sim.byZ && s.oldZ > p.z + 1.6) break
+        if (s === will || s.away) continue
         const dx = s.x - p.x,
           dz = s.z - p.z
         if (abs(dx) > 1 || abs(dz) > 1) continue
@@ -638,10 +651,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     p.vy -= 14.2 * DT
     p.y += p.vy * DT
     // A thrown cask can land on a chest or on the deck, then roll off.
-    p.base = 0
-    for (const b of world.road.nearby(p)) {
-      if (b.top && p.x > b.x && p.z > b.z && p.x < b.X && p.z < b.Z) p.base = b.top
-    }
+    p.base = baseAt(p)
     const floorY = floor(p) + p.base
     if (p.y <= floorY) {
       p.y = floorY
@@ -674,6 +684,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       wake(q, q.vx + nx * impact * 0.73, q.vz + nz * impact * 0.73, q.vy)
       knock(p, impact)
     }
+    return true
   }
   let remaining = 0
   function step(dt = DT) {
@@ -684,9 +695,31 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     for (let i = 0; i < items.length; i++) {
       const p = items[i]
       if (p.away || p === current()) continue
-      for (let k = 0; k < steps; k++) move(p, i)
-      depict(p, i)
+      let moved = false
+      for (let k = 0; k < steps; k++) if (move(p, i)) moved = true
+      // Sleeping objects keep their transform and shadow. Only a change
+      // in visibility or a physical move requires a new drawing.
+      if (moved || drawings[i].mesh.visible !== (dist(p, will) < 52)) depict(p, i)
     }
+  }
+  function pointed(out) {
+    contacts.pointed(out)
+    items.forEach((p, i) => {
+      if (p.away || !drawings[i].mesh.visible) return
+      const { x, y, z } = drawings[i].mesh.position
+      const r = radius(p)
+      out.push({ x, y, z, r: r + 0.06, tall: p.lean ? length(p) - r : 0, thing: physical[p.kind].card })
+    })
+  }
+  function remember() {
+    if (placements) for (let i = 0; i < stalls.length; i++) {
+      const p = items[i]
+      if (p.away || p.origin || p === current() || !p.changed) continue
+      placements.remember(keyAt(i), p)
+      if (!p.active) p.changed = false
+    }
+    const saved = contacts.remember()
+    return flush() && saved
   }
   function debug() {
     return {
@@ -698,6 +731,10 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   }
   return {
     impacts: contacts,
+    onGround,
+    pointed,
+    remember,
+    dispose: contacts.dispose,
     near,
     act,
     drop,

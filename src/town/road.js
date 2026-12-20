@@ -29,10 +29,10 @@ export function road(solids, plan = {}) {
       }
   const nearby = (p) => {
     const list = bins.get(key(cell(p.x), cell(p.z))) || empty
-    if (!list.some((b) => b.parts)) return list
+    if (!list.some((b) => 'parts' in b)) return list
     const out = []
     for (const b of list) {
-      if (!b.parts) out.push(b)
+      if (!('parts' in b)) out.push(b)
       else if (p.x > b.x - 0.8 && p.x < b.X + 0.8 && p.z > b.z - 0.8 && p.z < b.Z + 0.8)
         out.push(...b.parts)
     }
@@ -80,8 +80,9 @@ export function road(solids, plan = {}) {
         (a.z > k.Z + r && b.z > k.Z + r)
       )
         continue
-      if (k.parts) {
-        if (!line(a, b, r, k.parts)) return false
+      const parts = k.parts
+      if (parts) {
+        if (!line(a, b, r, parts)) return false
         continue
       }
       const l = (k.x - r - a.x) * ix,

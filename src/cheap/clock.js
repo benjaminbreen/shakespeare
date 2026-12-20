@@ -3,6 +3,7 @@
 // the words people use for greetings and bumps, and the City's story
 // (story.js) as the scenario.
 import { population } from '../town/population.js'
+import { limitsFor } from '../world/limits.js'
 import { lanes } from './course.js'
 import { roster } from './folk.js'
 import { answer, pairs, calls, chat } from './tales.js'
@@ -11,7 +12,7 @@ import { story } from './story.js'
 
 // The market's rectangle. People of the market keep inside it; Will may
 // walk on where the place opens beyond it.
-export const bounds = { minX: -31.6, maxX: 36, minZ: -165, maxZ: 36.3 }
+export const bounds = limitsFor('city')
 
 // What the town engine says on the City's behalf. 'neighbours' is the
 // record in tales.js behind these lines.

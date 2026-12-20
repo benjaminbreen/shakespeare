@@ -1,0 +1,20 @@
+# Carry a barrel out of Spital Fields, leave it in St Helen's and reload both streets.
+open edge
+at -4.53 10.66 180
+expect prompt === 'Pick up barrel'
+use
+wait 0.65
+expect s.town.props.held === 'barrel'
+goto 0 15
+goto 0 48
+see (playtest.set({yaw: Math.PI}), true)
+run 2.4
+expect s.walk === 'helen' && s.town.props.held === 'barrel'
+key c
+wait 7
+see streetTools().items.some(p => p.origin === 'barrel:-4.53:11.7' && !p.active)
+open helen keep
+see streetTools().items.filter(p => p.origin === 'barrel:-4.53:11.7').length === 1
+open edge keep
+see !streetTools().items.some(p => p.kind === 'barrel' && Math.abs(p.x + 4.53) < 0.7)
+errors

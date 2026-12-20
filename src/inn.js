@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rng } from './motion.js'
 import { mark } from './things/labels.js'
 import { bookFor } from './things/books.js'
-import { wares } from './things/catalogue.js'
 
 const R = rng(1593),
   { sin, cos, PI } = Math
@@ -118,6 +117,7 @@ export function contact(parent, w = 1, d = 0.75, y = 0.038, count) {
     }),
     count,
   )
+  contact.tex.userData.persistent = true
   blob.position.y = y
   parent.add(blob)
   return blob
@@ -186,8 +186,7 @@ export function quay(scene, cargo) {
       pot(a, 1.014, b, 0.295, 0.016, 0x714b32)
       const part = { start, end: cursor() }
       parts.push(part)
-      const tag = mark(scene, a, 0.51, b, 0.435, wares.cask, 0.135)
-      cargo.push({ kind: 'barrel', x: a, z: b, r: 0.375, h: 1.022, tag, parts: [part] })
+      cargo.push({ kind: 'barrel', x: a, z: b, r: 0.375, h: 1.022, parts: [part] })
     }
   }
   const geo = end()

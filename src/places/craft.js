@@ -613,6 +613,10 @@ export class Frame extends Timber {
     const n = this.g.children.length
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {
+      if (this.looseWood && o.material === mats.wood) {
+        this.looseWood.install(o.geometry)
+        this.looseWood = null
+      }
       if (o.material?.windShadow) o.customDepthMaterial = o.material.windShadow
       if (o.material === mats.flame || o.material === mats.quarries) o.castShadow = false
       o.name = 'Surface · ' + Object.keys(mats).find((k) => mats[k] === o.material)

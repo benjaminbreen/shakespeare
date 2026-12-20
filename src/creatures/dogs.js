@@ -4,7 +4,8 @@
 // sits on a sill or a roof, watches who passes and flicks its tail. All of a
 // place's dogs and cats are one skinned mesh.
 import { herd } from './rig.js'
-import { dog, cat, walk } from './beasts.js'
+import { dogSteps, catSteps, walk } from './beasts.js'
+import { finishBuild } from '../world/build.js'
 import { blocked } from '../places/place.js'
 import { rng } from '../motion.js'
 
@@ -15,14 +16,18 @@ const angle = (a) => atan2(sin(a), cos(a))
 // plan: { seed, ground, dogs: [{ at: [x, z], r, n, kind }], cats: [{ at:
 // [x, y, z], a }] }. Followers are added with follow(owner) before bake().
 export function pets(root, plan) {
+  return finishBuild(preparePets(root, plan))
+}
+
+export function* preparePets(root, plan) {
   const r = rng(plan.seed * 389 + 5)
   r()
   const rig = herd(root, 'Dogs and cats')
   const dogs = [],
     cats = []
   let n = 0
-  function addDog(spot, owner = null) {
-    const m = dog(rig, rig.top, plan.seed * 17 + ++n * 101, spot?.kind || null)
+  function* addDog(spot, owner = null) {
+    const m = yield* dogSteps(rig, rig.top, plan.seed * 17 + ++n * 101, spot?.kind || null)
     const [x, z] = spot ? spot.at : [owner.x, owner.z]
     const d = {
       m,
@@ -40,14 +45,14 @@ export function pets(root, plan) {
     dogs.push(d)
     return d
   }
-  for (const spot of plan.dogs || []) for (let i = 0; i < (spot.n || 1); i++) addDog(spot)
+  for (const spot of plan.dogs || []) for (let i = 0; i < (spot.n || 1); i++) yield* addDog(spot)
   for (const spot of plan.cats || []) {
-    const m = cat(rig, rig.top, plan.seed * 23 + ++n * 97)
+    const m = yield* catSteps(rig, rig.top, plan.seed * 23 + ++n * 97)
     m.root.position.set(...spot.at)
     m.root.rotation.y = spot.a || 0
     cats.push({ m, spot, look: 0, flick: 0 })
   }
-  for (const f of plan.followers || []) addDog(null, f)
+  for (const f of plan.followers || []) yield* addDog(null, f)
   const mesh = dogs.length || cats.length ? rig.bake(1000) : null
   if (mesh) mesh.frustumCulled = false
   let emit = null,

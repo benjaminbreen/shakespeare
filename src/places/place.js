@@ -51,23 +51,13 @@ import { commons, voice } from './commons.js'
 import { westViews, districtName, landmarks } from '../west/walk.js'
 import { readWalk } from '../cheap/save.js'
 import { heightAt } from '../world/ground.js'
+import { limitsFor, inside } from '../world/limits.js'
+export { bounds } from '../world/limits.js'
 import { landing } from '../south/plan.js'
 
 const { sin, cos, atan2, hypot } = Math
 // The walks out in the fields; the rest are on the edge of town or in it.
 const country = new Set(['village', 'hamlet'])
-
-// Where Will may walk on each generated walk, in world coordinates, as
-// [least x, most x, least z, most z]. The City's limits are also kept in
-// src/cheap/clock.js as sim.limits, which hold the City's people and props
-// inside the same edge; change both together.
-export const bounds = {
-  magpie: [-8, 8, -16, 16],
-  windsor: [-43, 36, -12, 24],
-  helen: [-68.18, 44.9, -36.2, 36.7],
-  city: [-31.6, 36, -165, 36.3],
-  other: [-37, 37, -36, 36],
-}
 
 // Is any solid box in the way of a body of radius r at x, z. A lintel only
 // stops what passes under it.
@@ -141,7 +131,7 @@ export function generated(district, game, preparedHouse) {
   const heist = district.yard && magpie(district, game)
   const city = id === 'city'
   const shops = city ? openShops(district, game) : null
-  const [x0, x1, z0, z1] = bounds[id] || bounds.other
+  const limits = limitsFor(id)
   // Where Will may start on this walk, by name. A stop of St Helen's comes
   // before a shop door, and a door before one of the City's views.
   const doors = {}
@@ -189,6 +179,7 @@ export function generated(district, game, preparedHouse) {
   }
   const place = {
     id,
+    district,
     household,
     entries: district.entries,
     heist,
@@ -237,7 +228,7 @@ export function generated(district, game, preparedHouse) {
     // The rectangle, and any ground the walk opens beyond it: the City's
     // way south to the river (src/south/plan.js).
     free(x, z, r, height = 0) {
-      if ((x < x0 || x > x1 || z < z0 || z > z1) && !district.open?.(x, z, r)) return false
+      if (!inside(limits, x, z) && !district.open?.(x, z, r)) return false
       if (heist && height < 1.25 && !heist.free(x, z, r)) return false
       return !blocked(r <= .8 ? nearby(x,z) : place.blocks, x, z, r, height) && (!house || household.free(x, z, r))
     },

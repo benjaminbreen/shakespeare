@@ -52,6 +52,22 @@ assert.ok(!inside, 'Will is not inside the horse')
 assert.ok(qx < px + 3, 'Will did not pass through the horse to the far side')
 await g.cam([qx - 3, 2, qz + 3], [qx + 1, 1, qz], 50)
 await g.shot('flank')
+// A change of hour retires the teams. Call one back while its new horse
+// is still being built, then let the rest finish in the background.
+const replacement = await ev(() => {
+  const traffic = window.traffic
+  const will = { x: 0, z: -25, speed: 0 }
+  const advance = (i) => traffic.update(100 + i / 60, 1 / 60, will, [], null, 1)
+  advance(0)
+  const i = traffic.teams.findIndex(t => t.build)
+  if (i < 0) return false
+  const team = traffic.teams[i]
+  traffic.pose(i, 4, -25, 0)
+  if (team.build || !team.mesh.visible || team.dirty) return false
+  for (let n = 1; n <= 110; n++) advance(n)
+  return traffic.teams.every(t => !t.build && t.mesh && !t.dirty)
+})
+assert.ok(replacement, 'retired teams finish making their new horses and gear')
 assert.deepEqual(g.errors, [])
 await g.close()
 console.log('traffic: ok')

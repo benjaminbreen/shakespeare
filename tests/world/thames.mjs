@@ -6,6 +6,7 @@ import {
   width,
   toLocal,
   toWorld,
+  boxToWorld,
   yawToWorld,
   turnToWorld,
   midstream,
@@ -16,6 +17,20 @@ import {
 import { wharfEdge, water, axis, stair, mooring, patch, riverFront } from '../../src/south/plan.js'
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e
+
+// Reusing the shell must still follow an opening door, the arrival of
+// furniture and its removal when the room goes out of range.
+const closed = { x: 0, X: 1, z: 0, Z: 0.1 }
+const swung = { x: 0, X: 0.1, z: 0, Z: 1 }
+const parts = [closed]
+const shell = boxToWorld({ ...closed, parts })
+const door = shell.parts[0]
+parts.push(swung)
+assert.equal(shell.parts[0], door)
+assert.deepEqual(shell.parts[1], boxToWorld(swung))
+parts[0] = swung
+parts.pop()
+assert.deepEqual(shell.parts, [boxToWorld(swung)])
 
 // There and back.
 for (const [x, z] of [

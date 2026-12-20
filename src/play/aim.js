@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { heightAt } from '../world/ground.js'
+import { physical } from '../things/physical.js'
 
 // The dotted guide estimates the first contact with scenery. Travellers
 // can still cross its path while the cask is in the air.
-export function castGuide(group, world, actor, ui) {
+export function castGuide(group, world, actor, ui, onGround) {
   const count = 14
   const beads = new T.InstancedMesh(
     new T.OctahedronGeometry(1),
@@ -45,6 +46,10 @@ export function castGuide(group, world, actor, ui) {
       const t = i / 60
       path.x = p.x + dx * 0.535 + vx * t
       path.z = p.z + dz * 0.535 + vz * t
+      if (!onGround(path.x, path.z, physical.barrel.carry.radius)) {
+        beads.count = samples
+        return
+      }
       const y = origin + 2.78 * t - 7.1 * t * (t + 1 / 60)
       const ground = heightAt(path.x, path.z)
       floor = ground

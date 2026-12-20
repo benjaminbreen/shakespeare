@@ -20,9 +20,13 @@ Run `npm run check -- world` for the layout and furniture checks. After building
 
 For Will’s upper chamber see [the room](../helens/lodging-room.js) and [door actions](../helens/home.js). The room sets a floor height in metres. The door transfers the player between the street and an enclosed upstairs space. The room and its furniture share the street’s horizontal collision map. Keep the space directly below inaccessible.
 
+## Objects
+
+The [object guide](../things/README.md) describes how to add loose objects to a street or room. The builder places them. The town handles their movement, sound, contact with people, pointer labels and saves. Keep work surfaces, occupied seats and secured loads in the fixed layout.
+
 ## A new district
 
-Add a walk record for the title, county, starting position and heading, shop names, local north, fixed landmark and historical note. Add a layout function alongside city, edge, village and hamlet, register it in settlement, assign the facade style, and add the walkable boundary to the table in [place.js](place.js). Extend the number-key shortcuts in src/game/interact.js and the drawn emblems in the travel book in src/game/panels.js when adding a district. St Helen’s uses J.
+Add a walk record for the title, county, starting position and heading, shop names, local north, fixed landmark and historical note. Add a layout function alongside city, edge, village and hamlet, register it in settlement, assign the facade style, and add the walkable boundary to the table in [limits.js](../world/limits.js). Extend the number-key shortcuts in src/game/interact.js and the drawn emblems in the travel book in src/game/panels.js when adding a district. St Helen’s uses J.
 
 Lay down the street centre lines before placing houses. Use land.way for traffic, plot for a house, enclosure or hedge for boundaries, and garden and tree for vegetation. Use multiples of a quarter turn for houses and straight orthogonal boundaries. The current collision bounds are axis-aligned. The ground stays level in the playable area. Only the horizon rolls.
 
@@ -34,4 +38,4 @@ Keep landmarks separate from the random choices. Address-specific detail should 
 
 Run `npm run build` before the offline checks. Use `node tests/places.mjs` for the main views, `node tests/places.mjs webkit` for WebKit, `node tests/places.mjs rooms` for objects and doors, `node tests/places.mjs layout` for a second layout and phone controls, and `node tests/places.mjs look` for light and weather. The tests write stills to review. The tour uses `node tests/places-preview.mjs video` with Playwright and FFmpeg. Its camera moves are staged in the game.
 
-For example, append `?place=hamlet&seed=1742&room=farm` to the main game URL to start outside the dairy on layout 1742. Named places are bank, city, edge, village, hamlet and helen.
+Append `?place=hamlet&seed=1742&room=farm` to the main game URL to start outside the dairy on layout 1742. Named places are bank, city, edge, village, hamlet, helen, windsor and magpie.

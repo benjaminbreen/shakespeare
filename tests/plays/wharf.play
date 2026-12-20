@@ -16,3 +16,9 @@ expect s.town.props.cargo.some(p => p.kind === 'crate' && p.r === 0.41 && p.z < 
 wait 2
 expect !s.motion.pushing && !s.town.props.cargo.some(p => p.active)
 errors
+# A full reload should bring back the displaced cask and the crate it hit.
+wait 6.2
+reload
+expect s.town.props.cargo.some(p => p.r === 0.482 && p.z < -149.5)
+expect s.town.props.cargo.some(p => p.kind === 'crate' && p.r === 0.41 && p.z < -150.39)
+errors

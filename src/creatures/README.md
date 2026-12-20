@@ -6,7 +6,7 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
 
 ## Files
 
-- `index.js` – `creatures(root, plan)`, the one entry point for a place.
+- `index.js` builds the animals with `creatures(root, plan)` for a direct visit or `yield* prepareCreatures(root, plan)` on a walking approach.
 - `sculpt.js` – smooth bodies: rounded shapes tied to bones, blended into a
   distance field, meshed, and weighted to the bones so joints bend without
   seams.
@@ -77,6 +77,12 @@ things.push(...animals.things())
 // On leaving the place:
 animals.dispose()
 ```
+
+### Building on the approach
+
+The road loader spreads construction across frames while the next street is hidden. A new coat uses the existing body for that build. The first body takes longer, so [sculpt.js](sculpt.js) samples it in strips and caches the template only after it finishes. Horses, cats and dogs share this method. Carts, harnesses and leaders are separate steps. A retired team gets its replacement in stages while it is out of sight.
+
+Use `node tests/world/horse-steps.mjs` to compare staged and direct construction and `node tests/east.mjs` after a build to time the route through the gates in both directions.
 
 ### A village street
 

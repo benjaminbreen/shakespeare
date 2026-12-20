@@ -50,6 +50,7 @@ function release(group) {
   const own = new Set()
   group.traverse((o) => {
     if (o.geometry) own.add(o.geometry)
+    if (o.isInstancedMesh) own.add(o)
     if (o.material && !keep.has(o.material)) {
       own.add(o.material)
       if (o.material.map && !o.material.map.userData.persistent) own.add(o.material.map)
@@ -219,6 +220,9 @@ export function streetEntries(root, blocks, id, seed) {
     }
     const options = {
       ...q,
+      objectsRoot: root,
+      onBankside: bank,
+      fittings: solids,
       material: (name, m) => b.material(name, m),
       block(i, k, w, d, high = false) {
         solids.push([i, k, w, d, high])

@@ -2,10 +2,12 @@
 // obstacle to the approaching body. A square load presents a flat side,
 // a barrel turns a glancing blow into a slide past its rim.
 import { DT, clamp, smooth } from '../lab/encounter.js'
+import { physical } from '../things/physical.js'
+import { objectField } from '../things/field.js'
 import { heightAt } from '../world/ground.js'
 
 const { abs, hypot, max, min, exp, sin, cos } = Math
-export const propRadius = (p) => (p.kind === 'barrel' ? 0.233 : p.kind === 'broom' ? 0.101 : 0.061)
+export const propRadius = p => physical[p.kind].carry.radius
 
 function contact(x, z, r, w = 0, d = 0) {
   if (abs(x) >= r + w - 1e-7 || abs(z) >= r + d - 1e-7) return
@@ -41,24 +43,11 @@ function resolve(a, b, { nx, nz, depth }, restitution) {
   return impulse * share
 }
 
-function cargoBody(item, index) {
-  const { kind, x, z, r, h, draw } = item
-  const crate = kind === 'crate'
-  return {
-    kind, x, z, r, h, draw, slot: index, box: crate ? r : 0, round: crate ? 0 : r,
-    // Same units as figure.mass. Approximate a partly filled cask by
-    // volume. The planked boxes are lighter and drag on a broad base.
-    mass: (crate ? 6.5 : 8.2) * r * r * h,
-    vx: 0, vz: 0, yaw: 0, spin: 0, leanX: 0, leanZ: 0, wx: 0, wz: 0,
-    active: false, cool: 0,
-  }
-}
-
 // The base skids over the stones. The head rocks about the bottom hoop
 // after the push, then settles under gravity even once the base stops.
 function advance(p) {
   const speed = hypot(p.vx, p.vz)
-  const friction = p.box ? 5.6 : 3.6
+  const friction = p.type.friction
   const drag = max(0, 1 - friction * DT / max(0.001, speed)) * exp(-DT * 0.8)
   p.x += p.vx * DT
   p.z += p.vz * DT
@@ -72,29 +61,31 @@ function advance(p) {
   p.leanZ += p.wz * DT
 }
 
-function rock(p, x, z, speed, tangent = 0) {
-  p.active = true
-  if (p.box || speed < 0.4) return
-  const turn = min(2.9, speed * 0.94)
-  p.wx = clamp(p.wx + x * turn, -3, 3)
-  p.wz = clamp(p.wz + z * turn, -3, 3)
-  p.spin = clamp(p.spin + clamp(tangent, -speed, speed) * 0.42 / p.r, -4, 4)
-}
-
-function draw(p) {
-  if (hypot(p.vx, p.vz) < 0.001 && abs(p.spin) < 0.02 &&
-      hypot(p.leanX, p.leanZ) < 0.001 && hypot(p.wx, p.wz) < 0.013) {
-    p.vx = p.vz = p.wx = p.wz = p.leanX = p.leanZ = p.spin = 0
-    p.active = false
-  }
-  p.draw(p.x, p.z, p.leanX, p.leanZ, p.yaw)
-}
-
-export function impacts(world, cargo = [], bounds, sound, wake, startle) {
+export function impacts(world, { scene, bounds, memory, ground = heightAt }, sound, wake, startle) {
   const { will, sim } = world
-  const loads = cargo.map(cargoBody)
-  if (loads.length) sim.cargo = loads
+  const field = objectField(scene, bounds, memory)
+  const { nearby, byId, active } = field
+  sim.cargoAt = nearby
   const free = () => !will.away && !will.motion?.grip && !will.motion?.climb
+  const feet = () => ground(will.x, will.z) + (will.y || 0)
+
+  function rock(p, x, z, speed, tangent = 0) {
+    field.wake(p)
+    if (speed < 0.4 || !(p.type.rock || p.type.spin)) return
+    p.spin = clamp(p.spin + clamp(tangent, -speed, speed) * 0.42 / p.r, -4, 4)
+    if (!p.type.rock) return
+    const turn = min(2.9, speed * 0.94)
+    p.wx = clamp(p.wx + x * turn, -3, 3)
+    p.wz = clamp(p.wz + z * turn, -3, 3)
+  }
+  function draw(p) {
+    if (hypot(p.vx, p.vz) < 0.001 && abs(p.spin) < 0.02 &&
+        hypot(p.leanX, p.leanZ) < 0.001 && hypot(p.wx, p.wz) < 0.013) {
+      p.vx = p.vz = p.wx = p.wz = p.leanX = p.leanZ = p.spin = 0
+      p.active = false
+    }
+    field.update(p)
+  }
 
   // Ignore the small acceleration into a surface from a held key. A
   // separate timer keeps a second contact from restarting the catch step.
@@ -121,7 +112,7 @@ export function impacts(world, cargo = [], bounds, sound, wake, startle) {
   }
   function knock(p, speed) {
     if (speed < 0.74 || p.cool > sim.clock) return
-    sound(p.kind === 'crate' ? 'crate' : 'cask', p, clamp(0.1 + speed * 0.26))
+    sound(p.type?.sound || 'cask', p, clamp(0.1 + speed * 0.26))
     p.cool = sim.clock + 0.34
   }
   function push(p, hit) {
@@ -131,7 +122,7 @@ export function impacts(world, cargo = [], bounds, sound, wake, startle) {
     const fresh = approach > 0.48 && sim.clock - (p.touched ?? -1) > 0.6
     if (approach > 0.03) p.touched = sim.clock
     const loss = resolve(will, p, hit, fresh ? 0.18 : 0)
-    if (p.draw) rock(p, -nx, -nz, fresh ? approach : 0, tangent)
+    if (p.type) rock(p, -nx, -nz, fresh ? approach : 0, tangent)
     else wake(p, p.vx, p.vz, p.vy)
     if (!fresh) return
     check(p.kind, nx, nz, loss)
@@ -143,8 +134,11 @@ export function impacts(world, cargo = [], bounds, sound, wake, startle) {
     const m = will.motion
     if (!m) return
     const old = m.push
-    const p = target || loads[old?.slot]
-    if (!p || p.touched == null) return
+    const p = target || byId.get(old?.slot)
+    if (!p || p.touched == null) {
+      m.push = null
+      return
+    }
     const hit = contact(will.x - p.x, will.z - p.z, will.r + p.round + 0.5, p.box, p.box)
     if (!hit || !free() || m.air || m.skid) {
       m.push = null
@@ -163,9 +157,10 @@ export function impacts(world, cargo = [], bounds, sound, wake, startle) {
       return
     }
     const { slot, kind, x, z, r, h, leanX, leanZ } = p
-    m.push = { slot, kind, x, z, r, h, leanX, leanZ, nx, nz, gap, weight }
+    m.push = { slot, kind, x, z, r, h: p.y + h - ground(will.x, will.z), leanX, leanZ, nx, nz, gap, weight }
   }
   function confine(p) {
+    const { bounds } = p
     function stopAt(hit) {
       const speed = resolve(p, null, hit, 0.12)
       rock(p, -hit.nx, -hit.nz, speed)
@@ -184,10 +179,28 @@ export function impacts(world, cargo = [], bounds, sound, wake, startle) {
   function collide(a, b, hit) {
     const loss = resolve(a, b, hit, 0.21)
     const gain = loss * a.mass / b.mass
-    if (a.draw) rock(a, -hit.nx, -hit.nz, loss)
+    if (a.type) rock(a, -hit.nx, -hit.nz, loss)
     else wake(a, a.vx, a.vz, a.vy)
     rock(b, -hit.nx, -hit.nz, gain)
     knock(b, gain + loss)
+  }
+  // A stall can be assembled where a crate was left after dark. Check
+  // the new footprints once, waking only the pieces they displace.
+  function layout() {
+    for (const p of byId.values()) confine(p)
+  }
+  function strike(tool, touch) {
+    const impulse = physical[tool].carry.impulse
+    if (!impulse) return
+    for (const p of nearby(will.x, will.z)) {
+      if (!touch(p, p.y + p.h)) continue
+      const angle = Math.atan2(p.x - will.x, p.z - will.z)
+      const speed = impulse / (0.36 + p.mass)
+      p.vx += sin(angle) * speed
+      p.vz += cos(angle) * speed
+      rock(p, sin(angle), cos(angle), speed, tool === 'pike' ? 0 : 0.8)
+      knock(p, speed + 0.63)
+    }
   }
   // Resolve the small, liftable casks before they make their own flight
   // and rolling step. Carried goods and tools flat on the ground are free.
@@ -197,12 +210,12 @@ export function impacts(world, cargo = [], bounds, sound, wake, startle) {
     const radius = propRadius(p)
     if (barrel) {
       p.r = radius
-      p.mass = 0.29
+      p.mass = physical[p.kind].carry.mass
     }
     if (free() && sim.clock >= p.ignore && abs(will.x - p.x) < 1 && abs(will.z - p.z) < 1) {
-      const feet = heightAt(will.x, will.z) + (will.y || 0)
+      const bottom = feet()
       const hit = contact(will.x - p.x, will.z - p.z, will.r + radius)
-      if (hit && feet < p.y + radius && feet + will.d.height / 100 > p.y - radius) {
+      if (hit && bottom < p.y + radius && bottom + will.d.height / 100 > p.y - radius) {
         if (barrel) {
           push(p, hit)
         } else {
@@ -213,63 +226,73 @@ export function impacts(world, cargo = [], bounds, sound, wake, startle) {
       }
     }
     if (!barrel) return
-    for (const b of loads) {
+    for (const b of nearby(p.x, p.z)) {
       if (!p.active && !b.active) continue
       const hit = contact(p.x - b.x, p.z - b.z, radius + b.round, b.box, b.box)
-      if (!hit || p.y - radius >= heightAt(b.x, b.z) + b.h) continue
+      if (!hit || p.y - radius >= b.y + b.h || p.y + radius < b.y) continue
       collide(p, b, hit)
     }
   }
   function step() {
-    for (const p of loads) if (p.active) advance(p)
+    for (const p of active) advance(p)
     const { items, index } = will.props
     for (let i = 0; i < items.length; i++) if (i !== index && !items[i].away) portable(items[i])
-    if (!loads.length) return
-    // Repeat separation along a row. If the last cask is against a wall,
-    // the remaining correction goes back through the row to the player.
+    if (!byId.size) {
+      if (will.motion?.push) will.motion.push = null
+      return
+    }
+    // A resting cask only wakes when a person or a moving neighbour
+    // reaches it. Repeat separation for chains pressed against a wall.
+    const close = nearby(will.x, will.z)
+    const bottom = close.length && free() ? feet() : Infinity
     let pressed
     for (let pass = 0; pass < 5; pass++) {
-      for (let i = 0; i < loads.length; i++) {
-        const p = loads[i]
-        if (free() && (will.y || 0) < p.h) {
-          const hit = contact(will.x - p.x, will.z - p.z, will.r + p.round, p.box, p.box)
-          if (hit) {
-            push(p, hit)
-            pressed ??= p
-          }
+      for (const p of close) {
+        if (bottom >= p.y + p.h || bottom < p.y - 0.42) continue
+        const hit = contact(will.x - p.x, will.z - p.z, will.r + p.round, p.box, p.box)
+        if (hit) {
+          push(p, hit)
+          if (p.type.brace && p.h > 0.55) pressed ??= p
         }
-        if (!p.active) continue
-        for (let j = 0; j < loads.length; j++) {
-          const b = loads[j]
-          if (p === b || (b.active && j < i)) continue
+      }
+      if (!active.size) break
+      for (const p of active) {
+        for (const b of nearby(p.x, p.z)) {
+          if (p === b || (b.active && b.id < p.id)) continue
           const hit = overlap(p, b)
-          if (hit) collide(p, b, hit)
+          if (hit && p.y < b.y + b.h && b.y < p.y + p.h) collide(p, b, hit)
         }
         confine(p)
       }
     }
-    brace(pressed)
-    for (const p of loads) {
-      for (const s of world.folk) {
-        if (s.away || abs(s.x - p.x) > 1 || abs(s.z - p.z) > 1) continue
+    if (pressed || will.motion?.push) brace(pressed)
+    for (const s of world.folk) {
+      if (s.away) continue
+      for (const p of nearby(s.x, s.z)) {
         const hit = contact(s.x - p.x, s.z - p.z, s.r + p.round, p.box, p.box)
-        if (!hit) continue
+        if (!hit || abs(ground(s.x, s.z) - p.y) > 0.42) continue
         const speed = p.vx * hit.nx + p.vz * hit.nz
         if (speed > 1.3) startle(s, hit.nx, hit.nz, clamp(speed * 0.25, 0.42, 1), false)
         resolve(s, null, hit, 0)
       }
-      if (p.active) draw(p)
     }
+    for (const p of active) draw(p)
   }
   function screened(e) {
-    for (const p of loads) {
-      if (abs(e.x - p.x) > p.r + 0.16 || abs(e.z - p.z) > p.r + 0.16) continue
-      if (e.y < heightAt(p.x, p.z) + p.h + 0.08 &&
+    for (const p of nearby(e.x, e.z)) {
+      if (e.y >= p.y - 0.08 && e.y < p.y + p.h + 0.08 &&
           contact(e.x - p.x, e.z - p.z, p.round + 0.16, p.box, p.box)) return true
     }
     return false
   }
-  const debug = () => loads.map(({ kind, x, z, r, h, vx, vz, leanX, leanZ, yaw, active }) =>
-    ({ kind, x, z, r, h, vx, vz, leanX, leanZ, yaw, active }))
-  return { step, stop, screened, debug }
+  function pointed(out) {
+    for (const p of byId.values()) {
+      const mid = p.h / 2
+      out.push({ x: p.x + mid * p.leanX, y: p.y + mid, z: p.z + mid * p.leanZ,
+        r: p.r + 0.045, tall: max(0, mid - p.r), thing: physical[p.kind].card })
+    }
+  }
+  const debug = () => Array.from(byId.values(), ({ id, kind, x, y, z, r, h, vx, vz, leanX, leanZ, yaw, active }) =>
+    ({ id, kind, x, y, z, r, h, vx, vz, leanX, leanZ, yaw, active }))
+  return { step, stop, strike, layout, screened, pointed, debug, nearby, remember: field.remember, dispose: field.unbind }
 }

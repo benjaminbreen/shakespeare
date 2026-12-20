@@ -569,11 +569,11 @@ export function makeLane(scene, block, register, cargo) {
   }
   // Moving goods keep their original grain, colours and place in each
   // material batch. Only their own vertices change when they slide.
-  function loose(kind, [x, , z], r, h, tag) {
+  function loose(kind, [x, , z], r, h) {
     const parts = (kind === 'barrel' ? ['oak', 'flat'] : ['oak']).map((key) => ({
       key, start: (batches[key]?.p.length || 0) / 3,
     }))
-    cargo.push({ kind, x, z, r, h, tag, parts })
+    cargo.push({ kind, x, z, r, h, parts })
     return () => {
       for (const part of parts) {
         const batch = batches[part.key]
@@ -583,8 +583,8 @@ export function makeLane(scene, block, register, cargo) {
     }
   }
   function cask(P, x, z, r, h) {
-    const tag = label(P(x, h * 0.5, z), r + 0.06, wares.cask, Math.max(0, h * 0.5 - r))
-    const finish = cargo && loose('barrel', P(x, 0, z), r, h, tag)
+    if (!cargo) label(P(x, h * 0.5, z), r + 0.06, wares.cask, Math.max(0, h * 0.5 - r))
+    const finish = cargo && loose('barrel', P(x, 0, z), r, h)
     const staves = 13,
       pt = (i, y, w = 1) =>
         P(x + r * w * cos((i * 2 * PI) / staves), h * y, z + r * w * sin((i * 2 * PI) / staves))

@@ -3,13 +3,14 @@
 import { roads } from './roads.js'
 import { readWalk, saveWalk } from '../cheap/save.js'
 import { prune } from '../things/labels.js'
+import { objectMemory } from '../things/memory.js'
 import { settlement, walks } from '../places/settlements.js'
 import { openHouseSteps } from '../houses/household.js'
 import { generated } from '../places/place.js'
-import { goods } from '../play/street-tools.js'
 import { settle } from '../town/settle.js'
 import { streetMemories } from '../town/memory.js'
 import { journal, street } from '../cheap/street.js'
+import { prepareMarket } from '../cheap/market.js'
 import { G, $, params, vec } from './session.js'
 import { scene } from './stage.js'
 import { fitting, wardrobe, place } from './player.js'
@@ -37,7 +38,6 @@ function settled(here) {
     seed: G.seed,
     people,
     talk: here.talk && ((s) => here.talk(s, G)),
-    goods: goods(here),
   })
   if (here !== bank) {
     const dispose = here.dispose
@@ -58,6 +58,7 @@ export function remember() {
   deadline = G.t + 6
   // Keep the clock everywhere. The City and each household also save the walk.
   G.place.household?.remember(G)
+  const objectsSaved = G.props?.remember?.()
   keepClock()
   save.note({ place: G.place.id, seed: G.district?.seed ?? G.seed })
   const ok = city
@@ -69,7 +70,7 @@ export function remember() {
         zoom: G.zoom,
       })
     : G.place.keepMemories()
-  if (!ok && !warned) {
+  if ((!ok || objectsSaved === false) && !warned) {
     warned = true
     say('Storage unavailable. This walk will last until you close the page.')
   }
@@ -94,9 +95,14 @@ export const farShore = () => kept?.district || null
 // Build the City: its district, its place, its book and its street.
 // `fresh` forgets the walk kept in the browser. Will's figure is lent to
 // the street, so he is put back where he stood.
-function raiseCity(fresh, prepared) {
+function raiseCity(fresh, prepared, market) {
   const at = G.p.clone(),
     turn = G.will.root.rotation.y
+  if (fresh) {
+    const objects = objectMemory('city', G.seed)
+    objects.clear()
+    objects.flush()
+  }
   const district = prepared ?? settlement('city', G.seed)
   const here = generated(district, game)
   if (!prepared) scene.add(district.root)
@@ -118,7 +124,7 @@ function raiseCity(fresh, prepared) {
     heading: () => G.yaw,
     // The City's solid boxes change with the hour: the booths come down.
     layout: (blocks) => (here.blocks = blocks),
-  })
+  }, market)
   here.town = city
   city.day(G.period)
   if (!city.restored) saved = null
@@ -272,7 +278,8 @@ export function visit(id, shop = null, fresh = false, resume = false) {
 // coordinate frame but shares the clock, player and direction of travel.
 const approaches = roads({ add(root) { scene.add(root) } }, function* (district) {
   if (district.id === 'city') {
-    const c = raiseCity(false,district)
+    const market = yield* prepareMarket(district.root, district.seed)
+    const c = raiseCity(false, district, market)
     c.city.leave()
     $('county').textContent = G.place.label
     return c

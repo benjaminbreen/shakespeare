@@ -6,6 +6,7 @@ import { foods, wares } from '../things/catalogue.js'
 import { bookFor, byId } from '../things/books.js'
 import { greyhoundShop } from '../west/greyhound.js'
 import { streetRoom } from './street-rooms.js'
+import { looseStool } from './room-objects.js'
 import { tavern } from '../south/pauls-head.js'
 
 // All dimensions in metres. The front door is at (0,0), with the room
@@ -98,7 +99,11 @@ function kit(b, o) {
     o.block(x, z, co * w + si * d, co * d + si * w, high)
     b.local(x, 0, z, a, draw)
   }
-  const stool = (x, z, w = 0.46, d = 0.395, a = 0) => block(x, z, w, d, () => table(w, d, 0.477, chestnut), a)
+  const stool = (x, z, w = 0.46, d = 0.395, a = 0, floor) => {
+    const h = 0.477, seat = () => table(w, d, h, chestnut)
+    if (floor && looseStool(b, o, x, z, w, d, h, a, seat, floor)) return
+    block(x, z, w, d, seat, a)
+  }
   const candle = (x, y, z, h = 0.244, power = 1.8) => {
     mark(b, x, y + h * 0.5, z, 0.07, wares.candle, h * 0.5)
     b.lathe(

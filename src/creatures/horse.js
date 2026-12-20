@@ -7,8 +7,9 @@
 // for what is modelled and on what basis.
 import * as T from 'three'
 import { loft, tint } from './rig.js'
-import { field, surface as mesh } from './sculpt.js'
+import { field, surfaceSteps } from './sculpt.js'
 import { rng } from '../motion.js'
+import { finishBuild } from '../world/build.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, hypot, atan2, exp, floor } = Math
 const tau = PI * 2
@@ -196,7 +197,7 @@ function relative(node, root) {
 // ---- The body, built once for each build and kept.
 
 const made = new Map()
-function template(kind) {
+function* template(kind) {
   if (made.has(kind)) return made.get(kind)
   const P = builds[kind]
   const root = new T.Object3D()
@@ -290,9 +291,11 @@ function template(kind) {
     cone(F, co, 0.042 * g, 0.048 * g, k + 'f', 'pastern')
   })
   const f = field(shapes, 0.024)
-  const body = mesh(f, 0.019)
+  yield
+  const body = yield* surfaceSteps(f, 0.019)
   const result = { kind, P, f, body, headRest, marks: sk.marks }
   made.set(kind, result)
+  yield
   return result
 }
 
@@ -310,6 +313,8 @@ function paint(spec, t, toHead) {
     belly = new T.Color(c.belly),
     points = new T.Color(c.points),
     skin = new T.Color(c.skin),
+    sheen = new T.Color(0xffffff),
+    roan = new T.Color(0xcfc6bf),
     col = new T.Color()
   const hv = new T.Vector3()
   const r = rng(spec.seed * 101 + 7)
@@ -337,7 +342,7 @@ function paint(spec, t, toHead) {
     if (c.roan) {
       // White hairs mixed through the body coat; head and legs stay solid.
       const solid = tag === 'head' || tag === 'face' || tag === 'muzzle' || tag === 'jaw' || y < 0.7
-      if (!solid) col.lerp(new T.Color(0xcfc6bf), 0.42 + 0.06 * wave(x * 2, y * 2, z * 2, 9))
+      if (!solid) col.lerp(roan, 0.42 + 0.06 * wave(x * 2, y * 2, z * 2, 9))
     }
     // The run of the hair: small even changes so the coat is not flat paint.
     col.multiplyScalar(1 + 0.04 * wave(x * 3, y * 3, z * 3, 17))
@@ -379,7 +384,7 @@ function paint(spec, t, toHead) {
     // top line where the hair lies flat.
     const ao = body.ao[i]
     col.multiplyScalar(0.62 + 0.38 * ao)
-    col.lerp(new T.Color(0xffffff), 0.06 * smooth(0.55, 0.95, ny) * smooth(1.3, 1.55, y))
+    col.lerp(sheen, 0.06 * smooth(0.55, 0.95, ny) * smooth(1.3, 1.55, y))
     out[i * 3] = col.r
     out[i * 3 + 1] = col.g
     out[i * 3 + 2] = col.b
@@ -457,7 +462,13 @@ function hairs(rig) {
 
 // The body, neck, head, tail and four legs as bones under `parent`.
 export function horse(rig, parent, spec) {
-  const t = template(spec.kind)
+  return finishBuild(horseSteps(rig, parent, spec))
+}
+
+// The road builder can pause between the shared body, this horse's
+// markings and the final binding. A cached body skips the sculpting.
+export function* horseSteps(rig, parent, spec) {
+  const t = yield* template(spec.kind)
   const P = t.P
   const c = coatTable[spec.coat] || coatTable.bay
   const heavy = spec.kind === 'heavy',
@@ -478,14 +489,17 @@ export function horse(rig, parent, spec) {
   const toHead = t.headRest.clone().invert()
   // The body.
   const B = t.body
+  const color = paint(spec, t, toHead)
+  yield
   rig.skin({
     pos: B.pos,
     norm: B.norm,
-    color: paint(spec, t, toHead),
+    color,
     index: B.index,
     bones: B.bones.map((k) => (k ? named[k] : null)),
     weights: B.weights,
   })
+  yield
   const s = P.head
   const toRoot = (bone, x, y, z) => new T.Vector3(x, y, z).applyMatrix4(bone.userData.rest).toArray()
   // Eyes set at the sides under the brow, with lids, on the head's surface.
