@@ -3,7 +3,7 @@
 // arms, sleeves, hands and anything held) comes out through the cloth.
 // Hands may come out through the front opening, where there is no cloth.
 import assert from 'node:assert/strict'
-import { Matrix4, Vector3 } from 'three'
+import { Box3, Matrix4, Triangle, Vector3 } from 'three'
 import { londoner } from '../src/people.js'
 import { makePerson } from '../src/players.js'
 import { carriage } from '../src/players/manner.js'
@@ -40,11 +40,22 @@ for (const d of people) {
   // Everything on the arms, and what the hands hold.
   const arm = new Set()
   for (const l of actor.limbs.slice(0, 2)) l.shoulder.traverse((b) => arm.add(bones.indexOf(b)))
+  // A staff stands in front of the cloak. Its only vertices are at the
+  // two ends, so a radius test misses crossings midway down the shaft and
+  // can mistake a visible tip above the hand for a tear at the shoulder.
+  // Test the full shaft against the moving cloth in the staff's own frame.
+  const staff = d.aid === 'staff' ? bones.findIndex((b) => b.name === 'Aid') : -1
+  const shaft = new Box3(), face = new Triangle(), toStaff = new Matrix4()
+  const cloth = new Map()
   const outer = [],
     inner = []
   for (let k = 0; k < position.count; k++) {
-    if (uv.getY(k) > outerMark - 0.5) outer.push(k)
-    else if (arm.has(skinIndex.getX(k)) && skinWeight.getX(k) > 0.5) inner.push(k)
+    if (uv.getY(k) > outerMark - 0.5) {
+      outer.push(k)
+      if (staff >= 0) cloth.set(k, new Vector3())
+    } else if (skinIndex.getX(k) === staff) {
+      shaft.expandByPoint(p.fromBufferAttribute(position, k).applyMatrix4(mesh.skeleton.boneInverses[staff]))
+    } else if (arm.has(skinIndex.getX(k)) && skinWeight.getX(k) > 0.5) inner.push(k)
   }
   const state = {}
   let deepest = 0,
@@ -59,6 +70,7 @@ for (const d of people) {
     if (frame < 40) continue
     actor.root.updateMatrixWorld(true)
     inverse.copy(actor.hips.matrixWorld).invert()
+    if (staff >= 0) toStaff.copy(bones[staff].matrixWorld).invert().multiply(mesh.matrixWorld)
     // The cloth's distance from the body's axis, by height and bearing.
     const reach = new Map()
     let top = -Infinity,
@@ -66,6 +78,7 @@ for (const d of people) {
     for (const k of outer) {
       p.fromBufferAttribute(position, k)
       mesh.applyBoneTransform(k, p)
+      if (staff >= 0) cloth.get(k).copy(p).applyMatrix4(toStaff)
       p.applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse)
       const key = Math.floor(p.y / band) * sectors + sector(p)
       const r = Math.hypot(p.x, p.z)
@@ -74,6 +87,14 @@ for (const d of people) {
       reach.set(key, Math.min(reach.get(key) ?? Infinity, r))
       top = Math.max(top, p.y)
       bottom = Math.min(bottom, p.y)
+    }
+    if (staff >= 0) {
+      const indices = mesh.geometry.index.array
+      for (let i = 0; i < indices.length; i += 3) {
+        if (!cloth.has(indices[i])) continue
+        face.set(cloth.get(indices[i]), cloth.get(indices[i + 1]), cloth.get(indices[i + 2]))
+        assert(!shaft.intersectsTriangle(face), `Staff intersects ${d.outer}, seed ${d.seed}, frame ${frame}`)
+      }
     }
     for (const k of inner) {
       p.fromBufferAttribute(position, k)

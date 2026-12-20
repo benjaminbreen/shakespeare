@@ -1,6 +1,6 @@
 // The town engine (src/town/) away from any district: two people and no
 // scenario, then three people with talk, a voice and a small scenario,
-// both saved and restored mid-walk. No browser and no City data.
+// both saved and restored mid-walk. Also check the actual street rosters.
 //
 //   node tests/town.mjs
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ import { roll } from '../src/people.js'
 import { company } from '../src/town/folk.js'
 import { commons, voice } from '../src/places/commons.js'
 import { delta } from '../src/lab/encounter.js'
+import './town-residents.mjs'
 
 const stop = (x, z, a = 0, seconds = 3, action = 'work') => ({ x, z, a, seconds, action })
 // A yard ten metres square with a well in the middle.

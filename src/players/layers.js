@@ -35,6 +35,10 @@ function lookup(rows, y) {
 // whole units, which the cloth textures repeat over) so that the cloth
 // solver can tell them from the skirt or coat beneath.
 export const outerMark = 4
+// A cloak or gown fastens below the gathered linen. Its highest facing
+// must still clear the troughs of the pleats at the front of the throat.
+export const pleated = (d) => d.collar === 'ruff' || d.collar === 'small'
+const neckline = (d) => pleated(d) ? 0.534 : 0.545
 // Whether a colour is near black, by its brightest channel.
 function dark(c) {
   const n = typeof c === 'string' ? parseInt(c.slice(1), 16) : c
@@ -90,21 +94,24 @@ function drawCloak(b, d, at, long, money, under) {
   ].map(([y, x, z]) => {
     // A long cloak stands off the arms hanging inside it.
     if (long && y < 0.4) {
-      x += d.outfit === 'coat' ? 0.03 : 0.015
+      x += d.outfit === 'coat' || d.outfit === 'gown' ? 0.03 : 0.015
       // Most room at the hands, which swing a little forward inside.
       z += y < 0.2 ? 0.065 : 0.045
     }
     // Clear the full head of a sleeve: a gentleman's wings, a gown's puffs.
-    if (y > 0.4 && y < 0.48) x += d.outfit === 'gown' ? 0.045 : d.outfit === 'velvet' ? (long ? 0.045 : 0.035) : d.outfit === 'coat' ? 0.022 : 0.008
+    if (y > 0.4) {
+      const puff = d.outfit === 'gown' ? 0.045 : d.outfit === 'velvet' ? (long ? 0.045 : 0.035) : d.outfit === 'coat' ? 0.022 : 0.008
+      x += y > 0.48 ? 0.56 * puff : puff
+    }
     if (y > 0.15) return [y, x, z]
     const [X, Z] = lookup(under.slice().reverse(), max(under[0][0], min(y, under.at(-1)[0])))
     return [y, max(x, X), max(z, Z)]
   })
-  const top = 0.545
+  const top = neckline(d)
   // A long cloak hangs over the arms, so its section is squarer than an
   // ellipse: full at the sides, where the elbows and hands move inside it.
   const round = long ? (c) => Math.sign(c) * abs(c) ** 0.6 : (c) => Math.sign(c) * abs(c) ** 0.85
-  const carrying = long && ['basket', 'pail', 'lantern', 'book', 'bundle'].includes(d.carry)
+  const carrying = long && ['basket', 'pail', 'lantern', 'book', 'bundle', 'bowl'].includes(d.carry)
   const leaning = long && ['stick', 'staff', 'crutch', 'bill'].includes(d.aid)
   // The hem falls 0.29 below the height named, past the shoulder cape.
   const span = 0.29 + (top - hem)
@@ -153,18 +160,19 @@ function drawCloak(b, d, at, long, money, under) {
   for (const s of [0, 0.985]) sheet(b, 1, n, (u, v) => point(s + 0.015 * u, v, 0.003), edge)
   for (const v of money >= 3 ? [0.985, 0.94] : [0.985])
     sheet(b, 72, 1, (u, f) => point(u, v + 0.012 * f, 0.003), edge)
-  // A small standing collar round the back of the neck.
-  rings(
-    b,
-    32,
-    [
-      [0.536, 0.074, 0.074, 0, -0.004],
-      [0.556, 0.079, 0.08, 0, -0.008],
-      [0.572, 0.083, 0.083, 0, -0.012],
-    ],
-    tint(color, 0.92),
-    ([x, y, z, l], a) => (abs(Math.atan2(x, z)) < 0.75 ? [x * 0.9, y - 0.03, z * 0.9 - 0.004, l] : [x, y, z, l]),
-  )
+  // A standing collar would push through the outer turn of a ruff.
+  if (!pleated(d))
+    rings(
+      b,
+      32,
+      [
+        [0.536, 0.074, 0.074, 0, -0.004],
+        [0.556, 0.079, 0.08, 0, -0.008],
+        [0.572, 0.083, 0.083, 0, -0.012],
+      ],
+      tint(color, 0.92),
+      ([x, y, z, l]) => (abs(Math.atan2(x, z)) < 0.75 ? [x * 0.9, y - 0.03, z * 0.9 - 0.004, l] : [x, y, z, l]),
+    )
   // Cord ties at the throat.
   b.kind = K.cloth
   for (const s of both) {
@@ -232,7 +240,7 @@ function drawGown(b, d, at, skirt, money) {
       0.84 + 0.14 * fold,
     ]
   }
-  const top = 0.545
+  const top = neckline(d)
   const point = (u, v, pad = 0) => {
     const y = mix(top, hem, v)
     // A small boy's long coat is closed to the hem.
@@ -257,7 +265,7 @@ function drawGown(b, d, at, skirt, money) {
     (u, v) => {
       const a = mix(0.25, tau - 0.25, u)
       const back = max(0, -cos(a))
-      const y = mix(0.548, (female ? 0.5 : 0.455) - 0.02 * back, v)
+      const y = mix(top + 0.003, (female ? 0.5 : 0.455) - 0.02 * back, v)
       return at(a, y, 0.028 + 0.006 * v)
     },
     facing,

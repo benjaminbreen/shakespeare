@@ -140,7 +140,8 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
       const c = cos(a),
         s = sin(a)
       const front = max(0, c)
-      const edge = 2.058 - 0.78 * c - high * 5.7 * front + 0.04 * sin(5 * a) + 0.024 * sin(9 * a)
+      const edge = 2.058 - 0.78 * c - high * 5.7 * front + 0.04 * sin(5 * a) + 0.024 * sin(9 * a) +
+        front * (0.044 * cos(14 * a + locks) + 0.017 * sin(23 * a))
       const start = thin ? 1.12 + 0.13 * c + 0.033 * sin(8 * a) : 0
       const t = start + v * (edge - start)
       const tuck = max(ss((v - 0.91) / 0.09), thin ? ss((0.19 - v) / 0.19) : 0)
@@ -288,6 +289,19 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
     }
   }
 
+  // The cap and locks at the nape can both cross the hollow of
+  // the ear. Comb them against the scalp before fitting the whole head.
+  const hair = b.bins.get('hair')
+  const earHeight = 0.048 + (traits.earSize || 0) + 0.006 * (traits.weather || 0)
+  for (let k = 0; k < hair.pos.length; k += 3) {
+    const x = hair.pos[k], y = hair.pos[k + 1], z = hair.pos[k + 2]
+    if (abs(x) < 0.142 || abs(y - 0.094) > 0.091 || abs(z) > 0.078) continue
+    const h = (y - 0.094) / earHeight
+    const distance = Math.hypot(h, (z - 0.007 + 0.009 * h) / 0.035)
+    const tuck = ss((1.62 - distance) / 0.65) * ss((0.222 - abs(x)) / 0.023)
+    hair.pos[k] = x - Math.sign(x) * tuck * (abs(x) - 0.142)
+  }
+
   // Shorter locks bridge the hairline and ear. Keep a little of the
   // temple visible below hats even when the crown is tucked away.
   for (const d of [-1, 1]) {
@@ -333,9 +347,9 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
             taper = 1 - ss((v - 0.84) / 0.16),
             r = 0.019 * (1 - 0.49 * v) * taper
           points.push([
-            d * (0.179 + r * cos(a) + 0.047 * sin(v * 2.1)),
-            0.19 - 0.364 * v,
-            -0.026 + 0.116 * ss(v * 1.46) + 0.6 * r * sin(2 * a),
+            d * (0.127 + 0.056 * ss(v * 2.4) + 0.011 * sin(PI * v) + r * cos(a)),
+            0.157 - (kit.collar === 'ruff' ? 0.246 : 0.318) * v,
+            -0.122 + 0.069 * ss(v) + 0.6 * r * sin(2 * a),
             0.0004 + (0.015 - 0.005 * v) * taper,
           ])
         }
@@ -356,7 +370,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
         lock(points, 0.57, 77 + i, 1.03 - i * 0.18, 0.18)
       }
   }
-  if (shape) shape(b.bins.get('hair'))
+  if (shape) shape(hair)
   b.finish(fall, { hair: kit.hairMat })
   const pos = fall.children[0].geometry.attributes.position
   pos.setUsage(T.DynamicDrawUsage)

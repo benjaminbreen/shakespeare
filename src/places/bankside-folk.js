@@ -4,7 +4,8 @@
 // lane's west side, the wherry stairs at x 0 and x 29 go down into the
 // water below z 0.
 import { toWorld, turnToWorld } from '../world/thames.js'
-import { resident, stop, inHand } from '../town/folk.js'
+import { forGame } from '../people.js'
+import { stop, inHand } from '../town/folk.js'
 
 const { PI } = Math
 const up = 0, // facing up the lane, away from the river
@@ -169,7 +170,7 @@ export function bankFolk(words, wardrobe) {
       title,
       line,
       id: 'bank.' + line,
-      profile: wardrobe?.find((d) => d.slot === seed) || resident({ kind, seed, setting: 'town', place: 'bank', job: row.job }),
+      profile: wardrobe?.find((d) => d.slot === seed) || forGame(kind, seed),
     }
   })
   return { cast, streets: { pairs, calls }, voice }

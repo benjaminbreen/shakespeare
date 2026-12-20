@@ -308,6 +308,14 @@ Choose Files → Save cast by height to export a full-length comparison at a sin
 
 Age and height are nominal design values. The other body and face sliders measure differences from the base figure. Clothes have fitted geometry and joint weights. Extreme proportions can still make arms and cloth overlap, particularly in a run or on the boat. The clothing cuts use two underlying patterns, divided between hose and long skirts.
 
+### Comparing portraits
+
+Run `node tests/portraits.mjs` to see the same 48 Londoners in profile without hair or hats, then dressed from the front and at a three-quarter turn. The sheets and settings go in `review/portraits/`. Each picture gives the person's seed. The original settings are in `tests/fixtures/portraits.json` so changes to the street population leave the comparison intact.
+
+- `node tests/portraits.mjs --seeds 3087,16974,29318 --fine --expressions --views dressed-front --out review/acting` shows each person at rest, smiling, wary, speaking and blinking.
+- `node tests/portraits.mjs --live 200 --batch 40 --out review/street-portraits` draws 200 people with the current generator. Use `--input review/street-portraits/profiles.json` in place of `--live 200` to revisit that group.
+- `node tests/faces.mjs` checks eye spacing and other proportions on 10,000 people and compares the geometry of a smaller group at both detail settings.
+
 ## The Workshop
 
 Open `/lab.html?workshop` or choose Workshop (6) in Character Lab.

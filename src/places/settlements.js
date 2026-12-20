@@ -1,5 +1,6 @@
 import { links, byGate } from '../world/east.js'
 import { countryRoad } from './country-road.js'
+import { streetRows } from './commons.js'
 import { passage } from './passage.js'
 import { buildYard } from '../play/yard.js'
 import { yardDecks } from '../play/route.js'
@@ -327,9 +328,6 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     if (frame === temporary) blocks.at(-1).booth = true
     land.spot(x, z, X, Z, 1)
   }
-  function person(x, z, a, path = 0, kind = 'porter') {
-    people.push({ x, z, a, kind, path: path ? { x: 0, z: path, phase: detail() * 6 } : null })
-  }
   function* city() {
     yield
     citySkyline(horizon)
@@ -471,11 +469,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     hedge(-34.66, -20.5, -15.6, -20.5)
     yield
     goods(4, -3, 0, true, false)
-    person(2, 1.22, 0, 12, 'woman')
-    person(-3.16, -7.94, -0.6, 7, 'porter')
-    person(9.17, -11.57, 1)
-    person(-4.2, -6.71, 1.34, 0, 'player')
-    person(3.35, 14.2, 2.18, 0, 'woman')
+    people.push(...streetRows(id, detail))
     for (let j = 0; j < 9; j++) plot(-9 - r() * 3, -40 - j * 7, east, 4.6 + r() * 1.75, 6, 2, null, true)
   }
   function* village() {
@@ -537,10 +531,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     hedge(4.97, 15.58, 4.97, 25.18)
     hedge(-5.45, 10.41, -5.45, 20)
     goods(-4.32, -2.74, 0.18, true, false)
-    person(-4.12, 2.66, -1.2, 0, 'woman')
-    person(1.11, 0, 1, 13, 'player')
-    person(3.6, -15.31, 2.23)
-    person(-2, -14, 0.2, 5, 'woman')
+    people.push(...streetRows(id, detail))
     for (const m of sides) {
       let z = m === 1 ? 25 : 21
       for (let i = 0; i < 5; i++) {
@@ -637,9 +628,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       plot(-12 - j * 9.71, 20.61 + 7 * r(), PI, 4.81 + 2.51 * r(), 6, pick([1, 2]), null, j > 2)
     }
     goods(-5.84, -3.44, -0.21, true, true)
-    person(-3.97, -0.2, 0, 2, 'woman')
-    person(7.88, -14.04, 0.8)
-    person(5.08, 3.52, -0.63)
+    people.push(...streetRows(id, detail))
   }
   function rails(x, z, X, Z) {
     const total = hypot(X - x, Z - z),

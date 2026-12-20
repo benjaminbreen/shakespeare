@@ -1,6 +1,6 @@
 // Surface finish shared by every figure. The values follow the Skin & cloth
 // settings, so a change in the menu shows on the next frame.
-import { InterleavedBuffer, InterleavedBufferAttribute } from 'three'
+import { InterleavedBuffer, InterleavedBufferAttribute, ShaderChunk } from 'three'
 import { S, settings } from '../settings.js'
 
 export const look = Object.fromEntries(Object.entries(S.look).map(([key, value]) => [key, { value }]))
@@ -9,7 +9,13 @@ settings.on((key, value) => {
 })
 // Material of each piece of a costume, stored with its vertices.
 export const kinds = { cloth: 0, velvet: 1, linen: 2, leather: 3, metal: 4, skin: 5, knit: 6 }
+
+// Three rotates its five PCF shadow samples per pixel. In close-up the
+// rotation reads as a stationary weave across skin. Keep the same samples
+// at one angle on figures only, leaving the scene's shadow chunk alone.
+const figureShadows = ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', '0.125')
 export function addLook(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', figureShadows)
   for (const [key, uniform] of Object.entries(look))
     shader.uniforms['look' + key[0].toUpperCase() + key.slice(1)] = uniform
 }

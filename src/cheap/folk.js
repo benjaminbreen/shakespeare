@@ -2,6 +2,7 @@ import { citizens } from './households.js'
 import { visitorRows, visitorDress } from '../writing/life/world-roster.js'
 import { hillRows, hillDress } from './hill.js'
 import { roll, redraw, clone } from '../people.js'
+import { forWork, personSeed } from '../town/folk.js'
 
 // A stop records the activity, facing and time to spend there. Positive Z
 // points east. The two shop thresholds are kept at the same addresses in
@@ -721,8 +722,7 @@ const neighbours = [
     ],
   ],
   ...visitorRows,
-  // The south walk keeps to its own streets (hill.js). Appended last so
-  // the faces of everyone above keep their seeds.
+  // The south walk keeps to its own streets (hill.js).
   ...hillRows,
 ]
 // Fixed occupational dress and age. Faces and builds vary by seed.
@@ -743,16 +743,28 @@ const westDress = {
   Tobias: { outfit: 'doublet', age: 42, hat: 'flat', apron: 'none' },
   Elias: { outfit: 'jerkin', age: 49, hat: 'felt', apron: 'leather' },
 }
-// The City's people as rows for the town engine (src/town/). Will is
-// person 0, so the first row is person 1.
+// Existing saves identify people by id but rebuild their faces from the
+// layout seed. Keep their original numbers even if the cast is reordered.
+// New residents use their own id and need no entry here.
+const original = new Map(`
+  Ned Rose James Robin Dick Giles Tom Joan Anne Agnes Kit John Bess
+  Miles Hal Nan Hodge Jane Alice Hugh Nick Grace Stephen Margery Francis
+  Isabel Wat Dorcas Maud Doll Luke Ralph Edmund Judith Bet Gilbert Matthew
+  Peter Simon Ursula Cicely Lionel Ellen Philip Meg Ruth Martin Blanche
+  Tobias Elias Marco Matteo Walter Colette Harry Abel Kate Davy Owen Roger
+  Lancelot Clement Joyce Barnaby Jack Hob
+`.trim().split(/\s+/).map((name, i) => [name, i + 1]))
+
 export function roster(seed, wardrobe, memories) {
   const people = []
   for (const [name, title, job, template, friend, humour, until, stops] of neighbours) {
-    const i = people.length + 1,
-      base = roll.find((x) => x.name === template)
+    const resident = citizens.get(name)
+    const base = roll.find((x) => x.name === template)
     let d = clone(wardrobe?.find((x) => x.slot === base.slot) || base)
     if (name !== template) {
-      const key = seed * 117 + i * 9829
+      const old = original.get(name)
+      const key = old ? seed * 117 + old * 9829 : personSeed(seed, resident.id)
+      const i = old ?? key
       const cut =
         westDress[name]?.outfit ??
         {
@@ -787,7 +799,8 @@ export function roster(seed, wardrobe, memories) {
       }
       if (['Miles', 'Stephen', 'Wat', 'Dorcas', 'Hodge', 'Matthew', 'Maud', 'Ursula'].includes(name))
         d.age = 41 + (i % 14)
-      // The shared wardrobe dresses each neighbour for their trade and age.
+      // Age must be settled before drawing clothes and equipment.
+      if (westDress[name]?.age !== undefined) d.age = westDress[name].age
       d = redraw(d, 'dress', key, cut, { trade: title, place: 'city' })
       if (name === 'Hodge' || name === 'Miles') d.apron = 'leather'
       if (name === 'Stephen') {
@@ -803,15 +816,16 @@ export function roster(seed, wardrobe, memories) {
         d.hair = ['#573322', '#aa7141', '#34201a', '#843f27'][i % 4]
       if (d.age < 30 && d.hairStyle === 'recede') d.hairStyle = 'wave'
       d.name = name
+      d.personalSeed = key >>> 0
     }
-    const resident = citizens.get(name)
+    d.job = title
     if (name !== template || !wardrobe?.some((x) => x.slot === base.slot)) d.skin = resident.skin
     // Only these pedestrians use the camera-dependent street meshes.
     // Household costumes add their own fittings after the rig is made.
     d.streetDetail = true
     const memory = (memories[name] ??= { visits: 0, favour: 0, wrong: 0, shared: false, news: false })
     people.push({
-      profile: d,
+      profile: forWork(d, job),
       name,
       id: resident.id,
       resident,

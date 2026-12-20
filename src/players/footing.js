@@ -18,9 +18,9 @@ const inverse = new Quaternion(),
 
 // Share the same stance between the preview, street and touchdown poses.
 // The ankle sits behind the centre of the sole when standing at ease.
-export const restingLead = (d, side) => -0.041 + side * 0.049 * cos(d.slot * 1.395)
-export const restingStance = (d, side) => side * (0.029 + 0.017 * sin(d.slot * 0.7) + 0.016 * d.weight)
-export const restingHeading = (d, side) => side * (0.117 + 0.052 * sin(d.slot * 7.7))
+export const restingLead = (d, side) => -0.041 + side * 0.049 * cos((d.personalSeed ?? d.slot) * 1.395)
+export const restingStance = (d, side) => side * (0.029 + 0.017 * sin((d.personalSeed ?? d.slot) * 0.7) + 0.016 * d.weight)
+export const restingHeading = (d, side) => side * (0.117 + 0.052 * sin((d.personalSeed ?? d.slot) * 7.7))
 
 const ramp = (x, a, b) => ease((x - a) / (b - a))
 
@@ -295,7 +295,7 @@ export function plantFeet(actor, state, dt) {
   // Each person has their own cadence at a walk; a load shortens the step.
   const rate = clip(
     ((stopping ? 2.95 : 1.722) + 0.46 * v - 0.58 * run) * mix(b.cadence * (1 + 0.08 * b.load), 1, run) +
-      0.035 * sin(profile.slot * 1.91) +
+      0.035 * sin((profile.personalSeed ?? profile.slot) * 1.91) +
       0.33 * abs(lateral) +
       f.hit * 1.58 +
       turning * 1.81,

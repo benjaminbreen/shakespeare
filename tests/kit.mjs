@@ -117,6 +117,7 @@ export async function start({
   hz = 30,
   out = 'review/play',
   headed = false,
+  hmr = true,
   log = console.log,
 } = {}) {
   mkdirSync(out, { recursive: true })
@@ -124,7 +125,7 @@ export async function start({
     base = null
   if (source === 'dev') {
     const { createServer } = await import('vite')
-    server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
+    server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr }, logLevel: 'error' })
     await server.listen()
     base = 'http://127.0.0.1:' + server.httpServer.address().port
   } else if (source === 'built') {

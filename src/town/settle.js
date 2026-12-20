@@ -57,7 +57,7 @@ export function settle(place, { actor, shadow, ui, seed, memories = {}, people =
     entries: place.entries,
     goods,
     climb: { course: place.course || undefined },
-    trade: trade || ((figure, s) => business(figure, s.job, s.d.slot)),
+    trade: trade || ((figure, s) => business(figure, s.carry ? 'books' : s.job, s.d.personalSeed ?? s.d.slot)),
     card: people.card,
     talk,
     scene: { shown: place.shown && ((s, eye) => place.shown(s, eye)) },

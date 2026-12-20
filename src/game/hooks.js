@@ -4,7 +4,7 @@ import { all as allThings } from '../things/labels.js'
 import { settings } from '../settings.js'
 import { G, sin, cos, atan2, abs, max, clamp, vec, params } from './session.js'
 import {
-  Frustum, Matrix4, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, CircleGeometry, SphereGeometry, BackSide,
+  Frustum, Matrix4, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, MeshStandardMaterial, CircleGeometry, SphereGeometry, BackSide,
 } from 'three'
 import { makePerson } from '../players.js'
 import { londoner, roll } from '../people.js'
@@ -27,10 +27,13 @@ import { pace } from './stage.js'
 // the one place that asks the generator for a person, so a new generator
 // needs only this function changed.
 // `where` is the generator's context: place, weather, hour, rank or trade.
-function generate(kind, seed, index, where = {}) {
+function sample(n, seed, where = {}) {
   // With a rank or trade asked for and no kind, the generator chooses the sex and kind.
-  const profile = { ...londoner(seed, kind ? { kind, ...where } : where), streetDetail: true, slot: 4600 + index }
-  return { profile, actor: makePerson(profile.kind, profile.slot, profile) }
+  const kinds = where.rank || where.trade || where.female !== undefined ? Array(n).fill(undefined) : streetKinds(n, seed)
+  return kinds.map((kind, i) => {
+    const id = (seed + 1543 * (i + 1)) & 0x7fffffff
+    return { ...londoner(id, kind ? { kind, ...where } : where), streetDetail: true }
+  })
 }
 // The mix a street gets: women about two in five, the men's kinds sharing the rest.
 function streetKinds(n, seed) {
@@ -46,20 +49,28 @@ function streetKinds(n, seed) {
 function census() {
   let stage = null
   const out = {
+    sample,
     start(n, seed, where = {}) {
+      return out.replay(sample(n, seed, where))
+    },
+    // The portrait sheets can replay a saved cast even after generation changes.
+    replay(rows, { fine = false, bare = false, clay = false } = {}) {
       if (stage) out.stop()
       const root = world3()
       const group = new Group()
       group.name = 'census'
       const sun = [...lights()].find((l) => l.isDirectionalLight && l.intensity > 0)
       const toSun = sun ? sun.position.clone().sub(sun.target.position) : vec(0, 1, 1)
-      const kinds = where.rank || where.trade || where.female !== undefined ? Array(n).fill(undefined) : streetKinds(n, seed)
-      const people = kinds.map((kind, i) => {
-        const id = (seed + 1543 * (i + 1)) & 0x7fffffff
-        const { profile, actor } = generate(kind, id, i, where)
+      const plaster = clay && new MeshStandardMaterial({ color: 0xb3ada5, roughness: 0.92 })
+      const people = rows.map((profile) => {
+        if (bare || clay) profile = { ...profile, under: 'none', hat: 'none' }
+        if (clay) profile.beard = 'clean'
+        const actor = makePerson(profile.kind, profile.slot, profile, fine)
+        if (bare || clay) actor.head.getObjectByName('Hair').visible = false
+        if (clay) actor.head.getObjectByName('Expression').children[0].material = plaster
         actor.root.visible = false
         group.add(actor.root)
-        return { id, kind: profile.kind, profile, actor }
+        return { profile, actor }
       })
       const ground = new Mesh(new CircleGeometry(60, 48), new MeshLambertMaterial({ color: 0xaaa393 }))
       ground.rotation.x = -Math.PI / 2
@@ -80,20 +91,30 @@ function census() {
           for (const o of hidden) o.visible = true
         }
       }
-      stage = { group, people, real, around: atan2(toSun.x, toSun.z) + 0.5, before: G.composition, t: 0 }
-      return people.map((q) => ({ seed: q.id, kind: q.kind, ...q.profile }))
+      stage = { group, people, ground, dome, plaster, real, around: atan2(toSun.x, toSun.z) + 0.5, before: G.composition, t: 0 }
+      return rows
     },
     // Show person i seen from `turn` radians round from the front, whole
     // ('body') or from the chest up ('face').
-    show(i, part = 'body', turn = 0) {
+    show(i, part = 'body', turn = 0, expression) {
       const { group, people, around } = stage
       people.forEach((q, k) => (q.actor.root.visible = k === i))
       const { actor, profile } = people[i]
       actor.root.position.set(0, 0, 0)
       actor.root.rotation.y = around + turn
       // Let the breathing and weight settle into an easy stand.
-      for (let k = 0; k < 24; k++) actor.update(stage.t++ / 30, 1 / 30, 0, 'idle')
+      for (let k = 0; k < 24; k++) {
+        const t = (part === 'head' ? k : stage.t++) / 30
+        actor.update(t, 1 / 30, 0, 'idle', undefined, expression)
+      }
       group.updateWorldMatrix(true, true)
+      if (part === 'head') {
+        const target = actor.head.localToWorld(vec(0, 0.055, 0.02))
+        const distance = 1.05 * Math.max(0.8, actor.height)
+        const eye = target.clone().add(vec(sin(around) * distance, 0.02, cos(around) * distance))
+        G.composition = { subject: false, eye: eye.toArray(), aim: target.toArray(), fov: 20 }
+        return
+      }
       const eye = actor.head.localToWorld(vec(0, 0.075, 0.03))
       const c = group.position
       const body = part === 'body'
@@ -112,7 +133,13 @@ function census() {
       if (!stage) return
       renderer.render = stage.real
       scene.remove(stage.group)
-      stage.group.traverse((o) => o.geometry?.dispose())
+      stage.group.traverse((o) => {
+        o.geometry?.dispose()
+        o.skeleton?.dispose()
+      })
+      stage.ground.material.dispose()
+      stage.dome.material.dispose()
+      if (stage.plaster) stage.plaster.dispose()
       G.composition = stage.before
       stage = null
     },

@@ -1,6 +1,6 @@
 # The town engine
 
-All people in every place go through this engine: who is out at which hour, where they walk, whom they talk to, how they react when Will knocks into them, how they are drawn near and far, and Will himself on foot among them. A place gives it plain data and gets back the object the game already talks to. Nothing here names a person, a street or a line of story. Those belong to the place.
+The town engine runs the street cast and Will on foot. It handles the daily rounds, conversations, crowd movement and the change from distant walkers to detailed figures. Each place supplies its own routes, names and dialogue.
 
 Every walk is built on it. The City (Cheapside, the western walk and the hill down to Paul's Wharf) calls `town` itself: [clock.js](../cheap/clock.js) holds the City's data, [story.js](../cheap/story.js) its scenario and [street.js](../cheap/street.js) its panel. Bankside, St Helen's, the generated walks and the houses in them go through [settle.js](settle.js), which reads a place as [place.js](../places/place.js) describes it. Bankside's people and their day are in [bankside-folk.js](../places/bankside-folk.js); the generated walks make theirs from the shared book in [commons.js](../places/commons.js).
 
@@ -14,7 +14,8 @@ Will is always on the town of the place he is in (`G.town`, and his own record `
 - [workday.js](workday.js) moves a person through the day's stops.
 - [distant.js](distant.js) draws people too far to model as shared instanced shapes.
 - [settle.js](settle.js) builds a town for a place outside the City from its ground, its climbing and its people.
-- [folk.js](folk.js) makes people for a place: `resident(context)` is the one function that makes a person's looks, `round` turns a place's standing spot or beat into stops, and `company` makes cast rows with names, trades, friends, talk and cries from a place's rows and a book of people.
+- [folk.js](folk.js) draws a resident’s appearance from their trade and district. It also assigns names, friends, stops and dialogue to the generated streets.
+- [memory.js](memory.js) stores what the people of Bankside and the generated streets remember about Will.
 - [trade.js](trade.js) and [wares.js](wares.js) give a figure its work pose and the goods it carries, by job.
 
 ## The day
@@ -204,10 +205,14 @@ The game calls `run` each frame while Will is in the yard and `update` before dr
 
 ## A place outside the City
 
-A place gives `folk(seed)` and `talk(person, s)` (see the contract at the top of [place.js](../places/place.js)); the game passes them to `settle`. A generated walk describes its people only by where they stand or walk, `{ kind, x, z, a, path }`, and `company` in folk.js turns each into a named person with a trade, a round of stops, a friend nearby, a line for Will and a cry if their trade has one. To make people differently, change `resident` in folk.js: it is given the figure, a seed, the setting (town or country), the place and the job.
+Each place supplies `folk(seed)` and `talk(person, s)` to `settle`. Give each new row in [commons.js](../places/commons.js) a permanent local key. The key and district form the resident’s id. St Helen’s uses the key of the character’s story. The layout seed and id determine the person’s face and trade, so moving a stop or rearranging the list leaves their appearance intact. The trade title tells the wardrobe how to dress them. The short job code selects their work pose.
+
+The game saves visits, favours and offences by resident id in the `neighbours` section. Each layout keeps its own records. Bankside has one fixed cast across layouts. The City continues to use its full story save and its original citizen ids. A person’s walking route outside the City starts over when the street is rebuilt.
+
+The costume mesh can include a basket, bundle or stick. For jobs that supply their own wares, water or books, `forWork` clears these optional items before building the mesh. A Character Lab recipe keeps the original choices.
 
 Overheard lines show in one caption for every place, under the picture (`overheard` in [hud.js](../game/hud.js)).
 
 ## Checks
 
-`node tests/town.mjs` runs a small yard without a browser. `npm run check -- city` runs the City's people, save and story. `node tests/play.mjs "open city west; people"` lists the people near Will in the game.
+`node tests/town.mjs` runs a small yard and checks the street rosters, props and saved memories without a browser. `npm run check -- city` runs the City's people, save and story. `node tests/play.mjs "open city west; people"` lists the people near Will in the game.

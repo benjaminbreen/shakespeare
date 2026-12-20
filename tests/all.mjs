@@ -72,7 +72,7 @@ const groups = {
     ['rose-stage', node('rose-stage.mjs')],
   ],
   // Bodies, clothes, movement and the workshop.
-  figures: ['character-motion', 'drape', 'figures', 'footing', 'gait', 'leaps', 'props', 'score', 'stature', 'lab', 'workshop', 'workshop-motion'].map(
+  figures: ['character-motion', 'faces', 'cloaks', 'wardrobe', 'drape', 'figures', 'footing', 'gait', 'leaps', 'props', 'score', 'stature', 'lab', 'workshop', 'workshop-motion'].map(
     (name) => [name, node(name + '.mjs')],
   ),
 }

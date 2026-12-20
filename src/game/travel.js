@@ -8,6 +8,7 @@ import { openHouseSteps } from '../houses/household.js'
 import { generated } from '../places/place.js'
 import { goods } from '../play/street-tools.js'
 import { settle } from '../town/settle.js'
+import { streetMemories } from '../town/memory.js'
 import { journal, street } from '../cheap/street.js'
 import { G, $, params, vec } from './session.js'
 import { scene } from './stage.js'
@@ -22,19 +23,19 @@ import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
 import { S, settings } from '../settings.js'
 
-// What the people of each walk remember of Will, while the game is open.
-const memories = {}
+const memories = streetMemories(save)
 // The people of a place and Will among them, on the town engine. The City
 // builds its own with its story (raiseCity). A generated walk's town goes
 // when the walk is taken down; Bankside's stays, as Bankside does.
 function settled(here) {
+  const people = here.folk?.(G.seed) || { cast: [] }
+  here.keepMemories = memories(here.id, G.seed, people.cast)
   here.town = settle(here, {
     actor: G.will,
     shadow: G.avatarShade,
     ui: { heading: () => G.yaw, say },
     seed: G.seed,
-    memories: (memories[here.id + '/' + G.seed] ??= {}),
-    people: here.folk?.(G.seed) || {},
+    people,
     talk: here.talk && ((s) => here.talk(s, G)),
     goods: goods(here),
   })
@@ -58,15 +59,16 @@ export function remember() {
   // Keep the clock everywhere. The City and each household also save the walk.
   G.place.household?.remember(G)
   keepClock()
-  save.note({ place: G.place.id })
-  if (!city) return
-  const ok = saveWalk(city, G.bookOfCheap, {
-    yaw: G.yaw,
-    pitch: G.pitch,
-    first: G.first,
-    weather: G.weather,
-    zoom: G.zoom,
-  })
+  save.note({ place: G.place.id, seed: G.district?.seed ?? G.seed })
+  const ok = city
+    ? saveWalk(city, G.bookOfCheap, {
+        yaw: G.yaw,
+        pitch: G.pitch,
+        first: G.first,
+        weather: G.weather,
+        zoom: G.zoom,
+      })
+    : G.place.keepMemories()
   if (!ok && !warned) {
     warned = true
     say('Storage unavailable. This walk will last until you close the page.')
@@ -310,7 +312,7 @@ function enterRoad(row,gate) {
   G.props?.arrive(carried)
   G.target = null
   moor()
-  save.note({place:G.place.id})
+  save.note({ place: G.place.id, seed: G.seed })
 }
 
 export function onFoot() {

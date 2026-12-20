@@ -5,7 +5,7 @@ import { tau, tint } from './geometry.js'
 import { sheet, rings, sweep } from './sculpt.js'
 import { kinds as K } from './surface.js'
 import { S } from '../settings.js'
-import { kerchief, partlet, keys, knife, penner, tools, purse, badge } from './layers.js'
+import { pleated, kerchief, partlet, keys, knife, penner, tools, purse, badge } from './layers.js'
 
 const { sin, cos, abs, max, min, PI } = Math
 const sides = [-1, 1]
@@ -98,9 +98,8 @@ function patch(b, at, a, y, w, h, color) {
 function neck(b, d, at) {
   const white = stain(linen, d)
   // The throat turns under the chin sooner than the nape meets the skull.
-  // Lower both with the head when there is no high ruff to clear.
   const drop = d.neckDrop ?? 0
-  const width = 1 + 0.082 * d.weight + 0.05 * d.jaw + 0.07 * d.faceWidth - (d.female ? 0.06 : 0)
+  const width = d.neckWidth ?? 1
   const bell = (t) => Math.exp(-t * t)
   b.kind = K.skin
   rings(
@@ -127,6 +126,7 @@ function neck(b, d, at) {
       const up = min(1, (y - 0.505) / 0.127)
       const front = max(0, c)
       const back = max(0, -c)
+      const scale = mix(1, d.neckScale ?? 1, min(1, up * 1.6))
       // Muscle running from the collarbone to just behind the ear.
       const path = c - (0.68 - (y - 0.557) * 11)
       const strength = bell((y - 0.602) / 0.053)
@@ -135,14 +135,20 @@ function neck(b, d, at) {
       const hollow = 0.055 * strength * bell((path + 0.27) / 0.27)
       const underJaw = bell((y - 0.617) / 0.022) * front ** 3
       return [
-        x * mix(1, width, up) + s * (0.0026 * tendon + 0.0037 * underJaw),
+        x * scale * mix(1, width, up) + s * (0.0026 * tendon + 0.0037 * underJaw),
         y - drop * up + (0.011 * back - 0.012 * front) * up * up,
-        z * (1 + 0.055 * d.weight) + 0.0026 * c * tendon + throat + 0.009 * front ** 5 * up ** 6,
+        z * scale * (1 + 0.055 * d.weight) + 0.0026 * c * tendon + throat + 0.005 * front ** 5 * up ** 6,
         1 - 0.09 * up * front - hollow + 0.045 * tendon,
       ]
     },
   )
   b.kind = K.linen
+  // Cut a little lower in front of a long chin. Keep the bottom edge
+  // sewn to the shirt, and give the pleats the same slope as the band.
+  const ruff = pleated(d)
+  const clearance = min(0.029, max(0, (ruff ? 0.588 : 0.579) - (d.chinY ?? 0.59)))
+  const lower = (c) => clearance * (0.2 + 0.8 * max(0, c))
+  const band = ([x, y, z, l], a, s, c, j, v) => [x, y - v * lower(c), z, l]
   if (d.collar === 'kerchief' || d.collar === 'partlet') {
     // The smock's standing band, then the kerchief or partlet over it.
     rings(
@@ -154,13 +160,14 @@ function neck(b, d, at) {
         [0.573, 0.063, 0.066, 0, 0.01],
       ],
       white,
+      band,
     )
     if (d.collar === 'kerchief') kerchief(b, at, d)
     else partlet(b, at, d)
     return
   }
   const small = d.collar === 'small'
-  if (d.collar === 'ruff' || small) {
+  if (ruff) {
     rings(
       b,
       22,
@@ -170,8 +177,20 @@ function neck(b, d, at) {
         [0.582, 0.062, 0.065, 0, 0.01],
       ],
       white,
+      band,
     )
     const dress = d.outfit === 'velvet' || d.outfit === 'gown'
+    // A broad ruff leaves room in front for a hand lifting a cup.
+    const reachAt = (a) => small ? 0.082 : dress ? 0.119 - 0.006 * max(0, cos(a)) ** 3 : 0.098
+    // Between chin and coat, narrow the pleats to the available space.
+    // Move the centre of each fold first so the crests stay rounded.
+    function foldHeight(a, reach, centre, depth, wave) {
+      const c = cos(a), front = max(0, c)
+      const bottom = 0.545 - 0.004 * front * reach
+      const top = 0.616 - 0.031 * front - lower(c)
+      const height = min(depth, (top - bottom) / 2)
+      return min(top - height, max(bottom + height, centre - lower(c))) + height * wave
+    }
     if (S.figures.ruff === 'setts') {
       // One gathered ribbon curls back on itself at each crest. Its outer
       // hem catches more light than the linen inside the hollow folds.
@@ -190,12 +209,14 @@ function neck(b, d, at) {
           const open = 0.19 + 0.81 * reach
           const angle = a - (0.395 * open * sin(2 * t)) / n
           const r =
-            mix(0.058, small ? 0.082 : dress ? 0.119 : 0.098, reach) + open * (0.001 * cos(2 * t) + 0.002 * sin(4 * a))
+            mix(0.058, reachAt(a), reach) +
+            open * (0.001 * cos(2 * t) + 0.002 * sin(4 * a))
           const fold = sin(t) * (1 + 0.13 * cos(t) ** 2)
           const y = 0.573 - 0.013 * cos(a) - 0.008 * reach + 0.002 * sin(3 * a)
+          const depth = (small ? 0.009 : dress ? 0.018 : 0.014) * open + rim[j]
           return [
             sin(angle) * r,
-            y + (small ? 0.009 : dress ? 0.018 : 0.014) * fold * open + rim[j] * fold,
+            foldHeight(a, reach, y, depth, fold),
             cos(angle) * r + 0.009,
             edge[j] * (0.89 + 0.11 * fold),
           ]
@@ -205,8 +226,7 @@ function neck(b, d, at) {
       )
       return
     }
-    const r = small ? 0.083 : dress ? 0.139 : 0.099,
-      n = small ? 15 : dress ? 31 : 20
+    const n = small ? 15 : dress ? 31 : 20
     sheet(
       b,
       n * 7,
@@ -214,11 +234,11 @@ function neck(b, d, at) {
       (u, v) => {
         const a = u * tau,
           t = a * n
-        const radius = mix(0.062, r, v) + 0.003 * cos(t)
+        const radius = mix(0.062, reachAt(a), v) + 0.003 * cos(t)
         const angle = a + (0.65 * sin(t * 2)) / n
         return [
           sin(angle) * radius,
-          0.576 + (small ? 0.011 : 0.021) * sin(t) * (0.86 + 0.14 * v) - 0.012 * cos(a) - 0.008 * v,
+          foldHeight(a, v, 0.576 - 0.012 * cos(a) - 0.008 * v, (small ? 0.011 : 0.021) * (0.86 + 0.14 * v), sin(t)),
           cos(angle) * radius + 0.01,
           0.74 + 0.17 * v + 0.087 * sin(t),
         ]
@@ -238,6 +258,7 @@ function neck(b, d, at) {
         [0.573, 0.063, 0.066, 0, 0.01],
       ],
       white,
+      band,
     )
     sheet(
       b,
@@ -247,7 +268,8 @@ function neck(b, d, at) {
         const a = mix(0.025, tau - 0.025, u)
         const tail = max(0, 1 - min(u, 1 - u) * 12)
         const r = mix(0.067, 0.103 + tail * 0.03, v)
-        return [sin(a) * r, 0.563 - (0.036 + tail * 0.042) * v, cos(a) * r + 0.012, 0.83 + 0.14 * v]
+        const y = 0.563 - (0.036 + tail * 0.042) * v - (1 - v) * lower(cos(a))
+        return [sin(a) * r, y, cos(a) * r + 0.012, 0.83 + 0.14 * v]
       },
       white,
       { reverse: true },
@@ -289,13 +311,15 @@ function neck(b, d, at) {
       b,
       12,
       9,
-      (u, v) => {
-        const a = (u - 0.5) * (0.025 + 0.87 * v)
-        const p = at(a, mix(start, 0.543, v), 0.005)
-        // Roll the edge back into the neck behind the standing collar.
-        const turn = max(0, (v - 0.78) / 0.22) ** 2
+      (u, v, i, j) => {
+        const rise = min(1, j / 7)
+        const a = (u - 0.5) * (0.025 + 0.87 * rise)
+        const p = at(a, mix(start, 0.543, rise), 0.005)
+        // Clear the shirt's top edge before turning back into the throat.
+        // Turning below that seam leaves a dark crescent across the skin.
+        const turn = max(0, (j - 7) / 2)
         p[1] += 0.029 * turn
-        p[2] = mix(p[2], 0.012 + 0.045 * cos(a), turn)
+        p[2] = mix(p[2], 0.012 + 0.039 * cos(a), turn)
         p[3] = 0.83 + 0.14 * v - 0.14 * (2 * u - 1) ** 2
         return p
       },
@@ -892,7 +916,7 @@ export function hose(b, d, side) {
       [-0.267, 0],
     )
   } else leg.push([-0.404, 0.054, 0.056], [-0.38, 0.048], [-0.35, 0])
-  b.kind = d.shoes === 'boots' ? K.leather : K.knit
+  b.kind = d.shoes === 'boots' ? K.leather : stocking === d.skin ? K.skin : K.knit
   rings(b, 16, leg, d.shoes === 'boots' ? 0x57331e : stocking)
   const costly = d.outfit === 'velvet'
   b.kind = costly ? K.velvet : K.cloth
@@ -1118,10 +1142,11 @@ export function skirt(b, d) {
   const phase = seedAngle(d)
   b.kind = gown ? K.velvet : K.cloth
   if (!d.female) {
+    let coatSurface
     if (coat) {
       // The skirts stand clear of full breeches, which would push through.
       const full = { loose: 1.2, trunk: 1.12, canions: 1.08 }[d.breeches] || 1
-      const edge = pattern(
+      coatSurface = pattern(
         [
           [-0.286, 0.26 * full, 0.211 * full, 0, 0.79],
           [-0.089, 0.225 * full, 0.17 * full],
@@ -1135,7 +1160,7 @@ export function skirt(b, d) {
       )
       const pt = (u, v, pad = 0) => {
         const slit = 0.036 + 0.45 * (1 - v) ** 1.47
-        return edge(mix(slit, tau - slit, u), mix(-0.278, 0.088, v), pad)
+        return coatSurface(mix(slit, tau - slit, u), mix(-0.278, 0.088, v), pad)
       }
       sheet(b, 60, 8, (u, v) => pt(u, v), body)
       sheet(b, 60, 1, (u, v) => pt(u, 0.016 + 0.038 * v, 0.003), tint(body, 0.52))
@@ -1157,7 +1182,15 @@ export function skirt(b, d) {
         phase,
         d.wear,
       )
-      apron(b, d, at, d.apron === 'leather' ? -0.431 : -0.498)
+      // Take the larger measurement at each angle. Wide coat skirts can
+      // stand well outside the breeches. The apron falls straight past
+      // their hem before its own folds widen out.
+      const overCoat = (a, y, pad = 0) => {
+        const [x, , z, light] = at(a, y, pad)
+        const [cx, , cz] = coatSurface(a, y, pad + 0.004)
+        return [abs(cx) > abs(x) ? cx : x, y, abs(cz) > abs(z) ? cz : z, light]
+      }
+      apron(b, d, coat ? overCoat : at, d.apron === 'leather' ? -0.431 : -0.498)
     }
     return
   }

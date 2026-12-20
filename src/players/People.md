@@ -4,7 +4,7 @@ Notes on who the street generator (`londoner` in `src/people.js`, with `callings
 
 ## Callings by place
 
-Each person is drawn from a list of about sixty callings, weighted by place and hour.
+A street can give someone a particular trade. Otherwise the generator picks from about sixty callings, weighted by place and hour.
 
 - *Cheapside and the City*: goldsmiths, mercers, drapers, grocers and their wives, apprentices, serving men and maids, porters, water-bearers, countrywomen come in to market.
 - *Bankside and Southwark*: watermen, mariners, brewers and brewers' men, tanners, innkeepers and alewives, ostlers, players, women of the stews, more of the poor and of beggars.
@@ -13,6 +13,12 @@ Each person is drawn from a list of about sixty callings, weighted by place and 
 - *After dark*: the watch with bills and lanterns and a constable with his staff; few children, few countrywomen.
 
 The poor are not one type. There are labourers and their wives, poor widows, pensioners with sticks, beggars with a dish or a staff, and discharged soldiers and sailors. The 1590s saw many men discharged from service in the Low Countries, France and at sea; the Privy Council issued orders against vagrant soldiers in London in the early 1590s. *Uncertain*: the exact dates of those orders.
+
+## Faces and identity
+
+`src/players/features.js` blends two of twelve head shapes with a person's face settings. The lab's starting cast uses its own proportions. The nose tip and lip seam have fixed places in the mesh so a change of detail keeps the same profile. Use the portrait comparisons in the main README to inspect both versions.
+
+Many residents share a starting figure. Its `slot` tells the lab which figure to edit. A generated resident's `personalSeed` determines their individual clothing details and movement. Keep the resident's local key when changing a street layout or moving a stall. The [town notes](../town/README.md) describe how residents keep their identities and memories across visits.
 
 ## Ages
 
@@ -51,11 +57,11 @@ Merchants and mariners from southern Europe and the Levant are more common by th
 - *Old people*: a share of those past sixty walk with a stick.
 - *Beggars*: a wooden dish, a staff or a crutch.
 
-## Carried things and the City's trade poses
+## Carried things and trade poses
 
 Two systems can put something in a person's hands, so a caller placing people in the street has to choose one for each person.
 
-- `src/cheap/business.js` gives the City's named people a trade pose and goods (`wares`). It poses both arms itself each frame, after the walk.
+- `src/town/trade.js` gives people a trade pose and goods (`wares`). It poses the arms after the walk each frame.
 - `src/players/carried.js` gives street people their calling's things. `makePerson` reads two profile fields: `carry` (basket, pail, lantern, bowl, book, bundle, oar, knot, tankard) and `aid` (stick, staff, crutch, bill). From them it does the following, once, when the figure is built:
   - Draws the item into the figure's skinned costume mesh on its own bone. `Held` and `Oar` are on the left wrist, `Aid` is on the right wrist, and `Load` (a porter's knot and load, or a water-bearer's tankard) is on the spine.
   - Sets `actor.holds`, a map from arm side (`-1` left, `1` right) to an arm pose: `hang`, `front`, `offer`, `shoulder`, `stick`, `forward` or `crutch`. `actor.update` applies these after the walk.
@@ -63,4 +69,4 @@ Two systems can put something in a person's hands, so a caller placing people in
   - Changes the gait through `bearing()` in `footing.js`: a crutch gives a limp, and a porter's knot makes the porter lean forward.
 - Figures of kind `will`, and figures built with `workshop` set, carry nothing.
 
-**To turn carried.js off for one person**, set `carry: 'none'` and `aid: 'none'` on the profile before calling `makePerson`. The items are part of the merged costume mesh, so they cannot be hidden or removed after the figure is built. Clearing `actor.holds` only frees the arms; the item stays drawn at the wrist. Anyone who will be given `business()` should be built with both fields set to `'none'`.
+Pass the profile through `forWork(profile, job, books)` in `src/town/folk.js` before building a resident. It clears `carry` and `aid` for jobs with their own goods or equipment. The costume mesh includes any items still on the profile when `makePerson` runs. Clearing `actor.holds` later frees the arms but leaves the item at the wrist.

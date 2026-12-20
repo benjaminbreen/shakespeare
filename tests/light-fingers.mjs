@@ -4,6 +4,7 @@ import { ledgerIn } from './writing/stored.mjs'
 
 const g = await start({
   source: process.argv.includes('--file') ? 'release/Shakespeare in Trouble.html' : 'dev',
+  hmr: false,
   out: 'review/prowl',
   size: [1280, 800],
 })
@@ -16,6 +17,14 @@ async function atTable(spot) {
   await g.at(foot.x, foot.z, (yaw * 180) / Math.PI, 0.13)
   await steps(15)
 }
+async function waitForPrivacy(id) {
+  // From the end of his round John can see the counter through the open
+  // door. Let him turn away before trying an unwitnessed theft.
+  for (let i = 0; i < 40 && (await status()).seen; i++) await steps(15)
+  const now = await status()
+  assert.equal(now.seen, undefined, 'Nobody turned away from the counter in 20 seconds')
+  assert.equal(now.focus, id)
+}
 try {
   await g.open('edge')
   const first = await status()
@@ -25,6 +34,7 @@ try {
   assert.doesNotMatch(await g.prompt(), /Steal/)
   await key('z', 20)
   assert.equal((await status()).focus, table.id)
+  await waitForPrivacy(table.id)
   assert.match(await g.prompt(), /Steal/)
   await snap('table')
   await key('e', 16)
@@ -44,6 +54,7 @@ try {
   await atTable(next.nearby.find((t) => t.id === table.id))
   if (!(await status()).quiet) await g.click('[data-code=KeyZ]')
   await steps(22)
+  await waitForPrivacy(table.id)
   await snap('phone')
   const watchful = await page.locator('#watchful').boundingBox()
   const controls = await page.locator('[data-code=KeyZ]').first().boundingBox()

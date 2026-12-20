@@ -14,6 +14,7 @@ import { streetSound, footfall } from '../sound.js'
 import { S } from '../settings.js'
 import { wares } from '../things/catalogue.js'
 import { population } from './population.js'
+import { forWork } from './folk.js'
 import { distance } from './road.js'
 import { distant } from './distant.js'
 export { population } from './population.js'
@@ -79,7 +80,9 @@ export function town(spec) {
   const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
   function fetchActor(s) {
     if (figures[s.index]) return figures[s.index]
-    const f = performer(crowd, s.d, s.carry, fineFaces)
+    // An imported Character Lab outfit stays intact on the record. On
+    // duty it yields the hands to the job's tools.
+    const f = performer(crowd, forWork(s.d, s.job, s.carry), s.carry, fineFaces)
     f.task = trade?.(f.actor, s) || null
     f.hide()
     return (figures[s.index] = f)

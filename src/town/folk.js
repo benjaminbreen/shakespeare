@@ -1,23 +1,25 @@
 // The people of a place as cast rows for the town (README.md): who each
 // one is, and the round of stops they keep. A place that only says where
 // its people stand or walk gets them made here, with names, trades, days,
-// friends and lines from the data it passes in. Nothing here names a
-// person or a place; the names and lines are the place's own data.
-import { forGame } from '../people.js'
+// friends and lines from the data it passes in.
+import { londoner } from '../people.js'
 import { rng } from '../motion.js'
+import { lot } from '../play/fortunes.js'
 
 const { atan2, hypot, PI, floor } = Math
 
-// Every person the game makes up for a place is made here, so the
-// generator behind it can change in one spot. `context` says where they
-// live and what they do, for a generator that dresses to suit:
-//   kind      'porter', 'woman', 'player' or 'waterman' (the figure)
-//   seed      whole number; the same seed gives the same person
-//   setting   'town' or 'country'
-//   place     the place's id
-//   job       their trade, as the cast row has it
-export function resident(context) {
-  return forGame(context.kind, context.seed)
+// A person's seed belongs to their address and local key. Generating a
+// nearby street or inserting a row must leave that person's face alone.
+export const personSeed = (world, id) => lot('person', world, id) & 0x7fffffff
+
+// The wardrobe uses a few broad districts. Keep the exact place in the
+// person's id so the two villages have different residents.
+const districts = { helen: 'helens', edge: 'east', hamlet: 'village', windsor: 'court' }
+export function resident({ seed, place, setting, ...where }) {
+  return londoner(seed, {
+    ...where,
+    place: districts[place] || (setting === 'country' ? 'village' : place),
+  })
 }
 
 export const stop = (x, z, a, seconds, action = 'idle', load) =>
@@ -46,10 +48,47 @@ export function round(row, random) {
 const humours = ['proud', 'quick', 'merry', 'bold', 'wry']
 // Trades whose goods are in hand all day: a bolt of silk, a basket, a broom.
 export const inHand = new Set(['mercer', 'apple', 'bread', 'sweep', 'ballad', 'goldsmith', 'apothecary'])
+const deliveries = new Set(['porter', 'carrier'])
+// Wares, books and the water bearer's gear have their own poses. A porter
+// may set the load down mid-round. Reserve both hands before building the
+// costume, since its props become part of the skinned mesh.
+export function forWork(profile, job, books = false) {
+  if (!books && !inHand.has(job) && !deliveries.has(job) && job !== 'water' && job !== 'books') return profile
+  if ((!profile.carry || profile.carry === 'none') && (!profile.aid || profile.aid === 'none')) return profile
+  return { ...profile, carry: 'none', aid: 'none' }
+}
 const take = (list, random) => list[floor(random() * list.length) % list.length]
 
+function keyOf(row) {
+  const at = row.stops?.[0] || row
+  return row.key ?? row.story ?? row.name ?? row.seed ?? (at.x + ',' + at.z)
+}
+
+// Reserve written names first and resolve ties by key, independent of
+// the order in which a street's rows are drawn.
+function namesFor(rows, data, seed) {
+  const taken = new Set(rows.map(({ row }) => row.name).filter(Boolean))
+  for (const person of [...rows].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
+    if (person.row.name) {
+      person.name = person.row.name
+      continue
+    }
+    const pool = person.row.kind === 'woman' ? data.names.female : data.names.male
+    if (!pool.length) throw Error('No names for ' + person.id)
+    const start = lot('name', seed, person.id) % pool.length
+    for (let i = 0; ; i++) {
+      const suffix = i < pool.length ? '' : ' ' + (floor(i / pool.length) + 1)
+      const name = pool[(start + i) % pool.length] + suffix
+      if (taken.has(name)) continue
+      taken.add(name)
+      person.name = name
+      break
+    }
+  }
+}
+
 // Cast rows for the people of a place. `rows` are the place's own:
-//   { kind, x, z, a, path, action, aside, name, title, job, stops, until,
+//   { key, kind, x, z, a, path, action, aside, name, title, job, stops, until,
 //     friend, humour, words, carry, ... } — every field but kind, x and z
 //   is optional, and any other field is kept on the person.
 // `data` is the place's book of people (src/places/commons.js has the one
@@ -61,33 +100,35 @@ const take = (list, random) => list[floor(random() * list.length) % list.length]
 //   cries     { job: [cry, ...] }
 // Returns { cast, pairs, calls } for the town.
 export function company({ place, setting, seed, rows, data, wardrobe }) {
-  const random = rng(seed * 7 + 2711)
-  const taken = new Set()
-  const cast = rows.map((row, i) => {
+  const people = rows.map((row) => ({ row, id: row.id ?? place + '.' + keyOf(row) }))
+  if (new Set(people.map((s) => s.id)).size !== people.length) throw Error('Duplicate resident id in ' + place)
+  namesFor(people, data, seed)
+  const cast = people.map(({ row, id, name }) => {
+    const random = rng(lot('round', seed, id))
     const kind = row.kind || 'porter'
-    const female = kind === 'woman'
     const trade = row.job ? row : take(data.trades?.[kind] || [{ job: 'local' }], random)
-    let name = row.name
-    for (let k = 0; !name || (taken.has(name) && k < 40); k++)
-      name = take(female ? data.names.female : data.names.male, random)
-    taken.add(name)
-    const personSeed = row.seed ?? (seed * 31 + i * 977) % 100000
+    const appearance = row.seed ?? personSeed(seed, id)
     const job = trade.job || 'local'
-    const profile =
-      wardrobe?.(personSeed) || resident({ kind, seed: personSeed, setting, place, job })
+    const title = row.title ?? trade.title ?? job
+    const carry = row.carry ?? trade.carry ?? false
+    const profile = wardrobe?.(appearance) || resident({
+      kind, seed: appearance, setting, place, trade: title,
+      rank: row.rank ?? trade.rank, age: row.age ?? trade.age,
+    })
     const { kind: _kind, x, z, a, path, aside, seed: _seed, ...own } = row
     return {
       until: trade.until ?? 2,
       humour: take(humours, random),
-      title: trade.title,
-      carry: trade.carry,
-      loaded: inHand.has(trade.job),
+      title,
+      carry,
+      // A generated round has no stop at which to pick up the load.
+      loaded: inHand.has(job) || (deliveries.has(job) && !row.stops),
       words: data.talk?.length ? take(data.talk, random) : null,
       ...own,
-      profile,
+      profile: forWork({ ...profile, name, job: title, streetDetail: true }, job, carry),
       name,
       job,
-      id: place + '.' + name.toLowerCase().replace(/\W+/g, '-') + '.' + i,
+      id,
       stops: row.stops || round({ ...row, action: row.action || trade.action }, random),
     }
   })
@@ -117,6 +158,7 @@ export function company({ place, setting, seed, rows, data, wardrobe }) {
   for (const s of cast) {
     if (!s.friend || met.has(s.friend) || !data.meet?.length) continue
     met.add(s.name)
+    const random = rng(lot('talk', seed, s.id))
     pairs.push([s.name, s.friend, s.topic || place, ...take(data.meet, random)])
   }
   const calls = {}

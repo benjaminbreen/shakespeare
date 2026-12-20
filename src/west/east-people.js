@@ -3,7 +3,7 @@
 import { Group, MathUtils } from 'three'
 import { distant } from '../town/distant.js'
 import { makePerson } from '../players.js'
-import { forGame } from '../people.js'
+import { resident } from '../town/folk.js'
 import { contact } from '../inn.js'
 import { rng } from '../motion.js'
 import { clock, standing } from '../world/clock.js'
@@ -59,9 +59,9 @@ export function eastPeople(root, seed) {
   root.add(group)
   const random = rng(seed ^ 0x129b8)
   const company = []
-  function citizen(kind, until) {
+  function citizen(kind, until, trade) {
     const index = company.length
-    const d = { ...forGame(kind, (seed + 1543 * (index + 1)) & 0x7fffffff, { place: 'east' }) }
+    const d = resident({ kind, seed: (seed + 1543 * (index + 1)) & 0x7fffffff, place: 'east', trade })
     d.streetDetail = true
     d.slot = 4600 + index
     const s = { index, d, speed: 0, shift: 0, offset: random() * 93, until }
@@ -91,24 +91,25 @@ export function eastPeople(root, seed) {
 
   // Keepers stand under the canvas behind each counter. The carters
   // stand alongside the load, away from the shafts and wheels.
-  function keeper(kind, x, z, facing) {
-    const s = citizen(kind, 18)
+  function keeper(kind, trade, x, z, facing) {
+    const s = citizen(kind, 18, trade)
     Object.assign(s, { x, z, facing })
     // Keepers work at the counter: an apron, no cloak or gown over it.
     s.d.apron = s.d.female ? 'linen' : 'leather'
     s.d.outer = 'none'
+    s.d.carry = s.d.aid = 'none'
     if (s.d.female) {
       s.d.hat = 'coif'
       // The cloth sellers need to see past a tall stack of folded wool.
       s.d.height = Math.max(169, s.d.height)
     }
   }
-  keeper('porter', -4.46, 84.38, -2.92)
-  keeper('woman', 3.96, 91.11, -PI / 2)
-  keeper('porter', -5.48, 113.54, PI / 2)
-  keeper('woman', 17.91, 143.34, PI)
-  keeper('porter', -7.37, 141.77, -1.41)
-  keeper('woman', -21.68, 135.09, PI / 2)
+  keeper('porter', 'Carter', -4.46, 84.38, -2.92)
+  keeper('woman', 'Cloth seller', 3.96, 91.11, -PI / 2)
+  keeper('porter', 'Fruit seller', -5.48, 113.54, PI / 2)
+  keeper('woman', 'Cloth seller', 17.91, 143.34, PI)
+  keeper('porter', 'Carter', -7.37, 141.77, -1.41)
+  keeper('woman', 'Fruit seller', -21.68, 135.09, PI / 2)
 
   // Two customers confer in the bay of the market hall. They face
   // one another and take turns speaking, clear of the arcade posts.

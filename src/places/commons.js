@@ -9,6 +9,7 @@
 // gathering apples and turning pigs into the woods for acorns (pannage).
 // In 1593 the plague closed the London playhouses, and the weekly bills of
 // mortality counted the dead.
+import { personSeed, resident } from '../town/folk.js'
 
 export const names = {
   male: [
@@ -23,16 +24,60 @@ export const names = {
   ],
 }
 
+// Local keys persist when a stop moves or another neighbour arrives.
+// Keep the old path phase draws in the scenery stream so the buildings
+// beyond these people keep their existing seeds.
+export function streetRows(place, detail) {
+  const here = (key, kind, x, z, a, span) => ({
+    key, kind, x, z, a, path: span ? { x: 0, z: span, phase: detail() * 6 } : null,
+  })
+  if (place === 'edge') return [
+    here('road', 'woman', 2, 1.22, 0, 12),
+    here('lane', 'porter', -3.16, -7.94, -0.6, 7),
+    here('east', 'porter', 9.17, -11.57, 1),
+    here('west', 'player', -4.2, -6.71, 1.34),
+    here('south', 'woman', 3.35, 14.2, 2.18),
+  ]
+  if (place === 'village') return [
+    here('stall', 'woman', -4.12, 2.66, -1.2),
+    here('road', 'player', 1.11, 0, 1, 13),
+    here('east', 'porter', 3.6, -15.31, 2.23),
+    here('lane', 'woman', -2, -14, 0.2, 5),
+  ]
+  if (place === 'hamlet') return [
+    here('green', 'woman', -3.97, -0.2, 0, 2),
+    here('north', 'porter', 7.88, -14.04, 0.8),
+    here('pond', 'porter', 5.08, 3.52, -0.63),
+  ]
+  return []
+}
+
+const shopTrades = {
+  stationer: 'Stationer', mercer: 'Mercer', cloth: 'Draper', weaver: 'Weaver',
+  goldsmith: 'Goldsmith', bakehouse: 'Baker', grocer: 'Grocer', potter: 'Potter',
+  fruit: 'Fruit seller', fish: 'Fish seller',
+}
+
+// A counter or a bench has its own occupant. Leave both hands free for
+// the table and keep the seller's trade tied to the shop sign.
+export function indoorProfile(place, room, index) {
+  const seed = personSeed(room.seed, room.id + '.' + index)
+  const trade = shopTrades[room.trade]
+  const rank = trade ? undefined : ['poor', 'artisan', 'citizen', 'merchant'][seed % 4]
+  const profile = resident({ seed, place, trade, rank, indoors: true })
+  return { ...profile, carry: 'none', aid: 'none' }
+}
+
 // Trades by figure. `job` picks the work pose and what is carried
 // (src/town/trade.js): carrier, porter, apple, bread and sweep carry goods.
 // `until` is the last hour they are out: 0 morning, 1 evening, 2 night.
 const trades = {
   country: {
     porter: [
-      { job: 'work', title: 'Ploughman', action: 'work', until: 1 },
-      { job: 'work', title: 'Hedger', action: 'work', until: 1 },
+      { job: 'work', title: 'Ploughman', rank: 'poor', action: 'work', until: 1 },
+      { job: 'work', title: 'Hedger', rank: 'poor', action: 'work', until: 1 },
       { job: 'carrier', title: 'Carter', until: 1 },
-      { job: 'local', title: 'Swineherd', until: 1 },
+      { job: 'local', title: 'Swineherd', rank: 'poor', until: 1 },
       { job: 'porter', title: 'Labourer', action: 'work', until: 1 },
     ],
     woman: [
@@ -44,8 +89,8 @@ const trades = {
     ],
     player: [
       { job: 'local', title: 'Yeoman', until: 2 },
-      { job: 'local', title: 'Churchwarden', until: 1 },
-      { job: 'carrier', title: 'Miller’s man', until: 1 },
+      { job: 'local', title: 'Churchwarden', rank: 'citizen', until: 1 },
+      { job: 'carrier', title: 'Miller’s man', rank: 'servant', until: 1 },
     ],
   },
   town: {

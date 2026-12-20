@@ -874,6 +874,9 @@ export function londoner(seed, where = {}) {
   // The poorest go bare-legged.
   if (rule.ragged && !female && rnd() < 0.4) d.colors[4] = d.skin
   d.seed = seed
+  // The lab slot identifies a pattern shared by many residents. Clothing
+  // cuts and motion should stay with the person across changes of face.
+  d.personalSeed = seed >>> 0
   d.slot = template.slot
   return d
 }

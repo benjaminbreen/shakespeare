@@ -368,7 +368,7 @@ function solve(c, p, actor, state, dt, forces) {
       push = (x * across + z * velocity) / direction
     const rear = clamp(-push, 0, 1),
       edge = 1 - abs(push)
-    const phase = (state.clock || 0) * 8.1 + i * da * 3 + actor.profile.slot
+    const phase = (state.clock || 0) * 8.1 + i * da * 3 + (actor.profile.personalSeed ?? actor.profile.slot)
     const billow = rear * (0.022 * pace + 0.058 * run) + 0.052 * abs(spin)
     const wave = flutter * sin(phase) * 0.016 + sin(phase * 1.05) * (0.005 * pace + 0.008 * run)
     const shake = 0.041 * legBias * x * (1 + z) * 0.5 + 0.021 * toeBias * x * (1 - z) * 0.5
@@ -548,7 +548,7 @@ export function drape(actor, state, dt) {
     const back = -velocity * (0.05 + 0.05 * run)
     const x = pull(p.capeX, -0.04 * across - 0.03 * turn * 0.1, -0.35 * ax, 7.5, 0.16, dt)
     const z = pull(p.capeZ, back, -0.35 * az, 7.5, 0.2, dt)
-    const flap = 0.008 * min(speed, 2) * sin((state.clock || 0) * 7.3 + actor.profile.slot)
+    const flap = 0.008 * min(speed, 2) * sin((state.clock || 0) * 7.3 + (actor.profile.personalSeed ?? actor.profile.slot))
     p.cape.x = x + 0.5 * flap
     p.cape.z = z + flap
     p.cape.y = 0.6 * (x * x + z * z) / 0.3

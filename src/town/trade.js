@@ -213,6 +213,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     // in protest. Leave the other arm available to support a load.
     function gesture(l) {
       const { d } = l
+      if (actor.holds?.[d]) return
       const strong = d === air
       const h = strong ? 1 : 0.47
       const pose = (mix, x, y, z, lift, yaw = 0, roll = 0) =>

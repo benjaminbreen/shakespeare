@@ -2,26 +2,28 @@
 // City. Everyone in the street is the town's (src/town/).
 import { G, sin, cos, atan2, hypot, abs } from './session.js'
 import { makePerson } from '../players.js'
+import { indoorProfile } from '../places/commons.js'
 import { contact } from '../inn.js'
 import { scene } from './stage.js'
 
-// The same small company can play customers at a dozen different inns.
-// A seat keeps its casting when its room is rebuilt. Only the nearest
-// rooms in sight need a performer, even in a street of open shops.
-const company = []
-function performer(slot) {
-  const kind = ['porter', 'player', 'woman', 'porter', 'woman', 'player', 'porter', 'woman'][slot]
-  const actor = makePerson(kind, 480 + slot * 37)
+// Keep up to eight figures ready. A room can lose its mesh and regain
+// the same occupants even if two nearby seats share an animation slot.
+const company = new Map()
+function performer(place, room, index) {
+  const key = room.id + '.' + index
+  if (company.has(key)) return company.get(key)
+  const profile = indoorProfile(place, room, index)
+  const actor = makePerson(profile.kind, profile.seed, profile)
   actor.root.visible = false
   scene.add(actor.root)
   actor.shade = contact(scene, 0.8, 0.71)
+  company.set(key, actor)
   return actor
 }
 
 export function indoors(dt) {
   const { p, t, place } = G
-  for (const m of company) {
-    if (!m) continue
+  for (const m of company.values()) {
     m.root.visible = m.shade.visible = false
     // A standing keeper occupies a small part of the floor behind the
     // counter. Once the keeper leaves, Will can stand in that spot.
@@ -45,8 +47,7 @@ export function indoors(dt) {
     const phrase = (t + (q.seed >>> 5) % 17) % 10.6
     for (const [index, seat] of q.people.entries()) {
       const { slot, position: [x, y, z], angle } = seat
-      const m = company[slot] ??= performer(slot)
-      if (m.root.visible) continue
+      const m = performer(place.id, q, index)
       if (seat.counter) {
         q.parts.push(seat.counter)
         m.parts = q.parts
@@ -76,5 +77,17 @@ export function indoors(dt) {
       })
       m.seat = seat
     }
+  }
+  for (const [key, m] of company) {
+    if (company.size <= 8) break
+    if (m.root.visible) continue
+    company.delete(key)
+    scene.remove(m.root, m.shade)
+    m.root.traverse((o) => {
+      o.geometry?.dispose()
+      o.skeleton?.dispose()
+    })
+    m.shade.geometry.dispose()
+    m.shade.material.dispose()
   }
 }

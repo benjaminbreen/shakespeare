@@ -4,7 +4,8 @@ import * as T from 'three'
 import { Batch, group, tau, tint, raw } from './players/geometry.js'
 import { rings, sweep, sheet } from './players/sculpt.js'
 import { makeTraits, lockMaterial } from './players/likeness.js'
-import { portrait } from './players/portrait.js'
+import { chinDepthBelowPivot, portrait } from './players/portrait.js'
+import { measure } from './players/measure.js'
 import { Figure, streetPattern } from './players/detail.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
@@ -200,8 +201,8 @@ function carryArm({ d, shoulder, elbow, wrist }, hold) {
     shoulder.rotation.z += d * 0.07
     elbow.rotation.x = -0.12
   } else if (hold === 'forward') {
-    shoulder.rotation.x = -0.12 + (sx - base) * 0.3
-    elbow.rotation.x = -0.95
+    shoulder.rotation.x = -0.32 + (sx - base) * 0.2
+    elbow.rotation.x = -0.56
   } else if (hold === 'front') {
     shoulder.rotation.x = -0.2 + (sx - base) * 0.1
     shoulder.rotation.z = d * 0.02
@@ -247,11 +248,11 @@ function band(b, y, x, z, h, c, offset = 0) {
     c,
   )
 }
-function calf(b, c, style, side) {
+function calf(b, c, style, side, bare) {
   const high = style === 'boots'
   const laced = style === 'startups'
   if (high) c = 0x503223
-  b.kind = high ? kinds.leather : kinds.knit
+  b.kind = high ? kinds.leather : bare ? kinds.skin : kinds.knit
   const leg = [
     // The calf is fuller on the inside lower down. The line from the
     // kneecap to the ankle stays much straighter than the back of the leg.
@@ -311,8 +312,10 @@ function calf(b, c, style, side) {
       const y = -0.43 + 0.032 * i
       for (const s of sides) b.rod([s * 0.012, y, 0.042], [-s * 0.012, y + 0.016, 0.043], 0.0018, 0x2a1d16, 4)
     }
-  } else if (S.figures.build === 'tailored') band(b, -0.072, 0.0563, 0.0622, 0.008, tint(c, 0.87), -0.004)
-  else band(b, -0.072, 0.058, 0.064, 0.017, tint(c, 0.77), -0.004)
+  } else if (!bare) {
+    if (S.figures.build === 'tailored') band(b, -0.072, 0.0563, 0.0622, 0.008, tint(c, 0.87), -0.004)
+    else band(b, -0.072, 0.058, 0.064, 0.017, tint(c, 0.77), -0.004)
+  }
 }
 function shoe(b, style) {
   b.kind = kinds.leather
@@ -732,7 +735,7 @@ function tailor(d, shape) {
           // the waist and belly beneath, so below the chest it takes the
           // figure's widest measure instead.
           if (y < 0.36 && g.uv[(2 * k) / 3 + 1] > outerMark - 0.5) {
-            const t = T.MathUtils.smoothstep(y, 0.36, 0.2)
+            const t = 1 - T.MathUtils.smoothstep(y, 0.2, 0.36)
             xScale = lerp(xScale, max(1, breadth, hipSpan), t)
             zScale = lerp(zScale, max(1, bulk, hipSpan), t)
           }
@@ -789,50 +792,31 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const will = kind === 'will',
     female = profile.female,
     actor = kind === 'player'
-  const rng = random(profile.slot + 286)
-  const drop =
-    profile.collar === 'open'
-      ? 0.028
-      : ['band', 'kerchief', 'partlet'].includes(profile.collar)
-        ? 0.017
-        : profile.collar === 'small'
-          ? 0.008
-          : 0
-  const d = { ...profile, seed: profile.slot, fine: fine || will }
+  // A generated resident can share a cast template with dozens of others.
+  // The template's slot stays fixed for saved lab edits. The resident keeps
+  // their own cut, stance, gestures and timing across changes of scene.
+  const id = profile.personalSeed ?? profile.slot
+  const rng = random(id + 286)
+  const d = { ...profile, seed: id, fine: fine || will }
   const { colors } = d
   const traits = makeTraits(profile)
   const skin = traits.skin
-  // Shorter adults have substantial heads, wrists and ribcages at the
-  // smaller scale. Grade them separately from the length of the bones.
-  const height = profile.height / 177.5
-  // A child is not a small adult: the head is large for the body, the legs
-  // short, the shoulders narrow and the limbs slender. `youth` runs from 1
-  // at four years old to nothing at eighteen. Shortness in a child comes
-  // from age, so it does not thicken the body as it does in a short adult.
-  const youth = T.MathUtils.clamp((18 - (profile.age ?? 30)) / 14, 0, 1)
-  const compact = (1 - height) * (1 - T.MathUtils.smoothstep(youth, 0, 0.35))
-  const breadth = (0.905 + 0.148 * d.shoulders + 0.054 * d.weight + 0.315 * compact) * (1 - 0.1 * youth)
-  const waist = min(1.47, 1 + 0.207 * d.waist + 0.225 * d.weight + 0.45 * compact + 0.05 * youth)
-  const bulk = 0.994 + 0.17 * d.weight + 0.045 * d.shoulders + 0.42 * compact
-  const hipSpan = (0.958 + 0.175 * d.hips + 0.105 * d.weight + 0.37 * compact) * (1 - 0.06 * youth)
-  const arm = 0.941 + 0.126 * d.limbs + 0.084 * d.weight + 0.395 * compact
-  const calfScale = 1.01 + 0.105 * d.limbs + 0.074 * d.weight + 0.375 * compact
-  // A four-year-old's head is some 80 per cent of an adult's, on a body
-  // little more than half the height.
-  const headSize = T.MathUtils.lerp(
-    1.055 + 0.56 * (1 - height),
-    (1.055 * (1 - 0.2 * youth)) / height,
-    T.MathUtils.smoothstep(youth, 0, 0.3),
-  )
-  const leg = (0.96 + 0.053 * d.legs - 0.114 * compact) * (1 - 0.09 * youth),
-    L = 0.438 * leg,
-    hip = 2 * L + 0.079
-  const torso = 1 - (hip - 0.936 + 0.177 * (headSize - 1)) / 0.639
+  const measurements = measure(d)
+  const { height, youth, compact, breadth, waist, hipSpan, arm, headSize, leg, L, hip, torso } = measurements
+  // The head belongs to the skeleton. Fit the linen under the jaw without
+  // lifting the ears, eyes and drinking contact when the collar changes.
+  const drop = 0.01 + 0.004 * traits.neck + 0.002 * d.weight + 0.012 * youth
   d.neckDrop = drop / torso
-  const hatSize = headSize + 0.028 * d.faceWidth
+  const chin = chinDepthBelowPivot(traits)
+  d.chinY = 0.639 - (drop + 0.54 * headSize * chin) / torso
+  // Size the throat to the head as well as the shoulders. The lab can
+  // give a child any height, even before the body has been refitted.
+  d.neckScale = 1 + youth * T.MathUtils.clamp(0.4 * (headSize - 1.48), -0.22, 0.055)
+  d.neckWidth = 1 + 0.075 * d.weight + 0.37 * traits.faceBreadth + 0.27 * traits.jawAngle - (female ? 0.04 : 0)
+  const hatSize = headSize * (1 + 0.21 * traits.faceBreadth + 0.3 * traits.crownWidth)
   const costume = rig(
     root,
-    tailor(d, { breadth, bulk, waist, hipSpan, arm, leg, torso, hatSize, calfScale, compact }),
+    tailor(d, { ...measurements, hatSize }),
   )
   const { part, blend, finish } = costume
   const hips = part(root, 0, hip, 0, 'Hips', (b) => {
@@ -931,7 +915,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       blend(thigh, spine, (y) => ramp(y, -0.134 * leg, 0.022 * leg))
       blend(spine, thigh, (y, x) => 0.35 * ramp(-y, -0.04, 0.068) * ramp(side * x, 0, 0.08))
     }
-    const knee = part(thigh, 0, -L, 0, 'Knee', (b) => calf(b, colors[4], d.shoes, side))
+    const knee = part(thigh, 0, -L, 0, 'Knee', (b) => calf(b, colors[4], d.shoes, side, colors[4] === d.skin))
     const ankle = part(knee, 0, -L, 0, 'Ankle', (b) => shoe(b, d.shoes))
     return {
       d: side,
@@ -974,8 +958,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   if (aidItem !== 'none') {
     const bone = grip(armOn(1), 'Aid', (b) => aid(b, aidItem, d))
     holds[1] = carryHolds[aidItem]
-    // Under a long cloak the stick is held forward, out through the front.
-    if (d.outer === 'longcloak' && holds[1] === 'stick') holds[1] = 'forward'
+    // The top of a staff must also clear a short cape at the shoulder.
+    if ((d.outer === 'longcloak' || (d.outer === 'cloak' && aidItem === 'staff')) && holds[1] === 'stick')
+      holds[1] = 'forward'
     // A bill rides sloped back over the shoulder; the rest stand upright.
     uprights.push({ bone, tilt: aidItem === 'bill' ? -0.55 : aidItem === 'crutch' ? 0.02 : 0.08, roll: aidItem === 'bill' ? -0.08 : 0 })
   }
@@ -988,9 +973,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     rowing = 0,
     sprint = 0
   const offset = rng() * tau
-  const poise = sin(profile.slot * 7.7)
-  const plant = cos(profile.slot * 1.395)
-  const ease = sin(profile.slot * 2.1)
+  const poise = sin(id * 7.7)
+  const plant = cos(id * 1.395)
+  const ease = sin(id * 2.1)
   const armDrive = T.MathUtils.clamp(1 + 0.073 * plant - 0.071 * d.weight - 0.052 * d.stoop, 0.84, 1.13)
   const carriage = 1 - 0.13 * traits.reserve + 0.056 * poise
   const distance2 = (limb, shift) => (limb.restX - shift) ** 2 + limb.restZ ** 2
@@ -998,7 +983,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     nextFace = 0
   // What the eyes, the weight and the mouth are doing from one frame to the next.
   const chance = (n) => {
-    const v = sin(n * 127.1 + profile.slot * 311.7) * 43758.5453
+    const v = sin(n * 127.1 + id * 311.7) * 43758.5453
     return v - Math.floor(v)
   }
   const eyes = {
@@ -1016,7 +1001,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     blinks: 0,
   }
   const preferredHand = chance(8.7) < 0.72 ? -1 : 1
-  const tableHand = sin(seed * 5.21) < 0 ? -1 : 1
+  const tableHand = sin(id * 5.21) < 0 ? -1 : 1
   const weight = {
     side: poise < 0 ? -1 : 1,
     on: poise < 0 ? -1 : 1,
@@ -1133,7 +1118,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const hipY = hip - lift - gait * run * (0.065 * over * over + 0.004)
     const sideStep = (0.028 - 0.012 * run) * gait * over * b.sway
     const walkness = gait * (1 - run) * (1 - seated)
-    const beatHand = bench && acting.table ? max(speaking, 0.49 * max(0, sin(q * (1 + plant * 0.15) + seed * 0.38)) ** 6) : 0
+    const beatHand = bench && acting.table ? max(speaking, 0.49 * max(0, sin(q * (1 + plant * 0.15) + id * 0.38)) ** 6) : 0
     // Free gait and the planted solver use different stride references.
     // Begin the arm drive as the opposite knee recovers under the hips.
     const phaseArm = acting?.planted ? phase - 0.11 - 0.36 * run : phase - PI * 0.5 + (0.5 - support) * 1.13
@@ -1361,7 +1346,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
         'XYZ',
       )
-      if (holds[d] && !bench && !acting?.planted) carryArm(limb, holds[d])
+      if (holds[d] && !bench) carryArm(limb, holds[d])
       if (bench) {
         const table = acting.table && d === tableHand
         restHand(limb, spine, hips, height, table, table ? beatHand : 0)

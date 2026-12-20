@@ -23,9 +23,13 @@ const part = save.section('city', {
 })
 export function lastLayout() {
   part.adopt()
-  const n = Number(save.meta()?.seed)
-  if (Number.isInteger(n) && n > 0 && n <= 999999 && readWalk(n)) return n
-  return 1593
+  // A game begun in the countryside can have residents and memories
+  // before Will has ever set foot in Cheapside.
+  const meta = save.meta()
+  const n = Number(meta?.seed)
+  if (!Number.isInteger(n) || n < 1 || n > 999999) return 1593
+  if (meta.place && meta.place !== 'city') return n
+  return readWalk(n) ? n : 1593
 }
 export function readWalk(seed) {
   const data = part.read(seed)
