@@ -103,23 +103,30 @@ dressMaterial.onBeforeCompile = (s) => {
      if(share.z>.01) weave+=share.z*clothWeave(fabric.xy,kind,fine,mid,coarse);
      if(share.y>.01) weave+=share.y*clothWeave(fabric.xz,kind,fine,mid,coarse);
    }
-   // Soft folds where the cloth bunches at the elbow, knee, waist and cuff.
-   float bunch=1.-smoothstep(.16,.4,footprint*42.);
-   // Short, broken wrinkles running round the limb, not a regular stripe.
-   vec2 across=vec2((fabric.x+fabric.z)*11.+.6*sin(fabric.y*40.),fabric.y*95.);
-   float wrinkle=smoothstep(.42,.9,clothNoise(across))*(.6+.4*clothNoise(across*vec2(3.,.5)+5.));
-   float fold=vWorn.z*textile*lookCreases*bunch*wrinkle;
-   float relief=.0003*weave.x-.0026*fold;
-   diffuseColor.rgb*=(1.+weave.y)*(1.-.2*fold);
+   // Folds where the cloth bunches at the elbow, armpit, knee, waist and
+   // cuff: broken ridges running round the limb, a few centimetres apart,
+   // that light and shade like real gathers. Elsewhere long, shallow drape
+   // folds keep a sleeve or a leg from reading as a smooth tube. Both fade
+   // once a fold is narrower than a few pixels.
+   float bunch=1.-smoothstep(.2,.45,footprint*14.);
+   vec2 across=vec2((fabric.x+fabric.z)*5.+.5*sin(fabric.y*17.),fabric.y*38.);
+   float ridge=clothNoise(across)+.45*clothNoise(across*vec2(1.7,2.1)+3.)-.72;
+   float gather=vWorn.z*textile*lookCreases*bunch;
+   vec2 along=vec2((fabric.x-fabric.z)*26.+.8*sin(fabric.y*6.),fabric.y*3.5);
+   float drape=(clothNoise(along)-.5)*woven*lookCreases*bunch*(1.-.6*vWorn.z);
+   float relief=.0003*weave.x+.045*gather*ridge+.012*drape;
+   diffuseColor.rgb*=(1.+weave.y)*(1.+.5*gather*ridge-.45*gather*max(0.,-ridge))*(1.+.35*drape);
    // Grime at the hems, cuffs and knees and splashed up from the street.
    // Sun and washing pale the shoulders. All of it in proportion to wear.
    float wear=vWorn.x;
    float ground=1.-smoothstep(.04,.5,fabric.y);
    float blot=smoothstep(.25,.8,clothNoise(fabric.xz*34.+fabric.y*vec2(22.,47.)))*(.7+.3*clothNoise(fabric.xy*160.));
    float soil=wear*textile*clamp(vWorn.y+.6*ground,0.,1.)*blot;
+   // A worn garment is grubby all over in broad patches, not only at the hems.
+   float grime=wear*wear*textile*smoothstep(.3,.75,clothNoise(fabric.xy*7.+fabric.z*5.));
    // Dust and mud: a little lighter than dark cloth, darker than pale.
    vec3 dirt=mix(diffuseColor.rgb*.62,vec3(.27,.22,.16),.55);
-   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,.75*soil);
+   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,min(1.,.85*soil+.45*grime));
    float tone=dot(diffuseColor.rgb,vec3(.3,.59,.11));
    float sun=wear*woven*(.12+.5*smoothstep(.35,.95,rest.y)*smoothstep(1.05,1.3,fabric.y));
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone)*1.08+.015,.42*sun);
@@ -1330,5 +1337,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   self.update = update
   update(0, 0)
   previous = false
+  // Measure the cloth now, so its folds and wear show from the first frame.
+  root.traverse((o) => o.name === 'Costume' && fitWear(o, true))
   return self
 }
