@@ -55,6 +55,7 @@ const groups = {
   ],
   // The City's people, market and chase.
   city: [
+    ['town', node('town.mjs')],
     ['continuity', node('continuity.mjs')],
     ['hill', node('hill.mjs')],
     ['cheap', node('cheap.mjs')],
