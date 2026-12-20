@@ -1,16 +1,19 @@
 // Interpretive timber lodging. Metres from the centre of the south door.
 // Nothing in this elevation or its furnishings is a surviving house plan.
 import * as T from 'three'
-import { Frame, mul, texture } from '../places/craft.js'
+import { Frame, mul, texture, timber } from '../places/craft.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
 import { plants, wares } from '../things/catalogue.js'
 import { chamber } from './lodging-room.js'
 
 const { PI, cos, sin, abs } = Math
-const oak = 0x72432a,
-  old = 0x492b21,
-  edge = 0xa36a39,
+// The frame is warm brown oak from the palette every house shares: a well
+// kept house, a generation old. The deep members are in shade and the
+// arrises catch the light.
+const oak = timber(0.53).colour,
+  old = mul(oak, 0.74),
+  edge = mul(oak, 1.2),
   lime = 0xf4d9ac,
   lead = 0x322f2d,
   verdigris = 0x2a6256,
