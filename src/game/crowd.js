@@ -14,6 +14,7 @@ function performer(place, room, index) {
   if (company.has(key)) return company.get(key)
   const profile = indoorProfile(place, room, index)
   const actor = makePerson(profile.kind, profile.seed, profile)
+  actor.sheltered = true
   actor.root.visible = false
   scene.add(actor.root)
   actor.shade = contact(scene, 0.8, 0.71)

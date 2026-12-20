@@ -6,6 +6,7 @@ import { foods, wares } from '../things/catalogue.js'
 import { bookFor, byId } from '../things/books.js'
 import { greyhoundShop } from '../west/greyhound.js'
 import { streetRoom } from './street-rooms.js'
+import { candleFlame } from './wicks.js'
 import { looseStool } from './room-objects.js'
 import { tavern } from '../south/pauls-head.js'
 
@@ -142,12 +143,8 @@ function kit(b, o) {
         b.rod([u, a - 0.004, v], [u, end, v], 0.0042, 0xffe2ab, 6, 0.0025)
         b.oval(u, end, v, 0.008, 0.014, 0.008, 0xffedc4)
       }
-      b.cyl(x, a + 0.023, z, 0.011, 0.005, 0.015, 0xffb42a, 10, null, 'flame')
-      b.cyl(x + 0.002, a + 0.048, z, 0.001, 0.011, 0.037, 0xffedaa, 10, [0, 0, -0.11], 'flame')
-    } else {
-      b.box(x, a + 0.034, z, 0.019, 0.046, 0.019, 0xffe17d, [0.03, 0, -0.13], 'flame')
-      b.box(x + 0.005, a + 0.062, z, 0.009, 0.021, 0.008, 0xffb83a, [0, 0, -0.18], 'flame')
     }
+    candleFlame(b, x, a + 0.014, z, 0.059)
     o.lamp(x, y + 0.337 + h, z, power, 'wick')
   }
   const hang = (x, z, y = 1.96, power = 2.1) => {

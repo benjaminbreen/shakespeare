@@ -6,6 +6,7 @@ import * as T from 'three'
 import { Frame, wet, mul } from '../places/craft.js'
 import { fabric, linen } from '../places/line-cloth.js'
 import { rng } from '../motion.js'
+import { streetGust } from '../world/air.js'
 import { mark } from '../things/labels.js'
 import { plants, wares } from '../things/catalogue.js'
 
@@ -278,23 +279,28 @@ function drift(root, r, clusters) {
     [12, -91, 20, 18, 12],
     [10, -116, 22, 28, 18],
   ]
-  const showers = []
+  const showers = [], shownIds = new Int16Array(count)
   for (const [x, z, w, d, n] of groups)
     for (let i = 0; i < n; i++) {
       const id = showers.length
       showers.push([x + w * (r() - 0.5), z + d * (r() - 0.5), r() * tau, r() * 3 + 1.3, r() * 0.078 + 0.044])
       mesh.setColorAt(id, colour.set(withered[id % withered.length]))
+      shownIds[id] = id
     }
   return (t, p) => {
+    let shown = 0
     for (let i = 0; i < showers.length; i++) {
       const [x, z, a, s, k] = showers[i]
+      const distance = (x - p.x) ** 2 + (z - p.z) ** 2
+      if (distance >= 47 * 47) continue
       const u = (a + t * (0.111 + 0.015 * s)) % 1
       const q = t * s + a
-      const lift = 1.05 + 0.47 * sin(t * 1.61 + x * 0.33 + z * 0.08)
+      const gust = streetGust(t, x, z)
+      const lift = 0.96 + 0.74 * gust
       const wind = 0.76 * sin(q * 0.48) + 0.55 * sin(0.67 * q + a)
-      let X = x + wind + lift * (u - 0.5) * 2
-      let Z = z + 0.68 * cos(q * 0.71) + u * 1.6
-      let Y = max(0.026, (1 - u) * 6.19 + 0.26 * cos(1.46 * q) + 0.37 * wind)
+      let X = x + wind + lift * (u - 0.5) * 2 + gust * 1.28
+      let Z = z + 0.68 * cos(q * 0.71) + u * 1.6 + gust * 0.61
+      let Y = max(0.026, (1 - u) * 6.19 + 0.26 * cos(1.46 * q) + 0.37 * wind + 0.41 * gust)
       const dx = X - p.x,
         dz = Z - p.z
       const push = max(0, 1 - (dx * dx + dz * dz + Y * Y) * 0.71)
@@ -304,11 +310,18 @@ function drift(root, r, clusters) {
       dummy.position.set(X, Y, Z)
       dummy.rotation.set(0.34 * q + 0.61 * sin(q), q * 0.78, a + q * 0.47)
       const size = k * min(1, u * 9, (1 - u) * 9) * (1 - 0.44 * wet.value)
-      dummy.scale.setScalar(abs(z - p.z) > 47 ? 0 : size)
+      dummy.scale.setScalar(size * min(1, (47 * 47 - distance) / 500))
       dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
+      if (shownIds[shown] !== i) {
+        mesh.setColorAt(shown, colour.set(withered[i % withered.length]))
+        mesh.instanceColor.needsUpdate = true
+        shownIds[shown] = i
+      }
+      mesh.setMatrixAt(shown++, dummy.matrix)
     }
-    mesh.instanceMatrix.needsUpdate = true
+    mesh.count = shown
+    mesh.visible = shown > 0
+    if (shown) mesh.instanceMatrix.needsUpdate = true
   }
 }
 
@@ -342,8 +355,8 @@ function sweepings(b, land, x, z, r, n = 23, leaves = false) {
           point(0.26 * k, 0.71 * w * m, 0.011),
           tip,
           c,
-          'base',
-          null,
+          'scatter',
+          [X, Z],
           [0.56, 0.89, m < 0 ? 0.86 : 1.17, 1],
         )
     } else {

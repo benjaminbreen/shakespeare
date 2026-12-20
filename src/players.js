@@ -9,6 +9,7 @@ import { measure } from './players/measure.js'
 import { Figure, streetPattern } from './players/detail.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
+import { followThrough } from './players/drape.js'
 import { gesture, mouthing } from './players/speech.js'
 import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
@@ -468,11 +469,14 @@ function bag(b) {
     b.rod([-0.018, y, -0.071], [0.018, y, -0.071], 0.0035, brass)
   }
   b.rod([0, -0.069, -0.074], [0, -0.052, -0.073], 0.002, brass)
-  // A writing quill is a hand and a half long, with most of the barbs cut away.
-  const q = S.figures.build === 'tailored' ? 0.66 : 1
-  const along = (t) => [0.034 + 0.093 * q * t, 0.061 + 0.387 * q * t, -0.007 - 0.114 * q * t]
+}
+
+// Subdivide the shaft so it bends in the same curve as the barbs.
+function quill(b, q) {
+  const along = (t) => [0.093 * q * t, 0.387 * q * t, -0.114 * q * t]
   b.kind = kinds.linen
-  b.rod(along(0), along(1), 0.0039 * (q < 1 ? 0.85 : 1), linen)
+  const r = 0.0039 * (q < 1 ? 0.85 : 1)
+  sweep(b, Array.from({ length: 10 }, (_, i) => [...along(i / 9), r]), linen, 5)
   for (const d of sides) {
     sheet(
       b,
@@ -829,7 +833,11 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     jacket = top(b, d)
   })
   const satchel = will && !workshop && part(hips, -0.091 * hipSpan, 0.018, -0.175 * hipSpan, 'Satchel', bag)
+  let pen
   if (satchel) {
+    const q = S.figures.build === 'tailored' ? 0.66 : 1
+    pen = part(satchel, 0.034, 0.061, -0.007, 'Quill', (b) => quill(b, q))
+    blend(pen, satchel, (y) => 1 - T.MathUtils.clamp(y / (0.387 * q), 0, 1))
     const leather = part(spine, 0, 0, 0, 'Strap', (b) => strap(b, jacket))
     blend(leather, satchel, (y) => 1 - T.MathUtils.smoothstep(y, 0.083 * torso, 0.134 * torso))
   }
@@ -904,6 +912,12 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const ramp = T.MathUtils.smoothstep
     blend(shoulder, bend, (y) => 1 - ramp(y - elbow.position.y, 0, 0.105))
     blend(elbow, bend, (y) => ramp(y, -0.105, 0))
+    // The linen at the free edge of a fine cuff yields as the arm swings.
+    let lace
+    if (!bare && (d.outfit === 'velvet' || d.outfit === 'gown')) {
+      lace = part(elbow, 0, -0.261, 0, 'Lace')
+      blend(elbow, lace, (y) => ramp(-y, 0.263, 0.284))
+    }
     blend(shoulder, spine, (y, x) => 0.6 * ramp(y, -0.075, 0.05) * ramp(-side * x, 0, 0.065))
     const grasp = workshop ? null : fingers(costume, wrist, side, skin, handScale, d.fine)
     if (grasp) {
@@ -924,6 +938,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       shoulder,
       elbow,
       wrist,
+      lace,
       grasp,
       thigh,
       knee,
@@ -1022,8 +1037,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     speakingSince,
     lastYaw,
     turn = 0
-  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, limbs, hip, holds, uprights, say: null }
+  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, pen, limbs, hip, holds, uprights, say: null }
   // Each person's own way of walking. Both solvers read it every frame.
+  self.eyeHeight = height * (hip + head.position.y + 0.134 * face.scale.y)
   self.bearing = bearing(profile)
   const joint = new T.Vector3()
   if (face.userData.lip) self.lip = new T.Vector3().fromArray(face.userData.lip).multiply(face.scale)
@@ -1067,6 +1083,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       min(2.15, (0.86 + pace * 0.227 - 0.16 * run) / Math.sqrt(height)) * lerp(b.cadence * (1 + 0.08 * b.load), 1, run)
     const wasLeft = phase < PI
     phase = (previewPhase ?? phase + dt * rate * tau) % tau
+    // Sample the last completed pose, including the hand and head adjustments
+    // made by object interactions after update() returned.
+    const air = followThrough(self, previous && !acting?.reset ? dt : 0, speed, turn, gait, phase)
     const q = t + offset,
       rock = sin(q * 1.24),
       breathing = q * (1.79 + 0.133 * plant) + 0.251 * sin(q * 0.77),
@@ -1236,7 +1255,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       -0.57 * spine.rotation.z + 0.021 * sin(q * 1.53) - 0.065 * lead * speaking + 0.039 * ease * still,
     )
     // Attention. The eyes go first, the head follows and the chest gives a little.
-    const aim = acting?.look
+    const attention = !acting?.reacting && self.attention
+    const focus = attention ? attention.weight : 0
+    const aim = attention?.engaged ? attention : acting?.look
     const wantYaw = aim ? max(-1.25, min(1.25, aim.yaw || 0)) : 0
     const quick = previous ? 1 - Math.exp(-dt * (aim ? 7 : 3.5)) : 1
     eyes.yaw += (wantYaw - eyes.yaw) * quick
@@ -1248,7 +1269,13 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     spine.rotation.y += 0.15 * eyes.chest * (bench ? 0.48 : 1 - seated) + 0.092 * eyes.glance
     head.rotation.y += 0.6 * eyes.yaw + 0.55 * eyes.glance + 0.117 * corner
     head.rotation.z -= 0.061 * eyes.yaw + 0.098 * eyes.glance
-    head.rotation.x -= 0.5 * eyes.pitch
+    head.rotation.x -= (0.5 + 0.21 * focus) * eyes.pitch
+    if (focus) {
+      // Keep the eyes on a listener through the rise and fall of a line.
+      head.rotation.x += focus * (attention.nod + 0.047 * talk)
+      head.rotation.z += focus * attention.tilt
+      head.rotation.y += focus * (0.073 * eyes.yaw - 0.06 * sin(q * 0.87) * still * (1 - speech))
+    }
     // Let loose hair trail a turn, including turns across the ±π seam.
     const yaw = root.rotation.y + spine.rotation.y + head.rotation.y
     const delta = yaw - (lastYaw ?? yaw)
@@ -1279,6 +1306,17 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       // A swinging leg only has to reach.
       let top = hips.position.y
       for (const limb of limbs) {
+        const step = self.adjustment
+        if (step) {
+          // The rear shoe moves first. The front one stays on the stone
+          // until weight has transferred, then closes the stance.
+          const u = T.MathUtils.smoothstep(step.time, limb.d === step.first ? 0 : 0.47, limb.d === step.first ? 0.53 : 1)
+          const shift = (u - step.travel) / height
+          const yaw = root.rotation.y
+          limb.footZ += shift * (step.x * sin(yaw) + step.z * cos(yaw))
+          limb.footX += shift * (step.x * cos(yaw) - step.z * sin(yaw))
+          limb.footY += 0.052 * sin(PI * u)
+        }
         hipJoint(hips, limb.thigh, joint)
         limb.jy = joint.y - hips.position.y
         limb.dx = limb.footX - joint.x
@@ -1421,7 +1459,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         dart =
           lerp(eyes.from, eyes.to, T.MathUtils.smoothstep(t - eyes.at, 0, 0.07)) *
             (aim || acting?.gaze != null ? 0.23 : 1 - 0.6 * speech) +
-          0.64 * (wantYaw - eyes.yaw) +
+          (0.64 + 0.32 * focus) * (wantYaw - eyes.yaw) +
           0.32 * eyes.yaw + 0.15 * corner
       } else {
         const b = (q * traits.tempo) % 3.78
@@ -1441,12 +1479,12 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         t,
         max(blink, acting?.blink || 0),
         max(-0.9, min(0.9, (acting?.gaze ?? 0) + dart)),
-        acting?.brow ?? 0.25 * speech + 0.77 * speaking + 0.68 * talk,
+        (acting?.brow ?? 0.25 * speech + 0.77 * speaking + 0.68 * talk) + (focus ? focus * attention.brow : 0),
         jaw,
         acting?.smile ?? smile,
         true,
         acting?.emotion || '',
-        { run, phase, turn, round: said?.round, press: said?.press, bite: said?.bite, preview: acting?.reset, up: eyes.pitch },
+        { run, phase, turn, air, round: said?.round, press: said?.press, bite: said?.bite, preview: acting?.reset, up: eyes.pitch },
         gait,
       )
       nextFace = t + 1 / (will || speech > 0.1 || aim ? 30 : 17)

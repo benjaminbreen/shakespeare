@@ -105,8 +105,21 @@ function* bake(house, fixtures, windows, origin, size, pitch) {
     }
   }
   for (const q of house.rooms) {
-    if (q.outside) continue
     const { x, z, X, Z, floor: y, ceiling: Y } = q
+    if (q.outside) {
+      // A roofless court has a broad skylight. Leave the centre in full
+      // daylight and let only its edges pick up wall shade and lamp pools.
+      // Fade across the parapet and openings into the adjacent rooms.
+      yield* fill(x, y - 0.3, z, X, y + 6, Z, (i, u, v, w) => {
+        const edge = min(u - x, X - u, w - z, Z - w)
+        const near = min(1, max(0, (4.25 - edge) * 0.43))
+        const height = min(1, max(0, (y + 6 - v) * 0.4))
+        const mix = near * height * min(1, edge * 3.8)
+        data[i + 1] = max(data[i + 1], 139 * min(1, mix * 2))
+        data[i + 3] = max(data[i + 3], 211 * mix)
+      })
+      continue
+    }
     yield* fill(x - 0.6, y - 0.32, z - 0.6, X + 0.6, Y + 0.32, Z + 0.6, (i, u, v, w) => {
       const distance = min(u - x, X - u, w - z, Z - w, (v - y) * 2, (Y - v) * 2)
       const amount = max(0, min(1, 0.8 + distance * 1.36))
@@ -127,7 +140,10 @@ function* bake(house, fixtures, windows, origin, size, pitch) {
         dz = max(z - w, w - Z, 0)
       const f = max(0, 1 - (dx * dx + dy * dy + dz * dz) / (r * r))
       // Taper below benches, leaving light on the polished tops.
-      const shade = furnishing ? 0.84 * min(1, max(0, (Y - v) / 0.48)) : 0.41
+      // Broad indirect shade deepens at the foot of a wall and fades
+      // up the plaster. The depth pass supplies only the fine joint.
+      const foot = max(0, 1 - Math.abs(v - y) / 0.76)
+      const shade = furnishing ? 0.84 * min(1, max(0, (Y - v) / 0.48)) : 0.31 + 0.38 * foot * foot
       data[i] = 255 - (255 - data[i]) * (1 - shade * f * f * f)
     })
   }
@@ -141,10 +157,13 @@ function* bake(house, fixtures, windows, origin, size, pitch) {
   for (const source of windows) yield* pool(1, ...source, 0.93)
   for (const [[x, y, z], power] of fixtures) {
     const reach = min(5.35, 1.89 + power * 0.86)
-    yield* pool(2, x, y, z, reach, reach * 0.85, reach, min(1, 0.26 + power * 0.21))
+    yield* pool(2, x, y, z, reach, reach * 0.93, reach, min(1, 0.26 + power * 0.21))
+    // A bright core on nearby faces and a softer, wider pool below.
+    const r = min(1.7, reach * 0.47)
+    yield* pool(2, x, y - 0.24, z, r, 1.4 * r, r, min(0.74, power * 0.49))
   }
   const map = new Data3DTexture(data, nx, ny, nz)
   map.minFilter = map.magFilter = LinearFilter
   map.needsUpdate = true
-  return { map, origin, scale: new Vector3(1 / size.x, 1 / size.y, 1 / size.z) }
+  return { map, windows, origin, scale: new Vector3(1 / size.x, 1 / size.y, 1 / size.z) }
 }

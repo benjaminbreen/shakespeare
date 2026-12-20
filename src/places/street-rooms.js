@@ -4,6 +4,7 @@ import { mark } from '../things/labels.js'
 import { foods, wares } from '../things/catalogue.js'
 import { fish } from './goods.js'
 import { blaze } from './hearth.js'
+import { candleFlame } from './wicks.js'
 import { panel } from './house-cloth.js'
 
 const { PI, sin, cos, min, max, floor, abs } = Math
@@ -141,7 +142,7 @@ function taproom(m) {
       b.rod([sign * 0.894, 0.022, 0.018], [sign * 0.894, 0.081, 0.222], 0.026, iron)
       b.lathe(sign * 0.894, 0.072, 0.222, [[0, 0.027], [0.064, 0.117], [0.078, 0.106]], brass, 9)
       m.band(sign * 0.894, 0.204, 0.222, 0.032, 0.146, cream, 7)
-      b.cyl(sign * 0.894, 0.309, 0.222, 0.001, 0.017, 0.064, 0xffd978, 6, null, 'flame')
+      candleFlame(b, sign * 0.894, 0.277, 0.222, 0.064)
     }
   })
   const split = length > 2.86 && R() < 0.5

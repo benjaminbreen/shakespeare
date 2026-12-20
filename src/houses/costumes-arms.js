@@ -13,8 +13,7 @@ const gilt = 0xddad54,
   black = 0x272935
 const linen = 0xffebc6
 
-function plume(b, side, height, colour, count) {
-  b.kind = K.cloth
+function plume(person, kit, side, height, colour, count) {
   for (let i = 0; i < count; i++) {
     const dx = side * 0.117,
       dy = 0.152 + 0.012 * i,
@@ -24,29 +23,33 @@ function plume(b, side, height, colour, count) {
       dy + height * (1 - i * 0.18) * sin(t * 2.03),
       dz - t * t * (0.116 + i * 0.07),
     ]
-    sheet(
-      b,
-      7,
-      21,
-      (u, t, j, k) => {
-        const f = 2 * u - 1,
-          h = t - abs(f) * (0.029 + 0.011 * sin(k * 4))
-        const [x, y, z] = centre(h)
-        const w = f * 0.042 * sin(t * PI) ** 0.73
-        return [x + w * 0.31, y - w * 0.49 * t, z + w, 0.78 + 0.17 * cos(k * PI) + 0.23 * sin(u * PI)]
-      },
-      i === 1 ? linen : colour,
-    )
-    sweep(
-      b,
-      Array.from({ length: 11 }, (_, k) => [...centre(k / 10), 0.0031 - k * 0.00019]),
-      linen,
-      5,
-    )
+    kit.feather(centre(0), centre(1), (b) => {
+      sheet(
+        b,
+        7,
+        21,
+        (u, t, j, k) => {
+          const f = 2 * u - 1,
+            h = t - abs(f) * (0.029 + 0.011 * sin(k * 4))
+          const [x, y, z] = centre(h)
+          const w = f * 0.042 * sin(t * PI) ** 0.73
+          return [x + w * 0.31, y - w * 0.49 * t, z + w, 0.78 + 0.17 * cos(k * PI) + 0.23 * sin(u * PI)]
+        },
+        i === 1 ? linen : colour,
+      )
+      sweep(
+        b,
+        Array.from({ length: 11 }, (_, k) => [...centre(k / 10), 0.0031 - k * 0.00019]),
+        linen,
+        5,
+      )
+    })
   }
-  b.kind = K.metal
-  b.ball(side * 0.116, 0.159, 0.048, 0.019, 0.042, 0.043, gilt, null, 8)
-  b.ball(side * 0.124, 0.159, 0.05, 0.013, 0.026, 0.031, 0x8c2c24, null, 8)
+  kit.piece(person.head, (b) => {
+    b.kind = K.metal
+    b.ball(side * 0.116, 0.159, 0.048, 0.019, 0.042, 0.043, gilt, null, 8)
+    b.ball(side * 0.124, 0.159, 0.05, 0.013, 0.026, 0.031, 0x8c2c24, null, 8)
+  }, [kit.hat, kit.hat, kit.hat])
 }
 
 function pearls(b, d, [lobe, y, z]) {
@@ -214,6 +217,10 @@ function helmet(b, d) {
 
 export function headpiece(person, kit, role) {
   const d = person.profile
+  if (role === 'courtier' && d.hat !== 'none')
+    plume(person, kit, -1, 0.197, d.variant === 3 ? d.colors[1] : linen, 2)
+  if (role === 'guard' && d.hat !== 'none' && d.variant === 1) plume(person, kit, 1, 0.126, d.colors[0], 1)
+  if (role === 'guard' && d.hat !== 'none' && d.variant === 4) plume(person, kit, -1, 0.177, d.colors[0], 2)
   kit.piece(
     person.head,
     (b) => {
@@ -225,10 +232,6 @@ export function headpiece(person, kit, role) {
           d,
           person.head.userData.lobe.map((n) => n / kit.hat),
         )
-      if (role === 'courtier' && d.hat !== 'none')
-        plume(b, -1, 0.197, d.variant === 3 ? d.colors[1] : linen, 2)
-      if (role === 'guard' && d.hat !== 'none' && d.variant === 1) plume(b, 1, 0.126, d.colors[0], 1)
-      if (role === 'guard' && d.hat !== 'none' && d.variant === 4) plume(b, -1, 0.177, d.colors[0], 2)
       if (role === 'maid' && d.hat === 'coif') {
         const path = Array.from({ length: 29 }, (_, i) => {
           const a = (i / 28 - 0.5) * PI
@@ -483,14 +486,16 @@ export function onDuty(person, kit, role) {
     const step = animate(t, dt, speed, ...args)
     const pace = min(speed, 1.6)
     const beat = sin(t * 4.61 + person.profile.slot)
-    shoulder.rotation.set(-0.086 - 0.029 * pace * beat, -0.01, 0.278 + 0.026 * beat)
-    elbow.rotation.set(-1.266 + 0.037 * pace * beat, 0, 0)
+    // Draw the shaft to the outer shoulder as someone steps in to talk.
+    const room = person.attention?.close || 0
+    shoulder.rotation.set(-0.086 - 0.029 * pace * beat + 0.18 * room, -0.01 + 0.49 * room, 0.278 + 0.026 * beat + 0.29 * room)
+    elbow.rotation.set(-1.266 + 0.037 * pace * beat - 0.13 * room, 0, 0)
     frame
       .copy(person.hips.quaternion)
       .multiply(person.spine.quaternion)
       .multiply(shoulder.quaternion)
       .multiply(elbow.quaternion)
-    desired.setFromEuler(grip.set(0.046 + 0.018 * beat, 0.18 + 0.029 * beat, -0.081, 'YXZ')).multiply(upright)
+    desired.setFromEuler(grip.set(0.046 + 0.018 * beat, 0.18 + 0.029 * beat, -0.081 - 0.115 * room, 'YXZ')).multiply(upright)
     wrist.quaternion.copy(frame.invert()).multiply(desired)
     grasp(1.031, 0)
     return step

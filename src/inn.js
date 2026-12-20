@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rng } from './motion.js'
 import { mark } from './things/labels.js'
 import { bookFor } from './things/books.js'
+import { wakeUniforms, wakeGLSL } from './world/air.js'
+import { flicker } from './places/wicks.js'
 
 const R = rng(1593),
   { sin, cos, PI } = Math
@@ -196,6 +198,17 @@ export function inn(scene, block) {
     transparent: true,
     depthWrite: false,
   })
+  firemat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, wakeUniforms, { flicker })
+    s.vertexShader = wakeGLSL + 'uniform float flicker;\n' + s.vertexShader.replace(
+      'mvPosition.xy += rotatedPosition;',
+      `vec2 v=draught(modelMatrix[3].xyz);
+       float tip=uv.y*min(flicker,1.4)*scale.y*min(.75,.09/scale.y);
+       rotatedPosition.x+=(mat3(viewMatrix)*vec3(v.x,0.,v.y)).x*tip;
+       rotatedPosition.y-=length(v)*tip*.46;
+       mvPosition.xy+=rotatedPosition;`,
+    )
+  }
   const gold = 0xd69944,
     brown = 0x55301f
   const solid = (x, z, w, d) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, false)
@@ -550,13 +563,15 @@ export function inn(scene, block) {
   // `eye` is where the camera stands, in Bankside's own numbers.
   return (t, eye) => {
     inside.visible = eye.distanceToSquared(middle) < 36 * 36
+    if (!inside.visible) return
+    const flutter = flicker.value
     for (let i = 0; i < blaze.length; i++) {
       let [f, s, x, z] = blaze[i]
-      f.scale.y = s * (5.71 + 1.34 * sin(8 * t + i) + 0.84 * sin(11 * t + i * 4))
-      f.position.z = z + s * 0.37 * sin(t * 6 + i)
+      f.scale.y = s * (5.71 + flutter * (1.34 * sin(8 * t + i) + 0.84 * sin(11 * t + i * 4)))
+      f.position.z = z + s * 0.37 * flutter * sin(t * 6 + i)
       if (s > 0.04) f.position.y = 0.281 + f.scale.y * 0.332
     }
-    hearth.intensity = 5.05 + 0.54 * sin(t * 7) + 0.34 * sin(t * 13)
-    desk.intensity = 1.13 + 0.08 * sin(t * 7.6)
+    hearth.intensity = 5.05 + flutter * (0.54 * sin(t * 7) + 0.34 * sin(t * 13))
+    desk.intensity = 1.13 + flutter * 0.08 * sin(t * 7.6)
   }
 }

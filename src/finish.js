@@ -206,10 +206,12 @@ void main(){
   if(roomScale.x>0. && all(greaterThan(uvw,vec3(0.))) && all(lessThan(uvw,vec3(1.)))){
     // Light is sampled in the same space as the walls, even on moving cloth.
     vec4 light=textureLod(roomField,uvw,0.);
-    float pool=light.b*lamps;
+    // Scatter a little of the nearest flame into the darker materials,
+    // even when its source is outside the four live light slots.
+    float pool=light.b*lamps*(1.+.048*flicker*sin(5.*seconds+world.x*.84+world.z*.37));
     float sky=light.g*(1.-evening*.77);
     vec3 tint=mix(vec3(.71,.75,.82),vec3(.45,.50,.65),night);
-    tint+=sky*vec3(.44,.52,.64)+pool*mix(vec3(.38,.23,.079),vec3(.86,.46,.13),evening);
+    tint+=sky*vec3(.46,.54,.69)+pool*mix(vec3(.49,.246,.065),vec3(1.08,.49,.095),evening);
     if(threshold.w>=0.){
       // Light spills in as the door swings. In a closed room the only
       // cool light comes through the panes, including on moving figures.
@@ -217,13 +219,13 @@ void main(){
       float entry=max(0.,1.-dot(toDoor,toDoor))*threshold.w;
       float day=1.-evening*.83;
       float window=light.g*(1.-rain*.27);
-      float fire=pool*(.96+.04*flicker*sin(5.*seconds+world.x*.84));
       tint=mix(vec3(.65,.71,.81),vec3(.36,.47,.76),night);
       tint+=vec3(.49,.65,.88)*(window+.75*entry*entry)*day;
       tint+=vec3(.12,.22,.47)*night*(window+entry);
-      tint+=mix(vec3(.45,.24,.065),vec3(.97,.48,.11),evening)*fire;
+      tint+=mix(vec3(.45,.24,.065),vec3(.97,.48,.11),evening)*pool;
     }
     float mid=1.-smoothstep(.42,.96,max(daylight.r,max(daylight.g,daylight.b)));
+    daylight+=light.a*mid*pool*mix(vec3(.006,.0025,.0008),vec3(.022,.007,.0014),evening);
     tint*=1.-min(.74,light.r*.61*weight);
     daylight*=mix(vec3(1.),tint,light.a*(.30+.70*mid));
   }

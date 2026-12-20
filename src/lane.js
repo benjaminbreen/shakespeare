@@ -3,7 +3,7 @@ import { placeCargo } from './places/street-cargo.js'
 import { aleWindow, balance, garland, quayWares } from './places/goods.js'
 import { fabric, linen } from './places/line-cloth.js'
 import { glazing, paneUV, casement } from './places/glazing.js'
-import { Frame, stocks, wet, glow, wind, breeze, timber as frameOf, muck } from './places/craft.js'
+import { Frame, stocks, wet, glow, wind, timber as frameOf, muck } from './places/craft.js'
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
@@ -28,6 +28,7 @@ export function makeLane(scene, block, register, cargo) {
     light: stock.glow,
     lattice: stock.lattice,
     canvas: stock.cloth,
+    scatter: stock.scatter,
   }
   const R = (a = 0, b = 1) =>
     a + (b - a) * ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296)
@@ -1219,23 +1220,6 @@ export function makeLane(scene, block, register, cargo) {
       (key === 'glow'
         ? new T.MeshBasicMaterial(config)
         : new T.MeshLambertMaterial(config))
-    if (key === 'scatter') {
-      mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, { wind, breeze, wet })
-        shader.vertexShader = 'uniform float wind,breeze,wet;\n' + shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-          vec2 pivot=uv;
-          float pick=fract(sin(dot(pivot,vec2(12.9898,78.233)))*43758.5453);
-          float time=wind*.118+.071*pivot.y-.04*pivot.x;
-          float gust=max(0.,sin(time*6.283+pick*2.))*(.17+.83*breeze)*(1.-.82*wet);
-          float lift=gust*gust*smoothstep(.71,.95,pick);
-          float sway=sin(wind*5.+pivot.y);
-          transformed.xz+=lift*vec2(.13*sway-.22,.56+.26*sway);
-          transformed.y+=lift*(.12+.09*sin(wind*8.+pivot.x)+.29*(position.x-pivot.x));`,
-        )
-      }
-    }
     if (icon) {
       mat.emissiveMap = mat.map
       mat.emissive.setScalar(0.32)
@@ -1266,8 +1250,12 @@ export function makeLane(scene, block, register, cargo) {
       mesh.matrixAutoUpdate = false
       // The whole board casts a shadow, whatever is painted on it.
       mesh.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
-      mesh.onBeforeRender = () => {
-        mesh.matrix.copy(there).multiply(turn.makeRotationAxis(axis, sway(wind.value, seed))).multiply(back)
+      const pivot = new T.Vector3(), direction = new T.Vector3()
+      mesh.onBeforeShadow = mesh.onBeforeRender = () => {
+        pivot.copy(hinge).applyMatrix4(mesh.parent.matrixWorld)
+        direction.copy(axis).transformDirection(mesh.parent.matrixWorld)
+        const angle = sway(wind.value, seed, pivot, direction)
+        mesh.matrix.copy(there).multiply(turn.makeRotationAxis(axis, angle)).multiply(back)
         mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix)
       }
     }

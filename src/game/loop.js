@@ -11,6 +11,7 @@ import { tips } from './pointer.js'
 import { indoors } from './crowd.js'
 import { remember, deadline, shores, onFoot } from './travel.js'
 import { boat } from '../places/bankside.js'
+import { stirAir } from '../world/air.js'
 import { clock } from '../world/clock.js'
 import { hud, overheard } from './hud.js'
 import { chart } from './map.js'
@@ -85,6 +86,7 @@ function render(now) {
   indoors(dt)
   cam.updateMatrixWorld()
   const speaker = G.town.update(cam, G.mode, G.hidden || !!G.composition)
+  stirAir(G.p, !G.mode && !G.ride ? G.walker : null, G.town.world.folk, dt, G.place.household?.people)
   // At a hatch, listening in, the street's talk gives way to the room's.
   overheard(G.ride || G.thief.listening ? null : speaker)
   G.place.light(G.t, cam)

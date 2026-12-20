@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Frame, breeze, timber } from './places/craft.js'
 import { building } from './places/building.js'
 import { floatHull, level as water, wakes } from './thames-water.js'
+import { gustGLSL } from './world/air.js'
 
 // One flat-shaded batch per moving hull or stretch of town. Dimensions are
 // compressed across the river, especially the number of bridge bays.
@@ -51,8 +52,8 @@ const riverTime = { value: 0 }
 const vessel = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
 vessel.onBeforeCompile = (s) => {
   Object.assign(s.uniforms, { riverTime, breeze, twilight: windowlight })
-  s.vertexShader = `
-    uniform float riverTime, breeze;
+  s.vertexShader = gustGLSL + `
+    uniform float riverTime;
     attribute vec2 rig;
     varying vec3 timber;
     varying float lantern, fleck;
@@ -68,12 +69,14 @@ vessel.onBeforeCompile = (s) => {
       float v = clamp((position.y-1.27)/6.86,0.,1.);
       float loose = sin(3.14159*u) * sin(3.14159*v);
       float gust = sin(beat*.64-3.2*u+v)+.43*sin(beat*1.77-8.*u-4.*v);
-      transformed.x += loose * (.09+.22*breeze) * gust;
+      float pressure=streetGust(riverTime-.29,modelMatrix[3].xz);
+      transformed.x += loose * (.09+.13*breeze+.19*pressure) * gust;
       transformed.y += sin(3.14159*u)*.047*gust;
       fleck = 1.+.084*gust*loose;
     } else if (rig.x == ${streamer}.) {
       float gust = riverTime*5.3-3.44*run+modelMatrix[3].z*.23;
-      transformed.x += run*(.099+.09*breeze)*sin(gust);
+      float pressure=streetGust(riverTime,modelMatrix[3].xz);
+      transformed.x += run*(.086+.062*breeze+.088*pressure)*sin(gust);
       transformed.y += run*(.056*cos(gust)+.064*sin(gust*.38));
       fleck = .96+.14*cos(gust);
     } else if (rig.x == ${sweep}.) {

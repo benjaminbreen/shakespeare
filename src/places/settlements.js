@@ -5,6 +5,7 @@ import { passage } from './passage.js'
 import { buildYard } from '../play/yard.js'
 import { yardDecks } from '../play/route.js'
 import { houseLight } from '../houses/light.js'
+import { houseMotes } from './motes.js'
 import { housePlan } from '../houses/plan.js'
 import { windsor } from '../houses/windsor.js'
 import { greatHelens, parishWalk } from '../helens/close.js'
@@ -804,7 +805,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
           [size, 0.006, size * w * 0.56],
           [-size, 0.008, size * w],
           i % 2 ? 0x9b5726 : 0xc78d3f,
-          'base',
+          leaf ? 'scatter' : 'base',
+          leaf ? [0, 0] : undefined,
         )
       })
     } else if (i % (i >= 1930 ? 23 : 7) === 0) {
@@ -832,7 +834,10 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
   yield
   land.finish()
   yield
-  if (house) house.light = yield* houseLight(house, lamps, id === 'windsor')
+  if (house) {
+    house.light = yield* houseLight(house, lamps, id === 'windsor')
+    root.add(houseMotes(house.light))
+  }
   const light = fires(root, chimneys, lamps)
   // From the river and from Bankside only the south of the City can be
   // seen. Whatever stands wholly north of the cathedral's south side is not

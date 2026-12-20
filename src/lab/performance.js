@@ -263,7 +263,7 @@ export function pose(f, s, marks = false) {
   // Let Will settle first, then look round, check his satchel or touch
   // his beard. A turn, collision, or object action takes priority.
   const occupied =
-    !S.motion.habits || s.handsBusy || s.freeFeet || s.speed > 0.09 || jolt || press || t < 1.86 || s.prep > 0.04
+    a.attention?.other || !S.motion.habits || s.handsBusy || s.freeFeet || s.speed > 0.09 || jolt || press || t < 1.86 || s.prep > 0.04
   body.still = occupied || !a.satchel ? 0 : (body.still || 0) + dt
   const rest = body.still % 25.3
   const survey = pulse(rest, 1.85, 2.68, 4.78) - pulse(rest, 15.4, 16.17, 17.9)
@@ -279,8 +279,9 @@ export function pose(f, s, marks = false) {
   body.pick = settle(body.pick, pick)
   body.ponder = settle(body.ponder, ponder)
   body.jacket = settle(body.jacket, jacket)
+  const look = s.look * (1 - (a.attention?.weight || 0))
   const glance = clamp(
-    0.48 * s.look +
+    0.48 * look +
       turn * (attention * 0.46 + surprise * 0.37) +
       (S.motion.glances ? 0 : 0.095 * sin(s.clock * 1.35 + d.seed)),
     -0.8,
@@ -357,7 +358,7 @@ export function pose(f, s, marks = false) {
     0.22 * recover +
     answer * (angry ? -0.11 : 0.02) +
     0.16 * check
-  head.rotation.y += clamp(0.7 * s.look + turn * 0.75 * attention - side * impact * 0.4, -1.06, 1.06)
+  head.rotation.y += clamp(0.7 * look + turn * 0.75 * attention - side * impact * 0.4, -1.06, 1.06)
   head.rotation.z += 0.13 * sway * impact + 0.087 * side * answer
   const rocker = sin(s.clock * 0.82 + 1.31 * d.slot)
   if (idle > 0.05) {

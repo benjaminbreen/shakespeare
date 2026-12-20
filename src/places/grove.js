@@ -3,6 +3,7 @@
 // from the other side of a lane or from a gallery above the crown.
 import * as T from 'three'
 import { rng } from '../motion.js'
+import { breeze, gustGLSL, streetGust } from '../world/air.js'
 import { mark } from '../things/labels.js'
 import { plants as flora, chosen } from '../things/catalogue.js'
 
@@ -266,14 +267,21 @@ function foliageTexture() {
 }
 const movement = `
 #include <begin_vertex>
-float gust=.46*sin(position.x*.81+position.z*.65+uGroveTime*1.39)+.32*sin(position.x*.45-position.z*.23-uGroveTime*1.1)+.14*sin(position.z*2.3+position.y*3.+uGroveTime*2.92);
-transformed+=vec3(gust, .15*cos(uGroveTime*2.0+position.z*.37),.32*gust)*flex;
+if(flex>0.){
+  vec3 pin=(modelMatrix*vec4(position,1.)).xyz;
+  float gust=streetGust(uGroveTime-.19,pin.xz);
+  float ripple=sin(uGroveTime*1.39-dot(pin.xz,vec2(.81,.65)));
+  float flutter=sin(pin.z*2.3+pin.y*3.+uGroveTime*2.92);
+  float arc=.86*gust+(.29+.24*gust)*ripple+.14*flutter;
+  transformed+=(vec3(downwind.x*arc,.12*flutter,downwind.y*arc)*mat3(modelMatrix))*flex;
+}
 `
 function animated(mat, clock, foliage) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uGroveTime = clock
+    s.uniforms.breeze = breeze
     s.vertexShader =
-      'uniform float uGroveTime; attribute float flex;\n' +
+      gustGLSL + 'uniform float uGroveTime; attribute float flex;\n' +
       s.vertexShader.replace('#include <begin_vertex>', movement)
     if (foliage) {
       // Shading follows the enclosing crown, independent of card orientation.
@@ -1151,10 +1159,11 @@ export function grove(parent, seed = 1593) {
         ang = t * 1.35 + phase * 11
       const s = 0.028 + phase * 0.019
       const f = min(1, u * 21, max(0, 1 - u * 1.51) * 17)
+      const gust = streetGust(t, p.x, p.z)
       scratch.position.set(
-        p.x + u * 1.542 + 0.57 * cos(ang),
+        p.x + u * 1.542 + 0.57 * cos(ang) + 1.16 * gust,
         p.y + h * max(0, 1 - u * 1.54) + 0.022,
-        p.z + 0.37 * sin(ang * 0.82),
+        p.z + 0.37 * sin(ang * 0.82) + 0.56 * gust,
       )
       scratch.scale.set(s * f, 0.004 * f, 0.61 * s * f)
       scratch.rotation.set(ang * 1.79, ang * 0.53, sin(ang))

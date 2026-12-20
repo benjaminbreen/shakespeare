@@ -1,7 +1,7 @@
 // The same bed of stone continues across the heads and sills. Generate the
 // quarry marks once at load, then draw complete walls together.
 import * as T from 'three'
-import { Frame, texture, wet } from '../places/craft.js'
+import { stocks, texture, wallWeather, wet } from '../places/craft.js'
 import { rng } from '../motion.js'
 
 const { sin, PI } = Math
@@ -21,7 +21,7 @@ function grain(g, w, h, scale, random) {
 function stone() {
   const r = rng(158302)
   const map = texture(1536, 1024, (g, w, h) => {
-    g.fillStyle = '#aa9681'
+    g.fillStyle = '#968370'
     g.fillRect(0, 0, w, h)
     for (let j = 0; j < 12; j++) {
       const y = (j * h) / 12
@@ -57,12 +57,26 @@ function stone() {
           g.fillRect(a, y, b - a, height)
           const light = g.createLinearGradient(0, y, 0, y + height)
           light.addColorStop(0, '#fffcebc4')
-          light.addColorStop(0.064, '#fff8e525')
+          light.addColorStop(0.07, '#fff8e546')
           light.addColorStop(0.66, '#7356450a')
-          light.addColorStop(0.92, '#48261913')
-          light.addColorStop(1, '#34251366')
+          light.addColorStop(0.91, '#4826191f')
+          light.addColorStop(1, '#34251381')
           g.fillStyle = light
           g.fillRect(a, y, b - a, height)
+          // A little chipping at the arrises, with a lip catching light
+          // below each cut. Use a separate sequence to preserve the courses.
+          const chip = rng(2489 + 9 * j + i)
+          for (let k = 0; k < 9; k++) {
+            const p = a + chip() * (b - a)
+            const v = y + (chip() < 0.5 ? 1.1 : height - 1.4)
+            const radius = 0.7 + 3.4 * chip() ** 3
+            for (const t of [1.1, 0]) {
+              g.fillStyle = t ? '#fff1cd9b' : '#664c3b95'
+              g.beginPath()
+              g.ellipse(p, v + t, radius * 1.95, radius, -0.14, 0, 2 * PI)
+              g.fill()
+            }
+          }
           for (let k = 0; k < 339; k++) {
             const p = a + r() * (b - a),
               v = y + r() * height,
@@ -92,7 +106,7 @@ function stone() {
   return new T.MeshPhongMaterial({
     map,
     bumpMap: map,
-    bumpScale: 0.017,
+    bumpScale: 0.03,
     side: T.DoubleSide,
     vertexColors: true,
     shininess: 6,
@@ -151,26 +165,23 @@ function bind(b, name, material, dx, dy) {
     uv[u] = (Math.abs(norm[i]) > 0.7 ? pos[i + 2] : pos[i]) / dx
     uv[u + 1] = (horiz ? pos[i + 2] : pos[i + 1]) / dy
   }
-  // Weather and ground damp affect both finishes without changing the
-  // other districts' shared stock. Corners high under the ceiling stay dull.
+  // Both the ashlar and the wash are continuous faces here. Leave out
+  // the repeated shadows of the town's projecting timber storeys.
   material.customProgramCacheKey = () => 'windsor-wash'
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { wetWalls: wet })
+    Object.assign(s.uniforms, { wetWalls: wet, powder: { value: stocks().noise } })
     s.vertexShader =
       'varying vec3 castle;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ncastle=position;')
     s.fragmentShader =
-      'varying vec3 castle; uniform float wetWalls;\n' +
+      'varying vec3 castle; uniform float wetWalls; uniform sampler2D powder;\n' +
+      wallWeather +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
       #include <map_fragment>
-      float stain=texture2D(map,castle.xy*.081+castle.zy*vec2(.13,.05)).r;
-      float plinth=1.-smoothstep(-.09,1.16-.59*stain,castle.y);
       float eaves=smoothstep(7.8,8.73,castle.y)*float(castle.x<7.9);
-      float streak=texture2D(map,vec2((castle.x+castle.z)*.014,castle.y*.006)).r;
-      diffuseColor.rgb*=vec3(.76+.24*stain+.115*streak);
-      diffuseColor.rgb*=1.-plinth*vec3(.49,.46,.41)-.24*eaves-.09*wetWalls;
+      diffuseColor.rgb=weatherWall(diffuseColor.rgb,castle,.04,powder,wetWalls,false)*(1.-.24*eaves);
     `,
       )
   }
@@ -178,8 +189,7 @@ function bind(b, name, material, dx, dy) {
 
 // Soft occlusion where walls meet the floor. The plan supplies the edges.
 // Upper lintels and raised sills never cast a stripe through a doorway.
-function edges({ root, house }) {
-  const b = new Frame(root)
+function edges({ house }, b) {
   const mat = new T.MeshBasicMaterial({
     map: texture(8, 128, (g, w, h) => {
       const fade = g.createLinearGradient(0, h, 0, 0)
@@ -194,6 +204,7 @@ function edges({ root, house }) {
     depthWrite: false,
     side: T.DoubleSide,
   })
+  mat.map.wrapT = T.ClampToEdgeWrapping
   b.material('wall contact', mat)
   for (const box of house.walls) {
     if (box.kind !== 'wall' || box.off) continue
@@ -263,10 +274,10 @@ function scratches(b) {
   }
 }
 
-export function finishMasonry(site) {
+export function finishMasonry(site, clear) {
   const { b } = site
   bind(b, 'stone', stone(), 4.8, 3.32)
   bind(b, 'plaster', limewash(), 3.83, 3.63)
-  edges(site)
+  edges(site, clear)
   scratches(b)
 }

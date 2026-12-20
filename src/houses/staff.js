@@ -1,10 +1,12 @@
+import { faceVisitor } from '../players/attention.js'
+import { makeRoom, reserved } from './space.js'
 import { courtPerson } from './costumes.js'
 import { contact } from '../inn.js'
 import { streetSound } from '../sound.js'
 import { Frame } from '../places/craft.js'
 import { Group, MeshBasicMaterial } from 'three'
 
-const { atan2, sin, cos, hypot, abs, min } = Math
+const { sin, cos, hypot, abs, min } = Math
 export const eyes = (p, height = 1.52) => ({ x: p.x, z: p.z, y: p.y + height })
 
 // The light is carried by the hand, so it moves with the length of the step.
@@ -180,13 +182,18 @@ export function* servantSteps({ root, house }, windsor, state) {
         speed = abs(dx) / Math.max(dt, 0.001)
         a = phase < len + 2.5 ? -1.57 : 1.57
       }
-      if (pair && talking === 'watching') a = atan2(p.x - v.x, p.z - v.z)
-      if (speaking || (notices && !pair && speed < 0.1)) a = atan2(p.x - v.x, p.z - v.z)
-      const delta = a - m.root.rotation.y
-      m.root.rotation.y += atan2(sin(delta), cos(delta)) * min(1, dt * (speaking ? 15 : 6))
+      const engaged = speaking || (pair && talking === 'watching') || (notices && !pair && speed < 0.1)
+      const guest = engaged ? g.will : pair ? (role === 'clerk' ? cast.man : cast.clerk) : null
+      if (role === 'porter' || role === 'guest' || (windsor && role === 'keeper'))
+        makeRoom(m, house, g, engaged, dt)
+      faceVisitor(m, guest, a, dt, speaking || talking === role)
       m.root.visible = m.shade.visible =
         d < (house.active ? 40 : 24) && (!windsor || abs(p.y - v.y) < 3.3 || !!g.composition)
       if (!m.root.visible) continue
+      if (m.sheltered == null || speed > 0 || m.adjustment) {
+        const room = house.roomAt(v.x, v.z)
+        m.sheltered = !!room && !room.outside
+      }
       m.shade.position.set(v.x, v.y + 0.014, v.z)
       const foot = m.update(t, dt, speed, speaking || talking === role ? 'talk' : 'idle')
       if (foot && d < 5 && house.perception(eyes(v), eyes(p)).sound === 'clear')
@@ -213,7 +220,7 @@ export function* servantSteps({ root, house }, windsor, state) {
       )
         continue
       const v = m.root.position
-      if (abs(house.level - v.y) < 1.65 && hypot(x - v.x, z - v.z) < r + 0.19) return false
+      if (abs(house.level - v.y) < 1.65 && (hypot(x - v.x, z - v.z) < r + 0.19 || reserved(m, x, z, r))) return false
     }
     return true
   }

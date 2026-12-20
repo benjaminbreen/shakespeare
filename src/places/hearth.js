@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { wind, glow } from './craft.js'
 import { S } from '../settings.js'
+import { flicker } from './wicks.js'
+import { wakeGLSL, wakeUniforms } from '../world/air.js'
 
 // Two planes of flame, fed at different rates by the same clock.
 export function blaze() {
@@ -8,8 +10,9 @@ export function blaze() {
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    uniforms: { time: wind },
-    vertexShader: `
+    uniforms: { time: wind, flicker, ...wakeUniforms },
+    vertexShader: wakeGLSL + `
+      uniform float flicker;
       varying vec2 v;
       varying float seed;
       void main(){
@@ -17,7 +20,9 @@ export function blaze() {
         // All four corners must use the same phase, including in
         // houses turned through a quarter turn on the street.
         seed=dot(position,normal)*3.7;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        vec4 p=modelMatrix*vec4(position,1.);
+        p.xz+=.16*uv.y*flicker*draught(p.xyz);
+        gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader: `
       varying vec2 v;
@@ -72,18 +77,22 @@ export function lamplight(lamps) {
   const m = new T.ShaderMaterial({
     uniforms: {
       time: wind, evening: glow,
-      flicker: { get value() { return S.light.flicker } },
+      flicker, ...wakeUniforms,
       lamps: { get value() { return S.light.lamps * S.light.flare } },
     },
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `
+    vertexShader: wakeGLSL + `
       attribute float wick;
+      uniform float flicker;
+      varying vec2 draft;
       varying vec2 st;
       varying float candle, phase;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         phase=dot(position.xz,vec2(2.37,5.86));
         candle=wick;
+        vec2 v=draught((modelMatrix*vec4(position,1.)).xyz)*wick*min(flicker,1.4);
+        draft=vec2((mat3(viewMatrix)*vec3(v.x,0.,v.y)).x,length(v));
         st=uv;
         p.xy+=st*mix(.49,.25,wick);
         p.z+=mix(.144,.019,wick);
@@ -91,20 +100,21 @@ export function lamplight(lamps) {
       }`,
     fragmentShader: `
       uniform float time, evening, flicker, lamps;
+      varying vec2 draft;
       varying vec2 st;
       varying float candle, phase;
       void main(){
         float t=time*5.1+phase;
         float breath=flicker*(.64*sin(t)+.36*sin(2.17*t+phase));
         vec2 p=st;
-        p.x+=.021*breath;
+        p.x+=.021*breath-.084*draft.x;
         float r=length(p);
         float haze=pow(max(0.,1.-r),3.4)*(.14+.18*evening+.032*breath);
         vec3 colour=vec3(1.,.46,.084)*haze*lamps;
         if(candle>.5){
-          float h=clamp((st.y+.15)/(.31+.041*breath),0.,1.);
+          float h=clamp((st.y+.15)/(.31+.041*breath-.128*draft.y),0.,1.);
           float width=.074*sqrt(h)*(1.-h)*2.45;
-          float x=abs(st.x-.044*h*h*breath);
+          float x=abs(st.x-h*h*(.044*breath+.21*draft.x));
           float edge=1.-smoothstep(width*.39,width+.004,x);
           colour+=vec3(1.,.85-h*.34,.23)*edge*smoothstep(.0,.22,h)*(1.-smoothstep(.76,1.,h));
         }

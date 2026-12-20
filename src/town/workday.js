@@ -38,7 +38,7 @@ export function workday(sim, s, rng, giveWay = false) {
   }
   const gap = distance(s, goal)
   const aside = gap < 1.3 && beside(sim, s, goal, giveWay)
-  const still = gap < (aside || 0.32)
+  const still = gap < (aside || 0.32) || s.gaveRoom?.stop === s.stop
   if (s.arrived === undefined && gap < (aside || 0.31)) {
     s.arrived = t
     s.untilStop = t + goal.seconds * (0.81 + rng() * 0.45)

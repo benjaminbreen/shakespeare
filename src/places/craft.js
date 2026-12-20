@@ -2,6 +2,9 @@ import * as T from 'three'
 import { Frame as Timber, texture } from '../rose/fabric.js'
 import { rng } from '../motion.js'
 import { glassMap, paneSample } from './glazing.js'
+import { wind, breeze, indoors, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
+import { flameMaterial } from './wicks.js'
+export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
 
 // Swatches are seamless at the scale of a course, a board or a length of cloth.
@@ -9,11 +12,6 @@ export { mul, texture } from '../rose/fabric.js'
 const { cos, sin, PI, abs, max, min, sqrt, floor } = Math
 export const glow = { value: 0 },
   wet = { value: 0 },
-  wind = { value: 0 },
-  // 1 while Will stands in a room.
-  indoors = { value: 0 },
-  // How hard the wind blows: about 0.3 on a fair day, up to 1 in rain.
-  breeze = { value: 0.3 },
   // Counts the frames finished with lit street windows. A district reads
   // it to know when to lay window light on the ground again.
   casements = { count: 0 },
@@ -84,7 +82,8 @@ function pavingRelief(n) {
     w *= 0.25
     h *= 0.25
     r *= 0.5
-    const tilt = 0.048 * sin(y * 7 + w)
+    const tilt = 0.082 * sin(y * 7 + w)
+    const shoulder = 2.5 + 1.25 * (1 + sin(w * 3.8 + y))
     for (let j = max(0, floor(y)); j < min(n, y + 2 * h); j++) {
       const v = j + 0.5 - y - h
       for (let i = max(0, floor(x)); i < min(n, x + 2 * w); i++) {
@@ -96,13 +95,13 @@ function pavingRelief(n) {
         const length = sqrt(dx * dx + dy * dy)
         const inset = r - length - min(0, max(a, b))
         if (inset <= 0) continue
-        const slope = 0.55 * max(0, 1 - inset / 3.65) ** 2
+        const slope = 0.62 * max(0, 1 - inset / shoulder) ** 2
         const sx = length ? dx / length : Number(a > b),
           sy = length ? dy / length : Number(b >= a)
         const idx = 4 * (j * n + i)
         pixels[idx] = 128 + 127 * (Math.sign(u) * slope * sx + (0.064 * u) / w + tilt)
         pixels[idx + 1] = 128 - 127 * (Math.sign(v) * slope * sy + (0.065 * v) / h - 0.6 * tilt)
-        pixels[idx + 2] = 255 * min(1, inset / 3.65)
+        pixels[idx + 2] = 255 * min(1, inset / shoulder)
       }
     }
   }
@@ -142,7 +141,52 @@ function ivy() {
       g.stroke()
     }
   })
-  return new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.35 })
+  const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.35 })
+  const depth = m.windShadow = new T.MeshDepthMaterial({
+    depthPacking: T.RGBADepthPacking, map, alphaTest: m.alphaTest, side: T.DoubleSide,
+  })
+  m.addEventListener('dispose', () => depth.dispose())
+  m.onBeforeCompile = depth.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { wind, breeze, wet })
+    s.vertexShader = gustGLSL + 'uniform float wind,wet;\n' + s.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+        if (uv.y<1.) {
+          vec3 p=(modelMatrix*vec4(position,1.)).xyz;
+          float gust=streetGust(wind,p.xz);
+          float flutter=sin(4.6*wind+5.4*p.y-3.7*dot(p.xz,downwind));
+          float flex=(.006+.052*gust)*(1.-.42*wet)*(1.-uv.y);
+          vec2 shift=downwind*(.58+.49*flutter);
+          transformed+=flex*(vec3(shift.x,.52*flutter,shift.y)*mat3(modelMatrix));
+        }`)
+  }
+  return m
+}
+
+// Each fallen leaf has one pivot, even when folded from several faces.
+// A gust lifts the driest leaves first. Wet leaves cling to the paving.
+function scatter() {
+  const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { wind, breeze, wet }, wakeUniforms)
+    s.vertexShader = gustGLSL + wakeGLSL + 'uniform float wind,wet;\n' + s.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+        vec2 pivot=uv;
+        vec3 at=(modelMatrix*vec4(pivot.x,0.,pivot.y,1.)).xyz;
+        vec3 delta=cameraPosition-at;
+        float d2=dot(delta,delta);
+        if(d2<38.*38.){
+          float pick=fract(sin(dot(pivot,vec2(12.9898,78.233)))*43758.5453);
+          float gust=streetGust(wind-pick,at.xz);
+          float loose=(1.-.82*wet)*smoothstep(.42,.95,pick)*(1.-smoothstep(784.,1444.,d2));
+          vec2 foot=draught(at);
+          float sway=sin(wind*5.+pivot.y);
+          float lift=gust*(.56+.44*sway)*loose;
+          vec2 drift=lift*(downwind+.18*sway*vec2(-.43,.90))+.45*foot*loose;
+          transformed+=vec3(drift.x,0.,drift.y)*mat3(modelMatrix);
+          transformed.y+=(lift+.74*length(foot)*loose)*(.19+.1*sin(wind*8.+pivot.x)+.81*(position.x-pivot.x));
+        }`)
+  }
+  return m
 }
 
 function surface(key, relief) {
@@ -275,14 +319,18 @@ function surface(key, relief) {
         brick = key === 'brick',
         stone = key === 'stone'
       // Cobbles are rounded pebbles and rag about 14 by 20 cm, not squared setts.
+      const cobble = key === 'cobble'
       const rows = brick ? 22 : tile ? 13 : stone ? 9 : 16
-      const height = n / rows
-      g.fillStyle = stone || brick ? '#988876' : '#594139'
+      // A course of larger rag reduces the space available to its neighbour.
+      // Keep the top and bottom cuts fixed so both maps tile without a seam.
+      const cut = (j) => (j + (cobble ? 0.16 * sin((j * 10 * PI) / rows) : 0)) * n / rows
+      g.fillStyle = stone || brick ? '#988876' : cobble ? '#776b5c' : '#594139'
       g.fillRect(0, 0, n, n)
       for (let j = 0; j < rows; j++) {
+        const height = cut(j + 1) - cut(j)
         let left = (-(j % 2) * n) / 19
-        const count = brick ? 10 : tile ? 12 : stone ? 6 : 12
-        if (stone || key === 'cobble') left = (-r() * n) / count
+        const count = brick ? 10 : tile ? 12 : stone ? 6 : 10 + floor(5 * r())
+        if (stone || cobble) left = (-r() * n) / count
         const initial = left
         for (let k = 0; k < count; k++) {
           const end =
@@ -293,31 +341,31 @@ function surface(key, relief) {
               n) /
               count
           const w = end - left,
-            off = (r() - 0.5) * (tile ? 5 : 1.7),
-            gap = tile ? 1.1 : brick ? 2.22 : stone ? 1.6 : 2.9
+            off = (r() - 0.5) * (tile ? 5 : cobble ? 3.2 : 1.7),
+            gap = tile ? 1.1 : brick ? 2.22 : stone ? 1.6 : 1.65 + 1.1 * r()
           const base = brick
             ? ['#c17c5b', '#ae6043', '#cc7950', '#b35f43', '#855040', '#b7654c']
             : key === 'tiles'
               ? ['#8d4632', '#b15a3b', '#a7593c', '#c06742', '#a2553e', '#974433']
               : key === 'shingles'
                 ? ['#806346', '#946844', '#65452c', '#876645']
-                : key === 'cobble'
+                : cobble
                   ? // Kentish rag, flint and river pebble: greys and dun browns.
                     [
                       '#a8987f',
                       '#b2a185',
-                      '#9b8c76',
+                      '#90908b',
                       '#a8957a',
                       '#9a8a76',
                       '#b5a589',
-                      '#a29683',
+                      '#aca89a',
                       '#ae9475',
-                      '#918777',
+                      '#867e74',
                     ]
                   : ['#c9bba2', '#d0c0a7', '#bead91', '#c6b698', '#c2b89e', '#b0a187', '#d5c4a8']
           const color = pick(base),
-            y = j * height + gap + off,
-            rr = key === 'cobble' ? 10 + 9 * r() : stone ? 3 + 5 * r() : tile ? 3 : 1.8
+            y = cut(j) + gap + off,
+            rr = cobble ? min(w, height) * (0.13 + 0.28 * r()) : stone ? 3 + 5 * r() : tile ? 3 : 1.8
           for (let x of [left, left + n, left - n]) {
             if (x + w < 0 || x > n) continue
             const l = x + gap,
@@ -406,7 +454,13 @@ vec3 muck(vec2 p,vec3 stones,float crown,float dirt,sampler2D n,out float mire){
   // Colours are linear. Dried mud is a dun brown, about #89785f, a little
   // darker than the stones; where more gathers it stays wet and dark.
   vec3 silt=mix(vec3(.27,.19,.105),vec3(.105,.07,.036),clamp(.15+.3*fine+.75*dirt,0.,1.))*(.92+.16*blot);
-  vec3 c=mix(stones*(.97+.1*broad),silt,cover*.85);
+  // Patches of dark flint, pale scuffed crowns and moss in sheltered joints.
+  // Use the same samples as the mud, so the colour follows the wear.
+  float joint=1.-crown;
+  vec3 c=mix(stones*(.97+broad*vec3(.21,.14,.035)+.11*blot),silt,cover*.85);
+  float moss=smoothstep(.18,.56,blot-.38*broad+.19*fine+.15*dirt);
+  c*=1.-joint*(vec3(.17,.15,.16)+moss*vec3(.32,.19,.35));
+  c+=vec3(.066,.062,.054)*crown*(1.-cover)*smoothstep(.25,.56,fine+.27*fleck);
   // Trodden straw and dung where carts stand and beasts wait.
   float muckheap=smoothstep(.55,1.1,dirt+.5*blot);
   float straw=smoothstep(.36,.48,fleck)*muckheap;
@@ -414,6 +468,33 @@ vec3 muck(vec2 p,vec3 stones,float crown,float dirt,sampler2D n,out float mire){
   c=mix(c,vec3(.48,.35,.14)*(.85+.3*fine),straw*.75);
   c=mix(c,vec3(.069,.044,.02),dung*.7);
   return c;
+}
+`
+
+// Rain marks run down across courses. Key the broad stains to the building,
+// not the repeating swatch. A second, steeper grain breaks up the wet line.
+export const wallWeather = `
+vec3 weatherWall(vec3 colour,vec3 p,float ground,sampler2D n,float rain,bool plaster){
+  // Project diagonally as well as down, so sills and horizontal cut
+  // stone have grain in both directions.
+  vec2 uv=vec2(p.x+p.z,p.y+.71*p.z-.43*p.x);
+  float wash=texture2D(n,uv*.163).r-.557;
+  float run=texture2D(n,uv*vec2(.81,.052)).r-.557;
+  float stain=texture2D(n,uv*vec2(.39,.68)).r-.557;
+  float fleck=texture2D(n,uv*2.27).r-.557;
+  float drip=smoothstep(.065,.26,-run-.42*wash+.24*fleck);
+  float level=p.y-ground+.33*stain+.14*fleck;
+  float foot=1.-smoothstep(-.12,max(.22,.86+1.6*wash+.25*drip),level);
+  float green=foot*smoothstep(-.04,.2,stain+fleck*.55);
+  if(plaster){
+    float worn=smoothstep(.16,.32,-.37*run-.6*stain-.53*wash);
+    colour=mix(colour,vec3(.64,.41,.22)*(.75+stain),worn*.48);
+    colour*=1.-.21*smoothstep(.52,.98,fract((p.y-.12)*.36));
+  }
+  colour*=1.035+vec3(.44,.37,.26)*wash+.31*stain+.21*fleck;
+  colour*=1.-drip*vec3(.22,.187,.15)*(1.+.44*rain);
+  colour*=1.-foot*vec3(.46,.41,.39)-green*vec3(.175,.11,.197);
+  return colour*(1.-rain*.098);
 }
 `
 
@@ -456,21 +537,23 @@ export function stocks() {
       shininess: metal ? 30 : glass ? 43 : 11,
       specular: metal ? 0x8f795c : glass ? 0x4b655f : wood ? 0x1d120c : 0x0b0907,
     })
-    if (map && !glass) {
+    if (key === 'cobble') m.normalMap = relief.map
+    else if (map && !glass) {
       m.bumpMap = map
-      m.bumpScale =
-        key === 'cobble' ? 0.055 : wood ? 0.012 : key === 'brick' || key === 'tiles' ? 0.041 : 0.018
+      m.bumpScale = wood ? 0.012 : key === 'brick' || key === 'tiles' ? 0.041 : 0.018
     }
     mats[key] = m
   }
   mats.floor = mats.earth
   mats.glow = mats.glass.clone()
   mats.ivy = ivy()
-  mats.flame = new T.MeshBasicMaterial({ color: 0xffdeb0, vertexColors: true, side: T.DoubleSide })
+  mats.scatter = scatter()
+  mats.flame = flameMaterial()
   const noise = surface('noise')
   noise.colorSpace = T.NoColorSpace
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
+    const wall = key === 'stone' || key === 'brick' || key === 'plaster'
     mat.customProgramCacheKey = () => key + '-october'
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
@@ -482,9 +565,12 @@ export function stocks() {
         )
       s.fragmentShader =
         'uniform sampler2D powder,lie; uniform float hours,waterFilm; varying vec3 mortar;\n' +
+        (wall ? wallWeather : '') +
         s.fragmentShader.replace(
           '#include <map_fragment>',
-          `
+          wall ? `#include <map_fragment>
+       float ground=texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r;
+       diffuseColor.rgb=weatherWall(diffuseColor.rgb,mortar,ground,powder,waterFilm,${key === 'plaster'});` : `
        ${key === 'glass' || key === 'glow' ? paneSample + 'diffuseColor.rgb *= panes;' : '#include <map_fragment>'}
        vec2 strokeUV=vec2(mortar.x+mortar.z,mortar.y);
        float patchy=texture2D(powder,strokeUV*.163).r-.5;
@@ -497,22 +583,9 @@ export function stocks() {
        // Splash and a little green growth at the foot of the wall.
        diffuseColor.rgb*=vec3(1.+.17*patchy)*(1.-vec3(.5,.43,.52)*foot)*(1.-waterFilm*.098);
        ${
-         key === 'stone' || key === 'brick' ?
-          `diffuseColor.rgb*=1.+age*vec3(.24,.29,.32)+fleck*.17;
-           diffuseColor.rgb+=vec3(.073,.041,.011)*smoothstep(.15,.38,age+fleck*.52);` :
          key === 'wood' ?
           `float grain=texture2D(powder,vMapUv*vec2(7.5,.43)+.22*age).r-.5;
            diffuseColor.rgb*=1.+grain*.23+age*vec3(.20,.26,.30)+fleck*.09;` : ''
-       }
-       ${
-         key === 'plaster'
-           ? `float wash=texture2D(powder,strokeUV*vec2(.63,.072)).r-.5;
-       float tide=texture2D(powder,strokeUV*vec2(.39,.68)).r-.54;
-       float worn=smoothstep(.13,.29,-.37*wash-.6*tide-.53*patchy);
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.41,.22)*(.75+tide),worn*.48);
-       diffuseColor.rgb*=1.+(wash+patchy)*.31;
-       diffuseColor.rgb*=1.-.21*smoothstep(.52,.98,fract((mortar.y-.12)*.36)); `
-           : ''
        }
      `,
         )
@@ -546,26 +619,39 @@ export function stocks() {
   cobble.shininess = 26
   cobble.customProgramCacheKey = () => 'cobble-street'
   cobble.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { powder: { value: noise }, relief: { value: relief.map }, waterFilm: wet, hours: glow })
+    Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, hours: glow })
     s.vertexShader =
       'varying vec3 mortar;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
-      'uniform sampler2D powder,relief; uniform float waterFilm,hours; varying vec3 mortar; float mire,crown,pool;\n' +
+      'uniform sampler2D powder; uniform float waterFilm,hours; varying vec3 mortar;\n' +
       muck +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
-          `#include <map_fragment>
-       crown=texture2D(relief,vMapUv).b;
-       diffuseColor.rgb=muck(mortar.xz,diffuseColor.rgb,crown,0.,powder,mire)*(1.-.28*waterFilm);`,
+          `// Slow bends in the courses hide the repeat on a broad courtyard.
+       vec2 yard=mortar.xz;
+       float hollow=hum(powder,yard*.07+.4);
+       vec2 st=vMapUv+.018*sin(yard.yx*1.47)+.012*vec2(hollow,hum(powder,yard*.24));
+       vec3 crown=texture2D(normalMap,st).rgb;
+       vec3 stones=texture2D(map,st).rgb;
+       float mire;
+       float dirt=.28*smoothstep(.05,.52,hollow);
+       diffuseColor.rgb*=muck(yard,stones,crown.b,dirt,powder,mire)*(1.-.28*waterFilm);`,
         )
         .replace(
           '#include <specularmap_fragment>',
           `#include <specularmap_fragment>
        // Joints fill first, then shallow hollows in broad patches.
-       float pool=waterFilm*smoothstep(.3,.55,.5*mire+.32*(1.-crown)+.6*hum(powder,mortar.xz*.07+.4));
+       float pool=waterFilm*smoothstep(.3,.55,.5*mire+.32*(1.-crown.b)+.6*hollow);
        specularStrength=.04+waterFilm*.3+.9*pool;`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `// RG stores the shoulders of the stone, B the height above the joint.
+       // Use the surface tangent frame so rotated paving and steps shade alike.
+       vec2 slope=(crown.rg*2.-1.)*(1.-.88*pool)*(1.-.53*min(mire,1.));
+       normal=normalize(tbn*vec3(slope,1.));`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -623,6 +709,14 @@ export class Frame extends Timber {
         Math.hypot(...c.map((v, i) => v - b[i])) / size[1],
       ]
     super.face(a, b, c, d, tint, skin, uv, shade ?? undefined)
+    if (skin === 'scatter') {
+      const coords = this.bins.get(skin).uv, m = this.frame.elements
+      const [x, z] = uv
+      for (let i = coords.length - 8; i < coords.length; i += 2) {
+        coords[i] = m[0] * x + m[8] * z + m[12]
+        coords[i + 1] = m[2] * x + m[10] * z + m[14]
+      }
+    }
     if (uv?.length === 3) {
       const coords = this.bins.get(skin).uv
       for (let i = coords.length - 7; i < coords.length; i += 2) coords[i] += uv[2]
@@ -639,7 +733,7 @@ export class Frame extends Timber {
         this.looseWood = null
       }
       if (o.material?.windShadow) o.customDepthMaterial = o.material.windShadow
-      if (o.material === mats.flame || o.material === mats.quarries) o.castShadow = false
+      if (o.material === mats.flame || o.material === mats.quarries || o.material === mats.scatter) o.castShadow = false
       o.name = 'Surface · ' + Object.keys(mats).find((k) => mats[k] === o.material)
     }
     // Lit windows stay with the group, so they go when the group is dropped.

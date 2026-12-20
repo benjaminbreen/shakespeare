@@ -242,6 +242,31 @@ function needlework(person, role) {
       weights.push(1, 0, 0, 0)
     }
   }
+  // Feather and shaft share one weighted bend, pinned at the hat jewel.
+  // Work in the original bind pose even if the wearer has already turned.
+  function feather(origin, tip, draw) {
+    const first = indices.length / 4
+    piece(person.head, draw, [hat, hat, hat])
+    const bone = new T.Bone()
+    bone.name = 'Plume'
+    bone.position.fromArray(origin).multiplyScalar(hat)
+    person.head.add(bone)
+    const base = at(person.head).add(bone.position)
+    const k = bones.push(bone) - 1
+    boneInverses.push(new T.Matrix4().makeTranslation(-base.x, -base.y, -base.z))
+    const axis = new T.Vector3().fromArray(tip).multiplyScalar(hat).sub(bone.position)
+    axis.divideScalar(axis.lengthSq())
+    const pos = b.bins.get('base').pos
+    const v = new T.Vector3()
+    for (let i = first; i < pos.length / 3; i++) {
+      const w = T.MathUtils.clamp(v.fromArray(pos, 3 * i).sub(base).dot(axis), 0, 1)
+      indices[4 * i + 1] = k
+      weights[4 * i] = 1 - w
+      weights[4 * i + 1] = w
+    }
+    person.plumes ??= []
+    person.plumes.push(bone)
+  }
 
   // Read horizontal sections of the finished bodice in its binding pose.
   // This also picks up the peascod swell and the extra cloth of the coat.
@@ -354,10 +379,11 @@ function needlework(person, role) {
     indices.length = weights.length = 0
     // The cloth marks were measured before these pieces were sewn on.
     g.deleteAttribute('worn')
+    if (person.plumes) mesh.skeleton.init()
     fitWear(mesh, true)
     mesh.boundingSphere.radius = d.armed ? 1.64 : 1.37
   }
-  return { piece, arm, hat, onBody, finish }
+  return { piece, feather, arm, hat, onBody, finish }
 }
 
 function braid(b, radius, angle, lo, hi, color, w = 0.013, pad = 0.008) {

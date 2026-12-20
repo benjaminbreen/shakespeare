@@ -1,6 +1,7 @@
 // Movable furniture is a proposal. A long board and benches leave a
 // passage from the west screen door to the hearth and the high end.
 import { arch, panel, spill } from './crosby-craft.js'
+import { candleFlame } from '../places/wicks.js'
 
 const { PI, cos, sin } = Math
 const half = PI / 2
@@ -59,8 +60,7 @@ function candle(b, x, y, z) {
     10,
   )
   b.cyl(x, y + 0.317, z, 0.028, 0.031, 0.235, ivory, 8)
-  b.cyl(x, y + 0.451, z, 0.008, 0.02, 0.071, 0xffbb46, 6, null, 'flame')
-  b.cyl(x, y + 0.434, z, 0.011, 0.014, 0.042, 0xfffadb, 5, null, 'flame')
+  candleFlame(b, x, y + 0.433, z, 0.062)
 }
 
 function chest(b, w = 1.35) {

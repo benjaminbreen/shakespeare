@@ -15,6 +15,7 @@ import { goods as tools } from '../play/street-tools.js'
 import { objectMemory } from '../things/memory.js'
 import { streetSound, footfall } from '../sound.js'
 import { S } from '../settings.js'
+import { conversation } from './attention.js'
 import { population } from './population.js'
 import { streetProfile } from './folk.js'
 import { distance } from './road.js'
@@ -63,6 +64,7 @@ export function town(spec) {
   // Figure 0 is Will's own, made by the game. The rest are made when a
   // person comes near and released when they go far.
   const figures = [{ actor, shadow, soles: [{}, {}], body: {} }]
+  const attend = conversation(world, figures, spec.household)
   const trail = scuffs(things)
   const limits = site?.cargoBounds ?? (site ? limitsFor(site.id) : sim.limits)
   site?.stock?.(site, morning, limits, goods, folk)
@@ -128,11 +130,17 @@ export function town(spec) {
     const room = roomAt(x, z)
     return room?.street ? room.baseY + room.floor : (room ? lift : 0.001) + heightAt(x, z)
   }
+  function releaseAttention() {
+    figures[0].nextLook = 0
+    figures[0].partner = null
+    actor.attention = null
+  }
   function warp(x, z, a) {
     props.warp()
     moves.reset()
     world.warp(x, z, a)
     figures[0].body = {}
+    releaseAttention()
     actor.root.position.set(x, floorAt(x, z, 0.036), z)
     scene.warped?.()
     acc = 0
@@ -184,6 +192,11 @@ export function town(spec) {
     s.face = f.task?.face(clock, act, phase)
     // Each shoe is set on the ground under it, so feet meet a slope.
     f.body.ground = heightAt
+    if (s.index && (f.actor.sheltered == null || clock >= f.checkRoof || clock < f.checkRoof - 0.5)) {
+      f.actor.sheltered = indoors(s.x, s.z)
+      f.checkRoof = clock + 0.25 + (s.index % 7) * 0.03
+    }
+    attend(f, s, clock, elapsed, focus ? figures[focus.index]?.actor : spec.household?.speaker)
     const madeStep = pose(f, s)
     if (f.task) {
       f.task.setLoaded(s.loaded)
@@ -219,11 +232,18 @@ export function town(spec) {
     uiTime += dt
     if (scene.cutaway?.(dt)) return
     if (mode) {
+      if (mode === 'speech' && (focus || spec.household?.speaker) && !will.handsBusy && !will.freeFeet) {
+        const listener = { ...will, dx: 0, dz: 0, speed: 0, turn: 0, lean: 0, react: null, clock: uiTime }
+        dress(figures[0], listener, 'idle', uiTime, dt)
+        actor.root.position.y += will.y
+        shadow.position.y += moves.floor()
+      }
       if (mode === 'speech' && focus) {
         const s = focus
+        const to = atan2(will.x - s.x, will.z - s.z)
+        s.angle += delta(to, s.angle) * (1 - Math.exp(-5.8 * dt))
         const q = {
           ...s,
-          angle: atan2(will.x - s.x, will.z - s.z),
           dx: 0,
           dz: 0,
           speed: 0,
@@ -308,6 +328,7 @@ export function town(spec) {
   function leave(on = true) {
     will.away = on
     if (!on) return
+    releaseAttention()
     aim(false)
     if (focus) figures[focus.index].body = {}
     focus = null
@@ -315,6 +336,7 @@ export function town(spec) {
   // Will steps out of the place without leaving it, into a boat or onto
   // any other ride, and back. The place goes on through `apart`.
   function aboard(on) {
+    releaseAttention()
     will.away = on
     if (!on) figures[0].body = {}
   }

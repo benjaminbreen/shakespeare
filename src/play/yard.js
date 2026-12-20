@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { Frame, stocks, texture } from '../places/craft.js'
 import { building } from '../places/building.js'
+import { candleFlame } from '../places/wicks.js'
 import { atelier } from '../houses/textiles.js'
 import { rng } from '../motion.js'
 import { yardDecks, yardRope, deskBook } from './route.js'
@@ -484,7 +485,7 @@ function desk({ b, root, block, lamps }) {
       brass,
     )
     b.cyl(0.826, 1.223, -0.215, 0.039, 0.043, 0.289, chalk)
-    b.cyl(0.826, 1.413, -0.215, 0.002, 0.023, 0.094, 0xffce73, 7, null, 'flame')
+    candleFlame(b, 0.826, 1.366, -0.215, 0.094)
     lamps.push([[0.826, 1.415, -14.215], 1.8])
   })
 }

@@ -4,6 +4,7 @@
 import { MeshPhongMaterial, MeshDepthMaterial, RGBADepthPacking, DoubleSide } from 'three'
 import { wind, wet, breeze, stocks } from './craft.js'
 import { tint } from '../players/geometry.js'
+import { gustGLSL } from '../world/air.js'
 
 const { PI, sin, cos } = Math
 
@@ -17,17 +18,17 @@ function looseCloth(clock) {
   m.addEventListener('dispose', () => depth.dispose())
   m.onBeforeCompile = depth.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { airTime: clock, breeze, wet })
-    s.vertexShader = 'uniform float airTime,breeze,wet;\n' + s.vertexShader
+    s.vertexShader = gustGLSL + 'uniform float airTime,wet;\n' + s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 worldPin = (modelMatrix * vec4(position,1.)).xyz;
         float depth = max(0.,uv.y);
-        float wave = dot(worldPin.xz,vec2(.66,-.49));
-        float gust = .5+.5*sin(.86*airTime-wave*.73+sin(.53*airTime+wave));
-        float strength = (.165+.21*gust)*(.38+.76*breeze)*(1.-.32*wet);
-        float phase = 3.16*airTime - wave*2.71 - depth*3.8;
+        float wave = dot(worldPin.xz,downwind);
+        float gust = streetGust(airTime-.15*depth,worldPin.xz);
+        float strength = (.079+.56*gust)*(1.-.42*wet);
+        float phase = 3.16*airTime - wave*2.71 - depth*3.8 + .69*gust;
         float ripple = sin(phase)+.43*sin(phase*1.77+depth*3.-worldPin.y);
-        float arc = strength * (.62+ripple*.76);
-        vec3 motion = vec3(.78*arc, .56*arc*arc, -.61*arc);
+        float arc = strength * (.77+ripple*.52);
+        vec3 motion = vec3(downwind.x*arc, .49*arc*arc, downwind.y*arc);
         motion.xz += strength*.18*vec2(sin(phase*2.4),cos(phase*1.5));
         transformed += (motion * mat3(modelMatrix)) * depth;
         #ifdef USE_COLOR

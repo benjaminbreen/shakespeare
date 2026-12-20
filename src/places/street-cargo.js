@@ -2,7 +2,7 @@
 // Each shop uses its own random sequence, independent of the street plan.
 import * as T from 'three'
 import { rng } from '../motion.js'
-import { contact } from '../inn.js'
+import { floorShadows, fourFeet } from '../things/shadows.js'
 import { objectsFor } from '../things/scene.js'
 import { heightAt, slopeAt } from '../world/ground.js'
 import { inside } from '../world/limits.js'
@@ -106,11 +106,12 @@ function cask(b) {
   const bands = [0.067, 0.297, 0.703, 0.933]
   for (let i = 0; i < n; i++) {
     const oak = dye[i % 5]
+    const grain = 0.43 * sin(i * 4.23)
     const stave = (a, top, aTone, bTone) => {
       b.face(at(i + 1, a), at(i + 1, top), at(i, top), at(i, a), oak, 'wood',
         [0.7 * (top - a), 0.18, i * 0.17], [aTone, bTone, bTone * 0.77, aTone * 0.77])
       const { uv } = b.bins.get('wood')
-      for (let k = uv.length - 8; k < uv.length; k += 2) uv[k] += a * 0.7
+      for (let k = uv.length - 8; k < uv.length; k += 2) uv[k] += a * 0.7 + grain
     }
     const strip = (y, r, h, t, c, shade) =>
       b.face(at(i, y, r), at(i + 1, y, r), at(i + 1, h, t), at(i, h, t), c, 'wood', [0.07, 0.02], shade)
@@ -188,39 +189,36 @@ function crate(b) {
 export function placeCargo(root, loads, owner = root) {
   if (!loads.length) return
   const scene = objectsFor(owner)
-  const shadows = contact(root, 1, 1, 0, loads.length)
-  shadows.name = 'Shadows under deliveries'
-  const frame = new T.Matrix4(), pose = new T.Object3D()
+  const shadows = floorShadows(root, 'Shadows under deliveries', loads.map(({ kind, r }) =>
+    kind === 'barrel'
+      ? [[0, 0, r * 4.18], [0, 0, r * 2.41]]
+      : fourFeet(r * 4.03, r * 4.03, r * 0.66, r * 0.66, r * 1.36),
+  ))
+  const pieces = loads.map((p, i) => ({ p, shade: shadows[i] }))
+  const pose = new T.Object3D()
   const axis = new T.Vector3(), up = new T.Vector3(0, 1, 0), slope = new T.Quaternion()
-  let index = 0
   for (const [kind, model] of [['barrel', cask], ['crate', crate]]) {
-    const pieces = loads.filter(p => p.kind === kind)
-    if (!pieces.length) continue
+    const group = pieces.filter(({ p }) => p.kind === kind)
+    if (!group.length) continue
     const b = new Frame(new T.Group())
     model(b)
     b.finish(b.g, stocks())
-    const mesh = new T.InstancedMesh(b.g.children[0].geometry, stocks().wood, pieces.length)
+    const mesh = new T.InstancedMesh(b.g.children[0].geometry, stocks().wood, group.length)
     mesh.name = kind === 'barrel' ? 'Bound casks' : 'Packing cases'
     mesh.castShadow = mesh.receiveShadow = true
     root.add(mesh)
-    for (const [i, p] of pieces.entries()) {
+    for (const [i, { p, shade }] of group.entries()) {
       const { x, y, z, r, h } = p
       const seed = rng(round(x * 13001 + z * 6197))
       const angle = kind === 'barrel' ? seed() * 2 * PI : 0
       mesh.setColorAt(i, mul(washes[Math.floor(seed() * washes.length)], 0.84 + 0.33 * seed()))
-      const shade = index++
-      const spread = r * (kind === 'barrel' ? 3.35 : 4.03)
       function draw(X, Z, leanX = 0, leanZ = 0, yaw = 0) {
         const Y = y ?? heightAt(X, Z)
         if (y == null) slope.setFromUnitVectors(up, axis.set(-slopeAt(X, Z, 1, 0), 1, -slopeAt(X, Z, 0, 1)).normalize())
         else slope.identity()
-        pose.position.set(X, Y + 0.007, Z)
-        frame.compose(pose.position, slope, axis.set(spread, 1, spread))
-        shadows.setMatrixAt(shade, frame)
-        shadows.instanceMatrix.needsUpdate = true
-        shadows.boundingSphere = null
+        shade(X, Y + 0.007, Z, angle + yaw, slope)
         const tilt = hypot(leanX, leanZ)
-        pose.position.y = Y + 0.86 * r * sin(tilt)
+        pose.position.set(X, Y + 0.86 * r * sin(tilt), Z)
         pose.quaternion.copy(slope)
         if (tilt) pose.rotateOnAxis(axis.set(leanZ / tilt, 0, -leanX / tilt), tilt)
         pose.rotateY(angle + yaw)

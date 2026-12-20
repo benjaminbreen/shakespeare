@@ -6,6 +6,8 @@ import { S } from '../settings.js'
 import { mark } from '../things/labels.js'
 import { signFor } from '../things/catalogue.js'
 import { heightAt } from '../world/ground.js'
+import { streetGust, gustGLSL } from '../world/air.js'
+import { motes } from './motes.js'
 import { headSign } from '../south/tavern-door.js'
 const { sin, cos, PI, floor, exp } = Math
 const fract = (x) => x - floor(x)
@@ -128,15 +130,18 @@ export function unpainted(material) {
 // How far a hanging board has swung, in radians. Each board has its own
 // phase and a slightly different period. The wind comes and goes, and rain
 // or mist brings more of it.
-export function sway(t, seed) {
+const origin = new T.Vector3(), east = new T.Vector3(1, 0, 0)
+export function sway(t, seed, hinge = origin, axis = east) {
   const k = S.motion.signs
   if (!k) return 0
   const a = seed * 6.283,
     rate = 2.6 + 0.5 * seed
-  const lull = 0.55 + 0.45 * sin(t * 0.23 + a * 3.1) * sin(t * 0.071 + a)
-  return (
-    k * (0.04 + 0.075 * breeze.value) * lull * (sin(t * rate + a) + 0.3 * sin(t * rate * 2.13 + a * 1.7))
-  )
+  // A board edge-on to the gust barely catches it. The rings let it
+  // overshoot a little as the wind drops.
+  const cross = axis.z * 0.9 - axis.x * 0.43
+  const pressure = streetGust(t - 0.32, hinge.x, hinge.z)
+  const swing = sin(t * rate + a) + 0.23 * sin(t * rate * 2.13 + a * 1.7)
+  return k * (0.124 * pressure * cross + (0.014 + 0.05 * pressure + 0.021 * breeze.value) * swing)
 }
 // What each device shows, by number.
 export const devices = ['Quill', 'Shears', 'Rose', 'Ship', 'Cup', 'Wheatsheaf', 'Half Moon', 'Crown', 'White Greyhound', 'Paul’s Head']
@@ -178,8 +183,11 @@ export function sign(b, x, device) {
     board.userData.sign = { device, name: devices[device], width: 0.97, height: 1.08, drop: -drop }
     board.matrixAutoUpdate = false
     board.matrix.copy(hinge)
-    board.onBeforeRender = () => {
-      board.matrix.copy(hinge).multiply(turned.makeRotationX(sway(wind.value, seed)))
+    const pivot = new T.Vector3(), axis = new T.Vector3()
+    board.onBeforeShadow = board.onBeforeRender = () => {
+      pivot.setFromMatrixPosition(hinge).applyMatrix4(board.parent.matrixWorld)
+      axis.setFromMatrixColumn(hinge, 0).transformDirection(board.parent.matrixWorld)
+      board.matrix.copy(hinge).multiply(turned.makeRotationX(sway(wind.value, seed, pivot, axis)))
       board.matrixWorld.multiplyMatrices(board.parent.matrixWorld, board.matrix)
     }
   })
@@ -246,18 +254,71 @@ void main(){
   gl_FragColor=vec4(vec3(1.,.45,.14)*a,1.);
 }`,
 }
-export function fires(root, smoking, fixtures) {
-  const haze = disk('225,215,201'),
-    flare = disk('255,163,60')
-  const waves = []
+// The same six puffs rise from each chimney. Use one draw for the whole
+// district and a fixed set of seeds, even when the player can see the skyline.
+function chimneySmoke(root, smoking) {
+  if (!smoking.length) return
   const r = rng(501)
+  const g = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())
+  const stacks = [], seeds = []
+  g.boundingBox = new T.Box3()
   for (const point of smoking) {
+    g.boundingBox.expandByPoint(new T.Vector3(...point))
     for (let j = 0; j < 6; j++) {
-      const mesh = new T.Sprite(new T.SpriteMaterial({ map: haze, depthWrite: false }))
-      waves.push({ mesh, point, phase: j / 6, speed: r() * 0.018 + 0.119, offset: r() })
-      root.add(mesh)
+      stacks.push(...point)
+      seeds.push(j / 6, r() * 0.018 + 0.119, r())
     }
   }
+  g.boundingBox.expandByScalar(9)
+  g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere())
+  g.setAttribute('stack', new T.InstancedBufferAttribute(new Float32Array(stacks), 3))
+  g.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(seeds), 3))
+  g.instanceCount = stacks.length / 3
+  const material = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), breeze, wet, glow, wind },
+    vertexShader: gustGLSL + `
+      attribute vec3 seed, stack;
+      uniform float wind, wet, glow;
+      varying vec2 edge;
+      varying vec4 tint;
+      #include <fog_pars_vertex>
+      void main(){
+        vec3 p=(modelMatrix*vec4(stack,1.)).xyz;
+        float age=fract(wind*seed.y+seed.x);
+        float gust=streetGust(wind-age*1.36,p.xz);
+        float size=.43+3.84*age;
+        p.xz+=downwind*(1.17+age*3.1+gust*2.06)*age;
+        p.xz+=.31*age*sin(vec2(.9,1.)*wind+vec2(8.,6.)*age);
+        p.y+=.16+age*(3.86+seed.z);
+        vec4 mvPosition=viewMatrix*vec4(p,1.);
+        mvPosition.xy+=position.xy*size*vec2(1.,1.14);
+        gl_Position=projectionMatrix*mvPosition;
+        edge=position.xy;
+        float alpha=.39*pow(1.-age,1.16)*(1.+wet*.4)*smoothstep(0.,.06,age);
+        tint=vec4(vec3(.75,.68,.58)*(.8-.65*glow),alpha);
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      varying vec2 edge;
+      varying vec4 tint;
+      #include <fog_pars_fragment>
+      void main(){
+        float soft=1.-smoothstep(.0,.5,length(edge));
+        gl_FragColor=vec4(tint.rgb,tint.a*soft*soft);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  })
+  const smoke = new T.Mesh(g, material)
+  smoke.name = 'Chimney smoke'
+  root.add(smoke)
+}
+
+export function fires(root, smoking, fixtures) {
+  chimneySmoke(root, smoking)
+  const flare = disk('255,163,60')
   const points = fixtures.map(([pos, power]) => {
     const mesh = new T.Sprite(
       new T.SpriteMaterial({ map: flare, depthWrite: false, blending: T.AdditiveBlending }),
@@ -410,24 +471,6 @@ export function fires(root, smoking, fixtures) {
   if (location.search.includes('check')) window.lightCheck = { points, pools, patches, waver, sway, root }
   // Four fixed light slots shared with the quay, exchanged by distance.
   return (t, cam, lights) => {
-    for (let {
-      point: [x, y, z],
-      phase,
-      speed,
-      offset,
-      mesh,
-    } of waves) {
-      const a = (t * speed + phase) % 1
-      const size = 0.43 + 3.84 * a
-      mesh.scale.set(size, size * 1.14, 1)
-      mesh.position.set(
-        x + (1.17 + a * 3.1) * a + sin(t * 0.9 + a * 8) * a * 0.31,
-        y + 0.16 + a * (3.86 + offset),
-        z + 0.87 * a + sin(a * 6 + t) * 0.27 * a,
-      )
-      mesh.material.opacity = 0.39 * (1 - a) ** 1.16 * (1 + wet.value * 0.4)
-      mesh.material.color.setScalar(0.8 - glow.value * 0.65)
-    }
     const L = S.light
     // A smaller, fainter halo stays on its flame. At full size it reads as
     // a disc hanging in front of the fire.
@@ -651,36 +694,11 @@ export function windowLight(parent, o, transform, solids, exposure) {
     for (let i = 0; i < 110; i++) {
       const h = R()
       dust.push(
-        pane + dx * h + (R() - 0.5) * 1.72,
-        0.14 + (1 - h) * 1.91 + 0.4 * R(),
-        -0.31 - 2.1 * h + (R() - 0.5),
+        pane + dx * h + (R() - 0.5) * width * 0.88,
+        Math.max(0.21, (1 - h) * 1.62 + (R() - 0.43) * 1.06),
+        -0.24 - 1.97 * h,
       )
     }
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(dust, 3))
-  const motes = new T.Points(
-    geo,
-    new T.ShaderMaterial({
-      uniforms: { wind, glow },
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      vertexShader: `uniform float wind;varying float fade;
-    void main(){
-     float phase=wind*.45+position.z*36.1;
-     vec3 p=position+.132*vec3(sin(phase),cos(phase*1.89),sin(phase*.48));
-     vec4 view=modelViewMatrix*vec4(p,1.);
-     gl_Position=projectionMatrix*view;
-     gl_PointSize=clamp(4.2/(-view.z),.5,2.6);
-     fade=(.5+.5*sin(phase))*smoothstep(.37,1.2,-view.z);
-    }`,
-      fragmentShader: `uniform float glow;varying float fade;
-    void main(){
-      float dust=1.-smoothstep(.06,.5,length(gl_PointCoord-.5));
-      gl_FragColor=vec4(1.,.83,.56,.58*(1.-glow*.83)*fade*dust);
-    }`,
-    }),
-  )
-  group.add(motes)
+  group.add(motes(dust, exposure))
 }

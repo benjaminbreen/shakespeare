@@ -16,6 +16,27 @@ const ashlar = 0xffe5bf,
   lime = 0xffefd1,
   dark = 0x462818
 
+// Slabs in the centre of a threshold have worn lower and paler. The
+// joints continue over the bevels on both sides of the opening.
+function threshold(b, width, floor) {
+  const count = Math.max(2, Math.round(width / 0.67))
+  b.box(0, floor, 0, width, 0.012, 0.502, 0x665444)
+  for (let i = 0; i < count; i++) {
+    const a = width * (i / count - 0.5) + 0.003
+    const c = a + width / count - 0.006
+    const wear = 1 - ((a + c) / width) ** 2
+    const y = floor + 0.03 - 0.014 * wear
+    const colour = mul(freestone, 0.96 + 0.48 * wear)
+    b.face([a, y, 0.246], [c, y, 0.246], [c, y, -0.246], [a, y, -0.246], colour, 'plaster')
+    for (const s of [-1, 1]) {
+      b.face(
+        [a, floor, s * 0.27], [c, floor, s * 0.27], [c, y, s * 0.246], [a, y, s * 0.246],
+        colour, 'plaster', null, [0.49, 0.49, 1.1, 1.1],
+      )
+    }
+  }
+}
+
 // A leaf can occupy the clear rectangle of any square-headed opening.
 // The offset of the reveal and the blocking stone are set together.
 function masonry(site) {
@@ -47,6 +68,30 @@ function masonry(site) {
       piece(left, right, bottom, bottom + sill)
       piece(left, right, bottom + h, top)
       a = right
+      // The reveals and the sill shelter a narrow strip of wall on each
+      // side. Their shadows share the floor contact batch.
+      clear.local(x + along * u, bottom, z + across * u, yaw, () => {
+        const edge = w / 2 + (sill ? 0.035 : 0.185)
+        for (const z of [-0.172, 0.172]) {
+          for (const s of [-1, 1]) {
+            const p = s * edge
+            const q = p + s * (sill ? 0.082 : 0.17)
+            clear.face(
+              [p, sill, z], [p, h, z], [q, h, z], [q, sill, z],
+              0xffffff, 'wall contact', [1, 0.79, 0.21],
+            )
+          }
+          if (sill) {
+            const p = w / 2 + 0.18
+            const v = sill - 0.122
+            const low = Math.max(0, v - 0.38)
+            clear.face(
+              [-p, v, z], [p, v, z], [p + 0.06, low, z], [-p - 0.06, low, z],
+              0xffffff, 'wall contact', [1, 0.93, 0.07],
+            )
+          }
+        }
+      })
       if (sill) {
         house.box(
           x + along * u,
@@ -61,17 +106,22 @@ function masonry(site) {
         b.local(x + along * u, bottom, z + across * u, yaw, () => {
           const c = timber ? 0x794427 : freestone
           const edging = timber ? 0xc48443 : 0xf6deb1
-          const mat = timber ? 'wood' : 'base'
+          const mat = timber ? 'wood' : 'plaster'
           for (const s of [-1, 1]) {
-            b.box(s * (w / 2 + 0.095), h / 2, 0, 0.19, h, 0.414, c, null, mat)
+            // The jamb must stand proud of the opening on the inside too,
+            // otherwise its face and the end of the wall flicker together.
+            b.box(s * (w / 2 + 0.095), h / 2, 0, 0.206, h, 0.414, c, null, mat)
             b.box(s * (w / 2 + 0.17), h / 2, 0, 0.046, h, 0.46, edging, null, mat)
             b.box(s * (w / 2 + 0.05), h / 2, 0, 0.042, h, 0.445, edging, null, mat)
-            b.box(s * (w / 2 + 0.12), 0.13, 0, 0.24, 0.26, 0.48, c, null, mat)
+            b.box(s * (w / 2 + 0.12), 0.13, 0, 0.26, 0.26, 0.48, c, null, mat)
           }
           b.box(0, h + 0.112, 0, w + 0.4, 0.224, 0.445, c, null, mat)
           b.box(0, h + 0.215, 0, w + 0.57, 0.066, 0.53, edging, null, mat)
           b.box(0, h + 0.278, 0, w + 0.62, 0.061, 0.58, c, null, mat)
-          b.box(0, 0.012, 0, w + 0.1, 0.031, 0.54, c, null, mat)
+          // The court paving is four centimetres above the wall datum.
+          const step = bottom === 0 ? ground : 0
+          if (timber) b.box(0, step, 0, w, 0.031, 0.54, c, null, mat)
+          else threshold(b, w, step)
           if (!timber) {
             // Shallow four-centred heads in the masonry of the court.
             // At each spring the arris turns down almost vertically.
@@ -85,11 +135,11 @@ function masonry(site) {
                   r = arch(i + 1, -0.23)
                 const L = arch(i, 0.23),
                   R = arch(i + 1, 0.23)
-                b.face(l, r, R, L, 0xd8bd8d, 'base')
+                b.face(l, r, R, L, 0xd8bd8d, mat)
                 for (const d of [-0.23, 0.23]) {
                   const p = arch(i, d),
                     q = arch(i + 1, d)
-                  b.face(p, q, [q[0], h + 0.12, d], [p[0], h + 0.12, d], c, 'base')
+                  b.face(p, q, [q[0], h + 0.12, d], [p[0], h + 0.12, d], c, mat)
                   b.beam(p, q, 0.079, 0.087, edging, 'base')
                 }
               }
@@ -120,8 +170,8 @@ function masonry(site) {
   function glass(x, y, z, yaw, w, h, n = 2) {
     b.local(x, y, z, yaw, () => {
       for (const v of [0, h]) {
-        b.box(0, v + (v ? 0.034 : -0.034), 0, w + 0.32, 0.077, 0.49, freestone)
-        b.box(0, v + (v ? 0.105 : -0.105), 0, w + 0.38, 0.064, 0.543, 0xf6ddaf)
+        b.box(0, v + (v ? 0.034 : -0.034), 0, w + 0.32, 0.077, 0.49, freestone, null, 'plaster')
+        b.box(0, v + (v ? 0.105 : -0.105), 0, w + 0.38, 0.064, 0.543, 0xf6ddaf, null, 'plaster')
       }
       for (let i = 0; i <= n; i++) {
         const m = w * (i / n - 0.5)
@@ -181,7 +231,7 @@ function masonry(site) {
     glass,
     deck,
     ceiling,
-    finish: () => clear.complete({}, false),
+    finish: () => finishMasonry(site, clear),
     ew: (...a) => run(false, ...a),
     ns: (...a) => run(true, ...a),
   }
@@ -382,7 +432,6 @@ export function windsor(site) {
   valley(site)
   furnish(site)
   kit.finish()
-  finishMasonry(site)
   site.house.anchors = {
     start: [14, 19, 0.42, 0.06],
     porter: [12, ground, 18.4, 1.4],

@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { Frame, texture } from '../places/craft.js'
 import { blaze } from '../places/hearth.js'
+import { candleFlame } from '../places/wicks.js'
 import { placeCargo } from '../places/street-cargo.js'
 import { rng } from '../motion.js'
 
@@ -203,7 +204,7 @@ function dresser({ b, root, house, lamps }) {
     )
     b.cyl(x, y + 0.39, z, 0.024, 0.027, 0.245, linen)
     b.cyl(x, y + 0.535, z, 0.005, 0.005, 0.051, dark)
-    b.cyl(x, y + 0.565, z, 0.002, 0.022, 0.084, 0xfff0af, 7, [0, 0, -0.14], 'flame')
+    candleFlame(b, x, y + 0.523, z, 0.084)
     lamps.push([new T.Vector3(x, y + 0.561, z).applyMatrix4(b.frame).toArray(), power])
   }
   function bracket(x, y, z, a, n = 1) {

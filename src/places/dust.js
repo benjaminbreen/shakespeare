@@ -3,6 +3,7 @@ import { glow, wet } from './craft.js'
 import { floorAt } from '../audio/environment.js'
 import { S } from '../settings.js'
 import { heightAt } from '../world/ground.js'
+import { breeze, gustGLSL } from '../world/air.js'
 
 // Dust kicked up by running feet, and small splashes on wet ground. Every
 // puff and drop is one soft round sprite in a single instanced mesh. The
@@ -26,6 +27,7 @@ export const dustCount = { puffs: 0, drops: 0, kicks: 0, last: null }
 if (location.search.includes('check')) window.dustCheck = dustCount
 
 const vertex = `
+${gustGLSL}
 attribute vec4 spot, push, kind;
 attribute vec3 tone;
 attribute float base;
@@ -52,6 +54,7 @@ void main(){
     } else {
       // Dust leaves the foot fast and slows. It swells and thins as it goes.
       p+=push.xyz*(1.-exp(-3.2*age))/3.2;
+      p.xz+=downwind*streetGust(spot.w,spot.xz)*age*smoothstep(0.,.65,k);
       size=push.w*(1.+kind.y*sqrt(k));
       p.y=max(p.y,base+size*.6);
       fade=kind.z*smoothstep(0.,.08,k)*pow(1.-k,1.5);
@@ -199,6 +202,7 @@ export function dust(scene) {
   g.setAttribute('base', base)
   g.instanceCount = most
   const uniforms = T.UniformsUtils.merge([T.UniformsLib.fog, { now: { value: 0 }, daylight: { value: 1 } }])
+  uniforms.breeze = breeze
   const mesh = new T.Mesh(
     g,
     new T.ShaderMaterial({

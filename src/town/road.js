@@ -180,13 +180,42 @@ export function routes(posts, line) {
   return { path, next }
 }
 
+// Choose a single place to step back to, with a larger release radius
+// so a small change of separation cannot start another step.
+function spaceAtStop(s, will, age, road) {
+  if (will.away || s.order || s.busy || s.arrived == null || age < 1.6) return null
+  if (s.gaveRoom)
+    return s.stop === s.gaveRoom.stop && distance(will, s) < 1.58 ? s.gaveRoom : null
+  if (s.speed >= 0.16 || will.speed >= 0.55 || (s.action !== 'idle' && s.action !== 'listen')) return null
+  const d = distance(s, will)
+  if (d < 0.01 || d >= 0.76 || abs(delta(atan2(will.x - s.x, will.z - s.z), s.angle)) >= 1.26) return null
+  const k = min(0.36, 0.95 - d) / d
+  const q = { x: s.x + (s.x - will.x) * k, z: s.z + (s.z - will.z) * k, stop: s.stop }
+  if (!road.line(s, q, s.r) || (s.zone && !s.zone.open(q.x, q.z, s.r))) return null
+  if (s.neighbours?.some((p) => p !== will && distance(p, q) < s.r + p.r + 0.07)) return null
+  return q
+}
+
 // Steering selects a destination. The Street solver owns momentum, contact,
 // the secondary recovery step and how much control remains after a bump.
 export function walkTo(s, age, goal, facing, pace, sim, road) {
   let x = 0,
     z = 0
+  const will = sim.people[0]
+  const aside = spaceAtStop(s, will, age, road)
+  s.gaveRoom = aside
   const gap = distance(s, goal)
-  if (gap > 0.12) {
+  if (aside) {
+    // One short reverse step, still facing the visitor. The ordinary
+    // planted feet and collision solver remain in charge of the move.
+    const dx = aside.x - s.x, dz = aside.z - s.z
+    const k = min(3.05, 0.72 / max(0.001, hypot(dx, dz)))
+    if (dx * (s.x - will.x) + dz * (s.z - will.z) > 0) {
+      x = dx * k
+      z = dz * k
+    }
+    facing = will
+  } else if (gap > 0.12) {
     const q = waypoint(s, goal, sim, road),
       d = max(distance(s, q), 0.01)
     const speed = min(gap * 3.3, pace)
@@ -227,14 +256,13 @@ export function walkTo(s, age, goal, facing, pace, sim, road) {
     x *= scale
     z *= scale
   }
-  const will = sim.people[0],
-    look = age < 1.6 ? will : facing
+  const look = age < 1.6 ? will : facing
   let a = look ? atan2(look.x - s.x, look.z - s.z) : s.angle
   // People turn towards where they mean to go before they step off, so no
   // one walks backwards: the further the way lies from their facing, the
   // slower they set out. Under way they face the way they mean to go.
   const want = hypot(x, z)
-  if (want > 0.3 && age >= 1.25) {
+  if (!aside && want > 0.3 && age >= 1.25) {
     a = atan2(x, z)
     const k = clamp(1.3 - abs(delta(a, s.angle)) / 1.45)
     x *= k
@@ -249,7 +277,7 @@ export function walkTo(s, age, goal, facing, pace, sim, road) {
     s.vx = ease(s.vx, x, 10, s.distant && !s.busy ? 4 * DT : DT)
     s.vz = ease(s.vz, z, 10, s.distant && !s.busy ? 4 * DT : DT)
   }
-  if (want <= 0.3 && hypot(s.vx, s.vz) > 0.3 && age >= 1.25) a = atan2(s.vx, s.vz)
+  if (!aside && want <= 0.3 && hypot(s.vx, s.vz) > 0.3 && age >= 1.25) a = atan2(s.vx, s.vz)
   s.angle += delta(a, s.angle) * (1 - exp(-DT * (age < 0.29 ? 1.5 : s.distant && !s.busy ? 25.44 : 6.36)))
   const glance = look || will
   const sees = delta(atan2(glance.x - s.x, glance.z - s.z), s.angle)

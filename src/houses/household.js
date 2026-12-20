@@ -92,6 +92,7 @@ export function* openHouseSteps(district, game) {
     store()
   }
   const castle = windsor ? court(district, game, state, store) : null
+  const people = castle ? staff.all.slice() : staff.all
   const jobs = errands(game, state, cast, windsor, store, swing)
   const behind = (p) =>
     abs(p.y - ay) < 0.55 && abs(p.x - ax) < width / 2 && (p.z - az) * cos(turn) < 0 && abs(p.z - az) < 1.1
@@ -507,7 +508,18 @@ export function* openHouseSteps(district, game) {
     remember,
     peek,
     get people() {
-      return castle ? [...staff.all, ...castle.people] : staff.all
+      if (castle) {
+        const roster = castle.people
+        for (let i = 0; i < roster.length; i++) people[staff.all.length + i] = roster[i]
+        people.length = staff.all.length + roster.length
+      }
+      return people
+    },
+    get speaker() {
+      return current?.mode === 'speech' && current.focus?.eyeHeight ? current.focus : null
+    },
+    inSight(p, m) {
+      return house.perception(eyes(p), eyes(m.root.position)).sight
     },
     orders: castle?.orders,
     dispose: () => props.dispose(),

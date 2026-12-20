@@ -43,6 +43,7 @@ const groups = {
     ['agility', node('agility.mjs')],
     ['camera', node('camera.mjs')],
     ['finish', node('finish.mjs')],
+    ['masonry', node('masonry.mjs')],
     ['magpie', node('magpie.mjs', '--file')],
     ['light-fingers', node('light-fingers.mjs', '--file')],
     ['scaffold-grab', node('scaffold-grab.mjs', 'release/The Western Walk.html')],

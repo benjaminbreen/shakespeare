@@ -3,6 +3,7 @@
 // The fitted mesh, borders and stitches all sample this same displacement.
 import { Vector3 } from 'three'
 import { S } from '../settings.js'
+import { gust, streetGust, wind } from '../world/air.js'
 import { outerMark } from './layers.js'
 
 const { sin, cos, atan2, min, max, abs, PI, hypot, floor } = Math
@@ -245,10 +246,100 @@ function pull(s, target, impulse, omega, limit, dt) {
   s.v = v
   return (s.x = x)
 }
+
+// A feather or a cuff only needs two bending angles. The weights along
+// its length turn the angle into a curve without another mesh upload.
+function bend(bone, dt, pitch, roll, rate, limit) {
+  const p = (bone.flex ??= { pitch: spring(), roll: spring() })
+  if (!dt) p.pitch.x = p.pitch.v = p.roll.x = p.roll.v = 0
+  bone.rotation.x = pull(p.pitch, pitch, 0, rate, limit, dt)
+  bone.rotation.z = pull(p.roll, roll, 0, rate * 0.91, limit, dt)
+}
+
+// Run this on the common pose, including a stationary speaker. A nod or a
+// change of pace produces a short tug, while wind keeps pressing the tips.
+export function followThrough(actor, dt, speed, turn, gait, phase) {
+  const { root, spine, head, limbs, pen, plumes, sheltered } = actor
+  const p = (actor.air ??= { drive: 0, nod: 0 })
+  const pitch = spine.rotation.x + head.rotation.x
+  if (!(dt > 0 && dt < 0.17) || p.speed === undefined) {
+    dt = 0
+    p.drive = p.nod = 0
+  } else {
+    const decay = Math.exp(-11 * dt)
+    p.drive = clamp(p.drive * decay + 0.42 * (speed - p.speed), -1, 1)
+    p.nod = clamp(p.nod * decay + pitch - p.pitch, -0.4, 0.4)
+  }
+  p.pitch = pitch
+  p.speed = speed
+  const t = wind.value
+  // Residents crossing a threshold have their own shelter state. Will
+  // and untagged figures inherit the weather pass's gradual indoor fade.
+  let force = 0
+  if (t && dt && !sheltered) {
+    const { x, z } = root.position
+    force = sheltered === false ? streetGust(t, x, z) : gust(t, x, z)
+  }
+  if (force) {
+    const s = sin(root.rotation.y),
+      c = cos(root.rotation.y)
+    p.x = force * (0.9 * c - 0.43 * s)
+    p.z = force * (0.9 * s + 0.43 * c)
+    const yaw = spine.rotation.y + head.rotation.y
+    const sy = sin(yaw),
+      cy = cos(yaw)
+    p.headX = p.x * cy - p.z * sy
+    p.headZ = p.x * sy + p.z * cy
+  } else p.x = p.z = p.headX = p.headZ = 0
+  if (!pen && !plumes && !limbs[0].lace && !limbs[1].lace) return p
+  const pace = gait * min(1, speed * 0.32)
+  const bounce = pace * cos(2 * phase)
+  if (pen) {
+    const tug = S.motion.satchel
+    bend(
+      pen,
+      dt,
+      0.11 * p.z - tug * (0.14 * p.drive + 0.066 * pace + 0.076 * bounce),
+      -0.15 * p.x - tug * (0.17 * turn + 0.089 * pace * sin(phase)),
+      24,
+      0.18,
+    )
+  }
+  if (plumes)
+    for (let i = 0; i < plumes.length; i++) {
+      const flutter = force && force * sin(10 * t + i) * 0.044
+      bend(
+        plumes[i],
+        dt,
+        0.23 * p.headZ - 0.86 * p.nod - 0.21 * p.drive - 0.14 * pace + 0.073 * bounce + flutter,
+        -0.25 * p.headX - 0.41 * turn + 0.061 * pace * sin(phase) - flutter,
+        18 - i * 3,
+        0.31,
+      )
+    }
+  for (const { lace, elbow, shoulder, wrist } of limbs) {
+    if (!lace) continue
+    const angle = elbow.rotation.x + shoulder.rotation.x
+    const lag = dt ? clamp((lace.angle - angle) / dt, -7, 7) : 0
+    lace.angle = angle
+    bend(
+      lace,
+      dt,
+      0.018 * lag + 0.16 * wrist.rotation.x - 0.054 * p.z,
+      0.27 * wrist.rotation.z + 0.072 * p.x,
+      27,
+      0.15,
+    )
+  }
+  return p
+}
+
 function init(actor, state) {
   return {
     yaw: actor.root.rotation.y,
     hipX: actor.hips.position.x,
+    hipY: actor.hips.position.y,
+    rise: 0,
     vx: state.vx || 0,
     vz: state.vz || 0,
     sway: spring(),
@@ -259,6 +350,7 @@ function init(actor, state) {
     right: spring(),
     bagSide: spring(),
     bagBack: spring(),
+    bagLift: spring(),
     pressures: Array.from({ length: sides }, spring),
     kneeDrive: Array(sides * rows).fill(0),
     sleeves: [spring(), spring()],
@@ -268,7 +360,7 @@ function init(actor, state) {
     breeches: [spring(), spring()],
   }
 }
-function pleats(c, p, dt, ax, az, hit) {
+function pleats(c, p, dt, ax, az, hit, breeze) {
   for (const panel of c.folds) {
     const { arm, limb, side } = panel
     const lag = (arm ? p.sleeves : p.breeches)[Number(side === 1)]
@@ -277,7 +369,8 @@ function pleats(c, p, dt, ax, az, hit) {
     lag.angle = angle
     const bend = arm ? abs(limb.elbow.rotation.x) : limb.knee.rotation.x
     panel.fold = clamp(0.8 * bend + 0.26 * hit, 0, 1.38)
-    panel.ripple = pull(lag, 0, 0.8 * throwBack - 0.041 * az + 0.014 * ax * side, 18, 0.016, dt)
+    const impulse = 0.8 * throwBack - 0.041 * az + 0.014 * ax * side
+    panel.ripple = pull(lag, arm ? 0.006 * breeze : 0, impulse, 18, 0.016, dt)
   }
 }
 
@@ -513,7 +606,10 @@ export function drape(actor, state, dt) {
   const speed = state.speed ?? hypot(vx, vz)
   const run = state.run ?? clamp((speed - 1.72) / 2.55, 0, 1)
   const hit = state.hit || 0
-  const wind = 0.008 + 0.016 * run
+  const drag = 0.008 + 0.016 * run
+  const wx = actor.air?.x || 0,
+    wz = actor.air?.z || 0
+  const sail = c.long ? 0.091 : 0.047
   const gain = c.long ? 0.47 : 0.28
   // The pelvis turns and shifts over each standing leg. The cloth hangs
   // from it and lags behind, so the hem swings a little with every step.
@@ -522,8 +618,8 @@ export function drape(actor, state, dt) {
   const slide = clamp((shift - p.hipX) / max(dt, 0.002), -1, 1)
   p.hipX = shift
   const spin = pull(p.spin, -0.035 * turn - 0.8 * pelvis, 0, c.tempo, 0.44, dt)
-  const sway = pull(p.sway, -across * wind - 0.12 * slide, -gain * ax, c.tempo, 0.22, dt)
-  const trail = pull(p.trail, -velocity * wind, -gain * az, c.tempo, 0.24, dt)
+  const sway = pull(p.sway, sail * wx - across * drag - 0.12 * slide, -gain * ax, c.tempo, 0.22, dt)
+  const trail = pull(p.trail, sail * wz - velocity * drag, -gain * az, c.tempo, 0.24, dt)
   const flutter = pull(p.flutter, hit, 0, 18, 1.2, dt)
   if (actor.satchel) {
     const bag = actor.satchel
@@ -534,26 +630,34 @@ export function drape(actor, state, dt) {
     const side =
       loose * pull(p.bagSide, -0.18 * turn - 0.35 * across - 8 * shift - 2 * rock, -2.17 * ax, 13, 1, dt)
     const back = loose * pull(p.bagBack, velocity * 0.16 + 0.65 * hit + abs(rock), 1.42 * az, 12, 1, dt)
+    // The belt catches the weight a beat after the hips rise. An impact
+    // drives the bag outwards, then its weight pulls the strap taut again.
+    const rise = clamp((actor.hips.position.y - p.hipY) / max(dt, 0.002), -1.2, 1.2)
+    const lift = loose * pull(p.bagLift, 0.011 * hit, 0.24 * (p.rise - rise), 17, 0.017, dt)
+    p.rise = rise
+    p.hipY = actor.hips.position.y
     bag.position.copy(c.bag)
     bag.position.x += 0.044 * side
     bag.position.z -= 0.035 * max(0, back) + 0.014 * abs(side)
-    bag.position.y += 0.014 * side * side + 0.025 * max(0, back)
+    bag.position.y += 0.014 * side * side + 0.025 * max(0, back) + lift
     bag.rotation.z += 0.29 * side
     bag.rotation.y += 0.16 * side + 0.14 * spin
-    bag.rotation.x += 0.32 * back
+    bag.rotation.x += 0.32 * back + 3 * lift
+    // The exposed tip tends to stay upright as the flap kicks back.
+    if (actor.pen) actor.pen.rotation.x = actor.pen.flex.pitch.x - 0.17 * back - 4 * lift
   }
   if (c.cloak.length) {
     // The cape lags a change of pace or direction and streams back a
     // little as the wearer walks, lifting at the hem as it swings.
-    const back = -velocity * (0.05 + 0.05 * run)
-    const x = pull(p.capeX, -0.04 * across - 0.03 * turn * 0.1, -0.35 * ax, 7.5, 0.16, dt)
+    const back = min(0.016, 0.13 * wz) - velocity * (0.05 + 0.05 * run)
+    const x = pull(p.capeX, 0.125 * wx - 0.04 * across - 0.03 * turn * 0.1, -0.35 * ax, 7.5, 0.16, dt)
     const z = pull(p.capeZ, back, -0.35 * az, 7.5, 0.2, dt)
     const flap = 0.008 * min(speed, 2) * sin((state.clock || 0) * 7.3 + (actor.profile.personalSeed ?? actor.profile.slot))
     p.cape.x = x + 0.5 * flap
     p.cape.z = z + flap
     p.cape.y = 0.6 * (x * x + z * z) / 0.3
   }
-  pleats(c, p, dt, ax, az, hit)
+  pleats(c, p, dt, ax, az, hit, wz)
   c.pending = p
   if (!c.hem) {
     if (!actor.root.defer) draw(c)
@@ -565,10 +669,10 @@ export function drape(actor, state, dt) {
   if (c.cover) {
     const soft = c.apron ? 0.36 : 1
     const freq = c.apron ? 17 : 13
-    const gust = soft * (run * 0.033 + hit * 0.042 + abs(spin) * 0.12)
-    const curl = soft * (spin * 0.19 + 0.01 * sin((state.clock || 0) * 8.2) * min(speed, 1))
-    pull(p.left, gust - curl, (-az + ax) * 0.32 * soft, freq, 0.135, dt)
-    pull(p.right, gust + curl, (-az - ax) * 0.32 * soft, freq, 0.135, dt)
+    const lift = soft * (0.063 * max(0, wz) + run * 0.033 + hit * 0.042 + abs(spin) * 0.12)
+    const curl = soft * (0.048 * wx + spin * 0.19 + 0.01 * sin((state.clock || 0) * 8.2) * min(speed, 1))
+    pull(p.left, lift - curl, (-az + ax) * 0.32 * soft, freq, 0.135, dt)
+    pull(p.right, lift + curl, (-az - ax) * 0.32 * soft, freq, 0.135, dt)
   }
   solve(c, p, actor, state, dt, { sway, trail, spin, flutter, velocity, across, run })
   c.gather = clamp(actor.spine.rotation.x * 3.5, 0, 1.5)

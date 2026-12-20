@@ -7,9 +7,10 @@ import { courtPerson } from './costumes.js'
 import { business, occupation } from './business.js'
 import { likenesses } from './likenesses.js'
 import { routeAt, roster } from './roll.js'
+import { faceVisitor } from '../players/attention.js'
 import { eyes } from './staff.js'
 
-const { hypot, abs, sin, cos, atan2, min } = Math
+const { hypot, abs, sin, cos, min } = Math
 const upper = 4.2
 // Static portraits in the round. The historical sitters have no rig,
 // speech animation, interpolation or update loop.
@@ -220,9 +221,12 @@ export function retinue(district, state) {
       }
       m.root.visible = m.shade.visible = d < 26 && abs(v.y - p.y) < 3.3
       if (!m.root.visible) continue
-      const facing = (near && !g.writing?.field.sneaking()) || speaking || watching ? atan2(dx, dz) : route.face
-      const delta = facing - m.root.rotation.y
-      m.root.rotation.y += atan2(sin(delta), cos(delta)) * min(1, dt * (speaking ? 18 : 6))
+      const engaged = (near && !g.writing?.field.sneaking()) || speaking || watching
+      faceVisitor(m, engaged ? g.will : null, route.face, dt, speaking)
+      if (m.sheltered == null || speed > 0) {
+        const room = house.roomAt(v.x, v.z)
+        m.sheltered = !!room && !room.outside
+      }
       m.shade.position.set(v.x, v.y + 0.015, v.z)
       const { foot, sound } = m.business
         ? m.business.update(t, dt, speed, speaking, watching && g.focus, g.mode && !watching)

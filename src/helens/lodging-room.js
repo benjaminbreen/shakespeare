@@ -1,7 +1,9 @@
 // A conjectural rented chamber in the south-east corner. Local floor y = 0.
 // Positioning a scene here says nothing about Will's actual possessions.
 import * as T from 'three'
-import { mul, texture, glow, wet, wind } from '../places/craft.js'
+import { mul, texture } from '../places/craft.js'
+import { motes } from '../places/motes.js'
+import { candleFlame } from '../places/wicks.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
 import { wares } from '../things/catalogue.js'
@@ -147,8 +149,7 @@ function candle(b, x, y, z, h) {
     )
   const flame = y + 0.096 + h
   b.rod([x, flame - 0.01, z], [x + 0.003, flame + 0.014, z], 0.0028, black)
-  b.cyl(x, flame + 0.022, z, 0.009, 0.015, 0.029, 0xffeca8, 7, null, 'flame')
-  b.cyl(x + 0.003, flame + 0.048, z, 0.001, 0.009, 0.027, 0xfdb94d, 7, [0, 0, -0.2], 'flame')
+  candleFlame(b, x, flame + 0.007, z, 0.054)
   return flame + 0.024
 }
 
@@ -799,36 +800,7 @@ function atmosphere(root, x, z, furniture, R) {
   root.add(quad)
   const dust = []
   for (let i = 0; i < 128; i++) dust.push(x + 1.86 + R() * 4, 3.31 + R() * 2.09, z - 0.126 - R() * 3.14)
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(dust, 3))
-  root.add(
-    new T.Points(
-      geo,
-      new T.ShaderMaterial({
-        uniforms: { wind, glow, wet },
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        vertexShader: `
-      uniform float wind;
-      varying float strength;
-      void main(){
-        float t=position.x*27.+wind*.59;
-        vec3 p=position+.14*vec3(cos(1.2*t),sin(t*.86),cos(t));
-        vec4 view=modelViewMatrix*vec4(p,1.);
-        gl_Position=projectionMatrix*view;
-        gl_PointSize=clamp(3.4/max(.1,-view.z),.6,2.1);
-        strength=(.28+.26*sin(t*1.94))*smoothstep(.45,.94,-view.z);
-      }
-    `,
-        fragmentShader: `
-      varying float strength;
-      uniform float glow,wet;
-      void main(){gl_FragColor=vec4(1.,.75,.41,strength*(1.-.73*glow)*(1.-.6*wet));}
-    `,
-      }),
-    ),
-  )
+  root.add(motes(dust))
 }
 
 export function chamber(b, { root, x, z, lamps, random }) {

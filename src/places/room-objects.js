@@ -1,5 +1,5 @@
-import { Matrix4, Vector3 } from 'three'
-import { contact } from '../inn.js'
+import { Vector3 } from 'three'
+import { floorShadows, fourFeet } from '../things/shadows.js'
 import { objectGeometry } from '../things/geometry.js'
 import { objectsFor } from '../things/scene.js'
 import { frame, toWorld, toLocal } from '../world/thames.js'
@@ -11,14 +11,8 @@ const { abs, hypot, max, min, round } = Math
 function stools(group) {
   const seats = []
   function install(geo) {
-    const shadows = contact(group, 1, 1, 0, seats.length)
-    shadows.name = 'Shadows under stools'
-    const matrix = new Matrix4()
-    seats.forEach((mount, i) => mount(geo, (x, y, z, size) => {
-      shadows.setMatrixAt(i, matrix.makeScale(size, 1, size).setPosition(x, y + 0.019, z))
-      shadows.instanceMatrix.needsUpdate = true
-      shadows.boundingSphere = null
-    }))
+    const shadows = floorShadows(group, 'Shadows under stools', seats.map(s => s.feet))
+    seats.forEach(({ mount }, i) => mount(geo, shadows[i]))
   }
   return { seats, install }
 }
@@ -47,23 +41,25 @@ export function looseStool(b, o, u, v, w, d, h, angle, seat, { back, front }) {
   const address = o.id ?? [o.district, o.room, o.seed].join('.')
   const id = [address, 'stool', round(u * 1000), round(v * 1000)].join('.')
   const start = (b.bins.get('wood')?.pos.length || 0) / 3
+  const facing = angle + Math.atan2(b.frame.elements[8], b.frame.elements[10])
   b.local(u, 0, v, angle, seat)
   const end = b.bins.get('wood').pos.length / 3
   const mount = (geo, shade) => {
     const move = objectGeometry([{ geo, start, end }], base.x, base.z, base.y)
-    function draw(X, Z, lx = 0, lz = 0, yaw) {
+    function draw(X, Z, lx = 0, lz = 0, yaw = 0) {
       if (o.onBankside) {
         ;[X, Z] = toLocal(X, Z)
         ;[lx, lz] = [lz, -lx]
       }
       move(X, Z, lx, lz, yaw)
-      shade(X, base.y, Z, r * 3.75)
+      shade(X, base.y + 0.019, Z, facing + yaw)
     }
-    shade(base.x, base.y, base.z, r * 3.75)
+    shade(base.x, base.y + 0.019, base.z, facing)
     const remove = objectsFor(o.objectsRoot).add({ id, kind: 'stool', x, y, z, r, h, bounds, draw })
     geo.addEventListener('dispose', remove)
   }
   b.looseWood ??= stools(b.g)
-  b.looseWood.seats.push(mount)
+  const feet = fourFeet(r * 3.75, r * 3.75, w / 2 - 0.133, d / 2 - 0.101, 0.216)
+  b.looseWood.seats.push({ mount, feet })
   return true
 }

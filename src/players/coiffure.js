@@ -421,6 +421,10 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
     }
     const wet = pose?.wet || 0,
       run = (pose?.run || 0) * stride,
+      air = pose?.air,
+      across = air?.headX || 0,
+      back = air?.headZ || 0,
+      drag = 0.012 * back - 0.009 * (air?.drive || 0) - 0.021 * (air?.nod || 0),
       wind = time * 2.8 + (id % 30),
       step = pose?.phase ?? time * 5
     // The tips trail a turn and lift a little after each footfall.
@@ -428,9 +432,9 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
       const phase = step - v * 0.76 + 0.38 * offset
       const breeze = 0.0027 * sin(wind - v + offset) + 0.0016 * sin(0.64 * wind + 4 * offset)
       const sway = (0.003 * stride + 0.006 * run) * sin(phase)
-      const dx = w * (breeze + sway - 0.036 * trailing) * (1 - wet)
+      const dx = w * (0.019 * across + breeze + sway - 0.036 * trailing) * (1 - wet)
       const dy = w * ((0.003 * stride + 0.006 * run) * cos(phase * 2) - 0.012 * wet)
-      const dz = -w * (0.004 * stride + 0.007 * run)
+      const dz = w * (drag * (1 - wet) - 0.004 * stride - 0.007 * run)
       const shrink = 1 - wet * 0.043 * w
       for (let k = first; k < first + size; k += 3) {
         pos.array[k] = rest[k] * shrink + dx
