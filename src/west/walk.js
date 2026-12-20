@@ -182,6 +182,10 @@ export function* westWalk(site) {
     [-23, -74, 8, 7],
   ])
     land.spot(x, z, w, d, 0.94)
+  // Kennels down the middle of Cheapside into the Poultry, and of the
+  // lanes behind its rows (see places/Surfaces.md).
+  land.kennel([[0.2, -36], [0, 10], [0.15, 58], [0.34, 102], [-0.5, 128]])
+  for (const m of [-1, 1]) land.kennel([[m * 19.7, -43], [m * 20.3, 31], [m * 19.8, 70], [m * 19.3, 125]], 0.45)
 
   yield
   yield* plot(-8.18, 5.05, n, 7.88, 8.15, 3, 'stationer')
