@@ -11,7 +11,9 @@ import { drape } from '../players/drape.js'
 import { kinds } from '../players/surface.js'
 import { armour, onDuty, headpiece } from './costumes-arms.js'
 import { jewels } from './jewels.js'
-import { blackwork, hangingSleeves, partlet, wing } from './costumes-sleeves.js'
+import { blackwork, wing } from './costumes-sleeves.js'
+// Linen and girdle pieces come from the one wardrobe the street uses.
+import { hangingSleeves, kerchief, keys, partlet } from '../players/layers.js'
 
 const { abs, sin, cos, PI, min, max } = Math
 const { lerp, smoothstep } = T.MathUtils
@@ -526,44 +528,6 @@ function shoulderBand(b, side, d, guard) {
   }
 }
 
-function kerchief(b, surface, d) {
-  b.kind = kinds.linen
-  for (const side of both) {
-    const at = (u, v, pad = 0) => {
-      const a = side * lerp(0.17 + u * 1.1, 0.01 + 0.057 * u, v)
-      return surface(a, lerp(0.534 - 0.053 * u, 0.303 + 0.064 * u, v), 0.006 + 0.009 * sin(u * PI) + pad)
-    }
-    sheet(b, 10, 8, (u, v) => at(u, v), d.outdoor ? tint(d.colors[2], 1.24) : linen)
-    for (const t of [0.11, 0.23])
-      sheet(b, 1, 8, (u, v) => at(t + 0.023 * u, v, 0.001), d.outdoor ? d.colors[3] : d.colors[0])
-  }
-}
-
-function keys(b, onBody) {
-  b.kind = kinds.metal
-  const [x, y, z] = onBody(-0.84, 0.112, 0.029)
-  b.box(x, y - 0.015, z, 0.03, 0.068, 0.019, 0x573c28)
-  sweep(
-    b,
-    Array.from({ length: 15 }, (_, j) => [
-      x + 0.029 * cos((j * PI) / 7),
-      y - 0.053 + 0.029 * sin((j * PI) / 7),
-      z + 0.032,
-      0.0036,
-    ]),
-    brass,
-    5,
-  )
-  for (let j = 0; j < 3; j++) {
-    const u = x + 0.021 * (j - 1),
-      a = u + 0.026 * (j - 1),
-      k = y - 0.191 + 0.012 * j
-    b.rod([u, y - 0.073, z + 0.038], [a, k, z + 0.067], 0.0047, silver, 6)
-    b.box(a + 0.007, k + 0.008, z + 0.067, 0.021, 0.016, 0.007, brass, [0, 0, 0.24 * (j - 1)])
-  }
-}
-const brass = 0xb7813d
-
 function dressGentry(person, kit, lady) {
   const d = person.profile
   kit.piece(person.spine, (b) => {
@@ -600,7 +564,7 @@ function dressGentry(person, kit, lady) {
     }
     neckChain(b, kit.onBody, lady, d.variant)
     if (!lady && d.variant !== 1 && d.variant !== 4) cloak(b, d, kit)
-    if (lady && d.variant === 5) hangingSleeves(b, kit, d)
+    if (lady && d.variant === 5) hangingSleeves(b, kit.onBody, d)
   })
   if (d.variant === 4) return blackwork(person, kit, lady)
   for (const limb of person.limbs)
@@ -655,7 +619,7 @@ export function courtPerson(role, seed, details = {}) {
       } else if (role === 'maid') {
         if (d.variant >= 4 || d.variant === 2) partlet(b, kit.onBody, d)
         else kerchief(b, kit.onBody, d)
-      } else if (!d.outdoor && d.variant % 2 === 0) keys(b, kit.onBody)
+      } else if (!d.outdoor && d.variant % 2 === 0) keys(b, kit.onBody, -0.84, 0.112)
     })
     if (wearsBand(role, d))
       for (const m of person.limbs)
