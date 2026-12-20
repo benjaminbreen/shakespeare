@@ -278,10 +278,10 @@ export function* southWalk(site) {
   M.cart(b, solid, -134, -182, PI / 2)
   M.blind(b, register, ...carterHouse)
   M.gate(b, solid, -167.25, -163.25, -180.3)
-  M.cart(b, solid, -164.5, -206.2, PI / 2)
+
   M.gate(b, solid, -150.5, -147.3, -186.5)
   M.cart(b, solid, -237.5, -176.2, 0)
-  M.cart(b, solid, -237.5, -213.2, 0.2)
+
   b.complete()
   yield
   // The hillside goes with the churchyard, so the cut in the City's ground never shows from there.

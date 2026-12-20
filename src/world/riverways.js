@@ -2,15 +2,16 @@
 // overlap in plan under London Bridge, but have different heights.
 import { frame } from './thames.js'
 import { shelfHeight } from './strand.js'
-import { wharfEdge, onStair, water, coping } from '../south/plan.js'
-import { bounds } from '../bankside/plan.js'
+import { wharfEdge, onStair, water, coping, riverFront } from '../south/plan.js'
 import { bridgeDeck, bridgeHeight, waterOpen, shoreHeight } from '../bridge/plan.js'
 
-export const westWater = frame.z + bounds.west
-export const eastWater = frame.z + bounds.east
+// Atlas eastings. Beyond the built-up riverfront the low south bank
+// still lets Will climb out and walk back to Bankside.
+export const westWater = -640
+export const eastWater = 510
 
 // Ease a swimmer back into the playable reach before either end. The
-// central 250 metres have no drift, so aiming at a landing stays predictable.
+// central reach has no drift, so aiming at a landing stays predictable.
 export function backwater(z) {
   const d = Math.min(z-westWater, eastWater-z)
   if (d >= 12) return 0
@@ -33,7 +34,8 @@ export function reachOpen(x, z, r = 0) {
   if (bridgeDeck(x, z, r)) return true
   // Overlap the landward clearance margin only along actual open quays.
   if (x >= wharfEdge && x <= wharfEdge + .5)
-    return (z > -204+r && z < -184-r) || (z > -140+r && z < 22-r)
+    return (z > -204+r && z < -184-r) || (z > -140+r && z < 22-r) ||
+      (z >= westWater+r && z <= eastWater-r && (z < riverFront.west || z > riverFront.east))
   return x > frame.x && x < wharfEdge && z >= westWater + r && z <= eastWater - r && waterOpen(x, z, r)
 }
 

@@ -42,7 +42,7 @@ const hash = (seed, k) => {
 // Whether a light of a poorer house is left unglazed.
 const bare = (m, k, chance) => m.poor && hash(m.seed, k) < chance
 
-function design(o) {
+export function design(o) {
   const seed = o.seed | 0
   const r = rng(seed ^ 0x2c1b3c6d)
   // Mix once per address, including for consecutive integer street numbers.

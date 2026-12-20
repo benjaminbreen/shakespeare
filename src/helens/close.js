@@ -1,6 +1,7 @@
 import { helenPlan } from '../world/country-plots.js'
 import { greenGate } from '../play/yard.js'
 import { regions, yardGate } from '../world/atlas.js'
+import { waymarks } from '../world/sites.js'
 import { Group, Vector3 } from 'three'
 import { Frame } from '../places/craft.js'
 import { rng } from '../motion.js'
@@ -402,7 +403,7 @@ export function* greatHelens(site) {
     chamber: entry(upstairs.entry),
     desk: [room.desk[0] - 1.88, room.desk[1], Math.PI / 2, 0.08],
     yard: [-16.6, 6.54, 1.31, -0.151],
-    gate: [-62.71, 0.26, 1.57, -0.21],
+    gate: waymarks.get('helen.gate').at,
     magpie: [yardGate.from[0]+1.8, yardGate.from[1], east, 0],
   }
   let last = 0

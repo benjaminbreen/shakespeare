@@ -96,7 +96,7 @@ export function cheapRows(row) {
 }
 
 export function yardRows(row) {
-  row('yard.back', 39, -119, s, 128, 18, 3, 8, true)
+  // The bookshops back directly onto Paternoster Row.
   // The last house turns to face the lane beside the school gate.
   row('south.back', -37, -2, n, 37, 5, 3, 7.2, true)
   row('south.return', -40.51, -60.32, Math.PI, 6.18, 1, 3, 6.36)
@@ -109,17 +109,19 @@ export function poultryRows(row) {
     const rear = [7.75, 8.14]
     row('cheap.back'+m, 24.5*m, 11.6, -m*n, 111, 17, 3,
       i => m < 0 && i === 16 ? [6.7,6.95] : rear, false, { endTrim: .24,
-        gaps: m < 0 ? [[4,bread,5],[15,friday,4.3]] : undefined })
-    row('poultry.side'+m, 24.5*m, 95, -m*n, 56, 9, 2, rear, false, { omit: m<0 ? [8] : [] })
+        gaps: m < 0 ? [[4,bread,5],[15,friday,4.3]] : [[1,-36,4],[5,-13,4],[8,9,4],[11,28.8,5],[15,53,4.6]] })
+    row('poultry.side'+m, 24.5*m, 95, -m*n, 56, 9, 2, rear, false, m<0
+      ? { omit:[8], gaps:[[3,105,4],[4,96,3],[5,86,4]] }
+      : { omit:[0,4,5,6,7,8], gaps:[[1,72,1],[4,90,4.5]] })
     row('poultry.shop'+m, 6.45*m, 86, -m*n, 26, 4, 3, [9.75,10.4])
-    row('cornhill.shop'+m, 7.4*m, 113.3, -m*n, 16.6, 3, 3, [9.1,9.5])
+    row('cornhill.shop'+m, 7.4*m, 113.3, -m*n, 16.6, 3, 3, [9.1,9.5], false, m>0 ? { gaps:[[1,110,3]] } : {})
     // A short row turns the rear lanes back into the square.
     row('poultry.return'+m, 15*m, 127.7, PI, 12.4, 3, 2, [5.14,5.43])
   }
 }
 
 export function cornhillRows(row) {
-  row('cornhill.east', 0, 146, PI, 47.6, 8, 3, [9.1,10.8])
+  row('cornhill.east', 0, 146, PI, 47.6, 8, 3, [9.1,10.8], false, { omit:[3,4] })
   row('cornhill.south', -24.55, 127.56, n, 9.05, 2, 3, [8.95,10])
   row('cornhill.southeast', -24.55, 143.02, n, 5.77, 1, 3, [8.95,10])
   // Turn the corner into Bishopsgate. Both ends meet the gate's returns.
@@ -174,7 +176,7 @@ export function hillRows(row) {
   row('thames.far.nw', -233.9, -242.5, s, 20, 4, 3, 7.6, true)
   // The river front either side, seen from the wharf and the water.
   row('river.burley', -259.3, -240, s, 27, 5, 3, 9, true)
-  row('river.w', -259.3, -340, s, 50, 9, 3, 9, true)
+
   // Back houses on the hill, to fill the roofline seen from above.
   row('hill.back.w', -150, -218, 0, 26, 5, 3, 7.6, true)
   row('hill.back.w2', -212, -228, 0, 24, 5, 3, 7.6, true)
@@ -189,15 +191,15 @@ export function riverHouses(row) {
   frontage('fish.east', -161.42, -1.2, 22, -n)
   row('grass.south.west', -122.65, -8.79, 0, 61.55, 9, 3, depth)
   row('grass.south.east', -130.5, -1.19, PI, 45.88, 7, 3, depth)
-  frontage('market.lower', -99.35, -.9, 139.6, n, 2)
+  frontage('market.lower', -99.35, -.9, 139.6, n, 2, [[2,126,6],[10,71,4],[15,39.8,4.6]])
   for (const [street, z, Z] of [['market',-8.4,67.1],['lombard',72.25,132.18]])
-    frontage(street+'.north', -91.68, z, Z, -n, 3, street === 'market' ? [[7,bread,4.6]] : undefined)
+    frontage(street+'.north', -91.68, z, Z, -n, 3, street === 'market' ? [[7,bread,4.6]] : [[6,115,5]])
   for (const [street,z,Z] of [['stocks',67.22,72.22],['grass',132.22,139.79]]) {
     row(street+'.west',-59.66,z,0,48.35,7,3,depth)
     row(street+'.east',-59.66,Z,PI,48.35,7,3,depth)
   }
   // Returns seal the two corners without blocking the way round them.
-  row('grass.end', -91.95, 139.85, PI, 15.8, 2, 3, depth)
+  row('grass.end', -88.1, 139.85, PI, 7.8, 2, 3, depth)
   for (const [id, z, Z] of [
     ['bread', -162.5, -119.25],
     ['vintry', -114.75, -65.25],
@@ -219,14 +221,11 @@ export function riverHouses(row) {
     row(id + '.west', -200.6, z - 0.15, 0, 49.6, 8, 2, depth)
     if (id !== 'botolph') row(id + '.east', -200.6, Z + 0.15, PI, 49.6, 8, 3, depth)
   }
-  row('botolph.east', -201.5, 22.4, PI, 78.7, 12, 3, depth)
+  row('botolph.east', -201.5, 22.4, PI, 78.7, 12, 3, depth, false, { omit:[0,2,3,10,11] })
   frontage('river.hithe', -241.18, -139.7, -123.25, n, 2)
   frontage('river.vintry', -241.18, -110.75, -66.25, n)
   frontage('river.fishmongers', -241.18, -28.75, -8.9, n)
   frontage('river.billingsgate', -241.18, 14.3, 21.6, n)
-  // Roofs beyond the built front as the river turns away downstream.
-  for (const [i, x] of [-258.7, -249.1, -239.5].entries())
-    row('river.beyond' + i, x, 47, -n, 49, 8, 3, 8, true)
 }
 
 // Short runs turn at the broader courts. The door faces stay square
@@ -282,7 +281,7 @@ export const cityShops = [
   [...greyhound, s, 7.88, 7.7, 3, 'greyhound'],
 ]
 export const tavernNeighbour = [(-131.6 - 122.8) / 2, paulsHead.z, PI, 8.8, paulsHead.depth]
-export const carterHouse = [-136.25, -131.75, -221, -214.3]
+export const carterHouse = [-141.15, -136.65, -222, -215.3]
 export const goldsmiths = {
   x: -8.87, z: 14.05, depth: 8.9,
   // The stationer occupies the gap between the two ranges.

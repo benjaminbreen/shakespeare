@@ -30,6 +30,11 @@ for (const a of stops) for(const b of stops) {
   }
 }
 const store=makeSave(memoryStore())
+store.section('map').write({notes:[{point:[228,-286],text:'Gallery'}]},1592)
+const old=mapBook(1592,store)
+assert.deepEqual(old.notes[0].point,toAtlas('windsor',14,19))
+old.mark([228,-286],'Smithfield')
+assert.deepEqual(mapBook(1592,store).notes[1].point,[228,-286])
 const book=mapBook(1593,store)
 const cheap=waymarks.get('city.start')
 book.follow(cheap)
@@ -71,7 +76,15 @@ for(let e=-300;e<=100;e+=2){
   assert(a[0]-b[0]>80 && a[0]-b[0]<125)
 }
 assert(project(wharfEdge,-194)[0] - project(wharfEdge,-5)[0]>30)
-assert(project(wharfEdge,-194)[0] - project(wharfEdge,-360)[0]>20)
+// A single broad upper reach from the Fleet to Paul's, falling
+// towards the Pool below London Bridge.
+assert(Math.abs(project(wharfEdge,-194)[0]-project(wharfEdge,-360)[0])<12)
+assert(project(wharfEdge,-5)[0]-project(wharfEdge,300)[0]>50)
+for(let e=-825;e<=590;e+=5){
+  check([wharfEdge,e])
+  check([frame.x,e])
+  assert(project(wharfEdge,e)[0]-project(frame.x,e)[0]>80)
+}
 const following=mapBook(1593,store)
 following.follow(cheap)
 following.visit('city',[cheap.point[0]+5,cheap.point[1]])

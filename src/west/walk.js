@@ -1,3 +1,5 @@
+import { buildQuarter } from '../london/city.js'
+import { quarter } from '../london/plots.js'
 import { cheapRows, yardRows, greyhound, cityShops, goldsmiths } from '../world/parcels.js'
 import { eastPeople } from './east-people.js'
 import { eastWalk } from './east.js'
@@ -23,6 +25,16 @@ export const cross = [crossing[0] + 27.8, crossing[1] + 61.3]
 export { greyhound }
 export { westViews } from '../world/sites.js'
 export function districtName({ x, z }) {
+  const road=quarter('city').street(x,z,2)
+  if(road)return road
+  if(x>36 || z< -254 || z>153 || (x< -110 && z>26)) {
+    if(z< -367)return x>100?'Holborn':'West of the Fleet'
+    if(z< -296)return 'Without the wall'
+    if(z>371)return 'Without Aldgate'
+    if(z>220 && x< -140)return 'Tower Hill'
+    if(x>180)return z>55?'Moorfields':'Middlesex'
+    return 'The City'
+  }
   const south = southName({ x, z })
   if (south) return south
   const east = eastName({x,z})
@@ -37,13 +49,14 @@ export function landmarks({ x, z }) {
   const test = (X, Z, d) => Math.hypot(X - x, Z - z) < d
   if (test(...cross, 9)) return ['Recall the September sermon', 'hill']
   if (test(0, -46, 7.7) || test(0, -73.5, 5.45)) return ['St Michael and the water supply', 'water']
-  if (z < -77 && x > -105 && (x < -10 || (z < -134 && x < 13))) return ['The lost cathedral', 'pauls']
+  if (z > -253 && z < -77 && x < 36 && x > -105 && (x < -10 || (z < -134 && x < 13))) return ['The lost cathedral', 'pauls']
   if (x < -5.5 && x > -11 && z > 10 && z < 35) return ['The painted woodmen', 'gold']
 }
 export function* westWalk(site) {
   const { root, block, land, plot, tree, plants } = site
   // The way south to the river lays its sloping ground before any house is built.
   const south = yield* southWalk(site)
+  const extension = buildQuarter(root, "city")
   const { row } = streets(site)
   const monuments = []
   function* landmark(name, [x, z], a, draw, solids, range, show) {
@@ -194,8 +207,6 @@ export function* westWalk(site) {
   const east = yield* eastWalk(site, row)
   // The alley round the east end of the choir opens south of this wall.
   block(-32.8, -55.15, 2.3, 28.3)
-  // Close the blind backs of the last rendered plots.
-  block(37.7, -116.5, 1.7, 81)
   yardRows(row)
   for (const [x, z, h, k] of [
     [18.8, -82.2, 8.6, 'oak'],
@@ -216,6 +227,7 @@ export function* westWalk(site) {
   yield* plants.finishSteps()
   return {
     update(p, instant = false) {
+      extension.update(p, instant)
       east(p)
       south.update(p, instant)
       // A landmark shows within its range along the street, or by a rule of
@@ -231,9 +243,9 @@ export function* westWalk(site) {
     // Continue to the end of the visible shop fronts. The market crowd
     // and its destinations still use the original simulation limits.
     open: (x, z, r = 0.28) =>
-      eastOpen(x, z, r) ||
+      extension.open(x,z,r) || eastOpen(x, z, r) ||
       (x >= 10.42 + r && x <= 26 - r && z >= -185 + r && z <= -163.1) ||
       south.open(x, z, r),
-    dispose: south.dispose,
+    dispose() { extension.dispose(); south.dispose() },
   }
 }

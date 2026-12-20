@@ -2,14 +2,17 @@
 // control sections of a compressed London in those survey coordinates.
 // Each row gives the easting, then northward offsets at Cheap, at the
 // City wharves and on the Southwark shore. Positive is towards the City.
-// Keep the two landings of the bridge on one straight reach. The bends
-// and widths are interpretations, not distances read off Norden's print.
+// The upper reach follows the broad bend past the Temple. Aldermanic
+// wards descend towards the Tower along the lower reach. Both shores
+// use separate offsets. The widths narrow at the bridge and the Tower.
 const banks = [
-  [-680,-12,-227,-244],[-520,-12,-126,-148],[-412,-11,-39,-59],
-  [-314,-9,10,-2],[-246,-5,24,18],[-196,0,27,21],[-157,3,24,22],
-  [-114,6,17,10],[-65,6,1,-2],[-27,3,-12,-11],[-5,0,-17,-17],
-  [33,-5,-25,-23],[71,-9,-30,-29],[113,-3,-30,-32],
-  [157,6,-26,-30],[251,11,-15,-19],[390,12,-47,-61],[650,9,-174,-205],
+  [-1030,-68,-315,-336],[-900,-50,-115,-146],[-842,-35,-44,-74],
+  [-750,-21,9,-15],[-670,-12,27,9],[-563,-9,38,24],[-470,-5,42,31],
+  [-369,-3,37,31],[-305,-2,40,34],[-246,-1,39,35],[-194,0,35,34],
+  [-157,3,31,29],[-114,6,19,16],[-65,6,2,1],[-27,3,-12,-10],[-5,0,-17,-17],
+  [56,-5,-26,-27],[149,-12,-40,-45],[213,-18,-58,-63],
+  [296,-20,-85,-81],[347,-18,-91,-87],[442,-9,-67,-72],[536,9,-49,-58],
+  [647,11,-70,-84],[807,10,-164,-186],[1030,7,-317,-334],
 ]
 // Survey northing, then eastward correction. Fish Street meets the
 // bridge east of Cheap. Long Southwark heads south-west. North of the
@@ -43,7 +46,7 @@ function shift(n,e) {
 
 // Bake once. A vertex costs one bilinear fetch regardless of the number
 // of bends. The chart and the renderer interpolate the same samples.
-export const spacing=4, side=321, extent=spacing*(side-1)/2
+export const spacing=4, side=513, extent=spacing*(side-1)/2
 export const offsets=new Float32Array(side*side*2)
 for(let i=0;i<side;i++)for(let j=0;j<side;j++){
   const [dn,de]=shift(i*spacing-extent,j*spacing-extent)

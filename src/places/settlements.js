@@ -25,7 +25,7 @@ import { streetCargo } from './street-cargo.js'
 import { finishBuild } from '../world/build.js'
 import { occupancy } from './thresholds.js'
 import { furnishSteps, roomTypes } from './interiors.js'
-import { citySkyline, parish, cross, pulpit } from './landmarks.js'
+import { parish, cross, pulpit } from './landmarks.js'
 import { grove } from './grove.js'
 import { cart, stall } from './goods.js'
 import { sign, fires, windowLight } from './effects.js'
@@ -367,7 +367,6 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
   }
   function* city() {
     yield
-    citySkyline(horizon)
     land.way(
       [
         [0, 86],
@@ -438,7 +437,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     yield
     tree(9, -18.2, 7, 'hawthorn')
     yield
-    tree(5.3, 3.04, 7.29, 'elm')
+    tree(5.3, 1.58, 7.29, 'elm')
     yield
     tree(-8.66, -21.58, 9.66, 'elm')
     for (let j = 0; j < 4; j++) {
@@ -550,7 +549,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     block(x, z, w * 1.97, w * 1.97)
   }
   // Keep the country lanes clear of the old horizon tree lines.
-  const onRoad = (x,z) => gates.some(g => g.rural && abs(g.across(x,z)) < 6 && abs(g.forward(x,z)) < 26)
+  const onRoad = (x,z) => gates.some(g => (g.rural || g.lane) && abs(g.across(x,z)) < 6 && abs(g.forward(x,z)) < 26)
   function* fringe() {
     if (id === 'hamlet') {
       rails(-8.44, -3.32, -15.48, -3.32)
@@ -633,6 +632,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       for (let j = 0; j < 4; j++) {
         const x = m * (41 + r() * 17),
           z = -41 + j * 22
+        if (id === 'edge' && x > 0 && z <= 6 && z+19 >= 2) continue
         yield
         plants.hedge(x, z, x, z + 19, 1.41 + r() * 0.51)
       }

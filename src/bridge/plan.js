@@ -36,6 +36,11 @@ export function bridgeScreen(x, y, z) {
 export const landings = [
   { z: -117, name: 'Queenhithe' },
   { z: -31, name: 'Old Swan stairs' },
+  // Northing of the actual street end in the extended river wards.
+  { z: -595.6, name: 'Temple Stairs', approach: -222.3 },
+  { z: -318, name: 'Blackfriars Stairs', approach: -250 },
+  { z: 77, name: 'Billingsgate', approach: -255 },
+  { z: 264, name: 'Tower Stairs', approach: -252 },
 ]
 export const landingHalf = 1.8
 
@@ -132,6 +137,7 @@ const noRoads = []
 
 export function northOpen(x, z, r = 0.28) {
   if (x < wharfEdge + r) return shoreHeight(x, z) !== null
+  if (x <= -222 && landings.some(q => q.approach && x <= q.approach && Math.abs(z-q.z) <= landingHalf-r)) return true
   if (x > -19 || z < -178 || z > 139.5) return false
   for (const [a, b, c, d] of bands.get(band(x)) || noRoads)
     if (x >= a + r && x <= b - r && z >= c + r && z <= d - r) return true

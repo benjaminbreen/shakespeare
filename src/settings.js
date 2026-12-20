@@ -30,6 +30,17 @@ export const groups = [
     title: 'Camera',
     note: 'How the view follows Will, and how it frames a conversation.',
     items: [
+      choice(
+        'camera.style',
+        'Camera',
+        'behind',
+        [
+          ['behind', 'Behind Will'],
+          ['above', 'From above'],
+          ['guided', 'Walks with you'],
+        ],
+        'From above stands higher and farther back. Zoom out past the farthest distance and it climbs over the rooftops. Walks with you turns to follow the way Will goes, and stands higher where the street is wide. The comma and full stop keys step through these too.',
+      ),
       range('camera.fov', 'Field of view', 53, 40, 70, 1, 'Wider shows more of the street.', { unit: '°' }),
       range('camera.distance', 'Following distance', 3.93, 1.62, 5.44, 0.01, 'The mouse wheel changes this too.', {
         unit: ' m',

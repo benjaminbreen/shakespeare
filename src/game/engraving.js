@@ -1,3 +1,6 @@
+import { greenery } from '../london/green.js'
+import { quarter, corners } from '../london/plots.js'
+import { channels } from '../london/plan.js'
 import { project, trace, direction, extent, spacing } from '../world/geography.js'
 import { shelves, wharves } from '../world/strand.js'
 import { surroundings, arms, minster } from './margins.js'
@@ -23,16 +26,17 @@ const marks = {
   street:'M0-8L6 0L0 8L-6 0ZM0-2L2 0L0 2L-2 0Z',
   stable:'M-9 0L0-7L9 0M-7-1V7H7V-1M-4 7V1H4V7M-4 1L4 7M4 1L-4 7',
 }
-marks.castle = marks.gate = marks.palace
+marks.hall = marks.castle = marks.gate = marks.palace
 const seals = Object.fromEntries(Object.entries(marks).map(([k,d])=>[k,new Path2D(d)]))
 const will = new Path2D('M0-14L9 10L0 5L-9 10Z')
 const ship = new Path2D('M-24 4L-12 6H17L28 1L20 11H-15ZM-21 2L-17-1H-11L-9 5M0 6V-21L9-19L0-17M-14-11H15M-11-11Q-7-6-12 2Q1 0 14 2Q9-3 12-11ZM18 6V-12L26-1H18M-19 14H21M-9 17H14M-28 12H-21M25 10H32')
 const tree = new Path2D('M0 5V0M-2 6L2 5M0 2C-6 2-5-3-3-4C-1-10 3-7 3-4C7-1 4 3 0 2ZM-3-2L-2 0M-1-3L0 0')
-const priority = ['city.start','bank.bridgeFoot','city.sermon','helen.start','bank.roseYard','bank.lane','city.wharf','bank.palace','city.cornhill','city.queenhithe']
+const priority = ['city.tower','city.sermon','city.smithfield','city.temple','city.guildhall','city.aldgate','city.holborn','city.exchange','city.billingsgate','city.start','bank.bridgeFoot','helen.start','bank.roseYard','bank.lane','city.wharf','bank.palace','city.cornhill','city.queenhithe']
 const ordered = [...stops].sort((a,b)=> (priority.indexOf(a.uid)+1||99)-(priority.indexOf(b.uid)+1||99))
 const districtNames = [
   ['S O U T H W A R K',-482,-91], ['T H E   C I T Y',-63,13],
-  ['M I D D L E S E X',245,-41],
+  ['M O O R F I E L D S',251,89], ['C L E R K E N W E L L',379,-412], ['B E R M O N D S E Y',-620,192],
+  ['T H E   P O O L',-303,303], ['T H E   T E M P L E',-174,-558], ['B L A C K F R I A R S',-142,-291],
 ]
 const rnd = x => Math.abs(Math.sin(x * 124.563) * 1373.34) % 1
 
@@ -87,10 +91,13 @@ export function engrave(canvas, view, chart) {
   g.clearRect(0,0,w,h)
   g.lineCap=g.lineJoin='round'
   surroundings({g,w,h,s,at,visible,seal,line,tree,polygon})
+  // The outer Southwark bounds include open fields and orchards.
+  // Preserve the etched ground there instead of printing a rectangular lot.
+  const borough=precincts.find(q=>q.id==='bank').bounds
   g.globalCompositeOperation='destination-out'
-  for(const r of surfaces)box(r,'#000')
+  for(const r of surfaces)if(r!==borough)box(r,'#000')
   g.globalCompositeOperation='source-over'
-  for(const r of surfaces)box(r,'#fff1ca60')
+  for(const r of surfaces)if(r!==borough)box(r,'#fff1ca60')
   // Both banks and the ten arches follow the same sections as the game.
   // Continue the last tangent into the margin on wide screens. The
   // displacement texture ends well beyond the last navigable pier.
@@ -116,7 +123,7 @@ export function engrave(canvas, view, chart) {
       line([[x,y],reach([N+.58,E+r*.4]),reach([N-.45,E+r*.65]),reach([N,E+r])],'#28545177',.7)
     }
   }
-  for(const [N,E,k] of [[-296,-260,1],[-328,89,-.63],[-302,214,1],[-335,-61,.64],[-280,-101,-.8],[-304,-418,-.75],[-315,315,.95]]) {
+  for(const [N,E,k] of [[-296,-225,1],[-328,89,-.63],[-302,214,1],[-335,-61,.64],[-280,-101,-.8],[-304,-621,-.75],[-315,315,.95]]) {
     seal(ship,...at([N,E]),Math.min(1.7,.86*s)*k,'#274b49','#edd8aa',1.12)
   }
   for(const [i,points] of shelves.entries())
@@ -141,6 +148,21 @@ export function engrave(canvas, view, chart) {
     for(let i=a+3;i<b;i+=6.5) for(let j=c+3;j<d;j+=6.6)
       seal(tree,...at([i,j]),s*.52,'#42441e','#a7a568',.82)
   }
+  const green=greenery()
+  for(const p of green.beds){
+    if(!visible(...at([p.x,p.z]),s*6))continue
+    box([p.x-p.width/2,p.x+p.width/2,p.z-p.depth/2,p.z+p.depth/2],'#86884980')
+  }
+  for(const p of green.trees){
+    const [x,y]=at([p.x,p.z])
+    if(visible(x,y,s*7))seal(tree,x,y,s*p.height*.078,'#5e5b30','#acac6f',.85)
+  }
+  for(const {points,width} of channels){
+    const channel=trace(points).map(at)
+    line(channel,'#594737',Math.max(2,(width+1)*s))
+    line(channel,'#8eafa2',Math.max(1,(width-.5)*s))
+  }
+  for(const wall of quarter('city').walls)polygon(corners(wall).map(at),'#8a755e','#453629',.6)
   const paths = roads.map(r=>({...r,path:r.points.map(at),course:trace(r.points).map(at)}))
   for(const [offset,color] of [[1.55,'#866847bb'],[0,'#ffedc4']])
     for(const {course,name,width} of paths)
@@ -179,6 +201,46 @@ export function engrave(canvas, view, chart) {
       if (rear) dot(...at(rear),2.5,ochre,paper)
     }
   }
+  // Draw roof ridges in the actual direction of each frontage. Lit and
+  // dark pitches remain legible even when a whole ward is on screen.
+  for(const id of ['city','bank']){
+    const {plots,buildings}=quarter(id)
+    for(const p of plots){
+      if(!visible(...at([p.x,p.z]),10*s))continue
+      const [a,b,c,d]=corners(p).map(at)
+      const mid=(u,v)=>[(u[0]+v[0])/2,(u[1]+v[1])/2]
+      const u=mid(a,b),v=mid(c,d)
+      polygon([a,b,c,d],roofs[p.seed%roofs.length],ink,Math.min(.74,s*.69))
+      polygon([u,b,c,v],'#42231673')
+      if(s>1.7)line([u,v],'#6a3e25',.65)
+    }
+    for(const p of buildings) {
+      const {x,z,c,s:sin,a,b,kind}=p
+      const point=(u,v)=>at([x+c*u+sin*v,z-sin*u+c*v])
+      const block=(u,v,w,d,colour='#94765b')=>{
+        polygon([[u-w,v-d],[u+w,v-d],[u+w,v+d],[u-w,v+d]].map(k=>point(...k)),colour,ink,.85)
+      }
+      if(kind.endsWith('gate')){
+        for(const side of [-1,1])block(a*.8*side,0,a*.24,b,'#917657')
+        line([point(-a,0),point(a,0)],ink,.8)
+        continue
+      }
+      block(0,0,a,b,kind==='hall'||kind==='inn'?'#ac633f':'#aa9171')
+      if(kind==='tower'||kind==='exchange'){
+        block(0,0,a*.77,b*.72,'#f4dda9')
+        for(const u of [-1,1])for(const v of [-1,1])
+          block(a*u*.9,b*v*.9,a*.113,b*.128,'#796450')
+        if(kind==='tower'){
+          block(0,-4,9,7,'#ded0ae')
+          for(const u of [-9,9])for(const v of [-11,3])block(u,v,2.1,2.1,'#8e775e')
+        }
+      }else{
+        block(0,0,a*.7,b*.94,'#929187')
+        line([point(0,-b),point(0,b)],ink,.77)
+        if(['church','spire','temple'].includes(kind))block(0,b*.66,a*.48,a*.48,'#725d50')
+      }
+    }
+  }
   minster({s,at,line,polygon,plan:cathedralPlan,centre:crossing})
   for(const {outer,inner} of arenas){
     polygon(outer.map(at),'#ae6943',ink)
@@ -186,6 +248,9 @@ export function engrave(canvas, view, chart) {
     for(let i=0;i<outer.length;i++)line([at(outer[i]),at(inner[i])],ink,.65)
   }
   if(s>2.3)line(cellar.map(at),ink,2,[3,3])
+  if(chart.street)for(const r of paths){
+    if(r.name===chart.street.name && r.district===chart.street.district)line(r.course,vermilion,3.2)
+  }
   const trip=chart.trip
   if(trip?.points?.length>1){
     const q=trace(trip.points).map(at)
@@ -218,17 +283,9 @@ export function engrave(canvas, view, chart) {
     g.strokeStyle=ochre;g.setLineDash([3,4]);g.strokeRect(ix-bw,iy-bh,bw*2,bh*2);g.setLineDash([])
     if(fits(ix,iy+bh,50,11))script('4 h by road',ix,iy+bh,'italic 17px Quill',ochre)
   }
-  if(w>685 && h>510){
-    const [ex,ey]=at([37,-248])
-    const leftEdge=Math.min(ex,iy>90?ix-bw:ex)
-    if(leftEdge>208 && ey>108)arms(g,Math.min(leftEdge*.55,260),Math.max(129,Math.min(ey*.5,162)),Math.min(1,leftEdge/289))
-  }
-  if(s<2.35 && w>560){
-    g.globalAlpha=.72
-    const [x,y]=at([-226,184])
-    seal(seals.castle,x,y,2.3*s,ink,paper,.7)
-    if(fits(x,y+23*s,68,13))script('The Tower',x,y+23*s,'italic 18px Quill',ink)
-    g.globalAlpha=1
+  if(w>685 && h>510 && s<.87) {
+    const [x,y]=at([-504,-605])
+    if(x>105 && x<w-105 && y>90 && y<h-108)arms(g,x,y,.83)
   }
   const [wx,wy]=at(chart.me)
   occupied.push([wx,wy,12,12])
@@ -249,7 +306,7 @@ export function engrave(canvas, view, chart) {
   for(const q of chart.stop ? [chart.stop,...ordered.filter(o=>o!==chart.stop)] : ordered){
     const [x,y]=at(q.point)
     const focus=chart.stop===q
-    const size=focus ? 14 : s>1.7?11:9
+    const size=focus ? 14 : s>1.7?11:s<.82?7:9
     if(!visible(x,y,-size-9))continue
     if(!focus && controls.some(([X,Y,B,D])=>Math.abs(x-X)<B+size && Math.abs(y-Y)<D+size))continue
     if(!focus && pins.some(p=>Math.hypot(p.x-x,p.y-y)<size*2.22))continue
@@ -278,11 +335,16 @@ export function engrave(canvas, view, chart) {
     g.font='16px Fell'
     if(s<3 && fits(x,y,g.measureText(name).width/2,10))script(name,x,y,g.font,'#784633')
   }
-  const [tx,ty]=at([midstream,-142])
-  if(fits(tx,ty,77,12))script('T H E   T H A M E S',tx,ty,'italic 18px Quill',blue,'#a6c0ad',.22)
+  for(const east of [-410,-142,110,-655]){
+    const [tx,ty]=at([midstream,east])
+    if(!fits(tx,ty,77,12))continue
+    const [x,y]=at([midstream,east+12])
+    script('T H E   T H A M E S',tx,ty,'italic 18px Quill',blue,'#a6c0ad',Math.atan2(y-ty,x-tx))
+    break
+  }
   // Fit a street's name along its longest clear stretch.
   const written=new Set(pins.map(p=>p.q.name))
-  if(s>1.08) for(const {name,path} of paths){
+  if(s>.86) for(const {name,path} of paths){
     if(written.has(name))continue
     const font='italic '+Math.min(18,13+s)+'px Quill'
     g.font=font

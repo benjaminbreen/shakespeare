@@ -10,7 +10,9 @@ import { seabirds, ripples } from './motion.js'
 import { level as surface, bands, strokes, wakes, drops } from './thames-water.js'
 import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
+import { vantage } from './world/vantage.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
+import { westWater, eastWater } from './world/riverways.js'
 import { water as thames, wharfEdge } from './south/plan.js'
 import { bridgeZ, bay, spans, siding } from './bridge/plan.js'
 
@@ -196,8 +198,8 @@ export function day(scene, renderer) {
   const mirror = new T.PerspectiveCamera()
   const clip = new T.Matrix4(), view = new T.Frustum()
   const waterBounds = new T.Box3(
-    vec(frame.x - 4, thames - 0.1, frame.z - 270),
-    vec(frame.x + 112, thames + 0.1, frame.z + 270),
+    vec(frame.x - 4, thames - 0.1, westWater - 360),
+    vec(frame.x + 112, thames + 0.1, eastWater + 360),
   )
   const lastEye = vec(), lastAngle = new T.Quaternion()
   let lastWater, reflectedAt = -Infinity
@@ -242,7 +244,7 @@ export function day(scene, renderer) {
   )
   sky.renderOrder = 3
   const sea = new T.Mesh(
-    new T.PlaneGeometry(540, 116, 420, 115).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(720, 116, 480, 100).rotateX(-Math.PI / 2),
     new T.ShaderMaterial({
       uniforms: u,
       vertexShader: vertex,
@@ -349,9 +351,13 @@ export function day(scene, renderer) {
     const target = light.target.position
     cam.getWorldDirection(forward)
     target.copy(cam.position).addScaledVector(forward, district ? 8 : 3)
+    // From over the rooftops the shadows belong on the streets round Will,
+    // far below the lens, and on more of them.
+    const high = vantage.amount
+    if (high > 0.02) target.set(vantage.x, 0, vantage.z)
     // Keep the upstairs casements in the same fine shadow grid as Will.
     const interior = !!room
-    const radius = interior ? 18 : 31
+    const radius = interior ? 18 : 31 + Math.round(34 * high)
     if (light.shadow.camera.right !== radius) {
       Object.assign(light.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius})
       light.shadow.camera.updateProjectionMatrix()
@@ -376,8 +382,11 @@ export function day(scene, renderer) {
     entries?.light(t, cam, lamps, room)
     firelight(t, lamps)
     const town = london || district?.id === 'helen'
+    // The haze is set for a walk at street level. Looking down through
+    // the same air from the rooftops would hide the streets, most of all
+    // in mist.
     scene.fog.density =
-      ((town ? 0.00735 : 0.0097) + mist * 0.022 + wet.value * 0.002) *
+      ((town ? 0.00735 : 0.0097) * (1 - 0.5 * high) + mist * 0.022 * (1 - 0.75 * high) + wet.value * 0.002) *
       L.haze *
       (london ? londonHaze(cam.position.x) : 1)
     shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
@@ -429,6 +438,16 @@ export function day(scene, renderer) {
       view.setFromProjectionMatrix(clip)
     }
     const inView = river && view.intersectsBox(waterBounds)
+    // Keep a constant number of waves along the extended reach. Move by
+    // whole rows of vertices, retaining the phase of the swell and wakes
+    // in survey metres so that a swimmer never sees a jump at the seam.
+    if (inView) {
+      const centre = 48 * Math.round((cam.position.z - frame.z) / 48)
+      if (centre !== sea.position.x) {
+        u.origin.value.x = sea.position.x = centre
+        sea.updateMatrixWorld()
+      }
+    }
     sea.visible = inView
     if (pond) pond.pond.updateWorldMatrix(true, false)
     const visible = pond ? !room && view.intersectsObject(pond.pond) :
@@ -480,7 +499,7 @@ export function day(scene, renderer) {
     const update = scene.matrixWorldAutoUpdate
     if (refresh) scene.matrixWorldAutoUpdate = false
     try {
-      finish(scene, cam, room ? 1.05 : 0.94, air, lightMode, paved && !room,
+      finish(scene, cam, room ? 1.05 : 0.94, air * (1 - 0.8 * high), lightMode, paved && !room,
         (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t,
         u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
     } finally {

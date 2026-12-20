@@ -18,6 +18,7 @@ export const precincts = Object.keys(regions).map(id => ({
 }))
 const approaches = crossings.map(g => {
   const [n,e] = toAtlas(g.a, ...g.from)
+  if(g.lane)return [n-1.5,n+1.5,e-16,e+16]
   return [n-16,n+16,e-5.45,e+5.45]
 })
 export const surfaces = [

@@ -66,6 +66,16 @@ try {
       if (id === 'city' && seed === seeds[0]) {
         await game.at(22.35, -70, -90, 0, true)
         assert.equal(await game.goto([9, -70]), 'arrived')
+        // The shortcut outside the wall turns the local axes at its fence.
+        await game.at(170,182,0,0,true)
+        await game.hold(['w','Shift'],2.7)
+        const outward=await game.state()
+        assert.equal(outward.walk,'edge')
+        assert(Math.abs(outward.p[2]-4)<.5)
+        await game.hold(['s','Shift'],3)
+        const back=await game.state()
+        assert.equal(back.walk,'city')
+        assert(Math.abs(back.p[0]-170)<.5)
       }
     }
     assert.deepEqual(game.errors, [])

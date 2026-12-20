@@ -25,7 +25,7 @@ export function countryPlan(id, r) {
         street.push([m * (26 + r() * 2), 9 + i * 7.53, -m * east, 5 + r() * 2, 8.9, levels(), null, i > 3])
     }
     street.push([-6.91 - r() * .92, -5.08, east, 6.21 + r() * .94, 9.45, 2],
-      [-7.76 - r(), -14.9 + r(), east, 5.96 + r() * 1.52, 9.35, 1], [15.31, .24, PI, 9.66, 4.93, 2])
+      [-7.76 - r(), -14.9 + r(), east, 5.96 + r() * 1.52, 9.35, 1], [15.31, -3, PI, 9.66, 4.93, 2])
     for (let j = 0; j < 9; j++) back.push([-9 - r() * 3, -40 - j * 7, east, 4.6 + r() * 1.75, 6, 2, null, true])
   } else if (id === 'village') {
     street.push([-6.79, 1, east, 8.23, 8, 2, 'inn'], [8.46, 10.28, west, 7.52, 8.49, 2, 'farm'])

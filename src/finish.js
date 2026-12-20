@@ -17,7 +17,16 @@ export function depthAt(x, y) {
 export function rayAt(x, y) {
   return probe ? probe.ray(x, y) : null
 }
-if (location.search.includes('check')) window.finishCheck = { lens, depthAt, rayAt }
+// Was a point of the world hidden in the last frame drawn, behind something
+// at least `margin` metres nearer the camera. False when it cannot be told:
+// off the picture, in light quality, or before the first frame.
+export function coveredAt(point, margin = 0.5) {
+  return probe ? probe.covered(point, margin) : false
+}
+// How many frames have been drawn. A caller that asks about the last frame
+// can tell from this whether it is a new one.
+export let drawn = 0
+if (location.search.includes('check')) window.finishCheck = { lens, depthAt, rayAt, coveredAt }
 
 // Perspective depth is the distance along the view axis. The ray for each
 // pixel has its forward component set to one in camera space.
@@ -445,13 +454,16 @@ export function finishingPass(renderer, light) {
     uniforms.picture.value = uniforms.depth.value = uniforms.veil.value = uniforms.sharp.value = null
   }
   // The camera of the last frame, and one pixel to read a depth back through.
-  const seen = { world: new T.Matrix4(), unproject: new T.Matrix4(), near: 0, far: 0, drawn: false }
+  const seen = { world: new T.Matrix4(), unproject: new T.Matrix4(), clip: new T.Matrix4(), near: 0, far: 0, drawn: false }
+  const place = new T.Vector3()
   const point = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, generateMipmaps: false })
   const bytes = new Uint8Array(4)
   const along = new T.Vector3()
   function note(camera) {
     seen.world.copy(camera.matrixWorld)
     seen.unproject.copy(camera.projectionMatrixInverse)
+    seen.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    drawn++
     seen.near = camera.near
     seen.far = camera.far
     seen.drawn = true
@@ -492,6 +504,15 @@ export function finishingPass(renderer, light) {
       // The sky is drawn without depth and stays on the far plane.
       if (!(flat < seen.far * 0.97)) return null
       return flat / -along.z
+    },
+    covered(point, margin) {
+      if (!target || !seen.drawn) return false
+      const box = renderer.domElement.getBoundingClientRect()
+      const away = place.setFromMatrixPosition(seen.world).distanceTo(point)
+      place.copy(point).applyMatrix4(seen.clip)
+      if (Math.abs(place.x) > 1 || Math.abs(place.y) > 1 || place.z > 1) return false
+      const d = probe.depth(((place.x + 1) / 2) * box.width, ((1 - place.y) / 2) * box.height)
+      return d !== null && d < away - margin
     },
     ray(x, y) {
       if (!sight(x, y)) return null

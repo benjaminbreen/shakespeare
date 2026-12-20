@@ -337,7 +337,6 @@ function house(m, r, x, y, z, w, floors, detail) {
   const chim = r() < 0.79 ? t + pitch * 0.66 + 0.8 + r() * 1.65 : null
   // Keep the original sequence for the rest of the waterfront and boats.
   const lights = Array.from({ length: detail ? 2 * (floors - (detail > 1 ? 1 : 0)) : 0 }, () => r() < 0.245)
-  if (m.discardHouses) return
   if (detail === 3) return wharfHouse(m, x, z, w, floors)
   m.box(x, y, z, w, h, d, wall)
   gable(m, x, t, z, w, pitch, d, wall, roof)
@@ -498,33 +497,14 @@ function wharfHouse(m, x, z, width, levels) {
   }
 }
 
-// The north bank as a far waterfront: houses on piles, jetties, church
-// towers and a stand-in St Paul's. In the game the City itself is built
-// round Paul's Wharf, and `real` is the stretch of the bank it fills, as
-// [west, east] in the reach's own numbers. The waterfront is then drawn
-// only upstream and downstream of it, without the stand-in cathedral. What
-// would stand in between still consumes the same random draws, so the
-// rest of the waterfront and the boats
-// keep their shapes. The Character Lab's street has no City and draws the
-// whole bank.
-function buildCity(scene, r, real) {
-  const m = new Batch(),
-    spare = new Batch()
-  spare.discardHouses = true
-  const [west, east] = real || [0, 0]
-  const where = (x) => (!real || x < west || x > east ? m : spare)
-  for (const [a, b] of real
-    ? [
-        [-310, west],
-        [east, 310],
-      ]
-    : [[-310, 310]]) {
-    for(let u=a;u<b;u+=6) {
-      const w=Math.min(b-u,6)
-      m.box(u+w/2,-3,-150,w,4,104,0x796052)
-    }
-    m.box((a + b) / 2, 0.7, -145, b - a - (real ? 22.5 : 45), 4, 68, 0x9d8261)
+// The Character Lab has no playable City across its river.
+function labBackdrop(scene, r) {
+  const m = new Batch()
+  for (let u=-310; u<310; u+=6) {
+    const w = Math.min(310-u, 6)
+    m.box(u+w/2,-3,-150,w,4,104,0x796052)
   }
+  m.box(0, .7, -145, 575, 4, 68, 0x9d8261)
   for (let row = 0; row < 4; row++) {
     let a = -234
     while (a < 186) {
@@ -534,10 +514,10 @@ function buildCity(scene, r, real) {
       a += w + (r() < 0.17 ? 2.4 : 0.07)
       const levels = 2 + Math.floor(r() * 3) + Math.floor(row / 2)
       const detail = row === 0 && x > -125 && x < 115 ? 3 : Math.max(0, 2 - row)
-      house(where(x), r, x, row === 0 ? 0.86 : 4.3, z, w, levels, detail)
+      house(m, r, x, row === 0 ? 0.86 : 4.3, z, w, levels, detail)
     }
   }
-  pauls(real ? spare : m)
+  pauls(m)
   for (const [x, z, w, h, s] of [
     [-187, -135, 7, 25, 11],
     [-155, -125, 5, 22, 18],
@@ -553,13 +533,12 @@ function buildCity(scene, r, real) {
     [119, -137, 8, 23, 3],
     [145, -124, 7, 21, 20],
   ])
-    tower(where(x), x, 4, z, w, h, s, 0xb2a593)
+    tower(m, x, 4, z, w, h, s, 0xb2a593)
   for (let x = -213; x < 185; x += 3.21) {
-    where(x).box(x, -1.55, -97.9, 0.37, 3.13, 0.44, oak)
-    if (r() < 0.2) where(x).box(x, 1, -99, 2, 1.6, 1.8, plank)
+    m.box(x, -1.55, -97.9, 0.37, 3.13, 0.44, oak)
+    if (r() < 0.2) m.box(x, 1, -99, 2, 1.6, 1.8, plank)
   }
   for (const x of [-173, -110, -65, -37, -8, 20, 39, 85, 111]) {
-    const m = where(x)
     const d = 4 + r() * 6,
       front = -98 + d
     m.box(x, 0.42, -98 + d / 2, 9, 0.46, d, oak)
@@ -581,78 +560,7 @@ function buildCity(scene, r, real) {
       m.box(x + 6, 3.1, front + 3, 0.82, 1, 0.92, plank)
     }
   }
-  // The longer quays now carry the view beyond the bridge. Continue the
-  // skyline downstream past the last real warehouses.
-  if (real) {
-    let seed = 808
-    const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-    for(let u=east;u<310;u+=6) {
-      const w=Math.min(310-u,6)
-      m.box(u+w/2,-.65,-103,w,4.8,10,0x766456)
-    }
-    for (const row of [0, 1]) {
-      for (let x = east + 10; x < 243;) {
-        const w = 5.5 + 3.4 * next()
-        house(m, next, x + w / 2, 1.65, -103 - row * 11, w, 2 + Math.floor(next() * 2) + row, 2 - row)
-        x += w + 0.1
-      }
-    }
-    tower(m, east + 21, 2, -126, 5.5, 24, 11, 0xb2a593)
-    pool(scene, next)
-  }
   scene.add(m.mesh('Wharves and the City'))
-}
-
-// Looking downstream from an arch, the river turns past the Tower.
-// The far bank, curtain wall and keep are one distant silhouette.
-function pool(scene, rand) {
-  const m = new Batch(), row = new Batch(), stone = 0xb5a491, chalk = 0xe8d6b8
-  // A stepped waterfront recedes round the bend. Continue the southern
-  // bank behind the palings so a low lens never sees the end of the sea.
-  m.box(244,-3.5,18,106,4.1,36,oak)
-  for (let i=0;i<12;i++) {
-    const z = -92+i*9
-    const x = 242+Math.min(24,i*3)
-    m.box(x+27,-4,z,54,5.7,9.1,0x6e5343)
-    for (const side of sides) m.box(x, -1.7,z+side*3,.49,3.93,.49,oak)
-    if (i<4) continue
-    for (let j=0;j<2;j++)
-      house(row,rand,z,1.68,-x-6-11*j,8.91,1+j+Math.ceil(rand()*2),j ? 0 : 2)
-  }
-  // Turn the workshop fronts towards the reach.
-  const wharves = row.mesh('Riverside workshops')
-  wharves.rotation.y = -pi / 2
-  scene.add(wharves)
-  // White Tower. The lead cupolas were already there by the 1530s.
-  m.box(271,1,-92,24,21,22,chalk)
-  m.box(271,21.1,-92,24.7,1.1,22.7,stone)
-  for (let i=-4; i<=4; i++) {
-    m.box(271+i*2.53,22,-81,1.4,1.25,.89,chalk)
-    m.box(259,22,-92+i*2.36,.93,1.25,1.27,chalk)
-  }
-  for (const u of [-7,-2.4,2.4,7]) for (const y of [9,14,18]) {
-    m.pane(271+u,y,-80.9,1.2,2.18,coal)
-    m.box(258.91,y,-92+u,.24,2.18,1.1,coal)
-  }
-  for (const i of sides) for (const j of sides) {
-    const x=271+11*i,z=-92+10*j
-    if (i>0 && j<0) m.rod([x,1,z],[x,25.5,z],2.67,chalk,2.67,12)
-    else m.box(x,1,z,4.48,24.5,4.48,chalk)
-    m.box(x,25.3,z,4.94,.45,4.94,stone)
-    const profile=[[25.65,3.02],[26.5,2.3],[28,2.64],[29.4,1.85],[30.44,.38],[31.7,.12]]
-    for (let k=1;k<profile.length;k++) {
-      const [y,r]=profile[k-1], [Y,R]=profile[k]
-      m.rod([x,y,z],[x,Y,z],r,lead,R,10)
-    }
-    m.rod([x,31.6,z],[x,32.24,z],.31,gilt,.22)
-  }
-  m.box(276,1,-66,35,7,1.65,stone)
-  m.box(258,1,-85,1.65,7,38,stone)
-  for (const [x,z] of [[258,-95],[258,-82],[258,-66],[274,-66],[288,-66]]) {
-    m.rod([x,1,z],[x,11,z],3.1,stone,2.93,10,true)
-    m.rod([x,11,z],[x,14.45,z],3.23,lead,.15,10)
-  }
-  scene.add(m.mesh('The Pool and the White Tower'))
 }
 
 // Only the Character Lab's isolated street has a painted bridge.
@@ -978,12 +886,14 @@ function ferry() {
   return m.mesh('River ferry')
 }
 
-export function makeReach(scene, real = null) {
+export function makeReach(scene, real = false) {
   let seed = 1593
   const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  buildCity(scene, r, real)
   if (real) londonBridge(scene)
-  else distantBridge(scene, r)
+  else {
+    labBackdrop(scene, r)
+    distantBridge(scene, r)
+  }
   const positions = []
   let wakeIndex = 0
   function place(mesh, x, z, yaw, scale = 1, speed = 0, lane = 0) {

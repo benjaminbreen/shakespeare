@@ -1,3 +1,4 @@
+import { roads } from '../world/routes.js'
 import { project, unproject } from '../world/geography.js'
 import { G, $, clamp } from './session.js'
 import { close } from './panels.js'
@@ -50,18 +51,18 @@ export function createAtlas(where,errand) {
     })
   }
   function frame(n,e,s) {
-    view.s=clamp(s,scale(view.w,view.h,968,754),16)
-    view.n=clamp(n,-502,450)
-    view.e=clamp(e,-457,313)
+    view.s=clamp(s,scale(view.w,view.h,1310,1740),16)
+    view.n=clamp(n,-810,520)
+    view.e=clamp(e,-972,732)
     invalidate()
   }
   function zoom(ratio,x=view.w/2,y=view.h/2) {
     const [n,e]=point(x,y)
-    const s=clamp(view.s*ratio,scale(view.w,view.h,968,754),16)
+    const s=clamp(view.s*ratio,scale(view.w,view.h,1310,1740),16)
     frame(n+(y-view.h/2)/s,e-(x-view.w/2)/s,s)
   }
-  function overview(){ frame(-54,-65,scale(view.w,view.h,968,754)) }
-  function london(){ frame(-196,-28,scale(view.w,view.h,637,464)) }
+  function overview(){ frame(-108,-135,scale(view.w,view.h,1310,1740)) }
+  function london(){ frame(-106,-64,scale(view.w,view.h,1020,1310)) }
   function me(){frame(...project(...data.me),Math.max(view.s,3.5))}
   function fit(list,limit=6) {
     list=list.map(p=>project(...p))
@@ -89,17 +90,33 @@ export function createAtlas(where,errand) {
     find('.hint').textContent=on?'Touch the map to write a note':'Drag to move · Scroll or pinch to zoom'
   }
   function clear() {
-    data.stop=data.trip=data.pin=choice=null
+    data.stop=data.trip=data.pin=data.street=choice=null
     penMode(false)
     invalidate()
+  }
+  function sources() {
+    clear()
+    const leaf=top('About the map','London and Southwark')
+    leaf.innerHTML=`
+      <p>Distances are in game metres. The streets follow
+      <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Maps_Of_Old_London_Norden_London.jpg">John Norden’s plan of 1593</a>,
+      the Agas woodcut and <a target="_blank" rel="noopener" href="https://mapoflondon.uvic.ca/stow_1598_BRID4.htm">John Stow’s survey of 1598</a>.</p>
+      <p>The surviving Agas print includes later changes. Many yards, paths and houses are conjectural.
+      The journey north to Stoke Newington is especially shortened. Windsor is on a separate sheet.</p>
+      <h4>Street data</h4>
+      <p><a target="_blank" rel="noopener" href="https://mapoflondon.uvic.ca/download_data.htm">The Map of Early Modern London</a>,
+      ed. Janelle Jenstad, University of Victoria, rev. 20565.
+      We reprojected, simplified and joined selected streets. The adapted data are shared under
+      <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>`
   }
   function directory() {
     clear()
     aside.innerHTML='<div class="index-head"><h3>Places</h3><span>'+book.seen.size+' of '+stops.length+' visited</span></div>'+
-      '<input type="search" aria-label="Find a place or a note" placeholder="Find a place or a note…" maxlength="64"><div class="leaf"></div>'
+      '<input type="search" aria-label="Find a street, place or note" placeholder="Find a street, place or note…" maxlength="64"><div class="leaf"></div>'
     const list=find('.leaf')
     function render(filter=''){
-      const test=s=>s.toLowerCase().includes(filter.trim().toLowerCase())
+      const normal=s=>s.toLowerCase().replace(/[’']/g,'')
+      const test=s=>normal(s).includes(normal(filter.trim()))
       list.replaceChildren()
       function row(title,fn,state='',suffix=''){
         const b=document.createElement('button')
@@ -127,6 +144,24 @@ export function createAtlas(where,errand) {
         group(groupName)
         for(const q of matches)row(q.name,()=>select(q),book.seen.has(q.uid)?'seen':'',q.uid)
       }
+      if(filter.trim()){
+        const names=new Map()
+        for(const r of roads){
+          if(!test(r.name) || stops.some(q=>q.name===r.name))continue
+          const key=r.district+'|'+r.name
+          if(names.has(key)){ names.get(key).push(...r.points); continue }
+          if(!names.size)group('Streets and alleys')
+          const points=[...r.points]
+          names.set(key,points)
+          row(r.name,()=>{
+            clear()
+            data.street=r
+            data.pin=r.points[Math.floor((r.points.length-1)/2)]
+            fit(points,5)
+          })
+        }
+      }
+      if(test('Map sources'))row('Map sources',sources)
       if(!list.childElementCount) list.textContent='No such place in this survey.'
     }
     find('input').oninput=e=>render(e.target.value)
@@ -264,7 +299,7 @@ export function createAtlas(where,errand) {
     window.addEventListener('keydown',e=>{
       if(!open||e.metaKey||e.altKey||e.ctrlKey)return
       if(e.key==='Tab'){
-        const keys=[...el.querySelectorAll('button,input,textarea')].filter(b=>b.getClientRects().length)
+        const keys=[...el.querySelectorAll('button,input,textarea,a[href]')].filter(b=>b.getClientRects().length)
         if(!el.contains(e.target)||e.target===el){
           e.preventDefault()
           keys[e.shiftKey?keys.length-1:0].focus()
@@ -326,7 +361,7 @@ export function createAtlas(where,errand) {
     else {
       directory()
       if(G.place.id==='windsor')me()
-      else if(data.me[0]>117)overview()
+      else if(data.me[0]>360 || data.me[0]<-540 || Math.abs(data.me[1])>548)overview()
       else london()
     }
     el.focus({preventScroll:true})

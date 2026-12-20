@@ -93,11 +93,11 @@ export function roads(scene, finish) {
         const side = Math.abs(gate.across(p.x, p.z))
         const range = Math.hypot(d, side)
         nearest = Math.min(nearest, range)
-        const reach = district.id === 'city' ? 90 : gate.next === 'city' ? 69 : 49
+        const reach = gate.lane ? 37 : district.id === 'city' ? 90 : gate.next === 'city' ? 69 : 49
         if (range > reach) continue
-        if (d > 5 || (side > 24 && district.id !== 'city')) continue
+        if (d > 5 || (side > 24 && district.id !== 'city') || (gate.lane && side>12)) continue
         const row = approach(gate, g.seed, d > -.5 && side < 5)
-        if (!row || range > (district.id === 'city' ? 55 : gate.rural ? 44 : 37) || side > 17) continue
+        if (!row || range > (gate.lane ? 23 : district.id === 'city' ? 55 : gate.rural ? 44 : 37) || side > 17) continue
         view = row
         district.seam.set(...gate.plane)
         preview(gate, row.district, p, g.t)
@@ -105,7 +105,7 @@ export function roads(scene, finish) {
         // A short overlap prevents flicker when reversing in the arch.
         // Finish any jump before changing the character controller.
         const actor = g.walker
-        if (d < .24 || side > 4.65 || actor.motion.air || actor.motion.grip) continue
+        if (d < .24 || side > (gate.lane ? 1.75 : 4.65) || actor.motion.air || actor.motion.grip) continue
         if (gate.forward(p.x + actor.vx, p.z + actor.vz) <= d) continue
         waiting.delete(gate.next)
         rest(row.district)

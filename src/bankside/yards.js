@@ -7,68 +7,43 @@ import { roof, tone, both } from '../south/kit.js'
 import { horseKind, horseSteps, rider } from '../creatures/horse.js'
 import { herd } from '../creatures/rig.js'
 import { frame, toWorld } from '../world/thames.js'
-import { bounds, maidenAt } from './plan.js'
+import { bounds, core, maidenAt, towpath } from './plan.js'
+import { westWater, eastWater } from '../world/riverways.js'
+import { quarter } from '../london/plots.js'
 
 const { PI, ceil, min, max, hypot } = Math
 const oak = 0x715037,
   pale = 0xac8053
 const wood = (b, x, y, z, w, h, d, c = oak) => b.box(x, y, z, w, h, d, c, null, 'wood')
 
-// The outer edge is marked with closed gates, boundaries and the next
-// rooflines. Farm plots give way to brick and tile towards the Borough.
-function fringe(b, block, r) {
-  const { west, east, south } = bounds
-  const barrier = (x, z, X, Z, gates, brick) => {
-    const wide = x !== X,
-      length = wide ? X - x : Z - z
-    const h = brick ? 2.75 : 2.13
-    block(x - 0.12, z - 0.12, X + 0.12, Z + 0.12).top = h
-    b.local(x, 0, z, wide ? 0 : -PI / 2, () => {
-      let at = 0
-      for (const gate of [...gates, length + 2]) {
-        const end = gate - 2
-        b.box((at + end) / 2, h / 2, 0, end - at, h, 0.22, brick ? tone.brick : oak, null, brick ? 'brick' : 'wood')
-        const n = ceil((end - at) / 4.2)
-        for (let j = 0; j <= n; j++) {
-          const u = at + ((end - at) * j) / n
-          b.box(u, h / 2, 0, 0.27, h + 0.27, 0.4, brick ? tone.darkBrick : 0x543e2d, null, brick ? 'brick' : 'wood')
-        }
-        if (brick) b.box((at + end) / 2, h, 0, end - at, 0.154, 0.43, tone.ashlar, null, 'stone')
-        else for (const y of [0.36, h - 0.36]) wood(b, (at + end) / 2, y, 0, end - at, 0.16, 0.35)
-        if (end === length) break
-        for (let j = 0; j < 16; j++)
-          wood(b, gate - 1.875 + 0.25 * j, 1.22, 0, 0.245, 2.44, 0.17, j % 3 ? 0x8f5738 : 0x9b6442)
-        for (const side of both) {
-          wood(b, gate + side * 2, 1.53, 0, 0.3, 3.06, 0.4)
-          for (const y of [0.42, 1.96]) wood(b, gate, y, 0.115 * side, 4, 0.14, 0.09)
-          for (const j of both)
-            b.beam([gate, 1.98, 0.113 * j], [gate + 1.93 * side, 0.42, 0.113 * j], 0.155, 0.102, oak)
-        }
-        wood(b, gate, 3, 0, 4.65, 0.21, 0.48)
-        at = gate + 2
-      }
-    })
-  }
-  barrier(west, 0, west, south, [4, 71, 96], false)
-  barrier(west, south, 96, south, [-76 - west, 74 - west], false)
-  barrier(96, south, east, south, [151.5 - 96], true)
-  barrier(east, 0, east, south, [12, 78], true)
-  function beyond(x, z) {
-    const h = 4 + r() * 5,
-      c = r() > 0.5 ? tone.wash : tone.lime
-    b.box(x, h / 2, z, 8, h, 7, c, null, 'plaster')
-    b.local(x - 4, 0, z + 3.5, 0, () => roof(b, 8, 7, h, { c: r() > 0.5 ? tone.tile : tone.oldTile, wall: c }))
-    b.box(x - 2.8, h + 2, z, 0.82, 5.46, 0.8, tone.brick, null, 'brick')
-    for (const side of both) {
-      for (const j of [-2, 0, 2]) {
-        b.wall([x + j - 0.56, z + 3.51 * side], [x + j + 0.56, z + 3.51 * side], h - 2, h - 0.6, 0xd8d0b8, 'glass')
-        b.wall([x + 4.01 * side, z + j - 0.56], [x + 4.01 * side, z + j + 0.56], h - 2, h - 0.6, 0xd8d0b8, 'glass')
-      }
+// The field boundaries are built between the paths. At an opening neither
+// the masonry nor the collision volume crosses the road.
+function fringe(b, block) {
+  const { west, east, south } = core
+  function barrier(x, z, X, Z, brick = false) {
+    const h = brick ? 1.78 : 1.24
+    const n = ceil(hypot(X-x, Z-z)/3.6)
+    block(x-.12, z-.12, X+.12, Z+.12).top = h
+    for (let i = 0; i <= n; i++) {
+      const u = x + (X-x)*i/n, v = z + (Z-z)*i/n
+      b.box(u, h/2, v, .24, h+.25, .24, brick ? tone.darkBrick : oak, null, brick ? 'brick' : 'wood')
+      if (!i) continue
+      const p = [u-(X-x)/n, v-(Z-z)/n]
+      if (brick) {
+        b.bar(p, [u,v], h/2, h, .2, tone.brick, 'brick')
+        b.bar(p, [u,v], h, .102, .3, tone.ashlar, 'stone')
+      } else for (const y of [.41, h-.14]) b.bar(p, [u,v], y, .16, .115, pale)
     }
   }
-  for (let x = 72; x < 212; x += 8.21) beyond(x, 129 + r() * 3)
-  for (let z = 6; z < 126; z += 7.72) beyond(198 + r() * 5, z)
-  for (let z = 8; z < 45; z += 8.21) beyond(-93 - r() * 3, z)
+  barrier(west, 5.5, west, south)
+  barrier(west, south, -78.6, south)
+  barrier(-73.4, south, 71.4, south)
+  barrier(76.6, south, 96, south)
+  barrier(96, south, 146.3, south, true)
+  barrier(155.7, south, east, south, true)
+  barrier(east, 0, east, 8.1, true)
+  barrier(east, 15.9, east, 75.5, true)
+  barrier(east, 80.5, east, south, true)
   // Continue the timber revetment from inn.js. Leave bridge foot clear.
   for (let i = 0; i < 21; i++)
     b.box(113 + 4 * i, -1, 0.02, 4, 1.89, 0.32, 0x4a382d, null, 'wood')
@@ -76,6 +51,54 @@ function fringe(b, block, r) {
     const x = j * 1.31
     wood(b, x, -0.04, 0.058, 1.302, 0.165, 0.36)
     if (j % 2 === 0 && Math.abs(x - 151.5) > 7) b.cyl(x, -0.82, -0.17, 0.128, 0.158, 2.1, 0x493129, 9, null, 'wood')
+  }
+}
+
+// Run the foreshore past the wharves into the open ground on either side.
+// Short strips follow the bends in the river. A single long box across
+// several bends would leave a gap between the bank and the water.
+function outskirts(scene, block, green) {
+  const { west, east, south } = bounds
+  const r = rng(7047)
+  const b = new Frame(scene)
+  function paling(x, z, X, Z) {
+    b.wall([x-.072,z-.072], [x+.072,z+.072], 0, 1.4, oak, 'wood')
+    b.wall([x-.072,z+.072], [x+.072,z-.072], 0, 1.4, oak, 'wood')
+    for (const y of [.4, 1.04]) b.wall([x,z], [X,Z], y, y+.14, pale, 'wood')
+  }
+  const first = westWater-frame.z, last = eastWater-frame.z
+  for (let x = first-156; x < last+156; x += 4) {
+    if (x < west || x+4 > core.east) {
+      b.wall([x,0], [x+4,0], -1.35, -.005, x < 293 && x > west ? oak : 0x766444, 'wood')
+      if (x > core.east && x < 293) wood(b, x,-.48,.01,.22,1.53,.23)
+    }
+    if (x >= west && x <= east) continue
+    const z = towpath(x)
+    paling(x,z,x+4,towpath(x+4))
+    if (r()<.31) green.patch(x,z+.19,.75,9)
+    if (r()<.15) green.tree(x,0,z+3+12*r(),6+8*r(),r()<.5 ? 'willow' : 'elm',true)
+  }
+  for (const x of [first, last]) paling(x,0,x,towpath(x))
+  for (let x = west; x < east; x+=4) {
+    paling(x,south,x+4,south)
+    if (r()<.11) green.tree(x,0,south+6+8*r(),8+9*r(),'elm',true)
+  }
+  for (const x of [west,east]) {
+    for (let z = x === west ? core.south : towpath(x); z<south; z+=4) paling(x,z,x,min(z+4,south))
+  }
+  b.complete()
+
+  // Keep willow stands out of the alleys, mapped buildings and inns.
+  const land = quarter('bank')
+  for (let i=0; i<145; i++) {
+    const x = west+5+r()*(east-west-10), z = 10+r()*(south-15)
+    if (x<core.east+4 && z<core.south+4) continue
+    const [n,e] = toWorld(x,z)
+    if (land.street(n,e,3) || land.obstruction(n,e,1)) continue
+    const h = 4 + 7*r()
+    green.tree(x,0,z,h,r()<.44?'willow':r()<.4?'elm':'oak',true)
+    green.patch(x,z,1.3,9)
+    block(x-.24,z-.24,x+.24,z+.24).top = h
   }
 }
 
@@ -221,7 +244,7 @@ export function yards(scene, block, cargo) {
   const b = new Frame(scene),
     r = rng(12203)
   const green = grove(scene, 41211)
-  fringe(b, block, r)
+  fringe(b, block)
   const drain = (z, crossings) =>
     watercourse(
       b,
@@ -429,7 +452,7 @@ export function yards(scene, block, cargo) {
     green.patch(x, z, 1.31, 24)
     block(x - 0.26, z - 0.26, x + 0.26, z + 0.26).top = 5
   }
-  for (let i = 0; i < 19; i++) green.tree(-84 + i * 8 + r() * 4, 0, 125 + r() * 6, 8 + r() * 7, 'oak', true)
+  outskirts(scene, block, green)
   for (let i = 0; i < 13; i++)
     green.tree(-91 + r() * 5, 0, 42 + i * 6 + r() * 3, 5 + r() * 10, i % 3 ? 'poplar' : 'oak', true)
   // Weeds gather in the shelter of fence rails and drain margins.

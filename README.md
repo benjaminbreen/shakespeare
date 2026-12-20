@@ -42,9 +42,11 @@ One clock runs the whole game. It starts at half past nine on 1 October 1593, Ol
 
 Click the compass or press **G** and choose **Map of London**. The street and clock pause while you read. Drag to pan, scroll or pinch to zoom, and press **W** to find Will. Zoom in and select a house with a registered door to see its details. Use **Note** to write on the map. Notes, visits and directions stay with the current layout.
 
-Choose one of 26 places on the map or in the list. **Follow on foot** points to the next turn as you walk. **Fast travel** spends the time shown for the journey. Compare London Bridge with a wherry when crossing the Thames. **Full map** includes the country road and the separate Windsor inset. The older local shortcuts in Travel still take you straight to a stop.
+Search for a street or alley by name to highlight its course. Choose one of 60 places on the map or in the list. **Follow on foot** points to the next turn as you walk. **Fast travel** spends the time shown for the journey. Compare London Bridge with a wherry when crossing the Thames. **Full map** includes the country road and the separate Windsor inset. The older local shortcuts in Travel still take you straight to a stop.
 
-The [London plan](src/world/README.md) describes how the map, streets, houses and river fit together.
+Try walking west through Ludgate over the Fleet to the Temple, then return by Fetter Lane, Holborn and Newgate. East of the bridge, walk from Billingsgate through Tower Street to Tower Hill. From Aldgate, Houndsditch leads around the outside of the wall into Spital Fields. Across the river you can go south past the Tabard to St George’s and return by Long Lane, Bermondsey Street and St Olave’s Street.
+
+See the [London plan](src/world/README.md), [street sources](src/london/Sources.md) and [building sources](src/london/Buildings.md). The city is compressed, and many plots and the precise paths through them are imagined. Most of the new houses have closed doors. The game map also has a **Map sources** entry.
 
 ## On foot from Cheapside to Stoke Newington
 
@@ -184,6 +186,8 @@ Will and the people in the street stand with their weight over their shoes. Watc
 
 By default the camera keeps your heading as you pass a doorway or tree. It moves closer to Will when something blocks the view and eases back when the way clears. In a very tight space Will disappears until there is room to see him again. Press **V** to switch views yourself. Under **O → Camera**, choose **Swing round** to allow a small turn around obstacles, or **See through Will’s eyes** for an automatic first-person view in tight spaces.
 
+The camera follows Will in one of three styles. Press **.** or **,** to step through them, or choose one under **O → Camera**. **Behind Will** is the default described above. **From above** stands higher and farther back. Scroll out past the farthest distance and it climbs over the rooftops and looks down on the streets, with a gold ring to mark Will. Up there, drag to turn the view or to lean it between straight down and a slanting view across the roofs. Scroll in to come back down. Under a roof the camera returns to Will by itself. **Walks with you** turns the view towards the way Will is walking, so A and D take him round a corner without a drag. It stands low and close in a lane and higher and farther back in a wide street. A drag takes over at once, and backing away does not turn the view. In both of these styles the camera drops lower when an awning or a sign comes between it and Will, and rises again once he has walked on. This needs the full graphics setting. **−** and **=** zoom as the wheel does, and two fingers pinch to zoom on a touch screen.
+
 Turn around at the Little Conduit to see sunlight across the paving. **T** changes the hour and **B** changes the weather. The street lights reflect in wet paving. Under **H**, “Use lighter graphics” skips the atmospheric effects, reflections on paving and screen-space contact shadows, and reduces the resolution limit.
 
 **Start at G → Little Conduit** if a saved walk opens elsewhere. Look right for two small barrels and a broom. To the left a cat watches the pigeons from a low chest. Beyond the chest is a ladder up to a working platform. Turn the view with the mouse or a drag on the screen.
@@ -197,6 +201,7 @@ Turn around at the Little Conduit to see sunlight across the paving. **T** chang
 | Q or a short click or tap | Throw a barrel, thrust a pike or swing a broom or cudgel |
 | C | Put down an object, lower yourself from a ledge or let go |
 | V | Switch between first and third person |
+| . and , | Change how the camera follows Will |
 
 A dotted arc shows the approximate first landing of a barrel. People and other barrels can change its path. A hand on an object keeps it out of the way of idle gestures. Put the object down before climbing. Walk off a board to drop, jump from its edge, or use E again beside the top rung. On touch screens use the jump button and the action buttons that appear when carrying something.
 
@@ -413,6 +418,7 @@ At the end of the pier, ask for a wherry. The boat carries you to a second landi
 | Drag, scroll | Turn the camera, adjust third-person distance |
 | Left and right arrows | Turn |
 | V | Switch between first and third person |
+| . and , | Change how the camera follows Will |
 | E | Talk, read, board or skip to the landing |
 | T | Cycle afternoon, sunset and moonlight |
 | M | Mute or resume sound |
@@ -434,7 +440,7 @@ Bankside tests movement, art direction, lighting and encounters. The two memorie
 
 ## Development
 
-Run `node tests/camera.mjs` to check the view at a shop door, a wall, a tree and a window. Add `--file` after a build to check the standalone game. Run `node tests/finish.mjs` to check for dark outlines on the street and bright edges against the sky. The test also checks that a nearby surface can still receive a contact shadow.
+Run `node tests/camera.mjs` to check the view at a shop door, a wall, a tree and a window, and the three camera styles. `node tests/world/camera-styles.mjs` checks their sums without a browser. Add `--file` after a build to check the standalone game. Run `node tests/finish.mjs` to check for dark outlines on the street and bright edges against the sky. The test also checks that a nearby surface can still receive a contact shadow.
 
 Run `node tests/magpie.mjs` to play two routes through to the gate with the ordinary controls. Run `node tests/light-fingers.mjs` for the shops, street, overheard lines, palace and watchman’s key. Add `--file` for the offline build. Run `node tests/scaffold-grab.mjs` for the Cheapside ledges. The tests for belongings, sight, hand contact, slips, rope timing and dagger combat run with `npm run check -- world`.
 

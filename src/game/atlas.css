@@ -37,6 +37,7 @@
 #survey h3 {font-size:26px;margin:3px 0 8px}
 #survey h4 {margin:15px 0 5px}
 #survey .leaf {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ba915d73 transparent;padding-right:5px;line-height:1.45}
+#survey .leaf a {color:var(--gold);text-underline-offset:3px}
 #survey input,#survey textarea {
   background:#130c0a62;color:var(--milk);font:17px Fell;
   width:100%;padding:9px 11px;border:1px solid #b791625e;

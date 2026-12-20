@@ -16,13 +16,15 @@ export const params = new URLSearchParams(location.search)
 
 export const G = {
   // The view: the camera's turn and tilt, first person or not, how far the
-  // player has zoomed and how far the camera actually stands, and whether
-  // the interface is hidden.
+  // player has zoomed and how far the camera actually stands, how far past
+  // the farthest zoom the wheel has carried the camera up over the rooftops
+  // (0 to 1, src/game/camera-styles.js), and whether the interface is hidden.
   yaw: 0,
   pitch: 0.093,
   first: false,
   zoom: S.camera.distance,
   boom: S.camera.distance,
+  reach: 0,
   hidden: false,
 
   // The panel on show: its kind ('' when none), the person or thing it is

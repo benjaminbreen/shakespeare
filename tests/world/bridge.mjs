@@ -42,11 +42,11 @@ for (let i = 0; i < spans; i++) {
   assert(waterOpen(pier, bridgeZ + 9))
 }
 
-for (const { z, name } of landings) {
+for (const { z, name, approach = -237.5 } of landings) {
   near(shoreHeight(stair.foot, z), water + 0.2)
   near(shoreHeight(wharfEdge, z), fall(wharfEdge))
   assert.equal(northName({ x: stair.foot, z }), name)
   assert.equal(shoreHeight(stair.foot - 0.05, z), null)
-  for (let x = stair.foot; x <= -237.5; x += 0.1) assert(northOpen(x, z, 0.3))
+  for (let x = stair.foot; x <= approach; x += 0.1) assert(northOpen(x, z, 0.3))
 }
 console.log('London Bridge approaches, deck, arches and wharf stairs pass')

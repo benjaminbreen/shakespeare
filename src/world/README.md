@@ -8,7 +8,13 @@ The game compresses distances between landmarks and invents many of the connecti
 
 [geography.js](geography.js) bends the survey around the river and adjusts street bearings inland. The full map and compass use this projection. [projection.js](../game/projection.js) samples the same offsets for the 3D view. It keeps geometry within six metres of the camera rigid and blends in the wider view over the next 34 metres. Walking distances, collisions, saves and shadows use survey metres. A ruler on the paper map gives an approximate distance.
 
-London and the road to Stoke Newington have playable connections. The Magpie yard opens at the green gate. Windsor occupies a separate inset and takes four game hours by road. The faint rooftops, Tower and City wall around the inked streets show the setting. They have no destinations.
+London and the road to Stoke Newington have playable connections. The Magpie yard opens at the green gate. Windsor occupies a separate inset and takes four game hours by road. The streets outside the City gates reach Holborn, Clerkenwell, Spital Fields and Whitechapel. The Tower stop takes Will to Tower Hill. The fortress is closed. The road out on the Strand ends before Westminster.
+
+## Shared street plans
+
+The [City](../london/plan.js) and [Southwark](../london/borough.js) plans supply the road graph, pavement, labels, and [oriented plots](../london/plots.js). Streets with source IDs in [traces.js](../london/traces.js) follow selected Agas paths. See [the survey notes](../london/Sources.md) for the projection and licence. Keep measured paths and added connections distinct. When changing the line of a street, check its relationship to both its neighbours and the water.
+
+The [street builder](../london/city.js) loads the new frontages in 40 m cells. Most houses on these streets are exteriors. Their footprints and the public ways remain available when the models unload. The older shops, houses and interiors use the address system below.
 
 ## Adding a street
 

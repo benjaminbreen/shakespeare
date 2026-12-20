@@ -2,6 +2,7 @@
 // Never store HTML, geometry or a particular route through the market.
 import { save } from './save.js'
 import { stops, waymarks } from './sites.js'
+import { toAtlas, bounds } from './atlas.js'
 
 const valid = p => Array.isArray(p) && p.length===2 && p.every(v => Number.isFinite(v) && Math.abs(v)<2000)
 export function mapBook(seed, store = save) {
@@ -10,8 +11,15 @@ export function mapBook(seed, store = save) {
   const seen = new Set(Array.isArray(data?.seen) ? data.seen.filter(k => waymarks.has(k)) : [])
   const notes = Array.isArray(data?.notes) ? data.notes.filter(n => valid(n?.point) && typeof n.text==='string')
     .slice(0,100).map(n=>({point:n.point,text:n.text.slice(0,90)})) : []
+  // In the old atlas the castle inset occupied today's Smithfield. Move
+  // only pins inside the old castle grounds, once, with that sheet.
+  if(!data?.survey)for(const note of notes){
+    const [n,e]=note.point, x=e+300, z=247-n
+    const [a,b,c,d]=bounds.windsor
+    if(x>=a && x<=b && z>=c && z<=d)note.point=toAtlas('windsor',x,z)
+  }
   let target = waymarks.get(data?.target)
-  const write = () => part.write({seen:[...seen], notes, target:target?.uid},seed)
+  const write = () => part.write({survey:1593, seen:[...seen], notes, target:target?.uid},seed)
   return {
     seed, seen, notes,
     get target() { return target },

@@ -6,7 +6,7 @@ The connected streets in Shakespeare in Trouble use real place names, a few buil
 
 The most reliable details often concern a change. Stow tells us which way a preacher faced before 1594. An account of repairs tells us what had been damaged by 1593. A surviving building can be more difficult to read because it contains later work. The notes below distinguish these details from visual choices.
 
-[John Norden’s London, engraved by Pieter van der Keere](https://collections.soane.org/ARC15852), first published in 1593, is a point of reference for the city, river, approaches and fields. The [game map](src/world/README.md) follows the broad bend of the river and the relative positions of landmarks. Its precise shorelines, widths and individual roofs are conjectural. The routes compress distances. Both banks are playable between the ends of the river reach. The faint roofs and wall in the margins supply context beyond the playable streets.
+[John Norden’s London, engraved by Pieter van der Keere](https://collections.soane.org/ARC15852), first published in 1593, is a point of reference for the city, river, approaches and fields. The [game map](src/world/README.md) follows the broad bend of the river and the relative positions of landmarks. Its precise shorelines, widths and individual roofs are conjectural. The routes compress distances. Both banks are playable between the ends of the river reach. The [street survey](src/london/Sources.md) describes the evidence for individual routes, the changes made to fit the game and the licence for the data. The [building register](src/london/Buildings.md) covers the gates, Guildhall, the Tower, the Royal Exchange and the churches.
 
 ## Cheapside
 

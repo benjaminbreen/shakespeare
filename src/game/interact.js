@@ -6,7 +6,10 @@ import { vitality } from '../world/vitality.js'
 // each key does.
 import { walks } from '../places/settlements.js'
 import { toggleSound } from '../sound.js'
+import { S, settings } from '../settings.js'
 import { G, $ } from './session.js'
+import { zoomBy } from './camera.js'
+import { styles } from './camera-styles.js'
 import { place } from './player.js'
 import { say, record, close, help, atlas, menu, toRose, skies } from './panels.js'
 import { visit, reset } from './travel.js'
@@ -112,6 +115,22 @@ export function action(key) {
     toRose()
     return
   }
+  // Full stop and comma step forward and back through the ways the camera
+  // follows Will. Minus and equals zoom, as the wheel does.
+  if (key === 'Period' || key === 'Comma') {
+    const all = Object.keys(styles)
+    const at = Math.max(0, all.indexOf(S.camera.style))
+    // From first person, come back out to the style already chosen.
+    const style = G.first ? all[at] : all[(at + (key === 'Period' ? 1 : all.length - 1)) % all.length]
+    if (G.first) {
+      G.first = false
+      $('view').title = 'First person (V)'
+    }
+    settings.set('camera.style', style)
+    say(styles[style].label)
+  }
+  if (key === 'Minus') zoomBy(0.5)
+  if (key === 'Equal') zoomBy(-0.5)
   if (key === 'KeyV') {
     G.first = !G.first
     $('view').title = G.first ? 'Third person (V)' : 'First person (V)'

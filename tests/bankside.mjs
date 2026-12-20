@@ -8,8 +8,10 @@ const game = await start({ out: 'review/southwark', size: [960, 580], hmr: false
 try {
   await game.open('bank')
   const report = await game.page.evaluate(async () => {
-    const { bank, toWorld } = await import('/src/places/bankside.js')
-    const { streets, landmarks, bounds, roseDoor, maidenAt } = await import('/src/bankside/plan.js')
+    const { bank, toWorld, toLocal } = await import('/src/places/bankside.js')
+    const { streets, landmarks, bounds, core, roseDoor, maidenAt } = await import('/src/bankside/plan.js')
+    const { borough, boroughStops } = await import('/src/london/borough.js')
+    const { westWater, eastWater } = await import('/src/world/riverways.js')
     const failures = []
     const open = (x, z) => bank.free(...toWorld(x, z), 0.3)
     function route(name, points) {
@@ -28,6 +30,13 @@ try {
       }
     }
     for (const { name, points } of streets) route(name, points)
+    for (const { name, points } of borough) route(name, points.map(p => toLocal(...p)))
+    // Leave the water at each end of the reach and follow the shore back
+    // into Southwark. Neither trip should hit a seam in the walking area.
+    for (const [e, end] of [[westWater+12, bounds.west+1], [eastWater-12, bounds.east-1]]) {
+      const [x] = toLocal(0, e)
+      route('Foreshore', [[x,-10], [x,1.5], [end,1.5]])
+    }
     for (const x of [-50,-33,-2,14,47,64]) {
       for (const side of [-4,4]) {
         if (!open(x, maidenAt(x) + side)) failures.push({ name:'Blocked plank bridge', x, side })
@@ -64,6 +73,7 @@ try {
     seen[queue[0]] = 1
     for (let k = 0; k < queue.length; k++) {
       for (const offset of [-1, 1, width, -width]) {
+        if ((offset === 1 && queue[k]%width === width-1) || (offset === -1 && queue[k]%width === 0)) continue
         const i = queue[k] + offset
         if (i < 0 || i >= seen.length || seen[i]) continue
         const x = (i % width) * 0.5 + bounds.west,
@@ -76,6 +86,7 @@ try {
       if (seen[index(x, z)] !== 1) failures.push({ name, x, z })
     }
     for (const p of landmarks) reach(p.name, p.x, p.z)
+    for (const [, name, [n,e]] of boroughStops) reach(name, ...toLocal(n,e))
     for (const q of bank.entries.lots) {
       reach(q.id, ...q.project(q.doorX, 1.27))
     }
@@ -83,8 +94,8 @@ try {
       if (!bank.entries.lots.some((q) => q.id === id)) failures.push('Missing address ' + id)
     }
     if (!roseDoor(-2, 64) || !roseDoor(0, 30.2)) failures.push('Rose entrance')
-    if (open(bounds.west, 71) || open(bounds.east, 12) || open(151.5, bounds.south)) failures.push('Edge gate')
-    return { failures, streets: streets.length, doors: bank.entries.lots.length, area: queue.length / 4 }
+    if (open(bounds.west, 71) || open(core.east, 46) || open(143, core.south)) failures.push('Missing enclosure')
+    return { failures, streets: streets.length + borough.length, doors: bank.entries.lots.length, area: queue.length / 4 }
   })
   console.log(report)
   assert.deepEqual(report.failures, [])

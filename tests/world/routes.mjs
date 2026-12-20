@@ -27,7 +27,7 @@ for (const q of stops) {
 for (const district of new Set(roads.map(r => r.district))) {
   const painted = []
   const open = layStreets(district, { way: (points, width) => painted.push({ points, width }) })
-  const lines = roads.filter(r => r.district === district && r.width)
+  const lines = roads.filter(r => r.district === district && r.width && !r.survey)
   assert.equal(lines.length, painted.length)
   lines.forEach(({ name, points, width }, i) => {
     assert.equal(width, painted[i].width)
@@ -47,11 +47,14 @@ const south = toWorld(109, 12)
 const stoke = toAtlas('village', 0, 3)
 const journey = route(south, stoke)
 let index = -1
-for (const gate of [[midstream, bridgeZ], ...crossings.map(g => toAtlas(g.a, ...g.from))]) {
+for (const gate of [[midstream, bridgeZ], ...crossings.filter(g=>!g.lane).map(g => toAtlas(g.a, ...g.from))]) {
   const next = journey.points.findIndex(p => gap(p, gate) < 1e-6)
   assert(next > index, 'Missing crossing ' + gate)
   index = next
 }
+const aroundWall=route([42.5,407.5],toAtlas('edge',0,4))
+assert.deepEqual(aroundWall.names,['Houndsditch','Spital Fields'])
+assert(aroundWall.points.some(p=>gap(p,[170,175])<1e-6))
 assert(Math.abs(journey.distance - route(stoke, south).distance) < 1e-6)
 assert(route(south, cheap).names.includes('London Bridge'))
 assert(!route([-252, -194], [24, -93]).names.includes('London Bridge'))
@@ -87,3 +90,22 @@ assert.equal(net.route([0, 2], [0, 2]).distance, 0)
 assert.equal(net.route([0, 0], [5, 0]).distance, 5)
 assert.equal(net.route([0, 0], [8, 0]), null)
 console.log(roads.length, 'street lines connected. Clink Street to Stoke Newington', journey.distance.toFixed(1), 'm.')
+
+// The longer surveyed roads have their own sloping pavement and
+// oriented plots. They must also be clear around gates and corners.
+const { quarter } = await import('../../src/london/plots.js')
+for(const district of ['city','bank']) {
+  const plan=quarter(district)
+  assert(plan.plots.length>(district==='bank'?150:1800))
+  for(const r of roads.filter(q=>q.district===district)){
+    if(r.survey)assert(plan.roads.some(q=>q.points===r.points))
+    for(let i=1;i<r.points.length;i++){
+      const [a,b]=r.points[i-1],[c,d]=r.points[i],n=Math.ceil(Math.hypot(a-c,b-d)*4)
+      for(let j=0;j<=n;j++){
+        const x=a+(c-a)*j/n,z=b+(d-b)*j/n
+        assert(!plan.obstruction(x,z,.31),r.name+' blocked at '+x+','+z)
+        if(r.survey)assert(plan.street(x,z,0))
+      }
+    }
+  }
+}

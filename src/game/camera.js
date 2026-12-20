@@ -8,10 +8,12 @@ import { bridgeCeiling, waterOpen } from '../bridge/plan.js'
 import { hullContact } from '../play/swimming.js'
 import * as picture from '../finish.js'
 import { S } from '../settings.js'
-import { G, $, PI, sin, cos, atan2, abs, min, max, clamp, damp, smoothstep, vec } from './session.js'
+import { vantage } from '../world/vantage.js'
+import { G, $, PI, sin, cos, atan2, hypot, abs, min, max, clamp, damp, smoothstep, vec } from './session.js'
 import { cam } from './stage.js'
 import { inRoom } from './player.js'
 import { cameraArm } from './camera-arm.js'
+import * as manners from './camera-styles.js'
 
 const eye = vec(),
   anchor = vec(),
@@ -37,6 +39,36 @@ let cramped = false,
   inside = null
 // 1 while the camera is on a speaker. The background then goes soft.
 let focusPull = 0
+// The chosen style (camera-styles.js), eased so a change of style or of
+// street moves the camera and does not cut: the tilt it adds, the multiple
+// of the following distance, and the steepest it may look down. Null until
+// the first frame, and after Will is set down somewhere new.
+let styleTilt = null,
+  styleBack = 1,
+  styleTop = 1.03
+// How far the camera has climbed into the survey over the rooftops, 0 to 1,
+// and how much of that this frame used. A conversation or a fixed view uses
+// none, and the camera is back over the roofs when it ends.
+let aloft = 0,
+  surveyed = 0
+// The style that walks with Will: seconds it still waits after the player
+// last turned the view, how far its own turning has come in, the turn it
+// last left the view at, how open the street is, and where it looks ahead
+// of him.
+let hands = 0,
+  company = 0,
+  kept = null,
+  open = 0.5
+const ahead = vec()
+// A raised camera can find an awning or a hanging sign between it and Will.
+// The walls it tests know nothing of these, so it looks at the picture: when
+// Will has been covered for a moment it ducks under, and it stays down until
+// he has walked on. `shy` is the walk it waits for, in metres, which grows
+// when rising again only finds him covered once more.
+const duck = { on: false, due: 0, count: 0, x: 0, z: 0, shy: 1.8, rose: -10, frame: -1 }
+const chest = vec()
+// For the checks: is the camera ducked, and how open it finds the street.
+export const cameraState = () => ({ ducked: duck.on, open })
 
 // Forget the camera's easing when Will is set down somewhere new.
 export function steady() {
@@ -49,6 +81,30 @@ export function steady() {
   through = 0
   inside = null
   cramped = false
+  styleTilt = kept = null
+  hands = company = 0
+  Object.assign(duck, { on: false, count: 0, shy: 1.8 })
+  ahead.set(0, 0, 0)
+  street.reset()
+}
+
+const styleNow = () => manners.styleOf(S.camera.style)
+// The wheel, a pinch or a key: nearer or farther. In the style from above,
+// going on past the farthest zoom climbs over the rooftops.
+export function zoomBy(delta) {
+  manners.zoomBy(G, delta, !!styleNow().survey && !G.first)
+}
+// The limits of the player's own tilt in the view on show.
+export const tiltRange = () => manners.tiltRange(styleNow(), G.first, G.reach)
+// A new style starts from its own framing, with the player's tilt level and
+// the camera on the ground. The eased tilt takes up the difference, so the
+// camera moves there and does not jump.
+export function restyle() {
+  if (!G.first) {
+    if (styleTilt !== null) styleTilt += G.pitch - manners.level
+    G.pitch = manners.level
+  }
+  G.reach = 0
 }
 
 // Where the camera looks, as a turn and a tilt from the way Will faces.
@@ -73,7 +129,69 @@ export function walled(e) {
   return G.place.walled(e, G.p) || !!G.town?.props.impacts.screened(e)
 }
 const arm = cameraArm(walled)
+const spot = vec()
+const street = manners.surroundings((x, y, z) => walled(spot.set(x, y, z)))
+const wrap = (a) => atan2(sin(a), cos(a))
+
+// In the style that walks with Will, turn the view towards the way he is
+// going. Any turn the player makes takes over at once, and the camera waits
+// a moment after it before it starts again.
+function accompany(dt) {
+  const actor = G.walker
+  const turned = kept !== null && G.yaw !== kept
+  const free =
+    styleNow().steers && !G.mode && !G.first && !G.ride && !G.composition && !G.inspecting && !G.thief.busy
+  if (turned || G.drag || !free) {
+    hands = 1.3
+    company = 0
+  } else hands = max(0, hands - dt)
+  const motion = actor?.motion
+  if (free && !hands && actor && !motion?.grip && !motion?.climb) {
+    const speed = hypot(actor.vx || 0, actor.vz || 0)
+    company = damp(company, speed > 0.3 ? 1 : 0, 2.6, dt)
+    if (speed > 0.3)
+      G.yaw += manners.turnRate(wrap(atan2(actor.vx, -actor.vz) - G.yaw), speed) * company * dt
+  }
+  kept = G.yaw
+}
+
+const feet = vec(),
+  toe = vec()
+// A ring on the ground under Will in the survey, where he is a few pixels
+// tall. The notch shows the way he faces.
+function mark() {
+  const pin = $('mark')
+  const show = surveyed > 0.3
+  if (pin.hidden === show) pin.hidden = !show
+  if (!show) return
+  cam.updateMatrixWorld()
+  // Aboard the wherry Will's own position is a place in the boat.
+  const { root } = G.will
+  root.getWorldDirection(toe).add(root.getWorldPosition(feet)).project(cam)
+  feet.project(cam)
+  const x = ((feet.x + 1) * innerWidth) / 2,
+    y = ((1 - feet.y) * innerHeight) / 2
+  const facing = atan2((toe.x - feet.x) * cam.aspect, toe.y - feet.y)
+  pin.style.opacity = smoothstep(surveyed, 0.3, 0.55).toFixed(3)
+  pin.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + facing.toFixed(3) + 'rad)'
+}
+
 export function camera(dt) {
+  accompany(dt)
+  surveyed = 0
+  cam.up.set(0, 1, 0)
+  frame(dt)
+  vantage.amount = surveyed
+  // High up, a nearer front to the picture keeps far roofs from shimmering.
+  const near = 0.044 + 0.9 * smoothstep(surveyed, 0.3, 0.8)
+  if (abs(near - cam.near) > 0.0005) {
+    cam.near = near
+    cam.updateProjectionMatrix()
+  }
+  mark()
+}
+
+function frame(dt) {
   const {
     will,
     p,
@@ -276,28 +394,85 @@ export function camera(dt) {
         overShoulder = min(space, damp(overShoulder, shoulder, G.props?.held ? 9 : 4.8, dt))
         anchor.addScaledVector(direction, overShoulder)
       } else overShoulder = 0
+      // What the chosen style asks for where Will stands. The style that
+      // walks with him reads the street: low and close in a lane, higher
+      // and farther back where there is room.
+      const style = styleNow(),
+        roofed = inRoom()
+      let wantTilt = style.tilt,
+        wantBack = style.back
+      if (style.steers && !ride && !roofed) {
+        const found = street.measure(p.x, p.y + 1.3, p.z)
+        if (found !== null) open = found
+        ;({ tilt: wantTilt, back: wantBack } = manners.guidedFraming(open))
+      }
+      if (inspecting) {
+        wantTilt = 0
+        wantBack = 1
+      } else if (roofed) wantTilt *= 0.4
+      // Is Will covered from up here. Ask a few times a second: each
+      // answer is read back from the picture.
+      const raised = wantTilt > 0.16 && !ride && !roofed && !inspecting && !G.reach && !aloft
+      if (!raised) duck.on = false
+      else if (duck.on) {
+        if (hypot(p.x - duck.x, p.z - duck.z) > duck.shy) {
+          duck.on = false
+          duck.count = 0
+          duck.rose = t
+        }
+      } else if (t >= duck.due && picture.drawn !== duck.frame) {
+        // Only a frame drawn since the last answer says anything new.
+        duck.frame = picture.drawn
+        duck.due = t + 0.12
+        chest.set(p.x, p.y + 1.2 * will.root.scale.y, p.z)
+        duck.count = will.root.visible && picture.coveredAt(chest, 0.9) ? duck.count + 1 : 0
+        // At a run a string of pennants passes in a moment. Wait longer.
+        if (duck.count >= (G.moving > 3 ? 5 : 3)) {
+          duck.shy = t - duck.rose < 4 ? min(10, duck.shy * 2) : 1.8
+          Object.assign(duck, { on: true, x: p.x, z: p.z })
+        }
+      }
+      if (duck.on) {
+        wantTilt = min(wantTilt, 0.1)
+        wantBack = min(wantBack, 1)
+      }
+      if (styleTilt === null) {
+        styleTilt = wantTilt
+        styleBack = wantBack
+        styleTop = style.top
+      } else {
+        const k = style.steers ? 1.5 : 3.2
+        styleTilt = damp(styleTilt, wantTilt, k, dt)
+        styleBack = damp(styleBack, wantBack, k, dt)
+        styleTop = damp(styleTop, style.top, 3.2, dt)
+      }
       const h = clamp(
-        pitch + 0.079 * overShoulder + 0.1 * rail + dip + closeLift,
+        pitch + styleTilt + 0.079 * overShoulder + 0.1 * rail + dip + closeLift,
         -0.185,
-        state.diving ? 0.41 : 1.03,
+        state.diving ? 0.41 : styleTop,
       )
       const desired = inspecting
         ? 1.55
         : ride
-          ? 5.48
-          : inRoom()
+          ? 5.48 * styleBack
+          : roofed
             ? min(2.81 + 0.64 * duel, zoom)
-            : max(1.53, zoom - 0.42 * overShoulder + 0.76 * rail + 0.32 * duel - 1.25 * throughWindow)
+            : max(1.53, zoom * styleBack - 0.42 * overShoulder + 0.76 * rail + 0.32 * duel - 1.25 * throughWindow)
       if (ride) {
         arm.reset()
         through = 0
         direction.set(-sin(orbit) * cos(h), sin(h), cos(orbit) * cos(h))
         G.boom = damp(G.boom, desired, 7, dt)
       } else {
-        const swing = S.camera.walls === 'swing' && !inspecting
+        const swing = (S.camera.walls === 'swing' || !!style.steers) && !inspecting
         G.boom = arm.follow(anchor, direction, orbit, h, desired, G.boom, dt, swing)
       }
       const boom = G.boom
+      // Where the camera stands from the point it follows: how far behind,
+      // how far above, and on what bearing. The survey starts from here.
+      const behind = hypot(direction.x, direction.z) * boom,
+        over = direction.y * boom,
+        bearing = atan2(-direction.x, direction.z)
       const eyes = S.camera.closeUp === 'eyes' && !ride && !inspecting
       // Use a little more space to show Will again than to hide him.
       // Brushing a corner should never flick his body on and off.
@@ -323,15 +498,44 @@ export function camera(dt) {
         direction.lerp(eye.set(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), near).normalize()
       }
       const aimOffset = (overShoulder * 0.201 + sight * 0.23) * (1 - near)
+      // The style that walks with Will looks a little ahead of him and
+      // above him, so more of the street he is walking into is in the
+      // picture and he stands in its lower half.
+      const leading = style.steers && !ride && !inspecting && !guard
+      const pace = leading ? hypot(state.vx || 0, state.vz || 0) : 0
+      const lead = pace > 0.2 ? min(0.2, 0.85 / pace) : 0
+      eye.set((state.vx || 0) * lead, leading ? (roofed ? 0.14 : 0.3) : 0, (state.vz || 0) * lead)
+      ahead.x = damp(ahead.x, eye.x, 2.4, dt)
+      ahead.y = damp(ahead.y, eye.y, 2.4, dt)
+      ahead.z = damp(ahead.z, eye.z, 2.4, dt)
       cam.lookAt(
         direction
           .multiplyScalar(-2)
           .add(cam.position)
-          .addScaledVector(eye.set(cos(yaw), 0.26, sin(yaw)), -aimOffset),
+          .addScaledVector(eye.set(cos(yaw), 0.26, sin(yaw)), -aimOffset)
+          .addScaledVector(ahead, (2 / max(1, boom)) * (1 - near)),
       )
       // A wall can shorten the boom in one frame. Hide the body as
       // soon as the lens reaches the satchel, even mid-transition.
       will.root.visible = (eyes ? boom > 0.85 : !cramped) && near < 0.3
+      // The survey. Past the farthest zoom the camera comes in over
+      // Will's head, climbs clear of the roofs and looks down on the
+      // streets. Under a roof it comes back down to him.
+      const reach = style.survey && !roofed && !inspecting && !state.diving ? G.reach : 0
+      aloft = damp(aloft, reach, 4.6, dt)
+      if (!reach && aloft < 0.0005) aloft = 0
+      if (aloft) {
+        surveyed = aloft
+        const a = manners.aerial(aloft, behind, over, pitch)
+        cam.position.set(anchor.x - sin(bearing) * a.out, anchor.y + a.up, anchor.z + cos(bearing) * a.out)
+        // Straight down has no sky to keep upright by. The way ahead takes its place.
+        cam.up.set(sin(bearing) * a.level, 1 - a.level, -cos(bearing) * a.level).normalize()
+        cam.lookAt(anchor)
+        if (aloft > 0.12) will.root.visible = true
+        vantage.x = anchor.x
+        vantage.y = anchor.y
+        vantage.z = anchor.z
+      }
     }
   }
   const wide = S.camera.fov
@@ -353,6 +557,9 @@ export function camera(dt) {
               : wide + 9 * inside
   if (!portrait && mode !== 'object' && !first) fov += (wide + 15 - fov) * smoothstep(through, 0, 1)
   if (!mode && !inspecting && S.camera.runWiden) fov += runView * (first ? 3.4 : 4.8)
+  // A longer lens over the rooftops keeps the houses at the edge of the
+  // picture from leaning outward.
+  if (surveyed) fov += (40 - fov) * smoothstep(surveyed, 0.25, 0.85)
   fov += max(0, 1.23 - cam.aspect) * 19
   if (aboveLeaf) {
     // Put the desk in the visible area above the editor on a narrow phone.

@@ -1,4 +1,5 @@
-// The keyboard, dragging to look, the wheel, the touch stick and the HUD buttons.
+// The keyboard, dragging to look, the wheel, a pinch, the touch stick and
+// the HUD buttons.
 import { S } from '../settings.js'
 import { G, $, hypot, max, clamp } from './session.js'
 import { world } from './stage.js'
@@ -6,6 +7,7 @@ import { close, roam } from './panels.js'
 import { action } from './interact.js'
 import { tableware } from '../things/tableware.js'
 import { tips } from './pointer.js'
+import { zoomBy, tiltRange } from './camera.js'
 
 let stick, knob
 
@@ -83,22 +85,57 @@ export function startInput() {
     releaseStick()
   })
   const busy = () => G.mode && G.mode !== 'settings'
+  // A second finger on the street while the first is looking: the two
+  // pinch to zoom, and the look waits until one of them lifts.
+  let pinch = null
+  const gap = (e) => hypot(e.clientX - G.drag.x, e.clientY - G.drag.y)
   world.addEventListener('pointerdown', (e) => {
-    if (G.drag || busy()) return
+    if (busy()) return
+    if (G.drag) {
+      if (!pinch && e.pointerType === 'touch') {
+        pinch = { id: e.pointerId, gap: gap(e) }
+        // Two fingers are never a tap.
+        G.drag.travel = Infinity
+      }
+      return
+    }
     G.drag = { x: e.clientX, y: e.clientY, id: e.pointerId, travel: 0, start: e.timeStamp }
     world.setPointerCapture(e.pointerId)
   })
   world.addEventListener('pointermove', (e) => {
     const { drag } = G
-    if (!drag || e.pointerId !== drag.id || busy()) return
+    if (!drag || busy()) return
+    if (pinch) {
+      if (e.pointerId === drag.id) {
+        drag.x = e.clientX
+        drag.y = e.clientY
+      }
+      if (e.pointerId === pinch.id || e.pointerId === drag.id) {
+        // The second finger is not captured, so its place is only known
+        // from its own moves. Measure on those.
+        if (e.pointerId === pinch.id) {
+          const now = gap(e)
+          zoomBy(Math.log(max(1, pinch.gap) / max(1, now)) * 3.4)
+          pinch.gap = now
+        }
+        roam()
+      }
+      return
+    }
+    if (e.pointerId !== drag.id) return
     const k = (e.pointerType === 'touch' ? 0.006 : 0.0047) * S.camera.sensitivity
     G.yaw += (e.clientX - drag.x) * k
-    G.pitch = clamp(G.pitch + (e.clientY - drag.y) * k * 0.63 * (S.camera.invertY ? -1 : 1), -0.98, 1.25)
+    G.pitch = clamp(G.pitch + (e.clientY - drag.y) * k * 0.63 * (S.camera.invertY ? -1 : 1), ...tiltRange())
     drag.travel += hypot(e.clientX - drag.x, e.clientY - drag.y)
     drag.x = e.clientX
     drag.y = e.clientY
     roam()
   })
+  const unpinch = (e) => {
+    if (pinch?.id === e.pointerId) pinch = null
+  }
+  world.addEventListener('pointerup', unpinch)
+  world.addEventListener('pointercancel', unpinch)
   world.onlostpointercapture =
     world.onpointerup =
     world.onpointercancel =
@@ -112,10 +149,12 @@ export function startInput() {
             if (!taken && e.timeStamp - drag.start < 350) action('KeyQ')
           }
           G.drag = null
+          pinch = null
         }
       }
   world.onwheel = (e) => {
-    G.zoom = clamp(G.zoom + 0.004 * e.deltaY, 1.62, 5.44)
+    // A line-stepped wheel reports lines, not pixels.
+    zoomBy(clamp(e.deltaY * (e.deltaMode ? 0.13 : 0.004), -1.2, 1.2))
   }
   stick = $('stick')
   knob = stick.firstChild

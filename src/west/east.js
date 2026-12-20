@@ -1,7 +1,6 @@
 import { poultryRows, cornhillRows } from '../world/parcels.js'
 import * as T from 'three'
 import { Frame } from '../places/craft.js'
-import { tower } from '../places/landmarks.js'
 import { cart, stall } from '../places/goods.js'
 import { lantern, washing } from './dressing.js'
 import { rng } from '../motion.js'
@@ -38,11 +37,14 @@ export function* eastWalk(site,row) {
       wall(-28.8,-51.9,10.45,14.4,4.5)
       wall(-24,-62.05,.85,5.9,4.5)
     } else wall(m*28.8,-54.85,10.45,20.3,4.5)
-    if (m>0) wall(33.25,13.5,.48,117)
+    if (m>0) {
+      for (const [a,b] of [[-45,-38],[-34,-15],[-11,7],[11,26.3],[31.3,50.7],[55.3,66.9]])
+        wall(33.25,(a+b)/2,.48,b-a)
+    }
     else for (const [a,b] of [[-45,-35.8],[-31.5,37.3],[42.3,66.9]])
       wall(-33.25,(a+b)/2,.48,b-a)
   }
-  wall(31.46,-72.06,9.16,8.44,5.5)
+  wall(31.46,-74.75,9.16,3.06,5.5)
   wall(31.38,-66.36,10.68,3.08,4.5)
   // Raking light along the lane catches the brick buttresses.
   for (let j=0;j<6;j++) {
@@ -94,7 +96,6 @@ export function* eastWalk(site,row) {
     }
     stalls.box(0,5.44,0,11.8,.19,.17,oak,null,'wood')
   })
-  tower(stalls,-41,114,6.5,25.3,0xe2c193,false,8.4)
   stalls.complete()
   root.add(market)
   return p=>{

@@ -24,7 +24,7 @@ async function frames(count, key) {
       const dx = p[0] - cam[0], dz = cam[2] - p[2]
       const a = Math.atan2(dx, dz) - yaw
       results.push({
-        z: p[2], cx: cam[0], range: Math.hypot(dx, dz), first, boom, room, action: motion.action,
+        z: p[2], cx: cam[0], up: cam[1] - p[1], range: Math.hypot(dx, dz), first, boom, room, action: motion.action,
         shown: window.playtest.people()[0].shown,
         turn: Math.abs(Math.atan2(Math.sin(a), Math.cos(a))),
       })
@@ -104,6 +104,88 @@ try {
   assert(!automatic.first && !automatic.shown && automatic.range < 0.01)
   assert.deepEqual(g.errors, [])
 
+  // The style from above stands higher and farther back, still behind Will.
+  await g.setting({ 'camera.walls': 'pull', 'camera.closeUp': 'fade', 'camera.minimum': 0.85 })
+  await g.set({ zoom: 3.93 })
+  await g.at(0, 3, 0, 0.08)
+  const low = (await frames(40)).at(-1)
+  await g.key('.')
+  assert.equal((await g.view()).style, 'above')
+  const rising = await frames(70)
+  const raised = rising.at(-1)
+  await snap('above')
+  assert(aligned(raised) && raised.up > low.up + 2.4 && raised.boom > low.boom + 1.5)
+  // Choosing it moves the camera there. Nothing jumps.
+  assert(rising.slice(1).every((r, i) => Math.abs(r.up - rising[i].up) < 0.3))
+  // Past the farthest zoom the wheel carries it over the rooftops, where a
+  // ring marks Will in the middle of the picture.
+  const wheel = async (deltaY, times) => {
+    for (let i = 0; i < times; i++) await g.page.locator('#world').dispatchEvent('wheel', { deltaY })
+  }
+  await wheel(300, 1)
+  assert.equal((await g.view()).reach, 0, 'the survey began before the farthest zoom')
+  await wheel(300, 10)
+  const climbing = await frames(110)
+  const top = await g.view()
+  await snap('survey')
+  assert(top.reach === 1 && top.aloft > 0.99 && Math.abs(top.zoom - 5.44) < 1e-9)
+  assert(climbing.at(-1).up > 80 && climbing.at(-1).range < 20 && climbing.every(r => r.shown && !r.first))
+  assert(climbing.slice(1).every((r, i) => r.up >= climbing[i].up - 0.001), 'the camera dipped on the way up')
+  const ring = top.mark.match(/translate\(([\d.]+)px, ?([\d.]+)px\)/).slice(1).map(Number)
+  assert(Math.abs(ring[0] - 512) < 30 && Math.abs(ring[1] - 320) < 40, 'the ring is off Will: ' + ring)
+  // W still walks him up the picture, and the ring goes with him.
+  const strolled = await frames(45, 'w')
+  assert(strolled.at(-1).z < strolled[0].z - 2 && strolled.at(-1).range < 20)
+  // Under a roof the camera comes down to him, and climbs again outside.
+  await g.at(-3.85, 3, -90, 0.08)
+  const under = [...await frames(64, 'w'), ...await frames(60)]
+  assert(under.at(-1).room && under.at(-1).up < 2.6 && (await g.view()).mark === null)
+  // The wheel brings it down the way it went up.
+  await g.at(0, 3, 0, 0.08)
+  await frames(60)
+  await wheel(-300, 14)
+  const landing = await frames(110)
+  const down = await g.view()
+  assert(down.reach === 0 && down.aloft === 0 && down.mark === null && Math.abs(down.zoom - 1.62) < 1e-9)
+  assert(aligned(landing.at(-1)) && landing.at(-1).up < 3)
+
+  // The style that walks with Will turns the view the way he goes.
+  await g.key('.')
+  assert.equal((await g.view()).style, 'guided')
+  await g.set({ zoom: 3.93 })
+  await g.at(0, 3, 180, 0.08)
+  await frames(20)
+  const heading = async () => (await g.view()).yaw
+  let from = await heading()
+  const curve = await frames(60, 'd')
+  await snap('guided')
+  assert((await heading()) - from > 0.7, 'the view did not follow a walk to the right')
+  assert(curve.every(r => r.shown && !r.first))
+  // Backing away turns nothing, so he can keep facing what he leaves.
+  await frames(45)
+  from = await heading()
+  await frames(40, 's')
+  assert(Math.abs((await heading()) - from) < 0.02)
+  // A turn of the player's own takes over, and the camera waits before it
+  // starts again.
+  await g.turn(25)
+  from = await heading()
+  await frames(24, 'a')
+  assert.equal(await heading(), from)
+  await frames(50, 'a')
+  assert((await heading()) - from < -0.3, 'the view did not start following again')
+  // The first style is as it was.
+  await g.key('.')
+  assert.equal((await g.view()).style, 'behind')
+  await g.key(',')
+  assert.equal((await g.view()).style, 'guided')
+  await g.key('.')
+  await g.at(0, 3, 0, 0.08)
+  const plain = await frames(50, 'd')
+  assert(plain.every(aligned) && Math.abs(plain.at(-1).up - low.up) < 0.05)
+  assert.equal(await heading(), 0)
+  assert.deepEqual(g.errors, [])
+
   // On Bankside grab a private window and slip through. Landing inside
   // the room is a cut to a new position, with the outside wall behind Will.
   await g.open('bank')
@@ -119,7 +201,7 @@ try {
   assert(entry.at(-1).room && entry.at(-1).action === 'idle' && !entry.at(-1).first)
   await snap('landing')
   assert.deepEqual(g.errors, [])
-  console.log('Camera clear at the door, wall, elm and window. Door travel', travel.toFixed(3), 'm')
+  console.log('Camera clear at the door, wall, elm and window, and in all three styles. Door travel', travel.toFixed(3), 'm')
 } finally {
   await g.close()
 }

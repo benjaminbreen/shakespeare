@@ -7,6 +7,8 @@ import { frame, midstream, toWorld } from './thames.js'
 import { axis, junctions, wharfEdge } from '../south/plan.js'
 import { ward } from '../south/ward.js'
 import { bridgeZ, landings } from '../bridge/plan.js'
+import { survey } from '../london/plan.js'
+import { borough } from '../london/borough.js'
 
 export const roads = []
 const paving = new Map()
@@ -75,7 +77,8 @@ const quay = wharfEdge + 2.9, market = -95.5, stocks = 69.7, grace = 136
 city('London Bridge', [midstream, bridgeZ], [wharfEdge, bridgeZ])
 city('New Fish Street', [wharfEdge, bridgeZ], [fish, bridgeZ])
 city('The quays', [quay, -138], [quay, 20])
-for (const { z, name } of landings) city(name, [junctions.foot[0], z], [thames, z])
+for (const { z, name, approach } of landings)
+  city(name, [junctions.foot[0], z], [approach ? wharfEdge : thames, z])
 city('Dowgate', [quay, -62], [thames, -62])
 city('Bread Street Hill', [thames, -117], [fish, -117])
 city('Dowgate Street', [thames, -62], [fish, -62])
@@ -90,7 +93,7 @@ city('Great Eastcheap', [fish, -28], [fish, bridgeZ])
 city('Little Eastcheap', [fish, bridgeZ], [fish, 20])
 city('Gracechurch Street', [fish, bridgeZ], [market, bridgeZ])
 city('Market yards', [market, bridgeZ], [market, stocks])
-city('Lombard Street', [market, stocks], [market, grace])
+city('Lombard Street', [market, stocks], [market, 115])
 city('Walbrook Street', [market, stocks], [0, stocks]).pave(4.55, .87, true)
 city('Gracechurch Street', [market, grace], [0, grace]).pave(7.1, .87, true)
 
@@ -98,8 +101,8 @@ city('Gracechurch Street', [market, grace], [0, grace]).pave(7.1, .87, true)
 city('Paul’s Wharf', junctions.foot, junctions.thames)
 city('Paul’s Wharf Hill', junctions.thames, junctions.carter)
 city('Carter Lane', [-134, -212], [-134, -185])
-city('Paul’s Chain', junctions.carter, [-121, axis], [-113.5, axis - 2.4], [-110.5, axis - 2.4])
-city('South churchyard', [-110.5, axis - 2.4], [-106, -194], [-100, -194], [-100, -175], [-86, -171], [-86, -134],
+city('Paul’s Chain', junctions.carter, [-121, axis], [-113.5, axis - 2.18], [-110.5, axis - 2.18])
+city('South churchyard', [-110.5, axis - 2.18], [-106, -194], [-100, -194], [-100, -175], [-86, -171], [-86, -134],
   [-62, -134], [-62, -66], [-37, -66], [-34, -70.5], [-10, -70.5])
 city('St Michael le Querne', [-10, -73.5], [8.65, -73.5])
 city('Little Conduit', [1, -30], [-4.5, -37], [-5.76, -47], [-9.5, -54], [-10, -70.5], [-10, -73.5])
@@ -140,6 +143,7 @@ edge('Spital Fields', gate.fields.to, [0.5, 28], [0, 4], [-1.2, -19], gate.shack
 edge('Spital churchyard', [-0.8, -8], [2, -8], [10, -9]).pave(2.87, .16)
 edge('Spital Fields', [-5, 3], [0, 3])
 edge('Spital Fields', [0, 9.56], [5.65, 9.56])
+edge('Spital Fields', [0,4],gate.ditch.to).pave(3,.42)
 
 const hamlet = street('hamlet')
 hamlet('Shacklewell', gate.shacklewell.to, [1.26, 22], [0, 7], [-2.5, -5], [-2.01, -14],
@@ -155,3 +159,7 @@ village('Stoke Newington', [-0.4, -6], [-17, -8], [-35, -7]).pave(3.68, .04, tru
 village('St Mary’s', [-1.3, -15.45], [8, -15.45]).pave(2.45, .21)
 village('Stoke Newington', [-6, 1], [0, 1])
 village('Stoke Newington', [-0.3, 10.28], [7, 10.28])
+
+for (const [district,lines] of [['city',survey],['bank',borough]]) {
+  for (const line of lines) roads.push({district, survey:true,...line})
+}

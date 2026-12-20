@@ -63,6 +63,21 @@ export function passage({root,block,lamps},gate) {
   group.name='Passage · '+gate.id
   root.add(group)
   const b=new Frame(group)
+  // The way outside the wall narrows between two garden fences.
+  if(gate.lane){
+    const c=Math.round(Math.cos(gate.a)),s=Math.round(Math.sin(gate.a))
+    b.local(gate.x,0,gate.z,gate.a,()=>{
+      b.box(0,.018,0,3.3,.04,6.3,0xcab08d,null,'earth')
+      for(const side of [-1,1]){
+        const u=side*1.85
+        block(gate.x+c*u,gate.z-s*u,c?.2:6.2,c?6.2:.2)
+        for(const v of [-3,0,3])b.box(u,.76,v,.17,1.52,.17,0x724928,null,'wood')
+        for(const y of [.35,1.19])b.box(u,y,0,.12,.18,6.1,0x997547,null,'wood')
+      }
+    })
+    b.complete()
+    return
+  }
   const timber=0x613720, stone=0xdbc39a
   const fields=gate.id==='fields'
   const c=Math.round(Math.cos(gate.a)),s=Math.round(Math.sin(gate.a))

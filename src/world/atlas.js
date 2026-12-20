@@ -22,10 +22,11 @@ export const crossings = [
   { id: 'fields', a: 'helen', b: 'edge', from: [-62, -41, 0], to: [0, 51, 0] },
   { id: 'shacklewell', a: 'edge', b: 'hamlet', from: [-1.8, -50, 0], to: [1, 50, 0], rural: true },
   { id: 'stoke', a: 'hamlet', b: 'village', from: [5.4, -50, 0], to: [0, 50, 0], rural: true },
+  { id: 'ditch', a: 'city', b: 'edge', from: [170, 175, 0], to: [39, 4, quarter], lane: true },
 ]
 export const yardGate = { id: 'green', a: 'helen', b: 'magpie', from: [-68.4, 23.91], to: [0, 16] }
 
-const centres = { city: [0, 0], bank: [0, 0], windsor: [247, -300] }
+const centres = { city: [0, 0], bank: [0, 0], windsor: [326, -855] }
 const rotate = (id, x, z) => regions[id].turn ? [-z, x] : [x, z]
 
 export function toAtlas(id, x, z) {

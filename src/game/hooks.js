@@ -2,8 +2,9 @@ import { roomState } from './house-life.js'
 // What scripts and the console can reach: gameSettings always, and with
 // ?check in the address the hooks the tests drive the game through.
 import { all as allThings } from '../things/labels.js'
-import { settings } from '../settings.js'
-import { G, sin, cos, atan2, abs, max, clamp, vec, params } from './session.js'
+import { S, settings } from '../settings.js'
+import { vantage } from '../world/vantage.js'
+import { G, $, sin, cos, atan2, abs, max, clamp, vec, params } from './session.js'
 import {
   Frustum, Matrix4, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, MeshStandardMaterial, CircleGeometry, SphereGeometry, BackSide,
 } from 'three'
@@ -20,6 +21,7 @@ import { paused } from './front.js'
 import { crossingNow, cross } from './crossing.js'
 import { inRose } from './panels.js'
 import { pace } from './stage.js'
+import { cameraState } from './camera.js'
 
 // ?check starts the game for the checks: no title, time stepped by hand.
 // ?hooks installs the same hooks in an ordinary start, so a check can watch
@@ -361,6 +363,8 @@ export function startHooks() {
         if (o.weather !== undefined) G.weather = o.weather
         if (o.first !== undefined) G.first = o.first
         if (o.zoom !== undefined) G.boom = G.zoom = clamp(o.zoom, 1.62, 5.44)
+        if (o.style !== undefined) settings.set('camera.style', o.style)
+        if (o.reach !== undefined) G.reach = clamp(o.reach, 0, 1)
         if (o.yaw !== undefined) G.yaw = o.yaw
         if (o.pitch !== undefined) G.pitch = o.pitch
         if (o.lite !== undefined) settings.set('picture.quality', o.lite ? 'light' : 'fine')
@@ -374,6 +378,14 @@ export function startHooks() {
         pitch: G.pitch,
         zoom: G.zoom,
         boom: G.boom,
+        reach: G.reach,
+        style: S.camera.style,
+        // How far the camera has climbed into the survey, and where the
+        // ring that marks Will stands, in pixels.
+        aloft: vantage.amount,
+        mark: $('mark').hidden ? null : $('mark').style.transform,
+        ...cameraState(),
+        fov: cam.fov,
         first: G.first,
         lite,
         hidden: G.hidden,

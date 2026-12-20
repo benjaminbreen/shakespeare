@@ -613,6 +613,32 @@ kbd {
   color: #271912;
   text-shadow: none;
 }
+/* Will's place on the ground in the survey from the rooftops. The camera
+   moves it each frame, so it has no transition of its own. */
+#mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+#mark svg {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  fill: none;
+  stroke: #e4c586;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 2px #160d0b) drop-shadow(0 1px 3px #160d0bb8);
+}
+#mark path {
+  fill: #e4c586;
+  stroke: none;
+}
 #toast {
   position: absolute;
   top: 15%;

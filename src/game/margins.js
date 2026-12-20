@@ -1,8 +1,6 @@
-// A lighter cut for the houses beyond the playable streets. No distant
-// roof, field or indication of the wall has a destination or a hit area.
+// All built streets and boundaries come from the playable survey.
+// The field divisions in the margins are illustrative.
 const ink='#573820', red='#9c3427'
-const cottage=new Path2D('M-5 3V-2L-2-5H3L6-1V3ZM-5-2H1L3-5M1-2V3M-3 0V2M-1 0V2M3 0V2M-1-5V-7')
-const keep=new Path2D('M-11 7V-7H-9V-5H-7V-7H-5V-3H5V-7H7V-5H9V-7H11V7ZM-5-3V7M5-3V7M-2 7V3Q0-1 2 3V7M-8-1V3M8-1V3')
 const cut=x=>Math.abs(Math.sin(x*147.95+.4)*873.2)%1
 
 export function surroundings({g,w,h,s,at,visible,seal,line,tree,polygon}) {
@@ -11,35 +9,17 @@ export function surroundings({g,w,h,s,at,visible,seal,line,tree,polygon}) {
   g.beginPath()
   for(let j=-h;j<w;j+=6) { g.moveTo(j,0); g.lineTo(j+h,h) }
   g.strokeStyle='#815d3637';g.stroke()
-  g.globalAlpha=.39
-  // Wall and fields beyond the northern gates. The positions are
-  // illustrative. The built area is cleared out before inking the roads.
-  const wall=[[-258,-271],[-178,-277],[-113,-295],[-45,-293],[17,-268],[49,-209],[75,-154],
-    [89,-93],[93,-57],[89,10],[91,59],[83,136],[56,211],[0,262],[-112,237],[-193,212],[-254,183]]
-  const path=wall.map(at)
-  polygon(path,'#b5926557')
-  line(path,ink,s*3.6)
-  line(path,'#ecd19c',s*1.8)
-  for(const [x,y] of path)if(visible(x,y))seal(keep,x,y,s*.42,ink,'#e6c890',1.3)
-  g.globalAlpha=.29
-  for(let i=0;i<43;i++){
-    const n= -252+i*8
-    const left= -266+40*Math.sin(i*.18),right=209+20*Math.cos(i*.27)
-    for(let j=0;j<48;j++){
-      const u=i*179+j, e=left+j*10.6+cut(i)*8
-      if(e>right || cut(u)<.16 || (n>38&&e<-195))continue
-      const [x,y]=at([n+cut(u)*5,e])
-      if(visible(x,y,8*s))seal(cottage,x,y,(.53+.32*cut(u+3))*s,ink,'#ecd8ad',1.12)
-    }
-  }
-  for(let i=-4;i<6;i++)for(let j=0;j<8;j++){
-    const u=i*91+j*17, n=122+48*j, e=-395+83*i
-    if(e>75&&e<217 || cut(u)<.32)continue
-    const edge=[[n,e],[n+38+cut(u)*14,e+8],[n+43,e+65+cut(u+2)*17],[n+4,e+63],[n,e]].map(at)
-    polygon(edge,cut(u+6)<.3?'#7d894344':'#cca76328','#6d5c32',.61)
+  g.globalAlpha=.46
+  for(let i=-10;i<8;i++)for(let j=-8;j<7;j++){
+    const u=i*91+j*17, n=48+82*j+26*cut(u-9), e=-85+108*i+33*cut(u+4)
+    if(n< -675 || (n<180 && n> -435) || (n>0 && e>20 && e<214) ||
+      (n<0&&e>-250&&e<180) || cut(u)<.31)continue
+    const run=56+cut(u+5)*37, tilt=32*cut(u+8)-16
+    const edge=[[n,e],[n+41+cut(u)*18,e+14+tilt],[n+52+tilt,e+run+8],[n+tilt,e+run],[n,e]].map(at)
+    polygon(edge,cut(u+6)<.54?'#7d894343':'#cca76328','#836b43',.54)
     for(let t=0;t<6;t++){
-      const [x,y]=at([n+cut(u+t)*8,e+10*t])
-      if(visible(x,y))seal(tree,x,y,(.54+.59*cut(t*u))*s,'#434b24','#9f9959',.87)
+      const [x,y]=at([n+tilt*t/6+cut(u+t)*6,e+run*t/6])
+      if(visible(x,y,8*s))seal(tree,x,y,(.54+.59*cut(t*u))*s,'#434b24','#9f9959',.87)
     }
   }
   g.restore()

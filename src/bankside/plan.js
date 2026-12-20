@@ -14,7 +14,14 @@ export function playhousePlan(rose) {
 
 // Bankside metres. East is +X, inland is +Z, the quay lip is Z=0.
 // See README.md for the source maps and the distances we shortened.
-export const bounds = { west: -85, east: 190, south: 122 }
+export const core = { west: -85, east: 190, south: 122 }
+export const bounds = { west: -85, east: 435, south: 324 }
+
+// A narrow strip of foreshore continues beyond the built-up Borough.
+// Its inland edge follows the same palings as the visible bank.
+export function towpath(x) {
+  return 5.7 + 1.25*Math.sin(x*.083) + .7*Math.sin(.17*x)
+}
 // The causeway winds between the fishponds, the playhouse and the
 // dwelling plots. Its two drains and their plank bridges follow this line.
 const maiden = [[-82,71],[-76,71],[-63,68.9],[-55,68.65],[-50,69.4],[-36,73.1],[-26,73.1],

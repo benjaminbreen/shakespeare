@@ -236,22 +236,37 @@ export function wharf(b, solid) {
   const top = fall(wharfEdge),
     low = -15.5,
     face = wharfEdge - 1.2
-  const wall = 0xe9dfc8
-  for (const [z0, z1] of [
-    [-470, stair.z],
-    [stair.Z, landings[0].z - landingHalf],
-    [landings[0].z + landingHalf, landings[1].z - landingHalf],
-    [landings[1].z + landingHalf, bridgeZ - bridgeHalf],
-    [bridgeZ + bridgeHalf, 60],
-  ]) {
+  // Build from one stair to the next, all the way to the ends of the
+  // northern ground. Leave the bridge and every water landing open.
+  const gaps = [
+    [stair.z, stair.Z],
+    [bridgeZ - bridgeHalf, bridgeZ + bridgeHalf],
+    ...landings.map(({ z }) => [z - landingHalf, z + landingHalf]),
+  ].sort(([a], [b]) => a-b)
+  const spans = []
+  let start = -944
+  for (const [a,b] of gaps) {
+    spans.push([start,a])
+    start = b
+  }
+  spans.push([start,706])
+  for (const [z0, z1] of spans) {
+    const wall = 0xe9dfc8
     // Short lengths follow the projected bank. A single face bridging
     // the stairs would cut across the paving at the bend.
     for (let z = z0; z < z1; z += 4.96) {
       facade(b, [face, z], [face, min(z + 4.96, z1)], (len) => {
-        plane(b, 0, low, len, top, 0, wall, 'stone')
+        const piles = z < -405 || z > 369 || (z > 60 && z < 220 && sin(.09*z) > .3)
+        plane(b, 0, low, len, top, 0, piles ? tone.greyOak : wall, piles ? 'wood' : 'stone')
         // A dark band of weed and wet at the foot, where the tide reaches.
         plane(b, 0, low, len, -12.6, 0.01, 0x4e5a3e, 'stone')
         b.box(len / 2, top + 0.12, -0.55, len, 0.24, 1.3, tone.ashlar, null, 'stone')
+        if ((z < -340 || z > 60) && len > 2) {
+          // Oak fenders and a horizontal rubbing strip above the tide mark.
+          b.box(len*.5, top-1.02, .081, len, .205, .155, tone.oak, null, 'wood')
+          b.box(len*.5, top-1.21, .21, .275, 3.22, .245, tone.greyOak, null, 'wood')
+          b.box(len*.5, top-.1, .21, .29, .12, .254, tone.iron, null, 'wood')
+        }
       })
     }
     // The wall's end at the stair, and its top behind the coping.

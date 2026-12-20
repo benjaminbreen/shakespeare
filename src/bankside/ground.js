@@ -1,16 +1,21 @@
-import { DataTexture, LinearFilter, RedFormat } from 'three'
+import { DataTexture, LinearFilter, RGFormat } from 'three'
 import { bounds, streets } from './plan.js'
+import { borough } from '../london/borough.js'
+import { toLocal, frame } from '../world/thames.js'
+import { westWater, eastWater } from '../world/riverways.js'
 
 // Bake distance to the nearest cart track once. The map, trampled earth
 // and the route checks all use the same bends and gaps between houses.
 export function roadField() {
-  const scale = 4
+  const scale = 3
   const width = (bounds.east - bounds.west) * scale,
     height = bounds.south * scale
-  const distances = new Uint8Array(width * height).fill(255)
+  const distances = new Uint8Array(2 * width * height).fill(255)
   const { min, max, hypot } = Math
-  for (const { points, width: span = 4 } of streets) {
+  const paths = borough.map(q => ({ ...q, points: q.points.map(([n,e]) => toLocal(n,e)) }))
+  for (const { points, width: span = 4, name } of [...streets, ...paths]) {
     const density = 32 * 4 / span
+    const beaten = span <= 2.5 ? 0 : span < 3.5 || name === 'Long Lane' ? 84 : 255
     for (let i = 1; i < points.length; i++) {
       const [x, z] = points[i - 1],
         [X, Z] = points[i]
@@ -26,14 +31,19 @@ export function roadField() {
         for (let col = left; col < right; col++) {
           const a = (col + 0.5) / scale + bounds.west - x
           const t = max(0, min(1, (a * dx + b * dz) / d))
-          const idx = row * width + col
-          distances[idx] = min(distances[idx], density * hypot(a - t * dx, b - t * dz))
+          const idx = 2 * (row * width + col)
+          const dist = density * hypot(a - t * dx, b - t * dz)
+          if (dist < distances[idx]) {
+            distances[idx] = dist
+            distances[idx+1] = beaten
+          }
         }
       }
     }
   }
-  const map = new DataTexture(distances, width, height, RedFormat)
+  const map = new DataTexture(distances, width, height, RGFormat)
   map.magFilter = map.minFilter = LinearFilter
   map.needsUpdate = true
-  return { map, rect: [bounds.west, 0, bounds.east - bounds.west, bounds.south] }
+  return { map, rect: [bounds.west, 0, bounds.east - bounds.west, bounds.south],
+    west: westWater-frame.z-156, east: eastWater-frame.z+156, south: bounds.south+142 }
 }

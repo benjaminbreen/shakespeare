@@ -1,0 +1,7 @@
+// How high the camera stands over the streets, and the point on the ground
+// it is looking down on. The camera sets these each frame (src/game/camera.js).
+// The sun's shadows and the haze read them (src/river.js), because from the
+// rooftops both must cover the streets round Will and not the air round the lens.
+//
+// amount is 0 on foot and 1 at the top of the survey.
+export const vantage = { amount: 0, x: 0, y: 0, z: 0 }

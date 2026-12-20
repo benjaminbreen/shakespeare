@@ -2,8 +2,9 @@ import { bankViews, bankStops } from '../world/sites.js'
 import { undercroft } from '../bankside/undercroft.js'
 import { strand } from '../bankside/strand.js'
 import { shelfHeight, wharves } from '../world/strand.js'
-import { bounds, banksideName, roseDoor } from '../bankside/plan.js'
-import { pier, swimmable, reachOpen, southHeight } from '../world/riverways.js'
+import { bounds, core, banksideName, roseDoor, towpath } from '../bankside/plan.js'
+import { pier, swimmable, reachOpen, southHeight, westWater, eastWater } from '../world/riverways.js'
+import { buildQuarter } from '../london/city.js'
 import { bridgeDeck, bridgeScreen } from '../bridge/plan.js'
 // Bankside: the lane, the Crow, the quay and the river reach, the wherry
 // and its ferryman. The people who live here and their day are
@@ -31,7 +32,6 @@ import { frontages } from './fronts.js'
 import { streetEntries } from './entries.js'
 import { lay } from '../world/ground.js'
 import { frame, toLocal, toWorld, yawToWorld, midstream, boxToWorld } from '../world/thames.js'
-import { riverFront } from '../south/plan.js'
 
 // Bankside keeps its own numbers: the lane, the inn, the quay and the reach
 // are built in them, and so are the points and headings in this file. Its
@@ -49,7 +49,7 @@ let solids = [],
   solidsFrom = -1
 const eye = vec()
 export let boat, ferryman
-let bankside, reach, lane, room, row, feet, passenger
+let bankside, reach, lane, room, row, feet, passenger, extension
 // What Will has taken to heart on Bankside: Ned's king, and the book in the inn.
 export let heard = false,
   read = false
@@ -59,8 +59,12 @@ const crow = { key: 'inn', name: 'The Crow' }
 const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
 // Ground collision uses the same detailed shells for both sides of a house.
 function open(x, z, r, height) {
-  if (x < limits.west || x > limits.east || z > limits.south) return false
-  if (z < 0 && !reachOpen(...toWorld(x, z), r)) return false
+  if (z < 0) {
+    if (!reachOpen(...toWorld(x, z), r)) return false
+  } else if (x < limits.west+r || x > limits.east-r) {
+    if (x + frame.z < westWater+r || x + frame.z > eastWater-r || z > towpath(x)-r) return false
+  } else if ((x > core.east || z > core.south) && !extension.open(x, z, r)) return false
+  if (extension.blocked(x, z, r)) return false
   return !blocked(r <= .8 ? nearby(x, z) : quayBlocks, x, z, r, height)
 }
 export const bank = {
@@ -70,7 +74,7 @@ export const bank = {
   north: PI / 2,
   guide: {
     title: 'A walk on Bankside',
-    text: 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Walk through the yards to Maiden Lane or follow the wharf east to London Bridge. Take a wherry or jump in the Thames. Swim to the steps at Paul’s Wharf, Queenhithe or Old Swan.',
+    text: 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the wharf to London Bridge. From there head south past the inns to St George’s or east along St Olave’s Street to Bermondsey. Swim to the steps at Paul’s Wharf, Queenhithe or Old Swan.',
     sources: () => sources(),
   },
   root: null,
@@ -137,6 +141,7 @@ export const bank = {
       (!!bank.roomAt(p.x, p.z) && (y > 2.835 || y < 0.165)) ||
       // The beam over the inn door.
       (y > 2.33 && abs(x + 4) < 0.43 && abs(z - 12) < 1.3) ||
+      extension.blocked(x, z, .21) ||
       screened(nearby(x, z), x, y, z)
     )
   },
@@ -153,6 +158,8 @@ export const bank = {
     if (z < 0 && shelfHeight(p.x, p.z) !== null)
       return wharves.some(q => q.dir > 0 && abs(p.z - q.east) <= q.w / 2) ? 'The timber quay' : 'The foreshore'
     if (z < 0 && !pier(x, z)) return 'On the Thames'
+    if (x < limits.west || x > limits.east) return 'The foreshore'
+    if (x > core.east || z > core.south) return extension.name(x, z) || 'Southwark'
     return bank.entries.roomAt(x, z)?.name || banksideName(x, z) || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
   },
   offers(s, offer) {
@@ -234,17 +241,23 @@ export function openBankside() {
 export function buildBankside() {
   // The City fills the north bank from the far end of its western river
   // front to the far end of its eastern one (src/south/walk.js).
-  reach = makeReach(bankside, [toLocal(0, riverFront.west)[0], toLocal(0, riverFront.east)[0]])
+  reach = makeReach(bankside, true)
+  extension = buildQuarter(bankside, 'bank')
   bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
   const loads = []
   const fronts = frontages(bankside, 'bank', 185)
   lane = makeLane(bankside, block, bank.entries.register, loads, fronts)
   bank.stream = {
     stats: () => ({ ...fronts.stats(), ...bank.entries.stats() }),
-    sleep: fronts.sleep,
+    sleep() {
+      fronts.sleep()
+      extension.dispose()
+    },
     update(p, instant) {
       const [x, z] = toLocal(p.x, p.z)
-      fronts.update(G.ride ? boat.position : { x, z }, instant)
+      const at = G.ride ? boat.position : { x, z }
+      fronts.update(at, instant)
+      extension.update(at, instant)
     },
   }
   bank.entries.below.push(undercroft(bankside, block))

@@ -1,3 +1,4 @@
+import { quarter, corners } from '../london/plots.js'
 import { project, trace, direction } from '../world/geography.js'
 import { shelves } from '../world/strand.js'
 import { createAtlas } from './atlas.js'
@@ -91,8 +92,27 @@ function survey() {
     else roof(ridge,null,{x,X,z,Z},.24)
   }
   for (const [x,X,z,Z] of walls) paths.wall.rect(x,z,X-x,Z-z)
+  for(const id of ['city','bank']){
+    const {plots,buildings,walls:curtain}=quarter(id)
+    for(const p of plots){
+      paths.house.chain(corners(p),true)
+      ridge.moveTo(p.x-p.s*p.b,p.z-p.c*p.b)
+      ridge.lineTo(p.x+p.s*p.b,p.z+p.c*p.b)
+    }
+    for(const p of buildings)paths.great.chain(corners(p),true)
+    for(const p of curtain)paths.wall.chain(corners(p),true)
+  }
   const ground = new PlatePath()
   for (const [x,X,z,Z] of surfaces) ground.rect(x,z,X-x,Z-z)
+  for (const {points,width,survey} of roads)if(survey){
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[X,Z]=points[i]
+      const k=width/(2*hypot(X-x,Z-z))
+      if(!Number.isFinite(k))continue
+      const a=(x-X)*k, b=(Z-z)*k
+      ground.chain([[x+b,z+a],[X+b,Z+a],[X-b,Z-a],[x-b,z-a]],true)
+    }
+  }
   const labels = stops.map(({name,point:[x,z]})=>({t:name,x,z,k:'place'}))
   labels.push({t:'Thames',x:south.x+river/2,z:axis+22,a:PI/2,k:'water'})
   for(const {name,points} of roads) {
@@ -112,8 +132,8 @@ function survey() {
   {
     const lo = south.x,
       hi = wharfEdge,
-      a = axis - 620,
-      b = axis + 620
+      a = -975,
+      b = 810
     streets = new PlatePath()
     for (const s of roads) streets.chain(s.points)
     crossings = new PlatePath()
@@ -134,6 +154,7 @@ function survey() {
     for (const u of [0,29]) crossings.rect(lo,south.z+u-1.53,8,3.06)
     water = new PlatePath()
     water.rect(lo, a, hi - lo, b - a)
+    for(const p of quarter('city').ditches)water.chain(corners(p),true)
     banks = new PlatePath()
     for (const x of [lo, hi]) {
       banks.chain([[x,a],[x,b]])

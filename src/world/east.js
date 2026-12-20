@@ -16,7 +16,7 @@ export function links(id) {
     const next = out ? q.b : q.a
     const point = (i,k) => between(id, next, i,k)
     return {
-      rural: q.rural, id: q.id, next, x,z,a,X,Z,angle:facing,out,point,vector,
+      rural: q.rural, lane:q.lane, id: q.id, next, x,z,a,X,Z,angle:facing,out,point,vector,
       plane: [s, c, -s*x-c*z].map(n => out ? -n : n),
       across: (i,k) => (i-x)*c - (k-z)*s,
       forward: (i,k) => ((i-x)*s + (k-z)*c) * (out ? -1 : 1),
@@ -37,7 +37,7 @@ export function eastOpen(x,z,r=.28) {
 export function byGate(gates,x,z,r=.28) {
   for (const gate of gates) {
     const v = gate.forward(x,z)
-    if (v >= -16 && v < 5 && Math.abs(gate.across(x,z)) < (gate.rural ? 4.5 : 5.45) - r) return true
+    if (v >= -16 && v < 5 && Math.abs(gate.across(x,z)) < (gate.lane ? 3.35 : gate.rural ? 4.5 : 5.45) - r) return true
   }
   return false
 }

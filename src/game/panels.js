@@ -13,6 +13,7 @@ import { heard, read } from '../places/bankside.js'
 import { clock, reading } from '../world/clock.js'
 import { openRose } from '../rose/stage.js'
 import { releaseStick } from './input.js'
+import { restyle } from './camera.js'
 
 export const guide = $('panel')
 export const skies = ['Clear', 'River mist', 'Rain']
@@ -139,7 +140,8 @@ export function help() {
      : []),
    ['Drag', 'Look around'],
    ['Scroll', 'Zoom'],
-   ['V', 'Change view'],
+   [', .', 'Camera: behind, from above, walks with you'],
+   ['V', 'First person'],
    ['E', 'Interact'],
    ...(G.props ? [['Q', 'Throw or thrust'], ['C', 'Put down']] : []),
    ['T', 'Time of day'],
@@ -207,6 +209,7 @@ export function startSettings() {
       refit()
     }
     if (key === 'camera.distance') G.zoom = value
+    if (key === 'camera.style') restyle()
     if (key.startsWith('interface.')) dressMenus()
   })
   dressMenus()

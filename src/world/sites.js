@@ -1,3 +1,5 @@
+import { addresses } from '../london/plan.js'
+import { boroughStops } from '../london/borough.js'
 import { toWorld, yawToWorld } from './thames.js'
 import { toAtlas, regions, yardGate } from './atlas.js'
 const { PI } = Math, n = PI / 2
@@ -47,6 +49,7 @@ add('bank','stable','Stable yard',bankViews.stable,'stable')
 add('bank','bridgeFoot','London Bridge',bankViews.bridgeFoot,'bridge')
 add('bank','garden','Bear Garden',start(-48,47,1.57,.02),'theatre')
 add('bank','saviour','St Saviour’s',start(109,55,0,.03),'church')
+for(const stop of boroughStops)add('bank',...stop)
 add('city','wharf','Paul’s Wharf',westViews.wharf,'water')
 add('city','queenhithe','Queenhithe',westViews.queenhithe,'water')
 add('city','swan','Old Swan stairs',[-253,-31,-n,.04],'water')
@@ -57,7 +60,8 @@ add('city','west','West Cheap',westViews.west)
 add('city','start','Cheapside',null,'market')
 add('city','cornhill','Cornhill',[0,119,n,.04],'market')
 add('city','fish','New Fish Street',[-218,-5,n,.035])
-add('helen','gate','Bishopsgate',[-62.71,.26,1.57,-.21],'gate')
+for(const stop of addresses)add('city',...stop)
+add('helen','gate','Bishopsgate',[-62,-27,0,-.12],'gate')
 add('magpie','start','The Magpie',null,'inn',7)
 add('helen','start','St Helen’s',null,'church')
 add('edge','start','Spital Fields',null,'cross')

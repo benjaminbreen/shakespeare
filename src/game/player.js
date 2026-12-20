@@ -5,9 +5,9 @@ import { vitality } from '../world/vitality.js'
 import { makePerson } from '../players.js'
 import { unpack, castFromLink } from '../people.js'
 import { contact } from '../inn.js'
-import { G, PI, sin, cos, hypot, max, clamp, vec } from './session.js'
+import { G, PI, sin, cos, hypot, min, max, clamp, vec } from './session.js'
 import { scene } from './stage.js'
-import { regard, steady } from './camera.js'
+import { regard, steady, tiltRange } from './camera.js'
 import { roam } from './panels.js'
 
 // A figure made in the Character Lab, or a whole company, arrives in the link.
@@ -85,7 +85,9 @@ export function walk(dt) {
     Object.assign(actor.motion, { air: true, hang: 0.16, vy: -1.55, grace: 0, leap: 'drop' })
   }
   G.yaw += dt * 1.85 * (held('ArrowRight') - held('ArrowLeft'))
-  G.pitch = clamp(G.pitch + dt * (held('PageDown') - held('PageUp')), -0.91, 1.07)
+  // The keys tilt the view, and the tilt is held to what the view on show allows.
+  const [low, high] = tiltRange()
+  G.pitch = clamp(G.pitch + dt * (held('PageDown') - held('PageUp')), max(low, -0.91), min(high, 1.07))
   const { yaw, stickX, stickY } = G
   const locked = G.place.heist?.locked || G.thief.busy || G.rest || vitality.down
   const x = locked ? 0 : held('KeyD') - held('KeyA') + stickX,

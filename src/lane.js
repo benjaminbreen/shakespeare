@@ -1101,9 +1101,11 @@ export function makeLane(scene, block, register, cargo, fronts) {
     shininess: 39,
     specular: 0x90765b,
   })
-  const groundGeo = new T.PlaneGeometry(register ? 340 : 226, register ? 156 : 76, 90, 40).rotateX(-PI / 2)
-  groundGeo.translate(register ? 57 : 0, -0.005, register ? 78 : 38)
   const field = register && roadField()
+  const groundGeo = field
+    ? new T.PlaneGeometry(field.east-field.west, field.south, 300, 95)
+    : new T.PlaneGeometry(226, 76, 90, 40)
+  groundGeo.rotateX(-PI / 2).translate(field ? (field.east+field.west)/2 : 0, -0.005, field ? field.south/2 : 38)
   ground.onBeforeCompile = (shader) => {
     shader.uniforms.tracks = { value: field?.map || stock.noise }
     shader.uniforms.trackBounds = { value: new T.Vector4(...(field?.rect || [0, 0, 0, 0])) }
@@ -1128,17 +1130,24 @@ export function makeLane(scene, block, register, cargo, fronts) {
       float wobble=.066*sin(.87*p.y)+.22*cos(p.y*.45)+.33;
       float x=abs(p.x+wobble);
       float gardens=0.;
+      float carts=1.;
       if(trackBounds.z>0.){
         vec2 offset=.16*(grain.xy-.5)+.37*(blot.xy-.5);
-        x=texture2D(tracks,(p+offset-trackBounds.xy)/trackBounds.zw).r*7.969;
+        vec2 at=(p+offset-trackBounds.xy)/trackBounds.zw;
+        vec2 marks=texture2D(tracks,at).rg;
+        x=any(greaterThan(abs(at-.5),vec2(.5))) ? 8. : marks.r*7.969;
+        carts=marks.g;
         gardens=smoothstep(68.,86.,p.y)*(1.-smoothstep(62.,93.,p.x));
         gardens=max(gardens,smoothstep(13.,41.,p.y)*(1.-smoothstep(-36.,-10.,p.x)));
         gardens=max(gardens,.83*smoothstep(28.,49.,p.y)*(1.-smoothstep(5.,17.,abs(p.x-32.))));
         gardens=max(gardens,1.-smoothstep(4.,7.,max(abs(p.x-65.),abs(p.y-38.)*.42)));
+        float fields=max(smoothstep(114.,142.,p.y),smoothstep(187.,214.,p.x));
+        fields=max(fields,1.-smoothstep(-94.,-80.,p.x));
+        gardens=max(gardens,fields*smoothstep(.68,3.3,x+1.2*(1.-carts)));
         gardens*=smoothstep(1.18,3.41,x+1.3*(blot.g-.5));
       }
       float track=abs(x-.8)+.14*(mud-.72);
-      float lane=smoothstep(3.2,8.1,p.y);
+      float lane=smoothstep(3.2,8.1,p.y)*carts;
       float rut=(1.-smoothstep(.014,.149,track))*lane;
       float edge=max(x-3.,0.)*lane;
       float ao=1.-smoothstep(.1,2.1,edge)*.23;
@@ -1158,6 +1167,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
       vec3 soil=mix(setts,earth,wear*.86)*(1.-.38*kennel);
       float tufts=smoothstep(.33,.71,.53*blot.r+.31*grain.r+.16*mire);
       vec3 moss=mix(vec3(.68,.97,.56),vec3(.38,.7,.33),tufts);
+      soil=mix(soil,earth,1.-carts);
       soil=mix(soil,earth*moss*(.65+.55*grain.b),gardens);
       // Water settles in the ruts and the joints between the raised stones.
       float hollow=texture2D(wash,p*vec2(.351,.223)+.28*blot.xy).r;
