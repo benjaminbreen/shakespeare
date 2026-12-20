@@ -67,8 +67,8 @@ export function pinna(panel, side, fine, cross, warm, height, out = 0.5) {
       // The rim leans out from the head at the back and curves in again
       // over the top, so the crown of the ear is round, not a point.
       const top = Math.min(1, Math.max(0, (h - 0.45) / 0.55)) ** 2
-      const lean = (0.2 + 0.12 * out) * (1 - 0.4 * top)
-      const x = side * (cross(level)[0] + 0.0105 + 0.003 * out - 0.0012 * top + (lean * across + 0.7 * depth) / 1000)
+      const lean = (0.1 + 0.2 * out) * (1 - 0.5 * top)
+      const x = side * (cross(level)[0] + 0.0085 + 0.003 * out - 0.003 * top + (lean * across + (0.5 + 0.2 * out) * depth) / 1000)
       const z = 0.009 + (0.14 * depth - 1.03 * across) / 1000
       if (h === -0.69 && i === front / 2) stud = [x, y, z]
       return [x, y, z, warm, shade]
