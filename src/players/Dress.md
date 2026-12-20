@@ -70,7 +70,7 @@ In the wet, women are spread across a hat over the coif, a hood, a kerchief, a r
 ## Cloaks and gowns
 
 - *Short cloak*: hangs from the shoulders to about the hip, worn back on the shoulders behind the arms, and swings as the wearer walks.
-- *Long cloak*: wide enough to close over the arms, which swing little inside it, and cut clear of the petticoats or breeches beneath.
+- *Long cloak*: wide enough to close over the arms, which swing little inside it, and cut clear of the petticoats or breeches beneath. Someone carrying a basket, pail or bundle under a long cloak brings the forearm forward, and the cloak parts on that side so the load hangs in front of it; a stick or staff comes out through the front in the same way.
 - *Gown*: for men of standing, ministers, lawyers and older citizens, open down the front and flaring to the hem. Women's gowns open over the kirtle.
 Long cloaks and gowns move on the same cloth solver as skirts (`drape.js`): they lag and sway in walking, part over the leading leg and settle when the wearer stops.
 
@@ -85,3 +85,12 @@ Long cloaks and gowns move on the same cloth solver as skirts (`drape.js`): they
 ## Things the game invents
 
 The colours of any one person, the exact proportions of hats, cloaks and gowns, the badge device, and the chances in `outfitter.js` are our choices. They aim for a plausible mix, not for counts from any record.
+
+## Porter's knot
+
+London porters carried loads on the back on a padded pad or roll called a porter's knot; the load rested on the pad, which spread the weight across the shoulders. The name and the object are well recorded in the eighteenth and nineteenth centuries, when the knot was a stuffed double cushion with a loop that could pass over the forehead. *Uncertain*: whether porters in 1593 used the same thing, and under that name. Porters certainly carried heavy loads on their backs and shoulders in Elizabethan London. We draw a padded roll bound with cord, lying round the back of the neck and over both shoulders, with a sack, a corded bale or a small iron-bound chest on the back. We leave out the forehead loop.
+
+## Gown facings
+
+A man's gown has its fronts turned back to show a facing, broad where it folds back below the collar and narrow down the front, and the same facing lies as a collar on the shoulders. The facing is a darker shade of the gown's cloth, or fur on a rich man's black gown. *Uncertain*: how often fur rather than cloth faced a London citizen's gown in 1593.
+

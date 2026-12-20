@@ -43,10 +43,24 @@ Merchants and mariners from southern Europe and the Levant are more common by th
 
 ## Things carried
 
-- *Porter's knot*: a pad over the shoulders under a corded load. *Uncertain*: the earliest use of the name.
+- *Porter's knot*: a padded roll, bound with cord, bent round the back of the neck and over both shoulders, with the load (a sack, a corded bale or a small chest) resting on it and riding high on the back. See Dress.md for how sure we are of its form.
 - *Water-bearer's tankard*: a tall hooped wooden vessel carried on the shoulder, filled at the conduits. Cob in Jonson's *Every Man in His Humour* (1598) is a water-bearer.
 - *Watchman*: a bill and a horn lantern.
 - *Constable*: a staff.
 - *Milkmaid*: a pail. *Countrywoman*: a basket and a broad hat.
 - *Old people*: a share of those past sixty walk with a stick.
 - *Beggars*: a wooden dish, a staff or a crutch.
+
+## Carried things and the City's trade poses
+
+Two systems can put something in a person's hands, so a caller placing people in the street has to choose one for each person.
+
+- `src/cheap/business.js` gives the City's named people a trade pose and goods (`wares`). It poses both arms itself each frame, after the walk.
+- `src/players/carried.js` gives street people their calling's things. `makePerson` reads two profile fields: `carry` (basket, pail, lantern, bowl, book, bundle, oar, knot, tankard) and `aid` (stick, staff, crutch, bill). From them it does the following, once, when the figure is built:
+  - Draws the item into the figure's skinned costume mesh on its own bone. `Held` and `Oar` are on the left wrist, `Aid` is on the right wrist, and `Load` (a porter's knot and load, or a water-bearer's tankard) is on the spine.
+  - Sets `actor.holds`, a map from arm side (`-1` left, `1` right) to an arm pose: `hang`, `front`, `offer`, `shoulder`, `stick`, `forward` or `crutch`. `actor.update` applies these after the walk.
+  - Adds the hand-held bones to `actor.uprights`, which `actor.update` keeps plumb or at a set slope.
+  - Changes the gait through `bearing()` in `footing.js`: a crutch gives a limp, and a porter's knot makes the porter lean forward.
+- Figures of kind `will`, and figures built with `workshop` set, carry nothing.
+
+**To turn carried.js off for one person**, set `carry: 'none'` and `aid: 'none'` on the profile before calling `makePerson`. The items are part of the merged costume mesh, so they cannot be hidden or removed after the figure is built. Clearing `actor.holds` only frees the arms; the item stays drawn at the wrist. Anyone who will be given `business()` should be built with both fields set to `'none'`.
