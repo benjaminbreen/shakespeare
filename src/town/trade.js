@@ -1,45 +1,20 @@
 import * as T from 'three'
 import { wares } from './wares.js'
+import { hold } from '../play/propModels.js'
 
-const { sin, cos, PI, abs, max, min, sqrt, exp, acos } = Math
+const { sin, cos, PI, abs, max, min, exp } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b)
 const v = (...xyz) => new T.Vector3(...xyz)
-const Q = () => new T.Quaternion()
-const half = PI * 0.5
 const vertical = v(0, 1, 0)
-
-// Like the Workshop's tool grips, reach from a point of contact back to
-// the shoulder. The hinge axis is carried by the upper arm so the elbow
-// uses only X. The walking rig resets that angle on the following frame.
+const palm = new T.Quaternion(), tilt = new T.Quaternion(), direction = new T.Euler()
+const pad = v(), target = v()
 function grasp(limb, contact, lift, yaw, roll, mix = 1, frame = null) {
   if (mix <= 0.0001) return
-  const { wrist, elbow, shoulder, d } = limb
-  const hand = Q()
-    .setFromEuler(new T.Euler(-lift, yaw, 0, 'YXZ'))
-    .multiply(Q().setFromAxisAngle(vertical, roll))
-  if (frame) hand.premultiply(frame)
-  const pad = v(-0.019 * d, -0.074, 0.006).applyQuaternion(hand)
-  const dir = contact.clone().sub(pad).sub(shoulder.position)
-  const a = elbow.position.length(),
-    b = wrist.position.length()
-  const reach = clamp(dir.length(), abs(a - b) + 0.002, a + b - 0.001)
-  dir.normalize()
-  const pole = v(0.83 * d, -0.84, -0.54)
-  pole.addScaledVector(dir, -dir.dot(pole)).normalize()
-  const along = (a * a + reach * reach - b * b) / (2 * reach)
-  const upper = dir
-    .clone()
-    .multiplyScalar(along)
-    .addScaledVector(pole, sqrt(max(0, a * a - along * along)))
-  const pitch = -acos(clamp((reach * reach - a * a - b * b) / (2 * a * b), -1, 1))
-  const x = v().crossVectors(dir, upper).normalize(),
-    y = upper.normalize().negate()
-  const q = Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, v().crossVectors(x, y)))
-  shoulder.quaternion.slerp(q, mix)
-  elbow.rotation.x += (pitch - elbow.rotation.x) * mix
-  const lower = q.multiply(Q().setFromAxisAngle(v(1, 0, 0), pitch))
-  wrist.quaternion.slerp(hand.premultiply(lower.invert()), mix)
+  palm.setFromEuler(direction.set(-lift, yaw, 0, 'YXZ'))
+  if (roll) palm.multiply(tilt.setFromAxisAngle(vertical, roll))
+  if (frame) palm.premultiply(frame)
+  hold(limb, contact, mix, palm, pad.set(-0.019 * limb.d, -0.074, 0.006))
 }
 
 function voice(beat, sings) {
@@ -113,6 +88,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
   const fruit = job === 'apple' || job === 'bread'
   const sweep = job === 'sweep'
   const drag = job === 'porter'
+  const delivery = drag || job === 'carrier'
   const reach = max(profile.weight * 0.035 + profile.waist * 0.025, 0)
   const pace = 1 + 0.13 * sin(slot * 3.9)
   const hand = cos(slot * 2.7) < 0 ? -1 : 1
@@ -120,13 +96,22 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     intent = {}
   let loaded = !!cargo,
     grip = loaded ? 1 : 0,
+    started = false,
+    handing = 1,
+    lastSpeed, lastHeading, surge = 0, lag = 0,
     bowPhase = 0,
     alarmPhase = 0
   function setLoaded(value) {
-    if (!cargo) return
-    cargo.visible = loaded = !!value
+    if (!cargo || (started && !!value === loaded)) return
+    loaded = !!value
+    if (started && delivery) handing = 0
+    else {
+      cargo.visible = loaded
+      grip = loaded ? 1 : 0
+    }
+    started = true
   }
-  function pose(t, dt, speed = 0, action = 'idle', phase = t, weight = 1, side = hand) {
+  function pose(t, dt, speed = 0, action = 'idle', phase = t, weight = 1, side = hand, feet) {
     const age = t * pace + slot * 2.7
     const still = 1 - smooth(speed, 0.12, 1.48)
     const w = clamp(weight)
@@ -163,7 +148,14 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     const alarm = startle * (0.707 + 0.293 * exp(-alarmPhase * 1.87))
     const sign = side < 0 ? -1 : 1
     const air = loaded && single ? hand : sign
-    grip += ((loaded ? 1 : 0) - grip) * to
+    // Move the parcel out to the recipient before opening the hands.
+    // An actor returning to view already has the goods for that stop.
+    if (handing < 1) {
+      handing = min(1, handing + dt / (drag ? 0.79 : 0.61))
+      cargo.visible = (handing >= 0.5) === loaded
+      grip = loaded ? smooth(handing, 0, 0.49) : 1 - smooth(handing, 0.51, 1)
+    } else grip += ((loaded ? 1 : 0) - grip) * to
+    const pass = handing < 1 ? sin(PI * handing) ** 2 : 0
 
     spine.rotation.x +=
       work * (sweep ? 0.22 - 0.076 * sweepArc : 0.084 + offer * 0.103) +
@@ -174,7 +166,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       bow * (0.18 + 0.39 * stoop) -
       0.076 * call +
       0.04 * talk * beat +
-      (drag ? 0.071 * w * grip : 0)
+      0.218 * pass - (drag ? 0.057 * w * grip : 0)
     spine.rotation.y +=
       work * (sweep ? 0.31 * sweepArc : 0.147 * sway) +
       air * (0.095 * talk * beat - 0.159 * point + 0.15 * listen + 0.122 * alarm) +
@@ -196,7 +188,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       0.075 * talk * nod +
       bow * 0.161 * stoop +
       laugh * (-0.232 + 0.088 * flutter) -
-      0.077 * point
+      0.077 * point - 0.115 * pass
     if (sings)
       head.rotation.x +=
         chant * (job === 'ballad' ? 0.28 * (1 - voice(age, true)) : -0.09 + 0.05 * sin(age * 3.81))
@@ -217,7 +209,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       const strong = d === air
       const h = strong ? 1 : 0.47
       const pose = (mix, x, y, z, lift, yaw = 0, roll = 0) =>
-        grasp(l, v(x * d, y, z), lift, yaw * d, roll * d, mix)
+        grasp(l, target.set(x * d, y, z), lift, yaw * d, roll * d, mix)
       pose(
         work,
         0.17 + 0.17 * sway,
@@ -299,25 +291,32 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
 
     if (job === 'books') return
     if (!cargo || (!loaded && grip < 0.001)) {
+      lastHeading = lastSpeed = undefined
+      surge = lag = 0
       for (const l of limbs) gesture(l)
       return
     }
     const at = (x, y, z) =>
-      v(x, y, z).multiplyScalar(cargo.scale.x).applyQuaternion(cargo.quaternion).add(cargo.position)
-    const handle = (l, x, y, z, lift, yaw = 0, roll = 0, mix = grip) =>
+      target.set(x, y, z).multiplyScalar(cargo.scale.x).applyQuaternion(cargo.quaternion).add(cargo.position)
+    const handle = (l, x, y, z, lift, yaw = 0, roll = 0, mix = grip) => {
+      if (mix <= 0.0001) return
       grasp(l, at(x, y, z), lift, yaw * l.d, roll * l.d, mix, cargo.quaternion)
+      const curl = sweep ? 1.01 : vessel ? 0.79 : drag ? 0.37 : 0.49
+      l.grasp?.(0.18 + mix * (curl - 0.18), 0.3 * (1 - mix), job === 'ballad' ? mix : 0)
+    }
 
     if (sweep) {
       // Convert the foot of the broom from paving level into chest space.
       // Its bristles stay in contact through a sweep, then rise for travel.
-      const inv = spine.quaternion.clone().invert()
+      const torso = tilt.copy(hips.quaternion).multiply(spine.quaternion)
       const raised = (1 - work) * 0.135 + hit * 0.17 + 0.035 * abs(sweepArc) * work
       const x = hand * (0.228 - work * (0.303 - 0.339 * sweepArc))
       const base = v(x, raised, 0.48 + work * (0.205 + 0.068 * cos(age * 3.9)) + reach)
       const pivot = v(0.156 * hand, 0.307, 0.281 + reach)
-        .applyQuaternion(spine.quaternion)
+        .applyQuaternion(torso)
         .add(hips.position)
       const span = min(1.36 / height, pivot.distanceTo(base))
+      const inv = torso.invert()
       cargo.position.copy(base).sub(hips.position).applyQuaternion(inv)
       cargo.quaternion.setFromUnitVectors(vertical, pivot.sub(base).normalize()).premultiply(inv)
       for (const l of limbs) {
@@ -339,7 +338,25 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       }
       return
     }
-    const upright = -0.65 * spine.rotation.x
+    // A loaded walker keeps the cargo level with both forearms. It
+    // lags a turn and comes slightly forward when the walker stops.
+    const stride = feet?.phase ?? 0
+    const walk = (feet?.energy ?? 0) * grip * (1 - hit)
+    const heel = walk * cos(2 * stride - (drag ? 1.19 : 0.88))
+    const swayStep = walk * sin(stride - 0.68)
+    const heading = actor.root.rotation.y
+    const turn = heading - (lastHeading ?? heading)
+    const decay = exp(-(drag ? 7.1 : 10.2) * dt)
+    lag = clamp(lag * decay + Math.atan2(sin(turn), cos(turn)), -0.52, 0.52)
+    surge = clamp(surge * decay + (lastSpeed ?? speed) - speed, -1.4, 1.4)
+    lastSpeed = speed
+    lastHeading = heading
+    const upright = -(vessel ? 0.91 : 0.71) * spine.rotation.x
+    const roll = -0.69 * (spine.rotation.z + hips.rotation.z) + 0.026 * swayStep + 0.044 * lag
+    const yaw = -0.46 * (spine.rotation.y + hips.rotation.y) - 0.24 * lag
+    const advance = 0.028 * surge + 0.009 * heel
+    const float = 0.014 * heel - 0.054 * pass
+    head.rotation.x += 0.038 * surge + 0.013 * heel
     if (single) {
       const sheet = job === 'ballad',
         cup = vessel
@@ -351,11 +368,11 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
         0.078 * call +
         0.061 * hit +
         0.018 * sway
-      cargo.position.set(x, y, z)
+      cargo.position.set(x - 0.021 * swayStep, y + float, z + advance + 0.132 * pass)
       cargo.rotation.set(
         upright + (sheet ? -0.29 + 0.272 * call : 0.021 * beat),
-        hand * (0.19 + 0.29 * sway * work),
-        0.038 * hand * beat - 0.096 * hand * hit,
+        hand * (0.19 + 0.29 * sway * work) + yaw,
+        0.038 * hand * beat - 0.096 * hand * hit + roll,
       )
       for (const l of limbs) {
         const d = l.d
@@ -372,14 +389,14 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     const show = work * offer + 0.62 * call + 0.4 * talk
     const lift = drag ? 0.084 * show + 0.066 * hit : 0.121 * show + 0.091 * hit
     cargo.position.set(
-      0.023 * sway - 0.019 * air * show,
-      0.212 + lift + 0.013 * sway,
-      (drag || fruit ? 0.342 : 0.292) + reach + 0.071 * show - 0.041 * hit,
+      0.023 * sway - 0.019 * air * show - 0.018 * swayStep,
+      0.212 + lift + 0.013 * sway + float,
+      (drag || fruit ? 0.342 : 0.292) + reach + 0.071 * show - 0.041 * hit + advance + 0.086 * pass,
     )
     cargo.rotation.set(
       upright + 0.089 * show + 0.102 * hit,
-      0.112 * sway * show,
-      0.027 * beat + 0.091 * hit * air,
+      0.112 * sway * show + yaw,
+      0.027 * beat + 0.091 * hit * air + roll,
     )
     const free = clamp(call + point + talk + scold + bow + startle + laugh) * (!drag ? 1 : 0)
     cargo.position.x -= air * 0.069 * free
@@ -401,7 +418,13 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
           mix,
         )
       } else if (drag) handle(l, d * 0.19, -0.082, 0, 1.524, -0.218, 0.779, mix)
-      else handle(l, d * 0.18, 0.033, 0, 1.28, -0.303, -0.662, mix)
+      else {
+        // When one hand calls to a passer-by, move the other underneath
+        // the roll of silk before releasing its outer end.
+        const support = d === air ? 0 : smooth(free, 0, 0.72)
+        handle(l, d * (0.18 - 0.123 * support), 0.033 - 0.106 * support,
+          -0.014 * support, 1.28 + 0.22 * support, -0.303, -0.662 + 2.02 * support, mix)
+      }
     }
   }
   function dispose() {

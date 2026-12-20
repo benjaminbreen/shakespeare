@@ -8,6 +8,7 @@ import { tint } from '../players/geometry.js'
 import { aleWindow, fish, garland } from './goods.js'
 import { panel as print } from './house-cloth.js'
 import { fabric } from './line-cloth.js'
+import { glazing, paneUV, casement } from './glazing.js'
 import { shopGlass } from './quarries.js'
 import { timber } from './craft.js'
 
@@ -129,6 +130,7 @@ function design(o) {
     frame,
     timber: wood.kind,
     poor,
+    glazing: glazing(seed, fine, poor),
     stain,
     mould,
     studs,
@@ -175,7 +177,6 @@ function facade(b) {
 const uvFor = (type, w, h) =>
   type === 'brick' ? [w / 2.24, h / 1.39] : type === 'stone' ? [w / 2.48, h / 1.95] : [w / 3.7, h / 3.12]
 const inset = [0.64, 0.7, 0.82, 0.68]
-const glazeUV = (w, h) => [w / 1.1, h / 1.34]
 
 function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = false) {
   const { line, plane, rect } = facade(b)
@@ -187,7 +188,7 @@ function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = 
     top = y + h,
     face = z + project
   const trim = fine && project ? stain : oak
-  const transom = top - h * 0.318
+  const transom = y + h * m.glazing.rail
   const leftCut = project ? min(w * 0.19, project * 0.955) : 0
   const left = l + leftCut,
     right = r - leftCut
@@ -209,7 +210,7 @@ function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = 
     }
   } else
     plane(left, right, y, top, paneZ, c, kind,
-      lattice ? [(right - left) / 0.62, h / 0.62] : glazeUV(right - left, h), [0.69, 0.82, 0.95, 0.78])
+      lattice ? [(right - left) / 0.62, h / 0.62] : paneUV(m.glazing, right - left, h, core), [0.69, 0.82, 0.95, 0.78])
   // Keep the lit windows of the ground and first floors, so their light
   // can be laid on the street outside: where the pane meets the ground
   // plan, which way is out, the width, and the floor.
@@ -240,7 +241,7 @@ function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = 
         tint(c, 0.87),
         kind,
         [0.66, 0.8, 0.96, 0.72],
-        glazeUV(hypot(leftCut, project), h),
+        paneUV(m.glazing, hypot(leftCut, project), h, 2),
       )
       b.bar(...way, transom, 0.054, 0.074, trim)
       b.post([a, z + 0.042], y - 0.061, top + 0.07, 0.115, trim)
@@ -282,7 +283,11 @@ function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = 
     rect(X, (top + y) / 2, paneZ + 0.012, core > 5 ? 0.042 : 0.057, h, 0.082, trim)
     if (fine) line(X - 0.01, y, X - 0.01, top, paneZ + 0.056, 0.009, mould)
   }
-  if (h > 1.05 && !m.farm) rect(x, transom, paneZ + 0.018, right - left, 0.066, 0.106, trim)
+  if (h > 1.05 && !m.farm) {
+    rect(x, transom, paneZ + 0.018, right - left, 0.066, 0.106, trim)
+    if (!lattice && !ground) casement(m.glazing, left, y, paneZ, right - left, h, core, project, (a, u, v, d, col, uv) =>
+      b.face(a, u, v, d, col, uv ? kind : 'wood', uv))
+  }
   if (fine || project)
     line(left - 0.075, y - 0.031, right + 0.075, y - 0.031, zMid + 0.023 + lip / 2, 0.019, mould)
 }
@@ -374,7 +379,7 @@ function entrance(b, m, x, width, open) {
         mould,
       )
     }
-    plane(x - half, x + half, h, h + 0.35, -0.097, 0xf9e5c3, 'glow', glazeUV(width, 0.35))
+    plane(x - half, x + half, h, h + 0.35, -0.097, 0xf9e5c3, 'glow', paneUV(m.glazing, width, 0.35))
     for (let j = -2; j <= 2; j++) rect(x + (j * width) / 5, h + 0.175, -0.097, 0.039, 0.338, 0.06, oak)
   } else if (m.city) {
     rect(x, h + 0.212, 0.023, width, 0.34, 0.07, oak)
@@ -386,7 +391,7 @@ function entrance(b, m, x, width, open) {
       0.061,
       0xd8dacb,
       'glass',
-      glazeUV(width, 0.292),
+      paneUV(m.glazing, width, 0.292),
     )
     for (let j = -1; j <= 1; j++) rect(x + (j * width) / 4, h + 0.219, 0.083, 0.044, 0.29, 0.061, oak)
   }
@@ -658,9 +663,11 @@ export function frontage(o) {
   const start = side > 0 ? -m.w / 2 + 0.363 : doorX + doorWidth / 2 + 0.327
   const end = side > 0 ? doorX - doorWidth / 2 - 0.327 : m.w / 2 - 0.363
   const bay = (end - start) / (shop || end - start <= 4.4 ? 1 : 2)
+  const width = min((m.farm ? 0.62 : 0.836) * bay, 2.48)
   return {
     doorWidth, doorX, doorHeight: 2.24, stain: m.stain, shop,
     windowX: start + bay / 2, awningWidth: min(3.72, bay + 0.14),
+    leadwork: shop ? [0, 0, 0] : paneUV(m.glazing, width, m.city ? 1.351 : 1.171, max(2, round(width / 0.454))),
   }
 }
 
@@ -684,6 +691,8 @@ function groundFront(b, m) {
   if (room) {
     const win = w * 0.24,
       mid = w * 0.305
+    const lights = max(3, round(win / 0.423))
+    m.leadwork = room === 'paulshead' || room === 'greyhound' ? [lights / 2, 1, 0] : paneUV(m.glazing, win, 1.27, lights)
     const spans = [
       [-w / 2, -mid - win / 2],
       [-mid + win / 2, -0.86],
@@ -703,7 +712,7 @@ function groundFront(b, m) {
       fill(L, H, 0, 0.408, true, true)
       fill(L, H, 0.408, 1.05, true, true)
       fill(L, H, 2.32, 3.05, true, true)
-      light(b, m, X, 1.05, 0, win, 1.27, max(3, round(win / 0.423)), 0xfbf0d5, 0, 'glow', true)
+      light(b, m, X, 1.05, 0, win, 1.27, lights, 0xfbf0d5, 0, 'glow', true)
       m.windows.push([X, 1.685, -0.074, win, 1.27])
       for (const k of sides) line(X + k * win * 0.13, 0.47, X + k * win * 0.48, 0.96, 0.031, 0.097, m.frame)
       rect(X, 0.485, 0.018, win, 0.151, 0.123, oak)
@@ -769,7 +778,7 @@ function groundFront(b, m) {
       light(b, m, x, 1.001, 0, width, m.city ? 1.351 : 1.171, max(2, round(width / 0.454)), pane, 0, kind)
       if (m.entry) {
         const H = m.city ? 1.351 : 1.171
-        plane(x - width / 2, x + width / 2, 1, 1 + H, -0.167, 0xffe8b9, 'glow', glazeUV(width, H))
+        plane(x - width / 2, x + width / 2, 1, 1 + H, -0.167, 0xffe8b9, 'glow', m.entry.leadwork)
         for (const y of [0.991, 1 + H]) rect(x, y, -0.199, width + 0.16, 0.114, 0.164, oak)
         for (const k of [-1, 0, 1]) rect(x + k * width / 2, 1 + H / 2, -0.195, 0.074, H, 0.082, m.frame)
       }
@@ -966,7 +975,7 @@ function wallFrame(b, m, len, f, j, side) {
       // Side and back lights of a poorer house are often left unglazed.
       const open = bare(m, 40 + 7 * j + i + (side ? len : 0), 0.6)
       plane(X - w * 0.5, X + w * 0.5, y + 1.007, y + 2.058, 0.048, open ? 0xd3cab8 : 0xd9dccf,
-        open ? 'lattice' : (j + i) % 3 === 0 ? 'glow' : 'glass', open ? [w / 0.62, 1.05 / 0.62] : glazeUV(w, 1.05))
+        open ? 'lattice' : (j + i) % 3 === 0 ? 'glow' : 'glass', open ? [w / 0.62, 1.05 / 0.62] : paneUV(m.glazing, w, 1.05))
       rect(X, y + 1.521, 0.057, 0.068, 1.125, 0.065, m.frame)
       rect(X, y + 0.977, 0.052, w + 0.16, 0.087, 0.146, m.frame)
     } else if (backing) {
@@ -1040,7 +1049,7 @@ function gable(b, m, w, y, z, rise, front, offset, trim) {
     winY = y + 0.288
   if (attic) {
     plane(u - winW / 2 - 0.079, u + winW / 2 + 0.079, winY - 0.068, winY + winH + 0.065, z + 0.039, m.oak)
-    plane(u - winW / 2, u + winW / 2, winY, winY + winH, z + 0.057, 0xd9dccf, 'glass', glazeUV(winW, winH))
+    plane(u - winW / 2, u + winW / 2, winY, winY + winH, z + 0.057, 0xd9dccf, 'glass', paneUV(m.glazing, winW, winH))
     const count = max(2, ceil(winW / 0.371))
     for (let i = 0; i <= count; i++)
       rect(
@@ -1264,5 +1273,5 @@ export function building(b, o) {
   encase(b, m)
   attic(b, m)
   stack(b, m)
-  return { chimney: m.chimney, eave: m.eave, ridge: m.ridge, jetty: m.jetty, windows: m.windows }
+  return { chimney: m.chimney, eave: m.eave, ridge: m.ridge, jetty: m.jetty, windows: m.windows, leadwork: m.leadwork }
 }

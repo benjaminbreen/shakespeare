@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { DT, clamp, smooth, delta } from '../lab/encounter.js'
+import { DT, clamp, delta } from '../lab/encounter.js'
+import { ease, arc, effort, liftTime, castTime, lowerTime } from './handling.js'
 import { vec } from '../players/geometry.js'
-import { propAssets, hold } from './propModels.js'
+import { propAssets, hold, reachable } from './propModels.js'
 import { heightAt } from '../world/ground.js'
 import { inside } from '../world/limits.js'
 import { physical } from '../things/physical.js'
@@ -12,8 +13,6 @@ import { impacts, propRadius as radius } from './impacts.js'
 
 const { abs, min, max, sin, cos, hypot, PI, atan2, exp } = Math
 const { lerp } = T.MathUtils
-const ease = (t, a, b) => smooth((t - a) / (b - a))
-const arc = (t, a, b, c) => ease(t, a, b) * (1 - ease(t, b, c))
 const dist = (a, b) => hypot(a.x - b.x, a.z - b.z)
 const Y = vec(0, 1, 0),
   Z = vec(0, 0, 1)
@@ -173,6 +172,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       mesh.position.set(p.x, p.y, p.z)
       mesh.quaternion.copy(orient(p))
     }
+    if (p.kind === 'barrel') mesh.children[0].rotation.y = attached ? p.seam || 0 : 0
     const visible = attached || dist(p, will) < 52
     mesh.visible = visible
     const shadow = attached ? mesh.position : p
@@ -217,6 +217,11 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
         if (current() || dist(will, p) > 1.85) return
         state.index = index
         state.aim = atan2(p.x - will.x, p.z - will.z)
+        if (p.kind === 'barrel') p.seam = delta(p.yaw + p.roll, state.aim)
+        // Reach low for a tool lying flat. A broom against a wall can
+        // already have its grip at the height of the hand.
+        const grip = p.y + (gripY(p) ?? 0) * cos(p.tilt) - heightAt(will.x, will.z)
+        state.bend = clamp((1.08 - grip / (height || 1)) / 0.78, 0.12, 1)
         begin('lift')
         effect('step', p)
         ui.say(p.kind === 'barrel' ? 'Aim with the camera' : p.kind === 'pike' ? 'Face your target and thrust' : 'Face your target and swing')
@@ -238,22 +243,34 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   }
   function release(toss) {
     const p = current()
-    const from = drawings[state.index].mesh.position
+    const mesh = drawings[state.index].mesh
+    const from = mesh.position
     const angle = toss ? state.aim : will.angle
     const x = sin(angle),
       z = cos(angle)
     const reach = toss ? 0.535 : 0.543
-    const start = { x: will.x + reach * x, z: will.z + reach * z }
+    const lowering = state.phase === 'lower'
+    const start = lowering ? from : { x: will.x + reach * x, z: will.z + reach * z }
     const clear = onGround(start.x, start.z, radius(p)) && world.road.line(will, start, radius(p) + 0.02)
     p.x = clear ? start.x : will.x
     p.z = clear ? start.z : will.z
-    p.y = max(floor(p), from.y)
     p.tilt = 0
-    p.roll = 0
+    p.roll = p.seam || 0
+    p.seam = 0
     p.yaw = angle
+    if (lowering && p.kind !== 'barrel') {
+      // Leave a tool pointing along the shaft in Will's hand. Recover
+      // its three rotation angles for the rolling and settling solver.
+      const shaft = Y.clone().applyQuaternion(mesh.quaternion)
+      p.tilt = Math.acos(clamp(shaft.y, -1, 1))
+      p.yaw = atan2(shaft.z, -shaft.x)
+      const spin = orient(p).invert().multiply(mesh.quaternion)
+      p.roll = 2 * atan2(spin.y, spin.w)
+    }
+    p.y = max(floor(p), from.y)
     p.ignore = sim.clock + 0.36
     p.rolling = toss
-    const power = toss ? 7.37 : 1.12
+    const power = toss ? 7.37 : lowering ? 0.25 : 1.12
     wake(p, power * x + (toss ? 0.34 * will.vx : 0), power * z + (toss ? 0.34 * will.vz : 0), toss ? 2.78 : 0)
     if (toss) {
       effect('hurl', p)
@@ -264,13 +281,20 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     state.queued = false
   }
   function drop() {
-    if (!current()) return false
+    const p = current()
+    if (!p) return false
+    if (state.phase === 'lower') return true
+    if (state.phase === 'hold' && !will.freeFeet) {
+      state.bend = p.kind === 'barrel' ? 1 : 0.69
+      begin('lower')
+      return true
+    }
     release(false)
     begin('free')
     return true
   }
   function warp() {
-    if (current()) drop()
+    if (current()) release(false)
     begin('free')
   }
 
@@ -293,7 +317,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       vx: 0, vy: 0, vz: 0, cool: 0, ignore: 0, touched: null,
     }
     const load = {
-      item, phase: state.phase, queued: state.queued, aim: state.aim + gate.angle,
+      item, phase: state.phase, queued: state.queued, aim: state.aim + gate.angle, bend: state.bend,
       age: sim.clock - state.since, swished, struck: hit.has(entries),
       recoil: contactTime == null ? null : sim.clock - contactTime,
       position: vec(x, mesh.position.y, z),
@@ -318,6 +342,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     drawing.mesh.quaternion.copy(load.rotation)
     state.index = i
     state.aim = load.aim
+    state.bend = load.bend
     state.queued = load.queued
     begin(load.phase)
     state.since -= load.age
@@ -408,32 +433,62 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       }
   }
 
-  // Resolve a pickup in actor space each frame. In particular a running
-  // player's elbow still closes on the grip while the pelvis is moving.
+  // A release starts at the last two solved wrists. Keep the angles in
+  // the save so a reload during the follow-through cannot drop the arms.
+  function letGo(toss) {
+    state.follow = limbs.map(({ shoulder, elbow, wrist }) =>
+      [...shoulder.quaternion.toArray(), ...elbow.quaternion.toArray(), ...wrist.quaternion.toArray()])
+    release(toss)
+    begin(toss ? 'recover' : 'settle')
+  }
+
+  const oldJoint = new T.Quaternion(), toChest = new T.Matrix4()
+  const point = vec(), local = vec(), correction = vec()
+  function recover(t) {
+    const toss = state.phase === 'recover'
+    const bend = effort(state, t)
+    const thrust = toss ? 1 - ease(t, 0.055, 0.38) : 0
+    const reach = 1 - ease(t, 0.027, 0.36)
+    const follow = arc(t, 0, 0.085, 0.323)
+    spine.rotation.x += 0.16 * thrust + 0.985 * bend + (toss ? 0.087 : 0.042) * follow
+    actor.head.rotation.x -= 0.14 * thrust + 0.367 * bend
+    for (let i = 0; i < limbs.length; i++) {
+      const l = limbs[i], from = state.follow?.[i]
+      if (!from) continue
+      l.shoulder.quaternion.slerp(oldJoint.fromArray(from), reach)
+      l.elbow.quaternion.slerp(oldJoint.fromArray(from, 4), reach)
+      l.wrist.quaternion.slerp(oldJoint.fromArray(from, 8), reach)
+      l.shoulder.rotation.z += l.d * (toss ? 0.15 : 0.118) * follow
+      l.shoulder.rotation.x -= (toss ? 0.083 : 0.18) * follow
+      l.grasp?.(0.14, reach)
+    }
+    if (t >= 0.38) {
+      state.follow = null
+      begin('free')
+    }
+  }
+
+  // The pelvis has already taken the weight. Reach over the rim, draw
+  // the load close while standing up, and lead a throw with the chest.
   function carry() {
     const p = current()
     const t = sim.clock - state.since
-    if (state.phase === 'recover') {
-      const reach = 1 - ease(t, 0.024, 0.33)
-      spine.rotation.x += 0.202 * reach
-      for (const l of limbs) hold(l, vec(0.254 * l.d, 0.39, 0.536), reach)
-      if (t > 0.33) begin('free')
-      return
-    }
+    if (state.phase === 'recover' || state.phase === 'settle') return recover(t)
     if (!p) return
     const cask = p.kind === 'barrel',
       lifting = state.phase === 'lift',
+      lowering = state.phase === 'lower',
       casting = state.phase === 'throw',
       swinging = state.phase === 'swing',
       pike = p.kind === 'pike'
-    const pull = lifting ? ease(t, 0.072, 0.417) : 1
-    const grip = lifting ? ease(t, 0, 0.172) : 1
-    const dip = lifting ? arc(t, 0, 0.142, 0.434) : 0
-    const load = casting ? arc(t, 0, 0.123, 0.265) : 0
-    const fling = casting ? ease(t, 0.119, 0.269) : 0
-    const wind = swinging ? arc(t, 0, 0.115, 0.245) : 0
-    const sweepTime = swinging ? ease(t, 0.087, 0.39) : 0
-    const reset = swinging ? ease(t, 0.376, 0.702) : 0
+    const pull = lifting ? ease(t, 0.144, liftTime) : 1
+    const down = lowering ? ease(t, 0.021, lowerTime) : 0
+    const dip = effort(state, t)
+    const load = casting ? arc(t, 0, 0.126, castTime) : 0
+    const fling = casting ? clamp((t - 0.112) / (castTime - 0.112)) ** 2.25 : 0
+    const wind = swinging ? arc(t, 0, 0.11, 0.252) : 0
+    const sweepTime = swinging ? ease(t, 0.128, 0.369) : 0
+    const reset = swinging ? ease(t, 0.367, 0.702) : 0
     // The point drops before the thrust. A hard strike recoils through
     // both hands and shoulders, then the shaft settles back on guard.
     const drive = !swinging ? 0 : pike
@@ -443,66 +498,124 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     const age = sim.clock - contactTime
     const recoil = contactTime == null ? 0 : sin(34 * age) * exp(-13 * age)
     const flex = contactTime == null ? 0 : sin(69 * age) * exp(-16 * age)
-    if (lifting || swinging || casting) {
-      const turn = delta(state.aim, will.angle)
-      will.angle += clamp(turn, -0.26, 0.26)
-      root.rotation.y = will.angle
-    }
     const right = -1
-    const bodyTurn = pike ? -0.17 * wind + 0.07 * drive : right * (0.58 * wind - 0.88 * sweepTime) * (1 - reset)
-    spine.rotation.x += 0.575 * dip + (cask ? -0.112 * pull + 0.097 * load + 0.201 * fling : 0.247 * drive)
-    spine.rotation.x -= 0.139 * recoil + (pike ? 0.055 * wind : 0)
-    spine.rotation.y += bodyTurn + 0.04 * recoil
-    spine.rotation.z += right * (0.085 * wind - 0.141 * drive)
-    actor.head.rotation.y -= 0.57 * bodyTurn
-    actor.head.rotation.x += 0.17 * dip - 0.1 * fling + 0.106 * recoil - 0.13 * align
+    const chest = swinging ? ease(t, 0.086, 0.314) : 0
+    const bodyTurn = pike ? -0.17 * wind + 0.07 * drive : right * (0.5 * wind - 0.71 * chest) * (1 - reset)
+    const step = will.feet?.phase ?? 0
+    const moving = ease(will.speed || 0, 0.12, 2)
+    const balance = moving * sin(step - 0.38)
+    const heave = moving * cos(2 * step - 0.82)
+    const cradle = pull * (1 - down) * (1 - fling)
+    const draw = cask ? -0.075 * cradle - 0.066 * load + 0.16 * fling : 0.225 * drive
+    spine.rotation.x += 0.985 * dip + draw - 0.139 * recoil - (pike ? 0.055 * wind : 0)
+    spine.rotation.y += bodyTurn + 0.04 * recoil - (cask ? 0 : 0.139 * dip)
+    spine.rotation.z += right * (0.085 * wind - 0.141 * drive) + (cask ? 0.029 * balance : 0.083 * dip)
+    actor.head.rotation.y -= 0.72 * bodyTurn
+    actor.head.rotation.x += -0.367 * dip - 0.73 * draw + 0.106 * recoil - 0.074 * align
     const mesh = drawings[state.index].mesh
-    const offset = cask
-      ? vec(0, 0.161 - 0.047 * load + 0.191 * fling, 0.414 - 0.035 * load + 0.097 * fling)
-      : vec(
-          right * (0.288 + 0.091 * wind - 0.195 * drive),
-          0.141 + 0.165 * wind + 0.025 * drive,
-          0.296 + 0.13 * drive,
-        )
+    const offset = vec(
+      right * (0.275 + 0.091 * wind - 0.181 * drive) - 0.028 * balance,
+      0.13 + 0.165 * wind + 0.025 * drive - 0.024 * heave,
+      0.303 + 0.124 * drive + 0.039 * balance,
+    )
     // Bring the pike across the body with both hands, lower the point
     // and drive it forward as the shoulder follows the rear hand.
     if (pike)
       offset.set(
-        -0.22 + 0.046 * drive,
-        0.187 + 0.054 * wind + 0.095 * drive + 0.026 * recoil,
-        0.19 - 0.096 * wind + 0.056 * drive - 0.112 * recoil,
+        -0.22 + 0.046 * drive - 0.017 * balance,
+        0.187 + 0.054 * wind + 0.095 * drive + 0.026 * recoil - 0.014 * heave,
+        0.19 - 0.096 * wind + 0.056 * drive - 0.112 * recoil + 0.016 * balance,
       )
     const angle = pike
       ? lerp(0.94 + 0.19 * wind, 0.062, align) + 0.035 * flex
-      : right * lerp(1.031 + 0.69 * wind, -0.934, sweepTime) * (1 - reset)
+      : right * lerp(lerp(1.031 + 0.69 * wind, -0.934, sweepTime), 1.031, reset)
     const pitch = pike
-      ? lerp(0.825 + 0.035 * sin(sim.clock * 2.77), 1.36, align) + 0.067 * flex
-      : lerp(0.45 + 0.081 * sin(sim.clock * 2.77), 1.78, drive) - 0.173 * wind
-    const axis = cask ? vec(0, 1, 0) : vec(sin(angle) * sin(pitch), cos(pitch), cos(angle) * sin(pitch))
-    const local = cask
-      ? angular(0.069 * sin(sim.clock * 2.9), Z)
-      : new T.Quaternion().setFromUnitVectors(Y, axis)
-    const target = offset.clone()
-    if (!cask) target.addScaledVector(axis, -gripY(p) / height)
-    spine.localToWorld(target)
-    const turn = spine.getWorldQuaternion(new T.Quaternion()).multiply(local)
-    mesh.position.set(p.x, p.y, p.z).lerp(target, pull)
-    mesh.quaternion.copy(orient(p)).slerp(turn, pull)
-    const point = vec()
+      ? lerp(0.825 + 0.035 * sin(sim.clock * 2.77) + 0.041 * heave, 1.36, align) + 0.067 * flex
+      : lerp(0.45 + 0.081 * sin(sim.clock * 2.77) + 0.1 * balance, 1.78, drive) - 0.173 * wind
+    // Start at the real grip rather than rotating a long handle about
+    // its middle. Both hands follow the shaft throughout the movement.
+    const axis = vec(sin(angle) * sin(pitch), cos(pitch), cos(angle) * sin(pitch))
+    const target = offset
+    const turn = new T.Quaternion()
+    if (cask) {
+      const path = lifting ? sin(PI * pull) : sin(PI * down)
+      target.set(
+        0.43 * actor.hips.position.x - 0.018 * balance,
+        actor.hips.position.y + 0.187 - 0.043 * load + 0.216 * fling - 0.014 * heave,
+        0.405 - 0.057 * load + 0.161 * fling + 0.018 * heave,
+      )
+      root.localToWorld(target)
+      turn.copy(root.quaternion).multiply(angular(0.032 * sin(sim.clock * 2.9) + 0.034 * balance, Z))
+      mesh.position.set(p.x, p.y, p.z).lerp(target, pull)
+      if (lifting) {
+        // Take up slack horizontally first, then raise the base off the stones.
+        const approach = ease(t, 0.03, 0.173)
+        const near = min(0.904 * height, dist(will, p))
+        const w = approach * (1 - pull)
+        mesh.position.x += (will.x + sin(will.angle) * near - p.x) * w
+        mesh.position.z += (will.z + cos(will.angle) * near - p.z) * w
+      }
+      if (lowering) {
+        mesh.position.x = lerp(mesh.position.x, will.x + 0.597 * sin(will.angle), down)
+        mesh.position.z = lerp(mesh.position.z, will.z + 0.597 * cos(will.angle), down)
+        mesh.position.y = lerp(mesh.position.y, heightAt(mesh.position.x, mesh.position.z) + 0.314, down)
+      }
+      mesh.position.y += 0.037 * path
+      mesh.quaternion.copy(turn)
+      if (lifting) mesh.quaternion.slerp(orient(p).multiply(angular(-(p.seam || 0))), 1 - pull)
+    } else {
+      spine.localToWorld(target)
+      turn.setFromUnitVectors(Y, axis).premultiply(spine.getWorldQuaternion(new T.Quaternion()))
+      if (lowering) {
+        target.lerp(root.localToWorld(vec(-0.162, 0.541, 0.523)), down)
+        turn.slerp(angular(will.angle, Y).multiply(angular(1.38, vec(1, 0, 0))), down)
+      }
+      if (lifting) {
+        const initial = orient(p)
+        const start = vec(0, gripY(p), 0).applyQuaternion(initial).add(p)
+        target.lerp(start, 1 - pull)
+        turn.slerp(initial, 1 - pull)
+      }
+      mesh.quaternion.copy(turn)
+      mesh.position.set(0, -gripY(p), 0).applyQuaternion(turn).add(target)
+    }
+    spine.updateWorldMatrix(true, false)
+    toChest.copy(spine.matrixWorld).invert()
+    const rim = lifting ? 1 - ease(t, 0.185, 0.362) : down
+    function contact(l) {
+      if (cask) point.set(l.d * (0.224 - 0.043 * rim), -0.027 + 0.25 * rim, -0.019 - 0.064 * rim)
+      else point.set(-l.d * 0.008, gripY(p) + (pike && l.d !== right ? 0.26 : 0), 0)
+      return point.applyQuaternion(mesh.quaternion).add(mesh.position).applyMatrix4(toChest)
+    }
+    if (lifting || lowering) {
+      // Near the end of a reach the length of the arm sets the path.
+      // Project both grips, allowing the leading hand to arrive first.
+      for (const l of limbs) {
+        if (!(cask || pike || l.d === right)) continue
+        const taking = lifting ? ease(t, cask ? 0.119 : 0.056, pike && l.d !== right ? 0.223 : 0.165) : 1
+        local.copy(contact(l))
+        reachable(l, local)
+        if (point.distanceToSquared(local) > 1e-10) {
+          correction.copy(point).applyMatrix4(spine.matrixWorld)
+          mesh.position.addScaledVector(local.applyMatrix4(spine.matrixWorld).sub(correction), taking)
+        }
+      }
+    }
     for (const l of limbs) {
       if (!cask && !pike && l.d !== right) {
-        l.shoulder.rotation.x += drive * 0.48 - wind * 0.29
-        l.shoulder.rotation.z += l.d * (0.215 * drive + 0.2 * wind)
+        const check = 0.23 * dip + 0.21 * drive + 0.15 * wind
+        l.shoulder.rotation.x += 0.36 * dip + drive * 0.48 - wind * 0.29
+        l.shoulder.rotation.z += l.d * check
+        l.elbow.rotation.x -= 0.61 * drive
         continue
       }
-      if (cask) point.set(l.d * 0.224, -0.027, -0.019)
-      else point.set(-l.d * 0.008, gripY(p) + (pike && l.d !== right ? 0.26 : 0), 0)
-      mesh.localToWorld(point)
-      hold(l, spine.worldToLocal(point), grip)
+      const delay = l.d === right ? 0 : pike ? 0.046 : 0.012
+      const grip = lifting ? ease(t, delay, (pike ? 0.196 : 0.164) + delay) : 1
+      hold(l, contact(l), grip)
       l.grasp?.(lerp(0.16, cask ? 0.43 : 1.03, grip * (1 - fling)), cask ? 0.42 : 0)
     }
     depict(p, state.index, true)
-    if (lifting && t >= 0.426) {
+    if (lifting && t >= liftTime) {
       begin('hold')
       effect('step', will)
       if (state.queued) {
@@ -510,10 +623,8 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
         act()
       }
     }
-    if (casting && t >= 0.269) {
-      release(true)
-      begin('recover')
-    }
+    if (casting && t >= castTime) letGo(true)
+    if (lowering && t >= lowerTime) letGo(false)
     if (swinging) {
       if (!swished && t >= 0.124) {
         effect('swish', will)

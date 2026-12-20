@@ -7,13 +7,12 @@
 // across the river from Paul's Wharf, so the City sees it and it sees the
 // City (src/world/thames.js, and `shores` in src/game/travel.js).
 import * as T from 'three'
-import { objectsFor } from '../things/scene.js'
-import { objectGeometry } from '../things/geometry.js'
+import { placeCargo } from './street-cargo.js'
 import { footrest, pull } from '../rowing.js'
 import { floatHull, berths, swing, wherryCourse, rowingAt } from '../thames-water.js'
 import { makeReach, makeWherry } from '../reach.js'
 import { makeLane } from '../lane.js'
-import { quay, inn, contact } from '../inn.js'
+import { quay, inn } from '../inn.js'
 import { G, PI, sin, hypot, abs, min, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
 import { townsperson, place, wardrobe } from '../game/player.js'
@@ -185,33 +184,14 @@ function block(x, z, X, Z, high = true) {
   quayBlocks.push({ x, z, X, Z, high })
 }
 
-// Register the original batches in world coordinates. The builder's
-// quarter turn stays here, outside the physics and the saved positions.
+// Fit the builder's local addresses to the world once. The old addresses
+// still identify these deliveries in saves. A stack stays a solid obstacle.
 function fitCargo(loads) {
-  const objects = objectsFor(bankside)
-  const shadows = contact(bankside, 1, 1, 0.002, loads.length)
-  shadows.name = 'Shadows under the cargo'
-  shadows.frustumCulled = false
-  const mat = new T.Matrix4()
-  loads.forEach(({ kind, x: u, z: w, r, h, parts }, index) => {
+  const cargo = loads.map(({ kind, x: u, z: w, y = 0, r, h, fixed }) => {
     const [x, z] = toWorld(u, w)
-    const size = r * (kind === 'barrel' ? 3.1 : 3.8)
-    const move = objectGeometry(parts, u, w)
-    function shade(a, b) {
-      shadows.setMatrixAt(index, mat.makeScale(size, 1, size).setPosition(a, 0, b))
-      shadows.instanceMatrix.needsUpdate = true
-    }
-    shade(u, w)
-    objects.add({
-      id: `quay/${kind}/${u.toFixed(3)}/${w.toFixed(3)}`,
-      kind, x, z, y: lift, r, h,
-      draw(X, Z, leanX, leanZ, yaw) {
-        const [a, b] = toLocal(X, Z)
-        move(a, b, leanZ, -leanX, yaw)
-        shade(a, b)
-      },
-    })
+    return { id: `quay/${kind}/${u.toFixed(3)}/${w.toFixed(3)}`, kind, x, z, y: lift + y, r, h, fixed }
   })
+  placeCargo(bank.stage, cargo, bank.root)
 }
 
 // Bankside's group joins the scene before the sky, as it always has. It

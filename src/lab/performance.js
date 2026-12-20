@@ -4,6 +4,8 @@ import { plantFeet } from '../players/footing.js'
 import { showContacts } from '../players/contacts.js'
 import { drape } from '../players/drape.js'
 import { hold as grip } from '../play/propModels.js'
+import { faceLoad, takeWeight } from '../play/handling.js'
+import { Batch } from '../players/geometry.js'
 import { contact } from '../inn.js'
 import { clamp, delta, smooth, DT } from './encounter.js'
 import { S } from '../settings.js'
@@ -13,12 +15,8 @@ const mix = (a, b, t) => a + (b - a) * t
 const vec = (...a) => new T.Vector3(...a)
 function bookStack() {
   const g = new T.Group()
-  function slab(x, y, z, w, h, d, color) {
-    const box = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ color }))
-    box.castShadow = box.receiveShadow = true
-    box.position.set(x, y, z)
-    g.add(box)
-  }
+  const batch = new Batch()
+  const slab = (...args) => batch.box(...args)
   let h = 0
   for (const [w, z, t, c] of [
     [0.295, 0.188, 0.064, 0x612b1f],
@@ -32,6 +30,7 @@ function bookStack() {
       slab(x * w, h + t / 2, z * 0.5 + 0.003, 0.006, t - 0.01, 0.004, 0xe2ae5e)
     h += t + 0.002
   }
+  batch.finish(g, { base: new T.MeshStandardMaterial({ vertexColors: true }) })
   return g
 }
 function soleMarker(color) {
@@ -174,15 +173,19 @@ function pushPose({ spine, head, limbs, hips }, s, weight, low) {
   const { x, z, r, h, nx, nz, kind, leanX = 0, leanZ = 0 } = s.motion.push
   const angle = Math.atan2(-nx, -nz)
   const facing = clamp(delta(angle, s.angle), -0.8, 0.8)
-  const lean = 0.32 + 0.31 * low
-  spine.rotation.x = mix(spine.rotation.x, lean + 0.021 * sin(5 * s.clock), weight)
+  const stride = s.feet?.phase ?? 0
+  const moving = smooth(s.speed / 0.72)
+  const drive = moving * sin(stride - 0.53)
+  const lean = 0.32 + 0.31 * low + 0.018 * moving * cos(2 * stride)
+  spine.rotation.x = mix(spine.rotation.x, lean + 0.014 * sin(3 * s.clock), weight)
   spine.rotation.y = mix(spine.rotation.y, 0.76 * facing - hips.rotation.y, 0.77 * weight)
-  spine.rotation.z *= 1 - 0.67 * weight
+  spine.rotation.z = mix(spine.rotation.z, 0.042 * drive, 0.67 * weight)
   head.rotation.x = mix(head.rotation.x, 0.14 - 0.69 * lean, 0.81 * weight)
   head.rotation.y *= 1 - 0.65 * weight
   const chest = spine.getWorldQuaternion(new T.Quaternion()).invert()
   for (const limb of limbs) {
     const d = limb.d
+    limb.shoulder.position.y += weight * (0.016 + d * 0.011 * drive)
     const side = d * Math.min(0.178, 0.46 * r)
     let point
     if (kind === 'crate') {
@@ -217,8 +220,9 @@ export function pose(f, s, marks = false) {
   const { hips, spine, head, limbs, root, profile: d } = a
   root.visible = shadow.visible = true
   root.position.set(s.x, 0, s.z)
-  root.rotation.y = s.angle
   const dt = body.clock != null && s.clock > body.clock ? Math.min(0.083, s.clock - body.clock) : DT
+  if (s.props) faceLoad(s, dt)
+  root.rotation.y = s.angle
   if (s.freeFeet) body.feet = undefined
   const r = s.react
   const t = r ? (s.clock - r.time) * r.rate : 9
@@ -299,6 +303,7 @@ export function pose(f, s, marks = false) {
     vx: s.dx,
     vz: s.dz,
     speed: s.speed,
+    skid: s.motion?.skid,
     landing: s.motion?.land && s.motion.leap !== 'land' ? s.motion.side : 0,
     clock: s.clock,
     run: s.run,
@@ -314,6 +319,7 @@ export function pose(f, s, marks = false) {
   a.bearing.load = books ? 1 : s.loaded && f.task?.cargo ? 0.7 : 0.83 * press
   const speed = s.speed * (1 - 0.72 * hit)
   if (s.face && t > 1.52 && watch < 0.12) Object.assign(act, s.face)
+  if (s.props) takeWeight(s, a, body, act)
   if (jolt) {
     act.blink = max(act.blink, clamp(1.65 * jolt) * pulse(age, 0, 0.05, 0.152))
     act.brow += 1.15 * recoil
@@ -361,15 +367,17 @@ export function pose(f, s, marks = false) {
   head.rotation.z += 0.072 * body.ponder - 0.053 * body.jacket
   if (books) {
     const guard = clamp(0.25 * watch + 0.67 * impact + 0.74 * recover + 0.26 * attention)
+    const carry = smooth(s.speed / 1.8)
+    const phase = body.feet?.phase ?? 0
     books.position.set(
-      0.025 * side * impact,
-      0.161 + 0.087 * guard + 0.008 * sin(6 * s.clock),
+      0.025 * side * impact - 0.013 * carry * sin(phase - 0.45),
+      0.161 + 0.087 * guard + 0.006 * sin(3.3 * s.clock) - 0.013 * carry * cos(2 * phase - 1.2),
       0.235 - 0.008 * guard + 0.032 * max(0, d.weight),
     )
     books.rotation.set(
-      -0.045 + 0.23 * impact - 0.12 * recover,
-      0.084 * side * impact,
-      -0.042 + 0.137 * side * impact,
+      -0.045 + 0.23 * impact - 0.12 * recover - 0.68 * spine.rotation.x,
+      0.084 * side * impact - 0.58 * spine.rotation.y,
+      -0.042 + 0.137 * side * impact - 0.71 * spine.rotation.z,
     )
   }
   for (const l of limbs) {
@@ -397,11 +405,12 @@ export function pose(f, s, marks = false) {
       }
     }
     if (books) {
-      const p = vec(sign * 0.145, -0.021, 0.012)
+      const p = vec(sign * 0.12, -0.013, 0.006)
         .applyEuler(books.rotation)
         .add(books.position)
-      hold(l, p.x, p.y, p.z, 1)
-      wrist.rotation.x = -0.19
+      const palm = new T.Quaternion().setFromEuler(new T.Euler(-1.46, -sign * 0.75, -sign * PI / 2, 'YZX'))
+      grip(l, p, 1, palm.premultiply(books.quaternion))
+      l.grasp?.(0.24, 0.54)
     } else if (kind === 'protest' || kind === 'guard') {
       const w = pulse(t, 0.083, kind === 'protest' ? 0.48 : 0.25, kind === 'protest' ? 1.43 : 0.94)
       const reply = sin(t * 15) * w * 0.038
@@ -433,7 +442,7 @@ export function pose(f, s, marks = false) {
   if (f.cargo && !s.freeFeet && !s.handsBusy && !s.react) clearRims(f, s, dt)
   else body.lifts = null
   hips.position.z -= 0.042 * press
-  // A leap, climb or deliberate slide owns its feet until contact. The
+  // A leap or climb owns its feet until contact. The
   // next planted frame will seed both anchors at the new position.
   if (!s.freeFeet) showContacts(a, shadow, plantFeet(a, body, dt))
   if (press) pushPose(a, s, press, low)

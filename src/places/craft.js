@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Frame as Timber, texture } from '../rose/fabric.js'
 import { rng } from '../motion.js'
+import { glassMap, paneSample } from './glazing.js'
 export { mul, texture } from '../rose/fabric.js'
 
 // Swatches are seamless at the scale of a course, a board or a length of cloth.
@@ -108,8 +109,45 @@ function pavingRelief(n) {
   return { map, stone }
 }
 
+// Trailing ivy and the bush over an alehouse window share one leaf.
+// The cut edge also throws a three-lobed shadow over the plaster.
+function ivy() {
+  const map = texture(192, 192, (g) => {
+    g.beginPath()
+    g.moveTo(95, 30)
+    g.quadraticCurveTo(56, 13, 24, 25)
+    g.lineTo(39, 47)
+    g.quadraticCurveTo(16, 54, 6, 83)
+    g.quadraticCurveTo(35, 72, 49, 108)
+    g.quadraticCurveTo(70, 161, 102, 185)
+    g.quadraticCurveTo(102, 141, 142, 101)
+    g.quadraticCurveTo(154, 81, 185, 76)
+    g.quadraticCurveTo(173, 52, 146, 45)
+    g.lineTo(165, 17)
+    g.quadraticCurveTo(136, 17, 95, 30)
+    const wash = g.createLinearGradient(12, 60, 175, 46)
+    wash.addColorStop(0, '#fffeeb')
+    wash.addColorStop(0.46, '#bbbf9e')
+    wash.addColorStop(0.53, '#e9edc6')
+    wash.addColorStop(1, '#fbffe9')
+    g.fillStyle = wash
+    g.fill()
+    g.clip()
+    for (const [x, y] of [[10, 81], [179, 73], [29, 27], [161, 19], [101, 180]]) {
+      g.beginPath()
+      g.moveTo(95, 28)
+      g.quadraticCurveTo((95 + x) / 2, y * 0.41, x, y)
+      g.strokeStyle = '#fffbe780'
+      g.lineWidth = 2.8
+      g.stroke()
+    }
+  })
+  return new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.35 })
+}
+
 function surface(key, relief) {
-  const n = key === 'cloth' || key === 'lattice' ? 256 : key === 'glass' ? 512 : 768
+  if (key === 'glass') return glassMap()
+  const n = key === 'cloth' || key === 'lattice' ? 256 : 768
   const r = rng(435 + key.charCodeAt(1) * 7 + key.length * 31)
   const pick = (arr) => arr[floor(r() * arr.length)]
   return texture(n, n, (g) => {
@@ -195,30 +233,6 @@ function surface(key, relief) {
             y = v
           }
         }
-    } else if (key === 'glass') {
-      // Small diamond quarries of pale green-grey glass in lead cames, about
-      // 14 by 20 cm. Each quarry sits at its own slight tilt, so the
-      // panes differ a little in tone and catch the sky differently.
-      const a = n / 16,
-        h = n / 12
-      for (let j = -1; j <= 13; j++)
-        for (let i = -1; i <= 16; i++) {
-          const x = i * a,
-            y = h * (j + (i % 2) * 0.5)
-          g.fillStyle = pick(['#6b7269', '#757b70', '#62695f', '#7e8377', '#686f66', '#787d71', '#5c6259', '#858878'])
-          g.beginPath()
-          g.moveTo(x, y - h)
-          g.lineTo(x + a, y)
-          g.lineTo(x, y + h)
-          g.lineTo(x - a, y)
-          g.closePath()
-          g.fill()
-          g.strokeStyle = '#2c2f2c'
-          g.lineWidth = 3.2
-          g.stroke()
-          stroke(g, x - a + 5, y, x - 2, y - h + 7, '#f4f1dc4d', 1.4)
-        }
-      pigment(g, n, (x, y) => tone(x, y) * 0.5 + (r() - 0.5) * 10)
     } else if (key === 'lattice') {
       // An unglazed light: a lattice of riven laths, set diagonally, over
       // the dark of the room. The gaps carry no colour so a lit room can
@@ -451,6 +465,7 @@ export function stocks() {
   }
   mats.floor = mats.earth
   mats.glow = mats.glass.clone()
+  mats.ivy = ivy()
   mats.flame = new T.MeshBasicMaterial({ color: 0xffdeb0, vertexColors: true, side: T.DoubleSide })
   const noise = surface('noise')
   noise.colorSpace = T.NoColorSpace
@@ -470,7 +485,7 @@ export function stocks() {
         s.fragmentShader.replace(
           '#include <map_fragment>',
           `
-       #include <map_fragment>
+       ${key === 'glass' || key === 'glow' ? paneSample + 'diffuseColor.rgb *= panes;' : '#include <map_fragment>'}
        vec2 strokeUV=vec2(mortar.x+mortar.z,mortar.y);
        float patchy=texture2D(powder,strokeUV*.163).r-.5;
        // Sample across long timbers as well as up the wall. The slow
@@ -505,7 +520,7 @@ export function stocks() {
         s.fragmentShader = s.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
-       vec3 panes=texture2D(map,vMapUv).rgb;
+       ${key === 'lattice' ? 'vec3 panes=texture2D(map,vMapUv).rgb;' : ''}
        float fire=${key === 'glow' ? '1.' : 'step(.64,fract(sin(floor(mortar.y/2.89)*91.8+floor((mortar.x+mortar.z)*.156))*713.39))'};
        ${candle}
        ${
@@ -513,11 +528,13 @@ export function stocks() {
            ? // Light comes through the gaps between the laths, not off them.
              'outgoingLight+=(1.-smoothstep(.04,.2,panes.g))*flame*fire*smoothstep(0.,.3,hours);'
            : `vec3 reflectedSky=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-       float glint=smoothstep(-.05,.57,reflectedSky.y+patchy*.62);
+       // A shallow ripple across each sheet scatters the sky reflection.
+       float tilt = .78*(panes.g-.16)+.13*fleck+.48*patchy;
+       float glint=smoothstep(-.18,.54,reflectedSky.y+tilt);
        vec3 glassSky=mix(vec3(.46,.5,.52),vec3(.74,.7,.6),smoothstep(.06,.42,patchy+.16*reflectedSky.x));
        float grazing=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
        outgoingLight+=panes*(glassSky*glint*(1.-hours)+flame*fire);
-       outgoingLight+=glint*(1.-hours)*(.025+.18*grazing)*glassSky*smoothstep(.03,.25,panes.g);`
+       outgoingLight+=glint*(1.-hours)*(.046+.21*grazing)*glassSky*smoothstep(.03,.25,panes.g);`
        }
        #include <opaque_fragment>`,
         )
@@ -606,6 +623,10 @@ export class Frame extends Timber {
         Math.hypot(...c.map((v, i) => v - b[i])) / size[1],
       ]
     super.face(a, b, c, d, tint, skin, uv, shade ?? undefined)
+    if (uv?.length === 3) {
+      const coords = this.bins.get(skin).uv
+      for (let i = coords.length - 7; i < coords.length; i += 2) coords[i] += uv[2]
+    }
   }
   complete(extra = {}, cast = true) {
     const mats = { ...stocks(), ...this.accents, ...extra }

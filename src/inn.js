@@ -68,7 +68,6 @@ function builder(scene) {
     insert(g, ...b.map((k, i) => (k + a[i]) / 2), c)
   }
   const end = () => {
-    let plain
     for (const list of [solids, oak]) {
       if (!list.length) continue
       const m = new T.Mesh(
@@ -87,14 +86,11 @@ function builder(scene) {
           )
         }
       m.castShadow = m.receiveShadow = true
-      if (list === solids) plain = m.geometry
       scene.add(m)
       list.length = 0
     }
-    return plain
   }
-  const cursor = () => solids.reduce((n, g) => n + g.attributes.position.count, 0)
-  return { box, pot, rod, insert, end, cursor }
+  return { box, pot, rod, insert, end }
 }
 const shadowMap = () =>
   paint(64, 64, (c) => {
@@ -123,8 +119,7 @@ export function contact(parent, w = 1, d = 0.75, y = 0.038, count) {
   return blob
 }
 export function quay(scene, cargo) {
-  const { box, pot, rod, end, insert, cursor } = builder(scene)
-  const parts = []
+  const { box, pot, rod, end, insert } = builder(scene)
   box(0, -1, 0.02, 222, 1.89, 0.32, 0x4a382d, true)
   for (let i = -78; i <= 78; i++) {
     const x = i * 1.31
@@ -169,28 +164,13 @@ export function quay(scene, cargo) {
         0xb49969,
       )
     }
-    // The three casks at each landing share the quay's unpainted batch.
     for (let j = 0; j < 3; j++) {
       const a = x + (x > 0 ? -1 : 1) * (2.4 + j * 0.77),
         b = 0.89 + R() * 0.2
-      const start = cursor()
-      pot(a, 0.27, b, 0.324, 0.55, 0x9a5a2d, 0.375)
-      pot(a, 0.77, b, 0.375, 0.48, 0x99592e, 0.312)
-      for (const [h, r] of [
-        [0.12, 0.35],
-        [0.36, 0.37],
-        [0.69, 0.37],
-        [0.92, 0.34],
-      ])
-        pot(a, h, b, r, 0.066, 0x322b29, r)
-      pot(a, 1.014, b, 0.295, 0.016, 0x714b32)
-      const part = { start, end: cursor() }
-      parts.push(part)
-      cargo.push({ kind: 'barrel', x: a, z: b, r: 0.375, h: 1.022, parts: [part] })
+      cargo.push({ kind: 'barrel', x: a, z: b, r: 0.375, h: 1.022 })
     }
   }
-  const geo = end()
-  for (const part of parts) part.geo = geo
+  end()
 }
 
 export function inn(scene, block) {

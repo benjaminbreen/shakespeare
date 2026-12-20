@@ -52,6 +52,7 @@ function timeToGround(s, surfaces, vy) {
   return timeLeft
 }
 
+const pivotTime = 0.251
 const loadPulse = (elapsed, peak, end) => ramp(elapsed, 0, peak) * (1 - ramp(elapsed, peak, end))
 
 // Position and velocity are world metres. During a grab or climb the
@@ -216,7 +217,9 @@ export function agility(s, terrain, sound, indoors) {
       else if (crossingChest(s, toward, pace, hurdles)) m.leap = 'hurdle'
       else if (pace > 3.15) m.leap = 'bound'
       else m.leap = pace > 0.4 ? 'skip' : 'spring'
-      m.load = m.squat = m.air ? 0.001 : blend(0.098, 0.058, ramp(pace, 0, 4.5))
+      // Take a little longer to gather from rest. Keep a running takeoff
+      // short enough to jump on the current stride.
+      m.load = m.squat = m.air ? 0.001 : blend(0.126, 0.078, ramp(pace, 0, 4.5))
     }
     m.queue = max(0, m.queue - dt)
     if (m.squat > 0) {
@@ -249,7 +252,7 @@ export function agility(s, terrain, sound, indoors) {
     // The first part of a reversal still travels in the old direction.
     // Turn the shoulders first, let the hips catch up, then push away.
     if (moving && speed > 3.24 && alignment < -0.32 && !m.cool && !m.air && !m.squat && age > 1.25) {
-      m.skid = 0.251
+      m.skid = pivotTime
       m.cool = 0.42
       m.initial = heading
       m.pivot = delta(toward, heading) > 0 ? 1 : -1
@@ -261,7 +264,7 @@ export function agility(s, terrain, sound, indoors) {
     if (m.skid > 0 && age < 0.8) m.skid = 0
     if (m.skid > 0) {
       m.skid = max(0, m.skid - dt)
-      const q = 1 - m.skid / 0.251,
+      const q = 1 - m.skid / pivotTime,
         brake = (1 - q) ** 2,
         push = ramp(q, 0.41, 1) * 0.72
       s.vx = m.sx * brake + ix * push
@@ -285,13 +288,17 @@ export function agility(s, terrain, sound, indoors) {
     }
     // Keep the ordinary planted solver active through the wind-up and
     // from the first frame of impact. Running can resume on that foot.
-    s.freeFeet = !!(m.air || m.skid)
+    s.freeFeet = !!m.air
     m.compress = 0
-    if (m.squat) {
+    if (m.skid) {
+      m.compress = 0.113 * loadPulse(1 - m.skid / pivotTime, 0.43, 1)
+    } else if (m.squat) {
       const elapsed = 1 - m.squat / (m.load || 0.055)
-      m.compress = (m.leap === 'spring' ? 0.087 : 0.06) * loadPulse(elapsed, 0.5, 1.09)
+      m.compress = (m.leap === 'spring' ? 0.104 : 0.063) * loadPulse(elapsed, 0.49, 1.05)
     } else if (m.land) {
-      m.compress = 0.101 * m.impact * loadPulse(landTime - m.land, 0.082, 0.246)
+      // A runner can step through a light landing. A long drop needs both knees.
+      const running = ramp(speed, 1.7, 4.8) * (1 - ramp(m.impact, 0.94, 1.23))
+      m.compress = (0.107 - 0.035 * running) * m.impact * loadPulse(landTime - m.land, 0.095, landTime)
     }
   }
   function debug() {
@@ -359,9 +366,31 @@ export function actionPose(actor, s) {
   }
   freePose(actor, s, m.vy)
 }
+// Keep the shoes in the street solver. Gather weight on the outside
+// leg, look into the turn, then let the trailing arm catch up.
+function pivot({ spine, head, limbs }, m) {
+  const t = 1 - m.skid / pivotTime, side = m.pivot
+  const check = loadPulse(t, 0.35, 0.82)
+  const push = loadPulse(t, 0.66, 1)
+  const lean = side * (0.19 * check + 0.16 * push)
+  spine.rotation.x += -0.21 * check + 0.128 * push
+  spine.rotation.z -= lean
+  spine.rotation.y += side * (0.29 * check - 0.19 * push)
+  head.rotation.z += 0.68 * lean
+  head.rotation.y += side * (0.43 * loadPulse(t, 0.28, 0.73) - 0.12 * push)
+  const spread = loadPulse(t, 0.45, 1)
+  for (const { d, shoulder, elbow } of limbs) {
+    const outside = d !== side
+    shoulder.rotation.x = blend(shoulder.rotation.x, outside ? -0.33 : 0.46, 0.65 * spread)
+    shoulder.rotation.z += d * (outside ? 0.46 : 0.27) * spread
+    elbow.rotation.x = blend(elbow.rotation.x, outside ? -0.94 : -0.65, spread)
+  }
+}
+
 function freePose(actor, s, vy) {
   const m = s.motion
-  if (!m.climb && !m.air && !m.skid) {
+  if (m.skid) return pivot(actor, m)
+  if (!m.climb && !m.air) {
     if (m.land || m.squat) contact(actor, s)
     // On a raised surface the next step may take us over an edge
     // without a deliberate jump. Keep both arms as well as the legs.
@@ -371,54 +400,36 @@ function freePose(actor, s, vy) {
   if (m.air) return airborne(actor, s, vy)
   const { hips, spine, head, height, limbs, L, hip } = actor
   const r = m.climb
-  const skid = m.skid ? sin(PI * (1 - m.skid / 0.251)) ** 0.58 : 0
-  const grip = r?.weight || 0
-  const stride = r?.stride || 0
-  const w = r ? grip : 1
-  const y = hip - 0.046 - 0.161 * skid - 0.052 * grip
-  const lean = 0.06 - 0.22 * skid + 0.061 * grip
-  const bank = m.side * 0.321 * skid
+  const w = r.weight, stride = r.stride
+  const y = hip - 0.046 - 0.052 * w
   hips.position.y = blend(hips.position.y, y, w)
-  hips.position.x = blend(hips.position.x, skid * m.side * 0.084 + grip * 0.027 * sin(stride * PI), w)
-  spine.rotation.x = blend(spine.rotation.x, lean, w)
-  spine.rotation.y = blend(spine.rotation.y, -m.side * 0.56 * skid + 0.099 * grip * sin(stride * PI), w)
-  spine.rotation.z = blend(spine.rotation.z, bank, w)
-  head.rotation.x = blend(head.rotation.x, 0.116 * skid - 0.318 * grip, w)
-  head.rotation.y = blend(head.rotation.y, m.side * 0.419 * skid, w)
-  head.rotation.z = blend(head.rotation.z, -0.62 * bank, w)
+  hips.position.x = blend(hips.position.x, w * 0.027 * sin(stride * PI), w)
+  spine.rotation.x = blend(spine.rotation.x, 0.06 + 0.061 * w, w)
+  spine.rotation.y = blend(spine.rotation.y, 0.099 * w * sin(stride * PI), w)
+  spine.rotation.z *= 1 - w
+  head.rotation.x = blend(head.rotation.x, -0.318 * w, w)
+  head.rotation.y *= 1 - w
+  head.rotation.z *= 1 - w
   for (const { thigh, knee, ankle, d, shoulder, elbow, wrist } of limbs) {
-    const lead = d === m.side
-    let forward = lead ? 0.103 + skid * 0.352 : -0.079 - skid * 0.126
-    let drop = y - 0.082
-    let spread = 0.05 + 0.171 * skid
-    let reach = 0.16 + skid * (lead ? -0.32 : 0.45)
-    let bend = -0.39
-    let open = 0.19 + skid * 0.87,
-      roll = -d * 0.14
-    const toe = 0.018
-    if (r) {
-      // Each hand/foot dwells on one step while its partner passes it.
-      const step = (offset) => {
-        const low = Math.floor((stride + offset) / 2) * 2 - offset
-        const lift = clamp(stride - low - 1)
-        return { dy: (low + 2 * smooth(lift) - stride) * 0.28, arc: sin(PI * lift) }
-      }
-      const foot = step(d === 1 ? 0 : 1),
-        hand = step(d === 1 ? 1 : 0)
-      forward = (0.29 + 0.17 * foot.dy - 0.097 * foot.arc) / height
-      drop = y - 0.095 - (foot.dy + 0.1 * foot.arc + 0.238) / height
-      const hook = Math.min(2.86 - s.y, 1.57 + hand.dy + 0.083 * hand.arc)
-      const h = hook / height - y - shoulder.position.y
-      const z = (0.46 + 0.16 * hook - 0.122 * hand.arc) / height - 0.07
-      const a = elbow.position.length(),
-        b = wrist.position.length()
-      const len = clamp(hypot(h, z), 0.12, a + b - 0.003)
-      bend = -Math.acos(clamp((len * len - a * a - b * b) / (2 * a * b), -1, 1))
-      reach = -atan2(z, -h) - atan2(b * sin(bend), a + b * cos(bend)) - 0.106
-      open = 0.105
-      roll = 0
+    // Each hand/foot dwells on one step while its partner passes it.
+    const step = (offset) => {
+      const low = Math.floor((stride + offset) / 2) * 2 - offset
+      const lift = clamp(stride - low - 1)
+      return { dy: (low + 2 * smooth(lift) - stride) * 0.28, arc: sin(PI * lift) }
     }
-    spread *= d
+    const foot = step(d === 1 ? 0 : 1),
+      hand = step(d === 1 ? 1 : 0)
+    const forward = (0.29 + 0.17 * foot.dy - 0.097 * foot.arc) / height
+    const drop = y - 0.095 - (foot.dy + 0.1 * foot.arc + 0.238) / height
+    const hook = Math.min(2.86 - s.y, 1.57 + hand.dy + 0.083 * hand.arc)
+    const h = hook / height - y - shoulder.position.y
+    const z = (0.46 + 0.16 * hook - 0.122 * hand.arc) / height - 0.07
+    const a = elbow.position.length(),
+      b = wrist.position.length()
+    const len = clamp(hypot(h, z), 0.12, a + b - 0.003)
+    const bend = -Math.acos(clamp((len * len - a * a - b * b) / (2 * a * b), -1, 1))
+    const reach = -atan2(z, -h) - atan2(b * sin(bend), a + b * cos(bend)) - 0.106
+    const spread = 0.05 * d
     const distance = hypot(drop, spread)
     const half = Math.acos(min(0.999, hypot(distance, forward) / (2 * L)))
     const thighPitch = -atan2(forward, distance) - half
@@ -429,15 +440,15 @@ function freePose(actor, s, vy) {
       'ZXY',
     )
     knee.rotation.set(blend(knee.rotation.x, 2 * half, w), 0, 0)
-    ankle.rotation.x = blend(ankle.rotation.x, toe - thighPitch - 2 * half, w)
+    ankle.rotation.x = blend(ankle.rotation.x, 0.018 - thighPitch - 2 * half, w)
     ankle.rotation.z = -thigh.rotation.z
     shoulder.rotation.set(
       blend(shoulder.rotation.x, reach, w),
-      blend(shoulder.rotation.y, roll, w),
-      blend(shoulder.rotation.z, d * open, w),
+      shoulder.rotation.y * (1 - w),
+      blend(shoulder.rotation.z, d * 0.105, w),
     )
     elbow.rotation.set(blend(elbow.rotation.x, bend, w), 0, 0)
-    wrist.rotation.z = blend(wrist.rotation.z, d * grip * 0.6, w)
+    wrist.rotation.z = blend(wrist.rotation.z, d * w * 0.6, w)
   }
-  if (r) rememberPushOff(m, actor)
+  rememberPushOff(m, actor)
 }

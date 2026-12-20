@@ -224,7 +224,10 @@ export function propAssets(group) {
       b.finish(g, { base: surface })
       templates.set(model, g.children[0])
     }
-    const mesh = templates.get(model).clone()
+    // The two hands define a frame across the cask. Keep the staves at
+    // the bearing they had on the ground when that frame turns to Will.
+    const piece = templates.get(model).clone()
+    const mesh = kind === 'barrel' ? new T.Group().add(piece) : piece
     const shade = new T.Mesh(
       ground,
       new T.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false }),
@@ -235,36 +238,51 @@ export function propAssets(group) {
   }
 }
 
-// Two-link IK in the actor’s shoulder frame. Rotate the upper arm so the
-// elbow bends out and down. The hinge never straightens past its stop.
+// Shared two-link IK for the street, households and the player. Each
+// solve is independent. The temporary frame can serve every arm.
+const aim = vec(), offset = vec(), axis = vec(), bend = vec(), forward = vec()
+const basis = new T.Matrix4(), arm = new T.Quaternion(), hinge = new T.Quaternion()
+const palm = new T.Quaternion(), rotation = new T.Euler(), across = vec(1, 0, 0)
+const relaxed = d => palm.setFromEuler(rotation.set(-1.47, -0.29 * d, 0.09 * d, 'YXZ'))
+
+// Return the nearest point a relaxed palm can reach. A lifting hand
+// takes the object with it once contact has been established.
+export function reachable(limb, point) {
+  const { shoulder, elbow, wrist, d } = limb
+  const span = elbow.position.length() + wrist.position.length() - 0.006
+  offset.set(-0.016 * d, -0.083, 0.006).applyQuaternion(relaxed(d))
+  aim.copy(point).sub(shoulder.position).sub(offset)
+  if (aim.lengthSq() > span * span) point.copy(aim.setLength(span)).add(shoulder.position).add(offset)
+  return point
+}
 export function hold(limb, point, amount, grip, socket) {
   if (amount <= 0) return
   const { shoulder, elbow, wrist, d } = limb
-  // For a narrow stem or a sheet of paper the caller sets both the
-  // orientation of the palm and the point between the fingers to pin.
-  const hand = grip || new T.Quaternion().setFromEuler(new T.Euler(-1.47, -0.29 * d, 0.09 * d, 'YXZ'))
-  const offset = socket ? vec().copy(socket) : vec(-0.016 * d, -0.083, 0.006)
-  const aim = point.sub(shoulder.position).sub(offset.applyQuaternion(hand))
+  // A cup, shaft or sheet supplies the orientation and the point
+  // between the fingers that must follow its handle.
+  const hand = grip || relaxed(d)
+  if (socket) offset.copy(socket)
+  else offset.set(-0.016 * d, -0.083, 0.006)
+  aim.copy(point).sub(shoulder.position).sub(offset.applyQuaternion(hand))
   const a = elbow.position.length(),
     b = wrist.position.length(),
     r = T.MathUtils.clamp(aim.length(), Math.abs(a - b) + 0.003, a + b - 0.002)
+  if (aim.lengthSq() < 1e-10) aim.set(0, -1, 0)
   aim.normalize()
-  const axis = vec()
-    .crossVectors(aim, vec(0.93 * d, -0.86, -0.37))
-    .normalize()
-  const bend = vec().crossVectors(axis, aim)
+  axis.crossVectors(aim, bend.set(0.93 * d, -0.86, -0.37))
+  if (axis.lengthSq() < 1e-8) axis.crossVectors(aim, across)
+  axis.normalize()
+  bend.crossVectors(axis, aim)
   const along = (r * r + a * a - b * b) / (2 * r)
   const up = aim
     .multiplyScalar(along)
     .addScaledVector(bend, Math.sqrt(Math.max(0, a * a - along * along)))
     .normalize()
     .negate()
-  const q = new T.Quaternion().setFromRotationMatrix(
-    new T.Matrix4().makeBasis(axis, up, vec().crossVectors(axis, up)),
-  )
+  arm.setFromRotationMatrix(basis.makeBasis(axis, up, forward.crossVectors(axis, up)))
   const angle = -Math.acos(T.MathUtils.clamp((r * r - a * a - b * b) / (2 * a * b), -1, 1))
-  shoulder.quaternion.slerp(q, amount)
+  shoulder.quaternion.slerp(arm, amount)
   elbow.rotation.x += (angle - elbow.rotation.x) * amount
-  q.multiply(new T.Quaternion().setFromAxisAngle(vec(1, 0, 0), angle))
-  wrist.quaternion.slerp(q.invert().multiply(hand), amount)
+  arm.multiply(hinge.setFromAxisAngle(across, angle))
+  wrist.quaternion.slerp(arm.invert().multiply(hand), amount)
 }

@@ -17,6 +17,7 @@ import { kinds, addLook, lookUniforms, clothPatterns, fitWear } from './players/
 
 const { sin, cos, PI, abs, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
+const arcArm = a => sin(a + 0.068 * sin(2 * a - 0.67))
 const sides = [-1, 1]
 const quiet = { lift: 0, open: 0, nod: 0 }
 
@@ -979,6 +980,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const ease = sin(id * 2.1)
   const armDrive = T.MathUtils.clamp(1 + 0.073 * plant - 0.071 * d.weight - 0.052 * d.stoop, 0.84, 1.13)
   const carriage = 1 - 0.13 * traits.reserve + 0.056 * poise
+  // The upper arm has momentum even when a footfall is cut short. Carry
+  // the swing and its velocity across changes in speed and support.
+  let driveAngle = 0, driveSpeed = 0
   const distance2 = (limb, shift) => (limb.restX - shift) ** 2 + limb.restZ ** 2
   let previous = false,
     nextFace = 0
@@ -1056,7 +1060,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       speech = 0
     }
     rowing = lerp(rowing, +(action === 'row'), f)
-    gait = lerp(gait, walking ? Math.min(1, Math.max(0.2, speed / 0.85)) : 0, f)
+    gait = lerp(gait, walking ? min(1, speed / 0.85) * T.MathUtils.smoothstep(speed, 0.025, 0.23) : 0, f)
     pace = lerp(pace, walking ? speed : 0, f)
     const b = self.bearing
     const rate =
@@ -1122,10 +1126,29 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const beatHand = bench && acting.table ? max(speaking, 0.49 * max(0, sin(q * (1 + plant * 0.15) + id * 0.38)) ** 6) : 0
     // Free gait and the planted solver use different stride references.
     // Begin the arm drive as the opposite knee recovers under the hips.
-    const phaseArm = acting?.planted ? phase - 0.076 - 0.51 * run : phase - PI * 0.5 + (0.5 - support) * 1.13
-    // Let the elbows and hands follow the shoulder through the change
-    // of direction. The return behind the body is a little quicker.
-    const swingArm = sin(phaseArm + 0.046 * sin(2 * phaseArm - 0.47))
+    const omega = rate * tau
+    const phaseArm = (acting?.planted ? phase + dt * omega * 0.5 - 0.44 * run
+      : phase - PI * 0.5 + (0.5 - support) * 1.13) + b.follow
+    // Advance the target by the spring's phase lag so the forward hand
+    // still arrives with the opposite leg. Only the gait goes through
+    // the spring. Handholds and deliberate gestures stay on their marks.
+    const response = 29 + 8 * run
+    const leadTime = 2 * Math.atan(omega / response) - 0.5 * omega * dt
+    const drivePhase = phaseArm + leadTime
+    if (live && dt < 0.08) {
+      const target = gait * arcArm(drivePhase) * (1 + (omega / response) ** 2)
+      const decay = Math.exp(-response * dt)
+      const change = driveAngle - target
+      const impulse = (driveSpeed + response * change) * dt
+      driveAngle = target + (change + impulse) * decay
+      driveSpeed = (driveSpeed - response * impulse) * decay
+    } else {
+      driveAngle = gait * arcArm(phaseArm)
+      driveSpeed = 0
+    }
+    const ribs = phaseArm + 0.28 + 0.055 * run
+    const recoil = cos(2 * ribs - 0.78)
+    const passage = cos(ribs - 0.55)
     const corner = bank * gait * M.lean
     const settleBack = slow * M.lean * (acting?.planted ? 0.024 : 0.058)
     hips.rotation.set(0, 0, 0)
@@ -1159,7 +1182,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         // Its return arc starts and ends at the same tangential velocity.
         const advance = stride * (share * 0.5 - cycle + arcTime(travel))
         const seatZ = bench ? 0.384 + d * (0.072 * plant + 0.027) : 0.467
-        const rise = (female ? 0.046 + 0.077 * run : 0.059 + 0.171 * run) * swingArc * swingArc * gait
+        const fold = sin(PI * (travel + 0.095 * swingArc))
+        const rise = (female ? 0.046 + 0.077 * run : 0.059 + 0.171 * run) * fold * fold * gait * b.recovery
         limb.footZ = lerp(gait * (advance - 0.056), seatZ, seated) + still * restZ + roll
         limb.footY = 0.079 * cos(pitch) + pivot * sin(pitch) + rise
         // Heels land either side of the line of travel, a few centimetres
@@ -1186,14 +1210,14 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         b.head - upright +
         walkness * (b.lean + 0.03 * min(1, max(0, pace - 1)) - 0.07 * b.load) +
         (0.008 + 0.011 * still) * breath +
-        gait * (0.211 * run + (0.011 + 0.012 * run) * cos(2 * phase - 0.54)) +
+        gait * (0.246 * run + (0.018 + 0.017 * run) * recoil + 0.008 * passage * b.sway) +
         0.239 * rowing * cos(stroke) -
         0.05 * seated + (bench ? 0.182 + 0.046 * rock + 0.071 * beatHand : 0) - settleBack,
-      sin(phaseArm + 0.21) * gait * (0.103 + 0.061 * run) * carriage -
+      sin(ribs) * gait * (0.121 + 0.071 * run) * carriage * (1 - 0.59 * b.load) -
         hips.rotation.y +
         (0.035 * rock + 0.037 * balance) * (1 - gait) -
         0.093 * lead * speaking + 0.12 * tableHand * beatHand,
-      (0.031 + 0.009 * run) * (acting?.planted ? cos(phase - 0.27) : over) * gait +
+      (0.036 + 0.007 * run) * (acting?.planted ? passage : over) * gait * b.sway +
         0.008 * breath +
         (0.048 * poise + 0.042 * balance + 0.04 * rests) * still +
         0.04 * lead * speaking + (bench ? 0.057 * ease + 0.019 * balance : 0) - 0.036 * corner -
@@ -1204,9 +1228,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       -0.77 * spine.rotation.x -
         0.23 * (b.head + walkness * b.lean) +
         0.017 * sin(breathing - 0.47) +
-        0.013 * gait * sin(2 * phase - 0.58) -
+        0.008 * gait * sin(2 * ribs - 1.09) -
         0.062 * talk,
-      -0.84 * (spine.rotation.y + hips.rotation.y) +
+      -0.88 * (spine.rotation.y + hips.rotation.y) + 0.022 * gait * passage +
         (1 - 0.87 * gait) *
           ((1 - 0.65 * speech) * (0.06 * sin(q * 0.87) + 0.057 * Math.tanh(4 * sin(q * 0.55)))),
       -0.57 * spine.rotation.z + 0.021 * sin(q * 1.53) - 0.065 * lead * speaking + 0.039 * ease * still,
@@ -1284,9 +1308,10 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       const open = beat.open * speech * hand * (1 - 0.84 * gait)
       // Keep the swing broad at the shoulder. On the forward arc the
       // runner folds the elbow and lets the hand cross towards the chest.
-      const drive = d * swingArm
+      const drive = d * driveAngle
       const forward = 0.5 - 0.5 * drive
-      const bend = 0.5 - 0.5 * d * sin(phaseArm - 0.58)
+      const bend = 0.5 - 0.5 * d * sin(phaseArm - 0.47 - 0.1 * run)
+      const pass = d * cos(phaseArm - 0.23)
       // Keep the elbow outside the satchel strap. Turn the upper arm
       // slightly inward so the wrist still comes back toward the hip.
       const bagSide = satchel && d < 0 ? 1 - seated : 0
@@ -1296,14 +1321,16 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         (workshop
           ? 0
           : still * (0.01 * breath - 0.007 * d * rests) +
-            gait * (0.011 + 0.01 * run) * (0.5 - 0.5 * d * sin(phaseArm + 0.31)) +
+            gait * ((0.013 + 0.016 * run) * (0.5 - 0.5 * d * sin(ribs)) - 0.004 * recoil) +
             0.015 * say)
+      shoulder.position.z = -drive * (0.012 + 0.011 * run) * (1 - b.load)
       // The arm swings from the shoulder, against the leg on its side,
       // further as the pace rises. A loaded arm hardly swings.
-      const reach = lerp((0.185 + 0.137 * min(1, pace / 1.6)) * b.arms * (1 - 0.8 * b.load), 0.65, run)
+      const reach = lerp((0.179 + 0.18 * min(1, pace / 1.7)) * b.arms, 0.724, run) *
+        (1 - 0.8 * b.load) * (1 + b.bias * d)
       shoulder.rotation.set(
-        0.103 + 0.058 * gait + 0.089 * run + 0.55 * upright +
-          drive * gait * reach * armDrive -
+        0.103 + 0.05 * gait + 0.066 * run + 0.55 * upright +
+          drive * reach * armDrive + 0.024 * gait * pass -
           slow * 0.084 -
           (aside ? 0.4 : 0.52) * say -
           0.268 * seated -
@@ -1315,7 +1342,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
             0.32 * clear * still +
             (aside ? 0.22 : 0.6) * say +
             0.2 * seated +
-            gait * forward * (0.087 + 0.151 * run)),
+            gait * forward * (0.13 + 0.196 * run)),
         d *
           (armOut +
             still * (0.026 * rest + 0.031 * poise * d) +
@@ -1333,7 +1360,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
           still * (0.083 + 0.057 * ease + 0.076 * d * plant) -
           1.14 * say -
           0.083 * open -
-          gait * (b.elbow - 0.156 + 0.255 * bend + run * (0.834 + 0.261 * bend)) -
+          gait * (b.elbow - 0.147 + 0.351 * bend + run * (0.752 + 0.194 * bend) - 0.05 * pass) -
           0.506 * seated -
           0.032 * rock -
           0.46 * rowing * (1 - cos(stroke)),
@@ -1347,8 +1374,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       const curl = S.figures.fingerCurl * relax * (1 - 0.77 * open)
       grasp?.(min(1.04, curl + 0.43 * run + 0.6 * rowing), open)
       wrist.rotation.set(
-        0.088 + 0.25 * say - 0.36 * open + 0.143 * gait * trail + 0.058 * slow,
-        d * (0.22 + (aside ? 1.15 : 0.73) * open - (0.25 + 0.12 * run) * gait * forward),
+        0.063 + 0.25 * say - 0.36 * open + (0.158 - 0.068 * run) * gait * trail + 0.058 * slow,
+        d * (0.22 + (aside ? 1.15 : 0.73) * open - (0.29 + 0.16 * run) * gait * forward),
         d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
         'XYZ',
       )

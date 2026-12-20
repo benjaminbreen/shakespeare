@@ -1,5 +1,6 @@
 // Thomas Wood's rebus on Cheapside. See Gold.md for the evidence and the
 // stationer's bay. Each shop has its own door below the shared frame.
+import { glazing, paneUV } from '../places/glazing.js'
 import { mul } from '../places/craft.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
@@ -17,8 +18,8 @@ const oak = 0x573525,
 const both = [-1, 1]
 const { PI, hypot } = Math
 const board = (b, x, y, z, w, h, d, c, m = 'wood') => b.box(x, y, z, w, h, d, c, null, m)
-function panel(b, x, y, z, w, h, c, m = 'wood', shade) {
-  b.wall([x - w / 2, z], [x + w / 2, z], y, y + h, c, m, shade)
+function panel(b, x, y, z, w, h, c, m = 'wood', shade, uv) {
+  b.wall([x - w / 2, z], [x + w / 2, z], y, y + h, c, m, shade, uv)
 }
 
 // The figures are shallow, modelled reliefs. A raised ridge catches the light
@@ -262,6 +263,8 @@ function shop(b, w, n) {
   const windowX = -s * 0.64,
     width = w - 1.58,
     awningWidth = width + 0.19
+  const glass = glazing(n * 15323, true)
+  const leadwork = paneUV(glass, width, 0.49, 4)
   board(b, x, 0.018, 0.05, 1.23, 0.046, 0.47, 0xdabf96, 'stone')
   b.local(windowX, 0, 0, 0, () => {
     pentice(b, awningWidth, stain)
@@ -282,7 +285,7 @@ function shop(b, w, n) {
       panel(b, u, 0.202, -0.602, width / 3 - 0.107, 1.682, oak)
     }
     for (const y of [0.1, 0.873, 2.001]) board(b, 0, y, -0.602, width + 0.05, 0.096, 0.098, oak)
-    panel(b, 0, 2.045, -0.556, width, 0.49, 0xffdfa3, 'glow')
+    panel(b, 0, 2.045, -0.556, width, 0.49, 0xffdfa3, 'glow', undefined, leadwork)
     for (let i = -2; i <= 2; i++) board(b, i * width / 4, 2.28, -0.579, 0.048, 0.49, 0.079, oak)
     for (const d of both) board(b, d * width / 2, 1.272, -0.323, 0.069, 2.545, 0.554, oak)
   })
@@ -294,27 +297,28 @@ function shop(b, w, n) {
     board(b, u, 0.218, 0.01, 0.212, 0.43, 0.26, 0xdac7ac, 'stone')
     panel(b, u, 0.48, 0.114, 0.037, 1.54, stain)
   }
-  panel(b, 0, 2.24, 0.035, w, 0.31, 0xd8b997, 'glass')
+  panel(b, 0, 2.24, 0.035, w, 0.31, 0xd8b997, 'glass', undefined, paneUV(glass, w, 0.31, 8))
   board(b, 0, 2.238, -0.048, w, 0.099, 0.362, oak)
   for (let i = 1; i < 8; i++) panel(b, w * (i / 8 - 0.5), 2.25, 0.058, 0.055, 0.31, oak)
-  return { doorX: x, doorWidth, doorHeight, stain, windowX, awningWidth, coveredWindow: true }
+  return { doorX: x, doorWidth, doorHeight, stain, windowX, awningWidth, leadwork, coveredWindow: true }
 }
 
-function lights(b, w, h, panes, tint, projected) {
+function lights(b, w, h, panes, tint, projected, n) {
+  const glass = glazing(n * 15323, true)
   const z = projected ? 0.255 : 0.069
   const w2 = w / 2
   if (projected) {
     for (const s of both) {
       const a = [s * w2, z],
         c = [s * (w2 + 0.26), 0.016]
-      b.wall(a, c, 0, h, tint, 'glass')
+      b.wall(a, c, 0, h, tint, 'glass', undefined, paneUV(glass, 0.35, h, 1))
       b.post(c, -0.056, h + 0.039, 0.083, oak)
-      for (const y of [0, h * 0.72, h]) b.bar(a, c, y, 0.088, 0.091, heart)
+      for (const y of [0, h * glass.rail, h]) b.bar(a, c, y, 0.088, 0.091, heart)
     }
   } else {
     panel(b, 0, -0.055, 0.023, w + 0.178, h + 0.12, shadow)
   }
-  panel(b, 0, 0, z, w, h, tint, 'glass', [0.83, 1.07, 0.82, 0.65])
+  panel(b, 0, 0, z, w, h, tint, 'glass', [0.83, 1.07, 0.82, 0.65], paneUV(glass, w, h, panes))
   for (let i = 0; i <= panes; i++) {
     const x = w * (i / panes - 0.5),
       outer = i === 0 || i === panes
@@ -330,7 +334,7 @@ function lights(b, w, h, panes, tint, projected) {
       0xe0ae70,
     )
   }
-  panel(b, 0, h * 0.72, z + 0.023, w, 0.069, oak)
+  panel(b, 0, h * glass.rail, z + 0.023, w, 0.069, oak)
   for (const y of [0, h]) {
     board(b, 0, y, z / 2, w + 0.192, 0.112, z + 0.169, oak)
     panel(b, 0, y + 0.008, z + 0.087, w + 0.183, 0.024, 0xd49555)
@@ -360,7 +364,7 @@ function dwelling(b, w, n) {
       h = top - y - 0.342
     const tint = [0xc6c5be, 0xe9d1af, 0xd4d7d4, 0xaaabb3][Math.floor(r() * 4)]
     const width = w * (first ? 0.63 : 0.74)
-    b.local(0, y, z, 0, () => lights(b, width, h, w > 5 ? 10 : 8, tint, first))
+    b.local(0, y, z, 0, () => lights(b, width, h, w > 5 ? 10 : 8, tint, first, n))
     const count = w > 5 ? 14 : 10
     for (let i = 1; i < count; i++) {
       const x = w * (i / count - 0.5),
@@ -398,7 +402,7 @@ function dwelling(b, w, n) {
       }
     }
     // A simply suggested rear window across the yard.
-    panel(b, 0, y, -8.914, w * 0.61, h, 0xbcb5a2, 'glass')
+    panel(b, 0, y, -8.914, w * 0.61, h, 0xbcb5a2, 'glass', undefined, paneUV(glazing(n * 15323, true), w * 0.61, h, 6))
     for (let i = -3; i <= 3; i++) panel(b, i * w * 0.102, y, -8.921, 0.089, h, oak)
   })
   roof(b, half, n, r)
@@ -431,7 +435,7 @@ function roof(b, half, n, r) {
     b.post([x * 0.39, 0.965], eave, eave + 1.411, 0.108, oak)
   }
   b.post([0, 0.977], eave + 1.19, top, 0.147, oak)
-  b.local(0, eave + 0.312, 0.947, 0, () => lights(b, 1.03, 0.911, 3, 0xc9bda6, false))
+  b.local(0, eave + 0.312, 0.947, 0, () => lights(b, 1.03, 0.911, 3, 0xc9bda6, false, n))
   b.rod([0, top, front], [0, top, back], 0.086, 0xae5c3b)
   board(b, 0, top + 0.024, front, 0.107, 0.631, 0.118, oak)
   b.cyl(0, top + 0.271, front, 0.038, 0.105, 0.196, leaf, 6, null, 'metal')

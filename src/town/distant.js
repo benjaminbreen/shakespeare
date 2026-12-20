@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { arcTime, bearing, stepRate, supportTime } from '../players/footing.js'
 import { measure } from '../players/measure.js'
 import { forWork } from './folk.js'
 
@@ -81,12 +82,36 @@ export function distant(group, capacity, ground = null) {
     }
   }
 
+  // Keep a step clock per walker. Multiplying world time by the current
+  // speed would swap the leading foot whenever someone started running.
+  const strides = new WeakMap()
   function draw(s, t) {
-    const d = forWork(s.d, s.job, s.carry)
+    let stride = strides.get(s)
+    if (!stride || s.d !== stride.profile || s.job !== stride.job || s.carry !== stride.carry) {
+      const d = forWork(s.d, s.job, s.carry)
+      stride = { d, profile: s.d, job: s.job, carry: s.carry, size: measure(d), b: bearing(d), time: -Infinity }
+      strides.set(s, stride)
+    }
+    const { d, b } = stride
     const [body, sleeve, legs, , hose] = d.colors
-    const { height, breadth, bulk, waist, hipSpan, arm, calfScale, headSize, leg, hip, torso } = measure(d)
-    const gait = Math.sin(t * (s.speed > 2.2 ? 11 : 7.5) + s.index) * Math.min(1, s.speed * 0.69)
-    const bounce = 0.024 * Math.abs(gait)
+    const { height, breadth, bulk, waist, hipSpan, arm, calfScale, headSize, leg, hip, L, torso } = stride.size
+    const dt = t - stride.time
+    const speed = Math.min(5.35, Math.abs(s.speed)) / height
+    if (dt > 0.23 || dt < 0) {
+      stride.phase = (s.feet?.phase ?? s.index) / (2 * Math.PI)
+      stride.speed = speed
+    } else stride.speed += (speed - stride.speed) * (1 - Math.exp(-17 * dt))
+    const v = stride.speed, run = T.MathUtils.smoothstep(v, 1.86, 3.65)
+    const energy = T.MathUtils.smoothstep(v, 0, 0.89)
+    const rate = Math.min(4.68, stepRate(v, run, b, d))
+    const support = supportTime(v, rate) / 2
+    const travel = 2 * v / rate, reachZ = travel * support * 0.5
+    stride.time = t
+    if (dt > 0 && dt <= 0.23) stride.phase += dt * rate * 0.5 * Math.min(1, v * 4)
+    stride.phase -= Math.floor(stride.phase)
+    const gait = Math.sin(stride.phase * 2 * Math.PI) * Math.min(1, v * 0.69)
+    const dip = Math.cos((stride.phase - 0.3) * 4 * Math.PI)
+    const bounce = energy * ((-0.02 - 0.018 * run) - (0.016 + 0.031 * run) * dip)
     originX = s.x
     originY = ground ? ground(s.x, s.z) : 0
     originZ = s.z
@@ -145,12 +170,12 @@ export function distant(group, capacity, ground = null) {
       const bag = held[item]
       const water = side > 0 && s.job === 'water'
       const lifting = (goods && (!hand || side === hand)) || (job === 'sweep' && side === hand) || water
-      const a = gait * 0.44 * side
+      const a = gait * (0.4 * b.arms + 0.24 * run) * side
       const x = side * (0.197 * breadth + (lifting ? 0 : 0.032))
       const swing = lifting ? 0 : bag || staff ? 0.25 * a : a
       const forwardHand = lifting || (long && (staff || bag)) || item === 'bowl' || item === 'bill'
-      const handY = water ? (s.loaded ? shoulder + 0.09 : hips + 0.05) : forwardHand ? hips + 0.164 : shoulder - 0.602
-      const handZ = water ? 0.175 : forwardHand ? reach : 0.105 - 0.48 * swing
+      const handY = water ? (s.loaded ? shoulder + 0.09 : hips + 0.05) : forwardHand ? hips + 0.164 : shoulder - 0.602 + 0.12 * swing * swing + 0.153 * run
+      const handZ = water ? 0.175 : forwardHand ? reach : 0.105 + 0.12 * run - 0.48 * swing
       const elbowY = shoulder - 0.291, elbowZ = forwardHand ? 0.074 : -0.29 * swing
       part(x, shoulder - 0.129, elbowZ / 2, 0.082 * arm, 0.199, 0.089 * arm, sleeves, forwardHand ? -0.25 : swing)
       const dy = elbowY - handY, dz = elbowZ - handZ
@@ -171,13 +196,24 @@ export function distant(group, capacity, ground = null) {
         const top = item === 'stick' ? handY + 0.055 : item === 'crutch' ? handY + 0.42 : 1.59
         part(x, top / 2, handZ, 0.018, top / 2, 0.018, 0x7a5a3a)
       }
+      // Spend the support interval travelling backwards at street speed.
+      // Fold the knee on the return using the existing two leg instances.
+      const cycle = (stride.phase + (side > 0 ? 0.75 : 0.25)) % 1
+      const u = Math.max(0, (cycle - support) / (1 - support))
+      const lift = Math.sin(u * Math.PI)
+      const ankleZ = reachZ - cycle * travel + travel * arcTime(u)
+      const ankleY = 0.066 + energy * (0.105 + 0.223 * run) * lift * lift * (1.51 - u)
+      const stance = 0.104 * side * hipSpan
       if (!d.female) {
-        const stance = 0.104 * side * hipSpan
-        if (!long) part(stance, hips - 0.187 * leg, 0.137 * a, 0.125 * hipSpan, 0.29 * leg, 0.147, legs, -a)
-        part(stance, 0.071 + 0.271 * leg, 0.52 * a, 0.063 * calfScale, 0.288 * leg, 0.073 * calfScale,
-          d.shoes === 'boots' ? 0x57331e : hose, -a)
+        const down = hips - ankleY, chord = down * down + ankleZ * ankleZ
+        const bend = Math.sqrt(Math.max(0, L * L / chord - 0.25))
+        const kneeZ = ankleZ / 2 + down * bend, kneeY = (hips + ankleY) / 2 + ankleZ * bend
+        if (!long) part(stance, (hips + kneeY) / 2, kneeZ / 2, 0.125 * hipSpan, 0.29 * leg, 0.147, legs,
+          Math.atan2(-kneeZ, hips - kneeY))
+        part(stance, (kneeY + ankleY) / 2, (kneeZ + ankleZ) / 2, 0.063 * calfScale, 0.26 * leg,
+          0.073 * calfScale, d.shoes === 'boots' ? 0x57331e : hose, Math.atan2(kneeZ - ankleZ, kneeY - ankleY))
       }
-      part(0.104 * side * hipSpan, 0.066 + 0.079 * Math.max(0, a), 0.79 * a + 0.068, 0.072, 0.066, 0.151, 0x3c2318)
+      part(stance, ankleY, ankleZ + 0.068, 0.072, 0.066, 0.151, 0x3c2318, energy * lift * lift * (0.54 - 0.78 * u))
     }
   }
   function update(people, will, t, threshold) {

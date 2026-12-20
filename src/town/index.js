@@ -196,6 +196,7 @@ export function town(spec) {
         phase,
         level * clamp((age - 0.76) * 1.59) * (1 - s.prep),
         s.index % 2 ? 1 : -1,
+        f.body.feet,
       )
     }
     const y = floorAt(s.x, s.z, 0.016)
@@ -280,8 +281,17 @@ export function town(spec) {
         continue
       }
       const f = fetchActor(s)
-      if (d > 16 && Math.round(sim.clock / DT) % 3 !== s.index % 3 && f.body.feet) continue
-      dress(f, s, s.action, sim.clock, DT)
+      // Keep passing figures and their shadows moving every tick even
+      // where the more expensive bone solve runs at a lower frequency.
+      const root = f.actor.root
+      if (d > 16 && root.visible && f.body.feet && Math.round(sim.clock / DT) % 3 !== s.index % 3) {
+        root.position.x = f.shadow.position.x = s.x
+        root.position.z = f.shadow.position.z = s.z
+        root.rotation.y = f.shadow.rotation.y = s.angle
+        continue
+      }
+      const elapsed = s.clock - f.body.clock
+      dress(f, s, s.action, sim.clock, elapsed > 0 ? Math.min(0.083, elapsed) : DT)
     }
   }
   // What follows a frame's steps: the walkers too far to model, one more

@@ -10,6 +10,7 @@ import { Frame, mul, stocks } from './craft.js'
 
 const { abs, cos, sin, PI, min, max, round, hypot } = Math
 const sides = [-1, 1]
+const washes = [0xfff6e5, 0xbac6ce, 0xeec4a5, 0xc6bcae, 0xe9dec0]
 const key = (x, z) => round(x * 100) + '/' + round(z * 100)
 
 // Side streets can run far outside the main rectangle. Find the stretch
@@ -100,49 +101,93 @@ export function cargoSites(district, road, limits, goods = [], folk = []) {
 function cask(b) {
   const n = 16, arc = 2 * PI / n
   const radius = h => 0.4 - 0.224 * (h - 0.5) ** 2
-  const at = (i, h) => [sin(i * arc) * radius(h), h, cos(i * arc) * radius(h)]
-  const dye = [0xd99450, 0xbb713e, 0xc87b3a, 0xdf9854, 0xac673b]
+  const at = (i, y, r = radius(y)) => [sin(i * arc) * r, y, cos(i * arc) * r]
+  const dye = [0xd59a58, 0xb67544, 0xc88a4a, 0xe1a568, 0xb37746]
+  const bands = [0.067, 0.297, 0.703, 0.933]
   for (let i = 0; i < n; i++) {
-    for (let j = 0; j < 4; j++) {
-      const u = j / 4, v = u + 0.25
-      b.face(at(i + 1, u), at(i + 1, v), at(i, v), at(i, u), dye[i % 5], 'wood', [0.16, 0.2], [1, 1, 0.82, 0.82])
-      // Continue the grain through the bend in each stave.
+    const oak = dye[i % 5]
+    const stave = (a, top, aTone, bTone) => {
+      b.face(at(i + 1, a), at(i + 1, top), at(i, top), at(i, a), oak, 'wood',
+        [0.7 * (top - a), 0.18, i * 0.17], [aTone, bTone, bTone * 0.77, aTone * 0.77])
       const { uv } = b.bins.get('wood')
-      for (let k = uv.length - 8; k < uv.length; k += 2) {
-        uv[k] += j * 0.16
-        uv[k + 1] += i * 0.21
-      }
+      for (let k = uv.length - 8; k < uv.length; k += 2) uv[k] += a * 0.7
     }
+    const strip = (y, r, h, t, c, shade) =>
+      b.face(at(i, y, r), at(i + 1, y, r), at(i + 1, h, t), at(i, h, t), c, 'wood', [0.07, 0.02], shade)
+    // The hoops replace the wood underneath. Model the thin upper bevel,
+    // and bake the dirt trapped at the iron into the next length of stave.
+    let from = 0
+    for (let j = 0; j <= bands.length; j++) {
+      const to = j === bands.length ? 1 : bands[j] - 0.024
+      const low = j ? 0.96 : 0.36, high = j === bands.length ? 1.15 : 0.72
+      if (j === 2) {
+        stave(from, 0.5, low, 1.05)
+        stave(0.5, to, 1.05, high)
+      } else stave(from, to, low, high)
+      if (j === bands.length) break
+      const lip = to + 0.047
+      strip(to, radius(to), to + 0.005, radius(to) + 0.01, 0x342720)
+      strip(to + 0.005, radius(to) + 0.01, lip, radius(lip) + 0.01,
+        i === j * 4 ? 0x66524a : 0x504643, [0.62, 0.62, 1.1, 1])
+      from = lip + 0.005
+      strip(lip, radius(lip) + 0.01, from, radius(from), 0x98816a)
+    }
+    // The cut ends surround the recessed head. No diagonal grain across it.
+    b.face(at(i, 1), at(i + 1, 1), at(i + 1, 1, 0.316), at(i, 1, 0.316), oak)
+    b.face(at(i, 1, 0.316), at(i + 1, 1, 0.316), at(i + 1, 0.951, 0.316), at(i, 0.951, 0.316),
+      oak, 'wood', null, [0.83, 0.94, 0.31, 0.24])
   }
-  for (const y of [0.067, 0.297, 0.703, 0.933]) {
-    b.cyl(0, y, 0, radius(y + 0.027) + 0.012, radius(y - 0.027) + 0.012, 0.054, 0x453632, n, null, 'wood')
-    b.cyl(0, y + 0.025, 0, radius(y + 0.025) + 0.014, radius(y + 0.025) + 0.014, 0.006, 0x928071, n, null, 'wood')
+  // Cut parallel planks just past the inside of the rim, with narrow joints.
+  const end = z => Math.sqrt(0.322 ** 2 - z ** 2)
+  const board = (a, z, color, shade) => {
+    const A = end(a), B = end(z)
+    b.face([-A, 0.956, a], [A, 0.956, a], [B, 0.956, z], [-B, 0.956, z],
+      color, 'wood', [A + B, 1.5 * (a - z), a], shade)
   }
-  b.cyl(0, 0.987, 0, 0.344, 0.344, 0.025, 0xbe874b, n, null, 'wood')
-  for (const z of [-0.21, -0.07, 0.07, 0.21]) {
-    b.box(0, 1, z, 2 * Math.sqrt(0.335 ** 2 - z ** 2), 0.001, 0.006, 0x684428, null, 'wood')
+  for (let i = 0; i < 12; i++) {
+    const a = 0.32 * cos(i * PI / 12), z = 0.32 * cos((i + 1) * PI / 12)
+    const seam = i % 2 && i < 11
+    board(a, seam ? z + 0.006 : z, dye[Math.floor(i / 2) % 5], i % 2 ? [1, 1, 0.82, 0.82] : [0.96, 0.96, 1, 1])
+    if (seam) board(z + 0.006, z, 0x56331c)
   }
-  b.cyl(0, 0.5, 0.411, 0.033, 0.034, 0.03, 0x8a5028, 10, [PI / 2, 0, 0], 'wood')
+  b.cyl(0, 0.5, 0.403, 0.04, 0.045, 0.023, 0x543620, 8, [PI / 2, 0, 0], 'wood')
+  b.cyl(0, 0.5, 0.416, 0.032, 0.034, 0.01, 0xd09b60, 8, [PI / 2, 0, 0], 'wood')
 }
 
 function crate(b) {
   b.box(0, 0.494, 0, 0.702, 0.975, 0.702, 0x704527, null, 'wood')
   for (let j = -2; j <= 2; j++)
-    b.box(0, 0.975, j * 0.145, 0.734, 0.05, 0.141, mul(0xd99b5a, 1 + 0.09 * j), null, 'wood')
+    b.box(0, 0.968, j * 0.145, 0.734, 0.037, 0.141, mul(0xd99b5a, 1 + 0.09 * j), null, 'wood')
+  for (const sign of sides) {
+    b.box(0.318 * sign, 0.984, 0, 0.093, 0.05, 0.768, 0xe2ac69, null, 'wood')
+    for (const z of [-0.296, 0, 0.296]) {
+      const x = 0.318 * sign
+      b.face([x - 0.01, 1.011, z + 0.01], [x + 0.01, 1.011, z + 0.01],
+        [x + 0.01, 1.011, z - 0.01], [x - 0.01, 1.011, z - 0.01], 0x614536)
+    }
+  }
   for (let i = 0; i < 4; i++) b.local(0, 0, 0, i * PI / 2, () => {
-    for (let j = 0; j < 5; j++)
-      b.box(0, 0.098 + j * 0.192, 0.355, 0.712, 0.185, 0.031, j % 2 ? 0xcf9054 : 0xc48649, null, 'wood')
+    // The battens cover the ends of the planks. Just the fronts and
+    // the shadow lines between them need to be drawn.
+    for (let j = 0; j < 5; j++) {
+      const y = 0.006 + j * 0.192, top = y + 0.185
+      b.face([-0.355, y, 0.37], [0.355, y, 0.37], [0.355, top, 0.37], [-0.355, top, 0.37],
+        j % 2 ? 0xd19a5c : 0xc3884d, 'wood', [0.46, 0.22, 0.18 * j], [0.68, 0.73, 0.95, 1.02])
+    }
     for (const s of sides)
       b.beam([s * 0.322, 0, 0.38], [s * 0.322, 1, 0.38], 0.087, 0.038, 0xf0b978)
     b.beam([-0.28, 0.074, 0.38], [0.28, 0.917, 0.38], 0.074, 0.037, 0xdda663)
-    for (const s of sides) for (const y of [0.079, 0.916])
-      b.box(s * 0.322, y, 0.401, 0.018, 0.023, 0.004, 0x563f32, null, 'wood')
+    for (const s of sides) for (const y of [0.079, 0.916]) {
+      const x = s * 0.322
+      b.face([x - 0.01, y - 0.012, 0.401], [x + 0.01, y - 0.012, 0.401],
+        [x + 0.01, y + 0.012, 0.401], [x - 0.01, y + 0.012, 0.401], 0x563f32)
+    }
   })
 }
 
-export function placeCargo(root, loads) {
+export function placeCargo(root, loads, owner = root) {
   if (!loads.length) return
-  const scene = objectsFor(root)
+  const scene = objectsFor(owner)
   const shadows = contact(root, 1, 1, 0, loads.length)
   shadows.name = 'Shadows under deliveries'
   const frame = new T.Matrix4(), pose = new T.Object3D()
@@ -162,7 +207,7 @@ export function placeCargo(root, loads) {
       const { x, y, z, r, h } = p
       const seed = rng(round(x * 13001 + z * 6197))
       const angle = kind === 'barrel' ? seed() * 2 * PI : 0
-      mesh.setColorAt(i, mul(seed() < 0.48 ? 0xfff6e5 : 0xc7c6bf, 0.89 + 0.32 * seed()))
+      mesh.setColorAt(i, mul(washes[Math.floor(seed() * washes.length)], 0.84 + 0.33 * seed()))
       const shade = index++
       const spread = r * (kind === 'barrel' ? 3.35 : 4.03)
       function draw(X, Z, leanX = 0, leanZ = 0, yaw = 0) {
@@ -186,7 +231,7 @@ export function placeCargo(root, loads) {
         mesh.boundingSphere = null
       }
       draw(x, z)
-      scene.add({ ...p, draw })
+      if (!p.fixed) scene.add({ ...p, draw })
     }
   }
 }

@@ -35,7 +35,15 @@ Pairs who are near each other and in sight take turns through their lines. Hawke
 
 People of the first zone stay within `bounds`. Will may walk beyond them where `beyond(x, z)` allows. People of a later zone have `s.zone` set and stay on `zone.open`. Every zone has its own road, people, talk timers and random numbers. The first zone uses the town's random numbers, which the scenario also uses. Outside the City everyone is in a second zone whose `open` is the place's own `free`, and Will keeps to `ground.free` the same way.
 
-People turn towards where they mean to go before they step off: the further the way lies from their facing, the slower they set out (`walkTo` in road.js). No one walks backwards.
+People turn towards their destination before stepping off. The farther they have to turn, the slower they set out. `walkTo` in [road.js](road.js) keeps a passing side when two walkers meet.
+
+[detour.js](detour.js) checks the next stretch of road for cargo and watches for a loss of progress. It searches up to 160 cells near a blockage, checks door and street limits, and keeps only the turning points. If the way stays shut, the walker pauses between attempts. After five seconds of failed attempts, a walker on a regular round can skip a stop without picking up or delivering goods. Story orders stay in force.
+
+## Movement
+
+[footing.js](../players/footing.js) keeps nearby shoes on the ground and supplies the timing used by [distant.js](distant.js). The distant figures keep their own stride phase and share two instanced meshes. Detailed walkers beyond 16 metres move every tick while their bones update every third tick.
+
+Run `node tests/world/stride.mjs` to check the walk, sprint, reversal, jump landing and distant feet. `node tests/world/detour.mjs` checks blocked streets, moving cargo and shared stops.
 
 ## What a place passes in
 

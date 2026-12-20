@@ -22,9 +22,15 @@ placeCargo(root, [
 ])
 ```
 
+The wharf and generated streets use the same instanced models. Set `fixed: true` for a piece in a stack and keep the stack's collision box. If the drawing parent differs from the site root, pass that root as the third argument to `placeCargo`. Bankside uses this to draw in world coordinates while keeping the saved identities of its deliveries.
+
 For an existing model, call `objectsFor(root).add({ id, kind, x, z, r, h, bounds, draw })`. A stable id names the original spot even after the object moves. Use `bounds` to keep a seat on its floor and out of the door swing. The callback `draw(x, z, leanX, leanZ, yaw)` updates the model and its contact shadow. [geometry.js](geometry.js) can move just the affected vertices in a larger mesh. Avoid baking a permanent shadow at the starting point.
 
 Registration returns a removal function. A streamed room calls it on geometry disposal. [room-objects.js](../places/room-objects.js) shows how the room keeps its wood in a shared mesh. A room plan opts in by giving the stool a free strip of floor. The builder checks clearance before removing the fixed box.
+
+## Carrying and releasing
+
+[handling.js](../play/handling.js) sets the timing for a lift, throw or controlled release. [performance.js](../lab/performance.js) turns the body and bends the knees before the feet settle. [props.js](../play/props.js) then places the object and solves the grips. During a controlled release the object stays in hand through the lowering phase. The last grip sets the starting pose for recovery. [trade.js](../town/trade.js) uses the same wrist placement for working pedestrians.
 
 ## Cost and saves
 

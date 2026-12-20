@@ -409,7 +409,11 @@ export function garland(b, x, y, z, seed, clock) {
 export function aleWindow(b, x, y, w, z, seed) {
   const r = random(seed)
   const side = seed & 8 ? 1 : -1
-  const ink = 0x44271e, cup = 0xc1bfad
+  const ink = 0x44271e
+  const pottery = random(seed ^ 0xc0e8)
+  const clay = pick(pottery, [0x935231, 0xa76740, 0x897244, 0xb47848])
+  const glaze = pick(pottery, [0x617849, 0x557979, 0x81442d, 0xb77b35])
+  const pewter = pick(pottery, [0xb8b6a5, 0xd2c4ae, 0xa29d8d])
   b.local(x, y, z, 0, () => {
     const len = Math.min(w, 2.149)
     b.box(0, -0.04, 0.137, len, 0.081, 0.279, oak, null, 'wood')
@@ -421,13 +425,22 @@ export function aleWindow(b, x, y, w, z, seed) {
     }
     if (w < 1.06) return
     const j = side * len * 0.31
-    b.lathe(j, 0, 0.139, [[0, 0.063], [0.025, 0.073], [0.111, 0.094], [0.177, 0.09], [0.243, 0.045],
-      [0.291, 0.051], [0.306, 0.05], [0.306, 0.04], [0.275, 0.039]], 0xb76731, 10)
-    const h = (t) => [j + side * (0.047 + 0.074 * sin(PI * t)), 0.175 + 0.072 * cos(PI * t), 0.139]
-    for (let i = 0; i < 5; i++) b.rod(h(i / 5), h((i + 1) / 5), 0.012, ash, 5)
+    // A thrown body and a dipped shoulder, a turned lip and a dark mouth.
+    b.lathe(j, 0, 0.139, [[0, 0.064], [0.017, 0.071], [0.029, 0.064],
+      [0.109, 0.097], [0.163, 0.096]], clay, 12)
+    b.lathe(j, 0, 0.139, [[0.163, 0.096], [0.179, 0.094], [0.24, 0.046],
+      [0.281, 0.044], [0.29, 0.054], [0.303, 0.054], [0.305, 0.043], [0.274, 0.038]], glaze, 12)
+    b.lathe(j, 0, 0.139, [[0.177, 0.095], [0.182, 0.094]], 0xe1b672, 12)
+    b.cyl(j, 0.275, 0.139, 0.039, 0.039, 0.002, ink, 10)
+    const h = (t) => [j + side * (0.047 + 0.082 * sin(PI * t) + 0.04 * t), 0.193 + 0.069 * cos(PI * t), 0.139]
+    for (let i = 0; i < 5; i++) b.rod(h(i / 5), h((i + 1) / 5), 0.012, glaze, 5)
+    const tall = pottery() > 0.5
     for (const u of [j - side * 0.22, -j]) {
-      b.lathe(u, 0, 0.174, [[0, 0.053], [0.014, 0.061], [0.022, 0.045], [0.151, 0.062], [0.154, 0.054]], cup, 8)
-      b.cyl(u, 0.146, 0.174, 0.054, 0.054, 0.004, ink, 8)
+      const height = tall ? 0.161 : 0.116
+      const depth = 0.122 + 0.07 * pottery()
+      b.lathe(u, 0, depth, [[0, 0.052], [0.012, 0.06], [0.024, 0.044], [height - 0.018, 0.058],
+        [height - 0.009, 0.065], [height, 0.063], [height, 0.056], [height - 0.02, 0.053]], pewter, 10)
+      b.cyl(u, height - 0.019, depth, 0.054, 0.054, 0.002, ink, 10)
     }
     const u = -side * len * 0.41
     b.rod([u, 1.397, -0.08], [u, 1.397, 0.391], 0.023, iron, 5)
@@ -437,8 +450,8 @@ export function aleWindow(b, x, y, w, z, seed) {
       const dx = cos(a), dz = sin(a)
       const y = 1.277 - r() * 0.246
       const point = (t, v) => [u + dx * t - dz * v, y - t * 0.73, 0.359 + dz * t + dx * v]
-      b.face(point(0.043, 0), point(rad * 0.6, 0.071), point(rad, 0), point(rad * 0.6, -0.067),
-        pick(r, [0x687831, 0x829441, 0x56734c, 0x516032, 0xad732a]), 'base', null, [0.6, 1, 0.78, 0.66])
+      b.face(point(rad, -0.086), point(rad, 0.086), point(0.031, 0.076), point(0.031, -0.076),
+        pick(r, [0x687831, 0x829441, 0x56734c, 0x516032, 0xad732a]), 'ivy', [1, 1], [0.74, 1, 0.76, 0.67])
     }
   })
 }

@@ -2,6 +2,7 @@
 // outline, bays, overhangs and lit casements. Below the resolution of a
 // tile or brick, bake its average colour into a single mesh per strip.
 import { Color, DoubleSide, MeshLambertMaterial } from 'three'
+import { paneSample } from '../places/glazing.js'
 import { Frame, candle, glow, stocks } from '../places/craft.js'
 
 const pigment = {
@@ -34,7 +35,7 @@ export function skylineMaterial() {
     shader.fragmentShader = 'uniform float hours;\nvarying vec3 mortar;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `
         if (vMapUv.x >= 0.) {
-          vec3 panes = texture2D(map, vMapUv).rgb;
+          ${paneSample}
           diffuseColor.rgb *= panes;
           float fire = vMapUv.x >= 8. ? 1. : step(.64, fract(sin(floor(mortar.y / 2.89) * 91.8 + floor((mortar.x + mortar.z) * .156)) * 713.39));
           ${candle}

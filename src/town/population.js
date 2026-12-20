@@ -128,6 +128,7 @@ export function population({
         s.z = p.z
       }
       s.route = null
+      s.avoid = null
       s.speech = null
     }
     hooks.day?.(period)

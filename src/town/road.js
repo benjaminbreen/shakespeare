@@ -2,6 +2,7 @@
 // walk is clear, and routes between posts when it is not. A place builds a
 // road for each of its zones. A change of layout means a new road.
 import { clamp, delta, ease, DT } from '../lab/encounter.js'
+import { waypoint } from './detour.js'
 const { abs, hypot, atan2, sin, cos, min, max, exp } = Math
 export const distance = (a, b) => hypot(a.x - b.x, a.z - b.z)
 export const point = (x, z) => ({ x, z })
@@ -182,18 +183,21 @@ export function routes(posts, line) {
 // Steering selects a destination. The Street solver owns momentum, contact,
 // the secondary recovery step and how much control remains after a bump.
 export function walkTo(s, age, goal, facing, pace, sim, road) {
-  const t = sim.clock
   let x = 0,
     z = 0
   const gap = distance(s, goal)
   if (gap > 0.12) {
-    const q = road.next(s, goal, t),
+    const q = waypoint(s, goal, sim, road),
       d = max(distance(s, q), 0.01)
     const speed = min(gap * 3.3, pace)
     x = (speed * (q.x - s.x)) / d
     z = (speed * (q.z - s.z)) / d
+    // Measure every neighbour against the planned heading. Composing
+    // one turn per neighbour could turn a walker all the way around.
+    const avoid = s.avoid
+    let pull = 0, dir = 0, priority = 0, passing
     for (const other of s.neighbours || sim.people) {
-      if (other === s || other.away) continue
+      if (other === s || other.away || (other.type && avoid.points)) continue
       const dx = other.x - s.x,
         dz = other.z - s.z
       if (abs(dx) > 1.59 || abs(dz) > 1.59) continue
@@ -203,14 +207,22 @@ export function walkTo(s, age, goal, facing, pace, sim, road) {
       if (along < 0 || along > 1.42 || abs(side) > span) continue
       // Make room for passers. People still collide if Will walks into them.
       const yieldTo = other.index === 0 ? 0.98 : other.speed < 0.21 ? 0.87 : 0.65
-      const pull = yieldTo * (1 - abs(side) / span) * clamp((1.48 - along) * 1.8)
-      const dir = abs(side) < 0.093 ? 1 : -Math.sign(side)
-      const turn = dir * pull * 1.32
-      const k = 1 - 0.59 * pull,
-        ox = x
-      x = x * k - z * turn
-      z = z * k + ox * turn
+      const strength = yieldTo * (1 - abs(side) / span) * clamp((1.48 - along) * 1.8)
+      const same = other.id && avoid.passing === other.id
+      const score = strength + (same ? 0.08 : 0)
+      if (score <= priority) continue
+      priority = score
+      passing = other.id
+      pull = strength
+      // Commit to a side past the centre line until there is room to
+      // straighten. On a head-on approach both take their own right.
+      dir = same && abs(side) < span * 0.47 ? avoid.side : abs(side) < 0.093 ? 1 : -Math.sign(side)
     }
+    avoid.passing = passing
+    avoid.side = dir
+    const turn = dir * pull * 1.32, k = 1 - 0.59 * pull, ox = x
+    x = x * k - z * turn
+    z = z * k + ox * turn
     const scale = min(1, pace / max(0.01, hypot(x, z)))
     x *= scale
     z *= scale

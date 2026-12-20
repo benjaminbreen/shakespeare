@@ -117,6 +117,7 @@ export function* prepareTraffic(root, plan) {
     }
   }
   const far = distant(group, teams.length, ground)
+  const leaders = []
   const routes = plan.routes.map((d) => ({ ...d, line: course(d.path), next: d.first ?? 5 + r() * 10 }))
   function makeTeam(kind, i) {
     const t = {
@@ -541,12 +542,17 @@ export function* prepareTraffic(root, plan) {
         movers.push(...boxes(team))
       }
       // Leaders too far to model are drawn with the far walkers.
-      far(
-        teams.filter((q) => q.far && !q.hide).map((q, i) => ({ x: q.man_.x, z: q.man_.z, angle: q.a, speed: q.v, index: i, d: q.man.profile })),
-        will,
-        t,
-        26,
-      )
+      leaders.length = 0
+      for (let i = 0; i < teams.length; i++) {
+        const q = teams[i]
+        if (!q.far || q.hide) continue
+        const walker = q.man_
+        walker.angle = q.a
+        walker.d = q.man.profile
+        walker.index = i
+        leaders.push(walker)
+      }
+      far(leaders, will, t, 26)
       movers.push(...extra)
     },
     // What the pointer can name.

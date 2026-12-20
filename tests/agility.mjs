@@ -115,7 +115,13 @@ try {
   await held('broom')
   await key('c')
   await steps(4)
+  // Keep the broom in the palm through the lowering motion, then
+  // release it before Will straightens up. This replay runs at 30 Hz.
+  await held('broom')
+  assert.equal((await state()).city.props.phase, 'lower')
+  await steps(7)
   await held(null)
+  assert.equal((await state()).city.props.phase, 'settle')
   await move(3.8, -119, 0, 0.13)
   await down('Shift')
   await down('w')

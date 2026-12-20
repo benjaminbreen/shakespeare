@@ -28,7 +28,9 @@ Not done. Will's lodging in St Helen's (`helens/lodging.js`) has its own hand-se
 
 ## Glass
 
-What the game does. Leaded lights are small diamond quarries, about 14 by 20 cm, of pale green-grey glass in dark lead cames. Each quarry differs a little in tone and catches the sky by day. At night a share of windows glow dimly and warmly, each at its own strength, from a candle or rush light; the near and far houses use the same rule (`candle`) and light the same windows. In poorer houses a share of lights have no glass: a diagonal lattice of riven laths over the dark room, through which a lit room glows at night.
+Each house keeps one pattern of leadwork at every viewing distance. `glazing.js` draws diamonds, two sizes of rectangular panes, hexagons, clipped corners and diamonds with small roundels above the transom. The mix of patterns and the distribution of ornament are artistic choices. Plainer houses keep to diamonds and rectangles. Some also have a lattice of laths in place of glass.
+
+By day each pane catches a little of the sky. At night the same rooms glow at the same strength in near and distant views. Both use `candle` in `craft.js`. The six designs share a texture so changing the pattern between houses adds no draw calls.
 
 Basis.
 - Domestic window glass of the period was mostly small quarries set in lead, often diamond-shaped, and pale green or grey in tint from impurities in the batch. Confident.
@@ -36,7 +38,7 @@ Basis.
 - Glass was still costly enough in the 1590s that many poorer houses, back rooms and upper chambers had shutters, wooden lattices or oiled cloth or paper instead. Fairly confident in the general point. The shares used (about a fifth of City houses counted as poorer, and among those a third to a half of lights left bare; more on the City's edge and in the country; plain houses in Bankside's lane) are our estimate.
 - Candle and rush light was dim. A street at night would have shown few and faint lit windows. The game keeps more and warmer windows than strict realism suggests so the streets stay inviting.
 
-Not done. Oiled cloth or paper windows are not drawn. The goldsmiths' and the Paul's Head and Greyhound shop windows keep their own glass (`quarries.js`).
+The game omits oiled cloth and paper windows. The transparent ground-floor windows at the Paul's Head and Greyhound still use `quarries.js`.
 
 ## Paving
 

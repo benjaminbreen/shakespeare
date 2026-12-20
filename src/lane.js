@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { placeCargo } from './places/street-cargo.js'
 import { aleWindow, balance, garland, quayWares } from './places/goods.js'
 import { fabric, linen } from './places/line-cloth.js'
+import { glazing, paneUV, casement } from './places/glazing.js'
 import { Frame, stocks, wet, glow, wind, breeze, timber as frameOf, muck } from './places/craft.js'
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
@@ -105,7 +107,8 @@ export function makeLane(scene, block, register, cargo) {
       batch.c.push(color.r * s, color.g * s, color.b * s)
       const i = k === 1 || k === 2 ? uw : 0,
         h = k > 1 ? vh : 0
-      if (uv) batch.t.push(uv[k * 2], uv[k * 2 + 1])
+      if (uv?.length === 3) batch.t.push(k === 1 || k === 2 ? uv[0] : 0, uv[2] + (k > 1 ? uv[1] : 0))
+      else if (uv) batch.t.push(uv[k * 2], uv[k * 2 + 1])
       else batch.t.push(x + (flip ? h : i), y + (flip ? i : h))
     }
     batch.i.push(j, j + 1, j + 2, j, j + 2, j + 3)
@@ -185,6 +188,7 @@ export function makeLane(scene, block, register, cargo) {
       P(x + a, y + b, z),
       P(x - a, y + b, z),
       [0.75, 0.83, 1, 1],
+      mat === 'glass' ? paneUV(P.glazing, w, h) : undefined,
     )
   }
   function sprig(P, x, y, z, w, h, c) {
@@ -193,28 +197,31 @@ export function makeLane(scene, block, register, cargo) {
   // bare: the chance that this light of a poorer house has a lath lattice
   // and no glass. The choice goes by where the window stands, so the
   // street's random sequence is the same either way.
-  function windowFrame(P, x, y, z, w, h, style, glass = 'glass', inside = false, bare = 0) {
+  function windowFrame(P, x, y, z, w, h, style, glass = 'glass', inside = false, bare = 0, project = 0) {
     const edge = style || timber
     const p = (u, v) => P(x + u, y + v, z)
     const a = w * 0.5,
       b = h * 0.5
+    const m = Math.max(2, Math.round(w / 0.5))
     const k = glass === 'light' ? 1.04 : R(0.54, 1.18)
     const at = P(x, y, z),
       draw = Math.sin(at[0] * 12.9898 + at[1] * 4.1414 + at[2] * 78.233) * 43758.5453
+    const lattice = draw - Math.floor(draw) < bare
     if (inside) face('pane', 0xa6c9c2, p(-a, -b), p(a, -b), p(a, b), p(-a, b))
-    else if (draw - Math.floor(draw) < bare)
+    else if (lattice)
       face('lattice', 0xd3cab8, p(-a, -b), p(a, -b), p(a, b), p(-a, b), [0.8, 0.8, 1, 1])
-    else face(glass, 0xffffff, p(-a, -b), p(a, -b), p(a, b), p(-a, b), [k * 0.43, k * 0.43, k, k])
+    else face(glass, 0xffffff, p(-a, -b), p(a, -b), p(a, b), p(-a, b), [k * 0.43, k * 0.43, k, k], paneUV(P.glazing, w, h, m))
     for (const s of [-1, 1]) {
       box(P, x + s * a, y, z, w * 0.04 + 0.03, h + 0.09, 0.145, edge)
       box(P, x, y + s * b, z, w + 0.21, s === 1 ? 0.107 : 0.143, 0.22, edge)
     }
-    box(P, x, y + b * 0.32, z + 0.007, w, 0.063, 0.087, edge)
-    const m = Math.max(2, Math.round(w / 0.5))
+    box(P, x, y - b + h * P.glazing.rail, z + 0.007, w, 0.063, 0.087, edge)
     for (let j = 1; j < m; j++)
       box(P, x - a + (j * w) / m, y, z, w > 1.6 && j * 2 === m ? 0.095 : 0.047, h, 0.085, edge)
     if (!inside)
       detail(() => {
+        if (!lattice) casement(P.glazing, x - a, y - b, z, w, h, m, project, (u, v, r, s, c, uv) =>
+          face(uv ? glass : 'flat', c, P(...u), P(...v), P(...r), P(...s), [0.71, 0.79, 1, 0.87], uv))
         fillet(P, x, y - b - 0.027, z + 0.112, w + 0.171, 0.031, 0xb58a59)
         fillet(P, x, y + b + 0.018, z + 0.112, w + 0.194, 0.026, 0xae8253)
         for (const s of [-1, 1]) {
@@ -249,18 +256,28 @@ export function makeLane(scene, block, register, cargo) {
       let X = x + R(-0.44, 0.44),
         Y = y + R(-0.1, 0.1),
         len = R(7, 27)
+      let stem = [X, Y + 0.12, z - 0.23]
       for (let j = 0; j < len; j++) {
         const w = R(0.042, 0.123),
           a = R(-0.082, 0.082),
           d = z + R(0, 0.105)
-        face(
-          'flat',
-          pick([0x696333, 0x576538, 0x789046, 0x898343, 0x39523a, 0x919449, 0x995736]),
-          P(X, Y - w * 1.28, d + w * 0.48),
-          P(X + w, Y + a, d),
-          P(X, Y + w * 0.72, d),
-          P(X - w, Y - a, d),
-          [0.59, 1, 1, 0.85],
+        const tint = pick([0x82743b, 0x5b7037, 0x749445, 0x898343, 0x41563d, 0x909348, 0x98572d])
+        // Keep the attachment near the previous stem as the blade turns.
+        const lean = a * 0.84
+        if (!(j % 2)) {
+          const [i, k, t] = stem
+          waresFrame.face(
+            P(X - 0.005, Y, d), P(X + 0.005, Y, d),
+            P(i + 0.006, k, t), P(i - 0.006, k, t), 0x584832, 'base',
+          )
+          stem = [X, Y, d]
+        }
+        waresFrame.face(
+          P(X - w + lean, Y - w * 1.23 - a, d + w * 0.41),
+          P(X + w + lean, Y - w * 1.23 + a, d + w * 0.65),
+          P(X + w - lean, Y + w * 0.78 + a, d - w * 0.11),
+          P(X - w - lean, Y + w * 0.78 - a, d),
+          tint, 'ivy', [1, 1], [0.7, 1, 0.93, 0.76],
         )
         X += R(-0.092, 0.095)
         Y -= R(0.036, 0.098)
@@ -484,7 +501,7 @@ export function makeLane(scene, block, register, cargo) {
     }
     box(P, 0, h / 2, -d + 0.06, w, h, 0.12, col, skin)
     box(P, x, y - 0.737, -0.214, span + 0.36, 0.058, 0.25, 0x976046)
-    box(P, x, y + 0.217, -0.018, span, 0.067, 0.166, beam)
+    box(P, x, y + 1.37 * (P.glazing.rail - 0.5), -0.018, span, 0.067, 0.166, beam)
     const count = Math.max(2, Math.round(span / 0.5))
     for (let j = 1; j < count; j++)
       box(P, l + span * j / count, y, -0.027, 0.05, 1.37, 0.166, beam)
@@ -567,76 +584,24 @@ export function makeLane(scene, block, register, cargo) {
     for (let i = 0; i < 3 * (12 + 36); i++) R()
     solid(P, x, 0.65, w * 0.91, 1.16)
   }
-  // Moving goods keep their original grain, colours and place in each
-  // material batch. Only their own vertices change when they slide.
-  function loose(kind, [x, , z], r, h) {
-    const parts = (kind === 'barrel' ? ['oak', 'flat'] : ['oak']).map((key) => ({
-      key, start: (batches[key]?.p.length || 0) / 3,
-    }))
-    cargo.push({ kind, x, z, r, h, parts })
-    return () => {
-      for (const part of parts) {
-        const batch = batches[part.key]
-        part.end = batch.p.length / 3
-        ;(batch.moving ??= []).push(part)
-      }
-    }
-  }
+  // Keep the lane's seeded addresses. Each former oak face used two
+  // random grain offsets. The casks and cases now have their own stream.
+  const loads = cargo ?? []
   function cask(P, x, z, r, h) {
-    if (!cargo) label(P(x, h * 0.5, z), r + 0.06, wares.cask, Math.max(0, h * 0.5 - r))
-    const finish = cargo && loose('barrel', P(x, 0, z), r, h)
-    const staves = 13,
-      pt = (i, y, w = 1) =>
-        P(x + r * w * cos((i * 2 * PI) / staves), h * y, z + r * w * sin((i * 2 * PI) / staves))
-    const top = P(x, h, z)
-    for (let i = 0; i < staves; i++) {
-      const c = pick([0x99643e, 0xaa8051, 0xca9960, 0x936940])
-      face('oak', c, pt(i + 1, 0, 0.86), pt(i, 0, 0.86), pt(i, 0.5), pt(i + 1, 0.5), [0.52, 0.52, 1, 1])
-      face('oak', c, pt(i + 1, 0.5), pt(i, 0.5), pt(i, 1, 0.86), pt(i + 1, 1, 0.86))
-      face('oak', c, pt(i, 1, 0.86), top, top, pt(i + 1, 1, 0.86))
-      for (const y of [0.075, 0.312, 0.714, 0.934]) {
-        const w = 1.022 - abs(y - 0.5) * 0.28
-        face(
-          'flat',
-          iron,
-          pt(i + 1, y - 0.025, w),
-          pt(i, y - 0.025, w),
-          pt(i, y + 0.025, w),
-          pt(i + 1, y + 0.025, w),
-        )
-      }
+    const [u, , v] = P(x, 0, z)
+    loads.push({ kind: 'barrel', x: u, z: v, y: 0, r, h, fixed: !cargo })
+    if (!cargo) {
+      label(P(x, h * 0.5, z), r + 0.06, wares.cask, Math.max(0, h * 0.5 - r))
+      solid(P, x, z, r * 1.8, r * 1.8)
     }
-    if (finish) finish()
-    else solid(P, x, z, r * 1.8, r * 1.8)
+    for (let i = 0; i < 13 * (1 + 3 * 2); i++) R()
   }
   function crate(P, x, z, y, w = 0.88, stacked = false) {
-    const finish = cargo && !stacked && !y && loose('crate', P(x, 0, z), w / 2, w * 0.86)
-    box(P, x, y + w * 0.42, z, w, w * 0.84, w, 0x966546)
-    for (let s of [-1, 1]) {
-      for (let k of [-1, 1])
-        box(P, x + s * (w / 2 - 0.054), y + 0.42 * w, z + k * w * 0.5, 0.085, 0.88 * w, 0.08, 0xc1915b)
-      for (let j = 0; j <= 4; j++)
-        box(
-          P,
-          x,
-          y + (0.068 + j * 0.174) * w,
-          z + s * w * 0.5,
-          w,
-          0.162 * w,
-          0.018,
-          0xc2925f,
-          'oak',
-          R(0.69, 1),
-        )
-      rod(
-        P(x - w * 0.435, y + 0.052, z + s * w * 0.54),
-        P(x + w * 0.435, y + 0.793 * w, z + s * w * 0.54),
-        0.064,
-        0xb6885a,
-      )
-    }
-    if (finish) finish()
-    else if (!y) solid(P, x, z, w, w)
+    const [u, , v] = P(x, y, z)
+    const fixed = !cargo || stacked || y > 0
+    loads.push({ kind: 'crate', x: u, z: v, y, r: w / 2, h: w * 0.86, fixed })
+    if (fixed && !y) solid(P, x, z, w, w)
+    for (let i = 0; i < 15 * 6 * 2 + 10 + 2 * 4 * 2; i++) R()
   }
   const lime = [0xffe9c0, 0xffffe9, 0xe8d4aa, 0xe2a576, 0xe9cda6, 0xd6cab2, 0xffeacb, 0xf5ddac]
   const slate = [0xe1b898, 0xf6dccc, 0xf3e2da, 0xe1d5c1, 0xaaacb3, 0xfff1cf]
@@ -650,6 +615,7 @@ export function makeLane(scene, block, register, cargo) {
       beam = frameOf(R(), 'water', col).colour
     // Houses without a sign, a shop or a brick front are the poorer ones.
     const poor = !inn && !sign && !brick ? 1 : 0
+    P.glazing = glazing(address, inn || brick || !!sign, poor)
     const paint = opt.paint || pick([0x9d4228, 0x334a47, 0x866734, 0x5e4435, 0x527067, 0x873d2b])
     const roof = pick(slate),
       jet = R(0.24, 0.53)
@@ -657,7 +623,9 @@ export function makeLane(scene, block, register, cargo) {
       cap = R(-0.057, 0.057) * w
     const side = (s, v = 0) => {
       const [ix, , iz] = P(s * hw, 0, -d / 2 + v / 2)
-      return frame(ix, iz, s * sz, -s * sx)
+      const Q = frame(ix, iz, s * sz, -s * sx)
+      Q.glazing = P.glazing
+      return Q
     }
     if (inn) {
       // Through doorway and windows open into the inn's occupied room.
@@ -755,6 +723,7 @@ export function makeLane(scene, block, register, cargo) {
           register({
             x, z, a: Math.atan2(sx, sz), width: w, depth: d, doorX: -du, doorWidth, doorHeight,
             stain: paint, trade, name, seed: address, windowX: w * (shop ? 0.154 : 0.133),
+            leadwork: paneUV(P.glazing, w * 0.417, 1.37, Math.max(2, Math.round(w * 0.417 / 0.5))),
           })
         } else box(P, 0, 0.235, 0, w + 0.094, 0.47, 0.17, 0xae9581, 'stone')
         door(P, -du, doorWidth, doorHeight, paint)
@@ -862,8 +831,9 @@ export function makeLane(scene, block, register, cargo) {
                     p(proj - 0.058, L + 0.04),
                     p(proj - 0.058, T - 0.038),
                     p(0.009, T - 0.038),
+                    1, paneUV(P.glazing, proj - 0.067, H - 0.078, 1),
                   )
-                  box(P, x, Y + 0.16 * H, f + proj * 0.5, 0.026, 0.055, proj, beam)
+                  box(P, x, L + H * P.glazing.rail, f + proj * 0.5, 0.026, 0.055, proj, beam)
                 }
                 const a = W * 0.5 + 0.12
                 face(
@@ -879,7 +849,7 @@ export function makeLane(scene, block, register, cargo) {
               })
             }
             const glass = R() < 0.193 ? 'light' : 'glass'
-            windowFrame(P, u, Y, f + proj + 0.024, W, H, beam, glass, false, proj ? 0 : poor * 0.45)
+            windowFrame(P, u, Y, f + proj + 0.024, W, H, beam, glass, false, proj ? 0 : poor * 0.45, proj)
             if (quality === 2) {
               for (const a of [-1, 1]) {
                 rod(P(u + a * bw * 0.42, y + 0.12, f), P(u + a * 0.32, y + 0.653, f), 0.062, beam)
@@ -897,13 +867,15 @@ export function makeLane(scene, block, register, cargo) {
             }
           } else {
             const a = bw * 0.278
+            const bare = poor && Math.abs(u * 7.3 + y + x) % 1 < 0.35
             face(
-              poor && Math.abs(u * 7.3 + y + x) % 1 < 0.35 ? 'lattice' : 'glass',
+              bare ? 'lattice' : 'glass',
               0xc4c8bd,
               P(u - a, y + 0.676, f),
               P(u + a, y + 0.676, f),
               P(u + a, y + h - 0.424, f),
               P(u - a, y + h - 0.424, f),
+              1, bare ? undefined : paneUV(P.glazing, 2 * a, h - 1.1),
             )
           }
         }
@@ -1226,6 +1198,7 @@ export function makeLane(scene, block, register, cargo) {
     )
   }
   waresFrame.complete()
+  if (!cargo) placeCargo(scene, loads)
   for (const [key, B] of Object.entries(batches)) {
     const geo = new T.BufferGeometry()
     for (const [src, name, n] of [
@@ -1237,7 +1210,6 @@ export function makeLane(scene, block, register, cargo) {
       geo.setAttribute(name, new T.Float32BufferAttribute(B[src], n))
     }
     geo.setIndex(B.i)
-    for (const part of B.moving || []) part.geo = geo
     const sign = signs.find((s) => s.key === key)
     const icon = !!sign
     const config = { vertexColors: true, side: T.DoubleSide, map: textures[sign ? sign.which : key] || null }

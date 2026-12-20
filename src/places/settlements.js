@@ -212,7 +212,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
         trade: design.trade, ...design.entry })
     }
     yield* frame.localSteps(x, baseY, z, a, function* () {
-      const { chimney } = building(frame, design)
+      const { chimney, leadwork } = building(frame, design)
       if (chimney && !far && (room || detail() < 0.38)) chimneys.push(transform(chimney))
       if (!far && !residential && (room || (style === 'city' && detail() < 0.68))) {
         const device = roomTypes[room]?.device ?? (design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6))
@@ -232,7 +232,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       const record = yield* furnishSteps(frame, design)
       windowLight(
         parent,
-        design,
+        { ...design, leadwork },
         transform,
         solids,
         (district === 'city' ? s < 0 : c > 0 || s < 0) ? 0.98 : 0.37,

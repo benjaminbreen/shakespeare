@@ -9,7 +9,7 @@ import {
   restingStance,
 } from '../players/footing.js'
 
-const { atan2, cos, hypot, min, sin } = Math
+const { atan2, cos, hypot, min, sin, PI } = Math
 const blend = (x, y, q) => x + (y - x) * q
 const ramp = (v, l, h) => smooth((v - l) / (h - l))
 const joint = new Vector3()
@@ -49,6 +49,7 @@ export function rememberPushOff(m, { hips, limbs, spine, head }) {
     a.shoe.copy(ankle.quaternion)
     a.shoulder.copy(shoulder.quaternion)
     a.height = shoulder.position.y
+    a.advance = shoulder.position.z
     a.bend = elbow.rotation.x
     a.wrist.copy(wrist.quaternion)
   }
@@ -72,12 +73,12 @@ function compressRig({ hips, limbs, L }, amount) {
 
 // Meet the ground with the opposite arm still forward. The upper body
 // keeps moving as the knee takes the weight, then the next stride takes over.
-function brace(limb, side, pace, dip, weight) {
+function brace(limb, side, pace, dip, weight, settle = 0) {
   const { d, shoulder, elbow, wrist } = limb
   const lead = d * side
-  const reach = -0.32 + lead * (0.13 + 0.52 * pace) + (0.48 - 0.22 * pace) * dip
-  const bend = -0.56 - 0.35 * pace - 0.27 * dip - (0.12 - 0.24 * pace) * lead
-  const open = 0.54 - 0.26 * pace - 0.16 * dip
+  const reach = -0.14 + lead * (0.15 + 0.47 * pace) + (0.41 - 0.18 * pace) * dip - lead * pace * settle
+  const bend = -0.54 - 0.56 * pace - 0.18 * dip + (0.04 + 0.16 * pace) * lead
+  const open = 0.52 - 0.22 * pace - 0.12 * dip
   shoulder.rotation.set(
     blend(shoulder.rotation.x, reach, weight),
     blend(shoulder.rotation.y, -d * 0.13, weight),
@@ -99,21 +100,27 @@ export function contact(actor, s) {
   // The knees can dip and straighten in just three steps of the
   // simulation. Let the chest follow through rather than snapping back.
   const windup = 1 - m.squat / (m.load || 1)
-  const weight = load ? ramp(windup, 0, 1) : ramp(m.land, 0, 0.237)
-  const exertion = load ? 0.17 - 0.119 * pace : 0.3 * dip
+  const since = landTime - m.land
+  const weight = load ? ramp(windup, 0, 1) : 1 - ramp(since, 0.018, landTime)
+  // The knees take the first shock. The ribs continue down over the
+  // planted foot and the free arm already starts the following stride.
+  const absorb = ramp(since, 0, 0.11) * (1 - ramp(since, 0.11, landTime))
+  const recover = ramp(since, 0.012, 0.21)
+  const exertion = load ? 0.23 - 0.156 * pace : (0.32 - 0.107 * pace) * m.impact * absorb
   const lean = 0.085 + 0.16 * pace + (m.leap === 'loaded' ? 0.5 : 1) * exertion
   spine.rotation.x = blend(spine.rotation.x, lean, weight)
-  spine.rotation.y = blend(spine.rotation.y, m.side * pace * 0.16, weight)
+  const turn = m.side * pace * (load ? 0.126 : 0.16 - 0.3 * recover)
+  spine.rotation.y = blend(spine.rotation.y, turn, weight)
   spine.rotation.z *= 1 - weight
-  head.rotation.x = blend(head.rotation.x, -0.68 * lean + (load ? -0.077 : 0.083), weight)
-  head.rotation.y = blend(head.rotation.y, -m.side * pace * 0.09, weight)
+  head.rotation.x = blend(head.rotation.x, -0.68 * lean + (load ? -0.077 : 0.083 + 0.066 * absorb), weight)
+  head.rotation.y = blend(head.rotation.y, -0.56 * turn, weight)
   for (const limb of limbs) {
-    if (!load) brace(limb, m.side, pace, dip, weight)
+    if (!load) brace(limb, m.side, pace, dip, weight, 1.02 * recover)
     else {
       // A standing jump needs a backswing. A runner already has one.
       const { d, shoulder, elbow } = limb
-      const swing = ramp(windup, 0, 0.76) * (1 - 0.89 * pace)
-      const reach = 0.456 + 0.25 * d * m.side * pace - 0.154 * ramp(windup, 0.65, 1)
+      const swing = ramp(windup, 0, 0.8) * (1 - 0.9 * pace)
+      const reach = 0.56 + 0.22 * d * m.side * pace - 0.34 * ramp(windup, 0.54, 1)
       shoulder.rotation.x = blend(shoulder.rotation.x, reach, swing)
       shoulder.rotation.z = blend(shoulder.rotation.z, d * 0.25, swing)
       elbow.rotation.set(blend(elbow.rotation.x, -0.4 - 0.24 * dip, swing), 0, 0)
@@ -142,15 +149,18 @@ export function airborne(actor, s, vy) {
   const rise = ramp(hang, 0.043, 0.334)
   const fall = ramp(-vy, -1.46, 5.2)
   const extend = 1 - ramp(m.untilGround ?? 0.4, 0, 0.228)
+  const flight = ramp(hang, 0, hang + (m.untilGround ?? 0.4))
+  const cast = sin(PI * flight)
+  const driveKnee = sin(PI * ramp(hang, 0.04, 0.355))
   const tuck = (0.48 + 0.52 * rise) * (1 - 0.35 * fall)
   const tilt = spring ? 0.092 : hurdle ? 0.39 : bound ? 0.295 : falling ? 0.03 : loaded ? 0.05 : 0.202
-  const twist = spring || loaded ? 0.057 : falling ? -0.12 : bound ? 0.37 : 0.224
-  const lean = blend(0.058 + tilt * tuck, 0.085 + 0.16 * pace, extend)
+  const twist = spring || loaded ? 0.075 : falling ? -0.12 : bound ? 0.32 : 0.224
+  const lean = blend(0.058 + tilt * tuck + 0.047 * (fall - driveKnee), 0.085 + 0.16 * pace, extend)
   const bank = side * (launch || falling ? -0.174 : hurdle ? 0.135 : 0.057) * tuck * (1 - extend)
   const turn = side * blend(twist * (1 - 0.46 * fall), 0.16 * pace, extend)
   const unwind = from ? 1 - ramp(hang, 0, 0.158) : 0
-  hips.position.set(0, hip - blend(0.009 + tuck * 0.038, 0.011 + 0.031 * run, extend), 0)
-  hips.rotation.set(0, -0.31 * turn, bank * 0.52)
+  hips.position.set(-side * 0.019 * cast, hip - blend(0.008 + tuck * 0.041, 0.011 + 0.031 * run, extend), 0)
+  hips.rotation.set(0, -0.36 * turn - side * 0.086 * pace * cast, bank * 0.52)
   spine.rotation.set(lean, turn, bank)
   head.rotation.set(-0.68 * lean - 0.15 * (1 - rise) + 0.083 * fall, -0.56 * turn, -0.88 * bank)
   if (unwind) {
@@ -178,12 +188,12 @@ export function airborne(actor, s, vy) {
       bend = -0.83 + 0.39 * rise
       open = 0.43 + 0.16 * rise + 0.087 * variation
     } else if (bound) {
-      forward = lead ? 0.494 : -0.533
-      lift = lead ? 0.426 : 0.32
-      toe = lead ? 0.24 - 0.39 * rise : 0.95
-      reach = lead ? 1.03 : -1.27
-      bend = lead ? -0.74 : -1.375
-      open = 0.23
+      forward = lead ? 0.48 : -0.536
+      lift = lead ? 0.451 : 0.294
+      toe = lead ? 0.42 - 0.54 * rise : 0.99
+      reach = lead ? 0.84 : -1.08
+      bend = lead ? -0.86 : -1.4
+      open = 0.225
     } else if (hurdle) {
       forward = lead ? 0.169 : -0.177
       lift = lead ? 0.505 : 0.441
@@ -209,11 +219,15 @@ export function airborne(actor, s, vy) {
     const trailing = lead ? 0 : drive
     const landing = landingLead(profile, d, lead, speed) + trailing * (0.056 + 0.07 * run)
     const pitch = lead ? -0.052 * drive : trailing * (0.18 + 0.48 * run)
-    const stride = ramp(hang, 0.089, lead ? 0.379 : 0.305)
-    const fold = ramp(hang, 0.037, lead ? 0.27 : 0.353)
+    // The leading knee rises before the shin unfolds. The other shoe
+    // leaves the ground toe last, then the heel folds towards the seat.
+    const stride = ramp(hang, 0.064, lead ? 0.396 : 0.287)
+    const fold = ramp(hang, 0.034, lead ? 0.234 : 0.32)
     const stretch = extend + (1 - extend) * fall * (lead ? 0.43 : 0.24)
-    const footZ = blend(blend(lead ? 0.007 : -0.276, forward, stride), landing, stretch)
-    const clearance = (lift + 0.022 * variation) * (0.41 + 0.59 * fold)
+    const sweep = (lead ? -0.082 * driveKnee : 0.118 * fall) * pace
+    const footZ = blend(blend(lead ? 0.007 : -0.276, forward, stride) + sweep, landing, stretch)
+    const clearance = (lift + 0.022 * variation) * ((lead ? 0.43 : 0.24) * (1 - fold) + fold)
+        + (lead ? 0.044 * driveKnee : 0.066 * fall) * pace
     const footY = 0.079 + blend(clearance, trailing * (0.086 + 0.262 * run), stretch)
     const footX = thigh.position.x + blend(d * spread, restingStance(profile, d), extend)
     const legDrive = start ? ramp(hang, 0, lead ? 0.167 : 0.183) : 1
@@ -233,17 +247,19 @@ export function airborne(actor, s, vy) {
 
     // The hands keep travelling through the top of the arc. Let the
     // elbows open on descent before bracing for impact.
-    reach += (spring ? 0.8 : lead ? -0.51 : 0.43) * fall + 0.082 * variation
-    bend += 0.25 * fall
-    open += 0.26 * fall + 0.038 * variation
+    reach += (spring ? 0.8 : lead ? -0.41 : 0.39) * fall + 0.082 * variation
+    reach += (lead ? 0.16 : -0.23) * driveKnee * pace
+    bend += 0.24 * fall + (lead ? 0.21 : -0.1) * cast * pace
+    open += 0.24 * fall + 0.038 * variation + 0.078 * cast
     shoulder.rotation.set(reach, -d * 0.136, d * open)
-    elbow.rotation.set(bend, 0, 0)
+    elbow.rotation.set(min(-0.085, bend), 0, 0)
     wrist.rotation.set(-0.21 + 0.38 * fall, d * 0.063, -d * 0.17)
     brace(limb, side, pace, 0, extend)
-    const swing = start ? 1 - ramp(hang, 0, lead ? 0.224 : 0.205) : 0
+    const swing = start ? 1 - ramp(hang, 0, spring ? 0.256 : lead ? 0.224 : 0.205) : 0
     if (start) {
       const height = start.height + (lead ? 0.009 : 0.024) * rise
       shoulder.position.y = blend(height, shoulder.position.y, extend)
+      shoulder.position.z = blend(start.advance, (lead ? -0.024 : 0.024) * cast, 1 - swing)
     }
     if (swing) {
       shoulder.quaternion.slerp(start.shoulder, swing)
