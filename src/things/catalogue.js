@@ -94,7 +94,7 @@ export const creatures = {
   dog: entry('Dog', 'Patch', '', 'A piebald cur. “Cur” was the plain word for a mongrel or working dog.'),
   cat: entry('Cat', 'A tabby cat', '', 'Kept against rats and mice, and left to feed itself.'),
   gull: entry('Bird', 'Gulls', '', ''),
-  carthorse: entry('Horse', 'Cart horse', '', 'A strong horse of fourteen or fifteen hands, much smaller than a modern Shire. It pulls from a padded collar, and the cart’s shafts ride in the tugs of its saddle.'),
+  carthorse: entry('Horse', 'Cart horse', '', 'A strong horse of about thirteen to fifteen hands, much smaller than a modern Shire. It pulls from a padded collar, and the cart’s shafts ride in the tugs of its saddle.'),
   packhorse: entry('Horse', 'Pack horse', '', 'Small horses and ponies carried goods on wooden pack saddles where carts were not used, often from the country into the markets.'),
   carter: entry('Carter', 'A carman', '', 'A carter walked at his horse’s head. The City regulated London’s carmen and licensed the carts that worked its streets.'),
   packman: entry('Countryman', 'A countryman', '', 'Bringing goods in from the villages round London on a pack horse, led on foot.'),
@@ -102,6 +102,14 @@ export const creatures = {
   timber: entry('Goods', 'Deals and balks', '', 'Sawn boards and squared timber. Much of London’s came by water, landed at the wharves along Thames Street.'),
   pig: entry('Animal', 'Pigs', '', 'Kept in yards and back lanes even inside the walls. City orders against swine in the streets were made again and again.'),
   hen: entry('Bird', 'Hens', '', 'Kept in yards for eggs. The Poultry took its name from the poulterers who sold fowls there.'),
+  ridinghorse: entry('Horse', 'A saddle horse', '', 'Anyone who travelled far went on horseback, on a horse of his own or a hired hackney. Most were small by modern standards.'),
+  gentleman: entry('Rider', 'A gentleman', '', 'Riding in to the City on his own horse, with a saddle cloth and a bridle with a bit.'),
+  messenger: entry('Rider', 'A servant on an errand', '', 'Carrying letters or a message for his master. Letters went by hand, by carriers, or by the posts that kept horses on the main roads.'),
+  countryman: entry('Rider', 'A countryman', '', 'In from the villages round London on a small horse or a pony.'),
+  drover: entry('Drover', 'A drover', '', 'Cattle and sheep came to London on foot, driven by drovers to Smithfield, the live market outside the walls.'),
+  cattle: entry('Animal', 'Cattle', '', 'Smaller and more various in colour than most modern cattle, and usually horned. Many were driven from Wales and the north to be fattened near London.'),
+  sheep: entry('Animal', 'Sheep', '', 'Small, often horned, and white, grey, brown or black. Flocks were driven in to Smithfield and on to the butchers.'),
+  cur: entry('Dog', 'A dog', '', 'Mongrels and working curs were everywhere. Mastiffs guarded yards and were kept for baiting on Bankside.'),
   goose: entry('Bird', 'Geese', '', 'Driven in to London on foot, sometimes from far off. Michaelmas, at the end of September, was the season for a fat goose.'),
 }
 

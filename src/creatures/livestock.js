@@ -153,6 +153,7 @@ function goose(rig, r) {
 const makers = { pig, hen, goose }
 
 // plan: { seed, ground(x, z), flocks: [{ kind, n, area: [x0, x1, z0, z1] }] }
+// A flock may give a spot instead of an area: at: [x, z] and r, its reach.
 export function livestock(root, plan) {
   const r = rng(plan.seed ^ 913)
   const rig = herd(root, 'Livestock')
@@ -160,10 +161,11 @@ export function livestock(root, plan) {
   for (const f of plan.flocks)
     for (let i = 0; i < f.n; i++) {
       const m = makers[f.kind](rig, r)
-      const [x0, x1, z0, z1] = f.area
+      const area = f.area || [f.at[0] - (f.r || 2), f.at[0] + (f.r || 2), f.at[1] - (f.r || 2), f.at[1] + (f.r || 2)]
+      const [x0, x1, z0, z1] = area
       const a = {
         ...m,
-        area: f.area,
+        area,
         x: x0 + r() * (x1 - x0),
         z: z0 + r() * (z1 - z0),
         a: r() * PI * 2,

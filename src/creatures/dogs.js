@@ -1,0 +1,215 @@
+// Dogs and cats about a place. A dog noses about a spot it keeps to, or
+// follows its owner (a drover, say) and noses about when he stops; it gets
+// out of the way of Will, of anyone running and of carts and horses. A cat
+// sits on a sill or a roof, watches who passes and flicks its tail. All of a
+// place's dogs and cats are one skinned mesh.
+import { herd } from './rig.js'
+import { dog, cat, walk } from './beasts.js'
+import { blocked } from '../places/place.js'
+import { rng } from '../motion.js'
+
+const { sin, cos, PI, abs, max, min, hypot, atan2 } = Math
+const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
+const angle = (a) => atan2(sin(a), cos(a))
+
+// plan: { seed, ground, dogs: [{ at: [x, z], r, n, kind }], cats: [{ at:
+// [x, y, z], a }] }. Followers are added with follow(owner) before bake().
+export function pets(root, plan) {
+  const r = rng(plan.seed * 389 + 5)
+  r()
+  const rig = herd(root, 'Dogs and cats')
+  const dogs = [],
+    cats = []
+  let n = 0
+  function addDog(spot, owner = null) {
+    const m = dog(rig, rig.top, plan.seed * 17 + ++n * 101, spot?.kind || null)
+    const [x, z] = spot ? spot.at : [owner.x, owner.z]
+    const d = {
+      m,
+      spot,
+      owner,
+      x,
+      z,
+      a: r() * PI * 2,
+      v: 0,
+      goal: null,
+      mode: 'nose',
+      until: r() * 3,
+      head: 0,
+    }
+    dogs.push(d)
+    return d
+  }
+  for (const spot of plan.dogs || []) for (let i = 0; i < (spot.n || 1); i++) addDog(spot)
+  for (const spot of plan.cats || []) {
+    const m = cat(rig, rig.top, plan.seed * 23 + ++n * 97)
+    m.root.position.set(...spot.at)
+    m.root.rotation.y = spot.a || 0
+    cats.push({ m, spot, look: 0, flick: 0 })
+  }
+  for (const f of plan.followers || []) addDog(null, f)
+  const mesh = dogs.length || cats.length ? rig.bake(1000) : null
+  if (mesh) mesh.frustumCulled = false
+  let emit = null,
+    solids = () => []
+  const free = (x, z) => {
+    const b = solids() || []
+    return !b.length || !blocked(b, x, z, 0.25)
+  }
+  function choose(d) {
+    // A new place to nose at, near the spot or near the owner.
+    const [cx, cz] = d.owner ? [d.owner.x - sin(d.owner.a) * 2, d.owner.z - cos(d.owner.a) * 2] : d.spot.at
+    const R = d.owner ? 2.5 : d.spot.r || 5
+    for (let k = 0; k < 6; k++) {
+      const a = r() * PI * 2,
+        q = R * Math.sqrt(r())
+      const g = [cx + sin(a) * q, cz + cos(a) * q]
+      if (free(...g)) return g
+    }
+    return [cx, cz]
+  }
+  function think(d, t, threats) {
+    // Out of the way of whatever comes too close.
+    let worst = null,
+      most = 0
+    for (const p of threats) {
+      const dist = hypot(p.x - d.x, p.z - d.z)
+      const fear = p.reach / max(0.2, dist)
+      if (fear > 1 && fear > most) {
+        most = fear
+        worst = p
+      }
+    }
+    if (worst) {
+      if (d.mode !== 'shy' && emit && r() < 0.25) emit('bark', { x: d.x, z: d.z })
+      d.mode = 'shy'
+      d.until = t + 1 + r()
+      // Off to the side of the threat's way, rather than straight ahead of it.
+      const away = atan2(d.x - worst.x, d.z - worst.z)
+      const side = worst.a !== undefined ? worst.a + (angle(away - worst.a) > 0 ? PI / 2 : -PI / 2) : away
+      for (const a of [side, away, side + 0.6, side - 0.6]) {
+        const g = [d.x + sin(a) * (worst.reach + 1), d.z + cos(a) * (worst.reach + 1)]
+        if (free(...g)) {
+          d.goal = g
+          break
+        }
+      }
+      return
+    }
+    if (d.owner) {
+      // Keep up with the owner, then nose about near him while he stands.
+      const far = hypot(d.owner.x - d.x, d.owner.z - d.z)
+      if (far > 3.5 || (d.owner.speed > 0.2 && far > 2.2)) {
+        d.mode = 'follow'
+        d.goal = [d.owner.x - sin(d.owner.a) * 1.6 + cos(d.owner.a) * 0.7, d.owner.z - cos(d.owner.a) * 1.6 - sin(d.owner.a) * 0.7]
+        return
+      }
+    }
+    if (t < d.until) return
+    if (d.mode === 'sniff') {
+      d.mode = 'nose'
+      d.goal = choose(d)
+      d.until = t + 8
+    } else {
+      d.mode = 'sniff'
+      d.goal = null
+      d.until = t + 2 + r() * 5
+    }
+  }
+  function move(d, t, dt) {
+    let want = 0
+    if (d.goal) {
+      const dx = d.goal[0] - d.x,
+        dz = d.goal[1] - d.z
+      const dist = hypot(dx, dz)
+      if (dist < 0.2) {
+        d.goal = null
+        if (d.mode === 'nose' || d.mode === 'shy') d.until = 0
+      } else {
+        const turn = angle(atan2(dx, dz) - d.a)
+        d.a += clamp(turn, -dt * 4, dt * 4)
+        const pace = d.mode === 'shy' ? 2.2 : d.mode === 'follow' ? max(1.1, (d.owner?.speed || 0) * 1.4) : 0.7
+        want = pace * clamp(1 - abs(turn) / 2) * clamp(dist / 0.5, 0.3, 1)
+      }
+    }
+    d.v += (want - d.v) * clamp(dt * 4)
+    const nx = d.x + sin(d.a) * d.v * dt,
+      nz = d.z + cos(d.a) * d.v * dt
+    // Into a solid only if already in one (and so getting out of it).
+    if (d.v < 0.01 || free(nx, nz) || !free(d.x, d.z)) {
+      d.x = nx
+      d.z = nz
+    } else {
+      d.goal = null
+      d.v = 0
+      d.until = 0
+    }
+    const m = d.m
+    m.root.position.set(d.x, plan.ground(d.x, d.z), d.z)
+    m.root.rotation.y = d.a
+    // Nose down while sniffing and on the scent, up when trotting.
+    const down = d.mode === 'sniff' ? 1 : d.mode === 'nose' ? 0.45 : 0
+    d.head += (down - d.head) * clamp(dt * 3)
+    walk(m, t, dt, d.v, d.head * 0.9, d.mode === 'sniff' ? 0.4 * sin(t * 0.9 + m.seed * 6) : 0)
+    // The tail wags while it noses about.
+    m.named.tail.rotation.z += (d.mode === 'shy' ? 0 : 0.35) * sin(t * 9 + m.seed * 5)
+  }
+  return {
+    mesh,
+    dogs,
+    cats,
+    attach(effect, blocks) {
+      emit = effect
+      if (blocks) solids = typeof blocks === 'function' ? blocks : () => blocks
+    },
+    // threats: { x, z, reach, a } for Will, runners and moving teams.
+    update(t, dt, will, threats) {
+      if (!mesh) return
+      let near = 1e9
+      for (const d of dogs) near = min(near, hypot(will.x - d.x, will.z - d.z))
+      for (const c of cats) near = min(near, hypot(will.x - c.spot.at[0], will.z - c.spot.at[2]))
+      mesh.visible = near < 90
+      if (!mesh.visible) return
+      dt = min(dt, 0.1)
+      for (const d of dogs) {
+        // A follower is out of sight with its owner, and comes back at his heel.
+        if (d.owner?.away) {
+          d.m.root.scale.setScalar(1e-5)
+          d.x = d.owner.x
+          d.z = d.owner.z
+          d.mode = 'follow'
+          continue
+        }
+        d.m.root.scale.setScalar(d.m.size)
+        think(d, t, threats)
+        move(d, t, dt)
+      }
+      for (const c of cats) {
+        // Watch Will while he is near; otherwise look about now and then.
+        const dx = will.x - c.spot.at[0],
+          dz = will.z - c.spot.at[2]
+        const turn = angle(atan2(dx, dz) - (c.spot.a || 0))
+        const want = hypot(dx, dz) < 8 && abs(turn) < 1.8 ? clamp(turn, -1.1, 1.1) : 0.6 * sin(t * 0.13 + c.m.seed * 9) ** 5
+        c.look += (want - c.look) * clamp(dt * 2.5)
+        c.m.named.neck.rotation.y = c.look * 0.4
+        c.m.named.head.rotation.y = c.look * 0.6
+        c.m.named.head.rotation.x = 0.08 * sin(t * 0.4 + c.m.seed * 3)
+        c.m.named.tail.rotation.y = 0.12 * sin(t * 2.3 + c.m.seed * 7) ** 7
+      }
+    },
+    things(cards) {
+      if (!mesh?.visible) return []
+      return [
+        ...dogs.filter((d) => !d.owner?.away).map((d) => ({ x: d.x, y: 0.45 * d.m.size, z: d.z, r: 0.35, thing: cards.cur })),
+        ...cats.map((c) => ({ x: c.spot.at[0], y: c.spot.at[1] + 0.15, z: c.spot.at[2], r: 0.2, thing: cards.cat })),
+      ]
+    },
+    dispose() {
+      if (!mesh) return
+      mesh.removeFromParent()
+      mesh.skeleton.dispose()
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    },
+  }
+}
