@@ -114,16 +114,22 @@ export const bank = {
     const [lx, lz] = toLocal(x, z)
     return open(lx, lz, r)
   },
-  groundAt(x, z) {
+  groundAt(x, z, streetOnly = false) {
+    if (!streetOnly && bank.entries?.upper?.contains(x, z)) return bank.entries.upper.y
     const [lx, lz] = toLocal(x, z)
     return lift + (lz < 0 ? 0.063 : inCrow(lx, lz) ? 0.045 : 0.028)
   },
-  setDown: () => lift + 0.052,
+  setDown(x, z, level) {
+    bank.entries?.setDown(x, z, level)
+    return bank.entries?.upper?.y ?? lift + 0.052
+  },
   roomAt(x, z) {
     const [lx, lz] = toLocal(x, z)
     return inCrow(lx, lz) ? crow : bank.entries?.roomAt(lx, lz)
   },
   walled(e, p) {
+    const upstairs = bank.entries?.wall(e)
+    if (upstairs != null) return upstairs
     const [x, z] = toLocal(e.x, e.z),
       y = e.y - lift
     return (
@@ -182,6 +188,7 @@ export const bank = {
 
 function block(x, z, X, Z, high = true) {
   quayBlocks.push({ x, z, X, Z, high })
+  return quayBlocks.at(-1)
 }
 
 // Fit the builder's local addresses to the world once. The old addresses

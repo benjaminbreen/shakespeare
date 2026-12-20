@@ -1,3 +1,4 @@
+import { advanceRooms, finishRooms, startRooms } from './house-life.js'
 // One frame of the game, in a fixed order.
 import { sound } from '../sound.js'
 import { G, $, params, min } from './session.js'
@@ -71,6 +72,7 @@ function render(now) {
   }
   hideToast()
   voice()
+  advanceRooms(dt)
   G.thief.before()
   walk(dt)
   onFoot()
@@ -136,6 +138,7 @@ function render(now) {
     city: G.city,
   })
   G.thief.pose()
+  finishRooms(dt)
   if (!params.has('check') || !window.skipDrawing)
     draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
   if (!G.ready && ++frames >= 2) {
@@ -146,5 +149,6 @@ function render(now) {
 }
 
 export function startLoop() {
+  startRooms()
   requestAnimationFrame(render)
 }

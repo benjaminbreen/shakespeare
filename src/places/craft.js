@@ -4,6 +4,7 @@ import { rng } from '../motion.js'
 import { glassMap, paneSample } from './glazing.js'
 import { wind, breeze, indoors, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
 import { oakMaterial, cutBoards, finishVessels } from './oak.js'
+import { mountFittings } from '../things/fittings.js'
 import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
 export { wind, breeze, indoors }
@@ -797,6 +798,9 @@ export class Frame extends Timber {
         o.material === mats.quarries || o.material === mats.scatter) o.castShadow = false
       o.name = 'Surface · ' + Object.keys(mats).find((k) => mats[k] === o.material)
     }
+    if (this.fittings) mountFittings(this, this.g.children.slice(n), mats)
+    this.looseItems?.install(this.g.children.slice(n), mats)
+    this.looseItems = null
     if (this.boards) this.boards.length = 0
     // Lit windows stay with the group, so they go when the group is dropped.
     if (this.lit?.length) {

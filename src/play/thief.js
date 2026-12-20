@@ -306,7 +306,7 @@ export function lightFingers(g, scene) {
     const { p, yaw, t } = g,
       heist = here.heist
     const m = mover().motion
-    const ready = !g.ride && !m.air && !m.squat && !m.climb && !g.props?.held
+    const ready = !g.ride && !m.air && !m.squat && !m.climb && !g.props?.held && !g.will?.carryingWare && !g.rest
     const site = eye(p, 1.05)
     const spare = pockets.get('spare')
     if (spare && locked() && !heist.guard.down) {
@@ -476,7 +476,7 @@ export function lightFingers(g, scene) {
       !m.climb &&
       !m.squat &&
       !g.ride &&
-      !g.props?.held &&
+      !g.props?.held && !g.will?.carryingWare && !g.rest &&
       !here?.heist?.guard.option &&
       !here?.heist?.guard.danger &&
       !here?.heist?.guard.locked &&

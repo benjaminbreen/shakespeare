@@ -5,11 +5,13 @@ import * as T from 'three'
 import { G, $, hypot, vec } from './session.js'
 import { cam } from './stage.js'
 import { help } from './panels.js'
-import { pause } from './front.js'
+import { pause, paused } from './front.js'
+import { heartHud } from './hearts.js'
 
 // Seconds of play for which the title stands before it gives way.
 const titleFor = 6
 let header,
+  hearts,
   cameo,
   played = 0,
   held = false,
@@ -176,6 +178,7 @@ function likeness(canvas) {
 
 export function startHud() {
   header = $('hud').querySelector('header')
+  hearts = heartHud($('hud'))
   cameo = $('cameo')
   sitter = likeness($('likeness'))
   try {
@@ -212,6 +215,7 @@ export function startHud() {
 // Each frame of play.
 export function hud(dt) {
   if (!G.mode) played += dt
+  hearts(dt, G.ready && !G.mode && !paused() && !G.writing?.active())
   face()
   awareness()
   courseHud()

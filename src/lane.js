@@ -607,6 +607,7 @@ export function makeLane(scene, block, register, cargo) {
   const lime = [0xffe9c0, 0xffffe9, 0xe8d4aa, 0xe2a576, 0xe9cda6, 0xd6cab2, 0xffeacb, 0xf5ddac]
   const slate = [0xe1b898, 0xf6dccc, 0xf3e2da, 0xe1d5c1, 0xaaacb3, 0xfff1cf]
   function house(x, z, sx, sz, w, d, levels, opt = {}) {
+    const architecture = { floors: [], along: true }
     const address = seed
     const { inn = false, quality = 2, shop, sign, brick = false } = opt
     const P = frame(x, z, sx, sz),
@@ -708,10 +709,7 @@ export function makeLane(scene, block, register, cargo) {
       cask(P, -2.361, 0.692, 0.37, 0.89)
     } else {
       if (quality && !register) solid(P, 0, -d / 2, w, d)
-      // Two rows of distant roofs stand over the lane. Their solid bases
-      // would run through the rooms of the nearer houses.
-      const roofOnly = register && !quality && z > 20 && abs(x) < 21
-      if ((!quality || !register) && !roofOnly)
+      if (!quality || !register)
         box(P, 0, eave * 0.5, -d / 2, w, eave, d, brick ? 0xffffff : col, brick ? 'brick' : 'plaster')
       if (quality > 0) {
         const du = w * 0.295
@@ -723,7 +721,7 @@ export function makeLane(scene, block, register, cargo) {
             trade === 'fruit' ? 'Fruiterer’s shop' : shop ? 'Grocer’s shop' : 'Private house'
           register({
             x, z, a: Math.atan2(sx, sz), width: w, depth: d, doorX: -du, doorWidth, doorHeight,
-            stain: paint, trade, name, seed: address, windowX: w * (shop ? 0.154 : 0.133),
+            architecture, stain: paint, trade, name, seed: address, windowX: w * (shop ? 0.154 : 0.133),
             leadwork: paneUV(P.glazing, w * 0.417, 1.37, Math.max(2, Math.round(w * 0.417 / 0.5))),
           })
         } else box(P, 0, 0.235, 0, w + 0.094, 0.47, 0.17, 0xae9581, 'stone')
@@ -774,7 +772,15 @@ export function makeLane(scene, block, register, cargo) {
       const h = i === 0 ? eave : R(2.34, 2.783)
       if (i > 0) {
         front += i === 1 ? jet : R(0.129, 0.287)
-        box(P, 0, y + h / 2, (front - d) / 2, w, h, d + front, col, 'plaster')
+        architecture.floors.push({ y, h, z: front })
+        if (register && quality && !inn) {
+          // Leave the interior clear. The floor and its hatch belong to
+          // the room, while the four exterior walls stay with the street.
+          for (const side of [-1, 1]) {
+            box(P, side * (hw - .04), y + h / 2, (front - d) / 2, .08, h, d + front, col, 'plaster')
+            box(P, 0, y + h / 2, side > 0 ? front - .04 : .04 - d, w - .16, h, .08, col, 'plaster')
+          }
+        } else box(P, 0, y + h / 2, (front - d) / 2, w, h, d + front, col, 'plaster')
       }
       const f = front + 0.048
       box(P, 0, y + h - 0.067, f, w + 0.174, 0.171, 0.212, beam)
@@ -908,6 +914,7 @@ export function makeLane(scene, block, register, cargo) {
       y += h
     }
     const ridge = y + gableHeight
+    Object.assign(architecture, { ridge, eave: y, front, offset: cap })
     for (const v of [front, -d]) {
       face('plaster', col, P(-hw, y, v), P(hw, y, v), P(cap + 0.013, ridge, v), P(cap - 0.013, ridge, v))
       if (v === front && quality > 0) {
@@ -980,6 +987,7 @@ export function makeLane(scene, block, register, cargo) {
     const cx = pick([-1, 1]) * w * 0.212,
       cz = -R(1.21, d * 0.81),
       Y = ridge + R(0.493, 1.784)
+    architecture.chimney = [cx, Y, cz]
     box(P, cx, (y + Y) * 0.5, cz, 0.734, Y - y, 0.671, 0xe2c6b7, 'brick')
     box(P, cx, Y - 0.158, cz, 0.874, 0.123, 0.818, 0xb6876e)
     box(P, cx, Y + 0.046, cz, 0.96, 0.133, 0.921, 0xbb7b5a)
@@ -1021,7 +1029,9 @@ export function makeLane(scene, block, register, cargo) {
     }
     for (let j = 0; j < 2; j++)
       for (let i = 0; i < 7; i++) {
-        house(s * (7.37 + i * 8.76), 21 + j * 18 + R(1, 6), 0, -1, R(7, 8.3), 9, pick([2, 3, 4]), {
+        // Move the backdrop past the rear walls of the playable houses.
+        // Keep the same sequence of draws for the next row's addresses.
+        house(s * ((register ? 17.39 : 7.37) + i * 8.76), 21 + j * 18 + R(1, 6), 0, -1, R(7, 8.3), 9, pick([2, 3, 4]), {
           quality: 0,
         })
       }

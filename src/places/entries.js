@@ -3,6 +3,7 @@ import { Frame, stocks } from './craft.js'
 import { makeLeaf, strikeLeaf, stepLeaf } from './leaf.js'
 import { lamplight } from './hearth.js'
 import { furnishStreet } from './interiors.js'
+import { groundStairs, chamber } from './chambers.js'
 import { streetLight } from '../houses/light.js'
 import { S } from '../settings.js'
 import { windowLight, waver } from './effects.js'
@@ -31,14 +32,27 @@ function pentice(b, q) {
       const u = w * (j / n - 0.5), v = u + w / n - 0.004
       const color = canvas ? (j % 3 ? q.stain : 0xffdda0) : j % 3 ? boards : 0x92613e
       if (canvas) b.wall([u, lip], [v, lip], -0.155, 0, color, 'cloth')
-      b.face([u, 0.24, 0.03], [v, 0.24, 0.03], [v, 0, lip], [u, 0, lip],
+      const rise = q.balcony ? 0 : .24
+      b.face([u, rise, 0.03], [v, rise, 0.03], [v, 0, lip], [u, 0, lip],
         color, canvas ? 'cloth' : 'wood', [0.13, 0.88])
     }
     b.box(0, -0.046, lip - 0.032, w + 0.05, 0.098, 0.096, 0x573522, null, 'wood')
     b.box(0, -0.016, lip + 0.02, w + 0.08, 0.019, 0.029, 0xc49759, null, 'wood')
     for (const s of [-1, 1]) {
       const at = s * (w / 2 - 0.09)
-      b.beam([at, 0.18, 0], [at, -0.054, lip], 0.075, 0.091, 0x583222)
+      if (q.balcony) {
+        // Keep the central lip free for a handhold and a drop to the street.
+        const oak = (x,y,z,w,h,d,c) => b.box(x,y,z,w,h,d,c,null,'wood')
+        for (const z of [lip-.08,lip-.48,lip-.88]) {
+          oak(at,.336,z,.093,.72,.093,0x744120)
+          oak(at,.74,z,.127,.068,.127,0xc08c54)
+        }
+        oak(at,.699,lip-.59,.102,.063,1.15,0xa57444)
+        oak(at,.374,lip-.59,.074,.052,1.15,0x684327)
+        oak(at-.17*s,.699,lip-.08,.434,.064,.086,0xa57444)
+        oak(at-.325*s,.34,lip-.08,.08,.72,.08,0x76412d)
+      }
+      b.beam([at, q.balcony ? -.045 : .18, 0], [at, -0.054, lip], 0.075, 0.091, 0x583222)
       b.beam([at, -0.48, 0], [at, -0.029, lip * 0.77], 0.053, 0.063, 0x6e452c)
     }
   })
@@ -75,7 +89,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   const key = (x, z) => x * 65536 + z
   const neighbours = (x, z) => cells.get(key(cell(x), cell(z)))
   const frustum = new T.Frustum(), projection = new T.Matrix4()
-  let last, screens, here, fixed, lastHour
+  let last, screens, here, fixed, lastHour, upper
   const panel = new T.Object3D()
   // A larger grid is enough for door motions and the little roofs.
   // Fit a whole activation radius in one cell in either direction.
@@ -151,6 +165,8 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     q.awningWidth ||= min(3.24, w * 0.48)
     q.lip = built ? 1.24 : bank && !['inn', 'house'].includes(q.trade) ? 1.76 : 1.38
     q.top = built ? 2.42 : 2.48
+    q.balcony = !built && q.architecture?.floors.length && q.awningWidth>1.94 &&
+      ['house','inn','goldsmith'].includes(q.trade) && ((q.seed>>>6)%3===0)
     const i = square(x), j = square(z), k = key(i, j)
     if (!district.has(k)) district.set(k, {
       lots: [], x: (i + 0.5) * size, z: (j + 0.5) * size, roof: new T.Group(),
@@ -210,6 +226,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     if (q.room) return
     const group = q.room = new T.Group()
     group.name = q.name
+    group.userData.owner = q.id
     q.lamps = []
     q.sky = new T.Vector3(...q.viewAt([q.windowX, 1.78, -0.52]))
     root.add(group)
@@ -235,6 +252,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     }
     b.local(q.x, q.baseY, q.z, q.a, () => {
       const item = furnishStreet(b, options)
+      groundStairs(b,q,options)
       const people = item.seller ? [item.seller] : item.seats || []
       q.people = people.map(([x, z, a], i) => ({
         counter: item.seller && q.box(x, z, 0.41, 0.37, false),
@@ -254,6 +272,11 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     if (q.leaf) release(q.leaf)
     q.leaf = null
     if (q.room) {
+      for (const room of q.chambers?.values() || []) {
+        room.field?.map.dispose()
+        release(room.room)
+      }
+      q.chambers = q.storeys = null
       q.field?.map.dispose()
       q.field = q.solids = null
       release(q.room)
@@ -352,8 +375,9 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   // Use the same field looking through the open door and crossing it.
   // Build it on first sight, never for a closed house or on low detail.
   function field(cam) {
-    if (fixed) return fixed.field ??= streetLight(fixed, fixed.solids)
-    let target = here
+    if (upper?.outside) return null
+    if (!upper && fixed) return fixed.field ??= streetLight(fixed, fixed.solids)
+    let target = upper || here
     if (!target) {
       let nearest = 6
       for (const q of active) if (q.room?.visible) {
@@ -369,11 +393,11 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     // The street frees a streamed room here, or the entire district
     // on travel. Register the texture with the latter disposal pass too.
     target.room.userData.surface = f.map
-    f.open = target.swing
+    f.open = target.swing ?? 0
     return f
   }
   function light(t, cam, lamps, inside) {
-    const room = fixed || (here?.room && here)
+    const room = upper?.outside ? null : upper || fixed || (here?.room && here)
     if (inside && !room) return
     const candidates = []
     const gather = q => {
@@ -412,6 +436,146 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     })
   }
   const roomAt = (x, z) => neighbours(x, z)?.find((q) => q.has(x, z))
+  function getRoom(q,level) {
+    if (!level) return null
+    q.chambers ??= new Map()
+    if (!q.chambers.has(level)) {
+      const next = chamber(root,q,level,local,bank)
+      next.room.userData.owner = q.id
+      next.room.visible = false
+      q.chambers.set(level,next)
+    }
+    return q.chambers.get(level)
+  }
+  function warmFloor(q,level) {
+    if (q?.storeys?.[level] && level>0) return getRoom(q,level)
+  }
+  function activate(next) {
+    if (upper) upper.room.visible = false
+    upper = next
+    if (upper) upper.room.visible = true
+  }
+  function setDown(x,z,level) {
+    activate(null)
+    if (!level) return
+    const [u,v] = local(x,z)
+    const q = neighbours(u,v)?.find(lot=>lot.architecture && lot.has(u,v,lot.architecture.front+.01))
+    if (!q || level < q.baseY+lift+1.9 || level > q.baseY+lift+q.architecture.ridge+.35) return
+    furnish(q)
+    const i = q.storeys?.findIndex(f=>abs(q.baseY+lift+f.y-level)<.13)
+    if (i>0) activate(getRoom(q,i))
+  }
+  function wall(e) {
+    if (!upper) return
+    if (upper.roof) return e.y < upper.y+.13
+    return e.y < upper.y+.12 || e.y > upper.ceiling || !upper.contains(e.x,e.z)
+  }
+  // Climb with the same alternating hand and foot pose as the market
+  // ladders. Keep a continuous world height as the active floor changes.
+  function cross(s, q, level, target, a, ledge = false, view = null) {
+    const m = s.motion
+    if (m.climb || m.air || m.grip) return
+    const next = getRoom(q,target)
+    const leaving = target < level
+    const hatch = !ledge && (leaving ? upper : next)?.hatch
+    const floor = q.baseY+lift+(bank ? .028 : q.floor)
+    const low = floor+(ledge?q.top:0)
+    const from = upper?.y ?? low, to = next?.y ?? low
+    const x = s.x, z = s.z, angle = s.angle
+    const [endX,endZ] = q.at(a.stepX,a.stepZ)
+    const heading = PI-q.yaw+a.yaw
+    const turn = Math.atan2(sin(heading-angle),cos(heading-angle))
+    // Move the lens out of the wall as Will goes through a casement.
+    // A manual turn takes over immediately, and first person keeps its view.
+    let lastYaw = view?.yaw ?? q.yaw
+    const side = sin(lastYaw - q.yaw) < 0 ? -1 : 1
+    const targetView = q.yaw + side * (leaving ? .77 : .25)
+    const pan = view && !view.first && Math.atan2(sin(targetView-lastYaw),cos(targetView-lastYaw))
+    let lastPan = 0
+    const duration = ledge ? .91 : .47+abs(to-from)*(leaving ? .41 : .49)
+    const blend = (a,b,t)=>a+t*(b-a)
+    const ramp = t=>{ t=min(1,max(0,t));return t*t*(3-2*t) }
+    let changed = false
+    s.freeFeet = true
+    s.vx=s.vz=0
+    m.queue=m.squat=m.land=m.skid=m.vy=0
+    m.climb = {
+      storey:true, t:0, weight:0, stride:0,
+      step(s,dt,sound) {
+        const t = min(1,this.t+=dt/duration)
+        const start = ramp(t/.226), end = ramp((t-.798)/.202)
+        const u = ledge ? ramp(t) : max(0,min(1,(t-.14)/.709))
+        const ascent = leaving ? 1-u : u
+        if (hatch) hatch.move?.(ramp(t/.18)*ramp((1-t)/.19))
+        const stride = ascent * Math.round(abs(to-from)/.277)
+        this.weight = start*(1-end)
+        if (!ledge && this.weight>.4 && Math.floor(stride)!==Math.floor(this.stride)) sound('rung',s)
+        this.stride = stride
+        s.vx=s.vz=0
+        s.angle=angle+turn*start
+        if (ledge) {
+          if (pan && view.yaw === lastYaw) {
+            const amount = ramp((t-.09)/.85)
+            view.yaw += (amount-lastPan)*pan
+            lastPan = amount
+            lastYaw = view.yaw
+          }
+          s.x=blend(x,endX,u)
+          s.z=blend(z,endZ,u)
+        } else {
+          const foot = .32+(1-ascent)*a.run
+          const [X,Z] = q.at(a.x+a.dx*foot,a.z+a.dz*foot)
+          s.x=blend(blend(x,X,start),endX,end)
+          s.z=blend(blend(z,Z,start),endZ,end)
+        }
+        if (!changed && u>.5) {
+          activate(next)
+          changed = true
+        }
+        s.y=blend(from,to,u)-(upper?.y ?? floor)+(ledge ? .39*sin(PI*t) : .026*sin(PI*stride)*this.weight)
+        if (t<1) return
+        m.climb=null
+        m.land=.16
+        m.impact=.37
+        s.freeFeet=false
+        s.y = ledge && leaving ? q.top : 0
+      },
+    }
+  }
+  function stairOffer(s, offer, x, z) {
+    const actor=s.walker
+    if (actor.motion.climb || actor.motion.air || actor.motion.grip) return false
+    const ledge = !upper && actor.y>1.97
+    const q=upper?.lot || (ledge ? neighbours(x,z)?.find(q=>{
+      const at=q.rel(x,z)
+      return abs(at.x-q.windowX)<q.awningWidth/2+.066 && at.z>q.lip-.92 && at.z<q.lip+.14
+    }) : roomAt(x,z))
+    if (!q) return false
+    if (ledge) furnish(q)
+    if (!q.storeys) return false
+    const level=upper?.level || 0, f=q.storeys[level]
+    const at=q.rel(x,z)
+    if (!ledge && actor.y>.13) return false
+    if (!ledge) {
+      const distance = a=> a ? Math.hypot(at.x-a.stepX,at.z-a.stepZ) : Infinity
+      const down=distance(f.down), up=distance(f.up)
+      if (min(up,down)<1.03) {
+        const rise=up<down, a=rise?f.up:f.down, target=level+(rise?1:-1)
+        const label = rise ? q.storeys[target].roof ? 'Climb through the roof hatch' :
+          'Climb '+(a.run>.75?'stairs':'ladder')+' · '+q.storeys[target].name :
+          'Descend · '+(q.storeys[target].name || q.name)
+        offer(label,()=>cross(actor,q,level,target,a))
+        return true
+      }
+    }
+    if ((ledge || level===1) && !q.storeys[1].garret && !q.storeys[1].roof &&
+        abs(at.x-q.windowX)<1.03 && (ledge || at.z>f.front-1.29)) {
+      const a={stepX:q.windowX,stepZ:ledge?q.storeys[1].front-.985:q.lip-.335,yaw:ledge?0:PI}
+      offer(ledge?'Climb in · Bedchamber':q.balcony?'Climb out · Balcony':'Climb out · Window ledge',()=>cross(actor,q,level,1-level,a,true,s))
+      return true
+    }
+    return false
+  }
   const extendsWalk = (x, z) => !!neighbours(x, z)?.some((q) => q.has(x, z, 0.83))
   function impact(start, end, radius, kind, speed) {
     if (kind === 'barrel' ? speed < 4 : !['pike', 'club'].includes(kind)) return false
@@ -461,7 +625,8 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       })
       return true
     }
-    if (grip || actor.y > 0.25) return false
+    if (stairOffer(s,offer,x,z)) return true
+    if (upper || actor.motion.climb || grip || actor.y > 0.25) return false
     const inside = roomAt(x, z)
     for (const q of inside ? [inside] : active) {
       const at = q.rel(x, z)
@@ -497,5 +662,6 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     }
     return false
   }
-  return { register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field }
+  return { register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
+    setDown, wall, warmFloor, get upper() { return upper } }
 }

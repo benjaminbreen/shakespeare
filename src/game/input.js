@@ -4,6 +4,7 @@ import { G, $, hypot, max, clamp } from './session.js'
 import { world } from './stage.js'
 import { close, roam } from './panels.js'
 import { action } from './interact.js'
+import { tableware } from '../things/tableware.js'
 import { tips } from './pointer.js'
 
 let stick, knob
@@ -107,7 +108,7 @@ export function startInput() {
           if (e.type === 'pointerup' && drag.travel < 7 && e.button === 0 && !G.mode) {
             // A press that does not move, on a named thing, keeps its note
             // open. Otherwise a quick click swings or throws what Will holds.
-            const taken = !G.props?.held && tips.click(e)
+            const taken = !tableware.held && !G.props?.held && tips.click(e)
             if (!taken && e.timeStamp - drag.start < 350) action('KeyQ')
           }
           G.drag = null

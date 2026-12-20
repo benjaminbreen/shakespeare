@@ -60,6 +60,7 @@ export function indoors(dt) {
       const a = atan2(p.x - x, p.z - z) - angle
       const yaw = atan2(sin(a), cos(a))
       const lookUp = !quiet && abs(yaw) < 1.47 && hypot(x - p.x, z - p.z) < 4.3
+      const alarm = G.houseFire?.room===q && G.houseFire.age!=null && !place.entries.upper
       const pair = q.trade === 'inn' && q.people.length === 2
       const turn = index ? phrase > 4.36 && phrase < 7.64 : phrase < 3.77 || (phrase > 8.1 && phrase < 8.95)
       if (m.seat !== seat) seat.seen = false
@@ -73,6 +74,21 @@ export function indoors(dt) {
           ? { yaw: 0.07 * sin(t * 0.9 + slot), pitch: -0.022 + 0.055 * sin(t * (turn ? 3.7 : 2.1)) }
           : { yaw: 0.16 * sin(t * 0.88 + slot), pitch: -0.23 + 0.12 * sin(t * 0.61 + slot) }
       const speaking = seat.counter ? attending && since > 0.21 && since < 2.28 : pair && !attending && turn
+      if (alarm) {
+        const aim = atan2(G.houseFire.x-x,G.houseFire.z-z)
+        const turn = atan2(sin(aim-angle),cos(aim-angle))
+        seat.startled = Math.min(1,(seat.startled || 0) + 3*dt)
+        m.root.rotation.y += turn*seat.startled
+        m.update(t,dt,0,'idle',undefined,{brow:1.6,jaw:.41,emotion:'wary',look:{yaw:0,pitch:.13}})
+        m.spine.rotation.x -= .13*seat.startled
+        for (const limb of m.limbs) {
+          limb.shoulder.rotation.x -= .53*seat.startled
+          limb.elbow.rotation.x -= .87*seat.startled
+        }
+        m.seat = seat
+        continue
+      }
+      seat.startled = 0
       m.update(t, m.seat === seat ? dt : 0.6, 0, seat.counter ? 'idle' : 'sit', undefined, {
         look, speaking, bench: !seat.counter, table: q.trade === 'inn',
       })

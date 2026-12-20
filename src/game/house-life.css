@@ -1,0 +1,54 @@
+/* Leave a row for the secondary actions when more than one thing is
+   within reach. Keep the keys above the stick and the jump control. */
+#hud:has(#houseActions button:not([hidden])) {
+  --house-row: max(14%, 128px);
+}
+#hud:has(#houseActions button:not([hidden])) #use {
+  bottom: var(--house-row);
+  transition: none;
+}
+#houseActions {
+  position: absolute;
+  bottom: calc(var(--house-row) - 49px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#houseActions button {
+  pointer-events: auto;
+  color: #ffebc3;
+  background: #1d130fde;
+  padding: 5px 12px;
+  font:
+    17px Fell,
+    serif;
+  border: 1px solid #ceac6d96;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+#houseActions button:is(:hover, :focus) {
+  background: #5d3926;
+}
+#houseActions kbd {
+  font-size: 0.88em;
+  margin-right: 8px;
+  color: #ffd687;
+}
+@media (pointer: coarse), (max-width: 690px) {
+  #hud:has(#houseActions button:not([hidden])) {
+    --house-row: max(28%, 180px);
+  }
+  #houseActions {
+    top: calc(100% - var(--house-row) + 6px);
+    bottom: auto;
+    width: min(80vw, 390px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #houseActions button {
+    font-size: 15px;
+    padding: 6px;
+  }
+}

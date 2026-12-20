@@ -1,3 +1,6 @@
+import { setItem } from '../things/ware-batch.js'
+import { firewood } from '../things/ware-model.js'
+import { fitting } from '../things/fittings.js'
 // A conjectural rented chamber in the south-east corner. Local floor y = 0.
 // Positioning a scene here says nothing about Will's actual possessions.
 import * as T from 'three'
@@ -123,7 +126,6 @@ function scratch(b) {
 }
 
 function candle(b, x, y, z, h) {
-  mark(b, x, y + 0.1 + h / 2, z, 0.07, wares.candle, h / 2)
   turned(b,
     x,
     y,
@@ -204,7 +206,7 @@ function book(b, x, y, z, angle, colour) {
   })
 }
 
-function desk(b, R, lamp) {
+function desk(b, R, lamp, owner) {
   // Trestles and two planks. The sitter faces the church across the close.
   b.local(5.34, 0, -2.2, -PI / 2, () => {
     for (const s of sides) {
@@ -269,7 +271,11 @@ function desk(b, R, lamp) {
     })
     book(b, -0.612, 0.819, -0.188, 0.066, 0x582f25)
     book(b, -0.632, 0.867, -0.173, -0.236, 0x7c4929)
-    lamp(-0.49, -0.053, candle(b, -0.49, 0.819, -0.053, 0.173))
+    fitting(b,'table',0,.819,0,{w:1.86,d:.82})
+    setItem(b,owner,'candle',-.49,.819,-.053,()=>{
+      lamp(-.49,-.053,candle(b,-.49,.819,-.053,.173))
+      return mark(b,-.49,.99,-.053,.07,wares.candle,.09)
+    },{h:.28})
     turned(b,
       0.253,
       0.818,
@@ -330,6 +336,7 @@ function desk(b, R, lamp) {
     }
     // Just a slight skew to the stool.
     b.local(0.012, 0, 0.751, -0.139, () => {
+      fitting(b,'seat',0,.486,0,{yaw:PI})
       b.box(0, 0.459, 0, 0.438, 0.054, 0.369, elm, null, 'wood')
       for (const s of sides) {
         for(const t of sides) b.cyl(.144*t,.486,.124*s,.011,.012,.002,oak,8)
@@ -345,6 +352,8 @@ function desk(b, R, lamp) {
 function cot(b) {
   // Plain tester rails with a woollen coverlet over a pale linen sheet.
   b.local(1.051, 0, -2.5, 0, () => {
+    fitting(b,'bed',0,.60,0,{w:1.3,d:2.14})
+    fitting(b,'hanging',0,1.25,-.99,{w:1.26,d:.1,h:1.1})
     const box = (x, y, z, w, h, d, c, s = 'wood') => b.box(x, y, z, w, h, d, c, null, s)
     for (const t of sides) {
       for (const u of sides) {
@@ -402,6 +411,7 @@ function rushes(b) {
   // project a little beyond the weave along both short sides.
   const r = rng(46541)
   b.local(2.443, 0, -2.464, -0.071, () => {
+    fitting(b,'rug',0,.02,0,{w:1.2,d:2.16,h:.04})
     b.box(0, 0.001, 0, 1.159, 0.002, 2.026, 0x94713f, null, 'straw')
     panel(b, 8, [[-.58,.004,-1.013],[.58,.004,-1.013],[.58,.004,1.013],[-.58,.004,1.013]])
     for (const end of sides) for (let i=0;i<32;i++) {
@@ -495,7 +505,7 @@ function smallThings(b, R) {
   })
 }
 
-function boxAndBasin(b) {
+function boxAndBasin(b,owner) {
   // Coffer, stoneware jug, bowl and a towel.
   b.local(5.605, 0, -4.321, -PI / 2, () => {
     const box = (x, y, z, w, h, d, c, s = 'wood') => b.box(x, y, z, w, h, d, c, null, s)
@@ -508,16 +518,19 @@ function boxAndBasin(b) {
     box(0, 0.593, 0, 1.196, 0.069, 0.62, elm)
     box(0, 0.482, 0.311, 0.118, 0.176, 0.031, grey, 'metal')
     b.ball(0, 0.484, 0.342, 0.046, 0.053, 0.04, brass)
-    b.local(-.246,.628,-.028,PI,()=>pitcher(b,0,0,0,1.27,0xaa612c))
-    dish(b,.173,.628,.014,.171,0xe3bf84)
-    b.cyl(0.173, 0.683, 0.014, 0.111, 0.105, 0.004, 0x849a94)
+    setItem(b,owner,'jug',-.246,.628,-.028,()=>
+      b.local(-.246,.628,-.028,PI,()=>pitcher(b,0,0,0,1.27,0xaa612c)),{h:.35})
+    setItem(b,owner,'bowl',.173,.628,.014,()=>{
+      dish(b,.173,.628,.014,.171,0xe3bf84)
+      b.cyl(0.173, 0.683, 0.014, 0.111, 0.105, 0.004, 0x849a94)
+    })
     box(0.449, 0.636, 0.08, 0.194, 0.011, 0.498, linen, 'cloth')
     box(0.449, 0.518, 0.327, 0.194, 0.244, 0.017, linen, 'cloth')
     box(0.449, 0.441, 0.339, 0.191, 0.018, 0.006, 0x484c59, 'cloth')
   })
 }
 
-function hearth(b, R) {
+function hearth(b, R, owner) {
   b.local(4.31, 0, -6.296, 0, () => {
     const box = (x, y, z, w, h, d, c, s = 'wood') => b.box(x, y, z, w, h, d, c, null, s)
     box(0, 1.588, 0.21, 1.76, 3.171, 0.42, brick, 'brick')
@@ -573,7 +586,7 @@ function hearth(b, R) {
     for (const z of [.496, .636])
       b.wall([-.45, z], [.45, z], .118, z < .6 ? .697 : .392, 0xffffff, 'blaze', undefined, [1, 1])
     b.rod([-0.464, 0.174, 0.653], [0.423, 0.197, 0.712], 0.062, 0x432823, 7)
-    b.rod([-0.473, 0.252, 0.543], [0.452, 0.236, 0.631], 0.049, 0x5a3328, 7)
+    firewood(b,owner,-.065,.251,.626,-.1)
     for (const [u, dy] of [
       [-0.54, 0.18],
       [-0.71, 0.139],
@@ -738,16 +751,17 @@ export function chamber(b, { root, x, z, lamps, random }) {
   const write = scratch(b)
   carpentry(b, random)
   cot(b)
-  boxAndBasin(b)
+  const fixtures = []
+  const owner = { objectsRoot:root, id:'lodging', lamps:fixtures }
+  boxAndBasin(b,owner)
   smallThings(b, random)
   rushes(b)
-  hearth(b, random)
-  const fixtures = []
+  hearth(b,random,owner)
   function lamp(at, power, kind) {
     lamps.push([at, power])
-    fixtures.push({ pos: new T.Vector3(...at), power, kind })
+    fixtures.push({ pos: new T.Vector3(...at), power, kind, street:lamps.at(-1) })
   }
-  desk(b, random, (u, v, y) => lamp([x + 5.34 - v, 3.2 + y, z - 2.2 + u], 0.635, 'wick'))
+  desk(b, random, (u, v, y) => lamp([x + 5.34 - v, 3.2 + y, z - 2.2 + u], 0.635, 'wick'),owner)
   lamp([x + 4.31, 3.697, z - 5.45], 1.267, 'fire')
   atmosphere(root, x, z, furniture, random)
   return {

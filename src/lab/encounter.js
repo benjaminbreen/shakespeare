@@ -120,6 +120,17 @@ export function meeting(cast, who, other, mode = 'walk', side = 0, fast = true) 
 function walls(s, blocks, limits, beyond, movers, impacts) {
   const x = s.x, z = s.z
   const r = s.r
+  if (s.motion?.climb?.storey) return
+  if (s.storey) {
+    const { open } = s.storey
+    if (open(x, z, r)) return
+    if (open(s.oldX, z, r)) s.x = s.oldX
+    else if (open(x, s.oldZ, r)) s.z = s.oldZ
+    else { s.x = s.oldX; s.z = s.oldZ }
+    if (s.x !== x) s.vx = 0
+    if (s.z !== z) s.vz = 0
+    return
+  }
   const width = limits?.x ?? 3.62,
     depth = limits?.z ?? 13
   const x0 = (limits?.minX ?? -width) + r,
@@ -257,7 +268,7 @@ function react(a, b, nx, nz, force, slant) {
   return r
 }
 function bump(sim, a, b, dt, emit, pass) {
-  if (a.away || b.away || (!a.index && (a.motion?.climb || a.motion?.grip || a.y > 1.18))) return
+  if (a.away || b.away || a.storey || b.storey || (!a.index && (a.motion?.climb || a.motion?.grip || a.y > 1.18))) return
   const dx = b.x - a.x,
     dz = b.z - a.z
   const gap = hypot(dx, dz),

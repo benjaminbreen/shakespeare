@@ -4,6 +4,7 @@ import { makePerson } from '../../src/players.js'
 import { contact } from '../../src/inn.js'
 import { agility, actionPose } from '../../src/play/agility.js'
 import { yardDecks } from '../../src/play/route.js'
+import { vitality } from '../../src/world/vitality.js'
 
 globalThis.location = { search: '' }
 contact.tex = new DataTexture()
@@ -50,6 +51,7 @@ function tick(dt = 1 / 60) {
   will.update(now, dt, g.moving)
   actionPose(will, s)
   fight.update(dt, g, state)
+  vitality.tick(dt)
   const a = debug()
   assert.ok(Math.abs(a.x) <= 4.65 && a.z >= -13 && a.z <= -8.5)
   assert.ok(a.meter >= 0 && a.meter <= 1)
@@ -83,18 +85,23 @@ until((a) => a.phase === 'down')
 
 set(-2.1, -10.5)
 until((a) => a.phase === 'wind')
+assert(vitality.fighting)
+assert.equal(vitality.hp, 12)
 assert.ok(press('C'))
 until((a) => a.willPoints === 1)
+assert.equal(vitality.hp, 10)
 until((a) => a.phase === 'wind' && a.hint.includes('Parry now'))
 assert.ok(dagger.children[1].visible)
 assert.ok(press('C'))
 until((a) => a.move === 'riposte')
 until((a) => a.phase === 'down')
+assert.equal(vitality.hp, 10)
 assert.equal(losses, 0)
 
 set(-2.1, -10.5)
 until(() => losses > 0, 7)
 assert.equal(losses, 1)
+assert.equal(vitality.hp, 6)
 
 // Use the real airborne integrator. A targeted fall off the awning must
 // actually cross its edge and reach the guard before the strike can land.

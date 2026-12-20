@@ -62,6 +62,7 @@ import { platt } from './platt.js'
 import { rehearse } from './run.js'
 import { street } from './street.js'
 import { save as gameSave } from '../world/save.js'
+import { vitality } from '../world/vitality.js'
 import { clock } from '../world/clock.js'
 import { restoreClock, keepClock } from '../world/time.js'
 
@@ -361,6 +362,7 @@ export function installWriting(host) {
     return days
   }
   function closeDay(index, intoxication) {
+    vitality.heal()
     $('#alert').hidden = true
     const entry = finishDay(s, index)
     // A new day: the light follows the clock again.

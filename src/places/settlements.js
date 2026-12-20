@@ -182,6 +182,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     const design = {
       rearStack: roomTypes[room]?.hearth,
       objectsRoot: root,
+      parts: blocks,
+      lamps: fixtures,
       district: style,
       seed: site.seed ?? ((seed * 71 + ++number * 3673) | 0),
       quality: far ? 'far' : 'near',
@@ -198,7 +200,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       lamp(i, j, k, power, kind) {
         const pos = transform([i, j, k])
         lamps.push([pos, power])
-        if (room) fixtures.push({ pos: new T.Vector3(...pos), power, kind })
+        if (room) fixtures.push({ pos: new T.Vector3(...pos), power, kind, street: lamps.at(-1) })
       },
     }
     // Omit only distant scenery that used to stand across the road.
@@ -427,7 +429,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
           z + 0.63 + w / 2,
           -m * east,
           w,
-          6.45 + 3 * r(),
+          (z > 35.5 ? 6.45 : 8.4) + 3 * r(),
           2 + (r() < 0.31 ? 1 : 0),
           null,
           z > 35.5,
@@ -436,13 +438,13 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       }
       for (let i = 0; i < 7; i++) {
         yield
-        plot(m * (26 + r() * 2), 9 + i * 7.53, -m * east, 5 + r() * 2, 7.14, 1 + floor(r() * 2), null, i > 3)
+        plot(m * (26 + r() * 2), 9 + i * 7.53, -m * east, 5 + r() * 2, 8.9, 1 + floor(r() * 2), null, i > 3)
       }
     }
     yield
-    plot(-6.91 - r() * 0.92, -5.08, east, 6.21 + r() * 0.94, 7.93, 2)
+    plot(-6.91 - r() * 0.92, -5.08, east, 6.21 + r() * 0.94, 9.45, 2)
     yield
-    plot(-7.76 - r(), -14.9 + r(), east, 5.96 + r() * 1.52, 7.6, 1)
+    plot(-7.76 - r(), -14.9 + r(), east, 5.96 + r() * 1.52, 9.35, 1)
     yield
     plot(15.31, 0.24, PI, 9.66, 4.93, 2)
     yield
@@ -552,16 +554,16 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       let z = m === 1 ? 25 : 21
       for (let i = 0; i < 5; i++) {
         yield
-        plot(m * (6.61 + 2 * r()), z + 3, -m * east, 5 + 2.61 * r(), 6.8, pick([1, 2]), null, z > 36)
+        plot(m * (6.61 + 2 * r()), z + 3, -m * east, 5 + 2.61 * r(), 9.15, pick([1, 2]), null, z > 36)
         z += 9 + 4 * r()
       }
     }
     for (let i = 0; i < 5; i++) {
       yield
-      plot(-8.97 - 1.56 * r(), -16 - 9.7 * i, east, 5.5 + 2 * r(), 6.92, pick([1, 2]), null, i > 2)
+      plot(-8.97 - 1.56 * r(), -16 - 9.7 * i, east, 5.5 + 2 * r(), 9.26, pick([1, 2]), null, i > 2)
     }
     yield
-    plot(6.99, -35, west, 8.1, 7, 2)
+    plot(6.99, -35, west, 8.1, 9.1, 2)
     garden(-23, 1.77, 9.4, 8.9)
     hedge(-17.46, 10, -17.46, -3)
   }
@@ -615,7 +617,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     yield
     plot(10.93, -17.18, 0, 7.72, 7.73, 2, 'bakehouse')
     yield
-    plot(18.82 + r() * 1.8, 0.29 - r() * 0.73, west, 5.44 + 2.1 * r(), 6.54, 1)
+    plot(18.82 + r() * 1.8, 0.29 - r() * 0.73, west, 5.44 + 2.1 * r(), 9.1, 1)
     plot(-9.9 - r() * 1.9, -13.8 + r() * 0.45, east, 5.27 + r() * 2.9, 7.51 + r() * 1.24, pick([1, 2]))
     plot(9.55 + r() * 2, 13.95 + 1.58 * r(), PI, 6.97 + 1.25 * r(), 6.41, 1)
     yield
@@ -637,11 +639,11 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       tree(-12 - floor(i / 4) * 4.63 + r(), -18.94 - (i % 4) * 4.72 + r(), 3.89 + 1.37 * r(), 'apple')
     for (let j = 0; j < 6; j++) {
       yield
-      plot(7.54 + 8.6 * j, 23.75 + 6 * r(), PI, 4.91 + 2.28 * r(), 6, 1, null, j > 3)
+      plot(7.54 + 8.6 * j, 23.75 + 6 * r(), PI, 4.91 + 2.28 * r(), 8.5, 1, null, j > 3)
     }
     for (let j = 0; j < 4; j++) {
       yield
-      plot(-12 - j * 9.71, 20.61 + 7 * r(), PI, 4.81 + 2.51 * r(), 6, pick([1, 2]), null, j > 2)
+      plot(-12 - j * 9.71, 20.61 + 7 * r(), PI, 4.81 + 2.51 * r(), 8.5, pick([1, 2]), null, j > 2)
     }
     goods(-5.84, -3.44, -0.21, true, true)
     people.push(...streetRows(id, detail))

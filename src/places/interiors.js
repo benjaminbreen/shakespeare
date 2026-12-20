@@ -1,3 +1,6 @@
+import { setItem, setTable } from '../things/ware-batch.js'
+import { firewood } from '../things/ware-model.js'
+import { fitting, coffer } from '../things/fittings.js'
 import * as T from 'three'
 import { rng } from '../motion.js'
 import { mul, texture } from '../rose/fabric.js'
@@ -45,7 +48,7 @@ const pair = [-1, 1],
 
 // Grouped trades share a room envelope, casework, table construction,
 // vessels and lighting. Only the fittings and work in progress are unique.
-function kit(b, o) {
+export function kit(b, o) {
   const R = rng(Math.imul(o.seed | 0, 0x9e3779b9) ^ 0x6ad0),
     pick = (a) => a[Math.floor(R() * a.length)],
     flip = R() < 0.5 ? -1 : 1,
@@ -87,13 +90,20 @@ function kit(b, o) {
     o.block(x, z, co * w + si * d, co * d + si * w, high)
     b.local(x, 0, z, a, draw)
   }
+  const tableBlock = (x, z, w, d, h, draw, tippable = true) =>
+    block(x, z, w, d, () => {
+      const f = setTable(b, o, w, d, h, draw, tippable)
+      if (f && o.level && o.lot) f.solid = o.solids.find(([u,v]) => u === x && v === z)
+    })
   const stool = (x, z, w = 0.46, d = 0.395, a = 0, floor) => {
     const h = 0.477, seat = () => table(w, d, h, chestnut)
     if (floor && looseStool(b, o, x, z, w, d, h, a, seat, floor)) return
+    fitting(b,'seat',x,h,z,{w,d,yaw:a})
     block(x, z, w, d, seat, a)
   }
-  const candle = (x, y, z, h = 0.244, power = 1.8) => {
-    mark(b, x, y + h * 0.5, z, 0.07, wares.candle, h * 0.5)
+  const candle = (x, y, z, h = 0.244, power = 1.8) =>
+    setItem(b, o, 'candle', x, y, z, () => candlestick(x, y, z, h, power), { h: h + .286 })
+  const candlestick = (x, y, z, h, power) => {
     turned(
       b, x, y, z,
       [
@@ -128,6 +138,7 @@ function kit(b, o) {
     }
     candleFlame(b, x, a + 0.014, z, 0.059)
     o.lamp(x, y + 0.337 + h, z, power, 'wick')
+    return mark(b, x, y + (h + .286) * .5, z, .093, wares.candle, (h + .286) * .5)
   }
   const hang = (x, z, y = 1.96, power = 2.1) => {
     mark(b, x, y + 0.16, z, 0.2, wares.lantern)
@@ -162,6 +173,10 @@ function kit(b, o) {
       w,
       d,
       () => {
+        if (!o.street) {
+          for (let i = 0; i < 4; i++) R()
+          return coffer(b,0,0,0,w,d,0,h)
+        }
         for (let i = 0; i < 4; i++)
           box(0, (i + 0.5) * h * 0.24, 0, w - 0.039, h * 0.24 - 0.003, d - 0.019, mul(oak, 0.82 + 0.2 * R()))
         box(0, h - 0.034, 0, w, 0.069, d, edge)
@@ -243,18 +258,21 @@ function kit(b, o) {
       a,
     )
   }
-  const jug = (x, y, z, s = 1, c = honey, onShelf = false) => {
-    mark(b, x, y + 0.13 * s, z, 0.13 * s, foods.jug)
-    pitcher(b, x, y, z, s, c, onShelf)
-  }
-  const bowl = (x, y, z, r, c = earth, food = null, onShelf = false) => {
-    mark(b, x, y + 0.04, z, r * 1.05, foods.bowl)
-    dish(b, x, y, z, r, c, food, onShelf)
-  }
-  const cup = (x, y, z, c = tin) => {
-    mark(b, x, y + 0.06, z, 0.07, foods.cup)
-    beaker(b, x, y, z, c, c === tin || c === 0xc1c2b7)
-  }
+  const jug = (x, y, z, s = 1, c = honey, onShelf = false) =>
+    setItem(b, o, 'jug', x, y, z, () => {
+      pitcher(b, x, y, z, s, c, onShelf)
+      return mark(b, x, y + 0.13 * s, z, 0.13 * s, foods.jug)
+    }, { r: .096 * s, h: .268 * s, color: c })
+  const bowl = (x, y, z, r, c = earth, food = null, onShelf = false, contents) =>
+    setItem(b, o, 'bowl', x, y, z, () => {
+      dish(b, x, y, z, r, c, food, onShelf)
+      return contents?.() || mark(b, x, y + 0.04, z, r * 1.05, foods.bowl)
+    }, { r, h: .6 * r, color: c })
+  const cup = (x, y, z, c = tin) =>
+    setItem(b, o, 'cup', x, y, z, () => {
+      beaker(b, x, y, z, c, c === tin || c === 0xc1c2b7)
+      return mark(b, x, y + 0.06, z, 0.07, foods.cup)
+    }, { color: c })
   const tub = (x, z, s = 1, y = 0) => {
     const d = 0.64 * s,
       h = 0.834 * s
@@ -334,6 +352,7 @@ function kit(b, o) {
     band,
     disc,
     table,
+    tableBlock,
     block,
     stool,
     candle,
@@ -352,6 +371,14 @@ function kit(b, o) {
 function lining(m, finish) {
   const { b, o, W, D, L, K, R, box, post } = m
   const { panel, stone } = finish || roomTypes[o.room]
+  // Keep fire on the frame of this house, including the beams above a hanging.
+  if (!stone) {
+    const nx = Math.ceil(W/1.65), nz = Math.ceil(D/1.65)
+    for (const s of pair) for (let i=0;i<nz;i++)
+      fitting(b,'timber',s*(L-.14),1.24,-D*(i+.5)/nz,{w:D/nz,h:2.45,d:.18,yaw:-s*PI/2})
+    for (let i=0;i<nx;i++)
+      fitting(b,'timber',-L+W*(i+.5)/nx,1.24,K+.14,{w:W/nx,h:2.45,d:.18})
+  }
   const shop = panel === 'tall'
   const n = stone ? 14 : Math.round(D / 0.274)
   const painted = shop || o.trade === 'inn' || (o.trade === 'house' && ((o.seed >>> 3) & 1)) || o.room === 'paulshead'
@@ -438,6 +465,9 @@ function lining(m, finish) {
   // A street room has a single shop window or shutter and an offset door.
   // The facade builder supplies their jambs and reveals.
   if (finish) {
+    // Streamed houses cut a hatch around the ladder after fitting out
+    // the ground floor, once the position of each press and hearth is known.
+    if (o.architecture) return
     box(0, 2.855, -D / 2, W, 0.07, D, 0xc7ab88, 'plaster')
     const count = Math.ceil(D / 0.63)
     for (let j = 0; j < count; j++)
@@ -1011,6 +1041,7 @@ function hearth(m, bake = false) {
       }
     }
     if (!o.street) for (let i = 0; i < 14 * 4; i++) R()
+    firewood(b, o, -.126, h + .112, .398, .13)
     b.material('blaze', blaze())
     for (const v of [0.12, 0.347]) {
       b.wall([-0.61, v], [0.61, v], h + 0.07, h + (v < 0.2 ? 0.81 : 0.56), 0xffffff, 'blaze', undefined, [1, 1])
@@ -1041,8 +1072,12 @@ function hearth(m, bake = false) {
   return [0, h + 0.304, z + 1.185]
 }
 function bartmann(m, x, y, z) {
-  const { b } = m
-  mark(b, x, y + 0.14, z, 0.16, foods.jug)
+  return setItem(m.b, m.o, 'jug', x, y, z, () => {
+    beardedJug(m.b, x, y, z)
+    return mark(m.b, x, y + 0.14, z, 0.16, foods.jug)
+  }, { h: .185, r: .072, color: 0x8e5334 })
+}
+function beardedJug(b, x, y, z) {
   const clay = 0x8e5334,
     relief = 0xb87a49
   turned(
@@ -1106,7 +1141,7 @@ function inn(m) {
   const x = flip * W * (0.232 + 0.033 * R()),
     z = -D * (0.438 + 0.048 * R()),
     h = 0.858
-  block(x, z, 1.228, 3.229, () => {
+  m.tableBlock(x, z, 1.228, 3.229, h, () => {
     table(1.228, 3.229, h, edge, true)
     for (let j = 0; j < 5; j++) {
       const a = (j - 2) * 0.62,
@@ -1118,8 +1153,11 @@ function inn(m) {
     // Front end of the table, easy to examine without a hand blocking it.
     bartmann(m, -flip * 0.057, h + 0.003, 0.927)
     jug(0.001, h + 0.003, -0.789, 1.307, earth)
-    for (let i = 0; i < 4; i++)
-      b.ball(-flip * 0.224 + 0.116 * i, h + 0.058, -0.449, 0.124, 0.109, 0.115, i % 2 ? straw : red, null, 6)
+    for (let i = 0; i < 4; i++) {
+      const x = -flip * .224 + .116 * i, color = i % 2 ? straw : red
+      setItem(b, m.o, 'apple', x, h, -.449, () =>
+        b.ball(x, h + .058, -.449, .124, .109, .115, color, null, 6), { color })
+    }
   })
   candle(x, h, z + 0.11, 0.371, 2.164)
   stool(x + flip * 0.861, z, 0.421, 2.843)
@@ -1127,7 +1165,7 @@ function inn(m) {
   tub(-flip * (L - 0.486), -D * 0.43)
   tub(-flip * (L - 0.491), -D * 0.43 + 0.739, 0.871)
   crate(-flip * W * 0.289, -0.793)
-  block(-flip * W * 0.264, -D * 0.316, 1.237, 0.751, () => {
+  m.tableBlock(-flip * W * 0.264, -D * 0.316, 1.237, 0.751, .87, () => {
     table(1.237, 0.751)
     jug(0.355, 0.872, 0, 0.75)
     cup(0.04, 0.872, -0.05)
@@ -1170,7 +1208,7 @@ function farm(m) {
     z = -D * (0.472 + 0.018 * R()),
     y = 0.841
   cupboard(flip * (L - 0.363), K + 1.426, (-flip * PI) / 2)
-  block(x, z, 1.164, 2.076, () => {
+  m.tableBlock(x, z, 1.164, 2.076, y, () => {
     table(1.164, 2.076, y, ash)
     bowl(0.081, y, -0.566, 0.354, earth, linen)
     jug(-0.157, y, -0.083, 1.042, willow)
@@ -1290,8 +1328,10 @@ function bakehouse(m) {
   const { b, W, D, L, K, flip, R, block, shelf, table, stool, candle, bowl, jug, tub } = m
   hearth(m, true)
   function loaf(x, y, z, r = 0.145) {
-    mark(b, x, y + 0.06, z, r * 1.1, foods.bread)
-    splitLoaf(b, x, y, z, r, true)
+    setItem(b, m.o, 'bread', x, y, z, () => {
+      splitLoaf(b, x, y, z, r, true)
+      return mark(b, x, y + .06, z, r * 1.1, foods.bread)
+    }, { r, h: r * .78 })
   }
   // A broad peel at the mouth of the oven with a long wooden handle.
   const peeler = flip * 0.881,
@@ -1303,7 +1343,7 @@ function bakehouse(m) {
   m.o.block(peeler + flip * 0.348, Kz + 0.608, 1.131, 1.527)
   const x = -flip * W * (0.256 + 0.042 * R()),
     z = -D * (0.384 + 0.043 * R())
-  block(x, z, 1.232, 2.652, () => {
+  m.tableBlock(x, z, 1.232, 2.652, .887, () => {
     table(1.232, 2.652, 0.887, edge)
     bowl(0, 0.892, -0.792, 0.356, earth, linen)
     for (let j = 0; j < 37; j++) {

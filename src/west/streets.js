@@ -64,7 +64,10 @@ export function streets({ root, block, land, plots, seed, chimneys, register }) 
   // stands behind the walk: it has no doors on it, takes no ground and is
   // drawn as roofs alone. `close` lists lots of a far row that the walk
   // does pass, whose strips are drawn in full when Will is near.
-  function row(id, x, z, a, length, n, levels = 3, depth = 7.6, far = false, close = []) {
+  // A depth in metres varies by 9% either way. In a confined yard give
+  // the two limits instead, optionally per plot where the boundary turns.
+  // Keep the same random draw so shopfronts, trades and addresses stay put.
+  function row(id, x, z, a, length, n, levels = 3, depth = 7.6, far = false, { close = [], endTrim = 0 } = {}) {
     let hash = seed
     for (const c of id) hash = (Math.imul(31, hash) + c.charCodeAt(0)) | 0
     const r = rng(hash),
@@ -82,13 +85,18 @@ export function streets({ root, block, land, plots, seed, chimneys, register }) 
       if (close.includes(i)) strip.close = true
       const key = (hash + Math.imul(156607, i + 1)) | 0
       const detail = rng(key)
-      const w = span[i] * k - 0.06,
-        d = depth * (0.91 + 0.18 * detail()),
+      const limit = typeof depth === 'function' ? depth(i) : depth
+      // Trim a party wall where two rows meet without shifting any of
+      // the plot centres. Saved door and household IDs use those centres.
+      const pitch = span[i] * k
+      const w = pitch - 0.06 - (i === 0 || i === n - 1 ? endTrim : 0),
+        d = Array.isArray(limit) ? limit[0] + (limit[1] - limit[0]) * detail() : limit * (0.91 + 0.18 * detail()),
         h = levels + (detail() < 0.37 ? 1 : 0)
       const v = 0.29 * detail()
-      const X = x + c * (u + w / 2) + s * v,
-        Z = z - s * (u + w / 2) + c * v
-      u += w + 0.06
+      const middle = u + (pitch - 0.06) / 2
+      const X = x + c * middle + s * v,
+        Z = z - s * middle + c * v
+      u += pitch
       const design = {
         seed: key,
         district: 'city',

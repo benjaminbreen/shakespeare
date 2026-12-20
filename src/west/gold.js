@@ -389,9 +389,11 @@ function* range(b, start, end, houses, shops, offset, register) {
     panel(b, x, y + 0.008, 0.708, w, 0.026, leaf, 'metal')
   }
   for (const [low, top, z] of levels) {
-    board(b, x, (low + top) / 2, (z - 8.9) / 2, w, top - low, z + 8.9, 0xf6dab0, 'plaster')
+    for (const depth of [z - .05, -8.85])
+      board(b, x, (low + top) / 2, depth, w, top - low, .1, 0xf6dab0, 'plaster')
     for (const side of both) {
       const u = x + side * (w / 2 - 0.082)
+      board(b, u, (low + top) / 2, (z - 8.9) / 2, .1, top - low, z + 8.9, 0xf6dab0, 'plaster')
       for (let j = 1; j <= 5; j++) b.post([u, z - j * 1.74], low, top, 0.126, oak)
       board(b, u, top - 0.045, (z - 8.9) / 2, 0.163, 0.161, z + 8.9, oak)
     }
@@ -405,7 +407,11 @@ function* range(b, start, end, houses, shops, offset, register) {
     const u = start + (i + 0.5) * width
     b.local(u, 0, 0, 0, () => {
       const front = shop(b, width, i + offset)
-      register(u, { ...front, width, depth: 8.9, seed: 1511 * (i + offset) + 61 })
+      const architecture = {
+        floors: levels.map(([y, top, z]) => ({ y, z, h: top - y })),
+        eave: 11.01, ridge: 13.498, front: .94, along: true,
+      }
+      register(u, { ...front, width, depth: 8.9, seed: 1511 * (i + offset) + 61, architecture })
     })
   }
   for (let i = 0; i < houses; i++) {

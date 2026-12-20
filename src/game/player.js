@@ -1,3 +1,4 @@
+import { vitality } from '../world/vitality.js'
 // Will: his figure, where he is put down, and how the keys steer him.
 // The town of the place he is in (src/town/) walks, climbs and poses him,
 // the same in every place. A ride takes him out of it and seats him.
@@ -35,11 +36,14 @@ export function shadeWill() {
 
 // Is Will under a roof.
 export const inRoom = () => {
+  const upper = G.place.entries?.upper
+  if (upper) return !upper.outside
   const room = G.place.roomAt(G.p.x, G.p.z)
   return !!room && !room.outside
 }
 
 export function place(x, z, a, tilt, level, onFoot = false) {
+  if (G.rest) G.rest = G.will.restPose = null
   if (!onFoot) steady()
   // Setting down also tells a house which floor Will is on.
   G.place.setDown(x, z, level)
@@ -83,7 +87,7 @@ export function walk(dt) {
   G.yaw += dt * 1.85 * (held('ArrowRight') - held('ArrowLeft'))
   G.pitch = clamp(G.pitch + dt * (held('PageDown') - held('PageUp')), -0.91, 1.07)
   const { yaw, stickX, stickY } = G
-  const locked = G.place.heist?.locked || G.thief.busy
+  const locked = G.place.heist?.locked || G.thief.busy || G.rest || vitality.down
   const x = locked ? 0 : held('KeyD') - held('KeyA') + stickX,
     f = locked ? 0 : held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stickY
   const k =

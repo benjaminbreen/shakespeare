@@ -1,3 +1,6 @@
+import { roomKey, roomOffers } from './house-life.js'
+import { tableware } from '../things/tableware.js'
+import { vitality } from '../world/vitality.js'
 // What E would do where Will stands, the place name in the HUD, and what
 // each key does.
 import { walks } from '../places/settlements.js'
@@ -18,14 +21,15 @@ export function nearby() {
     choice = f
   }
   G.place.offers(G, offer)
-  G.thief.offers(offer,label)
+  if (!tableware.held && !G.rest) G.thief.offers(offer,label)
   const sm = G.walker.motion
   const windowEntry = !ride && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
-  G.target = (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
-  const item = G.props?.held
+  roomOffers(offer,label,windowEntry || sm?.air || sm?.climb || sm?.grip)
+  G.target = vitality.down || (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
+  const item = G.props?.held || tableware.held
   if (document.body.dataset.hold !== (item || '')) {
     document.body.dataset.hold = item || ''
-    $('toss').textContent = item === 'barrel' ? 'Throw' : item === 'pike' ? 'Thrust' : 'Swing'
+    $('toss').textContent = (item === 'barrel' || (tableware.held && item !== 'log')) ? 'Throw' : item === 'pike' ? 'Thrust' : 'Swing'
     $('verb').textContent = $('toss').textContent
   }
   $('actionPad').hidden = !!(ride || G.mode)
@@ -34,11 +38,12 @@ export function nearby() {
     $('use').innerHTML = '<kbd>E</kbd>' + label
     $('use').dataset.s = label
   }
-  const placeLabel = G.place.placeName(G.p)
+  const placeLabel = G.place.entries?.upper?.name || G.place.placeName(G.p)
   if ($('place').textContent !== placeLabel) $('place').textContent = placeLabel
 }
 
 export function action(key) {
+  if (vitality.down && !G.mode) return
   if (key === 'KeyG') {
     if (G.mode === 'playback') close()
     if (G.mode === 'atlas') close()
@@ -68,6 +73,7 @@ export function action(key) {
     return
   }
   if (G.thief.busy && ['Space','KeyQ','KeyX','KeyE','KeyC'].includes(key)) return
+  if (roomKey(key)) return
   if (!G.ride && G.props?.held && key === 'KeyQ') return G.props.act()
   if (!G.ride && G.props?.held && key === 'KeyC') return G.props.drop()
   if (!G.ride && G.place.heist?.key(key, G)) return

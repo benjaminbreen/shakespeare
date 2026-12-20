@@ -20,6 +20,11 @@ export function mark(b, x, y, z, r, thing, tall = 0) {
   marks.push(m)
   return m
 }
+// A piece that leaves a static batch gets its label from watch() instead.
+export function unmark(m) {
+  const i = marks.indexOf(m)
+  if (i !== -1) marks.splice(i, 1)
+}
 // fn() returns a list of { x, y, z, r, tall, thing } in world coordinates.
 export function watch(fn) {
   sources.add(fn)

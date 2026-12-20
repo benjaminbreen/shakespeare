@@ -1,3 +1,4 @@
+import { rememberRooms } from './house-life.js'
 // Going from one walk to another, the views of Bankside, and keeping the
 // City walk in the browser.
 import { roads } from './roads.js'
@@ -53,14 +54,17 @@ function settled(here) {
 export let deadline = 0,
   warned = false
 
-export function remember() {
+export function remember(leaving = false) {
   const { city } = G
   deadline = G.t + 6
   // Keep the clock everywhere. The City and each household also save the walk.
   G.place.household?.remember(G)
+  rememberRooms(leaving === true)
   const objectsSaved = G.props?.remember?.()
   keepClock()
-  save.note({ place: G.place.id, seed: G.district?.seed ?? G.seed })
+  const level = G.place.entries?.upper
+  const upstairs = level && !G.walker.motion.climb ? [G.p.x,G.p.z,G.yaw,G.pitch,level.y] : null
+  save.note({ place: G.place.id, seed: G.district?.seed ?? G.seed, upstairs })
   const ok = city
     ? saveWalk(city, G.bookOfCheap, {
         yaw: G.yaw,
@@ -68,6 +72,7 @@ export function remember() {
         first: G.first,
         weather: G.weather,
         zoom: G.zoom,
+        upper: G.place.entries?.upper?.y,
       })
     : G.place.keepMemories()
   if ((!ok || objectsSaved === false) && !warned) {
@@ -143,7 +148,7 @@ function leave(stay) {
   approaches.clear()
   G.props?.warp()
   G.thief?.reset()
-  remember()
+  remember(true)
   G.town.leave()
   if (G.city && stay) kept = { district: G.district, place: G.place, city: G.city }
   else if (G.city) razeCity({ city: G.city, place: G.place })
@@ -257,9 +262,10 @@ export function visit(id, shop = null, fresh = false, resume = false) {
     // Where Will last stood in the City: in the walk kept in the browser,
     // or where he left it for the river.
     const w = city.world.will
+    if (Number.isFinite(saved?.camera?.upper)) here.setDown(w.x,w.z,saved.camera.upper)
     p.set(w.x, here.groundAt(w.x, w.z), w.z)
     G.will.root.rotation.y = w.angle
-    if (back) city.warp(w.x, w.z, w.angle)
+    if (back || here.entries?.upper) city.warp(w.x, w.z, w.angle)
     here.stream.update(p, true)
     say('Walk resumed · G opens travel')
   } else {
@@ -319,7 +325,7 @@ function enterRoad(row,gate) {
   G.props?.arrive(carried)
   G.target = null
   moor()
-  save.note({ place: G.place.id, seed: G.seed })
+  save.note({ place: G.place.id, seed: G.seed, upstairs:null })
 }
 
 export function onFoot() {
@@ -391,6 +397,7 @@ export function startTravel() {
   // goes there, and a plain start goes where the save says Will was. A room
   // named at the front door without a place is one of the City's.
   const kept = fitting || wardrobe ? null : save.meta()?.place
+  const upstairs = save.meta()?.upstairs
   const initial =
     params.get('place') ||
     document.body.dataset.tour ||
@@ -401,5 +408,10 @@ export function startTravel() {
     visit(initial, params.get('room') || stop, false, true)
   } else if (!initial && frontDoor && params.has('room')) {
     visit('city', params.get('room'))
+  }
+  if (kept===G.place.id && !G.city && !params.has('room') &&
+      Array.isArray(upstairs) && upstairs.length===5 && upstairs.every(Number.isFinite)) {
+    G.place.entries?.setDown(upstairs[0],upstairs[1],upstairs[4])
+    if (G.place.entries?.upper) place(...upstairs)
   }
 }

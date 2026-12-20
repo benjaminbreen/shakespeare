@@ -4,6 +4,7 @@ import { forGame } from '../people.js'
 import { contact } from '../inn.js'
 import { rng } from '../motion.js'
 import { findTone, streetSound } from '../sound.js'
+import { vitality } from '../world/vitality.js'
 import { attend, blade } from './blade.js'
 import { yardDecks, onDeck } from './route.js'
 
@@ -277,6 +278,7 @@ export function duel({ root, will, caught, say }) {
     const s = g.walker
     traveller = s
     if (choice === 'dive' && code !== 'KeyQ') return false
+    vitality.fight()
     s.motion.queue = s.motion.skid = 0
     s.vx = s.vz = 0
     if (choice === 'dive') {
@@ -382,6 +384,9 @@ export function duel({ root, will, caught, say }) {
     }
     streetSound('bump', 1, 0)
     if (move === 'dive') g.walker.diving = false
+    // The watch still puts Will out after two hits. The wound travels
+    // with him even after the watch resumes its rounds.
+    vitality.hurt(2, 'dagger')
     start('hurt')
     stop = 0.064
     if (--willPoints <= 0) change('caught')
@@ -477,6 +482,7 @@ export function duel({ root, will, caught, say }) {
     } else if (phase === 'chase') {
       if (d > 1.28) pace(last.x, last.z, 2.48, dt)
       if (d < 1.52 && age > 0.23 && !lost) {
+        vitality.fight()
         const i = attack++ % 3
         windup = [0.94, 0.76, 1.07][i]
         style = ['wind', 'lunge', 'high'][i]

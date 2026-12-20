@@ -23,7 +23,7 @@ export function floorAt(district, room, x, z, onDeck) {
 
 // Bias the early reflections near masonry. At each end of an arch the
 // longer tail fades over the last steps, leaving the open street audible.
-export function surroundings({ district, p, room, weather, period, ride, yaw, writing, t, deck }) {
+export function surroundings({ district, p, room, weather, period, ride, yaw, writing, t, deck, houseFire }) {
   const id = district?.id || 'bank'
   const city = id === 'city',
     home = id === 'helen' || id === 'magpie',
@@ -85,6 +85,7 @@ export function surroundings({ district, p, room, weather, period, ride, yaw, wr
     : ['inn', 'bakehouse', 'farm', 'kitchen'].includes(room)
       ? 0.78
       : 0
+  const flame = houseFire && !ride && (bank ? toLocal(houseFire.x,houseFire.z) : [houseFire.x,houseFire.z])
   const bell = home ? [-53.34, 0] : city ? [-2, -73.5] : [-14, 26]
   return {
     id,
@@ -100,8 +101,8 @@ export function surroundings({ district, p, room, weather, period, ride, yaw, wr
     street,
     river,
     fields,
-    fire,
-    firePan: hearth ? pan(...hearth) : -0.25,
+    fire: flame ? max(fire,1.65*near(...flame,14)) : fire,
+    firePan: flame ? pan(...flame) : hearth ? pan(...hearth) : -0.25,
     bellPan: pan(...bell),
     bellNear: near(...bell, 40),
     rain: weather === 2,

@@ -1,3 +1,4 @@
+import { roomState } from './house-life.js'
 // What scripts and the console can reach: gameSettings always, and with
 // ?check in the address the hooks the tests drive the game through.
 import { all as allThings } from '../things/labels.js'
@@ -205,6 +206,7 @@ export function startHooks() {
       t: G.t,
       ready: G.ready,
     })
+    window.houseLife = roomState
     window.streetTools = () => G.props?.debug()
     window.streetMap = () => G.district?.blocks
     window.streetDoors = () => G.place.entries?.lots.map((q) => ({

@@ -1,3 +1,4 @@
+import { fitting } from '../things/fittings.js'
 import { Vector3 } from 'three'
 import { floorShadows, fourFeet } from '../things/shadows.js'
 import { objectGeometry } from '../things/geometry.js'
@@ -44,9 +45,14 @@ export function looseStool(b, o, u, v, w, d, h, angle, seat, { back, front }) {
   const facing = angle + Math.atan2(b.frame.elements[8], b.frame.elements[10])
   b.local(u, 0, v, angle, seat)
   const end = b.bins.get('wood').pos.length / 3
+  const rest = fitting(b,'seat',u,h,v,{w,d,yaw:angle})
   const mount = (geo, shade) => {
     const move = objectGeometry([{ geo, start, end }], base.x, base.z, base.y)
     function draw(X, Z, lx = 0, lz = 0, yaw = 0) {
+      rest.x = X
+      rest.z = Z
+      rest.moved = true
+      rest.turn = yaw
       if (o.onBankside) {
         ;[X, Z] = toLocal(X, Z)
         ;[lx, lz] = [lz, -lx]

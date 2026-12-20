@@ -200,6 +200,16 @@ Most homes are locked. Shops open at seven in the morning, bakers at six. Both c
 
 Pick up a pike or barrel with **E**, face the door and press **Q**. A broken latch stays broken in a saved game. For a quieter way in, leave both hands free and face the ledge above the front window. Catch it with **Space**, shimmy into position and press **E**. If you have climbed onto the ledge, press **C** to lower yourself first. Turn towards the door from inside and press **E** to unbolt it.
 
+## Inside a house
+
+Approach a stair or ladder and press **E**. A house may have several chambers, a garret and a roof hatch. Look for the climb prompt by a first-floor window. Some open onto the ledge or a small balcony. **E** takes you back in.
+
+Face a loose object and use the displayed key to take it. **Q** throws it and **C** puts it down. With empty hands, press **Q** beside a light table to overturn it. A sprint can also knock it over. A writing desk or shop counter stays in place.
+
+**Q** swings a burning log. Holding one too long burns Will's hand. A flame touching a hanging can set it alight. Wood catches more slowly. Smother a small fire up close or throw a full jug at it. A fire can reach the next floor along the timbers. Fires pause when the house leaves the active area.
+
+Look for **Sit down**, **Open chest** or **Lie down**. Move to get up. Choosing **Sleep until morning** closes the day, opens the Almanack and restores six hearts. Below three hearts the meter stays on screen. At zero, Will comes round at a starting point with three hearts.
+
 ## What the pointer names
 
 Point at a person, an animal, a plant or an object and a short note says what it is. Click to keep the note open, so that its link can be followed. Click again or press Escape to let it go. On a touch screen, tap the thing. With a broom or cudgel in hand a click still swings it. The General page of the settings can cut the notes down to names, or turn them off.

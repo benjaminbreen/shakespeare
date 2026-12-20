@@ -1,3 +1,4 @@
+import { firelight } from './things/firelight.js'
 import * as T from 'three'
 import { glow, wet, wind, indoors, breeze } from './places/craft.js'
 import { S } from './settings.js'
@@ -360,6 +361,7 @@ export function day(scene, renderer) {
       })
     for (const l of lamps) l.color.setHex(0xff9c40)
     entries?.light(t, cam, lamps, room)
+    firelight(t, lamps)
     const town = london || district?.id === 'helen'
     scene.fog.density =
       ((town ? 0.00735 : 0.0097) + mist * 0.022 + wet.value * 0.002) *

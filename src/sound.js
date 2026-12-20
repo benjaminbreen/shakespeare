@@ -219,7 +219,8 @@ export function wireMixer(panel) {
 }
 export function sound() {
   if (!active()) return
-  const e = surroundings(scene())
+  const state = scene()
+  const e = surroundings(state)
   stage.update(e)
   if (last && e.id === last.id && !!last.room !== !!e.room) {
     if (e.id === 'helen') action.play('door', 0.31, -0.21, between(0.86, 1.04))
@@ -232,7 +233,7 @@ export function sound() {
   }
   last = e
   exterior(e)
-  score.tick(e)
+  score.tick(e, state.pressure)
   nowPlaying()
 }
 

@@ -14,20 +14,24 @@ export function* eastWalk(site,row) {
   const { block, land, root, seed, lamps } = site
   const r = rng(seed ^ 826)
   for (const m of [-1,1]) {
-    row('cheap.back'+m, 24.5*m, 11.6, -m*north, 111, 17, 3, 7.2)
-    row('poultry.side'+m, 24.5*m, 95, -m*north, 56, 9, 2, 7.3)
-    row('poultry.shop'+m, 6.45*m, 86, -m*north, 26, 4, 3, 8.9)
-    row('cornhill.shop'+m, 7.4*m, 113.3, -m*north, 16.6, 3, 3, 8.35)
+    // Behind the shops stand the two old boundary walls. The last
+    // frontage on the south side has the school gate round the corner.
+    const rear = [7.75, 8.14]
+    row('cheap.back'+m, 24.5*m, 11.6, -m*north, 111, 17, 3,
+      i => m < 0 && i === 16 ? [6.7,6.95] : rear, false, { endTrim: .24 })
+    row('poultry.side'+m, 24.5*m, 95, -m*north, 56, 9, 2, rear)
+    row('poultry.shop'+m, 6.45*m, 86, -m*north, 26, 4, 3, [9.75,10.4])
+    row('cornhill.shop'+m, 7.4*m, 113.3, -m*north, 16.6, 3, 3, [9.1,9.5])
     // A short row turns the rear lanes back into the square.
-    row('poultry.return'+m, 15*m, 127.7, PI, 12.4, 3, 2, 4.45)
+    row('poultry.return'+m, 15*m, 127.7, PI, 12.4, 3, 2, [5.14,5.43])
     land.way([[m*19.7,-43],[m*20.3,31],[m*19.8,70],[m*19.3,125]],4.3,.68,true)
   }
   yield
-  row('cornhill.east', 0, 146, PI, 47.6, 8, 3, 8.2)
-  row('cornhill.south',-24.55,134.48,north,22.96,4,3,7.4)
+  row('cornhill.east', 0, 146, PI, 47.6, 8, 3, [9.1,10.8])
+  row('cornhill.south',-24.55,134.48,north,22.96,4,3,[8.95,10])
   // Turn the corner into Bishopsgate. Both ends meet the gate's returns.
   row('bishop.west',29.35,130.4,0,8.99,2,3,6.9)
-  row('bishop.east',29.35,141.6,PI,8.99,2,3,7.2)
+  row('bishop.east',29.35,141.6,PI,8.99,2,3,[8.25,9.4])
   // Houses on the far side of the bend, behind the playable roofs.
   row('cornhill.distant',4,165,PI,99,14,3,6,true)
   for (const s of [-1,1]) row('poultry.distant'+s,s*43,84.5,-s*north,69,12,3,7,true)
@@ -48,8 +52,13 @@ export function* eastWalk(site,row) {
     // A narrow way behind the Querne shops runs back to Paul's.
     // On the south the wall bends towards the goldsmiths.
     if (m < 0) wall(-24.2,-45.95,11.7,.53)
-    wall(m*28.55,-44.27,9.96,1.07,4.5)
-    wall(m*28.8,-54.85,10.45,20.3,4.5)
+    wall(m*28.55,-44.58,9.96,1.07,4.5)
+    // Step the wall back for the end house on the lane beside the
+    // school. Keep its old face along the alley behind the south row.
+    if (m < 0) {
+      wall(-28.8,-51.9,10.45,14.4,4.5)
+      wall(-24,-62.05,.85,5.9,4.5)
+    } else wall(m*28.8,-54.85,10.45,20.3,4.5)
     wall(m*33.25,13.5,.48,117)
   }
   wall(31.46,-72.06,9.16,8.44,5.5)

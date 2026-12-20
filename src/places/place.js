@@ -234,12 +234,14 @@ export function generated(district, game, preparedHouse) {
     },
     // A floor or the paving, on the ground as it rises and falls
     // (src/world/ground.js).
-    groundAt(x, z) {
+    groundAt(x, z, streetOnly = false) {
+      if (!streetOnly && district.entries.upper?.contains(x, z)) return district.entries.upper.y
       const room = district.roomAt(x, z)
       if (room?.street) return room.baseY + room.floor
       return (room ? (room.floor ?? 0.036) : 0.001) + heightAt(x, z)
     },
     setDown(x, z, level = 0) {
+      district.entries.setDown(x, z, level)
       if (house) house.level = level
       const floor = place.groundAt(x, z)
       if (house) house.level = floor
@@ -247,11 +249,11 @@ export function generated(district, game, preparedHouse) {
     },
     roomAt: district.roomAt,
     // A camera under the ground of a slope is hidden as well.
-    walled: (e, p) =>
+    walled: (e, p) => district.entries.wall(e) ?? (
       e.y < place.groundAt(e.x, e.z) + 0.14 ||
       underRoof(place, e, heist ? e : p) ||
       house?.screens(e) ||
-      screened(nearby(e.x,e.z), e.x, e.y, e.z),
+      screened(nearby(e.x,e.z), e.x, e.y, e.z)),
     shown: () => true,
     placeName: (p) =>
       district.roomAt(p.x, p.z)?.name || close?.name(p) || (city ? districtName(p) : recipe.name),

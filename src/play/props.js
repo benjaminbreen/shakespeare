@@ -4,6 +4,7 @@ import { ease, arc, effort, liftTime, castTime, lowerTime } from './handling.js'
 import { vec } from '../players/geometry.js'
 import { propAssets, hold, reachable } from './propModels.js'
 import { heightAt } from '../world/ground.js'
+import { vitality } from '../world/vitality.js'
 import { inside } from '../world/limits.js'
 import { physical } from '../things/physical.js'
 import { objectsFor } from '../things/scene.js'
@@ -188,7 +189,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   }
   items.forEach((p, i) => depict(p, i))
   function near() {
-    if (current() || state.phase !== 'free' || (will.y || 0) > 1.1) return null
+    if (actor.carryingWare || actor.restPose || current() || state.phase !== 'free' || (will.y || 0) > 1.1) return null
     let best = Infinity,
       index = -1
     const yaw = ui.heading()
@@ -356,6 +357,8 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   // spoken response. This never changes the ownership of the purse.
   function startle(s, nx, nz, force, tool) {
     if (s.away || (s.react && sim.clock - s.react.time < 0.69)) return
+    // Ignore the little shoves of people moving round the market.
+    if (tool || force > .8) vitality.fight()
     const side = Math.sign(sin(atan2(nx, nz) - s.angle)) || 1
     const kind = s.carry
       ? 'books'
@@ -391,8 +394,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
 
   // Check contact along the moving shaft, in addition to its tip. The
   // wall test prevents hitting somebody through a shutter.
-  function sweep(start, tip) {
-    const { kind } = current()
+  function sweep(start, tip, kind = current().kind) {
     // One blow per swing. A haft that struck a door cannot hit the person
     // behind it as the wood gives way.
     if (entries && kind !== 'broom') {
@@ -842,6 +844,11 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   }
   return {
     impacts: contacts,
+    logStrike(start,tip) {
+      hit.clear()
+      sweep(start,tip,'club')
+      hit.clear()
+    },
     onGround,
     pointed,
     remember,

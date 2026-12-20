@@ -77,6 +77,9 @@ export function town(spec) {
   // Will keeps to the place's own ground where it gives one, as a person
   // of a later zone keeps to zone.open (src/lab/encounter.js).
   if (ground.free) will.zone = { id: 'footing', open: (x, z, r) => ground.free(x, z, r, will.y) }
+  // The address register owns vertical travel. People, impacts and
+  // wares in the street below keep their original ground.
+  if (entries) Object.defineProperty(will, 'storey', { get: () => entries.upper })
   const indoors = ground.indoors || ((x, z) => !!roomAt(x, z) || !!ground.covered?.(x, z))
   const moves = agility(will, climb, effect, () => indoors(will.x, will.z))
   moves.setCourse({
@@ -141,7 +144,7 @@ export function town(spec) {
     world.warp(x, z, a)
     figures[0].body = {}
     releaseAttention()
-    actor.root.position.set(x, floorAt(x, z, 0.036), z)
+    actor.root.position.set(x, will.storey?.y ?? floorAt(x, z, 0.036), z)
     scene.warped?.()
     acc = 0
   }
@@ -191,7 +194,7 @@ export function town(spec) {
     let phase = clock - (s.since || 0)
     s.face = f.task?.face(clock, act, phase)
     // Each shoe is set on the ground under it, so feet meet a slope.
-    f.body.ground = heightAt
+    f.body.ground = s.storey?.heightAt ?? heightAt
     if (s.index && (f.actor.sheltered == null || clock >= f.checkRoof || clock < f.checkRoof - 0.5)) {
       f.actor.sheltered = indoors(s.x, s.z)
       f.checkRoof = clock + 0.25 + (s.index % 7) * 0.03
@@ -212,10 +215,11 @@ export function town(spec) {
         f.body.feet,
       )
     }
-    const y = floorAt(s.x, s.z, 0.016)
+    const y = s.storey?.y ?? floorAt(s.x, s.z, 0.016)
     f.actor.root.position.y = y
     f.shadow.position.y = y + 0.007
-    lie(f.shadow, s)
+    if (s.storey) f.shadow.rotation.set(0, s.angle, 0)
+    else lie(f.shadow, s)
     if (madeStep && !s.index)
       footfall(
         'step',
@@ -270,11 +274,11 @@ export function town(spec) {
     while (acc >= DT) {
       acc -= DT
       steps++
-      will.handsBusy = !!props.held
+      will.handsBusy = !!props.held || !!actor.carryingWare || !!actor.restPose
       will.carryingBarrel = props.held === 'barrel'
       const drag = will.carryingBarrel ? 0.67 : 1
       world.step({ x: input.x * drag, z: input.z * drag, drive: moves.drive, impacts: props.impacts })
-      const close = props.impacts.nearby(will.x, will.z)
+      const close = will.storey ? [] : props.impacts.nearby(will.x, will.z)
       figures[0].cargo = close.length || figures[0].body.lifts?.some(Boolean) ? close : null
       dress(figures[0], will, 'idle', sim.clock, DT)
       actor.root.position.y += will.y
@@ -362,7 +366,7 @@ export function town(spec) {
   // What Will can act on now: a ladder, a thing to pick up, the place's
   // own offer (`scene.reach`), or the person in front of him.
   function near() {
-    if (will.motion.climb || will.motion.air) return null
+    if (will.storey || will.motion.climb || will.motion.air) return null
     const ladder = moves.ladder()
     if (ladder && !props.held) return ladder
     if (will.y > 1) return null

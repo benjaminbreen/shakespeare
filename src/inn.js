@@ -1,3 +1,6 @@
+import { setItem, setTable } from './things/ware-batch.js'
+import { firewood } from './things/ware-model.js'
+import { fitting } from './things/fittings.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Frame } from './places/craft.js'
@@ -12,7 +15,7 @@ import { rng } from './motion.js'
 import { mark } from './things/labels.js'
 import { bookFor } from './things/books.js'
 import { blaze, lamplight } from './places/hearth.js'
-import { flicker } from './places/wicks.js'
+import { flicker, candleFlame } from './places/wicks.js'
 
 const R = rng(1593),
   { sin, cos, PI } = Math
@@ -185,15 +188,20 @@ export function inn(scene, block) {
   const insert = (g, x, y, z, c) => b.add(g, x, y, z, 1, 1, 1, c)
   const handle = new T.TorusGeometry(0.037, 0.0078, 5, 12)
   const candles = []
+  const owner = { id: 'crow', objectsRoot: scene, onBankside: true, lamps: candles }
   const shadows = []
   const gold = 0xd69944,
     brown = 0x55301f
   const solid = (x, z, w, d) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, false)
   function candle(x, y, z, tall = 0.195) {
+    setItem(b, owner, 'candle', x, y, z, () => candlestick(x, y, z, tall), { h: .144 + tall, r: .084 })
+  }
+  function candlestick(x, y, z, tall) {
     turned(b, x, y, z, stand, brass, 'metal', 12)
     b.cyl(x, y + 0.144 + tall / 2, z, 0.022, 0.024, tall, 0xffdfa1, 11)
     b.cyl(x, y + 0.146 + tall, z, 0.003, 0.003, 0.022, black, 5)
     b.ball(x + 0.018, y + 0.124 + tall, z + 0.012, 0.009, 0.051, 0.01, 0xffeabb, null, 6)
+    candleFlame(b, x, y + .156 + tall, z, .061)
     candles.push({ kind: 'wick', local: [x, y + 0.184 + tall, z] })
   }
   const stand = [
@@ -236,7 +244,17 @@ export function inn(scene, block) {
   }
   // Draw-leaf tables and the low bench share the old footprints. Run
   // the grain along each plank and leave a fine joint between boards.
-  function table(x, z, w, d, h = 0.78) {
+  function table(x, z, w, d, h = .78) {
+    const bounds = solid(x, z, w, d)
+    shadows.push([x, z, w * 1.56, d * 2])
+    b.local(x, 0, z, 0, () => {
+      const draw = () => trestleTable(w, d, h)
+      if (h < .5) draw()
+      else setTable(b, owner, w, d, h, draw, x !== -9.67, bounds)
+    })
+  }
+  function trestleTable(w, d, h) {
+    const x = 0, z = 0
     const n = Math.ceil(d / 0.285)
     for (let i = 0; i < n; i++)
       timber(x, h - 0.039, z + ((i + 0.5) / n - 0.5) * d, w, 0.078, d / n - 0.003, i % 2 ? 0x99603c : 0xac7043)
@@ -253,15 +271,19 @@ export function inn(scene, block) {
       }
     }
     timber(x, 0.116, z, w - 0.178, 0.072, 0.059, 0x6d3c1f)
-    solid(x, z, w, d)
-    shadows.push([x, z, w * 1.56, d * 2])
   }
   function cup(x, y, z, pewter = false) {
-    beaker(b, x, y, z, pewter ? 0xa9a5a1 : 0x994826, pewter)
-    b.add(handle, x + 0.066, y + 0.083, z, 1, 1.21, 1, pewter ? 0xaaa8a6 : 0x863718, null, pewter ? 'metal' : 'glaze')
+    const color = pewter ? 0xa9a5a1 : 0x994826
+    setItem(b, owner, 'cup', x, y, z, () => {
+      beaker(b, x, y, z, color, pewter)
+      b.add(handle, x + 0.066, y + 0.083, z, 1, 1.21, 1, pewter ? 0xaaa8a6 : 0x863718, null, pewter ? 'metal' : 'glaze')
+    }, { color })
   }
   function flask(x, y, z, c, shelf = true) {
-    b.local(x, y, z, 0.25 * cos(x * 13 + z), () => pitcher(b, 0, 0, 0, shelf ? 0.9 : 1.28, c, shelf))
+    const s = shelf ? .9 : 1.28
+    setItem(b, owner, 'jug', x, y, z, () => {
+      b.local(x, y, z, .25 * cos(x * 13 + z), () => pitcher(b, 0, 0, 0, s, c, shelf))
+    }, { r: .096 * s, h: .268 * s, color: c })
   }
   const bookcase = (x, z) => {
     timber(x, 1.008, z, 2, 1.956, 0.264, 0x441f13)
@@ -321,7 +343,8 @@ export function inn(scene, block) {
       }
     }
     for (let j = 0; j < 3; j++) flask(x - 0.72 + j * 0.267, 1.467, z - 0.24, [green, 0xa86231, 0x664633][j])
-    dish(b, x + 0.2, 1.467, z - 0.25, 0.116, 0x986039, null, true)
+    setItem(b, owner, 'bowl', x + .2, 1.467, z - .25, () =>
+      dish(b, x + .2, 1.467, z - .25, .116, 0x986039, null, true), { r: .116, h: .07 })
     candle(x + 0.61, 1.467, z - 0.272, 0.106)
     solid(x, z - 0.125, 2.1, 0.69)
   }
@@ -530,25 +553,30 @@ export function inn(scene, block) {
     }
   })
   table(-6.21, 14.36, 2.39, 1.03)
+  fitting(b,'seat',-6.21,.44,15.26,{w:2.24,d:.41,yaw:PI})
+  fitting(b,'hanging',-6,1.99,15.73,{w:2.59,h:1.27,d:.08,yaw:PI})
   table(-6.21, 15.26, 2.24, 0.41, 0.44)
   cup(-6.95, 0.781, 14.3, true)
   cup(-5.49, 0.781, 14.41)
   flask(-6.398, 0.781, 14.43, 0x96452a, false)
   flask(-5.971, 0.781, 14.52, 0x485228, false)
-  dish(b, -6.65, 0.781, 14.026, 0.168, 0x81432b, 0x795321)
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.34,
-      r = 0.089 * sin(i * 1.35)
-    b.oval(-6.65 + r * cos(a), 0.862, 14.026 + r * sin(a), 0.035, 0.016, 0.025, i % 2 ? 0xbe934d : 0x7b912b)
-  }
-  dish(b, -6.118, 0.781, 14.063, 0.181, 0x9c7144)
-  splitLoaf(b, -6.118, 0.822, 14.063, 0.126)
+  setItem(b, owner, 'bowl', -6.65, .781, 14.026, () => {
+    dish(b, -6.65, 0.781, 14.026, 0.168, 0x81432b, 0x795321)
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.34,
+        r = 0.089 * sin(i * 1.35)
+      b.oval(-6.65 + r * cos(a), 0.862, 14.026 + r * sin(a), 0.035, 0.016, 0.025, i % 2 ? 0xbe934d : 0x7b912b)
+    }
+  }, { r: .168, h: .101 })
+  setItem(b, owner, 'bowl', -6.118, .781, 14.063, () =>
+    dish(b, -6.118, .781, 14.063, .181, 0x9c7144), { r: .181, h: .109 })
+  setItem(b, owner, 'bread', -6.118, .822, 14.063, () => splitLoaf(b, -6.118, .822, 14.063, .126))
   // A small game of hazard, with one throw left on the table.
   for (const [x, z, n] of [
     [-5.63, 14.094, 3],
     [-5.524, 14.039, 6],
   ]) {
-    b.local(x, 0.781, z, sin(x * 3), () => {
+    b.local(x, .781, z, sin(x * 3), () => setItem(b, owner, 'die', 0, 0, 0, () => {
       box(0, 0.018, 0, 0.036, 0.036, 0.036, 0xfcdeab)
       for (let i = 0; i < n; i++) {
         const u = n === 3 ? i - 1 : i % 2 ? 1 : -1
@@ -556,7 +584,7 @@ export function inn(scene, block) {
         b.cyl(u * 0.009, 0.036, 0.01 * v, 0.0027, 0.0027, 0.001, 0x351815, 6)
       }
       b.oval(0, 0.018, -0.018, 0.006, 0.006, 0.0012, 0x351815)
-    })
+    }))
   }
   for (const x of [-7.16, -6.81, -6.47]) candle(x, 0.78, 14.697, 0.194 + 0.067 * sin(x * 14))
   const seat = [
@@ -574,6 +602,7 @@ export function inn(scene, block) {
     [-5.47, 13.37],
     [-11.84, 14.02],
   ]) {
+    fitting(b,'seat',x,.48,z)
     turned(b, x, 0.42, z, seat, 0x97552d, 'wood', 16)
     shadows.push([x, z, 0.89, 0.84])
     for (let j = 0; j < 3; j++)
@@ -626,6 +655,7 @@ export function inn(scene, block) {
   }
   // Joined settle with a hinged lid, panelled front and iron hasp.
   b.local(-12.435, 0.037, 9.535, PI / 2, () => {
+    fitting(b,'seat',0,.5,.024,{w:1.12,d:.51,fixed:true})
     timber(0, 0.223, 0, 1.34, 0.43, 0.588, 0x63321b)
     timber(0, 0.458, 0, 1.411, 0.082, 0.698, 0x97522c)
     for (const x of [-0.628, 0, 0.628]) timber(x, 0.207, 0.309, 0.076, 0.441, 0.051, 0x89502c)
@@ -709,6 +739,7 @@ export function inn(scene, block) {
     turned(b, -11.77, 0.157, z, fireDog, 0x352f2c, 'metal', 9)
     b.cyl(-11.995, 0.252, z, 0.021, 0.021, 0.535, black, 8, [0, 0, 1.571], 'metal')
   }
+  firewood(b, owner, -11.83, .334, 11.88, PI / 2)
   solid(-12.28, 11.76, 1.48, 2.9)
   const light = (x, y, z, k, color = 0xffa140, d = 5) => {
     const l = new T.PointLight(color, k, d, 1.68)
@@ -718,11 +749,15 @@ export function inn(scene, block) {
   }
   const hearth = light(-11.49, 0.67, 11.71, 6.1, 0xff8b2c, 5.6),
     desk = light(-8.62, 1.44, 9.69, 1.24)
-  light(-6.78, 1.47, 14.255, 1.92)
+  const supper = light(-6.78, 1.47, 14.255, 1.92)
+  const atDesk = candles.filter(c => c.local[2] < 10 && c.local[1] < 1.5)
+  const atTable = candles.filter(c => c.local[2] > 14 && c.local[1] < 1.5)
+  const fraction = a => a.reduce((n,c) => n + Number(c.power !== 0), 0) / Math.max(1, a.length)
   // Joined lengths of plaited rush matting in the traffic across the
   // common room. Keep the drinking and writing tables out of the path.
   for (let i = 0; i < 3; i++) {
     const x = -10.28 + i * 1.243
+    fitting(b,'rug',x+.62,.04,12.117,{w:1.24,d:2.146,h:.045})
     panel(b, 8, [
       [x, 0.039, 11.044],
       [x + 1.241, 0.039, 11.044],
@@ -730,6 +765,8 @@ export function inn(scene, block) {
       [x, 0.039, 13.19],
     ])
   }
+  for (const z of [8.24,15.74]) for (let i=0;i<5;i++)
+    fitting(b,'timber',-11.73+1.66*i,.58,z,{w:1.63,d:.11,h:.94,yaw:z>12?PI:0})
   // A painted cloth hangs between the studs above the ale table.
   rod([-7.54, 2.652, 15.736], [-4.53, 2.652, 15.736], 0.021, beam)
   for (const x of [-7.49, -4.58]) {
@@ -753,6 +790,7 @@ export function inn(scene, block) {
     if (!inside.visible) return
     const flutter = flicker.value
     hearth.intensity = 5.05 + flutter * (0.54 * sin(t * 7) + 0.34 * sin(t * 13))
-    desk.intensity = 1.13 + flutter * 0.08 * sin(t * 7.6)
+    desk.intensity = (1.13 + flutter * .08 * sin(t * 7.6)) * fraction(atDesk)
+    supper.intensity = 1.92 * fraction(atTable)
   }
 }

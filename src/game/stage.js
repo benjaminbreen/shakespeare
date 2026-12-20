@@ -6,6 +6,7 @@ import { listen } from '../sound.js'
 import { S } from '../settings.js'
 import { G, $, params, min } from './session.js'
 import { governor } from '../world/budget.js'
+import { vitality } from '../world/vitality.js'
 
 export const world = $('world')
 export let scene, cam, renderer, draw
@@ -81,6 +82,8 @@ export function startHearing() {
       ride: !!G.ride,
       room: room?.outside ? null : room?.key,
       deck: G.town.moves.floor() > 0.08,
+      houseFire: G.houseFire,
+      pressure: G.ready && !G.mode && !document.body.dataset.title && !G.writing?.active() ? vitality.pressure : 0,
       writing: G.mode === 'object' && !!G.focus?.writing,
     }
   }, params.has('check'))

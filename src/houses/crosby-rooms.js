@@ -1,3 +1,6 @@
+import { setItem } from '../things/ware-batch.js'
+import { firewood } from '../things/ware-model.js'
+import { fitting, coffer } from '../things/fittings.js'
 // Movable furniture is a proposal. A long board and benches leave a
 // passage from the west screen door to the hearth and the high end.
 import { arch, panel, spill } from './crosby-craft.js'
@@ -18,9 +21,12 @@ const ivory = 0xffedc5,
   brass = 0xb17e39
 
 function pitcher(b, x, y, z, c) {
-  jug(b, x, y, z, 1.21, c)
+  setItem(b,b.housewares,'jug',x,y,z,()=>jug(b,x,y,z,1.21,c),{h:.332,color:c})
 }
 function candle(b, x, y, z) {
+  setItem(b,b.housewares,'candle',x,y,z,()=>stick(b,x,y,z),{h:.438})
+}
+function stick(b,x,y,z) {
   turned(b,
     x,
     y,
@@ -44,18 +50,11 @@ function candle(b, x, y, z) {
 }
 
 function chest(b, w = 1.35) {
-  b.box(0, 0.278, 0, w, 0.476, 0.597, oak, null, 'wood')
-  for (const q of [-1,1]) field(b,q*w*.154,.289,.31,w*.234,.314,elm)
-  b.box(0, 0.551, 0, w + 0.062, 0.071, 0.647, elm, null, 'wood')
-  for (const s of both) {
-    b.box(s * w * 0.343, 0.3, 0, 0.056, 0.576, 0.655, iron, null, 'metal')
-    for (const h of [0.138, 0.31, 0.467]) b.ball(s * w * 0.343, h, 0.333, 0.022, 0.024, 0.018, brass)
-  }
-  b.box(0, 0.445, 0.322, 0.163, 0.157, 0.045, iron, [0, 0, PI / 4])
-  b.box(0, 0.48, 0.344, 0.028, 0.16, 0.031, brass)
+  coffer(b,0,0,0,w+.06,.647,0,.587)
 }
 
 function board(b, w, height, depth, fine = false) {
+  fitting(b,height<.56?'seat':'table',0,height,0,{w,d:depth})
   b.tabletop(w, depth, height, 'Crosby Place')
   b.box(0, height - 0.052, 0, w, 0.104, depth, elm, null, 'wood')
   b.box(0, 0.163, 0, w * 0.84, 0.081, 0.132, oak, null, 'wood')
@@ -91,6 +90,7 @@ function board(b, w, height, depth, fine = false) {
 // Plate 36. A low arch within a square surround, a soot-blackened back
 // and several returns. The andirons hold the billets above the ash.
 function hearth(b) {
+  firewood(b,b.housewares,-.12,.584,.711,.1)
   b.box(0, 0.09, 0.473, 3.15, 0.18, 0.963, 0x82715d, null, 'stone')
   b.box(0, 0.907, 0.078, 2.65, 1.51, 0.16, 0x34211c, null, 'brick')
   b.box(0, 1.98, 0.151, 3.08, 0.585, 0.32, 0xdab88a, null, 'stone')
@@ -165,12 +165,14 @@ function lights(b, lamps, x, z, level, count) {
     const p = point(i, 0)
     b.beam(p, point(i + 1, 0), 0.063, 0.051, brass, 'metal')
     if (i % 2 === 0) b.rod(p, [x, level + 0.873, z], 0.014, iron, 5)
-    candle(b, ...p)
+    stick(b, ...p)
   }
   lamps.push([[x, level + 0.318, z], 3.1])
 }
 
 function wallCarpet(b, width, h) {
+  for (let i=0,n=Math.ceil(width/1.75);i<n;i++)
+    fitting(b,'hanging',width*((i+.5)/n-.5),h/2,.085,{w:width/n,h,d:.1})
   b.box(0, h / 2, 0.043, width, h, 0.052, 0xffffff, null, 'brocade', [3, 2])
   for (const d of both) b.box(d * (width / 2 - 0.069), h / 2, 0.078, 0.073, h, 0.029, gilt)
   for (const k of [0.04, h - 0.039]) b.box(0, k, 0.078, width, 0.078, 0.029, gilt)
@@ -192,7 +194,8 @@ function longTable(b) {
       ht = i === 4 ? 0.856 : 0.83
     turned(b,x,ht,z,[[0,.071,.28],[.009,.118,.64],[.03,.141],[.036,.165],[.041,.165,1.18],
       [.04,.138],[.02,.115,.57],[.015,.092],[.014,.001]],0xbfb5a1,'metal',16)
-    beaker(b,x+.212,ht,z+.082,i%2 ? 0x979896 : 0x93462a,i%2)
+    setItem(b,b.housewares,'cup',x+.212,ht,z+.082,()=>
+      beaker(b,x+.212,ht,z+.082,i%2 ? 0x979896 : 0x93462a,i%2))
     const side = z>0 ? 1 : -1
     b.box(x-.193,ht+.007,z+.055*side,.022,.012,.239,0x704026,[0,-.053,0])
     b.oval(x-.186,ht+.011,z-.088*side,.054,.016,.085,0x99603c)
@@ -204,6 +207,7 @@ function longTable(b) {
 }
 
 function truckle(b) {
+  fitting(b,'bed',0,.61,0,{w:1.26,d:1.97})
   b.box(0, 0.296, 0, 1.26, 0.198, 1.97, oak, null, 'wood')
   b.box(0, 0.469, 0, 1.176, 0.214, 1.937, 0xd4b78d, null, 'cloth')
   b.box(0, 0.582, 0.264, 1.27, 0.065, 1.49, 0x46645d, null, 'cloth')
@@ -243,6 +247,7 @@ function handwork(b, books = 5) {
 }
 
 export function* furnish(b, house, lamps) {
+  b.housewares = { objectsRoot:b.g, id:'crosby' }
   function object(x, z, y, angle, width, depth, h, work) {
     b.local(x, y, z, angle, () => work(b))
     const across = Math.abs(sin(angle)) > 0.9
@@ -290,30 +295,17 @@ export function* furnish(b, house, lamps) {
   yield
   // Linen and iron-bound coffers along the south side of the passage.
   for (const x of [-42.5, -39.79]) {
-    object(x, 31.56, 0.04, PI, 1.41, 0.65, 0.587, chest)
-    for (let i = 0; i < 4; i++)
-      b.box(
-        x,
-        0.653 + 0.071 * i,
-        31.56,
-        0.641 + sin(i) * 0.046,
-        0.08,
-        0.419,
-        ivory,
-        [0, 0.035 * i, 0],
-        'cloth',
-      )
+    object(x,31.56,.04,PI,1.41,.65,.587,chest)
   }
   b.local(-41, 0.04, 32.11, PI, () => panel(b, 7.23, 1.61, 11))
   b.local(-40.4, 1.71, 32.11, PI, () => wallCarpet(b, 4.56, 1.24))
-  candle(b, -42.96, 0.63, 31.6)
-  lamps.push([[-42.96, 1.08, 31.6], 1.32])
+
 
   yield
   // The north lodging and the work left out by its occupants.
   for (const x of [-37.37, -40.98]) object(x, 10.31, 0.04, PI, 1.29, 2.03, 0.671, truckle)
   object(-37.03, 7.21, 0.04, -half, 1.41, 0.65, 0.587, chest)
-  object(-40.74, 5.81, 0.04, 0, 1.41, 0.65, 0.587, chest)
+  object(-40.74, 5.81, 0.04, 0, 1.41, 0.65, 0.587, () => board(b,1.41,.589,.65))
   pitcher(b, -40.96, 0.63, 5.81, 0x704936)
   candle(b, -40.24, 0.63, 5.81)
   lamps.push([[-40.24, 1.1, 5.81], 1.61])

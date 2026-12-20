@@ -109,6 +109,9 @@ export function help() {
     place.guide.title,
     `<p>${place.guide.text}</p>
  ${place.entries?.lots.length ? '<p>Try a latch with E. Shops open at seven in the morning, bakers at six. Both close at six in the evening. Alehouses stay open until midnight. To break a latch, pick up a barrel or pike with E, face the door and press Q. For a quiet way in, face the ledge above a window and press Space to catch it. Shimmy to the middle and press E. From the roof, C lowers you over the edge.</p>' : ''}
+ <p>In a house, face a stair, ladder, window or roof hatch and use E when prompted. Look at a seat, chest or bed to use it. Lie down and choose sleep to end the day and recover your health. Move to get up.</p>
+ <p>Take a loose object with E. Use Q to throw it or swing a log, and C to put it down. With empty hands, Q can overturn a table. When several things are close together, use the key beside the action you want.</p>
+ <p>Keep flames clear of cloth and wood. A burning log will hurt your hand. Smother a small fire up close or throw a full jug at it.</p>
  ${mixerHTML()}
  <div class="grid">${[
    ['WASD', 'Walk'],

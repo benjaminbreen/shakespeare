@@ -152,37 +152,38 @@ function* ground(group, cuts) {
 function houses(row) {
   const { chainWest, hillEast: east, hillWest: west } = fronts
   // The south churchyard: houses against the choir, the precinct opposite.
-  row('south.wall', -58.4, -107.5, s, 61, 13, 2, 4.6)
-  row('south.precinct', -66.2, -90, n, 59, 11, 3)
+  row('south.wall', -58.4, -107.5, s, 61, 13, 2, [4.85,5.04])
+  row('south.precinct', -66.2, -90, n, 59, 11, 3, [8.8,10.1])
   row('south.corner', -81.5, -127.8, PI, 30, 6, 3)
-  row('south.yard', -96.8, -149, n, 41, 8, 3)
+  row('south.yard', -96.8, -149, n, 41, 8, 3, [8.8,10.3])
   row('south.gate', -105.2, -180.55, n, 20.1, 4, 3, 6.85)
-  row('south.cloister', -103.9, chainWest - 0.2, 0, 14.8, 3, 3)
+  row('south.cloister', -103.9, chainWest - 0.2, 0, 14.8, 3, 3, [8.45,9.8])
   // Paul's Wharf Hill, Carter Lane to Knightrider Street. Sermon Lane
   // opens on the east between the two rows there.
   row('hill.e1', -141.95, east, PI, 10.7, 2, 2)
   row('hill.e2', -155.95, east, PI, 10.9, 2, 2, 7.38)
   row('hill.w1', -149, west, 0, 24.8, 5, 3, 7.4)
   // Carter Lane, a house or two each way, then on into the distance.
-  row('carter.se', -136.6, -175.1, n, 14.2, 3, 3)
-  row('carter.ne', -131.4, -171, s, 14, 3, 3)
-  row('carter.sw', -136.6, -209.8, n, 8.4, 2, 3)
-  row('carter.nw', -130.15, -216.75, s, 9.5, 2, 3)
+  const crossStreet = [8.9,10.1]
+  row('carter.se', -136.6, -175.1, n, 14.2, 3, 3, crossStreet)
+  row('carter.ne', -131.4, -171, s, 14, 3, 3, crossStreet, false, { endTrim: .48 })
+  row('carter.sw', -136.6, -209.8, n, 8.4, 2, 3, crossStreet)
+  row('carter.nw', -130.15, -216.75, s, 9.5, 2, 3, crossStreet)
   row('carter.far.n', -131.4, -152, s, 24, 5, 3, 7.6, true)
   row('carter.far.s', -136.6, -154, n, 28, 6, 3, 7.6, true)
   // Knightrider Street.
-  row('knight.ne', -161.4, -177.25, s, 10.5, 2, 3)
-  row('knight.nw', -161.4, -209.8, s, 8.4, 2, 3)
+  row('knight.ne', -161.4, -177.25, s, 10.5, 2, 3, crossStreet)
+  row('knight.nw', -161.4, -209.8, s, 8.4, 2, 3, crossStreet)
   row('knight.far.e', -161.4, -160.5, s, 21, 4, 3, 7.6, true)
   row('knight.far.w', -161.4, -224.5, s, 20, 4, 3, 7.6, true)
   // Below the brow.
-  row('hill.e3', -203.9, east, PI, 15.8, 3, 2)
+  row('hill.e3', -203.9, east, PI, 15.8, 3, 2, crossStreet)
   row('hill.e4', -231.4, east, PI, 4.8, 1, 2, 6.96)
-  row('hill.w3', -208.4, west, 0, 20.8, 4, 3)
+  row('hill.w3', -208.4, west, 0, 20.8, 4, 3, crossStreet)
   // Thames Street.
-  // Shallow plots back onto the woodmongers’ stacks.
-  row('thames.ne', -233.9, -170.4, s, 24.8, 5, 3, 4.78)
-  row('thames.nw', -233.9, -224.25, s, 15.5, 3, 3)
+  // Only the first two plots back onto the woodmongers’ stacks.
+  row('thames.ne', -233.9, -170.4, s, 24.8, 5, 3, i => i < 2 ? [5.04,5.18] : crossStreet)
+  row('thames.nw', -233.9, -224.25, s, 15.5, 3, 3, crossStreet)
   row('thames.se', -241.1, -150.75, n, 21.5, 4, 3, 9)
   row('thames.sw', -241.1, -236.25, n, 19.5, 4, 3, 9)
   row('thames.far.ne', -233.9, -122, s, 26, 5, 3, 7.6, true)

@@ -32,6 +32,11 @@ const groups = {
   walk: [
     ['walk', node('walk.mjs')],
     ['street-doors', node('street-doors.mjs')],
+    ['street-lots', node('street-lots.mjs')],
+    ['storeys', node('storeys.mjs')],
+    ['house-life', node('house-life.mjs')],
+    ['tableware', node('tableware.mjs')],
+    ['vitality', node('vitality.mjs')],
     ['east', node('east.mjs')],
     ['west-flow', node('west.mjs', 'flow')],
     ['west', node('west.mjs')],

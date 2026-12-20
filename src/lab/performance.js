@@ -218,12 +218,49 @@ function pushPose({ spine, head, limbs, hips }, s, weight, low) {
   }
 }
 
+// The capsule stays on the clear patch beside the bed for getting up.
+// Leave the usual planted feet solver out of a seated or reclining pose.
+function restPose(actor,s,dt,r) {
+  const { root, hips, limbs, head } = actor
+  const { bed, rise, mix:q } = r
+  const a = s.angle + delta(r.a,s.angle)*q
+  root.rotation.y = a
+  actor.update(s.clock,dt,0,!bed && !rise?'sit':'idle',undefined,{
+    bench:!bed, blink:bed?q:0, look:bed?{ yaw:.23, pitch:.04 }:undefined,
+  })
+  const x = r.x-s.x, z = r.z-s.z
+  hips.position.x += (x*cos(a)-z*sin(a))*q/root.scale.x
+  hips.position.z += (x*sin(a)+z*cos(a))*q/root.scale.z
+  const y = r.f.y-r.floor + (bed ? .139 : .102)
+  hips.position.y = mix(hips.position.y,y/root.scale.y,q)
+  if (bed) {
+    hips.rotation.x -= PI*.5*q
+    head.rotation.y += .21*q
+    for (const { d, shoulder, elbow, knee, thigh, ankle } of limbs) {
+      const bent = d<0 ? .19 : .053
+      thigh.rotation.x -= bent*q
+      knee.rotation.x += 2*bent*q
+      ankle.rotation.x += (.31-bent)*q
+      shoulder.rotation.x += (d>0 ? .21 : .065)*q
+      elbow.rotation.x -= (d>0 ? .65 : .09)*q
+      shoulder.rotation.y += d*.55*q
+    }
+  }
+}
+
 export function pose(f, s, marks = false) {
   const { actor: a, shadow, soles, books, body } = f
   const { hips, spine, head, limbs, root, profile: d } = a
   root.visible = shadow.visible = true
   root.position.set(s.x, 0, s.z)
   const dt = body.clock != null && s.clock > body.clock ? Math.min(0.083, s.clock - body.clock) : DT
+  if (a.restPose) {
+    body.feet = undefined
+    body.still = 0
+    body.clock = s.clock
+    restPose(a,s,dt,a.restPose)
+    return 0
+  }
   if (s.props) faceLoad(s, dt)
   root.rotation.y = s.angle
   if (s.freeFeet) body.feet = undefined

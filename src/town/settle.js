@@ -49,8 +49,8 @@ export function settle(place, { actor, shadow, ui, seed, memories = {}, people =
     ui,
     ground: {
       free: (x, z, r, y) => place.free(x, z, r, y),
-      floor: (x, z) => place.groundAt(x, z),
-      height: (x, z) => place.groundAt(x, z),
+      floor: (x, z) => place.groundAt(x, z, true),
+      height: (x, z) => place.groundAt(x, z, true),
       room: (x, z) => place.roomAt(x, z),
       indoors,
     },

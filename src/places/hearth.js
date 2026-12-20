@@ -67,6 +67,16 @@ export function lamplight(lamps) {
   const pos = [], uv = [], kind = []
   for (const lamp of lamps) {
     if (!lamp.kind) continue
+    if (lamp.kind === 'wick') {
+      const start = uv.length
+      lamp.douse = () => {
+        // All six vertices share one position. The UV offset opens the halo.
+        const attr = g.attributes.uv
+        attr.array.fill(0,start,start+12)
+        attr.addUpdateRange(start,12)
+        attr.needsUpdate = true
+      }
+    }
     for (const [x, y] of [[-1,-1], [1,-1], [1,1], [-1,-1], [1,1], [-1,1]]) {
       pos.push(...lamp.local)
       uv.push(x, y)

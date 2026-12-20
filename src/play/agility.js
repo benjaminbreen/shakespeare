@@ -89,13 +89,14 @@ export function agility(s, terrain, sound, indoors) {
   }
   const a = () => s.motion
   function floor() {
+    if (s.storey) return 0
     for (const b of grips.decks()) {
       if ((!b.overhead || s.y >= b.top - 0.13) && onDeck(b, s.x, s.z)) return b.top
     }
     return 0
   }
   function jump() {
-    if (grips.jump()) return
+    if (a().climb?.storey || (!s.storey && grips.jump())) return
     const m = a()
     if (m.climb) {
       // A jump off a ladder always pushes away from its face.
@@ -166,10 +167,11 @@ export function agility(s, terrain, sound, indoors) {
   function drive(ix, iz, age, dt) {
     const m = a()
     if (m.climb) {
-      climb(m.climb, dt)
+      if (m.climb.storey) m.climb.step(s, dt, sound)
+      else climb(m.climb, dt)
       return
     }
-    if (age > 0.26 && grips.drive(ix, iz, dt)) return
+    if (!s.storey && age > 0.26 && grips.drive(ix, iz, dt)) return
     const speed = hypot(s.vx, s.vz),
       requested = hypot(ix, iz)
     const moving = requested > 0.01
@@ -214,7 +216,7 @@ export function agility(s, terrain, sound, indoors) {
       m.accent = ((m.accent ?? -1) + 1) % 3
       if (s.carryingBarrel) m.leap = 'loaded'
       else if (s.y > 1) m.leap = 'launch'
-      else if (crossingChest(s, toward, pace, hurdles)) m.leap = 'hurdle'
+      else if (!s.storey && crossingChest(s, toward, pace, hurdles)) m.leap = 'hurdle'
       else if (pace > 3.15) m.leap = 'bound'
       else m.leap = pace > 0.4 ? 'skip' : 'spring'
       // Take a little longer to gather from rest. Keep a running takeoff
@@ -241,13 +243,13 @@ export function agility(s, terrain, sound, indoors) {
       if (s.y <= foot + 0.001 && m.vy < 0) {
         m.lastLip = null
         s.y = foot
-        if (grips.roll()) return
+        if (!s.storey && grips.roll()) return
         m.land = landTime
         m.impact = clamp(-m.vy * 0.144, 0.28, 1.24)
         m.air = false
         m.vy = 0
         sound('land', s)
-      } else m.untilGround = timeToGround(s, grips.decks(), m.vy)
+      } else m.untilGround = timeToGround(s, s.storey ? [] : grips.decks(), m.vy)
     } else m.grace = 0.106
     // The first part of a reversal still travels in the old direction.
     // Turn the shoulders first, let the hips catch up, then push away.

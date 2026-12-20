@@ -141,6 +141,14 @@ export function camera(dt) {
   } else {
     if (ride) will.root.getWorldPosition(anchor)
     else anchor.copy(p)
+    if (G.rest) {
+      const { x,z,a,f,bed,mix } = G.rest
+      const head = bed && first ? .64 : 0
+      anchor.x += (x-p.x-head*sin(a))*mix
+      anchor.z += (z-p.z-head*cos(a))*mix
+      const eye = f.y + (bed ? .29 : first ? 1.02 : .78)
+      anchor.y += (eye-p.y-(first ? 1.64*will.root.scale.y : 1.32))*mix
+    }
     const state = G.walker
     const lift = ride ? 0 : state.y || 0
     const follow = state.motion?.climb ? 16 : 11

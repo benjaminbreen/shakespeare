@@ -1,3 +1,5 @@
+import { setItem } from '../things/ware-batch.js'
+import { fitting, coffer } from '../things/fittings.js'
 // The signboard, door and shop opening are part of the street. Every
 // dimension here is local to the room, measured from that street wall.
 import { mark } from '../things/labels.js'
@@ -33,6 +35,7 @@ export function streetRoom(m, tools) {
     const z = -min(0.35 * D, 3.53)
     // Bind strips of similar width together so the rushes keep the
     // same scale in a large tavern as on a narrow shop floor.
+    fitting(m.b,'rug',0,.02,z,{w:2*u,d:v,h:.04})
     const strips = Math.ceil(2 * u / 1.18)
     const straw = [0xf7e5be, 0xcab892, 0xfff4de, 0xe9e6bb][(o.seed >>> 8) & 3]
     for (let i = 0; i < strips; i++) {
@@ -81,7 +84,8 @@ function fire(m, oven = false) {
 }
 
 // The embroidered border follows the folds in the hanging.
-function hanging({ b, box, dye, trim, pattern }, x, z, a, width) {
+export function hanging({ b, box, dye, trim, pattern }, x, z, a, width) {
+  fitting(b,'hanging',x,1.7,z,{w:width,d:.095,h:1.43,yaw:a})
   b.local(x, 0, z, a, () => {
     box(0, 2.44, 0, width + 0.14, 0.06, 0.07, oak)
     const fold = pattern === 10 ? 0.022 : 0.054
@@ -101,16 +105,19 @@ function hanging({ b, box, dye, trim, pattern }, x, z, a, width) {
   })
 }
 
-function loaf({ b }, x, y, z, r, small = false) {
-  mark(b, x, y + r * 0.44, z, r, foods.bread)
-  splitLoaf(b, x, y, z, r, small)
+function loaf({ b, o }, x, y, z, r, small = false) {
+  setItem(b, o, 'bread', x, y, z, () => {
+    splitLoaf(b, x, y, z, r, small)
+    return mark(b, x, y + r * .44, z, r, foods.bread)
+  }, { r, h: r * .78 })
 }
 
 function supper(m, x, z) {
   m.box(x, 0.012, z, 0.395, 0.024, 0.326, ash)
-  m.bowl(x, 0.024, z, 0.129, m.pick(glaze), 0xb5752d)
-  for (let i = 0; i < 6; i++)
-    m.b.oval(x + 0.09 * m.R() - 0.045, 0.088, z + 0.12 * m.R() - 0.06, 0.032, 0.009, 0.021, 0x697539)
+  m.bowl(x, 0.024, z, 0.129, m.pick(glaze), 0xb5752d, false, () => {
+    for (let i = 0; i < 6; i++)
+      m.b.oval(x + 0.09 * m.R() - 0.045, 0.088, z + 0.12 * m.R() - 0.06, 0.032, 0.009, 0.021, 0x697539)
+  })
   m.b.rod([x + 0.157, 0.035, z + 0.136], [x + 0.165, 0.035, z - 0.07], 0.007, pewter)
   m.b.oval(x + 0.165, 0.036, z - 0.091, 0.051, 0.018, 0.076, pewter)
 }
@@ -153,7 +160,7 @@ function taproom(m) {
   // Sitting down to supper or coming back for the rest of a game.
   for (const centre of split ? [cz, 2 * z - cz] : [z]) {
     const d = split ? length / 2 - 0.18 : length
-    block(x, centre, 1.086, d, () => {
+    m.tableBlock(x, centre, 1.086, d, .837, () => {
       table(1.086, d, 0.837, oak, !split)
       b.local(0, 0.837, 0, 0, () => {
         if (centre >= z) {
@@ -185,7 +192,7 @@ function taproom(m) {
   // and the rail runs straight back from the threshold.
   const rail = -s * (L - 0.64)
   const size = min(2.79, D - 5.07)
-  block(rail, z, 0.843, size, () => {
+  m.tableBlock(rail, z, 0.843, size, 1.015, () => {
     table(0.843, size, 1.015, dark)
     for (let j = 0; j < 5; j++) {
       const v = (j / 4 - 0.5) * (size - 0.19)
@@ -203,7 +210,7 @@ function taproom(m) {
         b.cyl(u, 0.004, v, 0.019, 0.019, 0.007, i ? pewter : brass, 9, null, 'metal')
       }
     })
-  })
+  }, false)
   hanging(m, -s * (L - 0.178), z, s * PI / 2, size - 0.26)
   for (const j of [0, 1]) {
     const x = -s * (L - 0.61 - j * 0.69)
@@ -227,9 +234,10 @@ function taproom(m) {
 
 // Make the coverlet turn over the sides of the mattress and drape past
 // the end. A high bed gets a canopy and gathered curtains at its head.
-function bed(m, x, z, canopy) {
+export function bed(m, x, z, canopy) {
   const { b, box, block, post, dye, trim } = m
   block(x, z, 1.31, 2.11, () => {
+    fitting(b,'bed',0,.66,0,{w:1.3,d:2.04})
     box(0, 0.386, 0, 1.213, 0.144, 2.01, oak)
     box(0, 0.542, 0, 1.156, 0.18, 1.91, cream, 'cloth')
     box(0, 0.729, -0.976, 1.17, 0.91, 0.062, dark)
@@ -296,7 +304,7 @@ function home(m) {
     if (D > 10) hanging({ ...m, pattern: (m.pattern + 1) % 3 }, -s * (L - 0.177), -D * 0.59, s * PI / 2, span)
     if (W > 6) m.hang(-s * (L - 1.66), -D * 0.468, 2.08, 2.05)
   }
-  block(x, z, 0.966, d, () => {
+  m.tableBlock(x, z, 0.966, d, .815, () => {
     table(0.966, d, 0.815, oak, writing)
     b.local(0, 0.815, 0, -s * PI / 2, () => {
       if (d > 1.42) {
@@ -315,17 +323,14 @@ function home(m) {
         loaf(m, 0.123, 0, -0.173, 0.118)
       }
     })
-  })
+  }, !writing)
   candle(x + s * 0.348, 0.815, z + d / 2 - 0.146, 0.18)
   if (W > 4.64) stool(x - s * 0.789, z + 0.111)
   if (W > 4.6 && D > 6.33) {
     bed(m, -s * (L - 0.827), K + 2.879, R() < 0.55)
     if (D > 7.7) {
       const cx = -s * (L - 0.917), cz = K + 4.41
-      crate(cx, cz, 1.36, 0.628)
-      fold(m, cx - 0.281, 0.592, cz, 0.486, cream)
-      fold(m, cx - 0.252, 0.678, cz + 0.014, 0.458, m.dye)
-      m.bowl(cx + 0.302, 0.592, cz, 0.202, 0xadc5b6, 0x809f9a)
+      block(cx,cz,1.36,.628,()=>coffer(b,0,0,0,1.36,.628))
     }
   } else if (W > 3.6) cupboard(-s * (L - 0.392), z, s * PI / 2)
   if (W > 5.3 && D > 6.3) cupboard(s * (L - 0.396), K + 0.941, -s * PI / 2)
@@ -387,7 +392,7 @@ function shop(m) {
   } else hanging(m, 0, K + 0.144, 0, W - 1.14)
 
   let vignette
-  block(x, z, w, 0.828, () => {
+  m.tableBlock(x, z, w, 0.828, h, () => {
     table(w, 0.828, h, fine ? dark : oak, fine)
     if (fine || cloth) {
       const design = fine ? 6 + (o.seed & 1) : m.pattern
@@ -404,7 +409,7 @@ function shop(m) {
       }
     }
     b.local(0, h + (fine || cloth ? 0.02 : 0), 0, 0, () => { vignette = display(m) })
-  })
+  }, trade === 'potter' || trade === 'bakehouse')
   candle(x - s * (w / 2 - 0.134), h, z - 0.242, 0.225, 2.5)
   if (generous) hang(x + s * 0.33, z + 0.365, 2.036, 2.9)
   if (['bakehouse', 'grocer', 'house', 'fruit'].includes(trade)) herbs(x + s * 0.49, 2.291, z - 0.245, 5)
@@ -482,9 +487,12 @@ function fold({ box, b }, x, y, z, w, color) {
   for (const s of both) box(x + s * (w / 2 - 0.041), y + 0.041, z, 0.014, 0.087, 0.397, cream, 'cloth')
 }
 
-function goblet({ b }, x, y, z, color, onShelf = false) {
-  standingCup(b, x, y, z, color, onShelf)
-  mark(b, x, y + 0.117, z, 0.102, wares.plate)
+function goblet({ b, o }, x, y, z, color, onShelf = false, jewels) {
+  setItem(b, o, 'goblet', x, y, z, () => {
+    standingCup(b, x, y, z, color, onShelf)
+    jewels?.()
+    return mark(b, x, y + .117, z, .102, wares.plate)
+  }, { color })
 }
 
 function stock(m, y, j, w) {
@@ -601,10 +609,11 @@ function display(m) {
           b.oval(0, 0.055, j * 0.052, 0.031, 0.019, 0.041, j === 0 ? 0xa72135 : 0x047460)
         }
       })
-      goblet(m, s * 0.555, 0, 0.145, gold)
-      for (let i = 0; i < 8; i++)
-        b.oval(s * 0.555 + 0.088 * cos(i * PI / 4), 0.17, 0.145 + 0.088 * sin(i * PI / 4),
-          0.015, 0.041, 0.015, i % 2 ? 0x98192f : 0x257964)
+      goblet(m, s * 0.555, 0, 0.145, gold, false, () => {
+        for (let i = 0; i < 8; i++)
+          b.oval(s * 0.555 + 0.088 * cos(i * PI / 4), 0.17, 0.145 + 0.088 * sin(i * PI / 4),
+            0.015, 0.041, 0.015, i % 2 ? 0x98192f : 0x257964)
+      })
       return ['A little balance', 'Five silver coins sit in one pan. The single weight in the other has pulled the beam down on its side.']
     }
     case 'cloth': case 'mercer': case 'weaver':
@@ -630,29 +639,31 @@ function display(m) {
       return ['A row of fish', 'Five fish laid head to tail. The dark stripe down each back shades into silver at the belly.']
     case 'fruit':
       for (const j of both) {
-        bowl(j * 0.273, 0, 0, 0.25, pick(glaze))
-        mark(b, j * 0.273, 0.164, 0, 0.203, j < 0 ? foods.apples : foods.pears)
-        for (let i = 0; i < 9; i++) {
-          // Six fit round the bowl. Rest the next three in alternate gaps.
-          const a = 0.21 * j + (i < 6 ? i : i * 2 + 0.5) * PI / 3
-          const r = i < 6 ? 0.126 : 0.071
-          const x = j * 0.273 + r * cos(a), z = r * sin(a)
-          const y = j > 0 ? (i < 6 ? 0.115 : 0.202) : (i < 6 ? 0.1 : 0.174)
-          orchard(b, x, y, z, 0.122, j < 0 ? pick([red, rust]) : pick([0x9b812b, 0xa6a745]), j > 0, a, i % 3 === 1)
-        }
+        bowl(j * 0.273, 0, 0, 0.25, pick(glaze), null, false, () => {
+          for (let i = 0; i < 9; i++) {
+            // Six fit round the bowl. Rest the next three in alternate gaps.
+            const a = 0.21 * j + (i < 6 ? i : i * 2 + 0.5) * PI / 3
+            const r = i < 6 ? 0.126 : 0.071
+            const x = j * 0.273 + r * cos(a), z = r * sin(a)
+            const y = j > 0 ? (i < 6 ? 0.115 : 0.202) : (i < 6 ? 0.1 : 0.174)
+            orchard(b, x, y, z, 0.122, j < 0 ? pick([red, rust]) : pick([0x9b812b, 0xa6a745]), j > 0, a, i % 3 === 1)
+          }
+          return mark(b, j * 0.273, 0.164, 0, 0.203, j < 0 ? foods.apples : foods.pears)
+        })
       }
       return ['Autumn fruit', 'The apples have been piled in one bowl and the pears in the other. The stalks are still on them.']
     case 'grocer':
       for (let i = -1; i <= 1; i++) {
-        bowl(i * 0.389, 0, 0, 0.174, pick(glaze), [0x774525, 0x40281f, 0xc89051][i + 1])
-        const count = i ? 17 : 85
-        for (let k = 0; k < count; k++) {
-          const d = Math.sqrt(k / count)
-          const r = d * (i ? 0.108 : 0.141)
-          const x = i * 0.389 + r * cos(2.4 * k), z = r * sin(2.4 * k)
-          if (!i) b.oval(x, 0.085 + 0.003 * sin(k), z, 0.014, 0.015, 0.014, k % 3 ? 0x35251d : 0x513723)
-          else b.oval(x, 0.092, z, 0.028, 0.022, 0.055 + 0.021 * cos(k), i < 0 ? rust : ash, [0, k, 0])
-        }
+        bowl(i * 0.389, 0, 0, 0.174, pick(glaze), [0x774525, 0x40281f, 0xc89051][i + 1], false, () => {
+          const count = i ? 17 : 85
+          for (let k = 0; k < count; k++) {
+            const d = Math.sqrt(k / count)
+            const r = d * (i ? 0.108 : 0.141)
+            const x = i * 0.389 + r * cos(2.4 * k), z = r * sin(2.4 * k)
+            if (!i) b.oval(x, 0.085 + 0.003 * sin(k), z, 0.014, 0.015, 0.014, k % 3 ? 0x35251d : 0x513723)
+            else b.oval(x, 0.092, z, 0.028, 0.022, 0.055 + 0.021 * cos(k), i < 0 ? rust : ash, [0, k, 0])
+          }
+        })
       }
       return ['A pinch of pepper', 'Dark peppercorns fill the middle bowl. The two beside it hold pieces of bark and dried root.']
     case 'potter':
@@ -669,6 +680,7 @@ function lodging(m) {
   const { b, s, D, L, K, post, box, block, dye, trim, crate, candle, herbs } = m
   const x = -s * 0.716, z = K + 0.651
   block(0, z, 2.024, 1.006, () => {
+    fitting(b,'bed',0,.553,0,{w:1.006,d:2.024,yaw:s*PI/2})
     for (const side of both) {
       const u = side * 0.939
       for (const v of both) post(u, v * 0.428, 0, side === s ? 0.571 : 0.967, 0.113, dark)
@@ -694,8 +706,7 @@ function lodging(m) {
   herbs(-x, 2.228, z - 0.123, 4)
   if (D >= 4.929) {
     const t = s * (L - 0.483)
-    crate(t, -D * 0.499, 1.305, 0.611, 0.507, -s * PI / 2)
-    fold(m, t, 0.508, -D * 0.499, 0.517, cream)
+    block(t,-D*.499,1.305,.611,()=>coffer(b,0,0,0,1.305,.611,0,.507),-s*PI/2)
   }
   return {
     title: 'A pair of clogs',
@@ -710,7 +721,7 @@ function lodging(m) {
 function aleBench(m) {
   const { b, W, D, K, L, s, block, box, table, cup, jug, candle, stool, pick, tub, bartmann } = m
   const w = min(W - 0.792, 2.846), z = K + 0.656, x = -s * 0.296
-  block(0, z, w, 0.973, () => {
+  m.tableBlock(0, z, w, 0.973, .876, () => {
     table(w, 0.973, 0.876, oak)
     for (const v of both) {
       box(x + v * 0.188, 0.98, -0.109, 0.129, 0.208, 0.602, dark)
@@ -732,7 +743,7 @@ function aleBench(m) {
     bartmann(m, 0.163 * s, 0.877, 0.133)
     jug(0.52 * s, 0.877, -0.115, 1.135, pick(glaze))
     cup(0.68 * s, 0.877, 0.223, rust)
-  })
+  }, false)
   candle(s * (w / 2 - 0.131), 0.876, z - 0.202, 0.286)
   hanging(m, 0, K + 0.144, 0, w - 0.142)
   if (D > 5.31 && W < 3.38) {
@@ -740,7 +751,7 @@ function aleBench(m) {
     tub(s * (L - 0.461), -D * 0.51 + 0.687, 0.881)
   } else if (D > 5.31) {
     const tx = s * (L - 0.701), tz = -D * 0.472
-    block(tx, tz, 0.791, 1.293, () => {
+    m.tableBlock(tx, tz, 0.791, 1.293, .814, () => {
       table(0.791, 1.293, 0.814)
       b.local(0, 0.814, 0, 0, () => { board(m) })
       cup(0.15, 0.814, 0.441)

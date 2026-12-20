@@ -1,3 +1,6 @@
+import { setItem } from '../things/ware-batch.js'
+import { firewood } from '../things/ware-model.js'
+import { fitting, coffer as chest } from '../things/fittings.js'
 // Furniture and the work of the household. Only the places given in the
 // records are known. The beds, press and tables are particular to this walk.
 import * as T from 'three'
@@ -186,7 +189,11 @@ function dresser({ b, root, house, lamps }) {
     return obstacle
   }
   const wood = (x, y, z, w, h, d, c = timber) => b.box(x, y, z, w, h, d, c, null, 'wood')
-  function candle(x, y, z, power = 1.25) {
+  const owner = { objectsRoot:root, id:'windsor', lamps }
+  function candle(x,y,z,power=1.25) {
+    setItem(b,owner,'candle',x,y,z,()=>fixedCandle(x,y,z,power),{h:.536})
+  }
+  function fixedCandle(x, y, z, power) {
     turned(b,
       x,
       y,
@@ -219,11 +226,12 @@ function dresser({ b, root, house, lamps }) {
       for (let j = 0; j < n; j++) {
         const u = (j - (n - 1) / 2) * 0.238
         b.rod([0, -0.038, 0.24], [u, -0.01, 0.34], 0.017, brass)
-        candle(u, 0, 0.34, 1.97 / n)
+        fixedCandle(u, 0, 0.34, 1.97 / n)
       }
     })
   }
   function table(w, d, h) {
+    fitting(b,h<.56?'seat':'table',0,h,0,{w,d})
     b.tabletop(w, d, h, 'Windsor')
     for (const s of sides) {
       const u = (w / 2 - 0.17) * s
@@ -285,6 +293,7 @@ function dresser({ b, root, house, lamps }) {
     const obstacle = piece(x, y, z, 1.26, 0.63, 2.16, 0, () => {
       const h = pallet ? 0.039 : 0.38
       if (!pallet) {
+        fitting(b,'bed',0,.56,0,{w:1.26,d:2.16})
         for (const s of sides) {
           wood(0, s < 0 ? 0.47 : 0.303, 1.038 * s, 1.168, s < 0 ? 0.774 : 0.383, 0.112, oak)
           wood(s * 0.558, 0.284, 0, 0.104, 0.218, 2.076)
@@ -322,7 +331,7 @@ function dresser({ b, root, house, lamps }) {
     return obstacle
   }
   function jug(x, y, z) {
-    pitcher(b, x, y, z, 1.57, 0xa9562a)
+    setItem(b,owner,'jug',x,y,z,()=>pitcher(b,x,y,z,1.57,0xa9562a),{h:.427})
   }
   return {
     piece,
@@ -381,7 +390,7 @@ function household(
   { b, house, root },
   { piece, candle, table, coffer, bed, linenStack, jug, wood, bracket },
 ) {
-  piece(27.5, ground, 11.2, 1.481, 0.62, 0.72, 0, coffer)
+  piece(27.5, ground, 11.2, 1.481, 0.62, 0.72, 0, () => chest(b,0,0,0,1.48,.72,0,.62))
   piece(28.9, ground, 12.75, 1.492, 0.78, 0.73, -PI / 2, () => {
     table(1.492, 0.73, 0.78)
     lodgingList(b)
@@ -524,6 +533,7 @@ function kitchens({ root, b, lamps, house }, { piece, table, jug, wood, bracket 
     b.box(0, 2.509, 0.84, 4.619, 0.181, 0.544, 0xd9b582)
     b.rod([-1.33, 1.378, .584], [1.33, 1.378, .584], .035, iron)
     roastingFire(b)
+    firewood(b,{objectsRoot:root,id:'windsor'},.19,.36,.71,.073)
   })
   lamps.push([[16, 0.951, 2.657], 3.9])
   for (const x of [11.54, 20.46]) {
@@ -953,6 +963,8 @@ function stateRooms({ b }, { piece, table, candle, bracket, wood, coffer }) {
       }
     }
     b.box(0, 1.284, -0.279, 0.701, 0.744, 0.1, velvet, null, 'cloth')
+    fitting(b,'seat',0,.816,0,{w:.84,d:.64,fixed:true})
+    fitting(b,'hanging',0,1.938,-.69,{w:2.67,h:3.11,d:.12})
     b.box(0, 0.736, 0, 0.843, 0.164, 0.643, velvet, null, 'cloth')
     b.box(0, 1.635, -0.29, 0.766, 0.058, 0.144, gold)
     b.box(0, 3.979, 0, 3.068, 0.144, 1.98, velvet, null, 'cloth')
@@ -1005,7 +1017,7 @@ function stateRooms({ b }, { piece, table, candle, bracket, wood, coffer }) {
     )
     pennib(b, -0.044, 0.951, -0.21, 2.24)
   })
-  piece(-16.946, upper, 2.69, 1.486, 0.621, 0.726, PI / 2, coffer)
+  piece(-16.946, upper, 2.69, 1.486, 0.621, 0.726, PI / 2, () => chest(b,0,0,0,1.48,.72,0,.62))
   bracket(-12.72, upper + 1.39, 2.966, -PI / 2)
 }
 

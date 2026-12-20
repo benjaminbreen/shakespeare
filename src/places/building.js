@@ -654,6 +654,10 @@ export function frontage(o) {
   const width = min((m.farm ? 0.62 : 0.836) * bay, 2.48)
   return {
     doorWidth, doorX, doorHeight: 2.24, stain: m.stain, shop,
+    architecture: {
+      floors: m.per.slice(1), eave: m.eave, ridge: m.ridge, front: m.jetty,
+      along: m.frontGable, twins: m.twins, chimney: m.chimney, thatch: m.thatch,
+    },
     windowX: start + bay / 2, awningWidth: min(3.72, bay + 0.14),
     leadwork: shop ? [0, 0, 0] : paneUV(m.glazing, width, m.city ? 1.351 : 1.171, max(2, round(width / 0.454))),
   }
