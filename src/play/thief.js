@@ -160,7 +160,7 @@ export function lightFingers(g, scene, words) {
   let seed, here, spots, bag, target, action, last, rest, cooldown, cast, gaze, exposure, safe, toast, alarm
   const pockets = new Map(),
     witnesses = new Map()
-  const mover = () => g.city?.world.will || g.traveller
+  const mover = () => g.walker
   const quiet = () => g.writing.field.sneaking()
   const has = (id) => bag.some((spot) => spot.id === id)
   const hasKey = () => has('key') || has('spare')

@@ -20,7 +20,7 @@ import { cross } from '../game/crossing.js'
 import { blocked, screened } from './place.js'
 import { streetEntries } from './entries.js'
 import { lay } from '../world/ground.js'
-import { frame, toLocal, toWorld, yawToWorld, turnToWorld, midstream } from '../world/thames.js'
+import { frame, toLocal, toWorld, yawToWorld, turnToWorld, midstream, boxToWorld } from '../world/thames.js'
 import { water, riverFront } from '../south/plan.js'
 
 // Bankside keeps its own numbers: the lane, the inn, the quay and the reach
@@ -33,6 +33,8 @@ const lift = frame.y
 
 // The solid boxes of the lane, the inn and the quay, in Bankside's numbers.
 const quayBlocks = []
+let solids = [],
+  solidsFrom = -1
 const eye = vec()
 export const cast = []
 export let boat, ferryman
@@ -70,6 +72,17 @@ export const bank = {
   },
   root: null,
   blocks: quayBlocks,
+  // The same boxes in world metres, for the people and Will's footing
+  // (src/town/), and a group under Bankside's own that stands in world
+  // metres too, for the figures and the things Will can carry.
+  get solids() {
+    if (solidsFrom !== quayBlocks.length) {
+      solidsFrom = quayBlocks.length
+      solids = quayBlocks.map(boxToWorld)
+    }
+    return solids
+  },
+  stage: null,
   people: [],
   footing: { body: lift + 0.046, shade: lift + 0.057 },
   // The six views of Bankside, in the order of the number keys. The last
@@ -141,6 +154,9 @@ export const bank = {
         offer('Talk to ' + words[m.line][0], () => speak(m))
       }
     }
+    // A ladder, a cask to lift, or someone to talk to (src/town/).
+    const near = s.town.near()
+    if (near) offer(...near)
     if (z > 29.6 && abs(x) < 1.5) offer('Go to the Rose playhouse', toRose)
     if (indoors && hypot(x + 9.55, z - 9.73) < 2.24) offer('Read Ovid', book)
     // Two ways from the west stairs, one from the east.
@@ -176,6 +192,11 @@ export function openBankside() {
   bankside.position.set(frame.x, lift, frame.z)
   bankside.rotation.y = frame.turn
   scene.add(bankside)
+  bankside.updateMatrix()
+  bank.stage = new T.Group()
+  bank.stage.name = 'Bankside in world metres'
+  bank.stage.applyMatrix4(bankside.matrix.clone().invert())
+  bankside.add(bank.stage)
   // The south half of the river and Bankside's own ground. The north half
   // belongs to the City's patch (src/south/plan.js).
   lay(bank, {
@@ -281,6 +302,7 @@ export function board(kind, from = 0) {
     // Will's feet on the boards, once his pose for the frame is set.
     seat: passenger,
   }
+  G.town.aboard(true)
   boat.add(will.root)
   p.set(0, -0.019, -1.42)
   will.update(G.t, 0.55, 0, 'sit')
@@ -309,6 +331,7 @@ export function endRide() {
   G.dock = to === 1 ? 1 : 0
   scene.add(G.will.root)
   G.ride = null
+  G.town.aboard(false)
   bringAbout = 8
   G.will.update(G.t, 0.55, 0, 'idle')
   place(...toWorld(G.dock ? 29 : 0, -4.94), yawToWorld(G.dock ? 1.24 : 0), 0.105)
@@ -320,6 +343,7 @@ function land() {
   if (ride.to === 'north') {
     scene.add(G.will.root)
     G.ride = null
+    G.town.aboard(false)
     bringAbout = 8
     G.will.update(G.t, 0.55, 0, 'idle')
     cross('city')

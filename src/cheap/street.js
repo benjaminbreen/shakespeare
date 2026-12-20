@@ -1,4 +1,4 @@
-import { decks } from '../play/scaffold.js'
+import { decks, staging } from '../play/scaffold.js'
 import { catAtCheap } from '../play/cat.js'
 import { label } from './households.js'
 import * as T from 'three'
@@ -95,7 +95,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       covered: (x, z) => Math.abs(x) < 6 && Math.abs(z + 73.5) < 1.5,
     },
     entries: place.entries,
-    climb: { scaffold: true, decks: [...decks, ...place.entries.decks] },
+    climb: { ladders: staging, hurdles: decks, course: { decks: [...decks, ...place.entries.decks] } },
     trade: (figure, s) => (s.job === 'water' ? waterBearer(figure) : business(figure, s.job, s.d.slot)),
     card: (s) => ({
       kind: proper(s.title || s.job || 'Londoner'),
@@ -171,6 +171,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const caption = () => ($('county').textContent = ['Market morning', 'Sundown', 'Moonlight'][world.period])
   function day(period) {
     const layout = people.day(period)
+    ui.layout?.(layout)
     place.booths.visible = period === 0
     if (!absent) caption()
     return layout

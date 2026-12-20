@@ -75,21 +75,17 @@ function render(now) {
   onFoot()
   G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
   if (G.t >= deadline) remember()
-  if (!G.city) {
-    people(dt)
-    G.place.carry(dt)
-    pose(dt)
-  }
+  people(dt)
+  G.place.carry(dt)
+  pose(dt)
   G.place.update(G.t, dt, G)
   G.thief.update(dt)
   shores(dt)
   camera(dt)
   G.place.entries?.view(cam)
   indoors(dt)
-  if (G.city) {
-    cam.updateMatrixWorld()
-    G.city.update(cam, G.mode, G.hidden || !!G.composition,G.thief.listening)
-  }
+  cam.updateMatrixWorld()
+  G.town.update(cam, G.mode, G.hidden || !!G.composition, G.thief.listening)
   G.place.light(G.t, cam)
   G.writing?.streetUpdate({
     city: G.city,
@@ -119,7 +115,7 @@ function render(now) {
     district: G.district,
     mode: G.mode,
     first: G.first,
-    traveller: G.traveller,
+    traveller: G.walker,
     weather: G.weather,
     period: G.period,
     ride: G.ride,

@@ -9,7 +9,7 @@ import {
 import { makePerson } from '../players.js'
 import { forGame, roll } from '../people.js'
 import { world, cam, renderer, lite, scene } from './stage.js'
-import { wardrobe, inRoom, place, roamMoves } from './player.js'
+import { wardrobe, inRoom, place } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
 import { tips } from './pointer.js'
 import { cast, ferryman, words, heard, read } from '../places/bankside.js'
@@ -137,7 +137,7 @@ export function startHooks() {
       writing: G.district?.close?.writer?.group.visible,
       merchant: G.writing?.near()?.id,
       equipment: G.writing?.worn(),
-      motion: G.city?.moves.debug() || roamMoves.debug(),
+      motion: G.town.moves.debug(),
       stream: G.district?.stream?.stats(),
       yaw: G.yaw,
       pitch: G.pitch,

@@ -3,7 +3,6 @@ import { restingLead, restingStance, restingHeading } from '../players/footing.j
 import { traverse } from './traverse.js'
 import { gripPose } from './gripPose.js'
 import { onDeck } from './route.js'
-import { staging, decks } from './scaffold.js'
 const { sin, cos, atan2, hypot, min, max, abs, exp, PI, sqrt } = Math
 const blend = (x, y, q) => x + (y - x) * q
 const ramp = (v, l, h) => smooth((v - l) / (h - l))
@@ -21,11 +20,11 @@ function leadingSide(s, speed) {
 
 // Test the corridor covered while the feet would clear a chest. This
 // changes the pose only. Actual contact still comes from the solid deck.
-function crossingChest(s, direction, speed) {
+function crossingChest(s, direction, speed, hurdles) {
   if (speed < 0.4 || s.y > 0.1) return false
   const dx = sin(direction),
     dz = cos(direction)
-  return decks.some((b) => {
+  return hurdles.some((b) => {
     if (b.top >= 1) return false
     const x = b.x - s.x,
       z = b.z - s.z
@@ -58,9 +57,15 @@ const loadPulse = (elapsed, peak, end) => ramp(elapsed, 0, peak) * (1 - ramp(ela
 
 // Position and velocity are world metres. During a grab or climb the
 // point of contact drives the body. On release, gravity takes over.
-export function agility(s, city, sound, indoors) {
+//
+// `terrain` is what the place offers to climb, all optional:
+//   ladders   boxes { x, z, w, d, top } with a ladder up the face towards +z
+//   hurdles   low boxes Will hurdles rather than skips over at speed
+//   course    the decks, ropes and rules for traverse.js (setCourse)
+export function agility(s, terrain, sound, indoors) {
+  const { ladders = [], hurdles = [], course } = terrain || {}
   const grips = traverse(s, sound)
-  if (city) grips.setCourse({ decks })
+  if (course) grips.setCourse(course)
   const blank = () => ({
     vy: 0,
     air: false,
@@ -94,7 +99,7 @@ export function agility(s, city, sound, indoors) {
     const m = a()
     if (m.climb) {
       // A jump off a ladder always pushes away from its face.
-      const b = staging[m.climb.i]
+      const b = ladders[m.climb.i]
       s.z = max(s.z, b.z + b.d / 2 + 0.44)
       m.side = m.climb.rung % 2 ? 1 : -1
       m.leap = 'dismount'
@@ -109,9 +114,9 @@ export function agility(s, city, sound, indoors) {
     if (!m.squat) m.queue = 0.155
   }
   function ladder() {
-    if (!city || a().climb || a().air || a().squat) return null
-    for (let i = 0; i < staging.length; i++) {
-      const b = staging[i],
+    if (!ladders.length || a().climb || a().air || a().squat) return null
+    for (let i = 0; i < ladders.length; i++) {
+      const b = ladders[i],
         edge = b.z + b.d / 2
       const down = s.y >= b.top - 0.04
       if (abs(s.x - b.x) > 1.14 || abs(s.z - (edge + (down ? -0.41 : 0.87))) > (down ? 0.86 : 1.12)) continue
@@ -128,7 +133,7 @@ export function agility(s, city, sound, indoors) {
     }
   }
   function climb(l, dt) {
-    const b = staging[l.i]
+    const b = ladders[l.i]
     const e = b.z + b.d / 2
     l.t += dt * (l.down ? 1.24 : 1)
     const seat = ramp(l.t, 0, 0.25)
@@ -189,7 +194,7 @@ export function agility(s, city, sound, indoors) {
       m.accent = ((m.accent ?? -1) + 1) % 3
       if (s.carryingBarrel) m.leap = 'loaded'
       else if (s.y > 1) m.leap = 'launch'
-      else if (city && crossingChest(s, toward, pace)) m.leap = 'hurdle'
+      else if (crossingChest(s, toward, pace, hurdles)) m.leap = 'hurdle'
       else if (pace > 3.15) m.leap = 'bound'
       else m.leap = pace > 0.4 ? 'skip' : 'spring'
       m.load = m.squat = m.air ? 0.001 : blend(0.098, 0.058, ramp(pace, 0, 4.5))

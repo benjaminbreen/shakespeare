@@ -80,7 +80,7 @@ export function startHearing() {
       weather: G.weather,
       ride: !!G.ride,
       room: room?.outside ? null : room?.key,
-      deck: G.city ? G.city.moves.floor() > 0.08 : !!G.place.course && G.traveller.y > 0 && !G.traveller.motion.air,
+      deck: G.town.moves.floor() > 0.08,
       writing: G.mode === 'object' && !!G.focus?.writing,
     }
   }, params.has('check'))

@@ -4,7 +4,6 @@
 import * as T from 'three'
 import { G, $, hypot, vec } from './session.js'
 import { cam } from './stage.js'
-import { roamMoves } from './player.js'
 import { help } from './panels.js'
 import { pause } from './front.js'
 
@@ -293,19 +292,16 @@ function promptText(text) {
     .replace(/\b[QCX] (?:· )?/g, '')
     .replace(/·  Stick$/, 'with the stick')
 }
-let courseVisible = false
 function courseHud() {
-  const { heist, course } = G.place
+  const { heist } = G.place
   const theft = G.thief.hint()
-  if (!courseVisible && !heist && !course && !G.city && !theft) return
-  courseVisible = !!(heist || course || G.city || theft)
   const cue = $('cue'),
     lip = $('lip'),
     errand = $('errand')
   const active = !G.mode && !G.hidden && !G.ride && !G.composition
-  const route = active && (course || G.city) ? (G.city?.moves || roamMoves).guide() : null
+  const route = active ? G.town.moves.guide() : null
   const courseHint = active && heist ? heist.cue(route) : route
-  const grip = (G.city?.world.will || G.traveller).motion.grip
+  const grip = G.walker.motion.grip
   const hint = active && theft && !grip && !heist?.guard.danger ? theft : courseHint
   if (errand.hidden !== !heist) errand.hidden = !heist
   if (heist && errand.lastChild.textContent !== heist.objective)
@@ -328,7 +324,7 @@ function courseHud() {
   hide($('thrust'), !fight)
   hide($('defend'), !fight && !route?.drop)
   const primary = option === 'dive' ? 'Dive' : option === 'seize' ? 'Disarm' : 'Cut'
-  const secondary = fight ? 'Parry' : (G.city?.world.will || G.traveller).motion.grip ? 'Drop' : 'Hang'
+  const secondary = fight ? 'Parry' : G.walker.motion.grip ? 'Drop' : 'Hang'
   if ($('cut').textContent !== primary) $('cut').textContent = primary
   if ($('defend').textContent !== secondary) $('defend').textContent = secondary
   if (!route?.aim || heist?.guard.danger || option) return hide(lip, true)

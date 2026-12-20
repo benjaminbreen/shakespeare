@@ -16,6 +16,9 @@ export const chests = [
   [19.2, -113.17, 1.33, 0.88, 0.59],
 ]
 export const decks = staging.concat(chests.map(([x, z, w, d, top]) => ({ x, z, w, d, top })))
+// What the City's scaffolds give agility.js: ladders to climb, chests to
+// hurdle, and the boards to stand on.
+export const scaffolding = { ladders: staging, hurdles: decks, course: { decks } }
 const dark = 0x66351f,
   oak = 0xb86b37,
   heart = 0x8f4628,

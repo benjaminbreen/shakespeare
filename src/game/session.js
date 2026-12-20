@@ -56,18 +56,30 @@ export const G = {
   // river.js, listen() in sound.js, writing.frame(), writing.live() and
   // atHome(). New code should use place.
   district: null,
+  // The City's street with its story and panel, only while Will is in the
+  // City. Its people and Will run on the same town as every other place.
   city: null,
-  get props() { return this.city?.props || this.place?.props },
+  // The people of the place Will is in, and Will among them (src/town/).
+  // Every place has one.
+  get town() {
+    return this.place?.town
+  },
+  // Will's own record in that town: position, velocity, jumps and climbs.
+  get walker() {
+    return this.place?.town?.world.will
+  },
+  get props() {
+    return this.place?.town?.props
+  },
   residents: [],
   bookOfCheap: null,
 
-  // The player: Will's figure and position, the state of his own walk
-  // outside the City, his speed, the wherry ride and which stairs the boat
-  // waits at, how hard the ferryman rows, whether the camera is close on
-  // Will for a fitting, and his contact shadow.
+  // The player: Will's figure and position, his speed, the wherry ride
+  // and which stairs the boat waits at, how hard the ferryman rows,
+  // whether the camera is close on Will for a fitting, and his contact
+  // shadow.
   will: null,
   p: null,
-  traveller: { vx: 0, vz: 0, speed: 0, angle: 0 },
   moving: 0,
   ride: null,
   dock: 0,

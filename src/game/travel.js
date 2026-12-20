@@ -6,7 +6,8 @@ import { prune } from '../things/labels.js'
 import { settlement, walks } from '../places/settlements.js'
 import { openHouseSteps } from '../houses/household.js'
 import { generated } from '../places/place.js'
-import { outfit } from '../play/street-tools.js'
+import { goods } from '../play/street-tools.js'
+import { settle } from '../town/settle.js'
 import { journal, street } from '../cheap/street.js'
 import { G, $, params, vec } from './session.js'
 import { scene } from './stage.js'
@@ -21,6 +22,27 @@ import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
 import { S, settings } from '../settings.js'
+
+// The people of a place and Will among them, on the town engine. The City
+// builds its own with its story (raiseCity). A generated walk's town goes
+// when the walk is taken down; Bankside's stays, as Bankside does.
+function settled(here) {
+  here.town = settle(here, {
+    actor: G.will,
+    shadow: G.avatarShade,
+    ui: { heading: () => G.yaw, say },
+    seed: G.seed,
+    goods: goods(here),
+  })
+  if (here !== bank) {
+    const dispose = here.dispose
+    here.dispose = () => {
+      here.town.dispose()
+      dispose()
+    }
+  }
+  return here
+}
 
 // When the City walk is next saved, and whether saving has already failed once.
 export let deadline = 0,
@@ -88,8 +110,11 @@ function raiseCity(fresh, prepared) {
     close,
     portrait: (a) => (G.focus = a),
     heading: () => G.yaw,
+    // The City's solid boxes change with the hour: the booths come down.
+    layout: (blocks) => (here.blocks = blocks),
   })
-  here.blocks = city.day(G.period)
+  here.town = city
+  city.day(G.period)
   if (!city.restored) saved = null
   G.p.copy(at)
   G.will.root.rotation.y = turn
@@ -104,13 +129,12 @@ function razeCity(c) {
 // is taken down, and the City is kept if Will stays in London.
 function leave(stay) {
   approaches.clear()
-  G.place.props?.warp()
+  G.props?.warp()
   G.thief?.reset()
   remember()
-  if (G.city && stay) {
-    kept = { district: G.district, place: G.place, city: G.city }
-    G.city.leave()
-  } else if (G.city) razeCity({ city: G.city, place: G.place })
+  G.town.leave()
+  if (G.city && stay) kept = { district: G.district, place: G.place, city: G.city }
+  else if (G.city) razeCity({ city: G.city, place: G.place })
   else G.place.dispose()
   G.city = null
   G.district = null
@@ -124,6 +148,7 @@ export function toBank() {
   leave(true)
   G.place = bank
   bank.root.visible = true
+  bank.town.leave(false)
   $('county').textContent = bank.label
   assignCast()
 }
@@ -200,7 +225,7 @@ export function visit(id, shop = null, fresh = false, resume = false) {
         ;({ first: G.first, weather: G.weather, yaw: G.yaw, pitch: G.pitch, zoom: G.zoom } = saved.camera)
         G.boom = G.zoom
       }
-      G.place.blocks = G.city.day(G.period)
+      G.city.day(G.period)
       deadline = G.t + 6
     } else {
       // Outside London neither shore is drawn.
@@ -209,8 +234,7 @@ export function visit(id, shop = null, fresh = false, resume = false) {
       bank.root.visible = false
       const next = settlement(id, G.seed)
       G.district = next
-      G.place = generated(next, game)
-      G.place.props = outfit(G.place, G.will, () => G.yaw, say)
+      G.place = settled(generated(next, game))
       scene.add(next.root)
     }
     prune()
@@ -250,13 +274,14 @@ const approaches = roads({ add(root) { scene.add(root) } }, function* (district)
     return c
   }
   const household = district.house ? yield* openHouseSteps(district,game) : null
-  const here = generated(district,game,household)
-  here.props = outfit(here,G.will,()=>G.yaw,say)
+  const here = settled(generated(district,game,household))
+  // Will is not here yet.
+  here.town.leave()
   return {place: here}
 })
 
 function enterRoad(row,gate) {
-  const actor = G.city?.world.will || G.traveller
+  const actor = G.walker
   const [x,z] = gate.point(G.p.x,G.p.z)
   const [vx,vz] = gate.vector(actor.vx,actor.vz)
   const angle = G.will.root.rotation.y + gate.angle
@@ -265,19 +290,18 @@ function enterRoad(row,gate) {
   const carried = G.props?.depart(gate)
   G.thief?.reset()
   remember()
-  G.city?.leave()
+  G.town.leave()
   G.district = row.district
   G.place = row.place
   G.city = row.city || null
   G.district.root.visible = true
   $('county').textContent = G.place.label
-  if (G.city) {
-    G.city.leave(false)
-    G.place.blocks = G.city.day(G.period)
-  }
+  G.town.leave(false)
+  G.town.day(G.period)
   assignCast()
   place(x,z,yaw,G.pitch,0,true)
-  Object.assign(G.city?.world.will || G.traveller,{vx,vz,speed,angle})
+  // Will walks on as he was: the same pace, heading and stride.
+  Object.assign(G.walker,{vx,vz,speed,angle})
   G.will.root.rotation.y = angle
   G.moving = speed
   G.props?.arrive(carried)
@@ -307,7 +331,7 @@ export function shores(dt) {
     if (!kept) return
     // Its people keep the hour, so those who go home at dusk are not seen
     // on the wharf from the river at night.
-    if (kept.city.world.period !== G.period) kept.place.blocks = kept.city.day(G.period)
+    if (kept.city.world.period !== G.period) kept.city.day(G.period)
     if (G.ride) G.will.root.getWorldPosition(eye)
     else eye.copy(G.p)
     kept.district.fromRiver(true)
@@ -320,6 +344,9 @@ export function shores(dt) {
     if (seen) {
       bank.update(G.t, dt, G)
       wherry(dt)
+      // Bankside's people go about their day, seen from the north shore.
+      if (bank.town.world.period !== G.period) bank.town.day(G.period)
+      bank.town.apart(dt, G.p)
     }
   }
 }
@@ -344,7 +371,7 @@ export function startTravel() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) remember()
   })
-  bank.props = outfit(bank, G.will, () => G.yaw, say)
+  settled(bank)
   reset(fitting ? 6 : 1)
   // A new game begins on Bankside, in the lane below the Crow, where reset()
   // has just put Will. An address or an offline page that names a place

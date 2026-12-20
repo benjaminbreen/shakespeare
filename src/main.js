@@ -2,7 +2,7 @@
 // order the parts depend on each other. The state they share is in
 // game/session.js.
 import { startStage, startSky, startHearing, drawHud } from './game/stage.js'
-import { startWill, shadeWill, startPlayer } from './game/player.js'
+import { startWill, shadeWill } from './game/player.js'
 import { startTravel } from './game/travel.js'
 import { params } from './game/session.js'
 import { startInput } from './game/input.js'
@@ -28,7 +28,6 @@ startWill()
 buildWherry()
 shadeWill()
 finishBankside()
-startPlayer()
 startHearing()
 // The first place: Bankside, a fitting, or the walk the address names.
 // A room shortcut starts at its door even if there is a saved City walk.

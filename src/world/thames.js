@@ -39,6 +39,13 @@ export const frame = {
 // A point of the City's numbers in Bankside's, and back.
 export const toLocal = (x, z) => [z - frame.z, frame.x - x]
 export const toWorld = (x, z) => [frame.x - z, frame.z + x]
+// A solid box { x, X, z, Z } from Bankside's numbers to the City's. A box
+// with parts keeps them, turned the same way when asked for.
+export function boxToWorld(b) {
+  const box = { ...b, x: frame.x - b.Z, X: frame.x - b.z, z: frame.z + b.x, Z: frame.z + b.X }
+  if (b.parts) Object.defineProperty(box, 'parts', { get: () => b.parts.map(boxToWorld) })
+  return box
+}
 // A heading of the game (0 faces -z) from Bankside's numbers to the
 // City's, and the turn of a figure about the vertical.
 export const yawToWorld = (a) => a + PI / 2

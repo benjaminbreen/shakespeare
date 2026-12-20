@@ -216,14 +216,19 @@ export function generated(district, game, preparedHouse) {
       district.roomAt(p.x, p.z)?.name || close?.name(p) || (city ? districtName(p) : recipe.name),
     offers(s, offer) {
       if (district.entries.roomAt(s.p.x, s.p.z)) return
-      if (heist) return heist.offers(s, offer)
+      if (heist) {
+        heist.offers(s, offer)
+        const pick = s.town?.props.near()
+        if (pick) offer(...pick)
+        return
+      }
       if (household?.offers(s, offer)) return
       const { p, yaw } = s
       const q = district.roomAt(p.x, p.z)
       if (q && shops?.offers(s, q, offer)) return
       const door = district.rooms.find((k) => hypot(p.x - k.x, p.z - k.z) < 3.44)
       const facingDoor = door && cos(atan2(door.x - p.x, p.z - door.z) - yaw) > 0.9
-      const conversation = s.city?.near()
+      const conversation = s.town?.near()
       const trader = s.city && s.writing?.near()
       const site = s.city && !s.city.world.will.motion.climb && s.city.world.will.y < 0.12 && landmarks(p)
       if (close)
