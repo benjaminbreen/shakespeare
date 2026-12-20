@@ -1,7 +1,7 @@
 // A small company for the lanes beyond the old market. These routes
 // leave the centres of the three long streets and the gateway free.
 import { Group, MathUtils } from 'three'
-import { distant } from '../cheap/distant.js'
+import { distant } from '../town/distant.js'
 import { makePerson } from '../players.js'
 import { forGame } from '../people.js'
 import { contact } from '../inn.js'

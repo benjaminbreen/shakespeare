@@ -1,0 +1,427 @@
+// The one way people are run and drawn in every place in the game. A
+// place calls `town` with plain data and gets back the object the game
+// talks to (src/game/player.js, travel.js, hooks.js). src/town/README.md
+// describes what goes in and what comes out.
+import * as T from 'three'
+import { performer, pose } from '../lab/performance.js'
+import { DT, delta, clamp } from '../lab/encounter.js'
+import { agility, actionPose } from '../play/agility.js'
+import { streetProps } from '../play/props.js'
+import { castGuide } from '../play/aim.js'
+import { scuffs } from '../play/scuffs.js'
+import { blocked } from '../places/place.js'
+import { streetSound, footfall } from '../sound.js'
+import { S } from '../settings.js'
+import { wares } from '../things/catalogue.js'
+import { population } from './population.js'
+import { distance } from './road.js'
+import { distant } from './distant.js'
+export { population } from './population.js'
+const { sin, cos, hypot, max, atan2 } = Math
+
+export function town(spec) {
+  const {
+    root,
+    actor,
+    shadow,
+    ui,
+    ground = {},
+    entries,
+    goods,
+    climb = {},
+    trade,
+    card,
+    talk,
+    scene = {},
+    detail = 21,
+  } = spec
+  const heightAt = ground.height || (() => 0),
+    roomAt = ground.room || (() => null)
+  const crowd = new T.Group(),
+    things = new T.Group()
+  root.add(crowd, things)
+  let acc = 0,
+    focus = null,
+    uiTime = 0
+  const world = population({ ...spec, effect })
+  let restored = false,
+    failed = false
+  if (spec.saved) {
+    try {
+      world.restore(spec.saved)
+      restored = true
+    } catch {
+      failed = true
+    }
+  }
+  const { sim, folk, will } = world
+  // Figure 0 is Will's own, made by the game. The rest are made when a
+  // person comes near and released when they go far.
+  const figures = [{ actor, shadow, soles: [{}, {}], body: {} }]
+  const trail = scuffs(things)
+  const aim = castGuide(things, world, actor, ui)
+  const props = goods
+    ? streetProps(things, world, actor, ui, effect, entries, goods)
+    : streetProps(things, world, actor, ui, effect, entries)
+  const moves = agility(
+    will,
+    !!climb.scaffold,
+    effect,
+    () => !!roomAt(will.x, will.z) || !!ground.covered?.(will.x, will.z),
+  )
+  moves.setCourse({
+    decks: climb.decks || [],
+    scale: actor.height,
+    heading: ui.heading,
+    clear: (x, z) => !blocked(world.layout, x, z, 0.31, Infinity),
+  })
+  const farWalkers = distant(crowd, folk.length, heightAt)
+  // Faces near enough to read are built at the same detail as Will's.
+  const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
+  function fetchActor(s) {
+    if (figures[s.index]) return figures[s.index]
+    const f = performer(crowd, s.d, s.carry, fineFaces)
+    f.task = trade?.(f.actor, s) || null
+    f.hide()
+    return (figures[s.index] = f)
+  }
+  function release(s) {
+    const f = figures[s.index]
+    if (!f) return
+    scene.released?.(s, f)
+    f.task?.dispose()
+    f.dispose()
+    figures[s.index] = null
+    s.feet = null
+  }
+  const visibleFolk = () => folk.filter((s) => !s.away)
+  let onStreet = visibleFolk()
+  // Sounds and marks on the ground, heard from where Will's figure stands.
+  function effect(name, s) {
+    if ((name === 'launch' || name === 'scuff' || name === 'land') && !roomAt(s.x, s.z)) trail.strike(name, s)
+    if (name === 'launch' || name === 'land' || name === 'scuff' || name === 'rung') {
+      footfall(name, s)
+    } else {
+      const d = distance(s, actor.root.position)
+      const x = s.x - actor.root.position.x,
+        z = s.z - actor.root.position.z
+      const yaw = ui.heading()
+      if (d < 17)
+        streetSound(name, 1 / (1 + 0.188 * d), clamp((x * cos(yaw) + z * sin(yaw)) * 0.22, -0.89, 0.89), s)
+    }
+    spec.effect?.(name, s)
+  }
+  // The floor under a point: a room's floor, or the ground.
+  const floorAt = (x, z, lift) => {
+    const room = roomAt(x, z)
+    return room?.street ? room.baseY + room.floor : (room ? lift : 0.001) + heightAt(x, z)
+  }
+  function warp(x, z, a) {
+    props.warp()
+    moves.reset()
+    world.warp(x, z, a)
+    figures[0].body = {}
+    actor.root.position.set(x, floorAt(x, z, 0.036), z)
+    scene.warped?.()
+    acc = 0
+  }
+  // A change of hour: some go home, the rest are moved clear of the
+  // day's layout. Returns the solid boxes for the hour.
+  function day(period) {
+    if (world.period !== period) {
+      world.day(period)
+      onStreet = visibleFolk()
+      for (const s of folk) {
+        if (s.away) release(s)
+        else if (figures[s.index]) figures[s.index].body = {}
+      }
+    }
+    return world.layout
+  }
+  // Tilt a shadow into the plane of the ground under it, keeping its turn.
+  // On level ground the tilt is zero and the shadow lies as it always has.
+  function lie(shadow, s) {
+    const gx = (heightAt(s.x + 0.3, s.z) - heightAt(s.x - 0.3, s.z)) / 0.6,
+      gz = (heightAt(s.x, s.z + 0.3) - heightAt(s.x, s.z - 0.3)) / 0.6
+    const n = Math.sqrt(1 + gx * gx + gz * gz),
+      ax = Math.asin(-gz / n)
+    shadow.rotation.set(ax, s.angle, Math.asin(clamp(gx / (n * Math.cos(ax)), -1, 1)), 'ZXY')
+  }
+  // Pose a figure from its person: feet, body, trade, height and shadow.
+  function dress(f, s, act, clock, elapsed, level = 1) {
+    let phase = clock - (s.since || 0)
+    s.face = f.task?.face(clock, act, phase)
+    // Each shoe is set on the ground under it, so feet meet a slope.
+    f.body.ground = heightAt
+    const madeStep = pose(f, s)
+    if (f.task) {
+      f.task.setLoaded(s.loaded)
+      const age = s.react ? (s.clock - s.react.time) * s.react.rate : 9
+      f.task.pose(
+        clock,
+        elapsed,
+        s.speed,
+        act,
+        phase,
+        level * clamp((age - 0.76) * 1.59) * (1 - s.prep),
+        s.index % 2 ? 1 : -1,
+      )
+    }
+    const y = floorAt(s.x, s.z, 0.016)
+    f.actor.root.position.y = y
+    f.shadow.position.y = y + 0.007
+    lie(f.shadow, s)
+    if (madeStep && !s.index)
+      footfall(
+        'step',
+        s,
+        madeStep,
+        f.body.feet.legs.find((leg) => leg.side === madeStep),
+      )
+    if (madeStep && s.index && s.speed > 0.22 && distance(s, will) < 4.29) effect('step', s)
+    s.feet = f.body.feet
+  }
+  // A frame with Will on foot here. `mode` is set while a panel is open;
+  // in 'speech' the person Will is talking to turns to him and talks.
+  function run(dt, input, mode) {
+    uiTime += dt
+    if (scene.cutaway?.(dt)) return
+    if (mode) {
+      if (mode === 'speech' && focus) {
+        const s = focus
+        const q = {
+          ...s,
+          angle: atan2(will.x - s.x, will.z - s.z),
+          dx: 0,
+          dz: 0,
+          speed: 0,
+          react: null,
+          run: 0,
+          turn: 0,
+          lean: 0,
+          look: 0,
+          brake: 0,
+          clock: uiTime,
+          since: 0,
+          prep: 0,
+        }
+        dress(figures[s.index], q, 'talk', uiTime, dt)
+      }
+      return
+    }
+    if (focus) {
+      figures[focus.index].body = {}
+      focus = null
+    }
+    acc += dt
+    let steps = 0
+    while (acc >= DT) {
+      acc -= DT
+      steps++
+      will.handsBusy = !!props.held
+      will.carryingBarrel = props.held === 'barrel'
+      const drag = will.carryingBarrel ? 0.67 : 1
+      world.step({ x: input.x * drag, z: input.z * drag, drive: moves.drive })
+      dress(figures[0], will, 'idle', sim.clock, DT)
+      actor.root.position.y += will.y
+      const floor = moves.floor()
+      shadow.position.y += floor
+      shadow.visible = !will.motion.climb && !will.motion.grip
+      shadow.material.opacity = 0.89 / (1 + max(0, will.y - floor) * 2.47)
+      actionPose(actor, will)
+      props.step()
+      trail.update(DT)
+      scene.step?.()
+      townsfolk(will)
+    }
+    if (steps) around(steps, will, false)
+  }
+  // One step of the people, drawn by how far each is from `eye`: Will,
+  // or the boat he is watching from.
+  function townsfolk(eye) {
+    for (const s of onStreet) {
+      const d = distance(s, eye)
+      if (d >= detail) {
+        if (d > 38) release(s)
+        else figures[s.index]?.hide()
+        continue
+      }
+      const f = fetchActor(s)
+      if (d > 16 && Math.round(sim.clock / DT) % 3 !== s.index % 3 && f.body.feet) continue
+      dress(f, s, s.action, sim.clock, DT)
+    }
+  }
+  // What follows a frame's steps: the walkers too far to model, one more
+  // figure made ready, then the place's own things.
+  function around(steps, eye, away) {
+    farWalkers(onStreet, eye, sim.clock, detail)
+    const next = onStreet.find((s) => !figures[s.index] && distance(s, eye) < detail + 5)
+    if (next) fetchActor(next)
+    scene.frame?.(steps, eye, away)
+  }
+  // Will goes elsewhere (`on`), or comes back. While he is away the
+  // people keep their day and the place is seen only through `apart`.
+  function leave(on = true) {
+    if (!on) return
+    aim(false)
+    if (focus) figures[focus.index].body = {}
+    focus = null
+  }
+  // A frame of the place while Will is away, seen from `eye` (a boat on
+  // the river, say). The people go about their day. Will's own figure is
+  // not posed here.
+  function apart(dt, eye) {
+    if (scene.cutaway?.(0)) return
+    acc += dt
+    let steps = 0
+    while (acc >= DT) {
+      acc -= DT
+      steps++
+      world.step({ x: 0, z: 0, drive: moves.drive })
+      townsfolk(eye)
+    }
+    if (steps) around(steps, eye, true)
+    for (const a of onStreet) {
+      const f = figures[a.index]
+      if (f) f.actor.root.visible = distance(a, eye) < detail && !!f.body.feet
+    }
+  }
+  // What Will can act on now: a ladder, a thing to pick up, the place's
+  // own offer (`scene.reach`), or the person in front of him.
+  function near() {
+    if (will.motion.climb || will.motion.air) return null
+    const ladder = moves.ladder()
+    if (ladder && !props.held) return ladder
+    if (will.y > 1) return null
+    const item = props.near()
+    if (item) return item
+    const other = scene.reach?.()
+    if (other) return other
+    if (!talk) return null
+    let candidate = null,
+      best = 2.38
+    for (const s of onStreet) {
+      let d = distance(will, s)
+      if (d > 2.56 || !world.road.line(will, s, 0.018)) continue
+      const angle = delta(atan2(s.x - will.x, will.z - s.z), ui.heading())
+      d += 0.62 * (1 - cos(angle))
+      // The place may draw Will to someone the story wants him to meet.
+      d -= scene.pull?.(s) || 0
+      if (d < best) {
+        candidate = s
+        best = d
+      }
+    }
+    if (!candidate) return null
+    const s = candidate
+    return [scene.offer?.(s) || 'Talk to ' + s.name, () => talk(s)]
+  }
+  // Once per drawn frame: whether the place's guides show, the line Will
+  // hears best (returned for the place to show), and which figures show.
+  function update(cam, mode, hidden) {
+    const shown = !mode && !hidden
+    aim(shown)
+    if (mode) return null
+    const s = world.caption()
+    if (!shown) return null
+    for (const a of onStreet) {
+      if (!figures[a.index]) continue
+      const root = figures[a.index].actor.root
+      root.visible =
+        distance(a, will) < detail &&
+        !!figures[a.index].body.feet &&
+        hypot(a.x - cam.position.x, a.z - cam.position.z) > 0.59
+    }
+    return s
+  }
+  function debug() {
+    return {
+      props: props.debug(),
+      motion: moves.debug(),
+      clock: sim.clock,
+      models: figures.filter(Boolean).length,
+      hits: sim.hits,
+      actors: onStreet.map((s) => ({
+        name: s.name,
+        id: s.id,
+        house: s.house,
+        skin: s.d.skin,
+        job: s.job,
+        x: s.x,
+        z: s.z,
+        // Where the figure is drawn, if it is drawn, and its zone.
+        y: figures[s.index]?.actor.root.visible ? figures[s.index].actor.root.position.y : null,
+        zone: (s.zone || world.ground).id,
+        speech: s.speech?.until > sim.clock ? s.speech.line : null,
+        a: s.angle,
+        action: s.action,
+        stop: s.stop,
+        memory: s.memory,
+        loaded: s.loaded,
+      })),
+    }
+  }
+  // The detailed figures now in view, for playtest cameras.
+  const portraits = () =>
+    onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job, s.id])
+  // What the pointer can name here that moves: the people, the place's
+  // own creatures (`scene.things`) and the things Will can pick up.
+  const cards = new Map()
+  const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+  const propNames = { barrel: wares.cask, broom: wares.besom, club: wares.cudgel }
+  function pointed() {
+    const out = []
+    for (const s of onStreet) {
+      const actor = figures[s.index]?.actor
+      if (!actor?.root.visible || s.away) continue
+      if (!cards.has(s))
+        cards.set(s, card?.(s) || { kind: proper(s.title || s.job || 'passer-by'), name: s.name, note: '' })
+      const h = actor.height
+      out.push({ x: s.x, y: 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
+    }
+    scene.things?.(out)
+    for (const item of will.props?.items || [])
+      if (propNames[item.kind])
+        out.push({ x: item.x, y: (item.y || 0) + 0.4, z: item.z, r: 0.36, tall: 0.2, thing: propNames[item.kind] })
+    return out
+  }
+  function dispose() {
+    for (const s of folk) release(s)
+  }
+  return {
+    world,
+    moves,
+    props,
+    restored,
+    failed,
+    groups: { crowd, things },
+    effect,
+    warp,
+    day,
+    run,
+    apart,
+    leave,
+    near,
+    update,
+    // Trade and conversation can follow the same person through a crowd.
+    // Never fetch a new actor for a person who is out of range or at home.
+    actorFor: (s) => (!s.away && distance(s, will) < detail ? figures[s.index]?.actor : null),
+    talkTo(s) {
+      if (talk && onStreet.includes(s) && distance(s, will) <= 2.56 && world.road.line(s, will, 0.018)) talk(s)
+    },
+    // The figure of a person, made now if need be, and the one in hand.
+    figure: fetchActor,
+    drawn: (s) => figures[s.index] || null,
+    // The person Will is talking to, posed facing him until the talk ends.
+    attend(s) {
+      focus = s
+    },
+    get onStreet() {
+      return onStreet
+    },
+    portraits,
+    things: pointed,
+    debug,
+    dispose,
+  }
+}
