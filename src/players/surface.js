@@ -1,5 +1,6 @@
 // Surface finish shared by every figure. The values follow the Skin & cloth
 // settings, so a change in the menu shows on the next frame.
+import { InterleavedBuffer, InterleavedBufferAttribute } from 'three'
 import { S, settings } from '../settings.js'
 
 export const look = Object.fromEntries(Object.entries(S.look).map(([key, value]) => [key, { value }]))
@@ -19,5 +20,170 @@ vec3 skinTone(vec3 c){
   // Pull an orange skin toward a paler, pinker one as the strength falls.
   float y=dot(c,vec3(.3,.59,.11));
   return mix(vec3(y)*vec3(1.035,.985,.955),c,lookSkinTone);
+}
+`
+
+// Where on the body each vertex of a costume lies, for the cloth shader:
+// x the wear of the whole outfit, y soil at hems, cuffs, collars and knees,
+// z cloth gathered at a joint, w the knuckles of a bare hand. Measured once
+// in the binding pose from the skeleton, so any costume that shares the
+// rig gets it, including one sewn or swapped after the figure was built.
+const ramp = (x, a, b) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const bell = (t) => Math.exp(-t * t)
+const woven = (k) => k === kinds.cloth || k === kinds.velvet || k === kinds.linen || k === kinds.knit
+// The renderer uploads a mesh's buffers before it calls the material's
+// hook, and binds what it found. A buffer added in the hook is uploaded on
+// the next frame, when a second view of it makes the renderer bind again.
+// A street figure measures itself earlier, in its level-of-detail update,
+// and needs no second view.
+export function fitWear(mesh, early = false) {
+  const geometry = mesh.geometry
+  const { position, worn } = geometry.attributes
+  if (worn?.count === position.count) {
+    if (worn.late) geometry.setAttribute('worn', new InterleavedBufferAttribute(worn.data, 4, 0))
+    return
+  }
+  if (!mesh.isSkinnedMesh) return
+  const attribute = new InterleavedBufferAttribute(new InterleavedBuffer(wearOf(geometry, mesh), 4), 4, 0)
+  attribute.late = !early
+  geometry.setAttribute('worn', attribute)
+}
+function wearOf(geometry, mesh) {
+  const { position, surface, skinIndex } = geometry.attributes
+  const n = position.count
+  const out = new Float32Array(4 * n)
+  const wear = mesh.parent?.userData.worn ?? 0
+  const skeleton = mesh.skeleton
+  if (!surface || !skinIndex || !skeleton) {
+    for (let i = 0; i < n; i++) out[4 * i] = wear
+    return out
+  }
+  // The rest frame of every bone in the mesh's own space.
+  const frames = skeleton.boneInverses.map((inverse) =>
+    inverse.clone().invert().premultiply(mesh.bindMatrixInverse).invert(),
+  )
+  const local = new Float32Array(3 * n)
+  const e = (m) => m.elements
+  const low = new Map(),
+    high = new Map()
+  for (let i = 0; i < n; i++) {
+    const m = e(frames[skinIndex.getX(i)])
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i)
+    local[3 * i] = m[0] * x + m[4] * y + m[8] * z + m[12]
+    local[3 * i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
+    local[3 * i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
+    const kind = Math.round(surface.getX(i))
+    if (!woven(kind) && kind !== kinds.leather) continue
+    const key = skinIndex.getX(i) * 8 + kind
+    if (!(low.get(key) <= local[3 * i + 1])) low.set(key, local[3 * i + 1])
+    if (!(high.get(key) >= local[3 * i + 1])) high.set(key, local[3 * i + 1])
+  }
+  for (let i = 0; i < n; i++) {
+    const bone = skinIndex.getX(i),
+      name = skeleton.bones[bone]?.name
+    const kind = Math.round(surface.getX(i))
+    const x = local[3 * i],
+      y = local[3 * i + 1],
+      z = local[3 * i + 2]
+    const key = bone * 8 + kind
+    const above = y - (low.get(key) ?? y)
+    let soil = 0,
+      gather = 0,
+      knuckle = 0
+    if (woven(kind) || kind === kinds.leather) {
+      if (name === 'Skirt') soil = 1 - ramp(above, 0, 0.14)
+      else if (name === 'Doublet') {
+        soil = 0.55 * (1 - ramp(above, 0, 0.04))
+        // A linen collar greys where it rubs the neck.
+        if (kind === kinds.linen) soil = Math.max(soil, 0.8 * (1 - ramp((high.get(key) ?? y) - y, 0, 0.025)))
+        gather = 0.45 * bell((y - 0.03) / 0.03)
+      } else if (name === 'Elbow') {
+        soil = 0.8 * (1 - ramp(above, 0, 0.035))
+        gather = bell((y + 0.01) / 0.05) * (0.6 + 0.4 * ramp(z, -0.01, 0.02)) + 0.7 * (1 - ramp(above, 0, 0.05))
+      } else if (name === 'Shoulder') {
+        gather = 0.75 * bell((y + 0.3) / 0.045) + 0.25 * bell((y + 0.02) / 0.025)
+      } else if (name === 'Thigh') {
+        soil = 0.5 * (1 - ramp(above, 0, 0.03)) + 0.4 * bell((y + 0.42) / 0.06) * ramp(z, 0, 0.03)
+        gather = 0.7 * (1 - ramp(above, 0, 0.06)) + 0.3 * bell((y + 0.05) / 0.04)
+      } else if (name === 'Knee') {
+        // Kneeling and the mud of the street.
+        soil = 0.8 * bell((y + 0.02) / 0.05) * ramp(z, 0, 0.03)
+        gather = 0.7 * bell(y / 0.05) + 0.9 * (1 - ramp(above, 0, 0.05))
+      }
+    } else if (kind === kinds.skin) {
+      if (name === 'Wrist') knuckle = bell((y + 0.088) / 0.008) * ramp(x * Math.sign(position.getX(i) || 1), -0.005, 0.012)
+      else if (name === 'Finger') knuckle = 0.8 * bell(y / 0.008)
+      else if (name === 'Fingertip') knuckle = 0.6 * bell(y / 0.006)
+    }
+    out[4 * i] = wear
+    out[4 * i + 1] = Math.min(1, soil)
+    out[4 * i + 2] = Math.min(1, gather)
+    out[4 * i + 3] = knuckle
+  }
+  return out
+}
+
+// Weaves in metres of cloth. Each returns the height of the threads and a
+// change of tone. The weave is drawn coarser than real yarn so it reads at
+// speaking distance. `mid` fades the weave and `fine` the nap and pores
+// before they shrink below a few pixels, `coarse` the slubs, wrinkles and
+// heathering, so nothing shimmers at a distance.
+export const clothPatterns = `
+float clothHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float clothNoise(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(clothHash(i),clothHash(i+vec2(1.,0.)),f.x),mix(clothHash(i+vec2(0.,1.)),clothHash(i+1.),f.x),f.y);
+}
+vec2 clothWeave(vec2 p,float kind,float fine,float mid,float coarse){
+  vec2 r=vec2(0.);
+  if(kind<.5){
+    // Wool: a twill under a soft nap, with heathered yarn.
+    float twill=.65*sin((p.x+p.y)*900.+.8*sin(p.y*1800.))+.35*sin(p.x*1800.)*sin(p.y*1800.);
+    float nap=clothNoise(p*vec2(700.,500.))-.5;
+    r.x=mid*twill*(1.-.5*fine)+fine*nap;
+    r.y=mid*.055*twill*(1.-.4*fine)+fine*.07*nap+coarse*.07*(clothNoise(p*vec2(60.,35.))-.5);
+  } else if(kind<1.5){
+    // Velvet: a short pile, crushed in patches that take the light.
+    float pile=clothNoise(p*1200.)-.5;
+    r.x=fine*.5*pile;
+    r.y=fine*.06*pile+coarse*.16*(clothNoise(p*vec2(26.,38.))-.5);
+  } else if(kind<2.5){
+    // Linen: a plain weave with thick slubs along both threads.
+    float plain=sin(p.x*1500.)*sin(p.y*1500.);
+    float slub=smoothstep(.6,.95,clothNoise(vec2(p.x*230.,p.y*14.)))
+      +smoothstep(.64,.95,clothNoise(vec2(p.x*14.,p.y*230.)+7.));
+    r.x=mid*(.6*plain+.9*slub);
+    r.y=mid*.07*plain+(.5*mid+.5*coarse)*.1*slub;
+  } else if(kind<3.5){
+    // Leather: pores and a grain of small creases.
+    float grain=clothNoise(p*900.)+.5*clothNoise(p*2200.)-.75;
+    float crease=clothNoise(vec2(p.x*55.,p.y*190.))-.5;
+    r.x=fine*.8*grain+coarse*.9*crease;
+    r.y=fine*.08*grain+coarse*.09*crease;
+  } else if(kind>5.5){
+    // Knitted hose: columns of interlocking loops.
+    vec2 q=p*vec2(260.,330.);
+    float u=fract(q.x)-.5;
+    float loop=sin(3.14159*fract(q.y+.9*abs(u)))*(1.-2.*abs(u));
+    r.x=mid*(loop-.3);
+    r.y=mid*.12*(loop-.3)+coarse*.05*(clothNoise(p*60.)-.5);
+  }
+  return r;
+}
+// Bend the shading normal over a small height field, from its screen
+// derivatives. Called outside any branch.
+vec3 clothBump(vec3 position,vec3 n,float h,float facing){
+  vec3 dx=dFdx(position),dy=dFdy(position);
+  vec3 r1=cross(dy,n),r2=cross(n,dx);
+  float det=dot(dx,r1)*facing;
+  if(abs(det)<1e-12) return n;
+  vec3 grad=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);
+  return normalize(abs(det)*n-grad);
 }
 `

@@ -1,4 +1,5 @@
 import { Frustum, LOD, Matrix4, Sphere } from 'three'
+import { fitWear } from './surface.js'
 
 const view = new Frustum(), cameraMatrix = new Matrix4(), bounds = new Sphere()
 
@@ -55,6 +56,8 @@ export class Figure extends LOD {
   update(camera) {
     if (!camera.isPerspectiveCamera) return
     this.defer = true
+    this.costume ??= this.getObjectByName('Costume')
+    if (this.costume) fitWear(this.costume, true)
     bounds.center.setFromMatrixPosition(this.matrixWorld)
     bounds.center.y += 0.9 * this.scale.y
     bounds.radius = 1.4 * this.scale.y
