@@ -2,7 +2,7 @@
 // outline, bays, overhangs and lit casements. Below the resolution of a
 // tile or brick, bake its average colour into a single mesh per strip.
 import { Color, DoubleSide, MeshLambertMaterial } from 'three'
-import { Frame, glow, stocks } from '../places/craft.js'
+import { Frame, candle, glow, stocks } from '../places/craft.js'
 
 const pigment = {
   brick: new Color(0xb36a4a),
@@ -10,6 +10,8 @@ const pigment = {
   stone: new Color(0xa99e8c),
   wood: new Color(0xcac1b8),
   plaster: new Color(0xeee7d6),
+  // Laths over the dark room, averaged.
+  lattice: new Color(0x5c5549),
 }
 
 const paint = new Color()
@@ -22,14 +24,23 @@ export function skylineMaterial() {
   const surface = new MeshLambertMaterial({
     vertexColors: true, side: DoubleSide, map: stocks().glass.map,
   })
+  // The same candlelight as the near windows (craft.js), lit in the same
+  // windows: always where the near house has a lit room, and in the same
+  // share of the others, chosen by where they stand.
   surface.onBeforeCompile = (shader) => {
     shader.uniforms.hours = glow
-    shader.fragmentShader = 'uniform float hours;\n' + shader.fragmentShader
+    shader.vertexShader = 'varying vec3 mortar;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nmortar = (modelMatrix * vec4(position, 1.)).xyz;')
+    shader.fragmentShader = 'uniform float hours;\nvarying vec3 mortar;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `
         if (vMapUv.x >= 0.) {
           vec3 panes = texture2D(map, vMapUv).rgb;
           diffuseColor.rgb *= panes;
-          if (vMapUv.x >= 8.) totalEmissiveRadiance += panes * vec3(2.8,.92,.15) * (.15 + hours);
+          float fire = vMapUv.x >= 8. ? 1. : step(.64, fract(sin(floor(mortar.y / 2.89) * 91.8 + floor((mortar.x + mortar.z) * .156)) * 713.39));
+          ${candle}
+          totalEmissiveRadiance += panes * flame * fire;
+          // By day the near glass shows the sky; give the far panes a share.
+          totalEmissiveRadiance += panes * vec3(.46, .5, .52) * .22 * (1. - hours);
         }
       `)
   }
