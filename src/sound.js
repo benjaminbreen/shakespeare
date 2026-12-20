@@ -290,7 +290,7 @@ export function streetSound(name, amount, pan, source) {
   if (name === 'bump') action.play('cloth', amount * 0.33, pan)
   if (name === 'paper') action.play('page', amount * 0.29, pan)
   if (name === 'song') score.ballad()
-  if (['hoof', 'wheel', 'snort', 'hen', 'goose', 'grunt'].includes(name)) amount *= 0.55
+  if (['hoof', 'wheel', 'snort', 'hen', 'goose', 'grunt', 'low', 'bleat'].includes(name)) amount *= 0.55
   log(name)
   const bus = ctx.createStereoPanner()
   bus.pan.value = pan
@@ -413,6 +413,17 @@ export function streetSound(name, amount, pan, source) {
       play(between(95, 120), 70, 0.07, 0.16, t, 'sawtooth')
       play(420, 260, 0.06, 0.14, t, 'noise', 2)
     }
+  } else if (name === 'low') {
+    // A cow's low: a long falling note, rough at the start.
+    const k = between(0.9, 1.15)
+    play(150 * k, 105 * k, 0.09, 1.1, 0, 'sawtooth')
+    play(300 * k, 210 * k, 0.03, 0.9, 0.05, 'triangle')
+    play(700, 400, 0.04, 0.3, 0, 'noise', 2)
+  } else if (name === 'bleat') {
+    // A sheep's bleat: a wavering nasal note.
+    const k = between(0.9, 1.2)
+    for (let i = 0; i < 4; i++) play(330 * k, 300 * k, 0.05, 0.11, i * 0.09, 'sawtooth')
+    play(1200 * k, 900 * k, 0.02, 0.4, 0, 'noise', 4)
   } else play(3120, 1397, 0.61, 0.28, 0, 'noise')
 }
 

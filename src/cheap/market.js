@@ -4,10 +4,9 @@ import { rng } from '../motion.js'
 import { Batch, raw, tint } from '../players/geometry.js'
 import { sheetNormals } from '../players/sculpt.js'
 import { mark } from '../things/labels.js'
-import { foods, creatures, wares } from '../things/catalogue.js'
+import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
-import { traffic } from '../creatures/traffic.js'
-import { livestock } from '../creatures/livestock.js'
+import { creatures as animalsOf } from '../creatures/index.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, exp, hypot, atan2, floor } = Math
 const tau = PI * 2,
@@ -472,12 +471,15 @@ const climb = [
   [-150, -194.2],
   [-138, -194.2],
 ]
-export const cityTraffic = {
-  routes: [
+// The City's animals, in the shape every place uses (src/creatures/README.md).
+export const cityAnimals = {
+  roads: [
     { id: 'cheap-west', kind: 'any', path: west, every: [35, 80], first: 4, stands: [{ at: 112, wait: [14, 30], chance: 0.5 }] },
     { id: 'cheap-east', kind: 'any', path: west.slice().reverse(), every: [40, 90], first: 20, stands: [{ at: 88, wait: [12, 26], chance: 0.4 }] },
     { id: 'wharf', kind: 'cart', path: wharf, every: [50, 100], first: 3, stands: [{ at: 33, wait: [25, 50], chance: 0.9 }], rate: [1, 0.5, 0] },
     { id: 'climb', kind: 'pack', path: climb, every: [60, 120], first: 30 },
+    // Now and then a small flock goes west along Cheapside towards Newgate.
+    { id: 'drove-west', kind: 'drove', beasts: 'sheep', path: west, every: [240, 480], first: 90, rate: [1, 0.3, 0] },
   ],
   // Gaps a cart and a team coming the other way cannot pass in together.
   narrows: [
@@ -486,28 +488,22 @@ export const cityTraffic = {
     { x: 0.3, z: 88, r: 6 },
   ],
   // A late cart left standing on the wharf after dark.
-  night: { at: [-250.5, -198.5], a: Math.PI * 0.5 },
-  teams: { cart: 4, pack: 2 },
-}
-// Hens and geese by the poulterers' stalls in the Poultry, and a few pigs
-// rooting in the dead end of the lane off the hill street.
-export const cityStock = {
-  flocks: [
+  standing: [{ kind: 'cart', at: [-250.5, -198.5], a: Math.PI * 0.5, hours: [2] }],
+  teams: { cart: 4, pack: 2, rider: 2 },
+  // Hens and geese by the poulterers' stalls in the Poultry, and a few pigs
+  // rooting in the dead end of the lane off the hill street.
+  stock: [
     { kind: 'hen', n: 7, area: [-5.3, -3.3, 95, 104] },
     { kind: 'goose', n: 4, area: [3.3, 5.1, 97, 106] },
     { kind: 'pig', n: 3, area: [-167.2, -165.9, -190, -182] },
   ],
+  // A stray nosing about the west end of Cheapside, and a cat on a sill.
+  dogs: [{ at: [4.5, -33], r: 5, n: 1 }],
+  cats: [{ at: [7.62, 0.63, -20.4], a: -Math.PI / 2 }],
 }
-// Checks that walk Will on fixed routes can ask for an empty carriageway.
-const quiet = typeof location !== 'undefined' && /[?&]traffic=off/.test(location.search)
 
 export function market(root, seed) {
-  const stock = quiet ? null : livestock(root, { seed, ground: heightAt, ...cityStock })
-  const carts = quiet ? null : traffic(root, { seed, ground: heightAt, ...cityTraffic, extra: () => stock.movers })
-  if (carts && location.search.includes('check')) {
-    window.traffic = carts
-    window.livestock = stock
-  }
+  const life = animalsOf(root, { seed, ground: heightAt, ...cityAnimals })
   const pup = cur(root)
   const birds = flock(root, rng(seed ^ 76572))
   const westBirds = flock(
@@ -541,22 +537,17 @@ export function market(root, seed) {
   const drapes = cloth(stands)
   grain(root, r)
   const shadows = contact(root, [...birds.birds, ...westBirds.birds, ...yardBirds.birds])
-  let crowd = null
-  const cards = { ...creatures, cart: wares.cart, sacks: foods.sack, hay: foods.hay, barrels: foods.beer, water: creatures.watercart, timber: creatures.timber }
   return {
     flocks: [birds, westBirds, yardBirds],
-    carts,
-    // The street's sim, so carts stand in people's way, and its sound.
-    attach(sim, effect) {
-      carts?.attach(sim, effect)
-      stock?.attach(effect)
-      crowd = sim
-      if (sim && !carts && stock) sim.movers = stock.movers
+    life,
+    // The street's sim, so carts stand in people's way, its sound and its
+    // solid boxes.
+    attach(sim, effect, blocks) {
+      life.attach(sim, effect, blocks)
     },
-    things: () => [...(carts?.things(cards) || []), ...(stock?.things(creatures) || [])],
+    things: () => life.things(),
     update(t, dt, p, dog, alarm, people = [], period = 0) {
-      carts?.update(t, dt, p, people, dog, period)
-      stock?.update(t, dt, p, crowd ? crowd.people : people, carts?.movers)
+      life.update(t, dt, p, people, period, dog)
       pup.move(t, dt, dog)
       for (const [flock, z] of [
         [birds, 5],
@@ -571,8 +562,7 @@ export function market(root, seed) {
       shadows(dog, period === 2)
     },
     dispose() {
-      carts?.dispose()
-      stock?.dispose()
+      life.dispose()
       pup.mesh.skeleton.dispose()
       for (const f of [birds, westBirds, yardBirds]) f.mesh.skeleton.dispose()
     },

@@ -6,10 +6,11 @@ import * as T from 'three'
 import { herd } from './rig.js'
 import { horse, horseKind, rider, bridle } from './horse.js'
 import { cart as buildCart, loads } from './cart.js'
-import { cartHarness, packHarness } from './harness.js'
+import { cartHarness, packHarness, ridingHarness } from './harness.js'
 import { leader } from './carter.js'
 import { distant } from '../town/distant.js'
 import { rng } from '../motion.js'
+import { blocked } from '../places/place.js'
 
 const { sin, cos, abs, max, min, hypot, atan2, ceil, floor, sqrt } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
@@ -72,11 +73,19 @@ export function course(points) {
 }
 
 const pick = (r, list) => list[floor(r() * list.length)]
+// Who rides through a street at a walk: a gentleman, a servant carrying a
+// message or a letter, or a countryman in to market.
+const riders = [
+  { who: 'gentleman', kind: 'player', where: { rank: 'gentry' } },
+  { who: 'messenger', kind: 'player', where: { rank: 'servant' } },
+  { who: 'countryman', kind: 'porter', where: { rank: 'poor', place: 'country' } },
+]
 
-// plan: { seed, routes, narrows, night, ground, teams: { cart, pack } }
-// A route is { kind: 'cart' | 'pack' | 'any', path: [[x, z], …], every: [lo, hi]
-// seconds between departures, stands: [{ at: metres along, wait: [lo, hi],
-// chance }], rate: [morning, dusk, night] }.
+// plan: { seed, ground, routes, narrows, standing, teams: { cart, pack, rider },
+// extra } — usually made by index.js from a place's request (see README.md).
+// A route is { kind: 'cart' | 'pack' | 'rider' | 'any', path: [[x, z], …],
+// every: [lo, hi] seconds between departures, stands: [{ at: metres along,
+// wait: [lo, hi], chance }], rate: [morning, dusk, night] }.
 export function traffic(root, plan) {
   const ground = plan.ground
   const r = rng(plan.seed * 977 + 31)
@@ -84,44 +93,20 @@ export function traffic(root, plan) {
   const group = new T.Group()
   group.name = 'Traffic'
   root.add(group)
-  const rig = herd(group, 'Traffic • horses and carts')
   const teams = []
   const counts = plan.teams || { cart: 4, pack: 2 }
   let n = 0
-  for (const kind of ['cart', 'pack'])
-    for (let i = 0; i < counts[kind]; i++) {
-      const seed = plan.seed * 31 + 1013 * ++n
-      teams.push(makeTeam(kind, seed, n))
-    }
-  const mesh = rig.bake(2000)
-  mesh.frustumCulled = false
+  for (const kind of ['cart', 'pack', 'rider']) for (let i = 0; i < counts[kind]; i++) teams.push(makeTeam(kind, ++n))
   const far = distant(group, teams.length, ground)
   const routes = plan.routes.map((d) => ({ ...d, line: course(d.path), next: d.first ?? 5 + r() * 10 }))
-  function makeTeam(kind, seed, i) {
-    const tr = rng(seed)
-    tr()
-    const spec = horseKind(seed, kind)
-    const model = horse(rig, rig.top, spec)
-    const load = kind === 'cart' ? loads[(i + floor(tr() * 2)) % loads.length] : tr() < 0.6 ? 'panniers' : 'sacks'
-    if (kind === 'cart') cartHarness(rig, model, seed)
-    else packHarness(rig, model, seed, load)
-    const wagon = kind === 'cart' ? buildCart(rig, rig.top, seed, load, spec) : null
-    const man = leader(group, 600 + (seed % 380), kind === 'pack' ? pick(tr, ['porter', 'player']) : 'porter')
-    man.visible = false
-    const size = spec.height / 1.55
-    return {
+  function makeTeam(kind, i) {
+    const t = {
       kind,
-      spec,
-      model,
-      load,
-      gait: rider(model),
-      wagon,
-      man,
-      size,
+      n: i,
+      uses: 0,
       route: null,
       s: 0,
       v: 0,
-      cruise: (kind === 'cart' ? 1.05 : 1.25) * (0.92 + tr() * 0.16),
       state: 'off',
       until: 0,
       stand: null,
@@ -133,24 +118,80 @@ export function traffic(root, plan) {
       boxes: [],
       man_: { x: 0, z: 0, a: 0, speed: 0 },
     }
+    dress(t)
+    return t
+  }
+  // Each team has its own mesh, so that when it has gone off the street it
+  // can come back as a different horse with another cart, load and carter,
+  // all drawn afresh from the seed.
+  function dress(t) {
+    undress(t)
+    const kind = t.kind
+    const seed = plan.seed * 31 + 1013 * t.n + 7919 * t.uses++
+    const tr = rng(seed)
+    tr()
+    const rig = herd(group, 'Traffic • ' + kind + ' ' + t.n)
+    const spec = horseKind(seed, kind === 'rider' ? 'riding' : kind)
+    const model = horse(rig, rig.top, spec)
+    const load = kind === 'cart' ? loads[floor(tr() * loads.length)] : kind === 'pack' ? (tr() < 0.6 ? 'panniers' : 'sacks') : null
+    let saddle = null
+    if (kind === 'cart') cartHarness(rig, model, seed)
+    else if (kind === 'pack') packHarness(rig, model, seed, load)
+    else saddle = ridingHarness(rig, model, seed)
+    const wagon = kind === 'cart' ? buildCart(rig, rig.top, seed, load, spec) : null
+    const mesh = rig.bake(5)
+    // The mesh's bounds follow the team, so a team out of view is not drawn.
+    mesh.frustumCulled = true
+    const who = kind === 'rider' ? pick(tr, riders) : { who: kind === 'pack' ? 'packman' : 'carter', kind: kind === 'pack' ? pick(tr, ['porter', 'player']) : 'porter', where: { rank: pick(tr, ['poor', 'servant', 'artisan']) } }
+    const man = leader(group, seed, who.kind, who.where)
+    Object.assign(t, {
+      spec,
+      model,
+      load,
+      gait: rider(model),
+      wagon,
+      man,
+      who: who.who,
+      saddle,
+      mesh,
+      size: spec.height / 1.55,
+      cruise: (kind === 'cart' ? 1.05 : kind === 'pack' ? 1.25 : 1.45) * (0.92 + tr() * 0.16),
+      dirty: false,
+    })
+    show(t, false)
+  }
+  function undress(t) {
+    if (!t.mesh) return
+    t.mesh.removeFromParent()
+    t.mesh.skeleton.dispose()
+    t.mesh.geometry.dispose()
+    t.mesh.material.dispose()
+    t.man.dispose()
+    t.mesh = null
   }
   // Every bone of a team out of sight: its root scaled to nothing.
   function show(t, on) {
-    t.model.root.visible = on
-    t.model.root.scale.setScalar(on ? t.spec.height / 1.55 : 1e-5)
-    if (t.wagon) t.wagon.root.scale.setScalar(on ? 1 : 1e-5)
+    t.mesh.visible = on
+    t.model.root.scale.setScalar(t.size)
     t.man.visible = on
     t.hide = !on
   }
-  for (const t of teams) show(t, false)
 
   let sim = null,
-    emit = null
+    emit = null,
+    solids = () => []
   const movers = []
-  let period = 0,
-    clock = 0
+  let period = -1,
+    clock = 0,
+    extra = []
   const tug = new T.Vector3(),
-    hand = new T.Vector3()
+    hand = new T.Vector3(),
+    seat = new T.Vector3(),
+    feet = [new T.Vector3(), new T.Vector3()],
+    knees = [new T.Vector3(), new T.Vector3()],
+    hands = [new T.Vector3(), new T.Vector3()],
+    frame = new T.Matrix4(),
+    unrest = new T.Matrix4()
 
   function launch(t, route, start = 0) {
     t.route = route
@@ -168,18 +209,22 @@ export function traffic(root, plan) {
     t.fresh = true
   }
   function retire(t) {
+    // Next time out it is another team, if this one has been seen.
+    if (t.state !== 'off') t.dirty = true
     t.route = null
     t.state = 'off'
     show(t, false)
   }
-  // The night's one standing cart.
+  // A team left standing at a spot the place names: a cart on a wharf, a
+  // horse at an inn door.
   function park(t, spot) {
     t.route = null
-    t.state = 'night'
+    t.state = 'parked'
+    t.spot = spot
     t.v = 0
     t.x = spot.at[0]
     t.z = spot.at[1]
-    t.a = spot.a
+    t.a = spot.a || 0
     show(t, true)
     t.gait.reset()
     t.fresh = true
@@ -212,8 +257,23 @@ export function traffic(root, plan) {
         for (const b of o.boxes) {
           // The nearest point of the other's box, roughly: test its ends and middle.
           for (const k of [-1, 0, 1]) test(b.x + sin(b.a) * b.l * k, b.z + cos(b.a) * b.l * k, b.w, 0, 'team')
+    for (const b of extra) test(b.x, b.z, max(b.w, b.l), 0, 'beast')
         }
     return clear
+  }
+  // Would the team, set `off` to the side of its route, touch anything solid
+  // from its nose back to the tail of its cart.
+  function walled(t, off) {
+    const blocks = solids() || []
+    if (!blocks.length) return false
+    const line = t.route.line
+    const half = (t.kind === 'pack' ? 0.62 : 0.85) * t.size
+    const back = t.wagon ? 4.2 : 1.4
+    for (let k = -back; k <= 1.6; k += 0.5) {
+      const p = line.at(t.s + k)
+      if (blocked(blocks, p.x + cos(p.a) * off, p.z - sin(p.a) * off, half)) return true
+    }
+    return false
   }
   // Wait outside a narrow place while a team coming the other way is in it.
   function held(t) {
@@ -264,6 +324,7 @@ export function traffic(root, plan) {
       aim = t.off
       let best = clear
       for (const o of [0, -1.2, 1.2]) {
+        if (o && walled(t, o)) continue
         const c = clearAhead(t, people, dog, o - t.off)
         if (c > best + 0.5 || (c > 3 && abs(o) < abs(aim))) {
           best = c
@@ -317,23 +378,44 @@ export function traffic(root, plan) {
       t.wagon.a = w.a
     }
     t.fresh = false
-    // The leader walks at the near side of the head, a hand on the bridle.
-    const c = t.size
-    const lx = t.x + cos(t.a) * 0.78 * c + sin(t.a) * 0.95 * c,
-      lz = t.z - sin(t.a) * 0.78 * c + cos(t.a) * 0.95 * c
-    t.man_.x = lx
-    t.man_.z = lz
-    t.man_.a = t.a
-    t.man_.speed = t.v
     const d = hypot(will.x - t.x, will.z - t.z)
-    const near = d < 26
-    t.man.visible = near
-    t.far = !near && d < 93
-    if (near) {
-      bridle(t.model, hand, 1)
-      const turn = angle(atan2(will.x - lx, will.z - lz) - t.a)
-      const look = d < 6 && abs(turn) < 1.4 ? { yaw: clamp(turn, -1, 1), pitch: 0 } : t.v < 0.05 ? { yaw: -0.9, pitch: 0.05 } : null
-      t.man.update(clock, dt, lx, ground(lx, lz), lz, t.a, t.v, hand, look)
+    // A rider sits his horse, unless it stands at a door and he has got down.
+    const mounted = t.kind === 'rider' && !(t.state === 'parked' && !t.spot?.mounted)
+    if (mounted) {
+      t.man_.x = t.x
+      t.man_.z = t.z
+      t.man_.a = t.a
+      t.man_.speed = t.v
+      t.man.visible = d < 140
+      t.far = false
+      if (t.man.visible) {
+        const trunk = t.model.trunk
+        trunk.updateWorldMatrix(true, false)
+        frame.copy(trunk.matrixWorld).multiply(unrest.copy(trunk.userData.rest).invert())
+        seat.set(...t.saddle.seat).applyMatrix4(frame)
+        t.saddle.stirrups.forEach((p, i) => feet[i].set(...p).applyMatrix4(frame))
+        t.saddle.knees.forEach((p, i) => knees[i].set(...p).applyMatrix4(frame))
+        for (const [i, e] of [-1, 1].entries()) hands[i].set(e * 0.1, 1.7, 0.42).applyMatrix4(frame)
+        t.man.ride(clock, dt, seat, t.a, feet, hands, knees)
+      }
+    } else {
+      // The leader walks at the near side of the head, a hand on the bridle.
+      const c = t.size
+      const lx = t.x + cos(t.a) * 0.78 * c + sin(t.a) * 0.95 * c,
+        lz = t.z - sin(t.a) * 0.78 * c + cos(t.a) * 0.95 * c
+      t.man_.x = lx
+      t.man_.z = lz
+      t.man_.a = t.a
+      t.man_.speed = t.v
+      const near = d < 26
+      t.man.visible = near
+      t.far = !near && d < 93
+      if (near) {
+        bridle(t.model, hand, 1)
+        const turn = angle(atan2(will.x - lx, will.z - lz) - t.a)
+        const look = d < 6 && abs(turn) < 1.4 ? { yaw: clamp(turn, -1, 1), pitch: 0 } : t.v < 0.05 ? { yaw: -0.9, pitch: 0.05 } : null
+        t.man.update(clock, dt, lx, ground(lx, lz), lz, t.a, t.v, hand, look)
+      }
     }
     // Sounds: each hoof as it lands, the tyres on the stones, a snort.
     if (emit && d < 20) {
@@ -349,23 +431,27 @@ export function traffic(root, plan) {
   }
   return {
     group,
-    mesh,
     teams,
     movers,
-    attach(s, effect) {
+    // `blocks`: the place's solid boxes, or a function giving them, so a
+    // team stepping aside to pass someone does not run into a stall.
+    attach(s, effect, blocks = []) {
       sim = s
       emit = effect
+      solids = typeof blocks === 'function' ? blocks : () => blocks
       if (sim) sim.movers = movers
     },
     update(t, dt, will, people, dog, hour) {
       clock = t
       if (hour !== period) {
         period = hour
-        // A change of the hour clears the street; at night one cart stands.
+        // A change of the hour clears the street, and the teams that stand
+        // at this hour take their places.
         for (const team of teams) retire(team)
-        if (period === 2 && plan.night) {
-          const team = teams.find((q) => q.kind === 'cart')
-          if (team) park(team, plan.night)
+        for (const spot of plan.standing || []) {
+          if (!(spot.hours || [0, 1, 2]).includes(period)) continue
+          const team = teams.find((q) => q.state === 'off' && q.kind === (spot.kind || 'cart'))
+          if (team) park(team, spot)
         }
         for (const route of routes) route.next = t + 2 + r() * 8
       }
@@ -383,7 +469,11 @@ export function traffic(root, plan) {
         const [lo, hi] = route.every || [30, 70]
         route.next = t + (lo + r() * (hi - lo)) / rate
       }
+      // One team a frame is made afresh while off the street.
+      const stale = teams.find((q) => q.dirty && q.state === 'off')
+      if (stale) dress(stale)
       const crowd = sim ? sim.people : people
+      extra = plan.extra ? plan.extra() : []
       movers.length = 0
       for (const team of teams) {
         if (team.state === 'off') continue
@@ -408,6 +498,8 @@ export function traffic(root, plan) {
         const visible = d < 140
         if (visible === team.hide) show(team, visible)
         if (!visible) continue
+        team.mesh.boundingSphere.center.set(team.x - sin(team.a) * 1.4, 1.2, team.z - cos(team.a) * 1.4)
+        team.mesh.boundingSphere.radius = 3.4
         // Near teams are walked leg by leg every frame, far ones every fourth.
         team.tick = (team.tick || 0) + 1
         team.lag = (team.lag || 0) + dt
@@ -424,7 +516,7 @@ export function traffic(root, plan) {
         t,
         26,
       )
-      if (plan.extra) movers.push(...plan.extra())
+      movers.push(...extra)
     },
     // What the pointer can name.
     things(cards) {
@@ -432,17 +524,20 @@ export function traffic(root, plan) {
       for (const t of teams) {
         if (t.hide) continue
         const c = t.size
-        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, thing: t.kind === 'cart' ? cards.carthorse : cards.packhorse })
+        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, thing: cards[t.kind === 'cart' ? 'carthorse' : t.kind === 'pack' ? 'packhorse' : 'ridinghorse'] })
         if (t.wagon) {
           const p = t.wagon.point(0, 0.6, -0.1)
           out.push({ x: p.x, y: p.y, z: p.z, r: 1.0, thing: cards[t.load] || cards.cart })
         }
-        if (t.man.visible) out.push({ x: t.man_.x, y: 1.0, z: t.man_.z, r: 0.3, tall: 0.75, thing: t.kind === 'cart' ? cards.carter : cards.packman })
+        if (t.man.visible) {
+          const up = t.kind === 'rider' && t.man.person.root.position.y > ground(t.man_.x, t.man_.z) + 0.5
+          out.push({ x: t.man_.x, y: up ? 1.9 * c : 1.0, z: t.man_.z, r: 0.3, tall: 0.75, thing: cards[t.who] })
+        }
       }
       return out
     },
     debug() {
-      return teams.map((t) => ({ kind: t.kind, coat: t.spec.coat, size: t.spec.kind, load: t.load, state: t.state, x: +t.x.toFixed(2), z: +t.z.toFixed(2), a: +t.a.toFixed(2), v: +t.v.toFixed(2), s: +t.s.toFixed(1), route: t.route?.id, blocked: !!t.blocked, why: t.why }))
+      return teams.map((t) => ({ kind: t.kind, who: t.who, uses: t.uses, coat: t.spec.coat, size: t.spec.kind, load: t.load, state: t.state, x: +t.x.toFixed(2), z: +t.z.toFixed(2), a: +t.a.toFixed(2), v: +t.v.toFixed(2), s: +t.s.toFixed(1), route: t.route?.id, blocked: !!t.blocked, why: t.why }))
     },
     // For the checks and the review stills: put a team somewhere and hold it.
     pose(i, x, z, a, v = 0) {
@@ -477,10 +572,8 @@ export function traffic(root, plan) {
       launch(teams[i], routes[routeIndex], s)
     },
     dispose() {
-      mesh.skeleton.dispose()
-      mesh.geometry.dispose()
-      mesh.material.dispose()
-      for (const t of teams) t.man.dispose()
+      for (const t of teams) undress(t)
+      far.dispose?.()
       group.removeFromParent()
     },
   }

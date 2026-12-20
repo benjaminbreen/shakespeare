@@ -149,7 +149,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const { sim, score, will } = world
   const { crowd: group, things: animals } = people.groups
   const life = market(animals, place.seed)
-  life.attach(sim, people.effect)
+  life.attach(sim, people.effect, () => world.layout)
   const tabby = catAtCheap(animals)
   const leaf = looseSheet(animals, world, book, ui, people.effect)
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
