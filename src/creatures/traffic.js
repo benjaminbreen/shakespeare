@@ -8,7 +8,7 @@ import { horse, horseKind, rider, bridle } from './horse.js'
 import { cart as buildCart, loads } from './cart.js'
 import { cartHarness, packHarness } from './harness.js'
 import { leader } from './carter.js'
-import { distant } from '../cheap/distant.js'
+import { distant } from '../town/distant.js'
 import { rng } from '../motion.js'
 
 const { sin, cos, abs, max, min, hypot, atan2, ceil, floor, sqrt } = Math
