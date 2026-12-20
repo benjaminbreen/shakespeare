@@ -213,6 +213,7 @@ function pull(s, target, impulse, omega, limit, dt) {
 function init(actor, state) {
   return {
     yaw: actor.root.rotation.y,
+    hipX: actor.hips.position.x,
     vx: state.vx || 0,
     vz: state.vz || 0,
     sway: spring(),
@@ -309,6 +310,12 @@ function solve(c, p, actor, state, dt, forces) {
   const release = Math.exp(-dt * (actor.profile.outfit === 'gown' ? 13 : 18))
   const lAngle = atan2(l.knee.z, -l.knee.y),
     rAngle = atan2(r.knee.z, -r.knee.y)
+  // A walker's legs show through a long skirt even where they do not
+  // touch it: the leading knee carries the front folds forward and the
+  // trailing heel draws the back of the hem after it.
+  const step = long ? clamp(pace * 3, 0, 1) : 0
+  const lShin = atan2(l.shoe.z, -l.shoe.y),
+    rShin = atan2(r.shoe.z, -r.shoe.y)
   for (let i = 0; i < sides; i++) {
     const x = sx[i],
       z = sz[i],
@@ -330,6 +337,8 @@ function solve(c, p, actor, state, dt, forces) {
     const over = mix(lAngle, rAngle, ramp(0.5 + x * 1.8))
     const lead = mix(max(lAngle, rAngle), over, c.cover ? 0.3 : 1)
     const flick = z > 0 ? clamp(lead - 0.17, 0, 1.26) : clamp(over + 0.2, -0.7, 0)
+    const heel = mix(lShin, rShin, ramp(0.5 + x * 1.8))
+    const stride = step * (max(0, z) * 0.45 * max(0, over) + max(0, -z) * 0.3 * max(0, -heel - 0.05))
     for (let j = 1; j < rows; j++) {
       const k = j * sides + i
       const n = nodes[k],
@@ -338,7 +347,7 @@ function solve(c, p, actor, state, dt, forces) {
       const blend = d * (0.5 + 0.5 * d)
       // The skirt follows the leg only where it makes contact. Away from
       // contact the cloth retains its momentum, especially across a turn.
-      const natural = (tug + radial) * blend
+      const natural = (tug + radial + stride) * blend
       const tangent = (drift + shake * 0.4) * blend
       if (long) {
         const clear = max(pressure(left, depth), pressure(right, depth))
@@ -460,15 +469,20 @@ export function drape(actor, state, dt) {
   const hit = state.hit || 0
   const wind = 0.008 + 0.016 * run
   const gain = c.long ? 0.47 : 0.28
-  const spin = pull(p.spin, -0.035 * turn, 0, c.tempo, 0.44, dt)
-  const sway = pull(p.sway, -across * wind, -gain * ax, c.tempo, 0.22, dt)
+  // The pelvis turns and shifts over each standing leg. The cloth hangs
+  // from it and lags behind, so the hem swings a little with every step.
+  const pelvis = actor.hips.rotation.y,
+    shift = actor.hips.position.x
+  const slide = clamp((shift - p.hipX) / max(dt, 0.002), -1, 1)
+  p.hipX = shift
+  const spin = pull(p.spin, -0.035 * turn - 0.8 * pelvis, 0, c.tempo, 0.44, dt)
+  const sway = pull(p.sway, -across * wind - 0.12 * slide, -gain * ax, c.tempo, 0.22, dt)
   const trail = pull(p.trail, -velocity * wind, -gain * az, c.tempo, 0.24, dt)
   const flutter = pull(p.flutter, hit, 0, 18, 1.2, dt)
   if (actor.satchel) {
     const bag = actor.satchel
     // A leather strap carries the bag on the left hip. Accelerating pulls
     // the flap back; the body arrests the return swing at the belt.
-    const shift = actor.hips.position.x
     const rock = actor.spine.rotation.y
     const loose = S.motion.satchel
     const side =

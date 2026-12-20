@@ -9,7 +9,7 @@ import { Figure, streetPattern } from './players/detail.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
 import { gesture, mouthing } from './players/speech.js'
-import { aimShoe, arcTime, restingHeading, restingLead, restingStance } from './players/footing.js'
+import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
 import { palm, fingers } from './players/hands.js'
 import { kinds, addLook, lookUniforms } from './players/surface.js'
@@ -845,6 +845,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     lastYaw,
     turn = 0
   const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, limbs, hip, say: null }
+  // Each person's own way of walking. Both solvers read it every frame.
+  self.bearing = bearing(profile)
+  const joint = new T.Vector3()
   if (face.userData.lip) self.lip = new T.Vector3().fromArray(face.userData.lip).multiply(face.scale)
   function update(t, dt, speed = 0, action = 'idle', previewPhase, acting) {
     if (!acting?.planted) hideContacts(root)
@@ -881,7 +884,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     rowing = lerp(rowing, +(action === 'row'), f)
     gait = lerp(gait, walking ? Math.min(1, Math.max(0.2, speed / 0.85)) : 0, f)
     pace = lerp(pace, walking ? speed : 0, f)
-    const rate = min(2.15, (0.86 + pace * 0.227 - 0.16 * run) / Math.sqrt(height))
+    const b = self.bearing
+    const rate =
+      min(2.15, (0.86 + pace * 0.227 - 0.16 * run) / Math.sqrt(height)) * lerp(b.cadence * (1 + 0.08 * b.load), 1, run)
     const wasLeft = phase < PI
     phase = (previewPhase ?? phase + dt * rate * tau) % tau
     const q = t + offset,
@@ -936,9 +941,10 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const flight = T.MathUtils.smoothstep(pace, 2.2, 3.74)
     const support = max(0.5 - 0.31 * flight, min(0.56 - 0.265 * run, (female ? 0.616 : 0.756) / max(stride, 0.01)))
     const over = cos(phase - PI * (1 + support))
-    const walkDip = 0.011 + (1 - over * over) * min(0.057, stride * stride * 0.022)
-    const hipY = hip - lift - gait * lerp(walkDip, 0.065 * over * over + 0.004, run)
-    const sideStep = (0.028 - 0.012 * run) * gait * over
+    // At a walk the standing leg sets the height of the pelvis, below.
+    const hipY = hip - lift - gait * run * (0.065 * over * over + 0.004)
+    const sideStep = (0.028 - 0.012 * run) * gait * over * b.sway
+    const walkness = gait * (1 - run) * (1 - seated)
     const beatHand = bench && acting.table ? max(speaking, 0.49 * max(0, sin(q * (1 + plant * 0.15) + seed * 0.38)) ** 6) : 0
     // Free gait and the planted solver use different stride references.
     // Begin the arm drive as the opposite knee recovers under the hips.
@@ -948,27 +954,80 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const settleBack = slow * M.lean * (acting?.planted ? 0.024 : 0.058)
     hips.rotation.set(0, 0, 0)
     hips.position.set((1 - seated) * sideStep + shift, hipY, 0)
+    // Free gait: place each shoe in the body's frame, then turn the pelvis
+    // with the leading leg and drop it on the side of the swinging one.
+    let arc = 0
+    if (!acting?.planted) {
+      // A limp takes stance time from the favoured leg and gives it to the other.
+      const limp = b.limp * 0.5 * gait * (1 - run) * (1 - flight)
+      for (const limb of limbs) {
+        const { d, restX, restZ, toeOut, thigh } = limb
+        const share = d === b.favour ? max(min(support, 0.51), support - limp) : support + 0.6 * limp
+        const cycle = ((phase + (d > 0 ? PI : 0)) % tau) / tau
+        const travel = max(0, (cycle - share) / (1 - share))
+        const planted = min(1, cycle / share)
+        limb.cycle = cycle
+        limb.planted = cycle < share
+        limb.travel = travel
+        limb.stance = planted
+        const swingArc = sin(PI * travel)
+        // The leg that carries less eases at the knee and lets its heel rise.
+        const free = still * max(0, -d * rests)
+        const heel = (0.19 - 0.136 * run) * (1 - T.MathUtils.smoothstep(planted, 0, 0.21)
+          + T.MathUtils.smoothstep(travel, 0.66, 0.97))
+        const toe = T.MathUtils.smoothstep(planted, 0.55, 1) * (1 - T.MathUtils.smoothstep(travel, 0.17, 0.62))
+        const pitch = 0.17 * free + gait * ((0.38 + run * 0.24) * toe - heel + 0.32 * run * swingArc * toe)
+        const pivot = pitch >= 0 ? 0.19 : -0.076
+        const roll = pivot * (1 - cos(pitch)) + 0.079 * sin(pitch)
+        // A grounded shoe travels back at exactly the speed of the body.
+        // Its return arc starts and ends at the same tangential velocity.
+        const advance = stride * (share * 0.5 - cycle + arcTime(travel))
+        const seatZ = bench ? 0.384 + d * (0.072 * plant + 0.027) : 0.467
+        const rise = (female ? 0.046 + 0.077 * run : 0.059 + 0.171 * run) * swingArc * swingArc * gait
+        limb.footZ = lerp(gait * (advance - 0.056), seatZ, seated) + still * restZ + roll
+        limb.footY = 0.079 * cos(pitch) + pivot * sin(pitch) + rise
+        // Heels land either side of the line of travel, a few centimetres
+        // apart at the inner edges, and the toes turn out a little.
+        limb.footX =
+          thigh.position.x +
+          still * restX +
+          (1 - seated) * gait * d * (0.5 * b.width + 0.01 * b.load) +
+          (bench ? 0.045 * d : 0)
+        limb.pitch = pitch
+        limb.toe = lerp(d * (bench ? 0.19 : b.toeOut), toeOut, still) + 0.14 * d * free
+      }
+      const [left, right] = limbs[0].d < 0 ? limbs : [limbs[1], limbs[0]]
+      const single = left.planted !== right.planted ? (left.planted ? left : right) : null
+      arc = single ? sin(PI * (single === left ? right : left).travel) : 0
+      pelvis(hips, right.footZ - left.footZ, single ? single.d * arc : 0, walkness, b.sway)
+    }
     spine.rotation.set(
       0.009 +
         0.196 * profile.stoop +
+        b.head +
+        walkness * (b.lean + 0.03 * min(1, max(0, pace - 1)) - 0.07 * b.load) +
         (0.009 + 0.016 * still) * breath +
-        gait * (0.043 + 0.221 * run + (0.018 + 0.036 * run) * hop) +
+        gait * (0.221 * run + (0.018 + 0.036 * run) * hop) +
         0.239 * rowing * cos(stroke) -
         0.05 * seated + (bench ? 0.182 + 0.046 * rock + 0.071 * beatHand : 0) - settleBack,
-      swingArm * gait * (0.113 + 0.119 * run) * carriage +
+      swingArm * gait * (0.113 + 0.119 * run) * carriage -
+        hips.rotation.y +
         (0.035 * rock + 0.037 * balance) * (1 - gait) -
         0.093 * lead * speaking + 0.12 * tableHand * beatHand,
       (0.041 + 0.02 * run) * (acting?.planted ? step : over) * gait +
         0.008 * breath +
         (0.048 * poise + 0.042 * balance + 0.04 * rests) * still +
-        0.04 * lead * speaking + (bench ? 0.057 * ease + 0.019 * balance : 0) - 0.036 * corner,
+        0.04 * lead * speaking + (bench ? 0.057 * ease + 0.019 * balance : 0) - 0.036 * corner -
+        0.8 * hips.rotation.z,
     )
+    // A stooping walker still looks ahead, not at the ground.
     head.rotation.set(
-      -0.77 * spine.rotation.x +
+      -0.77 * spine.rotation.x -
+        0.23 * (b.head + walkness * b.lean) +
         0.017 * sin(breathing - 0.47) +
         0.025 * gait * sin(2 * phase - 0.58) -
         0.062 * talk,
-      -0.84 * spine.rotation.y +
+      -0.84 * (spine.rotation.y + hips.rotation.y) +
         (1 - 0.87 * gait) *
           ((1 - 0.65 * speech) * (0.06 * sin(q * 0.87) + 0.057 * Math.tanh(4 * sin(q * 0.55)))),
       -0.57 * spine.rotation.z + 0.021 * sin(q * 1.53) - 0.065 * lead * speaking + 0.039 * ease * still,
@@ -1012,49 +1071,34 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       }
     }
     if (!acting?.planted) {
+      // The standing leg sets the height of the pelvis. Its knee gives as
+      // the foot takes the weight and is almost straight under the body.
+      // A swinging leg only has to reach.
+      let top = hips.position.y
       for (const limb of limbs) {
-        const { d, restX, restZ, toeOut } = limb
-        const cycle = ((phase + (d > 0 ? PI : 0)) % tau) / tau
-        const travel = max(0, (cycle - support) / (1 - support))
-        const planted = min(1, cycle / support)
-        const arch = sin(PI * travel)
-        // The leg that carries less eases at the knee and lets its heel rise.
-        const free = still * max(0, -d * rests)
-        const heel = (0.14 - 0.086 * run) * (1 - T.MathUtils.smoothstep(planted, 0, 0.21)
-          + T.MathUtils.smoothstep(travel, 0.66, 0.97))
-        const toe = T.MathUtils.smoothstep(planted, 0.55, 1) * (1 - T.MathUtils.smoothstep(travel, 0.17, 0.62))
-        const pitch = 0.17 * free + gait * ((0.38 + run * 0.24) * toe - heel + 0.32 * run * arch * toe)
-        const pivot = pitch >= 0 ? 0.19 : -0.076
-        const roll = pivot * (1 - cos(pitch)) + 0.079 * sin(pitch)
-        // A grounded shoe travels back at exactly the speed of the body.
-        // Its return arc starts and ends at the same tangential velocity.
-        const advance = stride * (support * 0.5 - cycle + arcTime(travel))
-        const seatZ = bench ? 0.384 + d * (0.072 * plant + 0.027) : 0.467
-        const z = lerp(gait * (advance - 0.056), seatZ, seated) + still * restZ + roll
-        const rise = (female ? 0.046 + 0.077 * run : 0.059 + 0.171 * run) * arch * arch * gait
-        const floor = 0.079 * cos(pitch) + pivot * sin(pitch) + rise
-        const spread = still * restX - hips.position.x + (bench ? 0.045 * d : 0)
-        // Both legs share a pelvis. Keep a little flex in the supporting
-        // knee even when a fast stride puts the heel well ahead of it.
-        const reach = Math.sqrt(max(0, (2 * L - 0.002) ** 2 - z * z - spread * spread))
-        hips.position.y = min(hips.position.y, floor + reach)
-        limb.footY = floor
-        limb.footX = spread
-        limb.footZ = z
-        limb.pitch = pitch
-        limb.toe = lerp(d * (bench ? 0.19 : 0.057), toeOut, still) + 0.14 * d * free
+        hipJoint(hips, limb.thigh, joint)
+        limb.jy = joint.y - hips.position.y
+        limb.dx = limb.footX - joint.x
+        limb.dz = limb.footZ - joint.z
+        let leg = 2 * L - 0.002
+        if (limb.planted && walkness) {
+          const p = limb.stance
+          const loading = T.MathUtils.smoothstep(p, 0, 0.15) * (1 - T.MathUtils.smoothstep(p, 0.18, 0.43))
+          const favoured = limb.d === b.favour ? 1 + 2 * b.limp : 1
+          leg = lerp(leg, 2 * L * cos((b.knee * favoured * (0.1 + 0.2 * loading)) / 2), walkness)
+        }
+        top = min(top, limb.footY - limb.jy + Math.sqrt(max(0, leg * leg - limb.dz ** 2 - limb.dx ** 2)))
       }
+      // A springy walker dips further between the feet; an old one rises
+      // less over the standing leg.
+      hips.position.y =
+        top - walkness * (max(0, b.bounce - 1) * 0.016 * (1 - arc) + max(0, 1 - b.bounce) * 0.016 * arc)
     }
     for (const limb of limbs) {
       const { d, shoulder, elbow, wrist, grasp, thigh, knee, ankle } = limb
       if (!acting?.planted) {
-        const y = hips.position.y - limb.footY, spread = limb.footX, z = limb.footZ
-        const limbDist = Math.hypot(y, spread)
-        thigh.rotation.set(0, 0, Math.atan2(spread, y), 'ZXY')
-        const half = Math.acos(min(1, Math.hypot(z, limbDist) / (2 * L)))
-        thigh.rotation.x = -Math.atan2(z, limbDist) - half
-        knee.rotation.set(2 * half, 0, 0)
-        aimShoe(thigh, knee, ankle, limb.pitch, limb.toe)
+        bendLeg(hips, thigh, knee, limb.dx, hips.position.y + limb.jy - limb.footY, limb.dz, L)
+        aimShoe(thigh, knee, ankle, limb.pitch, limb.toe, 0, hips)
       }
       const hand = d === lead ? 1 : 0.12 + 0.17 * (1 - traits.reserve)
       const say = speaking * hand
@@ -1075,9 +1119,12 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
           : still * (0.01 * breath - 0.007 * d * rests) +
             gait * (0.009 + 0.012 * run) * forward +
             0.015 * say)
+      // The arm swings from the shoulder, against the leg on its side,
+      // further as the pace rises. A loaded arm hardly swings.
+      const reach = lerp((0.24 + 0.14 * min(1, pace / 1.4)) * b.arms * (1 - 0.8 * b.load), 0.752, run)
       shoulder.rotation.set(
         0.103 +
-          drive * gait * (0.409 + 0.343 * run) * armDrive -
+          drive * gait * reach * armDrive -
           slow * 0.084 -
           (aside ? 0.4 : 0.52) * say -
           0.268 * seated -
@@ -1093,7 +1140,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         d *
           (armOut +
             still * (0.026 * rest + 0.031 * poise * d) +
-            (0.057 + 0.101 * run) * gait * (1 - forward) +
+            (0.022 + 0.136 * run) * gait * (1 - forward) +
             (aside ? 0.32 : 0.123) * say +
             0.146 * clear +
             0.069 * rowing + max(0, -d * corner) * 0.095 +
@@ -1107,7 +1154,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
           still * (0.083 + 0.057 * ease + 0.076 * d * plant) -
           1.14 * say -
           0.083 * open -
-          gait * (0.039 + 0.274 * bend + run * (0.855 + 0.463 * bend)) -
+          gait * (b.elbow - 0.161 + 0.31 * bend + run * (0.855 + 0.427 * bend)) -
           0.506 * seated -
           0.032 * rock -
           0.46 * rowing * (1 - cos(stroke)),
@@ -1115,8 +1162,9 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         0,
       )
       const trail = d * cos(phaseArm - 0.46 - run * 0.23 + 0.052 * poise)
+      // A walking hand hangs loose with the fingers curled.
       const relax = 0.67 + still * (0.064 * sin(breathing - d * 0.9) + 0.071 * d * rests) +
-        gait * (0.088 * trail - 0.077 * forward)
+        gait * (1 - run) * (0.24 + 0.06 * trail) + gait * run * (0.088 * trail - 0.077 * forward)
       const curl = S.figures.fingerCurl * relax * (1 - 0.77 * open)
       grasp?.(min(1.04, curl + 0.43 * run + 0.6 * rowing), open)
       wrist.rotation.set(
