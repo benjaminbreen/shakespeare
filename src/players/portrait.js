@@ -97,7 +97,9 @@ export function portrait(parent, mats, traits, kit, fine) {
   const snout = traits.snout || 0,
     bossing = traits.bossing || 0,
     skullBack = traits.skull || 0,
-    chinHeight = traits.chinHeight || 0
+    chinHeight = traits.chinHeight || 0,
+    chinSet = traits.chinSet || 0
+  let mandible = 0
   const eyeWidth = traits.eyeWidth * 1.045
   // Account for the sitter's proportions and the head scale in the rig.
   const aspect = sqrt(
@@ -237,11 +239,17 @@ export function portrait(parent, mats, traits, kit, fine) {
   }
   // Warp the complete facial surface, its expression anchors and the hairline
   // together. Above the temples the crown returns to the standard hat block.
-  const width = traits.faceBreadth || 0
+  const width = traits.faceBreadth || 0,
+    crownWidth = traits.crownWidth || 0,
+    youth = traits.youth || 0
   function warp(x, y, z) {
-    const breadth = width * (1 - ss((y - 0.1) / 0.17))
+    // A broad face goes with a somewhat broad skull, not a pear.
+    const breadth = width * (1 - 0.75 * ss((y - 0.1) / 0.17)) + crownWidth * ss((y - 0.08) / 0.14)
     // A long or short chin moves only what lies below the mouth.
-    const length = (traits.faceLength || 0) * min(0, y - 0.169) - chinHeight * ss((0.004 - y) / 0.07)
+    // A child's face below the eyes is short against the cranium: a short
+    // nose and a small jaw, with the mouth between them left its shape.
+    const length = (traits.faceLength || 0) * min(0, y - 0.169) - chinHeight * ss((0.004 - y) / 0.07) +
+      youth * (0.3 * min(0.06, max(0, 0.11 - y)) + 0.1 * max(0, -0.02 - y))
     const shift = (traits.asymmetry || 0) * 0.0044 * gauss((y - 0.063) / 0.069) * ss(z / 0.14)
     return [x * (1 + breadth) + shift, y + length, z]
   }
@@ -252,9 +260,11 @@ export function portrait(parent, mats, traits, kit, fine) {
         y = verts[i + 1],
         z = verts[i + 2]
       const p = warp(x, y, z)
-      const w = 1 + width * (1 - ss((y - 0.1) / 0.17))
+      const w = 1 + width * (1 - 0.75 * ss((y - 0.1) / 0.17)) + crownWidth * ss((y - 0.08) / 0.14)
       const a = bin.norm[i] / w,
-        b = bin.norm[i + 1] / (y < 0.169 ? 1 + (traits.faceLength || 0) : 1),
+        b = bin.norm[i + 1] /
+          ((y < 0.169 ? 1 + (traits.faceLength || 0) : 1) *
+            (1 - youth * (y < 0.11 && y > 0.05 ? 0.3 : y < -0.02 ? 0.1 : 0))),
         c = bin.norm[i + 2]
       const l = Math.hypot(a, b, c) || 1
       bin.norm[i] = a / l
@@ -281,12 +291,10 @@ export function portrait(parent, mats, traits, kit, fine) {
         (1 +
           chin * ss((0.112 - y) / 0.167) +
           traits.cheekWidth * gauss((y - 0.085) / 0.055) +
-          (traits.jawAngle || 0) * gauss((y + 0.012) / 0.034) +
+          (traits.jawAngle || 0) * gauss((y + 0.016) / 0.045) +
           (traits.chinWidth || 0) * gauss((y + 0.062) / 0.03) +
           (traits.jowls || 0) * gauss((y + 0.008) / 0.042)),
-      // A chin that comes forward to meet the lower lip, so a closed
-      // mouth does not read as hanging open in profile.
-      p[2] + (traits.chinDepth + 0.012) * gauss((y + 0.045) / 0.034),
+      p[2] + traits.chinDepth * gauss((y + 0.047) / 0.034),
       p[3] * (1 + skullBack * ss((y + 0.02) / 0.12)),
     ]
     cache.set(y, row)
@@ -336,20 +344,28 @@ export function portrait(parent, mats, traits, kit, fine) {
         ageLines * 0.005 * g((u - eye) / 0.039, (y - 0.109) / 0.01) -
         (0.0017 + ageLines * 0.004) * g((u - 0.047 + 0.43 * (y - 0.053)) / 0.009, (y - 0.038) / 0.029) +
         nose(x, y) +
-        0.009 * g(x / 0.063, (y - 0.027) / 0.04) +
+        0.0065 * g(x / 0.063, (y - 0.024) / 0.04) +
+        // The jaw and chin carry the lower lip, so the lips sit on the line
+        // from the base of the nose to the chin and do not jut.
+        mandible * g(x / 0.056) * ss((0.03 - y) / 0.06) * ss((y + 0.074) / 0.03) +
         0.00115 * g((u - 0.01) / 0.005, (y - 0.04) / 0.015) -
         0.003 * g(x / 0.009, (y - 0.045) / 0.02) +
         0.004 * g(x / 0.049, (y + 0.052) / 0.018) -
         0.0029 * g(x / 0.031, (y + 0.018) / 0.008) -
         0.005 * g((u - mouth) / 0.009, D / 0.009) +
         traits.lipFullness *
-          // The upper lip a little ahead of the lower. They meet in a
-          // shallow line, so a closed mouth reads closed from the side.
-          (0.0093 * g((D - 0.0046) / 0.0062) + 0.0086 * g((D + 0.0052) / 0.0074) - 0.0007 * g(D / 0.0016)) *
+          // One broad swell for both lips. The head's rows are too far apart
+          // to carry the shape of each lip; the lip surfaces add that.
+          (0.0072 * g((D + 0.001) / 0.011)) *
           ss(1.2 - abs(q) ** 2) +
         0.003 * g((u - 0.017) / 0.008, (D - 0.009) / 0.005))
     )
   }
+  // Bring the chin to a set distance behind the upper lip. How far behind
+  // varies from person to person, from a straight profile to a soft one.
+  let chinPoint = -1
+  for (let y = -0.065; y < -0.02; y += 0.0025) chinPoint = max(chinPoint, surface(0, y))
+  mandible = min(0.04, max(-0.006, surface(0, line(0) + 0.0046) - (0.008 + 0.006 * chinSet) - chinPoint))
   function tone(x, y, c) {
     const g = gauss,
       u = abs(x),
@@ -553,7 +569,9 @@ export function portrait(parent, mats, traits, kit, fine) {
           const bow = 0.0041 * gauss((abs(q) - 0.28) / 0.22) * (1 + 0.46 * (traits.cupid || 0))
           const height = taper * traits.lipFullness * (upper ? 0.0106 + bow : 0.0145 - 0.003 * q * q)
           const y = line(x) + d * v * height
-          const projection = (1 - ss(v)) * (0.0049 + 0.0019 * sin(PI * v)) * (0.48 + 0.52 * taper)
+          // The lips are fullest a little way from where they meet, so a
+          // closed mouth shows a soft line, not a ridge.
+          const projection = (0.0007 * (1 - v) + (upper ? 0.0036 : 0.0044) * sin(PI * v) ** 0.8) * (0.48 + 0.52 * taper) * (1 - 0.4 * youth)
           const color = (upper ? lipUpper : lipLower).clone().lerp(skin, 0.94 * ss((v - 0.61) / 0.39))
           const light = (upper ? 0.13 : 0.26) * taper * sin(PI * v)
           return [
@@ -585,7 +603,7 @@ export function portrait(parent, mats, traits, kit, fine) {
         const tongue = 0.24 * gauss((v - 0.12) / 0.19, x / 0.028)
         // Sit behind the meeting edge of the lips, so a closed mouth shows
         // no dark band from the side. It shows once the lips part.
-        const behind = 0.0024 + 0.0012 * (x / mouth) ** 2
+        const behind = -0.0006 + 0.0004 * (x / mouth) ** 2
         return [x, y, surface(x, y) + behind, crevice, 0.21 + tongue]
       },
       'base',
@@ -698,7 +716,9 @@ export function portrait(parent, mats, traits, kit, fine) {
   }
   function ear(d) {
     const warm = skin.clone().lerp(blush, 0.28 * S.figures.skinDetail)
-    const height = 0.055 + 0.004 * (traits.ears || 0) + (traits.earSize || 0) + ageLines * 0.008
+    // About as tall as from the brows to the base of the nose, a little
+    // longer with age.
+    const height = 0.0475 + 0.003 * (traits.ears || 0) + 0.7 * (traits.earSize || 0) + ageLines * 0.006
     const stud = pinna(panel, d, fine, cross, warm, height, traits.earOut ?? 0.5)
     if (d < 0) return
     lobe = stud
@@ -1157,7 +1177,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     // At rest the upper lid covers a little of the iris. It drops further
     // when the eyes look down and lifts when they look up.
     const up = pose?.up || 0
-    const rest = S.motion.lids * ownLid * (1 - max(0, up)) + 0.32 * max(0, -up)
+    const rest = (S.motion.lids * ownLid + (traits.lidRest || 0)) * (1 - max(0, up)) + 0.32 * max(0, -up)
     const squint = tired ? 0.25 : wary ? 0.13 : joy ? 0.08 : 0
     narrow += (min(0.7, max(0, rest + squint - 0.065 * brow)) - narrow) * response
     browLift += ((tired ? 0.007 : wary ? -0.009 : joy ? 0.005 : 0) - browLift) * response
