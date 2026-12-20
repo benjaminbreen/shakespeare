@@ -67,7 +67,8 @@ export function bearing(d) {
     // Arms swing less inside a cloak or a long gown, which they hold close.
     arms: clip(1 - 0.42 * old - 0.12 * heavy + 0.14 * young + 0.18 * vary(4.3), 0.45, 1.3) * wrapped,
     elbow: 0.2 + 0.14 * old + 0.05 * heavy + 0.05 * vary(6.1),
-    lean: 0.035 + 0.085 * old + 0.03 * stoop + 0.02 * vary(7.9),
+    // A porter under a knot bends forward to carry the load on his back.
+    lean: 0.035 + 0.085 * old + 0.03 * stoop + 0.02 * vary(7.9) + (d.carry === 'knot' ? 0.12 : 0),
     sway: 1 + 0.7 * heavy + 0.35 * old - 0.25 * light + 0.15 * vary(10.1),
     bounce: clip(1 + 0.3 * young + 0.25 * child - 0.5 * old - 0.25 * heavy + 0.15 * vary(8.3), 0.4, 1.4),
     knee: 1 + 1.1 * old + 0.25 * heavy,
