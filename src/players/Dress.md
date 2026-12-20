@@ -59,6 +59,20 @@ A person is built from the skin out: linen, body garment, legs, an outer layer, 
 - *Coif*: a close linen cap following the head, tied under the chin or at the nape. Married women cover their hair; a coif is worn under the hat out of doors. Girls and young servants may go bareheaded. The household notes cite the Metropolitan Museum's account of plain linen coifs worn by working women.
 - *Forehead cloth*: a triangular band of linen worn with a coif across the brow.
 - *Hood*: a cloth hood over a coif with a short cape on the shoulders, for women in cold and wet weather. *Uncertain*: the exact cut of a London woman's hood in 1593.
+- *Square cap*: the cornered black cap of ministers and some learned men. Archbishop Parker's *Advertisements* of 1566 required square caps of the clergy. *Uncertain*: how widely the rule was kept in 1593.
+- *Broad hat*: a low felt with a wide brim, for countrywomen and field workers against sun and rain.
+- *Kerchief*: a square of linen folded to a triangle and worn over the coif, its ends tied under the chin.
+- *Rail*: a linen cloth laid over the head and falling loose to the shoulders.
+- *Cloak over the head*: a woman's long cloak drawn up over the head in the rain.
+
+In the wet, women are spread across a hat over the coif, a hood, a kerchief, a rail and a cloak over the head, so that a rainy street is not a row of identical hoods.
+
+## Cloaks and gowns
+
+- *Short cloak*: hangs from the shoulders to about the hip, worn back on the shoulders behind the arms, and swings as the wearer walks.
+- *Long cloak*: wide enough to close over the arms, which swing little inside it, and cut clear of the petticoats or breeches beneath.
+- *Gown*: for men of standing, ministers, lawyers and older citizens, open down the front and flaring to the hem. Women's gowns open over the kirtle.
+Long cloaks and gowns move on the same cloth solver as skirts (`drape.js`): they lag and sway in walking, part over the leading leg and settle when the wearer stops.
 
 ## Corrections to earlier figures
 
