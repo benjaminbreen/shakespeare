@@ -55,7 +55,8 @@ const dressMaterial = materials.base.clone()
 dressMaterial.side = T.DoubleSide
 
 import { headwear } from './players/caps.js'
-import { top, sleeve, hose, skirt } from './players/wardrobe.js'
+import { top, sleeve, hose, skirt, petticoat } from './players/wardrobe.js'
+import { cloak, gown as longGown, gownSleeve, sword } from './players/layers.js'
 import { forGame } from './people.js'
 
 // One material dresses the whole figure. Each vertex carries what it is
@@ -149,53 +150,68 @@ function band(b, y, x, z, h, c, offset = 0) {
 }
 function calf(b, c, style, side) {
   const high = style === 'boots'
+  const laced = style === 'startups'
   if (high) c = 0x503223
   b.kind = high ? kinds.leather : kinds.knit
-  rings(
-    b,
-    18,
+  const leg = [
     // The calf is fuller on the inside lower down. The line from the
     // kneecap to the ankle stays much straighter than the back of the leg.
-    [
-      [-0.446, 0.033, 0.037],
-      [-0.41, 0.036, 0.04, 0, -0.002],
-      [-0.392, 0.037, 0.041, 0, -0.003],
-      [-0.36, 0.035, 0.041, side * 0.002, -0.002],
-      [-0.298, 0.041, 0.049, side * 0.001, -0.005],
-      [-0.245, 0.051, 0.062, side * -0.001, -0.011],
-      [-0.196, 0.059, 0.071, side * -0.002, -0.015],
-      [-0.152, 0.062, 0.074, 0, -0.015],
-      [-0.123, 0.061, 0.071, side * 0.002, -0.011],
-      [-0.095, 0.057, 0.065, side * 0.003, -0.008],
-      [-0.072, 0.054, 0.06, side * 0.002, -0.004],
-      [-0.043, 0.052, 0.057, 0, 0.001],
-      [-0.015, 0.055, 0.059, 0, 0.004],
-      [0.007, 0.055, 0.058, 0, 0.006],
-      [0.031, 0.046, 0.046],
-      [0.052, 0.02],
-      [0.058, 0],
-    ],
-    c,
-  )
+    [-0.446, 0.033, 0.037],
+    [-0.41, 0.036, 0.04, 0, -0.002],
+    [-0.392, 0.037, 0.041, 0, -0.003],
+    [-0.36, 0.035, 0.041, side * 0.002, -0.002],
+    [-0.298, 0.041, 0.049, side * 0.001, -0.005],
+    [-0.245, 0.051, 0.062, side * -0.001, -0.011],
+    [-0.196, 0.059, 0.071, side * -0.002, -0.015],
+    [-0.152, 0.062, 0.074, 0, -0.015],
+    [-0.123, 0.061, 0.071, side * 0.002, -0.011],
+    [-0.095, 0.057, 0.065, side * 0.003, -0.008],
+    [-0.072, 0.054, 0.06, side * 0.002, -0.004],
+    [-0.043, 0.052, 0.057, 0, 0.001],
+    [-0.015, 0.055, 0.059, 0, 0.004],
+    [0.007, 0.055, 0.058, 0, 0.006],
+    [0.031, 0.046, 0.046],
+    [0.052, 0.02],
+    [0.058, 0],
+  ]
+  rings(b, 18, leg, c)
   if (high) {
+    // A riding boot pulled close up the leg, its top turned down once
+    // below the knee. The wide bucket top belongs to a later generation.
+    const boot = 0x4a2c1f
+    rings(
+      b,
+      18,
+      leg.slice(0, 13).map(([y, x, z = x, o = 0, w = 0]) => [y, x + 0.0055, z + 0.0055, o, w]),
+      boot,
+    )
     rings(
       b,
       18,
       [
-        [-0.434, 0.056, 0.079, 0, 0.01],
-        [-0.392, 0.047, 0.064],
-        [-0.372, 0.053, 0.065],
-        [-0.327, 0.053, 0.066],
-        [-0.242, 0.069, 0.08],
-        [-0.14, 0.064, 0.075],
-        [-0.092, 0.08, 0.082],
-        [-0.089, 0.07, 0.074],
+        [-0.075, 0.061, 0.067, 0, -0.004],
+        [-0.072, 0.063, 0.069, 0, -0.004],
+        [-0.042, 0.062, 0.067, 0, 0.001],
+        [-0.03, 0.06, 0.065, 0, 0.002],
       ],
-      c,
+      tint(boot, 1.18),
     )
-    band(b, -0.129, 0.073, 0.082, 0.055, tint(c, 1.19))
-    band(b, -0.152, 0.074, 0.083, 0.007, tint(c, 0.55))
-    for (let i = 0; i < 3; i++) band(b, -0.38 + i * 0.021, 0.054, 0.067, 0.011, tint(c, 0.77))
+    band(b, -0.385, 0.043, 0.048, 0.008, tint(boot, 0.6))
+  } else if (laced) {
+    // A startup: a low boot laced up the front to above the ankle.
+    b.kind = kinds.leather
+    const shoeLeather = 0x5a3624
+    rings(
+      b,
+      18,
+      leg.slice(0, 5).map(([y, x, z = x, o = 0, w = 0]) => [y, x + 0.0055, z + 0.0055, o, w]),
+      shoeLeather,
+    )
+    band(b, -0.3, 0.047, 0.055, 0.006, tint(shoeLeather, 0.7))
+    for (let i = 0; i < 4; i++) {
+      const y = -0.43 + 0.032 * i
+      for (const s of sides) b.rod([s * 0.012, y, 0.042], [-s * 0.012, y + 0.016, 0.043], 0.0018, 0x2a1d16, 4)
+    }
   } else if (S.figures.build === 'tailored') band(b, -0.072, 0.0563, 0.0622, 0.008, tint(c, 0.87), -0.004)
   else band(b, -0.072, 0.058, 0.064, 0.017, tint(c, 0.77), -0.004)
 }
@@ -667,7 +683,14 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     female = profile.female,
     actor = kind === 'player'
   const rng = random(profile.slot + 286)
-  const drop = profile.collar === 'open' ? 0.028 : profile.collar === 'band' ? 0.017 : 0
+  const drop =
+    profile.collar === 'open'
+      ? 0.028
+      : ['band', 'kerchief', 'partlet'].includes(profile.collar)
+        ? 0.017
+        : profile.collar === 'small'
+          ? 0.008
+          : 0
   const d = { ...profile, seed: profile.slot, fine: fine || will }
   const { colors } = d
   const traits = makeTraits(profile)
@@ -706,8 +729,19 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const leather = part(spine, 0, 0, 0, 'Strap', (b) => strap(b, jacket))
     blend(leather, satchel, (y) => 1 - T.MathUtils.smoothstep(y, 0.083 * torso, 0.134 * torso))
   }
+  // Rank sets the cloth of the outer layer and its guards.
+  const money = { poor: 0, apprentice: 1, servant: 1, artisan: 1, clergy: 2, citizen: 2, merchant: 3, gentry: 4 }[d.rank] ?? 2
+  const outer = d.outer || 'none'
+  // A cloak or long gown hangs from the shoulders but swings below the
+  // waist like a skirt, so it is cut with the skirt and draped with it.
   const gown =
-    (female || d.outfit === 'coat' || d.apron !== 'none') && part(hips, 0, 0, 0, 'Skirt', (b) => skirt(b, d))
+    (female || d.outfit === 'coat' || d.apron !== 'none' || outer !== 'none') &&
+    part(hips, 0, 0, 0, 'Skirt', (b) => {
+      skirt(b, d)
+      if (outer === 'cloak' || outer === 'longcloak') cloak(b, d, jacket, outer === 'longcloak', money)
+      if (outer === 'gown') longGown(b, d, jacket, female ? petticoat(d) : null, money)
+    })
+  if (d.gear === 'sword' && !female && !workshop) part(hips, 0, 0, 0, 'Sword', (b) => sword(b, hipSpan))
   // Keep the waist of a long garment on the torso as its hem swings.
   if (gown) blend(gown, spine, (y) => T.MathUtils.smoothstep(y, -0.1, 0.055))
   const head = part(spine, 0, 0.639 * torso - drop, 0.023, 'Head', (b) => headwear(b, d))
@@ -723,10 +757,10 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     materials,
     traits,
     {
-      bare: d.hat === 'none',
+      bare: d.hat === 'none' && (d.under || 'none') === 'none',
       collar: d.collar,
-      hat: ['flat', 'felt', 'bonnet'].includes(d.hat),
-      veil: d.hat === 'coif' || d.hat === 'hood',
+      hat: ['flat', 'felt', 'bonnet', 'copotain'].includes(d.hat),
+      veil: d.hat === 'coif' || d.hat === 'hood' || (d.under || 'none') !== 'none',
       cut: profile.seed % 3,
       hairMat: lockMaterial(materials, false),
       figure: root instanceof Figure ? root : null,
@@ -734,16 +768,19 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     d.fine,
   )
   const shoulderX = 0.197 * breadth
-  const allowance = d.outfit === 'gown' ? 0.095 : d.outfit === 'waistcoat' ? 0.038 : 0
+  const allowance =
+    (d.outfit === 'gown' ? 0.095 : d.outfit === 'waistcoat' ? 0.038 : 0) +
+    (outer === 'gown' ? (female ? 0.07 : 0.05) : outer === 'none' ? 0 : 0.02)
   // The least angle that clears the hips, and the margin over it. The
   // margin is a setting, so the arms can hang nearer the body.
   const armClear = (max(0.165 * waist, 0.194 * hipSpan) + arm * 0.042 - shoulderX) / 0.41
   const armOutAt = (rest) =>
     allowance + max(0.03 + 0.061 * rest, min(0.42, armClear + 0.073 * rest - 0.035 * (1 - rest)))
   const limbs = sides.map((side) => {
-    const shoulder = part(spine, shoulderX * side, 0.45 * torso, 0, 'Shoulder', (b) =>
-      sleeve(b, d, false, side),
-    )
+    const shoulder = part(spine, shoulderX * side, 0.45 * torso, 0, 'Shoulder', (b) => {
+      sleeve(b, d, false, side)
+      if (outer === 'gown') gownSleeve(b, d, side, money)
+    })
     let bare
     const elbow = part(shoulder, 0, -0.309, 0, 'Elbow', (b) => {
       bare = sleeve(b, d, true, side)
