@@ -113,6 +113,17 @@ function fit(role, seed, options) {
     name: base.name,
     job: role,
     armed: false,
+    // The household dresses its own people: nothing carried from the
+    // street generator but face, build and stature.
+    rank: role === 'courtier' || role === 'lady' ? 'gentry' : 'servant',
+    under: 'none',
+    outer: 'none',
+    outerColor: colors[0],
+    gear: 'none',
+    badge: 'none',
+    sleeves: 'full',
+    carry: 'none',
+    aid: 'none',
   }
   if (role === 'courtier')
     Object.assign(profile, {
@@ -124,6 +135,9 @@ function fit(role, seed, options) {
       collar: ['ruff', 'band', 'ruff', 'ruff', 'band', 'open'][v],
       wear: 0.031,
       beard: one(['pointed', 'short', 'moustache', 'clean']),
+      // The short cloak with a guarded border, from the shared wardrobe.
+      outer: v === 1 || v === 4 ? 'none' : 'cloak',
+      outerColor: tint(colors[0], 0.84),
     })
   if (role === 'lady')
     Object.assign(profile, {
@@ -563,7 +577,6 @@ function dressGentry(person, kit, lady) {
       }
     }
     neckChain(b, kit.onBody, lady, d.variant)
-    if (!lady && d.variant !== 1 && d.variant !== 4) cloak(b, d, kit)
     if (lady && d.variant === 5) hangingSleeves(b, kit.onBody, d)
   })
   if (d.variant === 4) return blackwork(person, kit, lady)
@@ -576,27 +589,6 @@ function dressGentry(person, kit, lady) {
       },
       [kit.arm, 1, kit.arm],
     )
-}
-
-function cloak(b, d, kit) {
-  const point = (u, t, pad = 0) => {
-    const a = (u - 0.5) * 2.96
-    const fall = (0.71 + 0.044 * d.variant) * (1 - t)
-    const r = 0.094 + 0.159 * (1 - t) ** 0.64
-    const fold = sin(9 * a + 0.18 * t)
-    const [x, y, z] = kit.onBody(PI + a, 0.501 - 0.031 * a * a, 0.006)
-    const gather = smoothstep(t, 0.72, 1)
-    return [
-      lerp(-(0.181 + 0.117 * (1 - t)) * sin(a), x, gather),
-      y - fall,
-      lerp(-0.076 - r * cos(a) + 0.019 * fold, z, gather) - pad,
-      0.8 + 0.16 * fold,
-    ]
-  }
-  b.kind = kinds.velvet
-  sheet(b, 52, 12, (u, t) => point(u, t), tint(d.colors[0], 0.84))
-  for (const t of [0.013, 0.044]) sheet(b, 52, 1, (u, v) => point(u, t + v * 0.008, 0.003), d.colors[3])
-  for (const u of [0.008, 0.986]) sheet(b, 1, 12, (f, t) => point(u + f * 0.006, t, 0.003), d.colors[3])
 }
 
 // Details can fix a cut (variant 0–5), outdoor dress, dinner service or

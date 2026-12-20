@@ -5,6 +5,7 @@ import { roll, redraw } from '../src/people.js'
 import { makePerson } from '../src/players.js'
 import { plantFeet } from '../src/players/footing.js'
 import { drape, undrape } from '../src/players/drape.js'
+import { outerMark } from '../src/players/layers.js'
 
 const dt = 1 / 60
 const point = new Vector3()
@@ -16,7 +17,7 @@ const cast = roll.concat(roll.map((d, i) => redraw(d, 'all', 2223 + i)))
 for (const d of cast) {
   const actor = makePerson(d.kind, d.slot, d)
   const mesh = actor.root.getObjectByName('Costume')
-  const { position, normal, skinIndex } = mesh.geometry.attributes
+  const { position, normal, skinIndex, uv } = mesh.geometry.attributes
   const raw = position.array.slice(),
     norm = normal.array.slice()
   const idx = mesh.skeleton.bones.indexOf(actor.gown)
@@ -25,7 +26,9 @@ for (const d of cast) {
   for (let k = 0; k < position.count; k++) {
     if (skinIndex.getX(k) !== idx) continue
     const depth = actor.hip - position.getY(k)
-    if (depth < -0.055) sewn.push(k)
+    // A short cloak swings from the shoulders, so only its neck is sewn.
+    const cape = d.outer === 'cloak' && uv.getY(k) > outerMark - 0.5
+    if (depth < -0.055 && !cape) sewn.push(k)
     if (depth > 0.77) hem.push(k)
   }
   const state = {}
@@ -63,6 +66,7 @@ for (const d of cast) {
   if (hem.length) skirts++
   assert(Math.abs(state.cloth.spin.x) < 0.002, d.name + ' twist settled')
   assert(Math.abs(state.cloth.trail.x) < 0.002, d.name + ' hem settled')
+  assert(Math.abs(state.cloth.capeZ.x) < 0.002, d.name + ' cloak settled')
   undrape(actor)
   assert(position.array.every((x, i) => x === raw[i]))
   assert(normal.array.every((x, i) => x === norm[i]))

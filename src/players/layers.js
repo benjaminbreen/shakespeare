@@ -31,44 +31,89 @@ function lookup(rows, y) {
   return [mix(x, u, t), mix(z, w, t)]
 }
 
-// A cloak hangs from the neck over both shoulders, wide enough for the arms
-// to swing inside it, and falls open in front. The short cloak stops at the
-// hip; the long one below the knee.
-export function cloak(b, d, at, long, money = 1) {
-  const color = d.outerColor
-  const hem = long ? -0.47 - 0.04 * sin(d.seed) : -0.035 - 0.05 * abs(sin(d.seed * 3))
-  const phase = d.seed * 0.37
-  // Below the shoulders the cloak is an ellipse, deeper behind than in front.
-  const rows = [
-    [0.49, 0.2, 0.128],
-    [0.462, 0.252, 0.152],
-    [0.43, 0.279, 0.167],
-    [0.36, 0.292, 0.176],
-    [0.2, 0.298, 0.186],
-    [0.0, 0.307, 0.2],
-    [-0.25, 0.318, 0.215],
-    [-0.55, 0.33, 0.23],
+// Outer layers carry a mark in their texture coordinates (v moved up by
+// whole units, which the cloth textures repeat over) so that the cloth
+// solver can tell them from the skirt or coat beneath.
+export const outerMark = 4
+function marked(b, draw) {
+  const uv = b.bins.get('base')?.uv
+  const from = uv ? uv.length : 0
+  draw()
+  const after = b.bins.get('base').uv
+  for (let i = from + 1; i < after.length; i += 2) after[i] += outerMark
+}
+
+// The widest garment worn beneath a cloak or gown, as rows of [height,
+// half width, half depth] in the hips' frame, so the outer layer clears it.
+// A woman's petticoat comes from wardrobe.js; a man's breeches and coat
+// skirts are summarised here. The margin allows for the pleats.
+export function beneath(d, skirt) {
+  if (skirt) return skirt.map(([y, x, z]) => [y, x + 0.055, z + 0.055])
+  const wide = d.breeches === 'loose' ? 0.3 : d.breeches === 'trunk' ? 0.29 : d.breeches === 'canions' ? 0.27 : 0.25
+  const coat = d.outfit === 'coat' || d.apron !== 'none' ? 0.02 : 0
+  return [
+    [-0.44, wide - 0.03 + coat, 0.2 + coat],
+    [-0.2, wide + coat, 0.22 + coat],
+    [0.0, wide - 0.01 + coat, 0.21 + coat],
+    [0.1, 0.24, 0.17],
   ]
+}
+
+// A cloak hangs from the neck over both shoulders, wide enough to cover
+// the arms hanging inside it, and falls open in front. The short cloak
+// stops at the hip; the long one below the knee, and a woman's long cloak
+// near the ground over her petticoat.
+export function cloak(b, d, at, long, money = 1, under = beneath(d)) {
+  marked(b, () => drawCloak(b, d, at, long, money, under))
+}
+function drawCloak(b, d, at, long, money, under) {
+  const color = d.outerColor
+  const hem = long ? (d.female ? under[0][0] + 0.38 : -0.5) - 0.04 * abs(sin(d.seed)) : -0.035 - 0.05 * abs(sin(d.seed * 3))
+  const phase = d.seed * 0.37
+  // Below the shoulders the cloak is an ellipse, deeper behind than in
+  // front, and never closer to the body than the garment beneath.
+  const rows = [
+    [0.49, 0.22, 0.13],
+    [0.462, 0.28, 0.156],
+    [0.43, 0.318, 0.172],
+    [0.36, 0.335, 0.18],
+    [0.2, 0.345, 0.19],
+    [0.0, 0.35, 0.2],
+    [-0.25, 0.356, 0.212],
+    [-0.55, 0.363, 0.226],
+    [-0.9, 0.375, 0.245],
+  ].map(([y, x, z]) => {
+    if (y > 0.15) return [y, x, z]
+    const [X, Z] = lookup(under.slice().reverse(), max(under[0][0], min(y, under.at(-1)[0])))
+    return [y, max(x, X), max(z, Z)]
+  })
   const top = 0.545
+  // The hem falls 0.29 below the height named, past the shoulder cape.
   const span = 0.29 + (top - hem)
   function point(u, v, pad = 0) {
     // v runs from the neck to the hem, u from one front edge round the back.
     const y = top - v * span + 0.012 * (1 - abs(2 * u - 1)) * v
-    const opening = mix(0.16, long ? 0.42 : 0.5, ramp(v, 0, 0.35))
+    // A long cloak closes over the arms. A short one is worn back on the
+    // shoulders, its fronts falling behind the arms so the sleeves show.
+    const opening = long ? mix(0.16, 0.42, ramp(v, 0, 0.35)) : mix(0.16, 1.72, ramp(v, 0.05, 0.45))
     const a = mix(opening, tau - opening, u)
     const fold = sin(9 * a + phase + 2 * v) * ramp(v, 0.15, 1)
     const back = max(0, -cos(a))
     if (y > 0.49) {
       // Lie on the shoulders, blending from the bodice into the cloak shape.
       const t = ramp(y, 0.49, top)
-      const [x0, y0, z0] = at(a, y, 0.008 + 0.012 * (1 - t) + pad)
+      // Stand off over the head of the sleeve, fuller on a woman's smock.
+      const over = (d.female ? 0.034 : 0.016) * sin(a) ** 2
+      const [x0, , z0] = at(a, y, 0.008 + 0.012 * (1 - t) + over + pad)
       const [X, Z] = lookup(rows, 0.49)
       const x1 = (X + pad) * sin(a),
         z1 = (Z * (1 + 0.1 * back) + pad) * cos(a) - 0.012
       return [mix(x1, x0, t), y, mix(z1, z0, t), 0.9 + 0.1 * t]
     }
     const [X, Z] = lookup(rows, y)
-    const r = 1 + 0.035 * fold
+    // Folds stand out from the clearance, never in towards the body. A
+    // short cloak stands a little further off, clear of the swinging elbow.
+    const r = (1 + 0.02 * (fold + 1)) * (long ? 1 : 1 + 0.07 * ramp(0.43 - y, 0, 0.15))
     return [
       (X * r + pad) * sin(a),
       y,
@@ -118,6 +163,9 @@ export function cloak(b, d, at, long, money = 1) {
 // A long gown: open in front, falling from the shoulders, its fronts and
 // collar faced with fur or velvet. The sleeves are drawn by gownSleeve.
 export function gown(b, d, at, skirt, money = 2) {
+  marked(b, () => drawGown(b, d, at, skirt, money))
+}
+function drawGown(b, d, at, skirt, money) {
   const color = d.outerColor
   // Civic and merchant gowns were faced with fur; a minister's with black.
   const female = d.female
@@ -135,24 +183,31 @@ export function gown(b, d, at, skirt, money = 2) {
       const t = ramp(y, chest, 0.02)
       const sx = sin(a),
         cz = cos(a)
-      const x1 = (X + 0.034) * sx * (1 + 0.03 * fold),
-        z1 = (Z + 0.034) * cz * (1 + 0.03 * fold)
+      // Clear the petticoat's pleats, which stand out up to 0.045.
+      const x1 = (X + 0.055) * sx * (1 + 0.03 * (fold + 1)),
+        z1 = (Z + 0.055) * cz * (1 + 0.03 * (fold + 1))
       return [mix(x0, x1, t) + pad * sx, y, mix(z0, z1, t) + pad * cz, 0.85 + 0.15 * fold]
     }
-    const spread = 0.045 * ramp(y, chest, -0.05) + 0.035 * ramp(y, -0.05, hem)
-    const r = 1 + 0.03 * fold
-    const len = Math.hypot(x0, z0) || 1
+    // A man's gown hangs from the shoulders and flares a little to the hem,
+    // fullest behind, clear of the breeches beneath.
+    const [X, Z] = lookup(beneath(d).slice().reverse(), max(-0.44, min(y, 0.1)))
+    const flare = ramp(y, chest, -0.05)
+    const spread = 0.06 * flare + 0.09 * ramp(y, -0.05, hem)
+    const r = 1 + 0.03 * (fold + 1)
+    const len0 = Math.hypot(x0, z0) || 1
+    const need = Math.hypot(X * sin(a), Z * cos(a)) - len0
+    const grow = max(spread, need * flare)
     return [
-      (x0 + ((spread + pad) * x0) / len) * r,
+      (x0 + ((grow + pad) * x0) / len0) * r,
       y,
-      (z0 + ((spread * (cos(a) < 0 ? 1.15 : 1) + pad) * z0) / len) * r,
+      (z0 + ((grow * (cos(a) < 0 ? 1.3 : 1) + pad) * z0) / len0) * r,
       0.84 + 0.14 * fold,
     ]
   }
   const top = 0.545
   const point = (u, v, pad = 0) => {
     const y = mix(top, hem, v)
-    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : mix(0.2, 0.36, ramp(v, 0.1, 1))
+    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : mix(0.22, 0.52, ramp(v, 0.1, 1))
     return shell(mix(opening, tau - opening, u), y, pad)
   }
   b.kind = money >= 3 && !female ? K.velvet : K.cloth

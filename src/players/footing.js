@@ -56,12 +56,14 @@ export function bearing(d) {
     light = clip(-(d.weight || 0))
   const stoop = clip(d.stoop || 0)
   const tall = clip(((d.height ?? 170) - 168) / 22, -1, 1)
+  const wrapped = { cloak: 0.75, longcloak: 0.22, gown: 0.6 }[d.outer] ?? 1
   const limps = d.kind !== 'will' && age >= 24 && hash(5.3) < 0.06 + 0.1 * old
   return {
     cadence: 1 + 0.1 * old + 0.04 * young + 0.04 * heavy - 0.045 * (d.legs || 0) - 0.035 * tall + 0.05 * vary(1.7),
     width: 0.012 + 0.05 * heavy + 0.035 * old - 0.015 * light + 0.012 * vary(2.9),
     toeOut: 0.09 + 0.07 * old + 0.05 * heavy + 0.035 * vary(3.1),
-    arms: clip(1 - 0.42 * old - 0.12 * heavy + 0.14 * young + 0.18 * vary(4.3), 0.45, 1.3),
+    // Arms swing less inside a cloak or a long gown, which they hold close.
+    arms: clip(1 - 0.42 * old - 0.12 * heavy + 0.14 * young + 0.18 * vary(4.3), 0.45, 1.3) * wrapped,
     elbow: 0.2 + 0.14 * old + 0.05 * heavy + 0.05 * vary(6.1),
     lean: 0.035 + 0.085 * old + 0.03 * stoop + 0.02 * vary(7.9),
     sway: 1 + 0.7 * heavy + 0.35 * old - 0.25 * light + 0.15 * vary(10.1),

@@ -175,7 +175,7 @@ function selectAction(a, force, slant, speed) {
   if (a.firm && a.mass > 0.91) return 'brace'
   if (a.d.name === 'Joan' || a.d.name === 'Bess') return 'protest'
   if (a.d.name === 'Tom' || a.d.name === 'Hugh' || a.mass < 0.78) return 'startle'
-  if (['felt', 'flat', 'bonnet'].includes(a.d.hat)) return 'cap'
+  if (['felt', 'flat', 'bonnet', 'copotain', 'broad', 'square'].includes(a.d.hat)) return 'cap'
   return a.d.age >= 50 ? 'guard' : 'recoil'
 }
 function react(a, b, nx, nz, force, slant) {
