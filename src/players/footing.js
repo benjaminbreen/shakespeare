@@ -1,7 +1,7 @@
 // Street locomotion. Each shoe owns a point on the cobbles and a heading.
 // Integrate the step in world space first, then
 // solve both legs together under a common pelvis.
-import { Euler, Quaternion } from 'three'
+import { Euler, Quaternion, Vector3 } from 'three'
 
 const { cos, sin, abs, hypot, atan2, sqrt, PI, max, min } = Math
 const clip = (x, a = 0, b = 1) => max(a, min(b, x))
@@ -12,13 +12,67 @@ function ease(x) {
   return t * t * (3 - 2 * t)
 }
 const euler = new Euler()
-const inverse = new Quaternion()
+const inverse = new Quaternion(),
+  turn = new Quaternion(),
+  joint = new Vector3()
 
 // Share the same stance between the preview, street and touchdown poses.
 // The ankle sits behind the centre of the sole when standing at ease.
 export const restingLead = (d, side) => -0.041 + side * 0.049 * cos(d.slot * 1.395)
 export const restingStance = (d, side) => side * (0.029 + 0.017 * sin(d.slot * 0.7) + 0.016 * d.weight)
 export const restingHeading = (d, side) => side * (0.117 + 0.052 * sin(d.slot * 7.7))
+
+const ramp = (x, a, b) => ease((x - a) / (b - a))
+
+// How a person carries themselves on foot, worked out once from their
+// recipe. Both walking solvers read it every frame, so a field set later
+// (a stick, a limp, a load) shows in the walk at once. Lengths are in
+// figure units, which are metres for a person of 177.5 cm; angles are radians.
+//   cadence  steps per second against the average. At a given speed a
+//            higher cadence means shorter steps.
+//   width    how much further apart the heel centres are than the hip joints
+//   toeOut   outward turn of each toe while walking
+//   arms     size of the arm swing, 1 for the average
+//   elbow    bend held in the elbows while walking
+//   lean     forward lean of the trunk at an easy walk. It grows with speed.
+//   sway     sideways shift and tilt of the pelvis over the standing leg, 1 for the average
+//   bounce   rise and fall of the pelvis, 1 for the average
+//   knee     bend kept in the standing knee, 1 for the average
+//   head     forward carriage of the head and neck
+//   limp     share of the stance taken from the favoured leg, 0 for most people
+//   favour   the favoured leg, -1 or 1 (a limb's d)
+//   load     0 with free hands, 1 with a load carried in front. The City sets it.
+export function bearing(d) {
+  const hash = (k) => {
+    const v = sin((d.seed ?? d.slot) * k + 0.37) * 43758.5453
+    return v - Math.floor(v)
+  }
+  // Signed variation, -1 to 1, so two people of one age and build differ.
+  const vary = (k) => 2 * hash(k) - 1
+  const age = d.age ?? 30
+  const old = ramp(age, 46, 76),
+    young = 1 - ramp(age, 19, 32)
+  const heavy = clip(d.weight || 0),
+    light = clip(-(d.weight || 0))
+  const stoop = clip(d.stoop || 0)
+  const tall = clip(((d.height ?? 170) - 168) / 22, -1, 1)
+  const limps = d.kind !== 'will' && age >= 24 && hash(5.3) < 0.06 + 0.1 * old
+  return {
+    cadence: 1 + 0.1 * old + 0.04 * young + 0.04 * heavy - 0.045 * (d.legs || 0) - 0.035 * tall + 0.05 * vary(1.7),
+    width: 0.012 + 0.05 * heavy + 0.035 * old - 0.015 * light + 0.012 * vary(2.9),
+    toeOut: 0.09 + 0.07 * old + 0.05 * heavy + 0.035 * vary(3.1),
+    arms: clip(1 - 0.42 * old - 0.12 * heavy + 0.14 * young + 0.18 * vary(4.3), 0.45, 1.3),
+    elbow: 0.2 + 0.14 * old + 0.05 * heavy + 0.05 * vary(6.1),
+    lean: 0.035 + 0.085 * old + 0.03 * stoop + 0.02 * vary(7.9),
+    sway: 1 + 0.7 * heavy + 0.35 * old - 0.25 * light + 0.15 * vary(10.1),
+    bounce: clip(1 + 0.3 * young - 0.5 * old - 0.25 * heavy + 0.15 * vary(8.3), 0.4, 1.4),
+    knee: 1 + 1.1 * old + 0.25 * heavy,
+    head: 0.1 * old + 0.05 * stoop,
+    limp: limps ? 0.12 + 0.1 * hash(9.7) : 0,
+    favour: hash(11.3) < 0.5 ? -1 : 1,
+    load: 0,
+  }
+}
 
 function begin(actor) {
   const { root, hips, profile: d, height: h } = actor
@@ -62,6 +116,7 @@ function begin(actor) {
     turn: 0,
     forward: 0,
     rate: 2,
+    hurry: 1,
     run: 0,
     cy: 2 * actor.L + 0.048,
   }
@@ -92,7 +147,7 @@ export function arcTime(u) {
 
 function swing(f, a, dt, run) {
   const prev = a.travel
-  const du = (dt * f.rate) / max(0.55, a.span)
+  const du = (dt * f.rate * f.hurry) / max(0.55, a.span)
   a.effort = mix(a.effort, clip(f.energy + f.hit * 0.41 + 0.52 * f.turn, 0.25), clip(dt * 8))
   a.travel = min(1, prev + du)
   const u = a.travel,
@@ -132,21 +187,46 @@ function swing(f, a, dt, run) {
 
 // Rotate the whole shoe into the floor plane after knee bend and hip roll.
 // On a slope the shoe also rolls across its length to meet the ground.
-export function aimShoe(thigh, knee, ankle, pitch, yaw, roll = 0) {
-  inverse.multiplyQuaternions(thigh.quaternion, knee.quaternion).invert()
-  ankle.quaternion.setFromEuler(euler.set(pitch, yaw, roll, 'YXZ')).premultiply(inverse)
+// Given the pelvis, the angles are measured in the body's frame even
+// while the pelvis turns and tilts over the standing leg.
+export function aimShoe(thigh, knee, ankle, pitch, yaw, roll = 0, hips = null) {
+  inverse.multiplyQuaternions(thigh.quaternion, knee.quaternion)
+  if (hips) inverse.premultiply(hips.quaternion)
+  ankle.quaternion.setFromEuler(euler.set(pitch, yaw, roll, 'YXZ')).premultiply(inverse.invert())
 }
 
-function solveLeg(leg, hipY, L, yaw) {
-  const { thigh, knee, ankle, tx, tz } = leg
-  const dy = hipY - leg.ty
-  const down = hypot(dy, tx)
-  const bend = Math.acos(clip(hypot(down, tz) / (2 * L), 0.05, 0.99999))
-  const roll = atan2(tx, dy),
-    pitch = -atan2(tz, down) - bend
-  thigh.rotation.set(pitch, 0, roll, 'ZXY')
+// The hip joint in the body's frame once the pelvis has turned and tilted.
+export function hipJoint(hips, thigh, out) {
+  return out.copy(thigh.position).applyQuaternion(hips.quaternion).add(hips.position)
+}
+
+// Turn and tilt the pelvis for a walk. It turns forward on the side of
+// the leading leg, against the shoulders, and drops a little on the side
+// of the swinging leg. `lead` is the right foot's distance ahead of the
+// left and `stance` runs from -1 (all weight on the left) to 1.
+export function pelvis(hips, lead, stance, amount, sway) {
+  hips.rotation.y = clip(-0.13 * lead, -0.085, 0.085) * amount
+  hips.rotation.z = 0.042 * sway * stance * amount
+}
+
+// Bend a leg so its ankle reaches a point given from the hip joint in the
+// body's frame: `x` across, `down` below the joint and `z` ahead.
+const reach = new Vector3()
+export function bendLeg(hips, thigh, knee, x, down, z, L) {
+  reach.set(x, -down, z).applyQuaternion(turn.copy(hips.quaternion).invert())
+  const across = reach.x,
+    drop = -reach.y,
+    ahead = reach.z
+  const length = hypot(drop, across)
+  const bend = Math.acos(clip(hypot(length, ahead) / (2 * L), 0.05, 0.99999))
+  thigh.rotation.set(-atan2(ahead, length) - bend, 0, atan2(across, drop), 'ZXY')
   knee.rotation.set(2 * bend, 0, 0)
-  aimShoe(thigh, knee, ankle, leg.pitch + leg.tilt, angle(leg.yaw - yaw), leg.roll)
+}
+
+function solveLeg(leg, hips, L, yaw) {
+  const { thigh, knee, ankle, tx, tz } = leg
+  bendLeg(hips, thigh, knee, tx, hips.position.y + leg.jy - leg.ty, tz, L)
+  aimShoe(thigh, knee, ankle, leg.pitch + leg.tilt, angle(leg.yaw - yaw), leg.roll, hips)
 }
 
 // The ground under a shoe, measured from the ground under the body: its
@@ -167,8 +247,11 @@ function underfoot(a, ground, base, pivot, h) {
   if (across) a.roll = Math.atan(across / (2 * k))
 }
 
+// Call after the person's update, which sets the chest afresh each frame:
+// the pelvis turn here is taken back out of the chest.
 export function plantFeet(actor, state, dt) {
   const { root, height: h, L, profile } = actor
+  const b = actor.bearing ?? (actor.bearing = bearing(profile))
   const { x, y, z } = root.position,
     yaw = root.rotation.y,
     c = cos(yaw),
@@ -204,10 +287,9 @@ export function plantFeet(actor, state, dt) {
   const stopping = v < 0.1 && (f.beat < 1 || legs.some((leg) => !leg.planted))
   // A brisk walk stays near 2½ steps per second. Gain speed through
   // stride length and a distinct flight interval before raising cadence.
+  // Each person has their own cadence at a walk; a load shortens the step.
   const rate = clip(
-    (stopping ? 2.95 : 1.722) +
-      0.46 * v -
-      0.58 * run +
+    ((stopping ? 2.95 : 1.722) + 0.46 * v - 0.58 * run) * mix(b.cadence * (1 + 0.08 * b.load), 1, run) +
       0.035 * sin(profile.slot * 1.91) +
       0.33 * abs(lateral) +
       f.hit * 1.58 +
@@ -219,7 +301,11 @@ export function plantFeet(actor, state, dt) {
   const walk = 1 - ease((v - 2.45) / 1.04)
   const support = ((0.653 + 0.182 * walk - 0.24 * abs(lateral)) * rate) / max(0.02, v)
   const span = 2 - clip(support, 0.455, 1.11)
-  f.beat = min(1, f.beat + dt * f.rate)
+  // A limp: the favoured leg bears weight alone for a shorter time, so
+  // the sound leg swings through quickly and the favoured one slowly.
+  const limp = b.limp * f.energy * (1 - f.run) * (1 - f.hit)
+  f.hurry = 1 + limp * (f.next === b.favour ? 1 : -0.6)
+  f.beat = min(1, f.beat + dt * f.rate * f.hurry)
   const fromRest = f.energy < 0.5
   const drive = clip(v / 0.78)
   const reach = min(((2 - span) * 0.5) / rate, 0.42 / max(v, 0.01))
@@ -229,13 +315,14 @@ export function plantFeet(actor, state, dt) {
     priority = -1
   const grounded = Number(legs[0].planted) + Number(legs[1].planted)
   for (const a of legs) {
-    const width = mix(a.stance, a.thigh.position.x + (0.009 + 0.055 * f.hit) * a.side, coverage)
+    // Heels land either side of the line of travel, never across it.
+    const width = mix(a.stance, a.thigh.position.x + a.side * (0.5 * b.width + 0.01 * b.load + 0.055 * f.hit), coverage)
     // Aim for a heel strike a little nearer the body than half a stride.
     // The foot is already rolling forward as the hip passes over it.
     const lead = mix(a.lead, -f.forward * (0.066 + 0.014 * f.run), drive)
     a.goalX = x + (width * c + lead * s) * h + f.vx * reach
     a.goalZ = z + (-width * s + lead * c) * h + f.vz * reach
-    a.goalYaw = yaw + mix(a.heading, 0.057 * a.side, drive) + 0.21 * lateral
+    a.goalYaw = yaw + mix(a.heading, b.toeOut * a.side, drive) + 0.21 * lateral
     const dx = (a.x - x) / h,
       dz = (a.z - z) / h
     const error = hypot(a.goalX - a.x, a.goalZ - a.z) / h
@@ -283,18 +370,31 @@ export function plantFeet(actor, state, dt) {
     }
     weight -= a.side * (a.planted ? 0 : sin(PI * a.travel))
   }
-  const shift = mix(hips.position.x, weight * (0.034 + 0.015 * f.hit), clip(f.energy + f.turn))
+  const shift = mix(hips.position.x, weight * (0.034 * b.sway + 0.015 * f.hit), clip(f.energy + f.turn))
   hips.position.x = shift
+  // The pelvis turns with the leading leg and drops on the side of the
+  // swinging one. The chest turns back the other way and stays level.
+  const ahead = (a) => ((a.x - x) * s + (a.z - z) * c) / h
+  const [left, right] = legs[0].side < 0 ? legs : [legs[1], legs[0]]
+  const down = legs.filter((a) => a.planted)
+  const single = down.length === 1 ? down[0] : null
+  const other = single && legs.find((a) => a !== single)
+  const arc = other ? sin(PI * other.travel) : 0
+  const walking = f.energy * (1 - f.run)
+  pelvis(hips, ahead(right) - ahead(left), single ? single.side * arc : 0, f.energy * (1 - 0.6 * f.run) * (1 - f.hit), b.sway)
+  actor.spine.rotation.y -= hips.rotation.y
+  // A limping walker leans over the favoured leg while it carries them.
+  const favoured = single?.side === b.favour ? limp * arc : 0
+  actor.spine.rotation.z -= 0.8 * hips.rotation.z + 0.5 * b.favour * favoured
   const stepSize = ease((v - 0.7) / 1.6)
-  const bob = mix(
-    -(0.008 + 0.019 * stepSize) * cos(2 * PI * (f.beat + 0.027)),
-    0.026 * cos(2 * PI * (f.beat - 0.154)),
-    f.run,
-  )
+  // At a walk the standing leg sets the height of the pelvis: it rises
+  // over the leg at mid-stance and falls as the weight passes between
+  // the feet. A run keeps its own rhythm.
+  const runBob = 0.026 * cos(2 * PI * (f.beat - 0.154))
   let plantedLimit = Infinity
   const nominal = 2 * L + 0.06
   let hipY =
-    mix(hips.position.y, nominal + 0.007 - 0.02 * stepSize + 0.008 * f.run + bob, f.energy) -
+    mix(hips.position.y, mix(2 * L + 0.11, nominal + 0.007 - 0.02 * stepSize + 0.008 + runBob, f.run), f.energy) -
     0.079 * f.hit -
     clip(state.dip || 0, 0, 0.12)
   for (const a of legs) {
@@ -307,8 +407,13 @@ export function plantFeet(actor, state, dt) {
     const off = pivot * (1 - cos(pitch)) + 0.079 * sin(pitch)
     const dx = (a.x - x) / h + sin(a.yaw) * off,
       dz = (a.z - z) / h + cos(a.yaw) * off
-    a.tx = c * dx - s * dz - a.thigh.position.x - shift
-    a.tz = s * dx + c * dz - hips.position.z
+    // Measure each shoe from its own hip joint.
+    hipJoint(hips, a.thigh, joint)
+    a.jx = joint.x
+    a.jy = joint.y - hips.position.y
+    a.jz = joint.z
+    a.tx = c * dx - s * dz - a.jx
+    a.tz = s * dx + c * dz - a.jz
     a.ty = 0.079 * cos(pitch) + pivot * sin(pitch) + a.lift - y / h + a.rise / h
     // The same height measured from the shoe's own ground, for its shadow.
     a.sole = 0.079 * cos(a.pitch) + pivot * sin(a.pitch) + a.lift - y / h
@@ -322,28 +427,41 @@ export function plantFeet(actor, state, dt) {
       a.tz *= amount
     }
     const available = sqrt(max(0, (2 * L - 0.003) ** 2 - a.tx ** 2 - a.tz ** 2))
-    if (a.planted) plantedLimit = min(plantedLimit, available + a.ty)
-    else if (a.travel > 0.7) {
+    if (a.planted) {
+      // The knee gives as the foot takes the weight, then straightens
+      // until it is almost straight under the body.
+      const beats = a.age * f.rate
+      const loading = ease(beats / 0.17) * (1 - ease((beats - 0.2) / 0.28))
+      const favoured = a.side === b.favour ? 1 + 2 * limp : 1
+      // Even a few millimetres short of full reach bends the knee by
+      // degrees, so the margin is the bend itself.
+      const flex = mix(0.107, b.knee * favoured * (0.1 + 0.2 * loading), walking)
+      const leg = 2 * L * cos(flex / 2)
+      plantedLimit = min(plantedLimit, sqrt(max(0, leg ** 2 - a.tx ** 2 - a.tz ** 2)) + a.ty - a.jy)
+    } else if (a.travel > 0.7) {
       // Anticipate the next heel strike when a catch step shifts the beat.
       const gx = (a.goalX - x) / h,
         gz = (a.goalZ - z) / h
-      const side = c * gx - s * gz - a.thigh.position.x - shift
-      const lead = s * gx + c * gz - 0.009 * f.forward
+      const side = c * gx - s * gz - a.jx
+      const lead = s * gx + c * gz - 0.009 * f.forward - a.jz
       const below = ground ? (ground(a.goalX, a.goalZ) - base) / h : 0
-      const landing = 0.087 + below + sqrt(max(0, (2 * L - 0.003) ** 2 - side ** 2 - lead ** 2))
+      const landing = 0.087 + below - a.jy + sqrt(max(0, (2 * L - 0.003) ** 2 - side ** 2 - lead ** 2))
       hipY = min(hipY, landing + (0.82 * (1 - a.travel) * a.span) / f.rate)
     }
     a.extend = available - 0.014 * free
   }
+  // A springy walker dips further between the feet; an old one rises
+  // less over the standing leg.
+  const dip = walking * (max(0, b.bounce - 1) * 0.016 * (1 - arc) + max(0, 1 - b.bounce) * 0.016 * arc)
   const low = nominal - 0.179
-  f.cy = min(plantedLimit, clip(hipY, max(low, f.cy - dt * 1.84), f.cy + dt * 1.48))
+  f.cy = min(plantedLimit - dip, clip(hipY, max(low, f.cy - dt * 1.84), f.cy + dt * 1.48))
   hips.position.y = f.cy
   for (const a of legs) {
-    if (!a.planted && a.ty < f.cy - a.extend) {
-      a.sole += f.cy - a.extend - a.ty
-      a.ty = f.cy - a.extend
+    if (!a.planted && a.ty < f.cy + a.jy - a.extend) {
+      a.sole += f.cy + a.jy - a.extend - a.ty
+      a.ty = f.cy + a.jy - a.extend
     }
-    solveLeg(a, f.cy, L, yaw)
+    solveLeg(a, hips, L, yaw)
   }
   return f
 }

@@ -32,7 +32,7 @@ export function hideContacts(root) {
 
 export function showContacts(actor, shadow, feet) {
   if (!shadow.isMesh) return
-  const { root, height, hips } = actor
+  const { root, height } = actor
   const geo = contacts.get(root) || addSoles(root, shadow)
   const { position, color } = geo.attributes
   let k = 4
@@ -42,8 +42,8 @@ export function showContacts(actor, shadow, feet) {
       s = Math.sin(yaw)
     const roll = Math.cos(a.pitch),
       lean = Math.sin(a.pitch)
-    const x = hips.position.x + a.thigh.position.x + a.tx
-    const z = hips.position.z + a.tz
+    const x = a.jx + a.tx
+    const z = a.jz + a.tz
     // Fade the two ends separately so a lifted heel never leaves a print.
     for (let i = 0; i < 4; i++, k++) {
       const gap = height * ((a.sole ?? a.ty) - roll * 0.079 - lean * (i < 2 ? -0.076 : 0.19))
