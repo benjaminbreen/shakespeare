@@ -217,6 +217,16 @@ export function walkTo(s, age, goal, facing, pace, sim, road) {
   const will = sim.people[0],
     look = age < 1.6 ? will : facing
   let a = look ? atan2(look.x - s.x, look.z - s.z) : s.angle
+  // People turn towards where they mean to go before they step off, so no
+  // one walks backwards: the further the way lies from their facing, the
+  // slower they set out. Under way they face the way they mean to go.
+  const want = hypot(x, z)
+  if (want > 0.3 && age >= 1.25) {
+    a = atan2(x, z)
+    const k = clamp(1.3 - abs(delta(a, s.angle)) / 1.45)
+    x *= k
+    z *= k
+  }
   if (age < 0.48) {
     const drag = exp(-DT * (s.react.kind === 'brace' ? 7 : 3.85))
     s.vx *= drag
@@ -226,7 +236,7 @@ export function walkTo(s, age, goal, facing, pace, sim, road) {
     s.vx = ease(s.vx, x, 10, s.distant && !s.busy ? 4 * DT : DT)
     s.vz = ease(s.vz, z, 10, s.distant && !s.busy ? 4 * DT : DT)
   }
-  if (hypot(s.vx, s.vz) > 0.3 && age >= 1.25) a = atan2(s.vx, s.vz)
+  if (want <= 0.3 && hypot(s.vx, s.vz) > 0.3 && age >= 1.25) a = atan2(s.vx, s.vz)
   s.angle += delta(a, s.angle) * (1 - exp(-DT * (age < 0.29 ? 1.5 : s.distant && !s.busy ? 25.44 : 6.36)))
   const glance = look || will
   const sees = delta(atan2(glance.x - s.x, glance.z - s.z), s.angle)
