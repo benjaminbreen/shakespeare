@@ -787,24 +787,16 @@ export function roster(seed, wardrobe, memories) {
       }
       if (['Miles', 'Stephen', 'Wat', 'Dorcas', 'Hodge', 'Matthew', 'Maud', 'Ursula'].includes(name))
         d.age = 41 + (i % 14)
-      if (['Rose', 'Jane', 'Nan', 'Dorcas', 'Maud', 'Ursula', 'Bet', 'Doll', 'Judith'].includes(name))
-        d.hat = 'coif'
+      // The shared wardrobe dresses each neighbour for their trade and age.
+      d = redraw(d, 'dress', key, cut, { trade: title, place: 'city' })
       if (name === 'Hodge' || name === 'Miles') d.apron = 'leather'
       if (name === 'Stephen') {
         d.hat = 'flat'
         d.hatColor = '#342920'
       }
-      if (name === 'Robin') {
-        d.hat = 'bonnet'
-        d.hatColor = '#b53727'
-      }
       if (name === 'Dick') {
         d.hat = 'flat'
         d.hatColor = '#38472c'
-      }
-      if (name === 'Giles') {
-        d.hat = 'felt'
-        d.hatColor = '#bc8d33'
       }
       if (westDress[name]) Object.assign(d, westDress[name])
       if (d.age < 40 && ['#877867', '#d2c7ae'].includes(d.hair))

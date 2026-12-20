@@ -1,6 +1,7 @@
 // A recipe records every setting, including seeds for small facial details.
 // A slot identifies a person in the playtest. Rerolling keeps that slot.
 import { random, pick } from './players/random.js'
+import { dressFor, ranks, rankFor, tradeOf } from './players/outfitter.js'
 
 export const colors = {
   skin: ['#f3c9a9', '#edb887', '#da9b77', '#c3805d', '#a86647', '#925637', '#73412c', '#522e22'],
@@ -86,18 +87,44 @@ export const build = ['height', 'shoulders', 'weight', 'waist', 'hips', 'limbs',
 export const keys = {
   face: ['seed', 'age', ...eyes, 'skin', 'hair', 'iris', 'hairStyle', 'beard'],
   body: build,
-  dress: ['colors', 'outfit', 'apron', 'breeches', 'collar', 'hat', 'hatColor', 'shoes', 'wear'],
+  dress: [
+    'colors',
+    'outfit',
+    'apron',
+    'breeches',
+    'collar',
+    'hat',
+    'hatColor',
+    'shoes',
+    'wear',
+    'rank',
+    'under',
+    'outer',
+    'outerColor',
+    'gear',
+    'sleeves',
+    'badge',
+  ],
 }
+// Layers added after the first saved recipes. A recipe or link without
+// them takes them from the cast row it belongs to.
+const later = ['rank', 'under', 'outer', 'outerColor', 'gear', 'sleeves', 'badge']
 export const outfits = (f) =>
   f ? ['kirtle', 'waistcoat', 'gown'] : ['shirt', 'jerkin', 'coat', 'doublet', 'velvet']
 export const options = {
   hairStyle: ['wave', 'curl', 'straight', 'coil', 'recede', 'braid'],
   beard: ['clean', 'shadow', 'short', 'full', 'pointed', 'moustache'],
-  hat: ['none', 'flat', 'felt', 'coif', 'bonnet', 'hood'],
-  collar: ['open', 'band', 'ruff'],
+  hat: ['none', 'flat', 'felt', 'coif', 'bonnet', 'hood', 'copotain'],
+  under: ['none', 'coif', 'forehead'],
+  collar: ['open', 'band', 'ruff', 'small', 'kerchief', 'partlet'],
+  outer: ['none', 'cloak', 'longcloak', 'gown'],
   apron: ['none', 'linen', 'leather'],
-  breeches: ['plain', 'loose', 'trunk'],
-  shoes: ['shoes', 'boots', 'ties'],
+  breeches: ['plain', 'loose', 'trunk', 'canions'],
+  shoes: ['shoes', 'boots', 'ties', 'startups'],
+  gear: ['none', 'purse', 'knife', 'keys', 'penner', 'sword', 'tools'],
+  sleeves: ['full', 'rolled'],
+  badge: ['none', 'badge'],
+  rank: ranks,
 }
 export const schemes = (outfit) => paints[outfit].map((p) => p.split(' ').map((x) => '#' + x))
 
@@ -218,7 +245,7 @@ const cast = [
     'loose',
     'flat',
     '#9b3829',
-    'boots',
+    'startups',
     0.85,
   ],
   [
@@ -276,7 +303,7 @@ const cast = [
     'plain',
     'none',
     '#794020',
-    'boots',
+    'ties',
     0.8,
   ],
   [
@@ -363,7 +390,7 @@ const cast = [
     'loose',
     'bonnet',
     '#56502f',
-    'boots',
+    'startups',
     0.9,
   ],
   [
@@ -541,6 +568,29 @@ const cast = [
     0.71,
   ],
 ]
+// The layers of each cast member that the columns above do not record.
+const layers = {
+  Tom: { rank: 'apprentice', gear: 'none' },
+  Joan: { rank: 'poor', gear: 'knife', under: 'forehead' },
+  Will: { rank: 'citizen', gear: 'none' },
+  John: { rank: 'poor', gear: 'knife' },
+  Alice: { rank: 'artisan', gear: 'purse' },
+  Simon: { rank: 'poor', gear: 'knife' },
+  Bess: { rank: 'citizen', gear: 'keys' },
+  Ned: { rank: 'artisan', gear: 'purse' },
+  Hal: { rank: 'poor', gear: 'knife' },
+  Agnes: { rank: 'artisan', gear: 'knife' },
+  James: { rank: 'citizen', gear: 'penner' },
+  Hugh: { rank: 'artisan', gear: 'purse' },
+  Anne: { rank: 'merchant', gear: 'keys' },
+  Kit: { rank: 'gentry', gear: 'purse' },
+  Rob: { rank: 'poor', gear: 'knife' },
+}
+// Shirt sleeves were rolled by this rule before the recipe recorded them.
+function rolledBefore(outfit, slot, wear) {
+  const blouse = ['shirt', 'jerkin', 'kirtle'].includes(outfit)
+  return outfit === 'shirt' || (blouse && (slot % 3 !== 0 || wear > 0.55)) || (outfit === 'waistcoat' && slot % 2 === 1)
+}
 export const roll = cast.map(
   (
     [
@@ -605,13 +655,20 @@ export const roll = cast.map(
     hatColor,
     shoes,
     wear,
+    under: 'none',
+    outer: 'none',
+    outerColor: '#3c3631',
+    gear: 'purse',
+    sleeves: rolledBefore(outfit, slot, wear) ? 'rolled' : 'full',
+    badge: 'none',
+    ...layers[name],
     seed: slot,
   }),
 )
 export const clone = (d) => JSON.parse(JSON.stringify(d))
 export const limits = (key) =>
   key === 'age' ? [18, 79] : key === 'height' ? [134, 193] : key === 'wear' ? [0, 1] : [-1, 1]
-export function redraw(person, section, seed, cut) {
+export function redraw(person, section, seed, cut, where = {}) {
   const d = clone(person),
     rnd = random(seed),
     one = (xs) => pick(rnd, xs)
@@ -644,26 +701,11 @@ export function redraw(person, section, seed, cut) {
     d.legs = round(d.legs * 0.85 - 0.12)
   }
   if (section === 'dress' || section === 'all') {
-    d.outfit =
-      cut ||
-      one(
-        d.female
-          ? ['kirtle', 'kirtle', 'waistcoat', 'waistcoat', 'gown']
-          : ['jerkin', 'jerkin', 'shirt', 'shirt', 'coat', 'doublet', 'velvet'],
-      )
-    d.colors = one(schemes(d.outfit))
-    const fine = ['velvet', 'gown'].includes(d.outfit)
-    d.hat = one(
-      d.female ? ['felt', 'coif', 'coif', 'none', 'hood'] : ['flat', 'felt', 'none', 'bonnet', 'none'],
-    )
-    d.hatColor = one(colors.dye.slice(2))
-    d.collar = fine ? one(['ruff', 'band']) : one(['open', 'band', 'open'])
-    d.breeches = fine ? 'trunk' : one(['loose', 'plain'])
-    d.apron = fine
-      ? 'none'
-      : one(d.female ? ['linen', 'linen', 'leather', 'none'] : ['none', 'none', 'leather'])
-    d.shoes = one(d.female ? ['shoes', 'ties'] : options.shoes)
-    d.wear = range(0, fine ? 0.42 : 1)
+    // One wardrobe for everyone: the layers come from the same tables
+    // whether the person is a cast member, a passer-by or a household servant.
+    const context = { place: 'city', ...where }
+    if (cut && outfits(d.female).includes(cut)) context.cut = cut
+    Object.assign(d, dressFor(d, rnd, context))
   }
   return d
 }
@@ -678,11 +720,13 @@ export function recipe(data, strict = false) {
   for (let k of [...keys.body, ...keys.face, ...keys.dress]) {
     const x = data[k],
       [lo, hi] = limits(k)
+    if (x === undefined && later.includes(k)) continue
     let valid
     if (k === 'colors') valid = Array.isArray(x) && x.length === 5 && x.every(isColor)
     else if (k === 'seed') valid = Number.isInteger(x) && x >= 0 && x <= 2147483647
     else if (k === 'outfit') valid = outfits(out.female).includes(x)
     else if (options[k]) valid = options[k].includes(x)
+    else if (k === 'outerColor') valid = isColor(x)
     else if (typeof out[k] === 'number') valid = Number.isFinite(x) && x >= lo && x <= hi
     else valid = isColor(x)
     if (valid) out[k] = x
@@ -690,15 +734,62 @@ export function recipe(data, strict = false) {
   }
   return out
 }
-export function forGame(kind, seed) {
+export function forGame(kind, seed, where = {}) {
   const base = roll.find((p) => p.slot === seed && p.kind === kind)
   if (base) {
     const tone = { 78: 3, 157: 2 }[seed]
     return tone === undefined ? base : { ...base, skin: colors.skin[tone] }
   }
-  const profile = redraw(roll.find((d) => d.kind === kind) || roll[0], 'all', seed)
-  profile.skin = colors.skin[Math.abs(seed * 31) % 4]
-  return profile
+  return londoner(seed, { kind, ...where })
+}
+
+const callings = {
+  poor: 'Labourer',
+  artisan: 'Craftsman',
+  apprentice: 'Apprentice',
+  citizen: 'Householder',
+  merchant: 'Merchant',
+  gentry: 'Gentleman',
+  clergy: 'Minister',
+  servant: 'Serving man',
+}
+const womenCallings = {
+  poor: 'Huckster',
+  artisan: 'Craftsman’s wife',
+  apprentice: 'Apprentice',
+  citizen: 'Householder',
+  merchant: 'Merchant’s wife',
+  gentry: 'Gentlewoman',
+  clergy: 'Minister’s wife',
+  servant: 'Maidservant',
+}
+// A random Londoner of October 1593 from a seed and a context. The context
+// may give kind ('porter', 'waterman', 'player', 'woman'), female, rank (one
+// of options.rank), trade (a title such as 'Bookbinder'), age, place ('bank',
+// 'city', 'east' or 'court'), weather ('clear', 'mist', 'rain') and indoors.
+// The same seed and context always give the same person.
+export function londoner(seed, where = {}) {
+  const rule = tradeOf(where.trade) || {}
+  const female = where.female ?? (where.kind ? where.kind === 'woman' : rule.female ?? random(seed ^ 0x51ed)() < 0.46)
+  const kind =
+    where.kind ||
+    (female ? 'woman' : /water|wherry|boat/i.test(where.trade || '') ? 'waterman' : ['poor', 'apprentice', 'servant'].includes(where.rank || rule.rank) ? 'porter' : 'player')
+  const template = roll.find((d) => d.kind === kind && d.female === female) || roll.find((d) => d.female === female)
+  // Face and build come from the same stream as before, so a seed keeps its face.
+  const d = redraw({ ...template, kind, female }, 'all', seed)
+  const rank = where.rank || rule.rank || rankFor(random(seed ^ 0x2b1), where.place)
+  if (where.age) d.age = where.age
+  else if (rank === 'apprentice') d.age = 18 + (seed % 6)
+  else if (rank === 'servant' && female) d.age = 18 + (seed % 14)
+  if (d.age < 30 && d.hairStyle === 'recede') d.hairStyle = female ? 'braid' : 'wave'
+  if (d.age < 40 && ['#877867', '#d2c7ae'].includes(d.hair)) d.hair = colors.hair[2 + (seed % 4)]
+  if (rank === 'apprentice') d.beard = seed % 3 ? 'clean' : 'shadow'
+  d.job = where.trade || (female ? womenCallings : callings)[rank]
+  Object.assign(d, dressFor(d, random(seed + 2), { place: 'city', ...where, rank }))
+  d.skin = colors.skin[Math.abs(seed * 31) % 4]
+  d.seed = seed
+  d.slot = template.slot
+  return d
 }
 export function unpack(hash) {
   if (!hash.startsWith('#fit=')) return null
