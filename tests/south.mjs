@@ -12,6 +12,7 @@ import { patch, junctions, fronts, wharfEdge, stair, axis } from '../src/south/p
 
 const shots = process.argv.includes('shots')
 const game = await start({
+  hmr: false,
   source: process.argv.includes('--file') ? 'release/Shakespeare in Trouble.html' : 'dev',
   out: 'review/south',
   log: (s) => s.startsWith('!') && console.log(s),
@@ -78,8 +79,8 @@ for (const [name, target] of route) {
   if (shots && ['door', 'carter', 'knight', 'thames'].includes(name)) await game.shot('walk-' + name, { quiet: true })
 }
 
-// He cannot leave the street. Each push runs for three seconds into a wall,
-// a closure or the river.
+// Push into each remaining solid wall for three seconds. The wharf and
+// stair now lead into the river and are checked separately below.
 const pushes = [
   ['through the wall beside the Paul’s Head door', [-120, axis], 180, (x, z) => z < fronts.chainEast],
   ['into the Bakehouse', [-120, axis], 0, (x, z) => z > fronts.chainWest],
@@ -89,14 +90,21 @@ const pushes = [
   ['into Doctors’ Commons', [-185, axis], 0, (x, z) => z > fronts.hillWest],
   ['into Derby House gateway', [-181.5, axis], 180, (x, z) => z < fronts.hillEast + 0.5],
   ['down Thames Street east', [-237.5, -186], 180, (x, z) => z < -175],
-  ['into the river off the wharf', [-256, -200], -90, (x, z) => x > wharfEdge],
-  ['into the water off the stair', [-264, axis], -90, (x, z) => x > stair.foot],
 ]
 for (const [name, at, heading, ok] of pushes) {
   await game.at(at[0], at[1], heading)
   await game.hold('w', 3)
   const [x, y, z] = await where()
   check(ok(x, z) && Math.abs(y - ground(x, z)) < 0.04, `cannot go ${name}: stopped at ${n(x)}, ${n(z)}`)
+}
+
+// The moored wherry lies off the foot of the stair. Enter the water at
+// its side and check that the quay farther west has no invisible rail.
+for (const [x,z] of [[-256,-200],[-265,axis-1.1]]) {
+  await game.at(x,z,-90)
+  await game.hold('w',3)
+  const state = await game.state()
+  check(state.swimming && state.p[0] < wharfEdge, 'swimming clear of ' + [x,z] + ' to ' + state.p.map(n))
 }
 
 // Running down the steepest stretch never leaves the ground.

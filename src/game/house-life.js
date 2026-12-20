@@ -273,6 +273,7 @@ export function advanceRooms(dt) {
 
 export function finishRooms(dt) {
   prepare(dt)
+  if (G.walker.motion.swim && tableware.held) tableware.drop(G)
   tableware.update(G, dt)
   updateFire(dt)
   const { hips } = G.will

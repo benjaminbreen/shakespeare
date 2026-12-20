@@ -248,17 +248,64 @@ function restPose(actor,s,dt,r) {
   }
 }
 
+// Breaststroke. The hands sweep out, draw under the chin and reach
+// forward as the heels gather and kick. Measure the reach parallel to
+// the surface, then solve each arm in the tilting chest's own frame.
+function swimPose(actor, s, dt, w) {
+  const { root, hips, spine, limbs, hip, head } = actor
+  root.rotation.y = s.angle
+  actor.update(s.clock, dt, 0, 'idle', undefined, { blink: 1 - smooth((w.age - 0.35) / 0.19) })
+  const q = w.exit ? w.exit.time / w.exit.duration : 0
+  const weight = smooth(w.age / 0.32) * (1 - smooth((q - 0.57) / 0.43))
+  const t = w.cycle, beat = 2 * PI * t
+  const stroke = w.glide * (1 - smooth(q / 0.5))
+  const gather = pulse(t, 0.15, 0.53, 0.79)
+  const breathe = pulse(t, 0.06, 0.37, 0.71)
+  const climb = pulse(q, 0, 0.46, 1)
+  // Keep the face clear of a jetty. When the foot reaches the shore
+  // line the chest is still offshore and both hands can find the lip.
+  const brace = (w.brace || 0) * weight * (1 - smooth((q - 0.26) / 0.6))
+  const pitch = (0.17 + stroke * (0.93 - 0.23 * breathe) + 0.34 * climb) * weight
+  const roll = 0.043 * sin(beat) * weight
+  hips.position.set(0, hip + 0.45 * (1 - cos(pitch)), -0.37 * sin(pitch) - 0.44 * brace)
+  hips.rotation.set(1.14 * pitch, 0, roll)
+  spine.rotation.set(-0.14 * pitch, 0, -0.56 * roll)
+  head.rotation.set(-0.81 * pitch - 0.12 * breathe * stroke, s.look * 0.37, -0.44 * roll)
+  for (const limb of limbs) {
+    const { d, thigh, knee, ankle, shoulder } = limb
+    const scull = sin(beat + d * 0.63)
+    const low = 0.32 + 0.14 * d * scull
+    const bend = mix(low, 0.07 + 0.52 * gather, stroke) + (d > 0 ? 0.83 : 0.12) * climb
+    thigh.rotation.set(-bend * weight, 0, d * (0.15 + stroke * (0.31 * gather - 0.09)) * weight)
+    knee.rotation.set(1.84 * bend * weight, 0, 0)
+    ankle.rotation.set((0.31 * stroke - bend) * weight, 0, 0)
+    const draw = pulse(t, 0.13, 0.45, 0.78)
+    const spread = pulse(t, 0.015, 0.24, 0.51)
+    const x = mix(0.44 + 0.15 * scull, 0.12 + 0.48 * spread, stroke)
+    const y = mix(-0.18 + 0.052 * cos(beat), -0.072 - 0.17 * draw, stroke)
+    const z = mix(0.22 - 0.092 * scull, 0.54 - 0.36 * draw, stroke)
+    const catchLip = w.exit ? pulse(q, 0, 0.19, 0.82) : 0
+    const lift = mix(y, clamp(-s.y / actor.height - hips.position.y - shoulder.position.y * cos(pitch), -0.49, 0.46), catchLip)
+    const reach = mix(z, 0.094 - hips.position.z - shoulder.position.y * sin(pitch), catchLip)
+    hold(limb, d * mix(x, 0.22, climb),
+      shoulder.position.y + lift * cos(pitch) + reach * sin(pitch),
+      reach * cos(pitch) - lift * sin(pitch), weight)
+    limb.grasp?.(0.08, weight)
+  }
+}
+
 export function pose(f, s, marks = false) {
   const { actor: a, shadow, soles, books, body } = f
   const { hips, spine, head, limbs, root, profile: d } = a
   root.visible = shadow.visible = true
   root.position.set(s.x, 0, s.z)
   const dt = body.clock != null && s.clock > body.clock ? Math.min(0.083, s.clock - body.clock) : DT
-  if (a.restPose) {
+  if (a.restPose || (s.motion?.swim && !s.motion.air)) {
     body.feet = undefined
     body.still = 0
     body.clock = s.clock
-    restPose(a,s,dt,a.restPose)
+    if (a.restPose) restPose(a,s,dt,a.restPose)
+    else swimPose(a, s, dt, s.motion.swim)
     return 0
   }
   if (s.props) faceLoad(s, dt)

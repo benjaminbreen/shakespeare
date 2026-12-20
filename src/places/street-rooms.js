@@ -214,7 +214,7 @@ function taproom(m) {
   hanging(m, -s * (L - 0.178), z, s * PI / 2, size - 0.26)
   for (const j of [0, 1]) {
     const x = -s * (L - 0.61 - j * 0.69)
-    if (abs(x) < 1.72) continue
+    if (abs(x) < 1.72 || (m.o.yardX != null && abs(x-m.o.yardX)<1)) continue
     tub(x, K + 0.64, 1.05)
     mark(b, x, 0.45, K + 0.64, 0.37, foods.beer)
   }

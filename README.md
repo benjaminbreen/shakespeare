@@ -50,7 +50,17 @@ The City now runs on south of the cathedral. From Paul’s Cross go round the ea
 
 At the foot of the stair press **E** to take a wherry to Bankside. From Bankside’s west stairs the waterman rows either along the bank or back across. On Bankside, walk up the lane to the Rose, which opens inside the game.
 
-Both shores stand in one set of coordinates with one river between them. Bankside can be seen from the wharf and the City from Bankside, and the wherry is rowed the whole way in plain sight, about half a minute from stair to stair. Press **E** on the water to land at once.
+Both shores stand in one set of coordinates with one river between them. Bankside can be seen from the wharf and the City from Bankside, and the wherry is rowed the whole way in plain sight, about half a minute from stair to stair. Press **E** aboard the wherry to land at once.
+
+## Crossing London
+
+From the Crow, follow the wharf east, turn inland at the palace and take Clink Street to London Bridge. For a longer walk, take Rose Alley, go round either side of the playhouse and turn east on Maiden Lane. The cask above a door in the palace yards marks a way through the undercroft to the courtyard. Press **E** at each end. Two inns have working doors into their back lanes.
+
+Walk across the bridge to New Fish Street. Turn west on Thames Street for Paul’s Wharf or continue uphill through the market yards for Poultry and Cornhill. Bishopsgate leads into St Helen’s. The compass opens a map of both banks. **G** opens Travel, with stops at Maiden Lane, Palace yards, the stable yard, London Bridge and Queenhithe.
+
+Step off the quay or jump with **Space**. Steer in the water with the movement keys, hold **Shift** for a faster stroke and release to tread water. Swim between the bridge piers. On the high City bank look for the stone steps at Paul’s Wharf, Queenhithe or Old Swan. Keep moving into a low landing to climb out. At either end of the playable river the current pushes you back.
+
+See the [Bankside plan](src/bankside/README.md) and [river streets](src/bridge/README.md) for sources, invented passages and the parts of the town that remain scenery.
 
 The streets, their falls and the named buildings stand where [the route notes](src/south/Route.md) put them. The notes say what each building follows and what is invented. Twelve invented people live on the way down, among them the watermen at the stair, two porters and a proctor with his clerk. [src/world/thames.js](src/world/thames.js) holds where Bankside stands across the river.
 

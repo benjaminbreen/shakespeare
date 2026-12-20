@@ -18,7 +18,7 @@ import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
 import { bank, endRide, wherry } from '../places/bankside.js'
 import { cross } from './crossing.js'
-import { riverInSight } from '../world/thames.js'
+import { midstream, riverInSight } from '../world/thames.js'
 import { clock } from '../world/clock.js'
 import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock } from '../world/time.js'
@@ -64,7 +64,9 @@ export function remember(leaving = false) {
   keepClock()
   const level = G.place.entries?.upper
   const upstairs = level && !G.walker.motion.climb ? [G.p.x,G.p.z,G.yaw,G.pitch,level.y] : null
-  save.note({ place: G.place.id, seed: G.district?.seed ?? G.seed, upstairs })
+  const bankPoint = G.place === bank && !G.ride && !G.inspecting && !upstairs
+    ? [G.p.x, G.p.z, G.yaw, G.pitch] : null
+  save.note({ place: G.place.id, seed: G.district?.seed ?? G.seed, upstairs, bankPoint })
   const ok = city
     ? saveWalk(city, G.bookOfCheap, {
         yaw: G.yaw,
@@ -177,7 +179,7 @@ function moor() {
   else if (G.dock === 'north') G.dock = 0
 }
 
-// Back to Bankside, at one of its six views.
+// Bankside's numbered views or a named stop from the map.
 export function reset(n = 1) {
   G.thief?.reset()
   toBank()
@@ -188,7 +190,7 @@ export function reset(n = 1) {
   if (n === 3) G.dock = 0
   if (n === 4) G.dock = 1
   if (n === 6) G.first = false
-  const at = bank.starts[views[n - 1]]
+  const at = bank.starts[typeof n === 'string' ? n : views[n - 1]]
   if (at) place(...at)
   if (n === 6) {
     G.will.root.rotation.y = 0.25
@@ -328,7 +330,54 @@ function enterRoad(row,gate) {
   save.note({ place: G.place.id, seed: G.seed, upstairs:null })
 }
 
+// Both London towns are already alive in the same coordinate system.
+// Move control once, past a small overlap, even in mid-stroke or mid-jump.
+const same = (x, z) => [x, z]
+const reach = { point: same, vector: same, angle: 0 }
+function changeBank() {
+  const { walker, town, p, moving, city } = G
+  const { x, y, z } = p
+  const body = town.drawn(walker)?.body
+  const carried = G.props?.depart(reach)
+  G.thief?.reset()
+  remember()
+  town.leave()
+  if (city) {
+    approaches.clear()
+    kept = { district: G.district, place: G.place, city }
+    G.district = G.city = null
+    G.place = bank
+    bank.root.visible = true
+  } else {
+    G.city = kept.city
+    G.district = kept.district
+    G.place = kept.place
+    kept = null
+    G.district.fromRiver(false)
+  }
+  const next = G.town
+  next.leave(false)
+  if (next.world.period !== G.period) next.day(G.period)
+  G.place.setDown(x, z)
+  next.warp(x, z, walker.angle)
+  for (const k of ['vx','vz','speed','turn','brake','lean','dx','dz','y','freeFeet','motion','diving'])
+    G.walker[k] = walker[k]
+  next.stride(body, same, same, 0)
+  p.set(x, y, z)
+  G.moving = moving
+  G.props?.arrive(carried)
+  G.target = null
+  $('county').textContent = G.place.label
+  moor()
+  remember()
+}
+
 export function onFoot() {
+  if (!G.mode && !G.ride && !G.inspecting &&
+    (G.city ? G.p.x < midstream - .45 : G.place === bank && kept && G.p.x > midstream + .45)) {
+    changeBank()
+    return
+  }
   approaches.step(G,enterRoad)
 }
 
@@ -409,6 +458,10 @@ export function startTravel() {
   } else if (!initial && frontDoor && params.has('room')) {
     visit('city', params.get('room'))
   }
+  const point = save.meta()?.bankPoint
+  if (G.place === bank && kept === 'bank' && !params.has('place') && !params.has('room') &&
+      Array.isArray(point) && point.length === 4 && point.every(Number.isFinite) &&
+      point[0] <= midstream + .5 && bank.free(point[0], point[1], .2)) place(...point)
   if (kept===G.place.id && !G.city && !params.has('room') &&
       Array.isArray(upstairs) && upstairs.length===5 && upstairs.every(Number.isFinite)) {
     G.place.entries?.setDown(upstairs[0],upstairs[1],upstairs[4])

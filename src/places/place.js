@@ -1,3 +1,4 @@
+import { bridgeScreen } from '../bridge/plan.js'
 // What every walkable place offers the game. Bankside (bankside.js) and the
 // generated walks, including St Helen's, all answer to the same shape, so
 // the game never has to ask which one Will is in.
@@ -105,7 +106,7 @@ const texts = {
 // The follow camera can ask about dozens of points on several possible
 // lines of sight. Only visit the blocks along the ray. The shell of a
 // house stays in its bin as its door and furniture move within it.
-function neighbourhood(boxes) {
+export function neighbourhood(boxes) {
   const size = 6
   const bin = n => Math.floor(n / size)
   const index = (i,j) => i * 65536 + j
@@ -227,6 +228,7 @@ export function generated(district, game, preparedHouse) {
     stream: district.stream,
     // The rectangle, and any ground the walk opens beyond it: the City's
     // way south to the river (src/south/plan.js).
+    swimmable: district.swimmable,
     free(x, z, r, height = 0) {
       if (!inside(limits, x, z) && !district.open?.(x, z, r)) return false
       if (heist && height < 1.25 && !heist.free(x, z, r)) return false
@@ -250,7 +252,7 @@ export function generated(district, game, preparedHouse) {
     roomAt: district.roomAt,
     // A camera under the ground of a slope is hidden as well.
     walled: (e, p) => district.entries.wall(e) ?? (
-      e.y < place.groundAt(e.x, e.z) + 0.14 ||
+      (city && bridgeScreen(e.x, e.y, e.z)) || e.y < place.groundAt(e.x, e.z) + 0.14 ||
       underRoof(place, e, heist ? e : p) ||
       house?.screens(e) ||
       screened(nearby(e.x,e.z), e.x, e.y, e.z)),

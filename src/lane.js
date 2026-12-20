@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { southwark } from './bankside/streets.js'
+import { roadField } from './bankside/ground.js'
 import { placeCargo } from './places/street-cargo.js'
 import { aleWindow, balance, garland, quayWares } from './places/goods.js'
 import { fabric, linen } from './places/line-cloth.js'
@@ -720,6 +722,7 @@ export function makeLane(scene, block, register, cargo) {
           const name = sign === 'sun' ? 'The Sun' : sign === 'pike' ? 'The Pike' :
             trade === 'fruit' ? 'Fruiterer’s shop' : shop ? 'Grocer’s shop' : 'Private house'
           register({
+            previousId: opt.previousId,
             x, z, a: Math.atan2(sx, sz), width: w, depth: d, doorX: -du, doorWidth, doorHeight,
             architecture, stain: paint, trade, name, seed: address, windowX: w * (shop ? 0.154 : 0.133),
             leadwork: paneUV(P.glazing, w * 0.417, 1.37, Math.max(2, Math.round(w * 0.417 / 0.5))),
@@ -1012,11 +1015,14 @@ export function makeLane(scene, block, register, cargo) {
   house(4.39, 24.04, -1, 0, 6.11, 8.45, 2, { lime: 0xeab188, shop: 0x3a7260 })
   house(3.95, 30.61, -1, 0, 6.91, 9.2, 3, { paint: 0xb05a32 })
   house(4.25, 37.14, -1, 0, 6.02, 8.8, 2, { quality: 1 })
-  house(-0.36, 36.99, 0, -1, 8.97, 10, 2, { brick: true, lime: 0xffeac4, paint: 0x8a3526, sign: 'sun' })
-  // The next streets are silhouettes seen above the roofs and from the Thames.
+  // The old end stop now looks out on a side yard. Keep the street lab's
+  // short version and skyline, and preserve the addresses on both quays.
+  house(register ? 23 : -0.36, register ? 26 : 36.99, 0, -1, 8.97, 10, 2,
+    { brick: true, lime: 0xffeac4, paint: 0x8a3526, sign: 'sun', previousId: 'bank.69003108.-36.3699' })
   for (const s of [-1, 1]) {
+    if (register && s > 0) seed = 2437395554 // east row after the old backdrop
     let cursor = 13.33
-    while (cursor < 99) {
+    while (cursor < (register ? 36 : 99)) {
       const w = R(5.1, 8.22),
         q = cursor < 36
       house(s * (cursor + w * 0.5), R(6.52, 8.94), 0, -1, w, R(8, 10.32), pick([2, 2, 3]), {
@@ -1027,23 +1033,19 @@ export function makeLane(scene, block, register, cargo) {
       })
       cursor += w + 0.108
     }
+    if (register) continue
     for (let j = 0; j < 2; j++)
-      for (let i = 0; i < 7; i++) {
-        // Move the backdrop past the rear walls of the playable houses.
-        // Keep the same sequence of draws for the next row's addresses.
-        house(s * ((register ? 17.39 : 7.37) + i * 8.76), 21 + j * 18 + R(1, 6), 0, -1, R(7, 8.3), 9, pick([2, 3, 4]), {
-          quality: 0,
-        })
-      }
-    if (!register) block(s === 1 ? 12.04 : -34, 10, s === 1 ? 34 : -12.04, 36)
+      for (let i = 0; i < 7; i++)
+        house(s * (7.37 + i * 8.76), 21 + j * 18 + R(1, 6), 0, -1, R(7, 8.3), 9, pick([2, 3, 4]), { quality: 0 })
+    block(s === 1 ? 12.04 : -34, 10, s === 1 ? 34 : -12.04, 36)
   }
   if (!register) {
     block(-13.42, 8.27, -12.18, 16)
     block(-12.7, 16, -5, 35)
     block(5, 14, 12.8, 35)
+    for (let i = -4; i <= 4; i++)
+      house(i * 8.78, 52 + R(1, 7), 0, -1, R(7, 8.6), 10, pick([2, 3, 4]), { quality: 0 })
   }
-  for (let i = -4; i <= 4; i++)
-    house(i * 8.78, 52 + R(1, 7), 0, -1, R(7, 8.6), 10, pick([2, 3, 4]), { quality: 0 })
 
   // Casks, stacked boxes, a few long planks and coils beside the water.
   for (const [x, z] of [
@@ -1099,9 +1101,12 @@ export function makeLane(scene, block, register, cargo) {
     shininess: 39,
     specular: 0x90765b,
   })
-  const groundGeo = new T.PlaneGeometry(226, 76).rotateX(-PI / 2)
-  groundGeo.translate(0, -0.005, 38)
+  const groundGeo = new T.PlaneGeometry(register ? 340 : 226, register ? 156 : 76).rotateX(-PI / 2)
+  groundGeo.translate(register ? 57 : 0, -0.005, register ? 78 : 38)
+  const field = register && roadField()
   ground.onBeforeCompile = (shader) => {
+    shader.uniforms.tracks = { value: field?.map || stock.noise }
+    shader.uniforms.trackBounds = { value: new T.Vector4(...(field?.rect || [0, 0, 0, 0])) }
     shader.uniforms.wash = { value: stock.noise }
     shader.uniforms.relief = { value: stock.relief }
     shader.uniforms.wet = wet
@@ -1111,7 +1116,7 @@ export function makeLane(scene, block, register, cargo) {
       'varying vec3 localGround;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalGround=position;')
     shader.fragmentShader =
-      'uniform sampler2D wash,silt,relief;uniform mat3 normalMatrix;uniform float wet,glow;varying vec3 localGround;\n' +
+      'uniform sampler2D wash,silt,relief,tracks;uniform vec4 trackBounds;uniform mat3 normalMatrix;uniform float wet,glow;varying vec3 localGround;\n' +
       muck +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -1120,12 +1125,23 @@ export function makeLane(scene, block, register, cargo) {
       vec3 blot=texture2D(wash,p*.087).rgb;
       vec3 grain=texture2D(wash,p*.57).rgb;
       float mud=.54+blot.r*.47+grain.g*.19;
-      float x=abs(p.x+.066*sin(.87*p.y)+.22*cos(p.y*.45)+.33);
+      float wobble=.066*sin(.87*p.y)+.22*cos(p.y*.45)+.33;
+      float x=abs(p.x+wobble);
+      float gardens=0.;
+      if(trackBounds.z>0.){
+        vec2 offset=.16*(grain.xy-.5)+.37*(blot.xy-.5);
+        x=texture2D(tracks,(p+offset-trackBounds.xy)/trackBounds.zw).r*7.969;
+        gardens=smoothstep(68.,86.,p.y)*(1.-smoothstep(62.,93.,p.x));
+        gardens=max(gardens,smoothstep(13.,41.,p.y)*(1.-smoothstep(-36.,-10.,p.x)));
+        gardens=max(gardens,.83*smoothstep(28.,49.,p.y)*(1.-smoothstep(5.,17.,abs(p.x-32.))));
+        gardens=max(gardens,1.-smoothstep(4.,7.,max(abs(p.x-65.),abs(p.y-38.)*.42)));
+        gardens*=smoothstep(1.18,3.41,x+1.3*(blot.g-.5));
+      }
       float track=abs(x-.8)+.14*(mud-.72);
       float lane=smoothstep(3.2,8.1,p.y);
       float rut=(1.-smoothstep(.014,.149,track))*lane;
-      float edge=max(abs(p.x)-3.,0.)*lane;
-      float ao=(1.-smoothstep(.27,1.74,edge)*.58)*(1.-.41*smoothstep(5.5,7.5,p.y)*smoothstep(2.,4.,abs(p.x)));
+      float edge=max(x-3.,0.)*lane;
+      float ao=1.-smoothstep(.1,2.1,edge)*.23;
       float wear=clamp((mud-.56)*2.4+.33*rut+.18*lane*(1.-smoothstep(.2,1.77,x)),.0,1.);
       vec2 st=p*vec2(.416,.444)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
       vec3 stones=texture2D(map,st).rgb;
@@ -1135,11 +1151,14 @@ export function makeLane(scene, block, register, cargo) {
       // Dirt gathers in it, at the feet of the walls and along the quay
       // where carts stand to load.
       float kennel=(1.-smoothstep(.13,.32,x))*lane;
-      float foot=smoothstep(2.7,3.9,abs(p.x+.2))*lane;
+      float foot=smoothstep(2.7,3.9,x)*lane;
       float quay=(1.-smoothstep(.5,4.,p.y))*(1.-lane);
       float mire;
       vec3 setts=muck(p,stones*(.83+.17*crown.b),crown.b,.9*foot+.7*kennel+.35*quay+.15*rut,wash,mire);
       vec3 soil=mix(setts,earth,wear*.86)*(1.-.38*kennel);
+      float tufts=smoothstep(.33,.71,.53*blot.r+.31*grain.r+.16*mire);
+      vec3 moss=mix(vec3(.68,.97,.56),vec3(.38,.7,.33),tufts);
+      soil=mix(soil,earth*moss*(.65+.55*grain.b),gardens);
       // Water settles in the ruts and the joints between the raised stones.
       float hollow=texture2D(wash,p*vec2(.351,.223)+.28*blot.xy).r;
       float basin=.61*hollow+.29*blot.b+.1*grain.g+.105*rut+.038*(1.-crown.b)+.05*mire+.12*kennel;
@@ -1151,7 +1170,7 @@ export function makeLane(scene, block, register, cargo) {
       ).replace(
         '#include <normal_fragment_maps>',
         `
-        vec2 slope=(crown.rg*2.-1.)*(1.-wear*.82)*(1.-.91*puddle);
+        vec2 slope=(crown.rg*2.-1.)*(1.-max(wear*.82,gardens))*(1.-.91*puddle);
         slope+=(grain.rg-.5)*(.095+.1*wear)*(1.-puddle);
         slope.x-=sign(p.x+.33)*.3*kennel*(1.-puddle);
         normal=normalize(normal+normalMatrix*vec3(slope.x,0.,slope.y));`,
@@ -1270,7 +1289,9 @@ export function makeLane(scene, block, register, cargo) {
       }
     }
   }
-  return (t, dt) => {
+  const yards = register && southwark(scene, block, register, loads)
+  return (t, dt, x, z) => {
     clothClock.value = t
+    yards?.(t, x, z)
   }
 }

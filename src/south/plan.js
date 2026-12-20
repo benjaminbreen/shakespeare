@@ -88,6 +88,7 @@ export function streetHeight(x, z) {
 // landing at the water. Invented for the game, following Route.md's
 // suggestion of 2–3 m of drop over 4–6 m.
 export const wharfEdge = -259.5
+export const coping = wharfEdge - 1.25
 export const water = -13.1
 export const stair = { x: wharfEdge, X: -264.5, foot: -266, z: axis - 1.5, Z: axis + 1.5, low: -12.95 }
 function stairAt(x) {
@@ -96,15 +97,15 @@ function stairAt(x) {
   const k = (stair.x - x) / (stair.x - stair.X)
   return fall(stair.x) + (stair.low - fall(stair.x)) * k
 }
-const onStair = (x, z) => x < stair.x && x >= stair.foot - 0.5 && z >= stair.z && z <= stair.Z
+export const onStair = (x, z) => x < stair.x && x >= stair.foot - 0.5 && z >= stair.z && z <= stair.Z
 // The landing at the foot of the stair, where Will may hail a wherry, and
 // where the wherry lies: bow out, its stern against the landing.
-export const landing = (x, z) => x < stair.X + 0.9 && z >= stair.z && z <= stair.Z
+export const landing = (x, z) => x < stair.X + 0.9 && onStair(x, z)
 export const mooring = { x: stair.foot - 3.1, y: water, z: axis }
 
 // How far the City's river front is built either way along the bank, as
 // z. Beyond these the north bank is a far waterfront (src/reach.js).
-export const riverFront = { west: -340, east: -20 }
+export const riverFront = { west: -340, east: 60 }
 
 // Water from the wharf edge to Bankside's quay, in metres. The real river
 // here was about 250 m across. Both shores were first drawn with a river
@@ -120,7 +121,9 @@ export const patch = {
   // Past the edge of the wharf the ground is the river, so that a camera
   // behind Will on the stair may stand out over the water.
   at(x, z) {
-    return { y: onStair(x, z) ? stairAt(x) : x < wharfEdge ? water : streetHeight(x, z), weight: 1 }
+    const y = onStair(x,z) ? stairAt(x) : x < coping ? water :
+      x < wharfEdge ? fall(wharfEdge)+.24 : streetHeight(x,z)
+    return { y, weight: 1 }
   },
 }
 

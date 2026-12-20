@@ -423,6 +423,18 @@ function lining(m, finish) {
     [L, -D * 0.5, D - 0.4, -PI / 2],
   ]) {
     b.local(x, 0, z, a, () => {
+      if (x === 0 && o.yardX != null) {
+        const u = o.yardX
+        for (const [l,r] of [[-w/2,u-.56],[u+.56,w/2]]) {
+          b.wall([l,0],[r,0],0,2.87,finish.wash,'plaster')
+          box((l+r)/2,.45,0,r-l,.9,.079,oak)
+          box((l+r)/2,.91,0,r-l,.074,.13,walnut)
+        }
+        b.wall([u-.56,0],[u+.56,0],2.16,2.87,finish.wash,'plaster')
+        box(u,2.21,.03,1.53,.17,.16,walnut)
+        for (const j of [-1,1]) post(u+j*.614,.02,0,2.16,.14,walnut)
+        return
+      }
       if (finish) b.wall([-w / 2, 0], [w / 2, 0], 0, 2.85, finish.wash, 'plaster', [0.48, 0.55, 0.87, 0.8])
       for (const [y, t] of [
         [0.085, 0.17],

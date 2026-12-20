@@ -4,6 +4,7 @@
 // solid of the blockout's mass. See "How the buildings look" in Route.md.
 import { fall, stair, wharfEdge, axis, fronts } from './plan.js'
 import { tone, hall, facade, hole, opening, pierced, buttress, course, plinth, parapet, quad, plane, kentish, oriel, framing, chimney, both } from './kit.js'
+import { landings, landingHalf, bridgeZ, bridgeHalf, shoreHeight } from '../bridge/plan.js'
 import { tint } from '../players/geometry.js'
 const { PI, max, min, floor, sin, cos } = Math
 
@@ -238,7 +239,10 @@ export function wharf(b, solid) {
   const wall = 0xe9dfc8
   for (const [z0, z1] of [
     [-470, stair.z],
-    [stair.Z, 60],
+    [stair.Z, landings[0].z - landingHalf],
+    [landings[0].z + landingHalf, landings[1].z - landingHalf],
+    [landings[1].z + landingHalf, bridgeZ - bridgeHalf],
+    [bridgeZ + bridgeHalf, 60],
   ]) {
     facade(b, [face, z0], [face, z1], (len) => {
       plane(b, 0, low, len, top, 0, wall, 'stone')
@@ -247,8 +251,7 @@ export function wharf(b, solid) {
       b.box(len / 2, top + 0.12, -0.55, len, 0.24, 1.3, tone.ashlar, null, 'stone')
     })
     // The wall's end at the stair, and its top behind the coping.
-    const zEnd = z0 === -470 ? z1 : z0
-    b.box(wharfEdge - 0.6, (top + low) / 2, zEnd, 1.2, top - low, 0.05, wall, null, 'stone')
+    for (const zEnd of [z0, z1]) b.box(wharfEdge - 0.6, (top + low) / 2, zEnd, 1.2, top - low, 0.05, wall, null, 'stone')
   }
   // Fenders and rings near the landing, where boats lie against the wall.
   for (let z = -232; z < -150; z += 3.4) {
@@ -256,6 +259,15 @@ export function wharf(b, solid) {
     b.box(face - 0.12, (top + low) / 2 + 0.6, z, 0.22, top - low - 1.6, 0.26, tone.greyOak, null, 'wood')
     if (floor(z) % 2) b.cyl(face - 0.05, top - 1.2, z + 1.7, 0.16, 0.16, 0.04, tone.iron, 10, [0, 0, PI / 2], 'metal')
   }
+  flight(b, solid, stair, axis, top, low)
+  for (const { z } of landings) {
+    flight(b, solid, { ...stair, low: shoreHeight(stair.foot, z), z: z - landingHalf, Z: z + landingHalf }, z, top, low)
+  }
+  // Mooring posts along the wharf edge, worn by ropes.
+  for (const z of [-202, -198, -189, -186]) bollard(b, wharfEdge + 0.4, top, z, 0.9)
+}
+
+function flight(b, solid, stair, axis, top, low) {
   // Ten steps down to a landing at the water, worn in the middle.
   const steps = 10,
     run = (stair.x - stair.X) / steps
@@ -271,7 +283,8 @@ export function wharf(b, solid) {
   b.box(fx, stair.low + 0.005, axis, stair.X - stair.foot, 0.01, stair.Z - stair.z, 0x55603e, null, 'stone')
   // Low walls either side of the flight, and posts to tie a boat.
   for (const s of both) {
-    const z = axis + s * (1.5 + 0.3)
+    const half = (stair.Z - stair.z) / 2
+    const z = axis + s * (half + 0.3)
     for (let i = 0; i < steps; i++) {
       const x = stair.x - run * (i + 0.5),
         y = top + ((stair.low - top) * (i + 1)) / steps
@@ -279,10 +292,8 @@ export function wharf(b, solid) {
       b.box(x, y + 0.6, z, run + 0.04, 0.1, 0.68, tone.dressing, null, 'stone')
     }
     solid([stair.foot - 0.6, stair.x, z - 0.3, z + 0.3])
-    bollard(b, stair.foot - 0.2, stair.low, axis + s * 1.9, 1.0)
+    bollard(b, stair.foot - 0.2, stair.low, axis + s * (half + 0.4), 1.0)
   }
-  // Mooring posts along the wharf edge, worn by ropes.
-  for (const z of [-202, -198, -189, -186]) bollard(b, wharfEdge + 0.4, top, z, 0.9)
 }
 function bollard(b, x, y, z, h) {
   b.cyl(x, y + h / 2, z, 0.17, 0.19, h, tone.greyOak, 8, null, 'wood')

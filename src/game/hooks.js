@@ -157,6 +157,7 @@ export function startHooks() {
       // On Bankside and on the water, where Will is in Bankside's own
       // numbers (src/world/thames.js), and where the wherry lies.
       carried: G.props?.held,
+      swimming: !!G.walker.motion.swim,
       local: G.place.id === 'bank' ? bankside(G.will.root.getWorldPosition(vec())) : null,
       dock: G.dock,
       room: inRoom(),

@@ -1,5 +1,9 @@
+import { undercroft } from '../bankside/undercroft.js'
+import { bounds, banksideName, roseDoor } from '../bankside/plan.js'
+import { pier, swimmable, reachOpen, southHeight } from '../world/riverways.js'
+import { bridgeDeck, bridgeScreen } from '../bridge/plan.js'
 // Bankside: the lane, the Crow, the quay and the river reach, the wherry
-// and its ferryman. The thirteen people who live here and their day are
+// and its ferryman. The people who live here and their day are
 // in bankside-folk.js, run by the town engine like everyone else's.
 //
 // Bankside is a place like the others (see place.js). It is built once at
@@ -16,14 +20,14 @@ import { quay, inn } from '../inn.js'
 import { G, PI, sin, hypot, abs, min, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
 import { townsperson, place, wardrobe } from '../game/player.js'
-import { bankFolk } from './bankside-folk.js'
+import { bankFolk, borough } from './bankside-folk.js'
 import { say, display, close, help, toRose } from '../game/panels.js'
 import { cross } from '../game/crossing.js'
-import { blocked, screened } from './place.js'
+import { blocked, screened, neighbourhood } from './place.js'
 import { streetEntries } from './entries.js'
 import { lay } from '../world/ground.js'
 import { frame, toLocal, toWorld, yawToWorld, midstream, boxToWorld } from '../world/thames.js'
-import { water, riverFront } from '../south/plan.js'
+import { riverFront } from '../south/plan.js'
 
 // Bankside keeps its own numbers: the lane, the inn, the quay and the reach
 // are built in them, and so are the points and headings in this file. Its
@@ -35,7 +39,8 @@ const lift = frame.y
 
 // The solid boxes of the lane, the inn and the quay, in Bankside's numbers.
 const quayBlocks = []
-const limits = { west: -43.1, east: 37.46, south: 47, quay: 0.25 }
+const limits = { ...bounds, quay: 0.25 }
+let nearby = () => quayBlocks
 let solids = [],
   solidsFrom = -1
 const eye = vec()
@@ -45,20 +50,14 @@ let bankside, reach, lane, room, row, feet, passenger
 export let heard = false,
   read = false
 
-// The Crow is the one roofed room. People inside count as in the inn by a
-// looser line than the walls.
+// The Crow predates the generated houses and has its own room boundary.
 const crow = { key: 'inn', name: 'The Crow' }
 const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
-const inInn = (x, z) => x < -4 && z > 8
-function pier(x, z, r) {
-  return z >= -7.69 + r && min(abs(x), abs(x - 29)) <= 1.17 - r
-}
-// May Will stand at a point, in Bankside's numbers.
-function open(x, z, r) {
-  if (x < limits.west || x > limits.east || z > limits.south || z < -7.69) return false
-  if ((abs(x) > 33.55 || z > 34.4) && !bank.entries.extendsWalk(x, z) && !(z <= 8.8 && z >= limits.quay) && !(abs(x) < 4.4 && z < 40.1)) return false
-  if (z < limits.quay && !pier(x, z, 0)) return false
-  return !blocked(quayBlocks, x, z, r)
+// Ground collision uses the same detailed shells for both sides of a house.
+function open(x, z, r, height) {
+  if (x < limits.west || x > limits.east || z > limits.south) return false
+  if (z < 0 && !reachOpen(...toWorld(x, z), r)) return false
+  return !blocked(r <= .8 ? nearby(x, z) : quayBlocks, x, z, r, height)
 }
 // A starting point, from Bankside's numbers to the world's.
 function start(x, z, a, v) {
@@ -72,7 +71,7 @@ export const bank = {
   north: PI / 2,
   guide: {
     title: 'A walk on Bankside',
-    text: 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Follow the street down to the water for a wherry ride.',
+    text: 'Find Ned in the lane. Walk through the open door beneath the crow to read the book by the window. Walk through the yards to Maiden Lane or follow the wharf east to London Bridge. Take a wherry or jump in the Thames. Swim to the steps at Paul’s Wharf, Queenhithe or Old Swan.',
     sources: () => sources(),
   },
   root: null,
@@ -97,10 +96,14 @@ export const bank = {
   },
   stage: null,
   // Its people, and talking to one of them.
-  folk: () => bankFolk(words, wardrobe),
+  folk() {
+    const people = bankFolk(words, wardrobe)
+    // A passer-by can go down a jetty but cannot walk across the tide.
+    people.streets.open = (x,z,r) => !swimmable(x,z) && bank.free(x,z,r)
+    return people
+  },
   talk: (m) => speak(m),
-  // The six views of Bankside, in the order of the number keys. The last
-  // stands close on Will, for a figure made in the Character Lab.
+  // The numbered views come first, followed by the extra travel stops.
   starts: {
     lane: start(-0.29, 14.6, 0.033, 0.091),
     inn: start(-6.71, 12.03, -1.16, 0.12),
@@ -108,26 +111,35 @@ export const bank = {
     bridge: start(28.87, -4, 1.03, 0.138),
     back: start(-0.15, 4.21, 3.25, 0.11),
     will: start(-0.72, 8.51, 0.11, 0.047),
+    roseYard: start(-2, 71, 0, .03),
+    bridgeFoot: start(151.5, 7, 0, .02),
+    palace: start(77.3, 35, PI/2, .04),
+    stable: start(169, 78, 0, .06),
   },
   stream: undefined,
-  free(x, z, r) {
+  swimmable,
+  free(x, z, r = .28, height = 0) {
+    if (bank.entries?.upper?.level < 0 && height < 0) return bank.entries.upper.open(x,z,r)
     const [lx, lz] = toLocal(x, z)
-    return open(lx, lz, r)
+    return open(lx, lz, r, height)
   },
   groundAt(x, z, streetOnly = false) {
     if (!streetOnly && bank.entries?.upper?.contains(x, z)) return bank.entries.upper.y
     const [lx, lz] = toLocal(x, z)
-    return lift + (lz < 0 ? 0.063 : inCrow(lx, lz) ? 0.045 : 0.028)
+    return lz < 0 ? southHeight(x, z) : lift + (inCrow(lx, lz) ? 0.045 : 0.028)
   },
   setDown(x, z, level) {
     bank.entries?.setDown(x, z, level)
-    return bank.entries?.upper?.y ?? lift + 0.052
+    return bank.groundAt(x, z)
   },
   roomAt(x, z) {
+    const floor = bank.entries?.upper
+    if (floor?.level < 0 && floor.contains(x,z)) return floor
     const [lx, lz] = toLocal(x, z)
     return inCrow(lx, lz) ? crow : bank.entries?.roomAt(lx, lz)
   },
   walled(e, p) {
+    if (bridgeScreen(e.x, e.y, e.z)) return true
     const upstairs = bank.entries?.wall(e)
     if (upstairs != null) return upstairs
     const [x, z] = toLocal(e.x, e.z),
@@ -137,19 +149,21 @@ export const bank = {
       (!!bank.roomAt(p.x, p.z) && (y > 2.835 || y < 0.165)) ||
       // The beam over the inn door.
       (y > 2.33 && abs(x + 4) < 0.43 && abs(z - 12) < 1.3) ||
-      screened(quayBlocks, x, y, z)
+      screened(nearby(x, z), x, y, z)
     )
   },
   // The people inside the Crow are drawn only while Will is up from the water.
   shown(a, p) {
     const [x, z] = toLocal(a.x, a.z)
-    return !inInn(x, z) || toLocal(p.x, p.z)[1] > 3
+    return !inCrow(x, z) || toLocal(p.x, p.z)[1] > 3
   },
   who: () => null,
   placeName(p) {
     const [x, z] = toLocal(p.x, p.z)
-    if (G.ride) return 'On the Thames'
-    return bank.entries.roomAt(x, z)?.name || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
+    if (G.ride || G.walker?.motion.swim) return 'On the Thames'
+    if (bridgeDeck(p.x, p.z)) return 'London Bridge'
+    if (z < 0 && !pier(x, z)) return 'On the Thames'
+    return bank.entries.roomAt(x, z)?.name || banksideName(x, z) || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
   },
   offers(s, offer) {
     if (s.ride) {
@@ -158,15 +172,15 @@ export const bank = {
     }
     const { p } = s
     const [x, z] = toLocal(p.x, p.z)
-    if (bank.entries.roomAt(x, z)) return
+    if (bank.entries.upper || bank.entries.roomAt(x, z)) return
     const indoors = inCrow(x, z)
     // A ladder, a cask to lift, or someone to talk to (src/town/).
     const near = !s.inspecting && s.town.near()
     if (near) offer(...near)
-    if (z > 29.6 && abs(x) < 1.5) offer('Go to the Rose playhouse', toRose)
+    if (roseDoor(x, z)) offer('Go to the Rose playhouse', toRose)
     if (indoors && hypot(x + 9.55, z - 9.73) < 2.24) offer('Read Ovid', book)
     // Two ways from the west stairs, one from the east.
-    if (z < -2.75) {
+    if (z < -2.75 && pier(x, z)) {
       if (x < 14) offer('Take a wherry', hail)
       else offer('Take the wherry west', () => board('along', 1))
     }
@@ -174,7 +188,8 @@ export const bank = {
   carry: (dt) => wherry(dt),
   update(t, dt, s) {
     bank.entries.update(t, s.p)
-    lane(t, dt)
+    if (s.ride) lane(t, dt, boat.position.x, boat.position.z)
+    else lane(t, dt, ...toLocal(s.p.x, s.p.z))
     reach(t, dt, s.period, s.ride)
   },
   // The fires and candles of the inn, and whether its inside is worth
@@ -218,7 +233,7 @@ export function openBankside() {
   // belongs to the City's patch (src/south/plan.js).
   lay(bank, {
     bounds: { x: -1e4, X: midstream, z: -1e4, Z: 1e4 },
-    at: (x) => ({ y: x > frame.x + 0.3 ? water : lift, weight: 1 }),
+    at: (x, z) => ({ y: southHeight(x, z), weight: 1 }),
   })
   G.place = bank
 }
@@ -230,11 +245,13 @@ export function buildBankside() {
   bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
   const loads = []
   lane = makeLane(bankside, block, bank.entries.register, loads)
+  bank.entries.below.push(undercroft(bankside, block))
   bank.entries.finish()
   bank.course = { decks: bank.entries.decks, get scale() { return G.will.height }, clear: (x, z) => bank.free(x, z, 0.29) }
   room = inn(bankside, block)
   quay(bankside, loads)
   fitCargo(loads)
+  nearby = neighbourhood(quayBlocks)
 }
 
 // The wherry and its ferryman.
@@ -364,6 +381,7 @@ export function wherry(dt) {
 }
 
 export const words = {
+  ...borough,
   seller: [
     'Joan',
     'Fish seller',
@@ -503,6 +521,7 @@ function sources() {
     'Bankside in 1593',
     `<div class="notes"><p>The Crow, its people and their conversations are invented. Shakespeare’s whereabouts this autumn are uncertain. The streets and Thames are compressed, with the City to the north and the bridge to the east.</p>
  <p><a target="_blank" rel="noopener" href="https://collections.soane.org/ARC15852">John Norden’s map of London</a> appeared in 1593. The skyline shows old St Paul’s after it lost its spire.</p>
+ <p>The <a target="_blank" rel="noopener" href="https://ereed.org/records/bghop-ridp268258808/">sewer commissioners’ records</a> describe the ditches beside the playhouses. The yard paths, horse stalls and the two doors through the <a target="_blank" rel="noopener" href="https://bost.org.uk/winchester-palace-garden">palace undercroft</a> are imagined. The game shortens <a target="_blank" rel="noopener" href="https://mapoflondon.uvic.ca/stow_1598_BRID3.htm">London Bridge</a> and bends the route to Cornhill.</p>
  <p>In his <a target="_blank" rel="noopener" href="https://henslowe-alleyn.org.uk/catalogue/mss-1/article-014/">letter of 28 September</a>, Philip Henslowe told Edward Alleyn he’d heard that Pembroke’s Men had pawned their apparel. The king in his shirt is our invention.</p>
  <p>John Danter printed <a target="_blank" rel="noopener" href="https://catalog.folger.edu/record/400620">Golding’s Ovid in 1593</a>. The line in the inn uses <a target="_blank" rel="noopener" href="https://cdn.shakespearesglobe.com/uploads/2020/06/AMSND-Programme-for-digital-release-2.pdf#page=5">modernized spelling</a>. The book on the table is a reconstruction.</p></div>`,
     [['Back to the guide', help]],

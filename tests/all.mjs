@@ -60,6 +60,9 @@ const groups = {
     ['title', node('title.mjs')],
     ['front', node('front.mjs')],
     ['south', node('south.mjs')],
+    ['bankside', node('bankside.mjs')],
+    ['bridge', node('bridge.mjs')],
+    ['swimming', node('swimming.mjs')],
   ],
   // The City's people, market and chase.
   city: [

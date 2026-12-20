@@ -67,7 +67,7 @@ export function streets({ root, block, land, plots, seed, chimneys, register }) 
   // A depth in metres varies by 9% either way. In a confined yard give
   // the two limits instead, optionally per plot where the boundary turns.
   // Keep the same random draw so shopfronts, trades and addresses stay put.
-  function row(id, x, z, a, length, n, levels = 3, depth = 7.6, far = false, { close = [], endTrim = 0 } = {}) {
+  function row(id, x, z, a, length, n, levels = 3, depth = 7.6, far = false, { close = [], endTrim = 0, omit = [] } = {}) {
     let hash = seed
     for (const c of id) hash = (Math.imul(31, hash) + c.charCodeAt(0)) | 0
     const r = rng(hash),
@@ -97,6 +97,8 @@ export function streets({ root, block, land, plots, seed, chimneys, register }) 
       const X = x + c * middle + s * v,
         Z = z - s * middle + c * v
       u += pitch
+      // Leave a passage without renumbering the rest of a saved street.
+      if (omit.includes(i)) continue
       const design = {
         seed: key,
         district: 'city',

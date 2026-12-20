@@ -25,6 +25,7 @@ export const westViews = {
   sermon: [11.8, -127, -1.42, -0.17],
   chain: [-108.6, -195.6, -1.5708, 0.02],
   wharf: [-252, -194, 1.5708, -0.06],
+  queenhithe: [-254, -117, -n, .125],
   // The foot of Paul's Wharf stairs, where a wherry sets Will down.
   stairs: [-264.9, -194.3, 1.02, -0.1],
 }

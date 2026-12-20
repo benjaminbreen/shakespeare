@@ -286,6 +286,7 @@ export function streetSound(name, amount, pan, source) {
   const effect = ['bump', 'wood', 'hurl', 'swish', 'paper', 'coin', 'whistle', 'cask', 'crate', 'thud'].includes(name)
   const mix = effect ? stage.input : channels.world
   amount *= effect ? 0.91 : env.room ? 0.29 : 0.84
+  if (name === 'swim') return action.play('splash', amount, pan, between(0.7, 0.94))
   if (name === 'latch') return action.play('door', 0.4, pan, between(0.91, 1.08))
   if (name === 'cup') return action.play('clink', amount * 0.58, pan, between(1.03, 1.19))
   if (name === 'bump') action.play('cloth', amount * 0.33, pan)

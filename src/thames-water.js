@@ -96,6 +96,12 @@ export function floatHull(mesh, t, halfLength, halfBeam) {
 // The moving traffic on the reach leaves a wake even when reflected
 // in the player's view from the opposite bank. Use one water draw.
 export const wakes = Array.from({ length: 12 }, () => new T.Vector4(0, 0, 0, 0))
+// Live transforms of the hulls on this reach, with the wherry in slot 0.
+// Swimmers and their camera use the same dimensions as the boat builders.
+export const hulls = []
+export function registerHull(index, { position, rotation, scale }, { length, beam, height }) {
+  hulls[index] = { position, rotation, l: length * scale.x, w: beam * scale.x, h: height * scale.x }
+}
 export const strokes = Array.from({ length: 4 }, () => new T.Vector4(0, 0, -10, 0))
 const blade = new T.Vector3()
 const dipped = [false, false]

@@ -55,6 +55,7 @@ function groundFlight(q, furniture, upper) {
   const { width: w, depth: d } = q
   const side = q.doorX < 0 ? 1 : -1
   const avoid = [...furniture, [q.doorX, -0.98, q.doorWidth, 2.05]]
+  if (q.yardX != null) avoid.push([q.yardX, 1-q.depth, 1.17, 2])
   const clear = (a) =>
     (!upper?.garret || inside(upper, [], a.stepX, a.stepZ, 0.32)) &&
     passage(q, [...furniture, a.box])(a.stepX, a.stepZ)

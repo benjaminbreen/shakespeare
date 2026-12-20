@@ -16,6 +16,8 @@
 // page the turn is -b, so the glass, which looks the way the camera looks,
 // turns by -yaw, and the plate, north up, by -north.
 import { G, $, sin, cos, PI, hypot, min, max, clamp, atan2, vec } from './session.js'
+import { streets, landmarks as bankMarks, bounds as southBounds } from '../bankside/plan.js'
+import { bridgeZ, bridgeHalf, northRoads, landings, bay, spans, landingHalf } from '../bridge/plan.js'
 import { bank } from '../places/bankside.js'
 import { frame as south, width as river } from '../world/thames.js'
 import { wharfEdge, axis, ways, fronts } from '../south/plan.js'
@@ -52,10 +54,25 @@ const london = () => [
   { t: 'Paul’s Churchyard', x: 9, z: -121, a: EW, k: 'street', or: [18, 0.5] },
   { t: 'Thames', x: wharfEdge - river * 0.5, z: axis + 22, a: EW, k: 'water' },
   { t: 'Bankside', x: south.x - 3.6, z: south.z + 44, a: EW, k: 'street', run: [south.z - 110, south.z + 110] },
+  { t: 'London Bridge', x: (south.x + wharfEdge)/2, z: bridgeZ, a: 0, k: 'street' },
+  { t: 'Maiden Lane', x: south.x - 71, z: south.z - 12, a: EW, k: 'street' },
+  { t: 'Long Southwark', x: south.x - 57, z: bridgeZ, a: 0, k: 'street' },
+  { t: 'Winchester cellars', x: south.x - 35, z: south.z + 77, a: EW, k: 'door' },
+  ...bankMarks.map(({ name, x, z }) => ({ t: name, x: south.x-z, z: south.z+x, k: 'place' })),
+  ...streets.filter(s => ['Palace yards','Gravel Lane','Clink Street','Tooley Street'].includes(s.name)).map(s => {
+    const [x,z] = s.points[0], [X,Z] = s.points.at(-1)
+    return { t: s.name, x: south.x-(z+Z)/2, z: south.z+(x+X)/2, a: x===X ? 0 : EW, k: 'lane' }
+  }),
+  ...northRoads.map(([x,X,z,Z,t]) => ({
+    x:(x+X)/2, z:(z+Z)/2, t, a: X-x > Z-z ? 0 : EW,
+    k: t === 'Thames Street' ? 'street' : 'lane',
+  })),
+  ...landings.map(l => ({ t: l.name + (l.name.endsWith('stairs') ? '' : ' stairs'), x: wharfEdge-9, z: l.z, k: 'place' })),
   { t: 'Paul’s Cross', x: cross[0], z: cross[1], k: 'place' },
   { t: 'Cheap Cross', x: -0.85, z: -11, k: 'place' },
   { t: 'Little Conduit', x: 0, z: -46, k: 'place', under: true },
   { t: 'St Michael le Querne', x: 0, z: -60, k: 'place' },
+  { t: 'Stocks Market', x: -21, z: 69.7, k: 'place' },
   { t: 'The Crow', x: south.x - 12, z: south.z - 8.5, k: 'place' },
   { t: 'South churchyard', x: -62.3, z: -101, a: EW, k: 'lane' },
   { t: 'Paul’s Chain', x: -121.5, z: axis + 5, a: EW, k: 'lane', left: true },
@@ -196,6 +213,7 @@ function survey() {
 
   // The Thames between Paul's Wharf and Bankside's quay: both banks, and
   // the water ruled in long uneven lines as an engraver cuts it.
+  let lanesSouth, crossings
   let water = null,
     waves = null,
     banks = null,
@@ -205,6 +223,21 @@ function survey() {
       hi = wharfEdge,
       a = axis - 620,
       b = axis + 620
+    lanesSouth = new Path2D()
+    for (const s of streets) {
+      s.points.forEach(([x,z], i) => lanesSouth[i ? 'lineTo' : 'moveTo'](lo-z, south.z+x))
+    }
+    crossings = new Path2D()
+    crossings.rect(lo, bridgeZ - bridgeHalf, river, bridgeHalf * 2)
+    for (let i=1; i<spans; i++) for (const side of [-1,1]) {
+      const x = lo+i*bay, z = bridgeZ + side*bridgeHalf
+      crossings.moveTo(x-1,z)
+      crossings.lineTo(x,z+side*4)
+      crossings.lineTo(x+1,z)
+    }
+    for (const { z } of landings) crossings.rect(hi-6.5, z-landingHalf, 6.5, landingHalf*2)
+    crossings.rect(hi-6.5,axis-1.5,6.5,3)
+    for (const u of [0,29]) crossings.rect(lo,south.z+u-1.53,8,3.06)
     water = new Path2D()
     water.rect(lo, a, hi - lo, b - a)
     banks = new Path2D()
@@ -286,16 +319,17 @@ function survey() {
       low = max(-9, ...past.filter((b) => b.X < 0).map((b) => b.X))
     road(low, north, bounds.city[3], 69)
     for (const k of ['carter', 'knight', 'thames']) road(...fronts[k])
-    road(south.x - 6.9, south.x - 0.25)
+    road(south.x - 6.9, south.x - 0.25, south.z + southBounds.west, south.z + southBounds.east)
     ground = new Path2D()
     lay(...bounds.city)
     for (const box of lanes) lay(...box)
     lay(34,42,130.55,141.45)
     for (const k in ways) lay(...ways[k])
+    for (const box of northRoads) lay(...box)
     for (const [a, b, c, d] of [
-      [-33.55, 33.55, 0.25, 34.4],
-      [-1.17, 1.17, -7.69, 0.25],
-      [27.83, 30.17, -7.69, 0.25],
+      [southBounds.west, southBounds.east, 0, southBounds.south],
+      [-1.53, 1.53, -8, 0.25],
+      [27.47, 30.53, -8, 0.25],
     ])
       lay(south.x - d, south.x - c, south.z + a, south.z + b)
   } else if (here.id === 'magpie') {
@@ -350,7 +384,7 @@ function survey() {
     spine,
     hips,
     water,
-    waves,
+    waves, crossings, lanesSouth,
     banks,
     boats,
     ground,
@@ -475,6 +509,16 @@ function plate(g, size, dpr, v, t, opt = {}) {
     g.strokeStyle = gold(0.8)
     g.lineWidth = 0.9 * px
     g.stroke(p.boats)
+    g.fillStyle = dark + '0.98)'
+    g.fill(p.crossings)
+    g.strokeStyle = gold(.88)
+    g.stroke(p.crossings)
+    g.strokeStyle = gold(.085)
+    g.lineWidth = 3.45
+    g.stroke(p.lanesSouth)
+    g.strokeStyle = gold(.23)
+    g.lineWidth = .66*px
+    g.stroke(p.lanesSouth)
   }
   g.fillStyle = hatch(g, 'mass', dpr, v.s)
   g.fill(p.paths.mass)

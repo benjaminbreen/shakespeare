@@ -654,6 +654,7 @@ export function frontage(o) {
   const width = min((m.farm ? 0.62 : 0.836) * bay, 2.48)
   return {
     doorWidth, doorX, doorHeight: 2.24, stain: m.stain, shop,
+    yardX: o.rear ? side * 2.08 : null,
     architecture: {
       floors: m.per.slice(1), eave: m.eave, ridge: m.ridge, front: m.jetty,
       along: m.frontGable, twins: m.twins, chimney: m.chimney, thatch: m.thatch,
@@ -938,6 +939,26 @@ function wallFrame(b, m, len, f, j, side) {
   const { h, y } = f
   const l = -len / 2,
     r = len / 2
+  // The through-inn has a second threshold. This elevation faces
+  // backwards, so the offset reverses in its own coordinates.
+  if (!j && !side && m.entry?.yardX != null) {
+    const u = -m.entry.yardX
+    for (const [a,b] of [[l,u-.56],[u+.56,r]]) {
+      plane(a,b,0,.45,0,0xe2c097,m.base)
+      plane(a,b,.45,h,0,m.wash,'plaster')
+      line(a,.45,b,.45,.044,.12,m.oak)
+      for (const t of [a,b]) line(t,.45,t,h,.033,.137,m.oak)
+    }
+    plane(u-.56,u+.56,2.16,h,0,m.wash,'plaster')
+    rect(0,h-.1,.04,len,.18,.12,m.oak)
+    rect(u,2.24,-.08,1.56,.19,.49,m.oak)
+    rect(u,.017,-.11,1.17,.036,.55,0xb6a489,'stone')
+    for (const t of [-1,1]) {
+      rect(u+t*.62,1.09,-.072,.15,2.18,.44,m.oak)
+      line(u+t*.66,2.16,u+t*1.46,h-.14,.08,.134,m.oak)
+    }
+    return
+  }
   const inner = m.room && j === 0
   const z = inner ? -0.009 : 0
   const low = j === 0 ? 0.452 : y

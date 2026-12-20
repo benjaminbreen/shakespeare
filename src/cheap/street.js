@@ -726,7 +726,8 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     if (mode || pane.hidden) return null
     const step = score.stage
     const inTavern = place.roomAt(will.x, will.z)?.key === 'paulshead'
-    job.hidden = inTavern || (world.period > 0 && !inWest())
+    const riverside = will.x < -148 || (will.x < -32 && will.z > -12)
+    job.hidden = riverside || inTavern || (world.period > 0 && !inWest())
     job.classList.toggle('bookQuest', inWest())
     const prompt = inWest()
       ? leaf.state.status === 'carry'
@@ -745,7 +746,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     const target = goal()
     const paper = target === leaf.position
     sign.hidden =
-      inTavern ||
+      riverside || inTavern ||
       !target ||
       !!will.motion.climb ||
       !!props.held ||

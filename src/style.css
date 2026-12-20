@@ -329,6 +329,7 @@ header[data-face='title'] #hue:after {
 }
 /* Outside the City there is no errand, and the street's two keys go too.
    In the City its own key for the book, with the count, stands for the other. */
+body.swimming #whistle,
 body:not(.cheap) :is(#hue, #streetNotes, #whistle),
 body.cheap #verbs [data-code='KeyL'] {
   display: none;
@@ -3660,6 +3661,8 @@ header[data-face='title'] #errand { visibility: hidden; }
   #actionPad { max-width: 160px; flex-wrap: wrap; justify-content: flex-end; }
   #actionPad #cut { background-color: #802921eb; }
 }
+body:has(#survey.open) #writingLab { visibility: hidden; }
+body.swimming #writingLab, body.cheap #writingLab { --field-alert-top: max(15%, 88px); }
 body:has(#errand:not([hidden])) #writingLab { --field-alert-top: max(16%, 104px); }
 body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195px); }
 @media (max-width:520px) {

@@ -164,6 +164,9 @@ function walls(s, blocks, limits, beyond, movers, impacts) {
     s.x = clamp(s.x, x0, x1)
     s.z = clamp(s.z, z0, z1)
   }
+  // A swimmer obeys the river boundary above, clear of traffic and shops
+  // on the deck. The stair and quay lips are resolved after this pass.
+  if (s.motion?.swim && !s.motion.swim.exit) return
   for (const b of blocks.nearby ? blocks.nearby(s) : blocks) {
     if (!s.index && b.top && (s.motion?.climb || s.motion?.grip || (s.y || 0) + 0.008 >= b.top)) continue
     const dx = s.x - clamp(s.x, b.x, b.X),
@@ -268,7 +271,7 @@ function react(a, b, nx, nz, force, slant) {
   return r
 }
 function bump(sim, a, b, dt, emit, pass) {
-  if (a.away || b.away || a.storey || b.storey || (!a.index && (a.motion?.climb || a.motion?.grip || a.y > 1.18))) return
+  if (a.away || b.away || a.storey || b.storey || (!a.index && (a.motion?.climb || a.motion?.grip || a.motion?.swim || a.y > 1.18))) return
   const dx = b.x - a.x,
     dz = b.z - a.z
   const gap = hypot(dx, dz),
@@ -403,7 +406,7 @@ function contacts(sim, p) {
       let a = order[i],
         b = order[j]
       if (b.z - a.z > 1.95) break
-      if (abs(b.x - a.x) > 1.95) continue
+      if (abs(b.x - a.x) > 1.95 || a.motion?.swim || b.motion?.swim) continue
       a.neighbours.push(b)
       b.neighbours.push(a)
       if (a.index > b.index) [a, b] = [b, a]
@@ -450,7 +453,7 @@ export function tick(sim, input, blocks, emit) {
     // Wind up only if this person can see a collision coming. Estimate
     // time to contact from relative velocity, not distance alone.
     let alert = 0
-    if (s.index && age > 1.6) {
+    if (s.index && age > 1.6 && !p.motion?.swim) {
       const dx = p.x - s.x,
         dz = p.z - s.z,
         d = max(0.01, hypot(dx, dz))
@@ -479,6 +482,7 @@ export function tick(sim, input, blocks, emit) {
     if (pass === 2) input.impacts?.step()
     for (const s of sim.people) if (!s.away && (!pass || !s.distant)) walls(s, blocks, sim.limits, sim.beyond, sim.movers)
   }
+  if (!p.away) input.footing?.(input.time)
   for (const s of sim.people) {
     if (s.away) continue
     // Keep the impulse in the integrator. Use measured travel for the

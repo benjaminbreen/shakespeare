@@ -6,6 +6,8 @@ import * as T from 'three'
 import { performer, pose } from '../lab/performance.js'
 import { DT, delta, clamp } from '../lab/encounter.js'
 import { agility, actionPose } from '../play/agility.js'
+import { swimming } from '../play/swimming.js'
+import { water } from '../south/plan.js'
 import { streetProps } from '../play/props.js'
 import { castGuide } from '../play/aim.js'
 import { scuffs } from '../play/scuffs.js'
@@ -133,6 +135,7 @@ export function town(spec) {
     const room = roomAt(x, z)
     return room?.street ? room.baseY + room.floor : (room ? lift : 0.001) + heightAt(x, z)
   }
+  const river = site?.swimmable && swimming(will, site, floorAt, actor.height, effect, props.warp)
   function releaseAttention() {
     figures[0].nextLook = 0
     figures[0].partner = null
@@ -215,6 +218,13 @@ export function town(spec) {
         f.body.feet,
       )
     }
+    if (s.motion?.swim && !s.motion.swim.exit) {
+      // The same coordinates can carry a pedestrian on the bridge above.
+      f.actor.root.position.y = water
+      f.shadow.visible = false
+      s.feet = undefined
+      return
+    }
     const y = s.storey?.y ?? floorAt(s.x, s.z, 0.016)
     f.actor.root.position.y = y
     f.shadow.position.y = y + 0.007
@@ -274,17 +284,21 @@ export function town(spec) {
     while (acc >= DT) {
       acc -= DT
       steps++
-      will.handsBusy = !!props.held || !!actor.carryingWare || !!actor.restPose
+      will.handsBusy = !!props.held || !!actor.carryingWare || !!actor.restPose || !!will.motion.swim
       will.carryingBarrel = props.held === 'barrel'
       const drag = will.carryingBarrel ? 0.67 : 1
-      world.step({ x: input.x * drag, z: input.z * drag, drive: moves.drive, impacts: props.impacts })
-      const close = will.storey ? [] : props.impacts.nearby(will.x, will.z)
+      world.step({
+        x: input.x * drag, z: input.z * drag, impacts: props.impacts,
+        drive: river && will.motion.swim ? river.drive : moves.drive,
+        footing: river?.footing, time: input.time ?? sim.clock,
+      })
+      const close = will.storey || will.motion.swim ? [] : props.impacts.nearby(will.x, will.z)
       figures[0].cargo = close.length || figures[0].body.lifts?.some(Boolean) ? close : null
       dress(figures[0], will, 'idle', sim.clock, DT)
       actor.root.position.y += will.y
       const floor = moves.floor()
       shadow.position.y += floor
-      shadow.visible = !will.motion.climb && !will.motion.grip
+      shadow.visible = !will.motion.climb && !will.motion.grip && !will.motion.swim
       shadow.material.opacity = 0.89 / (1 + max(0, will.y - floor) * 2.47)
       actionPose(actor, will)
       props.step()
@@ -366,7 +380,7 @@ export function town(spec) {
   // What Will can act on now: a ladder, a thing to pick up, the place's
   // own offer (`scene.reach`), or the person in front of him.
   function near() {
-    if (will.storey || will.motion.climb || will.motion.air) return null
+    if (will.storey || will.motion.climb || will.motion.air || will.motion.swim) return null
     const ladder = moves.ladder()
     if (ladder && !props.held) return ladder
     if (will.y > 1) return null

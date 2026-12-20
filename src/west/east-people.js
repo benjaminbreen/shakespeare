@@ -1,3 +1,6 @@
+import { heightAt } from '../world/ground.js'
+import { frame } from '../world/thames.js'
+import { bridgeZ } from '../bridge/plan.js'
 // A small company for the lanes beyond the old market. These routes
 // leave the centres of the three long streets and the gateway free.
 import { Group, MathUtils } from 'three'
@@ -109,19 +112,49 @@ export function eastPeople(root, seed) {
   keeper('porter', 'Fruit seller', -5.48, 113.54, PI / 2)
   keeper('woman', 'Cloth seller', 17.91, 143.34, PI)
   keeper('porter', 'Carter', -7.37, 141.77, -1.41)
-  keeper('woman', 'Fruit seller', -21.68, 135.09, PI / 2)
+  keeper('woman', 'Fruit seller', -21.68, 128.68, PI / 2)
 
   // Two customers confer in the bay of the market hall. They face
   // one another and take turns speaking, clear of the arcade posts.
   Object.assign(citizen('player', 18), { x: -14, z: 134.43, facing: -1.31, turn: 1 })
   Object.assign(citizen('woman', 18), { x: -15.26, z: 134.74, facing: 1.82, turn: -1 })
 
+  // The grade comes from the same street or bridge surface as Will.
+  // These journeys turn before the stall lines and stair mouths.
+  street('woman', 68.97, -90, -27, true)
+  street('porter', 136.94, -92, -25, true, 22)
+  street('player', 134.68, -85, -28, true)
+  street('porter', -95.69, -3, 79, false, 20, .35)
+  street('woman', -95.13, 13, 119, false, 20, .36)
+  street('player', -95.8, 74, 133, false, 22, .34)
+  street('woman', -95.92, 24, 59, false, 19, .3)
+  for (const z of [8,25,48,58,91,121]) {
+    const side = z%2 ? -1 : 1
+    keeper(side===1?'woman':'porter',z<55?'Fruit seller':'Cloth seller',-95.5+side*2.21,z-.46,-side*PI/2)
+  }
+  street('player', -3.86, -158, -98, true, 21)
+  street('woman', -5.97, -153, -103, true)
+  street('woman', -163.6, -153, -4)
+  street('porter', -165.4, -108, 18)
+  street('porter', -238.87, -119, -29)
+  street('player', -236.19, -86, 17)
+  street('woman', -116.61, -232, -173, true, 20, .37)
+  street('porter', -62.81, -244, -172, true)
+  street('porter', -3.67, -252, -169, true)
+  street('woman', -6.18, -249, -183, true, 22)
+  street('woman', -257, -114, -62)
+  street('player', -256.4, -53, -4)
+  for (const [kind,offset,start,end] of [
+    ['porter',-1.36,2,61], ['woman',1.14,22,95], ['player',-.68,41,92],
+    ['woman',.94,3,38], ['porter',-.85,2,30], ['porter',.51,67,96],
+  ]) street(kind, bridgeZ + offset, frame.x+start, frame.x+end,true,21,.44)
+
   const far = []
   let draw, last
   const clear = () => company.forEach(release)
   root.addEventListener('removed', clear)
   return (t, p) => {
-    if (!p || p.z < 22 || p.x < -44 || p.x > 57) {
+    if (!p || p.z < -215 || p.x < frame.x-38 || p.x > 57 || (p.z<15 && p.x>-43)) {
       if (group.visible) clear()
       group.visible = false
       return
@@ -157,9 +190,10 @@ export function eastPeople(root, seed) {
         continue
       }
       const actor = s.actor
-      actor.root.position.set(s.x, 0.003, s.z)
+      const ground = heightAt(s.x,s.z)
+      actor.root.position.set(s.x, ground + 0.003, s.z)
       actor.root.rotation.y = s.angle
-      s.shade.position.set(s.x, 0.012, s.z)
+      s.shade.position.set(s.x, ground + 0.012, s.z)
       const angle = atan2(p.x - s.x, p.z - s.z) - s.angle
       const yaw = atan2(sin(angle), cos(angle))
       const sees = s.dist < 4.4 && abs(yaw) < 1.45
@@ -168,7 +202,7 @@ export function eastPeople(root, seed) {
       actor.update(t + s.offset, dt, s.speed, calling ? 'talk' : 'idle', undefined,
         sees ? { look: { yaw, pitch: atan2(1.61 * (1 - actor.height), s.dist) } } : undefined)
     }
-    draw ??= distant(group, company.length)
+    draw ??= distant(group, company.length, heightAt)
     draw(far, p, t, 0)
   }
 }

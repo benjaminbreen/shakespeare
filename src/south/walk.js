@@ -8,12 +8,14 @@ import { lay, lift } from '../world/ground.js'
 import { streets } from '../west/streets.js'
 import * as plan from './plan.js'
 import * as M from './masses.js'
+import { bridgeHeight, northOpen, northName, northRoads, shoreHeight } from '../bridge/plan.js'
+import { marketYards, riverHouses, waterfront } from '../bridge/city.js'
 const { PI } = Math
 const n = PI / 2,
   s = -n
 const { fall, axis, fronts, ways, paulsHead, streetHeight } = plan
 
-export const southName = plan.name
+export const southName = p => northName(p) || plan.name(p)
 // Where the City's level ground stops and the hillside takes over: a line
 // of vertices of the City's ground plane (454 m in 124 squares).
 const seam = -227 + 40 * (454 / 124)
@@ -22,6 +24,7 @@ const seam = -227 + 40 * (454 / 124)
 // Cross streets run on past the carts and gates that close them, as far as
 // they are seen. [x, X, z, Z]
 const paving = [
+  ...northRoads,
   [-97, seam, -178, -128],
   [-105, -95, -197, -170],
   [-112.5, -104, -197.3, -190.7],
@@ -50,36 +53,30 @@ function* ground(group, cuts) {
   for (const [a, b] of cuts) xs.add(a).add(b)
   const rows = [...xs].filter((x) => x <= seam && x >= plan.wharfEdge).sort((a, b) => b - a)
   const m = stocks()
-  // Cut the earth away below the tavern. The uphill side would otherwise
-  // rise through the floorboards. Its own stone plinth closes the cut.
-  const zs = [front, rear, ...new Set(cuts.flatMap(([, , z, Z]) => [z, Z]))]
-  for (let z = -470; z <= 228; z += 14) zs.push(z)
-  zs.sort((a, b) => a - b)
-  const pos = [],
-    uv = [],
-    colour = [],
-    index = []
+  const pos = [], uv = [], colour = [], index = []
   const earth = new T.Color(0xc7b392)
-  for (const x of rows) {
-    const y = fall(x) - 0.06
-    for (const z of zs) {
-      pos.push(x, y, z)
-      uv.push(x / 2.4, z / 2.4)
-      colour.push(earth.r, earth.g, earth.b)
-    }
-  }
-  yield
+  // The grade varies only with x. For each strip cut out just the house
+  // foundations it crosses. A new doorway need never subdivide a street
+  // on the far side of London. Keep the same world UVs between strips.
+  const sites = [...cuts, [south, north, front, rear]]
   for (let i = 0; i < rows.length - 1; i++) {
-    // The edges of every house are already row boundaries. Only test
-    // the few houses on this strip when cutting out each square.
-    const across = cuts.filter(([a, b]) => rows[i] <= b && rows[i + 1] >= a)
-    for (let j = 0; j < zs.length - 1; j++) {
-      if (rows[i] <= north && rows[i + 1] >= south && zs[j] >= front && zs[j + 1] <= rear) continue
-      if (across.some((cut) => zs[j] >= cut[2] && zs[j + 1] <= cut[3])) continue
-      const a = i * zs.length + j,
-        b = a + zs.length
-      index.push(a, b, a + 1, b, b + 1, a + 1)
+    const x = rows[i], X = rows[i+1]
+    const across = sites.filter(([a,b]) => x <= b && X >= a).sort((a,b) => a[2]-b[2])
+    const y = fall(x)-.06, Y = fall(X)-.06
+    let cursor = -470
+    const fill = (end) => {
+      if (end <= cursor) return
+      const k = pos.length/3
+      pos.push(x,y,cursor, X,Y,cursor, x,y,end, X,Y,end)
+      uv.push(x/2.4,cursor/2.4, X/2.4,cursor/2.4, x/2.4,end/2.4, X/2.4,end/2.4)
+      for (let j = 0; j < 4; j++) colour.push(earth.r,earth.g,earth.b)
+      index.push(k,k+1,k+2, k+1,k+3,k+2)
     }
+    for (const [, , a,b] of across) {
+      fill(a)
+      cursor = Math.max(cursor,b)
+    }
+    fill(230)
     if (i % 64 === 63) yield
   }
   const sheet = (material) => {
@@ -174,7 +171,6 @@ function houses(row) {
   // Knightrider Street.
   row('knight.ne', -161.4, -177.25, s, 10.5, 2, 3, crossStreet)
   row('knight.nw', -161.4, -209.8, s, 8.4, 2, 3, crossStreet)
-  row('knight.far.e', -161.4, -160.5, s, 21, 4, 3, 7.6, true)
   row('knight.far.w', -161.4, -224.5, s, 20, 4, 3, 7.6, true)
   // Below the brow.
   row('hill.e3', -203.9, east, PI, 15.8, 3, 2, crossStreet)
@@ -186,15 +182,11 @@ function houses(row) {
   row('thames.nw', -233.9, -224.25, s, 15.5, 3, 3, crossStreet)
   row('thames.se', -241.1, -150.75, n, 21.5, 4, 3, 9)
   row('thames.sw', -241.1, -236.25, n, 19.5, 4, 3, 9)
-  row('thames.far.ne', -233.9, -122, s, 26, 5, 3, 7.6, true)
   row('thames.far.nw', -233.9, -242.5, s, 20, 4, 3, 7.6, true)
-  row('thames.far.se', -241.1, -119.5, n, 40, 8, 3, 9, true)
   // The river front either side, seen from the wharf and the water.
-  row('river.e', -259.3, -100, s, 80, 15, 3, 9, true)
   row('river.burley', -259.3, -240, s, 27, 5, 3, 9, true)
   row('river.w', -259.3, -340, s, 50, 9, 3, 9, true)
   // Back houses on the hill, to fill the roofline seen from above.
-  row('hill.back.e', -185, -170, PI, 24, 5, 3, 7.6, true)
   row('hill.back.w', -150, -218, 0, 26, 5, 3, 7.6, true)
   row('hill.back.w2', -212, -228, 0, 24, 5, 3, 7.6, true)
 }
@@ -205,7 +197,13 @@ const fromWater = (strip) => (strip.id.startsWith('river.') ? 260 : 70)
 export function* southWalk(site) {
   const { root, block, blocks, land, plots, seed } = site
   const owner = {}
-  lay(owner, plan.patch)
+  lay(owner, {
+    ...plan.patch,
+    at(x, z) {
+      const y = bridgeHeight(x, z) ?? shoreHeight(x, z)
+      return y === null ? plan.patch.at(x, z) : { y, weight: 1 }
+    },
+  })
   // The wear at the foot of walls follows the hillside.
   const flat = lie.value,
     lies = new Float32Array(1024)
@@ -251,8 +249,16 @@ export function* southWalk(site) {
     hill = streets({ root: far, ...street })
   const choose = (id, ...rest) => (id.startsWith('south.') ? stream : hill).row(id, ...rest)
   houses(choose)
+  riverHouses(choose)
   yield
 
+  const market = new T.Group()
+  market.name = 'Market yards'
+  near.add(market)
+  const awnings = new Frame(market)
+  marketYards(awnings, solid, seed)
+  awnings.complete()
+  yield
   // Masses round the cathedral.
   const yard = new Frame(near)
   M.school(yard, solid)
@@ -289,6 +295,8 @@ export function* southWalk(site) {
   M.wharf(b, solid)
   M.baynards(b, solid)
   yield
+  waterfront(b, solid)
+  yield
   // The carts stop traffic but leave space for pedestrians to pass
   // on either side. Leave a footpath beside the Knightrider gate.
   M.cart(b, solid, -134, -182, PI / 2)
@@ -316,6 +324,7 @@ export function* southWalk(site) {
     // Beyond the last stop on each cross street Will can walk the
     // remaining shop fronts, including the turn round the blind house.
     open: (x, z, r = 0.28) =>
+      northOpen(x, z, r) ||
       (x >= -136.25 + r && x <= -131.75 - r && z >= -214 && z <= -163.85 - r) ||
       (x >= -132.65 + r && x <= -130 - r && z >= -221.9 + r && z <= -212.2) ||
       (x >= -167.25 + r && x <= -161.75 - r && z >= -214.3 + r && z <= -171.65 - r) ||
@@ -323,7 +332,8 @@ export function* southWalk(site) {
       plan.open(x, z, r),
     update(p, instant = false) {
       near.visible = p.x < -40 || (p.x < -14 && p.z < -38)
-      far.visible = p.x < -40
+      market.visible = p.x > -212 && p.z > -72
+      far.visible = p.x < -40 || (p.z > 35 && p.x < 20)
       stream.update(p, instant)
       // From the water the river front hides the streets behind it, except
       // up the hill from close by the stair.

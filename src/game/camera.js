@@ -1,6 +1,9 @@
 // Where the camera stands each frame: behind Will, through his eyes, on a
 // speaker, on an object, or wherever a script or the menu has fixed it.
 import { heightAt } from '../world/ground.js'
+import { water } from '../south/plan.js'
+import { bridgeCeiling, waterOpen } from '../bridge/plan.js'
+import { hullContact } from '../play/swimming.js'
 import * as picture from '../finish.js'
 import { S } from '../settings.js'
 import { G, $, PI, sin, cos, atan2, abs, min, max, clamp, damp, smoothstep, vec } from './session.js'
@@ -23,6 +26,7 @@ let closeTurn = 0,
   closeSide = null,
   cornerView = 0
 let cameraLift = 0,
+  previousFloor,
   earTurn = 0,
   runView = 0,
   overShoulder = 0
@@ -38,6 +42,7 @@ export function steady() {
   closeTurn = closeLift = cornerView = 0
   closeSide = null
   earTurn = cameraLift = runView = overShoulder = 0
+  previousFloor = undefined
   arm.reset()
   through = 0
   inside = null
@@ -57,7 +62,14 @@ export function regard() {
 }
 const mobilePortrait = () => innerWidth < 680 && innerWidth < innerHeight
 // True where a wall, lintel or ceiling would hide Will from the camera.
-export const walled = (e) => G.place.walled(e, G.p) || !!G.town?.props.impacts.screened(e)
+export function walled(e) {
+  if (G.walker?.motion?.swim) {
+    const ceiling = bridgeCeiling(e.x, e.z)
+    if (ceiling != null) return e.y > ceiling - 0.13 || e.y < water + 0.14
+    if (!waterOpen(e.x, e.z, 0.13) || hullContact(e.x, e.y, e.z)) return true
+  }
+  return G.place.walled(e, G.p) || !!G.town?.props.impacts.screened(e)
+}
 const arm = cameraArm(walled)
 export function camera(dt) {
   const {
@@ -150,7 +162,13 @@ export function camera(dt) {
       anchor.y += (eye-p.y-(first ? 1.64*will.root.scale.y : 1.32))*mix
     }
     const state = G.walker
+    const swimming = !ride && state.motion?.swim
     const lift = ride ? 0 : state.y || 0
+    // The root switches from quay-relative to surface-relative height at
+    // the lip. Carry the lens smoothly across that change of origin.
+    const floor = p.y - lift
+    if (swimming && previousFloor != null) cameraLift += previousFloor - floor
+    previousFloor = floor
     const follow = state.motion?.climb ? 16 : 11
     cameraLift = damp(cameraLift, lift, follow, dt)
     if (!first) anchor.y += clamp(cameraLift - lift, -0.42, 0.34)
@@ -162,13 +180,15 @@ export function camera(dt) {
       overShoulder = 0
       through = 0
       cramped = false
-      anchor.y += ride ? 1.16 : 1.64 * will.root.scale.y + min(1, G.moving / 1.5) * 0.023 * sin(13 * t)
+      anchor.y += ride ? 1.16 : 1.64 * will.root.scale.y + (swimming ? 0 : min(1, G.moving / 1.5) * 0.023 * sin(13 * t))
+      if (swimming) anchor.y = max(anchor.y, water + 0.15)
       cam.position.copy(anchor)
       direction.set(sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch))
       cam.lookAt(direction.add(anchor))
       will.root.visible = false
     } else {
       anchor.y += inspecting ? 1.43 * will.root.scale.y : ride ? 1.33 : 1.32
+      if (swimming) anchor.y = max(anchor.y, water + 0.26)
       // Give a low target some space beside the body. During the swing
       // move to a three-quarter view so the rope stays clear of the lens.
       // Camera assistance never changes the axes used to steer.
@@ -289,12 +309,14 @@ export function camera(dt) {
       }
       cam.position.copy(eye)
       // Never under the ground, on the level or on a slope.
-      cam.position.y = max(0.17 + heightAt(cam.position.x, cam.position.z), cam.position.y)
+      const overWater = swimming && G.place.swimmable?.(cam.position.x, cam.position.z, true)
+      cam.position.y = max(0.17 + (overWater ? water : G.place.entries?.upper?.y ?? heightAt(cam.position.x, cam.position.z)), cam.position.y)
       const near = smoothstep(through, 0, 1)
       if (near > 0.001) {
         // Travel along the line of sight to Will's eyes.
         eye.copy(p)
         eye.y += 1.64 * will.root.scale.y
+        if (swimming) eye.y = max(eye.y, water + 0.15)
         cam.position.lerp(eye, near)
         direction.lerp(eye.set(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), near).normalize()
       }

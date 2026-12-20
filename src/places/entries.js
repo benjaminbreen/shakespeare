@@ -84,6 +84,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   const lots = [], decks = [], active = new Set()
   // Movement and camera collision query these boxes several times per
   // frame. Keep those lookups local even along the full Cheapside walk.
+  const below = []
   const cells = new Map()
   const cell = (v) => Math.floor(v / 9)
   const key = (x, z) => x * 65536 + z
@@ -100,7 +101,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     const q = address(o)
     const { x, z, a, y = 0, width: w, depth: d, doorX: u, doorWidth: span } = q
     const c = Math.round(cos(a)), s = Math.round(sin(a))
-    q.id = id + '.' + o.seed + '.' + Math.round(x * 100) + '.' + Math.round(z * 100)
+    q.id = o.previousId ?? id + '.' + o.seed + '.' + Math.round(x * 100) + '.' + Math.round(z * 100)
     q.index = lots.length
     q.broken = broken.has(q.id)
     q.floor = 0.021
@@ -134,6 +135,14 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       ...[-1, 1].map((sign) => q.box(sign * (w / 2 - 0.1), -d / 2, 0.22, d)),
       q.closed,
     ]
+    if (q.yardX != null) {
+      const v = q.yardX
+      const far = v + .56, near = v - .56
+      q.parts.push(q.box((near-w/2)/2,.11-d,w/2+near,.25),
+        q.box((far+w/2)/2,.11-d,w/2-far,.25))
+      q.backShut = q.parts[2] = q.box(v,.1-d,1.12,.117)
+      q.backOpen = q.box(far,.64-d,.08,1.14)
+    }
     if (q.shop) q.parts.push(q.box(q.windowX, 0.02, w - span - 0.95, 1.04, false))
     const shell = q.box(0, -d / 2 + 0.24, w, d + 0.66)
     // Keep the map and route graph at one footprint per address. At
@@ -220,6 +229,12 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     q.leaf.position.set(x, q.baseY, z)
     q.leaf.rotation.y = q.a + q.hand * PI / 2 * q.swing
     root.add(q.leaf)
+    if (q.yardX != null && !q.back) {
+      q.back = makeLeaf({ seed:q.seed+3, doorWidth:1.12, doorHeight:2.16, stain:q.stain })
+      const [X,Z] = q.project(q.yardX+.56,.1-q.depth)
+      q.back.position.set(X,q.baseY,Z)
+      root.add(q.back)
+    }
     active.add(q)
   }
   function furnish(q) {
@@ -271,6 +286,8 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   function clear(q) {
     if (q.leaf) release(q.leaf)
     q.leaf = null
+    if (q.back) release(q.back)
+    q.back = null
     if (q.room) {
       for (const room of q.chambers?.values() || []) {
         room.field?.map.dispose()
@@ -324,7 +341,8 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   function updateDoor(q, x, z, dist, h, dt) {
     const inside = q === here
     const at = q.rel(x, z)
-    const near = abs(at.x - q.doorX) < q.doorWidth / 2 + 0.35 && abs(at.z) < 0.61
+    const back = q.yardX != null && abs(at.z+q.depth) < .67 && abs(at.x-q.yardX) < .91
+    const near = back || (abs(at.x - q.doorX) < q.doorWidth / 2 + 0.35 && abs(at.z) < 0.61)
     // Never close across a body, including a saved walk resumed indoors.
     if (!inside && !near) q.exiting = false
     const staffed = h >= q.opens && h < q.closes
@@ -336,10 +354,17 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     if (!q.leaf) leaf(q)
     stepLeaf(q, dt)
     q.parts[5] = q.swing >= 0.81 ? q.swung : q.closed
+    if (q.back) {
+      q.parts[2] = q.swing >= .81 ? q.backOpen : q.backShut
+      q.back.rotation.y = q.a + PI + PI*.5*q.swing*q.swing*(3-2*q.swing)
+      if (open && at.z < 2-q.depth) furnish(q)
+    }
     // Collision, action prompts and a resumed indoor walk cannot wait
     // on the camera. Prepare these before the player can cross the sill.
     if (inside || (open && abs(at.z) < 3 && abs(at.x - q.doorX) < 2.5)) furnish(q)
     q.preview = (open || q.swing > 0) && at.z > -0.65 && dist < (q.room ? 21 : 17) ** 2
+    q.rearView = !!q.back && q.swing > 0 && at.z < .5-q.depth && abs(at.x-q.yardX)<14
+    if (q.rearView) q.preview = true
     q.occupied = staffed || (inside && q.occupied)
     if (q.room) {
       if (inside || !q.preview) q.room.visible = inside
@@ -360,7 +385,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       const depth = q.rel(x, z).z
       q.leaf.visible = q === here || depth > -1.5 || q.has(x, z, 0.2)
       if (q === here || !q.preview) continue
-      const visible = q.has(x, z, 0.2) || (frustum.intersectsBox(q.sight) && depth >= -0.27)
+      const visible = q.rearView || q.has(x, z, 0.2) || (frustum.intersectsBox(q.sight) && depth >= -0.27)
       if (q.room) q.room.visible = visible
       else if (visible) {
         const d = q.sight.distanceToPoint(cam.position)
@@ -416,7 +441,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     // Reserve one source for cool daylight at the window. Use the
     // remaining lights for this room's own flames, in order of distance.
     const h = hour()
-    const daylight = room && (1 - T.MathUtils.smoothstep(h, 16, 19)) * T.MathUtils.smoothstep(h, 5, 8)
+    const daylight = room && room.sky && (1 - T.MathUtils.smoothstep(h, 16, 19)) * T.MathUtils.smoothstep(h, 5, 8)
     if (daylight) {
       const l = lamps[0]
       l.position.copy(room.sky)
@@ -458,6 +483,8 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   function setDown(x,z,level) {
     activate(null)
     if (!level) return
+    for (const passage of below)
+      if (abs(passage.y-level)<.13 && passage.contains(x,z)) return activate(passage.prepare())
     const [u,v] = local(x,z)
     const q = neighbours(u,v)?.find(lot=>lot.architecture && lot.has(u,v,lot.architecture.front+.01))
     if (!q || level < q.baseY+lift+1.9 || level > q.baseY+lift+q.architecture.ridge+.35) return
@@ -467,6 +494,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   }
   function wall(e) {
     if (!upper) return
+    if (upper.level < 0 && !upper.open(e.x,e.z,.18)) return true
     if (upper.roof) return e.y < upper.y+.13
     return e.y < upper.y+.12 || e.y > upper.ceiling || !upper.contains(e.x,e.z)
   }
@@ -625,11 +653,32 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       })
       return true
     }
+    if (upper?.level < 0) return upper.offer(s, offer, place, true)
+    if (!upper && !grip && !actor.motion.air && !actor.motion.climb && actor.y<.13)
+      for (const passage of below) if (passage.offer(s, offer, place, false)) return true
     if (stairOffer(s,offer,x,z)) return true
     if (upper || actor.motion.climb || grip || actor.y > 0.25) return false
     const inside = roomAt(x, z)
     for (const q of inside ? [inside] : active) {
       const at = q.rel(x, z)
+      if (q.yardX != null && abs(at.z+q.depth)<1.78 && abs(at.x-q.yardX)<1.12) {
+        if (!inside && access(q,hour())==='locked' && !q.swing) {
+          offer('Try the yard door',()=>say('Bolted until morning.'))
+        } else if (q.swing<.81) {
+          offer('Open the yard door',()=>{
+            q.unlatched = true
+            if (inside) q.exiting = true
+            furnish(q)
+            streetSound('latch',1,0,p)
+          })
+        } else {
+          offer(inside ? 'Go out to the yard' : 'Enter by the yard door',()=>{
+            const [X,Z] = q.at(q.yardX,(inside ? -.95 : 1.14)-q.depth)
+            if (s.place.free(X,Z,.29)) place(X,Z,q.yaw+(inside ? 0 : PI),.067)
+          })
+        }
+        return true
+      }
       const dx = at.x - q.doorX
       if (!inside && (at.z < -0.03 || at.z > 1.86 || abs(dx) > 1.15)) continue
       const facing = cos(s.yaw - q.yaw)
@@ -662,6 +711,6 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     }
     return false
   }
-  return { register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
+  return { below, register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
     setDown, wall, warmFloor, get upper() { return upper } }
 }

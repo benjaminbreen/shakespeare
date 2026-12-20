@@ -1,3 +1,4 @@
+import { backwater } from '../world/riverways.js'
 import { roomKey, roomOffers } from './house-life.js'
 import { tableware } from '../things/tableware.js'
 import { vitality } from '../world/vitality.js'
@@ -20,25 +21,31 @@ export function nearby() {
     label = s
     choice = f
   }
-  G.place.offers(G, offer)
-  if (!tableware.held && !G.rest) G.thief.offers(offer,label)
   const sm = G.walker.motion
-  const windowEntry = !ride && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
-  roomOffers(offer,label,windowEntry || sm?.air || sm?.climb || sm?.grip)
+  if (!sm.swim) {
+    G.place.offers(G, offer)
+    if (!tableware.held && !G.rest) G.thief.offers(offer,label)
+  }
+  const windowEntry = !sm.swim && !ride && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
+  roomOffers(offer,label,sm.swim || windowEntry || sm?.air || sm?.climb || sm?.grip)
   G.target = vitality.down || (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
+  if (document.body.classList.contains('swimming') !== !!sm.swim)
+    document.body.classList.toggle('swimming', !!sm.swim)
   const item = G.props?.held || tableware.held
   if (document.body.dataset.hold !== (item || '')) {
     document.body.dataset.hold = item || ''
     $('toss').textContent = (item === 'barrel' || (tableware.held && item !== 'log')) ? 'Throw' : item === 'pike' ? 'Thrust' : 'Swing'
     $('verb').textContent = $('toss').textContent
   }
-  $('actionPad').hidden = !!(ride || G.mode)
+  $('actionPad').hidden = !!(ride || sm.swim || G.mode)
   $('use').hidden = !G.target || !!G.mode
   if ($('use').dataset.s !== label) {
     $('use').innerHTML = '<kbd>E</kbd>' + label
     $('use').dataset.s = label
   }
-  const placeLabel = G.place.entries?.upper?.name || G.place.placeName(G.p)
+  const placeLabel = sm.swim
+    ? Math.abs(backwater(G.p.z)) > 1 ? 'The Thames · Strong tide' : 'The Thames'
+    : G.place.entries?.upper?.name || G.place.placeName(G.p)
   if ($('place').textContent !== placeLabel) $('place').textContent = placeLabel
 }
 
@@ -72,6 +79,7 @@ export function action(key) {
     G.writing.open('day')
     return
   }
+  if (G.walker.motion.swim && ['KeyQ','KeyX','KeyE','KeyC'].includes(key)) return
   if (G.thief.busy && ['Space','KeyQ','KeyX','KeyE','KeyC'].includes(key)) return
   if (roomKey(key)) return
   if (!G.ride && G.props?.held && key === 'KeyQ') return G.props.act()

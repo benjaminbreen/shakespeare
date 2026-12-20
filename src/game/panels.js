@@ -392,6 +392,7 @@ export function atlas() {
     `${G.place.household?.orders?'<div class="edition"><button id="courtDay">The day at court · Hours and errands</button></div>':''}
     <div class="routes">${rows}</div>
   <div class="edition"><button data-stop="west">Little Conduit</button><button data-stop="yard">Paul’s Cross</button><button data-stop="sermon">Cathedral</button><button data-stop="chain">South Chain</button><button data-stop="wharf">Paul’s Wharf</button></div>
+  <div class="edition"><button data-bank="roseYard">Maiden Lane</button><button data-bank="palace">Palace yards</button><button data-bank="stable">Stable yard</button><button data-bank="bridgeFoot">London Bridge</button><button data-stop="queenhithe">Queenhithe</button></div>
   <div class="hours">${options([city ? 'Market morning' : 'Afternoon', 'Sundown', 'Moonlight'], G.period, 'hour')}<button aria-pressed="${clock.held === null}" data-hour="clock" title="Let the light follow the hour">By the clock · ${reading()}</button></div>
   <div class="hours">${options(skies, G.weather, 'sky')}</div>
   <div class="edition"><label>Layout № <input id="planNo" type="number" required inputmode="numeric" min="1" max="999999" value="${seed}"></label><button id="changePlan">Vary the streets</button>${seed === 1593 ? '' : '<button id="restorePlan">Original</button>'}</div>
@@ -425,6 +426,7 @@ export function atlas() {
         ],
       )
   }
+  for (const el of guide.querySelectorAll('[data-bank]')) el.onclick = () => reset(el.dataset.bank)
   for (const el of guide.querySelectorAll('[data-stop]')) el.onclick = () => visit('city', el.dataset.stop)
   guide.querySelectorAll('[data-id]').forEach(
     (el) =>

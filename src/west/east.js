@@ -19,7 +19,7 @@ export function* eastWalk(site,row) {
     const rear = [7.75, 8.14]
     row('cheap.back'+m, 24.5*m, 11.6, -m*north, 111, 17, 3,
       i => m < 0 && i === 16 ? [6.7,6.95] : rear, false, { endTrim: .24 })
-    row('poultry.side'+m, 24.5*m, 95, -m*north, 56, 9, 2, rear)
+    row('poultry.side'+m, 24.5*m, 95, -m*north, 56, 9, 2, rear, false, { omit: m<0 ? [8] : [] })
     row('poultry.shop'+m, 6.45*m, 86, -m*north, 26, 4, 3, [9.75,10.4])
     row('cornhill.shop'+m, 7.4*m, 113.3, -m*north, 16.6, 3, 3, [9.1,9.5])
     // A short row turns the rear lanes back into the square.
@@ -28,13 +28,16 @@ export function* eastWalk(site,row) {
   }
   yield
   row('cornhill.east', 0, 146, PI, 47.6, 8, 3, [9.1,10.8])
-  row('cornhill.south',-24.55,134.48,north,22.96,4,3,[8.95,10])
+  row('cornhill.south', -24.55, 127.56, north, 9.05, 2, 3, [8.95,10])
+  row('cornhill.southeast', -24.55, 143.02, north, 5.77, 1, 3, [8.95,10])
+  for (const [z,width] of [[69.7,4.55],[136,7.1]]) land.way([[-85,z],[-18,z]],width,.87,true)
   // Turn the corner into Bishopsgate. Both ends meet the gate's returns.
   row('bishop.west',29.35,130.4,0,8.99,2,3,6.9)
   row('bishop.east',29.35,141.6,PI,8.99,2,3,[8.25,9.4])
   // Houses on the far side of the bend, behind the playable roofs.
   row('cornhill.distant',4,165,PI,99,14,3,6,true)
-  for (const s of [-1,1]) row('poultry.distant'+s,s*43,84.5,-s*north,69,12,3,7,true)
+  row('poultry.distant1',43,84.5,-north,69,12,3,7,true)
+  row('poultry.distant-1',-43,99.5,north,39,7,3,7,true)
   for (const z of [69.78,101.94,125.15]) land.way([[-23,z],[0,z+.32],[23,z]],4.6,.85)
   land.way([[0,58],[.34,102],[-.5,128],[1,136],[39,136]],10.4,.93,true)
 
@@ -59,7 +62,8 @@ export function* eastWalk(site,row) {
       wall(-28.8,-51.9,10.45,14.4,4.5)
       wall(-24,-62.05,.85,5.9,4.5)
     } else wall(m*28.8,-54.85,10.45,20.3,4.5)
-    wall(m*33.25,13.5,.48,117)
+    if (m>0) wall(33.25,13.5,.48,117)
+    else wall(-33.25,10.95,.48,111.9)
   }
   wall(31.46,-72.06,9.16,8.44,5.5)
   wall(31.38,-66.36,10.68,3.08,4.5)
@@ -88,7 +92,7 @@ export function* eastWalk(site,row) {
   market.name = 'Poultry and Cornhill'
   const stalls = new Frame(market)
   for (const [x,z,a,wagon] of [[-4.1,83,north,1],[3.53,92,-north,0],[-5,113,north,0],
-    [17,142.9,PI,0],[-8.8,142.0,PI,1],[-21.2,135.64,north,0]]) {
+    [17,142.9,PI,0],[-8.8,142.0,PI,1],[-21.2,129.23,north,0]]) {
     yield
     stalls.local(x,0,z,a,()=>wagon ? cart(stalls,seed+z,false) : stall(stalls,seed+Math.round(z),x<0))
     const along = a === PI

@@ -98,7 +98,7 @@ export function walk(dt) {
         : inRoom()
           ? 1.66
           : 2.14) / max(1, hypot(x, f))
-  const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k }
+  const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k, time: G.t }
   // The town poses Will from his own record, so the look goes there.
   const view = regard(),
     ease = 1 - Math.exp(-6 * dt)

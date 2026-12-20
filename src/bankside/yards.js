@@ -1,0 +1,433 @@
+import { Group } from 'three'
+import { rng } from '../motion.js'
+import { Frame } from '../places/craft.js'
+import { cart, stall } from '../places/goods.js'
+import { grove } from '../places/grove.js'
+import { roof, tone, both } from '../south/kit.js'
+import { horseKind, horseSteps, rider } from '../creatures/horse.js'
+import { herd } from '../creatures/rig.js'
+import { frame, toWorld } from '../world/thames.js'
+import { bounds } from './plan.js'
+
+const { PI, ceil, min, max, hypot } = Math
+const oak = 0x715037,
+  pale = 0xac8053
+const wood = (b, x, y, z, w, h, d, c = oak) => b.box(x, y, z, w, h, d, c, null, 'wood')
+
+// The outer edge is marked with closed gates, boundaries and the next
+// rooflines. Farm plots give way to brick and tile towards the Borough.
+function fringe(b, block, r) {
+  const { west, east, south } = bounds
+  const barrier = (x, z, X, Z, gates, brick) => {
+    const wide = x !== X,
+      length = wide ? X - x : Z - z
+    const h = brick ? 2.75 : 2.13
+    block(x - 0.12, z - 0.12, X + 0.12, Z + 0.12).top = h
+    b.local(x, 0, z, wide ? 0 : -PI / 2, () => {
+      let at = 0
+      for (const gate of [...gates, length + 2]) {
+        const end = gate - 2
+        b.box((at + end) / 2, h / 2, 0, end - at, h, 0.22, brick ? tone.brick : oak, null, brick ? 'brick' : 'wood')
+        const n = ceil((end - at) / 4.2)
+        for (let j = 0; j <= n; j++) {
+          const u = at + ((end - at) * j) / n
+          b.box(u, h / 2, 0, 0.27, h + 0.27, 0.4, brick ? tone.darkBrick : 0x543e2d, null, brick ? 'brick' : 'wood')
+        }
+        if (brick) b.box((at + end) / 2, h, 0, end - at, 0.154, 0.43, tone.ashlar, null, 'stone')
+        else for (const y of [0.36, h - 0.36]) wood(b, (at + end) / 2, y, 0, end - at, 0.16, 0.35)
+        if (end === length) break
+        for (let j = 0; j < 16; j++)
+          wood(b, gate - 1.875 + 0.25 * j, 1.22, 0, 0.245, 2.44, 0.17, j % 3 ? 0x8f5738 : 0x9b6442)
+        for (const side of both) {
+          wood(b, gate + side * 2, 1.53, 0, 0.3, 3.06, 0.4)
+          for (const y of [0.42, 1.96]) wood(b, gate, y, 0.115 * side, 4, 0.14, 0.09)
+          for (const j of both)
+            b.beam([gate, 1.98, 0.113 * j], [gate + 1.93 * side, 0.42, 0.113 * j], 0.155, 0.102, oak)
+        }
+        wood(b, gate, 3, 0, 4.65, 0.21, 0.48)
+        at = gate + 2
+      }
+    })
+  }
+  barrier(west, 0, west, south, [4, 71, 96], false)
+  barrier(west, south, 96, south, [-76 - west, 74 - west], false)
+  barrier(96, south, east, south, [151.5 - 96], true)
+  barrier(east, 0, east, south, [12, 78], true)
+  function beyond(x, z) {
+    const h = 4 + r() * 5,
+      c = r() > 0.5 ? tone.wash : tone.lime
+    b.box(x, h / 2, z, 8, h, 7, c, null, 'plaster')
+    b.local(x - 4, 0, z + 3.5, 0, () => roof(b, 8, 7, h, { c: r() > 0.5 ? tone.tile : tone.oldTile, wall: c }))
+    b.box(x - 2.8, h + 2, z, 0.82, 5.46, 0.8, tone.brick, null, 'brick')
+    for (const side of both) {
+      for (const j of [-2, 0, 2]) {
+        b.wall([x + j - 0.56, z + 3.51 * side], [x + j + 0.56, z + 3.51 * side], h - 2, h - 0.6, 0xd8d0b8, 'glass')
+        b.wall([x + 4.01 * side, z + j - 0.56], [x + 4.01 * side, z + j + 0.56], h - 2, h - 0.6, 0xd8d0b8, 'glass')
+      }
+    }
+  }
+  for (let x = 72; x < 212; x += 8.21) beyond(x, 129 + r() * 3)
+  for (let z = 6; z < 126; z += 7.72) beyond(198 + r() * 5, z)
+  for (let z = 8; z < 45; z += 8.21) beyond(-93 - r() * 3, z)
+  // Continue the timber revetment from inn.js. Leave bridge foot clear.
+  b.box(153, -1, 0.02, 84, 1.89, 0.32, 0x4a382d, null, 'wood')
+  for (let j = 79; j < 149; j++) {
+    const x = j * 1.31
+    wood(b, x, -0.04, 0.058, 1.302, 0.165, 0.36)
+    if (j % 2 === 0 && Math.abs(x - 151.5) > 7) b.cyl(x, -0.82, -0.17, 0.128, 0.158, 2.1, 0x493129, 9, null, 'wood')
+  }
+}
+
+// Open lanes on the marsh were flanked by drains. Keep the crossovers
+// in the same list for the boards and the passable gaps between banks.
+function watercourse(b, block, green, r, x, z, length, crossings, alongZ = false) {
+  const at = (u, v) => (alongZ ? [x - v, z + u] : [x + u, z + v])
+  b.local(x, 0, z, alongZ ? -PI / 2 : 0, () => {
+    b.box(length / 2, 0.005, 0, length, 0.019, 1.28, 0x394135, null, 'glaze')
+    let start = 0
+    for (const [u, w] of [...crossings, [length, 0]]) {
+      const end = u - w / 2
+      const [X, Z] = at(start, -0.58),
+        [a, c] = at(end, 0.58)
+      block(min(X, a), min(Z, c), max(X, a), max(Z, c), false).top = 0.16
+      for (const s of both) {
+        b.box((start + end) / 2, 0.034, s * 0.66, end - start, 0.107, 0.23, 0x68523a, null, 'earth')
+        for (let i = start + 0.3; i < end; i += 2.2 + r()) {
+          b.post([i, s * 0.58], -0.08, 0.17 + r() * 0.19, 0.11, oak)
+          if (r() < 0.5) green.patch(...at(i, 0.87 * s), 0.56, 8)
+          const t = r() * 0.44
+          b.face(
+            [i, 0.016, t],
+            [i + 0.33, 0.016, t],
+            [i + 0.92, 0.016, t + 0.024],
+            [i + 0.63, 0.016, t + 0.024],
+            0x657160,
+            'base',
+          )
+        }
+      }
+      const n = ceil(w / 0.25)
+      for (let j = 0; j < n; j++) {
+        const q = end + (w * (j + 0.5)) / n
+        wood(b, q, 0.022, 0, w / n - 0.011, 0.061, 1.85 + r() * 0.06, j % 3 ? pale : 0x936339)
+        for (const s of both) b.box(q, 0.055, 0.69 * s, 0.033, 0.009, 0.036, 0x4a3a2f)
+      }
+      start = u + w / 2
+    }
+  })
+}
+
+// Open bays for carriers, hay and materials. Keep only the posts, sides
+// and manger solid, so a person can walk into the empty stalls.
+function sheds(b, block, x, z, bays, width, depth, stable = false) {
+  const h = stable ? 3.37 : 2.75
+  const w = bays * width
+  b.local(x, 0, z, 0, () => {
+    wood(b, 0, h / 2, -depth, w, h, 0.16)
+    block(x - w / 2, z - depth - 0.08, x + w / 2, z - depth + 0.08).top = h
+    for (const s of both) {
+      const u = (s * w) / 2
+      wood(b, u, h / 2, -depth / 2, 0.15, h, depth)
+      block(x + u - 0.08, z - depth, x + u + 0.08, z).top = h
+    }
+    for (let i = 0; i <= bays; i++) {
+      const u = i * width - w / 2
+      b.post([u, 0], 0, h, 0.21, oak)
+      block(x + u - 0.11, z - 0.11, x + u + 0.11, z + 0.11).top = h
+      if (i < bays) {
+        for (const side of both) {
+          const q = u + (side > 0 ? 0 : width)
+          b.beam([q, h - 0.76, 0], [q + side * 0.67, h - 0.12, 0], 0.14, 0.14, oak)
+        }
+        if (stable) {
+          if (i > 0) {
+            wood(b, u, 0.56, -depth / 2, 0.132, 1.12, depth)
+            block(x + u - 0.07, z - depth, x + u + 0.07, z).top = 1.12
+          }
+          b.box(u + width / 2, 0.012, -depth / 2, width - 0.16, 0.038, depth - 0.13, 0xe8c579, null, 'straw')
+          if (i % 2 === 1) {
+            for (let j = 0; j < 4; j++) wood(b, u + width / 2, 0.18 + j * 0.235, 0, width - 0.14, 0.228, 0.12, pale)
+            b.beam([u, 0.13, 0.09], [u + width, 0.93, 0.09], 0.105, 0.09, oak)
+            block(x + u, z - 0.1, x + u + width, z + 0.1).top = 1
+          }
+        }
+      }
+    }
+    if (stable) {
+      // Rack, water trough and iron tie rings.
+      for (let i = 0; i < bays; i++) {
+        const u = (i + 0.5) * width - w / 2
+        wood(b, u, 0.91, -depth + 0.36, width - 0.32, 0.17, 0.62, pale)
+        for (let j = -5; j <= 5; j++)
+          b.beam([u + j * 0.21, 0.97, -depth + 0.56], [u + j * 0.21, 1.82, -depth + 0.79], 0.056, 0.076, oak)
+        wood(b, u, 1.82, -depth + 0.79, width - 0.34, 0.107, 0.11, pale)
+        b.box(u, 1.35, -depth + 0.32, width - 0.46, 0.91, 0.49, 0xe9bf67, null, 'straw')
+        const pin = (t) => [u - width / 2 + 0.082 * Math.cos((t * PI) / 4), 1.44 + 0.09 * Math.sin((t * PI) / 4), 0.145]
+        for (let j = 0; j < 8; j++) b.rod(pin(j), pin(j + 1), 0.014, 0x322f30, 5)
+      }
+      const u = -w / 2 - 0.49
+      for (const s of both) {
+        wood(b, u + 0.32 * s, 0.34, -1.4, 0.08, 0.68, 2.61, pale)
+        wood(b, u, 0.34, -1.4 + 1.27 * s, 0.68, 0.68, 0.077)
+      }
+      b.box(u, 0.52, -1.4, 0.56, 0.014, 2.46, 0x45565b, null, 'glaze')
+      block(x + u - 0.37, z - 2.72, x + u + 0.37, z - 0.08).top = 0.69
+    }
+    wood(b, 0, h - 0.12, 0, w, 0.26, 0.23)
+    b.local(-w / 2, 0, 0, 0, () =>
+      roof(b, w, depth, h, { pitch: 0.81, c: stable ? tone.tile : tone.oldTile, wall: tone.wash }),
+    )
+    block(x - w / 2, z - depth, x + w / 2, z, 'lintel').bottom = h - 0.24
+  })
+}
+
+// Use the traffic horse and its breathing, ear and tail motion. The
+// one-off surface build is spread across frames on the approach.
+function stableHorse(scene, block) {
+  const x = 172.5,
+    z = 70.92
+  block(x - 0.42, z - 1, x + 0.42, z + 1.35).top = 1.79
+  const world = new Group()
+  world.applyMatrix4(scene.matrix.clone().invert())
+  scene.add(world)
+  const rig = herd(world, 'Southwark · stable horse')
+  const build = horseSteps(rig, rig.top, horseKind(9123, 'pack'))
+  const [X, Z] = toWorld(x, z)
+  const body = { x: X, z: Z, a: frame.turn, speed: 0, ground: () => frame.y + 0.024 }
+  let gait, prev
+  return (t, px, pz) => {
+    const d = hypot(x - px, z - pz)
+    world.visible = d < 47
+    if (!world.visible) return
+    if (!gait) {
+      const part = build.next()
+      if (!part.done) return
+      gait = rider(part.value)
+      rig.bake(5).boundingSphere.center.set(X, frame.y + 1, Z)
+    }
+    gait.update(t, prev ? min(0.08, t - prev) : 0, body)
+    prev = t
+  }
+}
+
+export function yards(scene, block, cargo) {
+  const b = new Frame(scene),
+    r = rng(12203)
+  const green = grove(scene, 41211)
+  fringe(b, block, r)
+  const drain = (z, crossings) =>
+    watercourse(
+      b,
+      block,
+      green,
+      r,
+      -71,
+      z,
+      141,
+      crossings.map((x) => [71 + x, x === -2 ? 5.3 : 2.93]),
+    )
+  drain(67, [-50, -33, -16, -2, 14, 30, 47, 64])
+  drain(75, [-50, -33, -2, 31, 47, 64])
+  watercourse(
+    b,
+    block,
+    green,
+    r,
+    -11.74,
+    41.5,
+    24.7,
+    [
+      [3, 2],
+      [23, 2.7],
+    ],
+    true,
+  )
+  const horse = stableHorse(scene, block)
+  sheds(b, block, 171, 72, 4, 3, 5, true)
+  sheds(b, block, -59, 37, 3, 3.4, 4.8)
+  sheds(b, block, 32, 46, 3, 3.11, 4.71)
+  sheds(b, block, 28, 90, 4, 3.23, 5)
+  sheds(b, block, -36, 60, 2, 3.6, 4.2)
+  sheds(b, block, 115, 110, 3, 3.33, 5.1)
+  sheds(b, block, 177, 35, 2, 2.81, 4.9)
+
+  // Two long fishponds to the west of the Bear Garden.
+  for (const x of [-67, -58]) {
+    b.box(x, 0.006, 53, 5.34, 0.02, 18, 0x3f554b, null, 'glaze')
+    block(x - 2.67, 44, x + 2.67, 62, false).top = 0.15
+    for (const s of both) {
+      wood(b, x + s * 2.75, 0.05, 53, 0.21, 0.14, 18)
+      wood(b, x, 0.05, 53 + s * 9, 5.64, 0.14, 0.24)
+      for (let i = 0; i < 8; i++) {
+        b.post([x + s * 2.78, 44 + i * 2.54], 0, 0.27, 0.12, oak)
+        green.patch(x + s * 2.89, 44 + i * 2.54, 0.77, 9)
+      }
+    }
+  }
+  // Thin enclosures leave room for shortcuts round the ends.
+  function fence(x, z, X, Z, h = 1.16) {
+    const n = ceil(hypot(x - X, z - Z) / 2.3)
+    for (let i = 0; i <= n; i++) b.post([x + ((X - x) * i) / n, z + ((Z - z) * i) / n], 0, h, 0.136, oak)
+    for (const y of [0.42, h - 0.16]) b.bar([x, z], [X, Z], y, 0.14, 0.095, pale)
+    block(min(x, X) - 0.07, min(z, Z) - 0.07, max(x, X) + 0.07, max(z, Z) + 0.07).top = h
+  }
+  for (const [x, z, X, Z] of [
+    [-71, 40, -54, 40],
+    [-51, 41, -51, 61],
+    [-44, 26, -22, 26],
+    [-20, 30, -20, 54],
+    [-22, 51, -41, 51],
+    [16, 48, 38, 48],
+    [18, 50, 18, 62],
+    [43, 27, 43, 43],
+    [60, 25, 70, 25],
+    [70, 25, 70, 36],
+    [70, 40, 70, 51],
+    [60, 51, 70, 51],
+    [80, 55, 89, 55],
+    [95, 55, 101, 55],
+    [111, 55, 139, 55],
+    [112, 26, 128, 26],
+    [132, 80, 132, 89],
+    [174, 22, 174, 28],
+    [175, 43, 175, 64],
+    [159, 65, 166, 65],
+    [162, 80, 177, 80],
+    [-70, 93, -52, 93],
+    [-45, 102, -45, 116],
+    [-43, 102, -6, 102],
+    [-10, 78, -10, 91],
+    [6, 78, 6, 91],
+    [10, 92, 41, 92],
+    [50, 81, 50, 92],
+    [52, 102, 52, 117],
+    [105, 73, 105, 91],
+    [125, 101, 125, 118],
+    [92, 113, 108, 113],
+  ])
+    fence(x, z, X, Z)
+
+  b.complete()
+  // A few stocked work yards in the gaps between the enclosed plots.
+  // Batch detailed vehicles and stalls separately on each side of the
+  // district, so they are culled together as Will leaves a street.
+  const goods = [new Frame(scene), new Frame(scene)]
+  const carts = [
+    [160, 72],
+    [46, 88],
+    [-37, 29],
+    [107, 84],
+    [41, 1.72],
+    [97, 52],
+  ]
+  for (const [x, z] of carts) {
+    const b = goods[+(x > 76)]
+    b.local(x, 0, z, 0, () => cart(b, Math.round(r() * 1e7), x === 160 || x === 46))
+    block(x - 0.78, z - 1.46, x + 0.78, z + 1.52).top = 1.38
+  }
+  for (const [x, z] of [
+    [88, 59],
+    [99, 59],
+    [117, 57.5],
+    [123, 64.4],
+    [162, 40],
+    [54, 20.2],
+  ]) {
+    const b = goods[+(x > 76)]
+    b.local(x, 0, z, 0, () => stall(b, Math.round(r() * 1e7), x % 2 === 0))
+    block(x - 1.5, z - 0.63, x + 1.5, z + 0.68).top = 2.38
+  }
+  for (const [x, z] of [
+    [-59, 35],
+    [-37, 57],
+    [28, 44],
+    [31, 43],
+    [110, 108],
+    [175, 33],
+    [179, 82],
+    [166, 71],
+    [96, 32],
+    [33, 86],
+    [43, 13],
+    [63, 1.2],
+    [96, 1.4],
+    [167, 15],
+  ]) {
+    cargo.push({ kind: 'barrel', x, z, r: 0.436, h: 1.05 }, { kind: 'crate', x: x + 1, z: z + 0.08, r: 0.41, h: 0.75 })
+  }
+  for (const group of goods) group.complete()
+  for (const [x, z] of [
+    [-64, 85],
+    [-22, 108],
+    [17, 108],
+    [48, 85],
+    [99, 81],
+  ]) {
+    green.garden(x, z, 5.21, 4.34)
+    for (const s of both) {
+      const u = x + s * 1.61
+      block(u - 1.06, z - 2.17, u + 1.06, z + 2.17, false).top = 0.49
+    }
+    block(x - 0.56, z - 2.17, x + 0.56, z - 2.04, false).top = 0.49
+  }
+  for (const [x, z] of [
+    [-78, 34],
+    [-70, 27],
+    [-54, 26],
+    [-22, 43],
+    [-28, 54],
+    [-16, 58],
+    [19, 40],
+    [42, 58],
+    [62, 30],
+    [67, 30],
+    [62, 36],
+    [67, 36],
+    [63, 44],
+    [68, 44],
+    [87, 52],
+    [113, 53],
+    [119, 33],
+    [138, 53],
+    [138, 29],
+    [178, 54],
+    [173, 88],
+    [-62, 104],
+    [-48, 110],
+    [-57, 91],
+    [-34, 113],
+    [-15, 84],
+    [-3, 116],
+    [8, 90],
+    [57, 81],
+    [97, 93],
+    [126, 91],
+    [112, 86],
+  ]) {
+    green.tree(x, 0, z, 5 + r() * 4, x < 0 ? 'willow' : x > 60 && x < 70 && z < 50 ? 'apple' : 'oak', true)
+    green.patch(x, z, 1.31, 24)
+    block(x - 0.26, z - 0.26, x + 0.26, z + 0.26).top = 5
+  }
+  for (let i = 0; i < 19; i++) green.tree(-84 + i * 8 + r() * 4, 0, 125 + r() * 6, 8 + r() * 7, 'oak', true)
+  for (let i = 0; i < 13; i++)
+    green.tree(-91 + r() * 5, 0, 42 + i * 6 + r() * 3, 5 + r() * 10, i % 3 ? 'poplar' : 'oak', true)
+  // Weeds gather in the shelter of fence rails and drain margins.
+  for (const [x, z, X, Z] of [
+    [-70, 65, -21, 65],
+    [-67, 77, -48, 77],
+    [6, 91, 41, 91],
+    [-43, 103, -5, 103],
+    [49, 45, 54, 45],
+    [136, 54, 112, 54],
+  ]) {
+    for (let i = 0; i < 16; i++) {
+      const u = (i + r()) / 16
+      green.patch(x + (X - x) * u, z + (Z - z) * u + r() * 0.8, 0.4 + r(), 10)
+    }
+  }
+  green.finish()
+  return (t, x, z) => {
+    green.update(t)
+    horse(t, x, z)
+  }
+}

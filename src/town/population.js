@@ -122,7 +122,7 @@ export function population({
     for (const s of people) {
       // Will is away only while he is elsewhere or aboard (index.js).
       s.away = s.index ? s.until < period : !!s.away
-      if (!s.away && !(s.storey || s.y > 0 || s.motion?.climb)) {
+      if (!s.away && !(s.storey || s.y > 0 || s.motion?.climb || s.motion?.swim)) {
         const p = roadOf(s).outside(s, s.r + 0.015)
         s.x = p.x
         s.z = p.z

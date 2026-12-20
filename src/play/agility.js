@@ -89,14 +89,14 @@ export function agility(s, terrain, sound, indoors) {
   }
   const a = () => s.motion
   function floor() {
-    if (s.storey) return 0
+    if (s.storey || a().swim) return 0
     for (const b of grips.decks()) {
       if ((!b.overhead || s.y >= b.top - 0.13) && onDeck(b, s.x, s.z)) return b.top
     }
     return 0
   }
   function jump() {
-    if (a().climb?.storey || (!s.storey && grips.jump())) return
+    if (a().swim || a().climb?.storey || (!s.storey && grips.jump())) return
     const m = a()
     if (m.climb) {
       // A jump off a ladder always pushes away from its face.
@@ -115,7 +115,7 @@ export function agility(s, terrain, sound, indoors) {
     if (!m.squat) m.queue = 0.155
   }
   function ladder() {
-    if (!ladders.length || a().climb || a().air || a().squat) return null
+    if (!ladders.length || a().climb || a().air || a().squat || a().swim) return null
     for (let i = 0; i < ladders.length; i++) {
       const b = ladders[i],
         edge = b.z + b.d / 2
@@ -321,7 +321,7 @@ export function agility(s, terrain, sound, indoors) {
         stride: m.grip.stride,
       },
       guide: grips.guide(),
-      action: m.grip
+      action: m.swim && !m.air ? (m.swim.exit ? 'climb-out' : 'swim') : m.grip
         ? m.grip.kind
         : m.climb
           ? 'climb'
@@ -356,7 +356,7 @@ export function agility(s, terrain, sound, indoors) {
 // Local forward is +Z. The shin and elbow each bend about a single hinge.
 export function actionPose(actor, s) {
   const m = s.motion
-  if (!m) return
+  if (!m || (m.swim && !m.air)) return
   if (m.grip) {
     // Catching the lip during a fall starts from the airborne posture.
     // The weight shifts to the reaching arm as the turn completes.

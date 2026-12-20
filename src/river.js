@@ -11,6 +11,7 @@ import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
 import { water as thames, wharfEdge } from './south/plan.js'
+import { bridgeZ, bay, spans, siding } from './bridge/plan.js'
 
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 // The height of the river in Bankside's own numbers, in which the reach
@@ -84,7 +85,7 @@ void main(){
   for(int i=0;i<4;i++){
     vec4 mark=strokes[i];
     float age=time-mark.z;
-    if(age>=0. && age<2.45 && dot(rel,rel)<142.){
+    if(age>=0. && age<2.45 && dot(pos-mark.xy,pos-mark.xy)<16.){
       vec2 p=pos-mark.xy-vec2(.19,.043)*age;
       float r=length(p);
       float phase=r-age*.63-.065 + (.14*n1.z+.21*n2.z)*min(1.,age);
@@ -108,13 +109,20 @@ void main(){
     foam+=wash*(.74*exp(-abs(lane)*3.)+.21*exp(-v)*step(u,-2.5));
     rs+=.084*front*sin(lane*8.-time*2.)*wash*exp(-abs(lane));
   }
-  // The current splits at the pointed timbers under London Bridge.
-  float pierZ=abs(mod(pos.y+4.9,9.8)-4.9);
-  float distPier=length(vec2((pos.x-59.)*.55,pierZ))-1.8;
-  float rapids=exp(-1.73*abs(distPier+.28*n1.z));
-  rapids+=exp(-2.*abs(pierZ-2.12+.32*n2.z))*smoothstep(57.,60.,pos.x)*(1.-smoothstep(70.,81.,pos.x));
-  rs+=rapids*n2.xy*.39;
-  foam+=.88*rapids;
+  // The current divides around the pointed timbers, then trails east.
+  // The first and last arches end at a quay rather than another pier.
+  float downstream=pos.x-${(bridgeZ - frame.z).toFixed(3)};
+  if(downstream > -12. && downstream < 25.){
+    float bay=${bay.toFixed(4)};
+    float pierZ=abs(pos.y+bay*clamp(floor(.5-pos.y/bay),1.,${(spans - 1).toFixed(1)}));
+    float end=abs(downstream)-8.4;
+    float distPier=max(end,pierZ-clamp(-.45*end,0.,1.35));
+    float rapids=exp(-1.73*abs(distPier+.28*n1.z));
+    rapids+=exp(-2.*abs(pierZ-1.62+.32*n2.z))*smoothstep(-3.,4.,downstream)*(1.-smoothstep(10.,24.,downstream));
+    rs+=rapids*n2.xy*.39;
+    foam+=.88*rapids;
+    shade+=1.-smoothstep(${siding.toFixed(2)},7.6,abs(downstream));
+  }
   vec3 N=normalize(vec3(-rs.x,1.,-rs.y));
   vec3 ray=reflect(-v,N);
   float fresnel=pow(1.-clamp(dot(N,v),0.,1.),3.1);
@@ -399,7 +407,7 @@ export function day(scene, renderer) {
     u.speed.value = speed
     sky.position.copy(cam.position)
     if (river) flock(t, moon, wet.value)
-    spray.visible = river && speed > 0.01
+    spray.visible = river && (speed > 0.01 || strokes.some((mark) => t >= mark.z && t - mark.z < 0.6))
     // getWorldDirection above has already updated the camera matrices.
     const d = forward
     const pond = district?.water

@@ -1,3 +1,4 @@
+import { reachOpen, swimmable } from '../world/riverways.js'
 import { links, byGate } from '../world/east.js'
 import { countryRoad } from './country-road.js'
 import { streetRows } from './commons.js'
@@ -932,7 +933,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     surface: land.surface,
     // Beyond the central rectangle, include the walk down to the river,
     // the last few yards of the country road and the rooms themselves.
-    open: (x, z, r) => stream?.open?.(x, z, r) || entries.extendsWalk(x, z) || byGate(gates,x,z,r) ||
+    swimmable: urban ? swimmable : undefined,
+    open: (x, z, r) => (urban && reachOpen(x, z, r)) || stream?.open?.(x, z, r) || entries.extendsWalk(x, z) || byGate(gates,x,z,r) ||
       ends.some((p) => x * p.x >= 0 && abs(x) <= abs(p.x) && z * p.z > 0 && abs(z) <= abs(p.z)),
     fromRiver,
     roomAt: (x, z) => yard?.roomAt(x, z) || house?.roomAt(x, z) || rooms.find((q) => q.has(x, z)) || entries.roomAt(x, z),

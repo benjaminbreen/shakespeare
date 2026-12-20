@@ -46,6 +46,15 @@ const at = {
   bindery: [26.4, 3.7],
   meetAgnes: [25.2, 3.9],
   eastStairs: [27, 1.5],
+  gate: [151.5, 6], gateTurn: [151.5,12], clink: [109,12], inn: [147.4,71],
+  horses: [177,78], stable: [157,78], yard: [151.5,78],
+  garden: [74,96], gardenEnd: [151.5,96],
+  court: [92,38], step: [92,66], market: [109,61],
+  crossing: [74,71], store: [73,36], corner: [74,12],
+  hall: [87,12], scales: [47,4], innEnd: [66,4],
+  bear: [-47,22], roseGate: [-2,66],
+  roseLane: [-2,71], fields: [-76,71], pikes: [-76,22],
+  midway: [47,71], passage: [47,22],
 }
 
 // A stop at a named place, in the world's numbers.
@@ -128,6 +137,42 @@ const rows = [
   },
 ]
 
+// Rounds cross the street intersections and turn through the same gates
+// as Will. Each stop below has a clear line to the next on the same road.
+export const borough = {
+  ostler: ['Rob', 'Ostler', 'Two bays for London and a grey for Kent.', 'And for me?', 'The leather of your shoes.'],
+  cellarer: ['Ralph','Cellarer','The cask over the door is the smallest we own.', 'Where are the rest?', 'Down below. Take the far door and you come out by the palace yard.'],
+  groom: ['Mathew','Groom','The bridge has houses on it. Imagine living over the tide.', 'Would you?', 'I like my floor to keep still.'],
+  rose: ['Dorothy','Seamstress','I have mended a king and half a dozen soldiers.', 'Who pays for the thread?', 'The king, when I can catch him.'],
+  gardener: ['Rose','Gardener','We had a fine crop of onions.', 'What became of it?', 'The players wanted tears.'],
+  pier: ['Margery','Fish seller','The tide has turned.', 'Can I get to the other side?', 'At Queenhithe there are steps, if you have a mind to swim.'],
+  grapes: ['Nicholas','Porter','The tavern has a way through to the yard.', 'Will they let me through?', 'Walk as though you had a barrel to fetch.'],
+  hauler: ['Luke','Carrier','At the Rose they took me for a player.', 'And gave you a part?', 'The heavy end of a beam.'],
+  buyer: ['Grace','Market woman','I came for a pennyworth of apples.', 'And now?', 'I have a basket and no penny.'],
+  bearMan: ['Harry','Waterman','You can smell the bears from the stairs.', 'Can the bears smell you?', 'That is why I keep to the stairs.'],
+  church: ['Ellen','Baker','The bells at St Saviour’s have startled my horse.', 'Where is he now?', 'Back at the stable, eating my dinner.'],
+}
+for (const [line, kind, job, seed, humour, route] of [
+  ['ostler','porter','sweep',214,'quick',['horses','stable','yard','inn','yard','stable']],
+  ['cellarer','porter','porter',231,'proud',['court','step','market','step']],
+  ['groom','player','local',244,'merry',['gate','yard','gardenEnd','yard']],
+  ['rose','woman','local',257,'bold',['roseGate','roseLane','midway','roseLane']],
+  ['gardener','woman','apple',262,'wry',['garden','crossing','midway','crossing']],
+  ['pier','woman','local',279,'merry',['scales','innEnd','scales','wharfEast']],
+  ['grapes','porter','porter',291,'proud',['store','corner','hall','corner']],
+  ['hauler','porter','carrier',308,'bold',['passage','midway','crossing','midway']],
+  ['buyer','woman','apple',319,'quick',['market','clink','hall','clink']],
+  ['bearMan','waterman','local',335,'wry',['bear','pikes','fields','pikes']],
+  ['church','woman','bread',353,'merry',['clink','gateTurn','clink','market']],
+]) {
+  const stops = route.map((name,i)=>{
+    const [x,z] = at[name], [X,Z] = at[route[(i+1)%route.length]]
+    return go(name,Math.atan2(X-x,Z-z),i===0 ? 9 : i===2 ? 5 : .36,
+      i===0 ? 'work' : 'idle', job==='carrier'||job==='porter' ? i>1 : undefined)
+  })
+  rows.push({kind,seed,line,job,humour,until:seed%4 ? 1 : 2,stops})
+}
+
 // What two of them say when they stop together, line about.
 const pairs = [
   ['Alice', 'Anne', 'bankside', 'Has the king’s robe come back?', 'Only the sleeves.'],
@@ -162,7 +207,7 @@ const voice = {
 // `wardrobe` is a company made in the Character Lab, if any.
 export function bankFolk(words, wardrobe) {
   const cast = rows.map(({ kind, seed, line, ...row }) => {
-    const [name, title] = words[line]
+    const [name, title] = words[line] || borough[line]
     return {
       loaded: inHand.has(row.job),
       ...row,
