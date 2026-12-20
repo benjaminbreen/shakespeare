@@ -94,6 +94,15 @@ export const creatures = {
   dog: entry('Dog', 'Patch', '', 'A piebald cur. “Cur” was the plain word for a mongrel or working dog.'),
   cat: entry('Cat', 'A tabby cat', '', 'Kept against rats and mice, and left to feed itself.'),
   gull: entry('Bird', 'Gulls', '', ''),
+  carthorse: entry('Horse', 'Cart horse', '', 'A strong horse of fourteen or fifteen hands, much smaller than a modern Shire. It pulls from a padded collar, and the cart’s shafts ride in the tugs of its saddle.'),
+  packhorse: entry('Horse', 'Pack horse', '', 'Small horses and ponies carried goods on wooden pack saddles where carts were not used, often from the country into the markets.'),
+  carter: entry('Carter', 'A carman', '', 'A carter walked at his horse’s head. The City regulated London’s carmen and licensed the carts that worked its streets.'),
+  packman: entry('Countryman', 'A countryman', '', 'Bringing goods in from the villages round London on a pack horse, led on foot.'),
+  watercart: entry('Vehicle', 'A water butt', '', 'Most of London’s water was carried from the conduits by water-bearers. Water was also brought from the Thames in casks.'),
+  timber: entry('Goods', 'Deals and balks', '', 'Sawn boards and squared timber. Much of London’s came by water, landed at the wharves along Thames Street.'),
+  pig: entry('Animal', 'Pigs', '', 'Kept in yards and back lanes even inside the walls. City orders against swine in the streets were made again and again.'),
+  hen: entry('Bird', 'Hens', '', 'Kept in yards for eggs. The Poultry took its name from the poulterers who sold fowls there.'),
+  goose: entry('Bird', 'Geese', '', 'Driven in to London on foot, sometimes from far off. Michaelmas, at the end of September, was the season for a fat goose.'),
 }
 
 // The same choice every time for the same place, so a thing stays what it is.

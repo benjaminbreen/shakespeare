@@ -91,6 +91,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     announce: say,
   })
   const { sim, folk, score, will } = world
+  life.attach(sim, effect)
   // Where Will may walk on past the edge of the market's rectangle.
   sim.beyond = place.open
   let restored = false
@@ -1043,6 +1044,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     if (world.active() && !world.period)
       out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
     if (tabby.c) out.push({ x: tabby.c.x, y: 0.16, z: tabby.c.z, r: 0.24, thing: creatures.cat })
+    out.push(...life.things())
     for (const flock of life.flocks)
       if (flock.mesh.visible)
         for (const o of flock.birds) out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, thing: creatures.pigeon })

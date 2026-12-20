@@ -16,7 +16,8 @@ const game = await start({
   out: 'review/south',
   log: (s) => s.startsWith('!') && console.log(s),
 })
-await game.open('city')
+// This check walks Will on fixed lines, so it asks for the street without carts.
+await game.open('city', '', { query: 'traffic=off' })
 const failures = []
 const check = (ok, message) => {
   if (!ok) failures.push(message)
