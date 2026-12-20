@@ -60,8 +60,15 @@ export function census(rows) {
     rank: tally(rows, (r) => r.rank || '?'),
     skin: tally(rows, (r) => r.skin),
     hair: tally(rows, (r) => r.hair),
-    age: bands(rows, (r) => r.age, [18, 30, 40, 50, 60]),
-    height: bands(rows, (r) => r.height, [0, 150, 160, 170, 180], ' cm'),
+    age: bands(rows, (r) => r.age, [0, 14, 18, 30, 40, 50, 60]),
+    // Grown people only; children are counted by age.
+    height: bands(rows.filter((r) => r.age >= 18), (r) => r.height, [0, 148, 155, 165, 175, 180], ' cm'),
+    stature: Object.fromEntries(
+      ['men', 'women'].map((sex) => {
+        const h = rows.filter((r) => r.age >= 18 && !!r.female === (sex === 'women')).map((r) => r.height)
+        return [sex, h.length ? Math.round((10 * h.reduce((a, b) => a + b, 0)) / h.length) / 10 : 0]
+      }),
+    ),
     exactRepeats: n - Object.keys(exact).length,
     nearRepeats: n - Object.keys(near).length,
     silhouettes: Object.keys(shape).length,
@@ -93,7 +100,7 @@ export function describe(c) {
     'skin      ' + row(c.skin),
     'hair      ' + row(c.hair),
     'age       ' + row(c.age),
-    'height    ' + row(c.height),
+    'height    ' + row(c.height) + ` (grown) · mean men ${c.stature.men} cm, women ${c.stature.women} cm`,
     `exact repeats ${c.exactRepeats} (same outfit, hat, collar and colours) · near repeats ${c.nearRepeats} (same outfit and hat)`,
     `commonest outfit + hat + collar + outer takes ${(100 * c.maxShare.layered).toFixed(1)}%`,
     `${c.silhouettes} distinct silhouettes among ${c.n} (outfit + hat + collar + breeches or apron) · commonest takes ${(100 * c.maxShare.silhouette).toFixed(0)}%`,

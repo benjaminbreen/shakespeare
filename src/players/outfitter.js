@@ -111,6 +111,54 @@ export const liveries = [c.blue, c.blue, c.woad, c.tawny, c.blue, c.murrey, c.sa
 // Choose every dress field of d. The context may fix the rank, the trade,
 // the weather, the hour, the house a servant wears the livery of, and
 // whether the person is indoors, and may supply the cut.
+// Children's clothes, over the adult choice for the same rank. Small boys
+// and girls alike wore long coats or frocks and a close linen cap (a
+// biggin) until a boy was breeched at six or seven. Girls dressed as small
+// women, with an apron and coif. Older boys wore doublet and breeches like
+// their fathers; from about fourteen an apprentice was dressed as one.
+function dressChild(out, colors, { age, female, rule, rank, wet, indoors, one, chance, w, dyes, ragged }) {
+  const small = age < 7
+  out.gear = age >= 12 && !female && !ragged ? one(['purse', 'knife', 'none']) : 'none'
+  out.badge = 'none'
+  out.under = 'none'
+  if (out.outer === 'cloak' || out.outer === 'gown') out.outer = 'none'
+  if (!female && small) {
+    // An unbreeched boy: a long coat closed to the hem over his petticoats.
+    out.outfit = 'coat'
+    out.outer = 'gown'
+    out.outerColor = colors[0]
+    out.breeches = 'plain'
+    out.collar = w({ band: 60, open: 40 })
+    out.apron = chance(0.4) ? 'linen' : 'none'
+  } else if (!female) {
+    if (out.outfit === 'velvet' || age < 10) out.outfit = w({ doublet: 50, coat: 30, jerkin: age >= 10 ? 20 : 0 })
+    if (out.breeches !== 'loose') out.breeches = 'plain'
+    if (out.outfit === 'shirt') out.outfit = 'doublet'
+    out.collar = out.collar === 'ruff' ? 'small' : out.collar
+    if (out.outer === 'longcloak' && !chance(0.4)) out.outer = 'none'
+    if (out.apron === 'leather' && age < 12) out.apron = 'none'
+  } else {
+    if (out.outfit === 'gown') out.outfit = rank === 'gentry' || rank === 'merchant' ? 'waistcoat' : 'kirtle'
+    if (out.outer === 'longcloak' && !chance(0.5)) out.outer = 'none'
+    out.apron = rule.apron || (rank === 'gentry' ? 'none' : chance(0.75) ? 'linen' : 'none')
+    out.collar = out.collar === 'ruff' ? 'small' : out.collar
+  }
+  // The head: small children in biggins; girls in coifs or bareheaded with
+  // their hair loose; boys in caps or bareheaded.
+  if (small) out.hat = chance(0.75) ? 'coif' : 'none'
+  else if (female) {
+    out.hat = indoors ? w({ coif: 60, none: 40 }) : w({ coif: 50, none: 25, felt: 8, hood: 6 + 14 * wet, kerchief: 6 + 6 * wet })
+    if (out.hat === 'felt') out.under = 'coif'
+  } else if (age < 14 || rank !== 'apprentice') out.hat = indoors ? 'none' : w({ none: 30, bonnet: 30, flat: 30, felt: 10 })
+  if (out.hat === 'mantle') out.hat = 'hood'
+  out.hatColor = out.hat === 'coif' || out.hat === 'kerchief' ? '#efe6d2' : out.hatColor
+  // A child's clothes were often cut down from a grown person's.
+  if (!ragged && chance(0.3)) colors = [colors[0], colors[0], colors[2], colors[3], colors[4]]
+  out.aid = 'none'
+  if (['knot', 'tankard', 'oar', 'lantern', 'book'].includes(out.carry) && age < 14) out.carry = 'none'
+  return colors
+}
+
 export function dressFor(d, rnd, context = {}) {
   const one = (xs) => pick(rnd, xs)
   const chance = (p) => rnd() < p
@@ -372,6 +420,7 @@ export function dressFor(d, rnd, context = {}) {
       : w({ knife: 40, purse: 35, keys: 10, none: 15 }))
   }
   if (rank === 'clergy') out.outerColor = c.black
+  if (age < 18) colors = dressChild(out, colors, { age, female, rule, rank, wet, indoors, one, chance, w, dyes, ragged })
   out.colors = colors.map((x) => x.toLowerCase())
   out.hatColor = out.hatColor.toLowerCase()
   out.outerColor = out.outerColor.toLowerCase()

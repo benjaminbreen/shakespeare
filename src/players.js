@@ -745,15 +745,26 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   // Shorter adults have substantial heads, wrists and ribcages at the
   // smaller scale. Grade them separately from the length of the bones.
   const height = profile.height / 177.5
-  const compact = 1 - height
-  const breadth = 0.905 + 0.148 * d.shoulders + 0.054 * d.weight + 0.315 * compact
-  const waist = min(1.47, 1 + 0.207 * d.waist + 0.225 * d.weight + 0.45 * compact)
+  // A child is not a small adult: the head is large for the body, the legs
+  // short, the shoulders narrow and the limbs slender. `youth` runs from 1
+  // at four years old to nothing at eighteen. Shortness in a child comes
+  // from age, so it does not thicken the body as it does in a short adult.
+  const youth = T.MathUtils.clamp((18 - (profile.age ?? 30)) / 14, 0, 1)
+  const compact = (1 - height) * (1 - T.MathUtils.smoothstep(youth, 0, 0.35))
+  const breadth = (0.905 + 0.148 * d.shoulders + 0.054 * d.weight + 0.315 * compact) * (1 - 0.1 * youth)
+  const waist = min(1.47, 1 + 0.207 * d.waist + 0.225 * d.weight + 0.45 * compact + 0.05 * youth)
   const bulk = 0.994 + 0.17 * d.weight + 0.045 * d.shoulders + 0.42 * compact
-  const hipSpan = 0.958 + 0.175 * d.hips + 0.105 * d.weight + 0.37 * compact
+  const hipSpan = (0.958 + 0.175 * d.hips + 0.105 * d.weight + 0.37 * compact) * (1 - 0.06 * youth)
   const arm = 0.941 + 0.126 * d.limbs + 0.084 * d.weight + 0.395 * compact
   const calfScale = 1.01 + 0.105 * d.limbs + 0.074 * d.weight + 0.375 * compact
-  const headSize = 1.055 + 0.56 * compact
-  const leg = 0.96 + 0.053 * d.legs - 0.114 * compact,
+  // A four-year-old's head is some 80 per cent of an adult's, on a body
+  // little more than half the height.
+  const headSize = T.MathUtils.lerp(
+    1.055 + 0.56 * (1 - height),
+    (1.055 * (1 - 0.2 * youth)) / height,
+    T.MathUtils.smoothstep(youth, 0, 0.3),
+  )
+  const leg = (0.96 + 0.053 * d.legs - 0.114 * compact) * (1 - 0.09 * youth),
     L = 0.438 * leg,
     hip = 2 * L + 0.079
   const torso = 1 - (hip - 0.936 + 0.177 * (headSize - 1)) / 0.639

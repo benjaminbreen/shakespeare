@@ -207,7 +207,8 @@ function drawGown(b, d, at, skirt, money) {
   const top = 0.545
   const point = (u, v, pad = 0) => {
     const y = mix(top, hem, v)
-    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : mix(0.22, 0.52, ramp(v, 0.1, 1))
+    // A small boy's long coat is closed to the hem.
+    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : (d.age ?? 30) < 7 ? 0.05 : mix(0.22, 0.52, ramp(v, 0.1, 1))
     return shell(mix(opening, tau - opening, u), y, pad)
   }
   b.kind = money >= 3 && !female ? K.velvet : K.cloth

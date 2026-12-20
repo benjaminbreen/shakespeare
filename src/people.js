@@ -672,7 +672,7 @@ export const roll = cast.map(
 )
 export const clone = (d) => JSON.parse(JSON.stringify(d))
 export const limits = (key) =>
-  key === 'age' ? [18, 79] : key === 'height' ? [134, 193] : key === 'wear' ? [0, 1] : [-1, 1]
+  key === 'age' ? [4, 79] : key === 'height' ? [95, 193] : key === 'wear' ? [0, 1] : [-1, 1]
 export function redraw(person, section, seed, cut, where = {}) {
   const d = clone(person),
     rnd = random(seed),
@@ -781,6 +781,21 @@ function complexion(rnd, rank, title, place, outdoors) {
   return { skin: tone(outdoors ? [15, 30, 35, 20] : [38, 36, 21, 5]), origin: 'english' }
 }
 
+// Height while growing, as a share of the height the child will reach.
+// Children in the 1590s were probably shorter for their age and grew for
+// longer than children now; these shares are rough and on the low side.
+const growth = {
+  boy: [[4, 0.57], [6, 0.64], [8, 0.7], [10, 0.76], [12, 0.81], [14, 0.86], [16, 0.93], [18, 0.99]],
+  girl: [[4, 0.6], [6, 0.68], [8, 0.74], [10, 0.8], [12, 0.87], [14, 0.94], [16, 0.98], [18, 1]],
+}
+function growing(age, female, grown) {
+  const table = growth[female ? 'girl' : 'boy']
+  const i = Math.max(0, table.findIndex(([a]) => a > age) - 1)
+  const [a0, f0] = table[i],
+    [a1, f1] = table[Math.min(i + 1, table.length - 1)]
+  return grown * (a1 > a0 ? f0 + ((f1 - f0) * (age - a0)) / (a1 - a0) : f0)
+}
+
 // A random Londoner of October 1593 from a seed and a context. The context
 // may give kind ('porter', 'waterman', 'player', 'woman'), female, rank (one
 // of options.rank), trade (a title such as 'Bookbinder' or a calling from
@@ -820,16 +835,23 @@ export function londoner(seed, where = {}) {
   const lift = { gentry: 2, merchant: 1.5, citizen: 0.8, clergy: 1, vagrant: -1.5, poor: -1 }[rank] || 0
   const shrink = Math.max(0, d.age - 60) * 0.12
   const [short, tall] = limits('height')
-  d.height = Math.round(Math.max(short, Math.min(tall, (female ? 157.5 : 169.5) + (female ? 6 : 6.5) * normal(rnd) + lift - shrink)))
+  const grown = (female ? 158 : 170) + (female ? 5.5 : 6.3) * normal(rnd) + lift - shrink
+  d.height = Math.round(Math.max(short, Math.min(tall, d.age < 18 ? growing(d.age, female, grown) : grown)))
+  if (d.age < 18) {
+    // Children: slight, unlined, beardless, and never grey.
+    d.weight = Math.round(100 * Math.min(d.weight, 0.1) * 0.6) / 100
+    d.stoop = 0
+    d.beard = d.age >= 16 && !female && seed % 3 === 0 ? 'shadow' : 'clean'
+  }
   // The old stoop and stiffen; the young stand straight.
   if (d.age >= 55) d.stoop = Math.round(100 * Math.min(1, Math.max(d.stoop, (d.age - 55) / 28 + 0.2 * rnd()))) / 100
-  else if (d.age < 35) d.stoop = Math.round(100 * Math.min(d.stoop, 0.2)) / 100
+  else if (d.age < 35) d.stoop = Math.round(100 * Math.min(d.stoop, 0.4)) / 100
   // Hair greys from the forties.
   const grey = d.age < 40 ? 0 : Math.min(0.95, (d.age - 40) / 30)
   if (rnd() < grey) d.hair = colors.hair[d.age > 62 && rnd() < 0.6 ? 7 : 6]
   else if (['#877867', '#d2c7ae'].includes(d.hair)) d.hair = colors.hair[2 + (seed % 4)]
   if (d.age < 30 && d.hairStyle === 'recede') d.hairStyle = female ? 'braid' : 'wave'
-  if (rank === 'apprentice') d.beard = seed % 3 ? 'clean' : 'shadow'
+  if (rank === 'apprentice' && d.age >= 16) d.beard = seed % 3 ? 'clean' : 'shadow'
   d.job = title
   Object.assign(d, dressFor(d, random(seed + 2), { place, ...where, trade: title, rank }))
   const outdoors = !!rule.work || ['poor', 'vagrant'].includes(rank)

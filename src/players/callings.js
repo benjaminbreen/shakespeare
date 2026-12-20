@@ -35,9 +35,9 @@ export const callings = [
   ['Goldsmith’s wife', 'f', 'merchant', { city: 3, helens: 1 }, [22, 34, 60], { gear: 'keys' }],
   ['Householder', 'm', 'citizen', { city: 6, east: 6, bank: 4, helens: 4 }, [26, 40, 70], {}],
   ['Housewife', 'f', 'citizen', { city: 8, east: 8, bank: 6, helens: 4, village: 2 }, [20, 34, 66], { gear: 'keys', carry: { basket: 3, none: 7 } }],
-  ['Apprentice', 'm', 'apprentice', { city: 16, east: 8, bank: 5, helens: 4 }, [15, 19, 24], { carry: { bundle: 1, basket: 1, none: 6 } }],
+  ['Apprentice', 'm', 'apprentice', { city: 16, east: 8, bank: 5, helens: 4 }, [14, 18, 24], { carry: { bundle: 1, basket: 1, none: 6 } }],
   ['Serving man', 'm', 'servant', { city: 7, east: 5, bank: 4, helens: 7, court: 30 }, [17, 26, 55], {}],
-  ['Maidservant', 'f', 'servant', { city: 10, east: 8, bank: 6, helens: 8, village: 2, court: 12 }, [15, 21, 35], { apron: 'linen', carry: { basket: 3, pail: 1, none: 5 } }],
+  ['Maidservant', 'f', 'servant', { city: 10, east: 8, bank: 6, helens: 8, village: 2, court: 12 }, [14, 20, 35], { apron: 'linen', carry: { basket: 3, pail: 1, none: 5 } }],
   ['Journeyman', 'm', 'artisan', { city: 7, east: 7, bank: 6, helens: 2 }, [19, 26, 45], { gear: 'tools' }],
   ['Craftsman', 'm', 'artisan', { city: 4, east: 6, bank: 5, helens: 2, village: 1 }, [24, 38, 66], { gear: 'tools' }],
   ['Craftsman’s wife', 'f', 'artisan', { city: 4, east: 6, bank: 5, helens: 1 }, [19, 32, 62], { carry: { basket: 2, none: 5 } }],
@@ -92,6 +92,15 @@ export const callings = [
   ['Husbandman', 'm', 'poor', { village: 12 }, [18, 36, 70], { kind: 'porter', work: true, gear: 'knife', aid: { staff: 1, none: 3 }, hats: { felt: 5, bonnet: 3, broad: 2 } }],
   ['Husbandman’s wife', 'f', 'poor', { village: 10 }, [18, 34, 68], { apron: 'linen', carry: { basket: 2, pail: 1, none: 2 }, hats: { kerchief: 3, coif: 4, broad: 3 } }],
   ['Yeoman', 'm', 'citizen', { village: 4 }, [26, 44, 70], { gear: 'purse', hats: { felt: 5, copotain: 3 } }],
+  // Children, about one in seven of those in the street by day: at play,
+  // on errands, minding a stall or begging. Fewer after dark.
+  ['Boy', 'm', 'poor', { city: 6, east: 7, bank: 8, village: 5, helens: 2 }, [4, 8, 13], { child: true, carry: { none: 6, basket: 1, bundle: 1 }, hour: { evening: 0.7, night: 0.1 } }],
+  ['Girl', 'f', 'poor', { city: 5, east: 6, bank: 7, village: 5, helens: 2 }, [4, 8, 13], { child: true, apron: 'linen', carry: { none: 5, basket: 2, pail: 1 }, hour: { evening: 0.7, night: 0.1 } }],
+  ['Citizen’s son', 'm', 'citizen', { city: 5, east: 3, bank: 2, helens: 3, village: 1 }, [4, 8, 13], { child: true, hour: { evening: 0.6, night: 0.05 } }],
+  ['Citizen’s daughter', 'f', 'citizen', { city: 5, east: 3, bank: 2, helens: 3, village: 1 }, [4, 8, 13], { child: true, carry: { basket: 1, none: 4 }, hour: { evening: 0.6, night: 0.05 } }],
+  ['Errand boy', 'm', 'servant', { city: 4, east: 2, bank: 3, helens: 2 }, [10, 12, 15], { child: true, carry: { basket: 2, bundle: 2, none: 1 }, hour: { night: 0.2 } }],
+  ['Stall girl', 'f', 'poor', { city: 3, east: 2, bank: 2 }, [9, 12, 15], { child: true, apron: 'linen', carry: { basket: 2, none: 1 }, hour: { evening: 0.5, night: 0 } }],
+  ['Beggar child', 'm', 'vagrant', { bank: 2, east: 2, city: 1 }, [5, 10, 15], { child: true, ragged: true, carry: { bowl: 1, none: 1 }, hour: { night: 0.2 } }],
 ]
 
 const hourOf = (h) =>

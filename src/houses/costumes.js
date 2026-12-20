@@ -84,7 +84,10 @@ function fit(role, seed, options) {
   const outdoor = options.outdoor ?? false
   const dinner = !!options.dinner
   const kind = role === 'lady' || role === 'maid' ? 'woman' : role === 'courtier' ? 'player' : 'porter'
-  const base = forGame(kind, seed)
+  // The body and face come from the street generator, as a grown person
+  // of the household's sort, so a household never draws a child's height.
+  const sort = { lady: 'Gentlewoman', maid: 'Maidservant', courtier: 'Gentleman' }[role] || 'Serving man'
+  const base = forGame(kind, seed, { trade: sort, place: 'court', age: options.age ?? 30 })
   let dyes = one(cloth[role])
   if (v === 4 && role === 'courtier') dyes = 'c98d38 f1cf8d 241d2b 573325 ece1c7'
   const colors = dyes.split(' ').map((q) => '#' + q)
