@@ -9,6 +9,7 @@ import { aleWindow, fish, garland } from './goods.js'
 import { panel as print } from './house-cloth.js'
 import { fabric } from './line-cloth.js'
 import { shopGlass } from './quarries.js'
+import { timber } from './craft.js'
 
 const { min, max, abs, hypot, ceil, floor, round, sin, PI } = Math
 const sides = [-1, 1]
@@ -20,12 +21,22 @@ const lime = [0xffedc5, 0xf8dfbb, 0xe6c28e, 0xf5e5cf, 0xf7ddb0, 0xd7b992, 0xe7c5
 const washes = [0xd77850, 0xefaa48, 0xcf7556, 0xe8b45b, 0xffe3a4, 0x81aaa1]
 const ochres = [0x95562e, 0xb17538, 0xbc874b, 0xbc5945, 0x9e4332]
 const colours = [0x196363, 0x38745a, 0x9c4030, 0x9e4528, 0xaf382c, 0x36624c, 0x286581]
+// Oiled or painted brown for the rich fronts, which keep their colour.
+// Every other frame takes the shared palette in craft.js (timber).
 const oaks = [0x68422c, 0x81583b, 0x634735, 0x705342, 0x594030, 0x976545, 0x694732]
 const ivories = [0xffeec6, 0xeec484, 0xe4b47c, 0xe5c48d, 0xeacd98]
 const tile = [0xeec1a1, 0xffead5, 0xffd1bd, 0xf5d8c9, 0xbfc2be, 0xc3a49c, 0xfff7ea]
-const glass = [0xe6dbb9, 0xafa99d, 0xddd9cd, 0xfeeedc, 0xc5cbc3]
+const glass = [0xdde2d4, 0xc8cfc3, 0xd5dacb, 0xe2e3d3, 0xc2c9bd]
 const pitch = (r, low, high) => low + r() * (high - low)
 const span = (a, b, t) => a + (b - a) * t
+// A fixed draw for one window or one patch of a house, the same on its near
+// and far versions and independent of the design's random sequence.
+const hash = (seed, k) => {
+  const v = sin(seed * 0.0137 + k * 78.233) * 43758.5453
+  return v - floor(v)
+}
+// Whether a light of a poorer house is left unglazed.
+const bare = (m, k, chance) => m.poor && hash(m.seed, k) < chance
 
 function design(o) {
   const seed = o.seed | 0
@@ -41,9 +52,16 @@ function design(o) {
   const thatch = farm && r() < 0.57 && n <= 2
   const jet = n > 1 && (!farm || r() < 0.22) ? pitch(r, 0.254, 0.53) : 0
   const wash = choose(r, r() < (city ? 0.58 : 0.43) ? washes : lime)
-  const frame = choose(r, oaks),
+  // One draw each for the timber and its shade, as before, so the rest of
+  // the design keeps its sequence. Waterside houses are tarred more often.
+  const place = o.waterside ? 'water' : city ? 'city' : 'country'
+  const wood = fine ? { kind: 'oiled', colour: choose(r, oaks) } : timber(r(), place, wash),
+    frame = wood.colour,
     stain = choose(r, colours)
-  const oak = tint(frame, 0.68 + r() * 0.34)
+  const shade = r()
+  const oak = tint(frame, wood.kind === 'limed' ? 0.97 + shade * 0.05 : wood.kind === 'oiled' ? 0.68 + shade * 0.34 : 0.84 + shade * 0.2)
+  // Poorer houses: some lights have a lath lattice or shutter, no glass.
+  const poor = !fine && hash(seed, 0.5) < (city ? 0.22 : district === 'edge' ? 0.55 : 0.45)
   const mould = fine ? choose(r, ivories) : choose(r, ochres)
   const stack = fine && r() < 0.55 ? 'pair' : r() < 0.3 && !farm ? 'diagonal' : 'plain'
   const roof = thatch ? 'straw' : r() < 0.12 && !city ? 'shingles' : 'tiles'
@@ -109,6 +127,8 @@ function design(o) {
     wash,
     oak,
     frame,
+    timber: wood.kind,
+    poor,
     stain,
     mould,
     studs,
@@ -160,6 +180,8 @@ const glazeUV = (w, h) => [w / 1.1, h / 1.34]
 function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = false) {
   const { line, plane, rect } = facade(b)
   const { oak, stain, mould, fine, near } = m
+  const lattice = kind === 'lattice'
+  if (lattice) c = 0xd3cab8
   const l = x - w / 2,
     r = x + w / 2,
     top = y + h,
@@ -185,7 +207,9 @@ function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = 
         rect(u, bar, paneZ - 0.016, 0.009, 0.023, 0.019, 0xbd8856, 'metal')
       }
     }
-  } else plane(left, right, y, top, paneZ, c, kind, glazeUV(right - left, h), [0.69, 0.82, 0.95, 0.78])
+  } else
+    plane(left, right, y, top, paneZ, c, kind,
+      lattice ? [(right - left) / 0.62, h / 0.62] : glazeUV(right - left, h), [0.69, 0.82, 0.95, 0.78])
   // Keep the lit windows of the ground and first floors, so their light
   // can be laid on the street outside: where the pane meets the ground
   // plan, which way is out, the width, and the floor.
@@ -360,7 +384,7 @@ function entrance(b, m, x, width, open) {
       h + 0.068,
       h + 0.36,
       0.061,
-      0xe9c492,
+      0xd8dacb,
       'glass',
       glazeUV(width, 0.292),
     )
@@ -739,19 +763,10 @@ function groundFront(b, m) {
     for (let k = 0; k < n; k++) {
       const x = span(start, end, (k + 0.5) / n),
         width = min(((farm ? 0.62 : 0.836) * W) / n, 2.48)
-      light(
-        b,
-        m,
-        x,
-        1.001,
-        0,
-        width,
-        m.city ? 1.351 : 1.171,
-        max(2, round(width / 0.454)),
-        choose(r, glass),
-        0,
-        r() < 0.64 ? 'glow' : 'glass',
-      )
+      const pane = choose(r, glass),
+        lit = r() < 0.64
+      const kind = !m.entry && bare(m, 7 + k, 0.35) ? 'lattice' : lit ? 'glow' : 'glass'
+      light(b, m, x, 1.001, 0, width, m.city ? 1.351 : 1.171, max(2, round(width / 0.454)), pane, 0, kind)
       if (m.entry) {
         const H = m.city ? 1.351 : 1.171
         plane(x - width / 2, x + width / 2, 1, 1 + H, -0.167, 0xffe8b9, 'glow', glazeUV(width, H))
@@ -814,6 +829,14 @@ function timberFloor(b, m, f, j) {
   } else line(-w / 2, top - 0.09, w / 2, top - 0.09, z + 0.015, 0.197, m.oak)
   if (!j) return
   plane(-w / 2, w / 2, y, top, z, m.wash, 'plaster', uvFor('plaster', w, h), [0.9, 0.94, 0.63, 0.75])
+  // A panel daubed and washed again since the rest, below the windows.
+  if (m.near && hash(m.seed, 100 + j) < 0.45) {
+    const pw = 0.42 + 0.45 * hash(m.seed, 110 + j),
+      px = span(-w / 2 + pw, w / 2 - pw, hash(m.seed, 120 + j))
+    const fresh = hash(m.seed, 130 + j) < 0.5
+    plane(px - pw / 2, px + pw / 2, y + 0.19, y + 0.5 + 0.08 * hash(m.seed, 140 + j), z + 0.005,
+      tint(m.wash, fresh ? 1.07 : 0.88), 'plaster', uvFor('plaster', pw, 0.35), fresh ? undefined : [0.86, 0.9, 1, 0.96])
+  }
   if (over) {
     b.face([-w / 2, y, z], [w / 2, y, z], [w / 2, y, z - over], [-w / 2, y, z - over], m.oak)
     if (m.near) {
@@ -870,7 +893,10 @@ function upperFront(b, m, f, j) {
     const x = -m.w / 2 + (k + 0.5) * bay
     const W = wLight * (1 + (r() - 0.5) * 0.086)
     const project = m.near && oriel === k ? min(0.432, W * 0.19) : 0
-    light(b, m, x, bottom, z, W, height, panes, choose(r, glass), project, r() < 0.349 ? 'glow' : 'glass')
+    const pane = choose(r, glass),
+      lit = r() < 0.349 ? 'glow' : 'glass'
+    const kind = oriel !== k && bare(m, 10 * j + k, 0.5) ? 'lattice' : lit
+    light(b, m, x, bottom, z, W, height, panes, pane, project, kind)
     if (!m.near) continue
     const half = bay / 2
     const low = bottom - 0.036,
@@ -893,7 +919,8 @@ function upperFront(b, m, f, j) {
     if (m.studs === 'close') {
       const n = Math.max(5, round(bay / 0.309))
       for (let i = 1; i < n; i++) {
-        const X = span(x - half, x + half, i / n)
+        // Hand-cut studs never stand quite evenly.
+        const X = span(x - half, x + half, i / n) + 0.05 * (hash(m.seed, 200 + 31 * j + i) - 0.5)
         line(X, y + 0.125, X, low, z + 0.031, 0.079, m.frame)
         line(X, high, X, y + h - 0.185, z + 0.021, 0.079, m.frame)
       }
@@ -936,16 +963,10 @@ function wallFrame(b, m, len, f, j, side) {
       const w = min(1.45, (next - x) * 0.58),
         X = (x + next) / 2
       plane(X - w * 0.5 - 0.058, X + w * 0.5 + 0.058, y + 0.95, y + 2.109, 0.034, m.oak)
-      plane(
-        X - w * 0.5,
-        X + w * 0.5,
-        y + 1.007,
-        y + 2.058,
-        0.048,
-        0xe1ccb8,
-        (j + i) % 3 === 0 ? 'glow' : 'glass',
-        glazeUV(w, 1.05),
-      )
+      // Side and back lights of a poorer house are often left unglazed.
+      const open = bare(m, 40 + 7 * j + i + (side ? len : 0), 0.6)
+      plane(X - w * 0.5, X + w * 0.5, y + 1.007, y + 2.058, 0.048, open ? 0xd3cab8 : 0xd9dccf,
+        open ? 'lattice' : (j + i) % 3 === 0 ? 'glow' : 'glass', open ? [w / 0.62, 1.05 / 0.62] : glazeUV(w, 1.05))
       rect(X, y + 1.521, 0.057, 0.068, 1.125, 0.065, m.frame)
       rect(X, y + 0.977, 0.052, w + 0.16, 0.087, 0.146, m.frame)
     } else if (backing) {
@@ -1019,7 +1040,7 @@ function gable(b, m, w, y, z, rise, front, offset, trim) {
     winY = y + 0.288
   if (attic) {
     plane(u - winW / 2 - 0.079, u + winW / 2 + 0.079, winY - 0.068, winY + winH + 0.065, z + 0.039, m.oak)
-    plane(u - winW / 2, u + winW / 2, winY, winY + winH, z + 0.057, 0xe2d6c1, 'glass', glazeUV(winW, winH))
+    plane(u - winW / 2, u + winW / 2, winY, winY + winH, z + 0.057, 0xd9dccf, 'glass', glazeUV(winW, winH))
     const count = max(2, ceil(winW / 0.371))
     for (let i = 0; i <= count; i++)
       rect(
