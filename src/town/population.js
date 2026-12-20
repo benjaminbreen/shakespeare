@@ -85,7 +85,8 @@ export function population({
     if (zone) s.zone = zone
     ;(zone || ground).people.push(s)
   }
-  const zoneOf = (s) => s.zone || ground
+  // Will's own `zone`, where a place gives one, is only his footing.
+  const zoneOf = (s) => (s.index && s.zone) || ground
   const roadOf = (s) => zoneOf(s).road
 
   const sim = {
@@ -119,8 +120,8 @@ export function population({
     alarm = null
     sim.locks.clear()
     for (const s of people) {
-      const away = s.index && s.until < period
-      s.away = !!away
+      // Will is away only while he is elsewhere or aboard (index.js).
+      s.away = s.index ? s.until < period : !!s.away
       if (!s.away && !(s.y > 0 || s.motion?.climb)) {
         const p = roadOf(s).outside(s, s.r + 0.015)
         s.x = p.x

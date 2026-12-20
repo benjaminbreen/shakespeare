@@ -40,7 +40,7 @@ strip <name> <keys> [n] [every]  hold keys and picture every few frames, e.g. st
 cam <ex ey ez> <ax ay az> [fov] · free
 click <text or selector> · type <selector> <text>
 shot <name> · sheet <name> [shots…] [cols=4]
-census [n] [seed] [cols] [front|back|side]   n generated people on plain ground: sheets census-bodies and census-faces, and a count of the variety
+census [n] [seed] [cols] [front|back|side] [place] [weather] [hour] [rank] [key=value]   n generated people on plain ground: sheets census-bodies and census-faces, and a count of the variety
 people · state [key] · view · prompt · panel · bench · errors
 expect <expression>          JavaScript over s (state), prompt, panel, view, census (the last census, e.g. census.maxShare.exact < 0.1)
 see <expression>             JavaScript run in the page, e.g. see document.body.dataset.theme === 'candle'
@@ -153,7 +153,18 @@ const commands = {
   async census(g, a, log) {
     const view = ['front', 'back', 'side'].find((v) => a.includes(v))
     const [n, seed, cols] = a.filter((v) => !isNaN(+v)).map(Number)
-    await g.census(n || 60, seed || 1, cols || 12, view)
+    // Any other words are the generator's context: a place, the weather, an
+    // hour, a rank, or key=value for anything else (trade=Waterman).
+    const where = {}
+    for (const w of a.filter((v) => isNaN(+v) && !['front', 'back', 'side'].includes(v))) {
+      if (w.includes('=')) where[w.split('=')[0]] = w.split('=').slice(1).join('=').replace(/_/g, ' ')
+      else if (['bank', 'city', 'east', 'court', 'village', 'helens'].includes(w)) where.place = w
+      else if (['clear', 'rain', 'mist'].includes(w)) where.weather = w
+      else if (['morning', 'noon', 'evening', 'night'].includes(w)) where.hour = w
+      else if (w === 'women' || w === 'men') where.female = w === 'women'
+      else where.rank = w
+    }
+    await g.census(n || 60, seed || 1, cols || 12, view, where)
   },
   async people(g, a, log) {
     const all = await g.people()

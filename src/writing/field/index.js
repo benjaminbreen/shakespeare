@@ -130,7 +130,8 @@ export function installField({
     chestStar = glint.marker(),
     whisperStar = glint.marker()
   const aim = new T.Object3D(),
-    point = new T.Vector3()
+    point = new T.Vector3(),
+    whisperer = new T.Vector3()
   root.name = 'Commonplace encounters'
   root.visible = false
   scene.add(root)
@@ -168,7 +169,7 @@ export function installField({
       stance = ''
     } else if (id === 'parrot') glint.burst(bird.position)
     else if (id === 'chest') glint.burst(point.copy(coffer.position).setY(0.36))
-    else if (id === 'whisper') glint.burst(point.copy(pair.a.root.position).setY(1.8))
+    else if (id === 'whisper') glint.burst(point.set(pair.a.x, 1.8, pair.a.z))
     prompt = ''
     collect(
       {
@@ -182,36 +183,34 @@ export function installField({
     )
   }
 
+  // The two at the pump go back to their day.
   function release() {
-    // assignCast reuses the same bodies across districts. Never put an old
-    // walking route on a body already reassigned by the host.
-    if (pair?.b.story === 'note' && !pair.b.path) pair.b.path = pair.route
+    if (pair) {
+      pair.free(pair.a)
+      pair.free(pair.b)
+    }
     pair = null
     listen = 0
   }
 
-  function stage(residents) {
-    const a = residents.find((m) => m.story === 'pump')
-    const b = residents.find((m) => m.story === 'note')
-    if (!a || !b || has('whisper')) return
-    pair = { a, b, route: b.path }
-    b.path = null
-    b.root.position.set(-19.56, 0.003, 8.3)
-    b.shade?.position.set(-19.56, 0.006, 8.3)
+  // Nan at the pump and Isabel beside her whisper until Will overhears
+  // them. The host keeps them there (`hold`) and lets them go (`free`).
+  function stage(frame) {
+    const a = frame.residents.find((m) => m.story === 'pump')
+    const b = frame.residents.find((m) => m.story === 'note')
+    if (!a || !b || has('whisper') || !frame.hold) return
+    pair = { a, b, free: frame.free }
+    frame.hold(a, -20.36, 10.16, b)
+    frame.hold(b, -19.56, 8.3, a)
   }
 
   function eavesdrop(p, dt, quiet) {
     whisperStar(null, 0, clock, 0, false)
     if (has('whisper')) release()
     if (!pair) return ''
-    const { a, b } = pair
-    const first = a.root.position,
-      second = b.root.position
-    const angle = atan2(second.x - first.x, second.z - first.z)
-    a.root.rotation.y = angle
-    b.root.rotation.y = angle + PI
+    const { a: first, b: second } = pair
     const d = hypot(first.x - p.x, first.z - p.z)
-    whisperStar(first, 2.07, clock, 0.59, d < 22)
+    whisperStar(whisperer.set(first.x, 0, first.z), 2.07, clock, 0.59, d < 22)
     const state = overheard(p, first, second, quiet)
     listen = state === 'clear' ? listen + dt : 0
     if (listen >= 1.65) {
@@ -237,7 +236,7 @@ export function installField({
       release()
       clock = 0
       cast = residents
-      if (helen && cast) stage(cast)
+      if (helen && cast) stage(frame)
     }
     const trading = !!frame.city && !district.roomAt(p.x, p.z)
     const household = district?.house?.active

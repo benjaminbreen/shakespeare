@@ -61,12 +61,23 @@ function wearOf(geometry, mesh) {
     for (let i = 0; i < n; i++) out[4 * i] = wear
     return out
   }
-  // The rest frame of every bone in the mesh's own space.
-  const frames = skeleton.boneInverses.map((inverse) =>
-    inverse.clone().invert().premultiply(mesh.bindMatrixInverse).invert(),
-  )
-  const local = new Float32Array(3 * n)
+  // The rest frame of every bone in the mesh's own space. A figure may be
+  // bound where it stands while its bones' inverses were taken at the
+  // origin, so try both readings and keep the one that puts each vertex
+  // near its own bone.
   const e = (m) => m.elements
+  const bound = skeleton.boneInverses.map((inverse) => inverse.clone().multiply(mesh.bindMatrix))
+  const spread = (list) => {
+    let sum = 0
+    for (let i = 0; i < n; i += 7) {
+      const m = e(list[skinIndex.getX(i)])
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+      sum += Math.hypot(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
+    }
+    return sum
+  }
+  const frames = spread(bound) <= spread(skeleton.boneInverses) ? bound : skeleton.boneInverses
+  const local = new Float32Array(3 * n)
   const low = new Map(),
     high = new Map()
   for (let i = 0; i < n; i++) {
@@ -101,12 +112,12 @@ function wearOf(geometry, mesh) {
         soil = 0.55 * (1 - ramp(above, 0, 0.04))
         // A linen collar greys where it rubs the neck.
         if (kind === kinds.linen) soil = Math.max(soil, 0.8 * (1 - ramp((high.get(key) ?? y) - y, 0, 0.025)))
-        gather = 0.45 * bell((y - 0.03) / 0.03)
+        gather = 0.7 * bell((y - 0.03) / 0.035)
       } else if (name === 'Elbow') {
         soil = 0.8 * (1 - ramp(above, 0, 0.035))
         gather = bell((y + 0.01) / 0.05) * (0.6 + 0.4 * ramp(z, -0.01, 0.02)) + 0.7 * (1 - ramp(above, 0, 0.05))
       } else if (name === 'Shoulder') {
-        gather = 0.75 * bell((y + 0.3) / 0.045) + 0.25 * bell((y + 0.02) / 0.025)
+        gather = 0.85 * bell((y + 0.3) / 0.05) + 0.6 * bell((y + 0.02) / 0.03)
       } else if (name === 'Thigh') {
         soil = 0.5 * (1 - ramp(above, 0, 0.03)) + 0.4 * bell((y + 0.42) / 0.06) * ramp(z, 0, 0.03)
         gather = 0.7 * (1 - ramp(above, 0, 0.06)) + 0.3 * bell((y + 0.05) / 0.04)

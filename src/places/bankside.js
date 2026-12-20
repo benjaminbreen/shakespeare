@@ -1,6 +1,6 @@
 // Bankside: the lane, the Crow, the quay and the river reach, the wherry
-// and its ferryman, and the thirteen people who live here. The figures of
-// the cast are also lent to the other walks outside the City.
+// and its ferryman. The thirteen people who live here and their day are
+// in bankside-folk.js, run by the town engine like everyone else's.
 //
 // Bankside is a place like the others (see place.js). It is built once at
 // the start and hidden, not disposed, when Will leaves London. It stands
@@ -11,16 +11,17 @@ import { footrest, pull } from '../rowing.js'
 import { floatHull, berths, swing, wherryCourse, rowingAt } from '../thames-water.js'
 import { makeReach, makeWherry } from '../reach.js'
 import { makeLane } from '../lane.js'
-import { quay, inn, contact } from '../inn.js'
+import { quay, inn } from '../inn.js'
 import { G, PI, sin, hypot, abs, min, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
-import { townsperson, place } from '../game/player.js'
+import { townsperson, place, wardrobe } from '../game/player.js'
+import { bankFolk } from './bankside-folk.js'
 import { say, display, close, help, toRose } from '../game/panels.js'
 import { cross } from '../game/crossing.js'
 import { blocked, screened } from './place.js'
 import { streetEntries } from './entries.js'
 import { lay } from '../world/ground.js'
-import { frame, toLocal, toWorld, yawToWorld, turnToWorld, midstream } from '../world/thames.js'
+import { frame, toLocal, toWorld, yawToWorld, midstream, boxToWorld } from '../world/thames.js'
 import { water, riverFront } from '../south/plan.js'
 
 // Bankside keeps its own numbers: the lane, the inn, the quay and the reach
@@ -33,8 +34,9 @@ const lift = frame.y
 
 // The solid boxes of the lane, the inn and the quay, in Bankside's numbers.
 const quayBlocks = []
+let solids = [],
+  solidsFrom = -1
 const eye = vec()
-export const cast = []
 export let boat, ferryman
 let bankside, reach, lane, room, row, feet, passenger
 // What Will has taken to heart on Bankside: Ned's king, and the book in the inn.
@@ -70,8 +72,20 @@ export const bank = {
   },
   root: null,
   blocks: quayBlocks,
-  people: [],
-  footing: { body: lift + 0.046, shade: lift + 0.057 },
+  // The same boxes in world metres, for the people and Will's footing
+  // (src/town/), and a group under Bankside's own that stands in world
+  // metres too, for the figures and the things Will can carry.
+  get solids() {
+    if (solidsFrom !== quayBlocks.length) {
+      solidsFrom = quayBlocks.length
+      solids = quayBlocks.map(boxToWorld)
+    }
+    return solids
+  },
+  stage: null,
+  // Its people, and talking to one of them.
+  folk: () => bankFolk(words, wardrobe),
+  talk: (m) => speak(m),
   // The six views of Bankside, in the order of the number keys. The last
   // stands close on Will, for a figure made in the Character Lab.
   starts: {
@@ -127,20 +141,9 @@ export const bank = {
     const [x, z] = toLocal(p.x, p.z)
     if (bank.entries.roomAt(x, z)) return
     const indoors = inCrow(x, z)
-    let best = 2.54
-    for (const m of cast) {
-      const a = m.root.position,
-        d = hypot(p.x - a.x, p.z - a.z)
-      if (
-        !s.inspecting &&
-        d < best &&
-        indoors === inInn(...toLocal(a.x, a.z)) &&
-        bank.free((p.x + a.x) / 2, (p.z + a.z) / 2, 0.02)
-      ) {
-        best = d
-        offer('Talk to ' + words[m.line][0], () => speak(m))
-      }
-    }
+    // A ladder, a cask to lift, or someone to talk to (src/town/).
+    const near = !s.inspecting && s.town.near()
+    if (near) offer(...near)
     if (z > 29.6 && abs(x) < 1.5) offer('Go to the Rose playhouse', toRose)
     if (indoors && hypot(x + 9.55, z - 9.73) < 2.24) offer('Read Ovid', book)
     // Two ways from the west stairs, one from the east.
@@ -176,6 +179,11 @@ export function openBankside() {
   bankside.position.set(frame.x, lift, frame.z)
   bankside.rotation.y = frame.turn
   scene.add(bankside)
+  bankside.updateMatrix()
+  bank.stage = new T.Group()
+  bank.stage.name = 'Bankside in world metres'
+  bank.stage.applyMatrix4(bankside.matrix.clone().invert())
+  bankside.add(bank.stage)
   // The south half of the river and Bankside's own ground. The north half
   // belongs to the City's patch (src/south/plan.js).
   lay(bank, {
@@ -203,7 +211,7 @@ export function buildWherry() {
   ferryman = townsperson('waterman', 39)
 }
 
-// The ferryman takes his seat and the oars, and the cast take their places.
+// The ferryman takes his seat and the oars.
 export function finishBankside() {
   boat.add(ferryman.root)
   ferryman.root.position.set(0, -0.017, 0.35)
@@ -214,43 +222,6 @@ export function finishBankside() {
   row = pull(ferryman, blades)
   feet = footrest(ferryman)
   passenger = footrest(G.will)
-  member('player', -2.35, 10.31, 1.02, 4, 'player')
-  member('woman', -6.66, 10.38, -0.58, 11, 'host')
-  member('porter', -5.87, 15.25, PI, 120, 'pot')
-  member('woman', 2, 9.02, -0.45, 27, 'silk')
-  member('porter', -3.16, 2.42, 0.31, 78, 'barge')
-  member('waterman', 10, 2.39, -0.84, 13, 'stair')
-  member('player', -18.96, 4.18, 1.59, 105, 'clerk')
-  member('woman', 16.8, 4.72, -2.46, 42, 'mercer')
-  member('woman', 26.42, 3.74, 1.83, 94, 'bookbinder')
-  member('woman', -4.91, 3.81, 0, 49, 'seller', { x: 12, z: 0, phase: 0.26 })
-  member('porter', 10, 2.64, 0, 64, 'apprentice', { x: 17, z: 0, phase: 2.87 })
-  member('player', 1.26, 20.7, 0, 66, 'reader', { x: 0, z: 10.5, phase: 2.3 })
-  member('porter', -1.51, 19.4, 0, 157, 'bailiff', { x: 0, z: 12.8, phase: 2.92 })
-  bank.people = cast.map((m) => ({ kind: m.kind, x: m.x, z: m.z, a: m.a, path: m.path }))
-  G.residents = cast
-}
-
-// A resident, placed by Bankside's numbers. A walker's path is the reach
-// of the walk either way along Bankside's x or z.
-function member(kind, x, z, a, seed, line, path) {
-  ;[x, z] = toWorld(x, z)
-  a = turnToWorld(a)
-  if (path) path = { x: -path.z, z: path.x, phase: path.phase }
-  const npc = townsperson(kind, seed)
-  npc.root.position.set(x, lift + 0.046, z)
-  npc.root.rotation.y = a
-  scene.add(npc.root)
-  npc.path = path
-  npc.a = a
-  npc.x = x
-  npc.z = z
-  npc.line = line
-  npc.kind = kind
-  npc.seed = seed
-  npc.shade = contact(scene, 0.94, 0.64)
-  cast.push(npc)
-  return npc
 }
 
 // The way its bow points as it lies: out over the water at every stair, so
@@ -281,6 +252,7 @@ export function board(kind, from = 0) {
     // Will's feet on the boards, once his pose for the frame is set.
     seat: passenger,
   }
+  G.town.aboard(true)
   boat.add(will.root)
   p.set(0, -0.019, -1.42)
   will.update(G.t, 0.55, 0, 'sit')
@@ -309,6 +281,7 @@ export function endRide() {
   G.dock = to === 1 ? 1 : 0
   scene.add(G.will.root)
   G.ride = null
+  G.town.aboard(false)
   bringAbout = 8
   G.will.update(G.t, 0.55, 0, 'idle')
   place(...toWorld(G.dock ? 29 : 0, -4.94), yawToWorld(G.dock ? 1.24 : 0), 0.105)
@@ -320,6 +293,7 @@ function land() {
   if (ride.to === 'north') {
     scene.add(G.will.root)
     G.ride = null
+    G.town.aboard(false)
     bringAbout = 8
     G.will.update(G.t, 0.55, 0, 'idle')
     cross('city')
@@ -451,7 +425,7 @@ export const words = {
   ],
 }
 function speak(m, reply = false) {
-  G.focus = m
+  G.focus = G.town.meet(m)
   const [name, job, a, b, c] = words[m.line]
   const responses = reply
     ? [['Fare you well.', close]]

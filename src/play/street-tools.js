@@ -1,11 +1,7 @@
-// The same two-handed props work away from the City. The lane keeps its
-// collision boxes in quay coordinates. The actor and the props use world
-// metres, even where the whole street has turned through a right angle.
-import * as T from 'three'
-import { streetProps } from './props.js'
-import { lanes } from '../cheap/course.js'
-import { toWorld, frame } from '../world/thames.js'
-import { streetSound } from '../sound.js'
+// Casks and pikes left about the walks outside the City, where Will can
+// pick them up as he does in Cheapside. Each place's town takes them as
+// its `goods` (src/town/). Bankside's are given in its own numbers.
+import { toWorld } from '../world/thames.js'
 
 const positions = {
   bank: [[-2.98, 24.85], [2.78, 22.6], [22.05, 5.19], [-22.56, 4.93]],
@@ -16,40 +12,11 @@ const positions = {
   magpie: [[5.68, 13.32]],
 }
 
-function north(b) {
-  const box = { ...b, x: frame.x - b.Z, X: frame.x - b.z, z: frame.z + b.x, Z: frame.z + b.X }
-  if (b.parts) Object.defineProperty(box, 'parts', { get: () => b.parts.map(north) })
-  return box
-}
-
-export function outfit(place, actor, heading, say) {
-  if (!positions[place.id]) return
+// The goods of a place in world metres: a cask, and a pike leaning by it.
+export function goods(place) {
   const bank = place.id === 'bank'
-  const items = positions[place.id].flatMap(([x, z]) => [
+  return (positions[place.id] || []).flatMap(([x, z]) => [
     ['barrel', ...(bank ? toWorld(x, z) : [x, z])],
     ['pike', ...(bank ? toWorld(x + 0.45, z) : [x + 0.45, z])],
   ])
-  const group = new T.Group()
-  group.name = 'Casks and pikes'
-  if (bank) {
-    place.root.updateMatrix()
-    group.applyMatrix4(place.root.matrix.clone().invert())
-  }
-  place.root.add(group)
-  const road = lanes(bank ? place.blocks.map(north) : place.blocks, false)
-  const will = { index: 0, r: 0.282, d: { height: actor.height * 177 }, vx: 0, vz: 0, angle: 0 }
-  const sim = {
-    clock: 0, people: [will],
-    limits: { minX: -500, maxX: 500, minZ: -500, maxZ: 500 },
-  }
-  const props = streetProps(group, { sim, will, road, folk: [] }, actor, { heading, say },
-    (name, p) => streetSound(name, 0.76, 0, p), place.entries, items)
-  props.update = (dt, p, walker) => {
-    const { y, angle, vx, vz } = walker
-    Object.assign(will, { x: p.x, z: p.z, y, angle, vx, vz })
-    sim.clock += dt
-    props.step(dt)
-    if (props.held) walker.angle = will.angle
-  }
-  return props
 }

@@ -7,12 +7,12 @@ import {
   Frustum, Matrix4, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, CircleGeometry, SphereGeometry, BackSide,
 } from 'three'
 import { makePerson } from '../players.js'
-import { forGame, roll } from '../people.js'
+import { londoner, roll } from '../people.js'
 import { world, cam, renderer, lite, scene } from './stage.js'
-import { wardrobe, inRoom, place, roamMoves } from './player.js'
+import { wardrobe, inRoom, place } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
 import { tips } from './pointer.js'
-import { cast, ferryman, words, heard, read } from '../places/bankside.js'
+import { bank, ferryman, heard, read } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
 import { frame, toLocal } from '../world/thames.js'
 import { paused } from './front.js'
@@ -26,9 +26,11 @@ import { pace } from './stage.js'
 // The census draws a crowd of generated people for judging variety. This is
 // the one place that asks the generator for a person, so a new generator
 // needs only this function changed.
-function generate(kind, seed, index) {
-  const profile = { ...forGame(kind, seed), streetDetail: true, slot: 4600 + index }
-  return { profile, actor: makePerson(kind, profile.slot, profile) }
+// `where` is the generator's context: place, weather, hour, rank or trade.
+function generate(kind, seed, index, where = {}) {
+  // With a rank or trade asked for and no kind, the generator chooses the sex and kind.
+  const profile = { ...londoner(seed, kind ? { kind, ...where } : where), streetDetail: true, slot: 4600 + index }
+  return { profile, actor: makePerson(profile.kind, profile.slot, profile) }
 }
 // The mix a street gets: women about two in five, the men's kinds sharing the rest.
 function streetKinds(n, seed) {
@@ -44,20 +46,20 @@ function streetKinds(n, seed) {
 function census() {
   let stage = null
   const out = {
-    start(n, seed) {
+    start(n, seed, where = {}) {
       if (stage) out.stop()
       const root = world3()
       const group = new Group()
       group.name = 'census'
       const sun = [...lights()].find((l) => l.isDirectionalLight && l.intensity > 0)
       const toSun = sun ? sun.position.clone().sub(sun.target.position) : vec(0, 1, 1)
-      const kinds = streetKinds(n, seed)
+      const kinds = where.rank || where.trade || where.female !== undefined ? Array(n).fill(undefined) : streetKinds(n, seed)
       const people = kinds.map((kind, i) => {
         const id = (seed + 1543 * (i + 1)) & 0x7fffffff
-        const { profile, actor } = generate(kind, id, i)
+        const { profile, actor } = generate(kind, id, i, where)
         actor.root.visible = false
         group.add(actor.root)
-        return { id, kind, profile, actor }
+        return { id, kind: profile.kind, profile, actor }
       })
       const ground = new Mesh(new CircleGeometry(60, 48), new MeshLambertMaterial({ color: 0xaaa393 }))
       ground.rotation.x = -Math.PI / 2
@@ -134,10 +136,12 @@ export function startHooks() {
       theft: G.thief?.debug(),
       house: G.place.household?.debug(G.p),
       city: G.city?.debug(),
+      // The people of a place outside the City (the City's are under `city`).
+      town: G.city ? undefined : G.town.debug(),
       writing: G.district?.close?.writer?.group.visible,
       merchant: G.writing?.near()?.id,
       equipment: G.writing?.worn(),
-      motion: G.city?.moves.debug() || roamMoves.debug(),
+      motion: G.town.moves.debug(),
       stream: G.district?.stream?.stats(),
       yaw: G.yaw,
       pitch: G.pitch,
@@ -170,7 +174,7 @@ export function startHooks() {
       read,
       draws: renderer.info.render.calls,
       tri: renderer.info.render.triangles,
-      profiles: wardrobe ? [G.will, ...cast, ferryman].map((p) => p.profile) : undefined,
+      profiles: wardrobe ? [G.will.profile, ...bank.town.world.folk.map((s) => s.d), ferryman.profile] : undefined,
       t: G.t,
       ready: G.ready,
     })
@@ -214,13 +218,7 @@ export function startHooks() {
       [G.will, 'Will'],
       ...(G.place.heist ? [[G.place.heist.guard.actor, 'Ned', 'Watchman']] : []),
       ...(G.place.household?.people || []).filter((m) => m.root.visible).map((m) => [m, m.name, m.trade]),
-      ...(G.city
-        ? G.city.portraits()
-        : G.residents.map((m) => [
-            m,
-            G.place.who(m)?.name || words[m.line]?.[0] || m.kind,
-            m.story || m.line,
-          ])),
+      ...G.town.portraits(),
     ]
     const framing = {
       face: [0.075, 0, 0.82, 27],

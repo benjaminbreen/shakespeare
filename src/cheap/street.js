@@ -1,4 +1,4 @@
-import { decks } from '../play/scaffold.js'
+import { decks, staging } from '../play/scaffold.js'
 import { catAtCheap } from '../play/cat.js'
 import { label } from './households.js'
 import * as T from 'three'
@@ -11,7 +11,7 @@ import { city } from './clock.js'
 import { heightAt } from '../world/ground.js'
 import { distance, point } from './course.js'
 import { market } from './market.js'
-import { business } from './business.js'
+import { business } from '../town/trade.js'
 import { chat, records } from './tales.js'
 import { creatures } from '../things/catalogue.js'
 import { S } from '../settings.js'
@@ -60,8 +60,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const { clips } = book
   let film = null,
     selectTime = -99,
-    bumped = '',
-    lastHeard = -1
+    bumped = ''
   const coin = purse()
   const people = town({
     ...city({
@@ -95,8 +94,8 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       covered: (x, z) => Math.abs(x) < 6 && Math.abs(z + 73.5) < 1.5,
     },
     entries: place.entries,
-    climb: { scaffold: true, decks: [...decks, ...place.entries.decks] },
-    trade: (figure, s) => (s.job === 'water' ? waterBearer(figure) : business(figure, s.job, s.d.slot)),
+    climb: { ladders: staging, hurdles: decks, course: { decks: [...decks, ...place.entries.decks] } },
+    trade: (figure, s) => (s.job === 'water' ? waterBearer(figure) : business(figure, s.job, s.d.slot, { herbs: s.d.name === 'Joan', sings: s.d.name === 'Rose' })),
     card: (s) => ({
       kind: proper(s.title || s.job || 'Londoner'),
       name: s.name,
@@ -156,7 +155,6 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
   const effect = people.effect
   const pane = $('cheap'),
-    banner = $('echo'),
     sign = $('finder'),
     job = $('hue'),
     collect = $('keepAct')
@@ -173,6 +171,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const caption = () => ($('county').textContent = ['Market morning', 'Sundown', 'Moonlight'][world.period])
   function day(period) {
     const layout = people.day(period)
+    ui.layout?.(layout)
     place.booths.visible = period === 0
     if (!absent) caption()
     return layout
@@ -218,7 +217,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     pane.hidden = on
     document.body.classList.toggle('cheap', !on)
     if (!on) caption()
-    else banner.hidden = sign.hidden = collect.hidden = true
+    else sign.hidden = collect.hidden = true
     people.leave(on)
   }
   function speak(s, line, choices, source = chat[s.name][0]) {
@@ -718,19 +717,11 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     if (!target || (world.period > 0 && target === sim.byName.James)) return null
     return { x: target.x, z: target.z, name: goalName(target) }
   }
-  function update(cam, mode, hidden, listening = false) {
+  // The line Will overhears is returned for the game's caption.
+  function update(cam, mode, hidden) {
     pane.hidden = !!mode || hidden
     const s = people.update(cam, mode, pane.hidden)
-    if (mode || pane.hidden) return
-    banner.hidden = !s || listening
-    if (s) {
-      if (s.speech.id !== lastHeard) {
-        lastHeard = s.speech.id
-        $('voice').textContent = s.name
-        $('words').textContent = s.speech.line
-      }
-      anchor(banner, s, (2.04 * s.d.height) / 177.5 + 0.17, cam)
-    }
+    if (mode || pane.hidden) return null
     const step = score.stage
     const inTavern = place.roomAt(will.x, will.z)?.key === 'paulshead'
     job.hidden = inTavern || (world.period > 0 && !inWest())
@@ -778,6 +769,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     collect.hidden = !clips.latest || clips.latest.keeping || sim.clock - selectTime >= 8.6
     if (!collect.hidden) $('movement').textContent = bumped
     $('scraps').textContent = ui.countNotes() ?? 0
+    return s
   }
   function debug() {
     const { props, motion, clock, models, hits, actors } = people.debug()
@@ -845,5 +837,12 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     debug,
     portraits: people.portraits,
     things: people.things,
+    // The rest of the town's own API, so the game asks the City as it asks
+    // any other place (src/town/README.md).
+    aboard: people.aboard,
+    stride: people.stride,
+    meet: people.meet,
+    figure: people.figure,
+    drawn: people.drawn,
   }
 }

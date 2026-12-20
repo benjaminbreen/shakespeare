@@ -103,7 +103,7 @@ export function roads(scene, finish) {
 
         // A short overlap prevents flicker when reversing in the arch.
         // Finish any jump before changing the character controller.
-        const actor = city?.world.will || g.traveller
+        const actor = g.walker
         if (d < .24 || side > 4.65 || actor.motion.air || actor.motion.grip) continue
         if (gate.forward(p.x + actor.vx, p.z + actor.vz) <= d) continue
         waiting.delete(gate.next)

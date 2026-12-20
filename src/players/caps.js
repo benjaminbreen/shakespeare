@@ -131,21 +131,27 @@ export function headwear(b, d) {
   const { hat, hatColor, colors, fine } = d
   const crown = (rows) => round(rows, fine ? 3 : 2)
   const under = d.under || 'none'
-  if (hat === 'coif' || hat === 'hood' || under !== 'none') coif(b, d)
+  if (['coif', 'hood', 'rail', 'mantle', 'kerchief'].includes(hat) || under !== 'none') coif(b, d)
   if (under === 'forehead') foreheadCloth(b)
   if (hat === 'none' || hat === 'coif') return
   const cloth = hatColor
   const edge = tint(cloth, 0.59)
   b.kind = K.cloth
 
-  if (hat === 'hood') {
-    // A cloth hood over the coif, set back from the brow so the linen shows,
-    // falling in a short cape over the shoulders.
-    b.kind = K.cloth
+  if (hat === 'hood' || hat === 'rail' || hat === 'mantle') {
+    // Three soft coverings drawn the same way over the coif: a cloth hood
+    // set back from the brow with a short cape; a linen rail laid over the
+    // head and falling loose to the shoulders; and a cloak drawn up over
+    // the head, which comes forward and meets the cloak at the neck.
+    const rail = hat === 'rail',
+      mantle = hat === 'mantle'
+    b.kind = rail ? K.linen : K.cloth
+    const front = mantle ? 0.7 : rail ? 0.78 : 0.86
     const reach = (a) => {
       const x = abs(a)
-      return x < 1.0 ? 0.86 + 0.05 * x : mix(0.91, 2.2, ss((x - 1.0) / 0.5))
+      return x < 1.0 ? front + 0.05 * x : mix(front + 0.05, 2.2, ss((x - 1.0) / 0.5))
     }
+    const grow = mantle ? 0.04 : rail ? 0.034 : 0.03
     sheet(
       b,
       48,
@@ -154,49 +160,126 @@ export function headwear(b, d) {
         const a = PI * (2 * u - 1)
         const t = v * reach(a)
         const back = max(0, -cos(a))
-        const p = skull(a, t, 0.03 + 0.012 * back * v + 0.002 * sin(9 * a) * v)
+        const p = skull(a, t, grow + (rail ? 0.02 : 0.012) * back * v + (rail ? 0.004 : 0.002) * sin(9 * a) * v)
         return [...p, 0.86 + 0.1 * cos(t)]
       },
       cloth,
       { wrap: true },
     )
     // The cape: from below the ears out over the shoulders.
+    const drop = mantle ? -0.17 : rail ? -0.2 : -0.11
+    const spread = mantle ? 0.22 : rail ? 0.23 : 0.19
     sheet(
       b,
       48,
       8,
       (u, v) => {
-        const a = mix(1.02, tau - 1.02, u)
-        const fold = 1 + 0.05 * sin(13 * a + 3 * v) * v
-        const top = skull(a, reach(1.6), 0.028)
-        const x = sin(a) * mix(abs(top[0]) / max(0.01, abs(sin(a))), 0.2, v) * fold
+        const a = mix(rail ? 0.85 : 1.02, tau - (rail ? 0.85 : 1.02), u)
+        const fold = 1 + (rail ? 0.08 : 0.05) * sin((rail ? 9 : 13) * a + 3 * v) * v
+        const top = skull(a, reach(1.6), grow - 0.002)
+        const x = sin(a) * mix(abs(top[0]) / max(0.01, abs(sin(a))), spread, v) * fold
         const z = cos(a) * mix(0.13, 0.17, v) * fold - 0.03
-        return [mix(top[0], x, ss(v * 1.4)), mix(top[1], -0.165, v), mix(top[2], z, ss(v * 1.4)), 0.84 + 0.12 * (fold - 1) * 10]
+        return [mix(top[0], x, ss(v * 1.4)), mix(top[1], drop, v), mix(top[2], z, ss(v * 1.4)), 0.84 + 0.12 * (fold - 1) * 10]
       },
       cloth,
     )
     // A folded edge round the face.
+    if (!rail)
+      sheet(
+        b,
+        30,
+        2,
+        (u, v) => {
+          const a = mix(-1.25, 1.25, u)
+          return [...skull(a, reach(a) * (0.94 + 0.06 * v), grow + 0.003), 1.05]
+        },
+        mantle ? tint(cloth, 0.8) : edge,
+      )
+    return
+  }
+  if (hat === 'kerchief') {
+    // A linen kerchief over the coif, folded to a triangle, its point
+    // hanging at the nape and its ends tied under the chin.
+    b.kind = K.linen
+    const reach = (a) => {
+      const x = abs(a)
+      return x < 1.0 ? 0.9 + 0.06 * x : mix(0.96, 2.05, ss((x - 1.0) / 0.6))
+    }
     sheet(
       b,
-      30,
-      2,
+      44,
+      9,
       (u, v) => {
-        const a = mix(-1.25, 1.25, u)
-        return [...skull(a, reach(a) * (0.94 + 0.06 * v), 0.033), 1.05]
+        const a = PI * (2 * u - 1)
+        const t = v * reach(a)
+        const back = max(0, -cos(a))
+        const p = skull(a, t, 0.026 + 0.004 * sin(7 * a + 2 * v) * v + 0.006 * back * v)
+        return [...p, 0.9 + 0.08 * cos(t)]
       },
-      edge,
+      cloth,
+      { wrap: true },
+    )
+    // The point behind.
+    sheet(
+      b,
+      10,
+      4,
+      (u, v) => {
+        const a = PI + (2 * u - 1) * mix(0.9, 0.02, v)
+        const p = skull(a, reach(PI), 0.03)
+        return [p[0], p[1] - 0.07 * v, p[2] - 0.012 * v, 0.85]
+      },
+      cloth,
+    )
+    // The ends, tied under the chin.
+    for (const side of [-1, 1])
+      sweep(
+        b,
+        [
+          [...skull(side * 1.45, 1.9, 0.03).slice(0, 3), 0.008],
+          [side * 0.05, -0.02, 0.06, 0.007],
+          [side * 0.012, -0.035, 0.085, 0.006],
+        ],
+        tint(cloth, 0.95),
+        5,
+      )
+    return
+  }
+  if (hat === 'square') {
+    // A minister's square cap: a close black cap rising to a flat top
+    // with four corners, to the front, back and sides.
+    b.kind = K.cloth
+    rings(
+      b,
+      40,
+      crown([
+        [0.12, 0.112, 0.124, 0, -0.014],
+        [0.135, 0.12, 0.134, 0, -0.014],
+        [0.2, 0.124, 0.138, 0, -0.014],
+        [0.236, 0.13, 0.142, 0, -0.014],
+        [0.246, 0.13, 0.142, 0, -0.014],
+        [0.25, 0, 0, 0, -0.014],
+      ]),
+      cloth,
+      ([x, y, z, l], a) => {
+        const corner = abs(cos(2 * a)) ** 3
+        const k = y > 0.18 ? 1 + 0.32 * corner * ss((y - 0.18) / 0.05) : 1
+        return [x * k, y + 0.006 * corner * ss((y - 0.2) / 0.04), z * k + (k - 1) * 0.014, l * (0.9 + 0.1 * corner)]
+      },
     )
     return
   }
-  if (hat === 'felt' || hat === 'copotain') {
+  if (hat === 'felt' || hat === 'copotain' || hat === 'broad') {
     // Felt with a shaped crown and a cord or ribbon band. The crown height,
     // brim and band vary from hat to hat; the copotain has a tall crown.
     const k = Math.abs(Math.sin((d.seed || 1) * 7.31))
-    const tall = hat === 'copotain'
-    const height = tall ? 0.31 + 0.04 * k : 0.215 + 0.05 * k
+    const tall = hat === 'copotain',
+      broad = hat === 'broad'
+    // A broad hat has a low crown and a wide brim against sun and rain.
+    const height = tall ? 0.31 + 0.04 * k : broad ? 0.2 + 0.02 * k : 0.215 + 0.05 * k
     const top = 0.056 + 0.01 * k
-    const width = tall ? 0.07 + 0.02 * ((d.seed * 3) % 2) : [0.058, 0.076, 0.098][d.seed % 3]
-    brim(b, cloth, false, fine, width, 0.35)
+    const width = tall ? 0.07 + 0.02 * ((d.seed * 3) % 2) : broad ? 0.125 + 0.02 * k : [0.058, 0.076, 0.098][d.seed % 3]
+    brim(b, cloth, false, fine, width, broad ? 0.12 : 0.35)
     const h = (y) => 0.146 + (y - 0.146) * ((height - 0.146) / (0.256 - 0.146))
     // The copotain narrows like a sugarloaf to a small rounded top; the
     // lower felt has a gently domed crown.
