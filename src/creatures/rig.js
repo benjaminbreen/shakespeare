@@ -15,7 +15,8 @@ export function herd(root, name) {
     idx = [],
     bones = [],
     weights = [],
-    joints = []
+    joints = [],
+    inverses = []
   const top = new T.Bone()
   // A bone under `parent` at (x, y, z). `draw(b)` fills a Batch in the
   // bone's own frame. Every bin of the batch goes into the one mesh.
@@ -41,8 +42,53 @@ export function herd(root, name) {
         joints.push(index, 0, 0, 0)
       }
     }
-    if (any) bones.push(bone)
+    if (any) {
+      bones.push(bone)
+      inverses.push(new T.Matrix4())
+    }
     return bone
+  }
+  // A bone whose vertices are given in a shared model frame rather than its
+  // own: `rest` is the bone's matrix in that frame at rest. Skinned bodies
+  // blend between such bones, so a neck can bend without a seam.
+  const bound = new Map()
+  function bind(bone, rest) {
+    if (bound.has(bone)) return bound.get(bone)
+    const index = bones.length
+    bones.push(bone)
+    inverses.push(rest.clone().invert())
+    bound.set(bone, index)
+    bone.userData.rest = rest.clone()
+    return index
+  }
+  // Add a skinned surface: positions in the model frame, up to four
+  // [bone, weight] pairs a vertex. The bones must have been bound.
+  function skin(data) {
+    const offset = pos.length / 3
+    pos.push(...data.pos)
+    norm.push(...data.norm)
+    col.push(...data.color)
+    for (const i of data.index) idx.push(i + offset)
+    for (let v = 0; v < data.pos.length / 3; v++) {
+      for (let k = 0; k < 4; k++) {
+        const b = data.bones[v * 4 + k]
+        joints.push(b ? bound.get(b) : 0)
+        weights.push(b ? data.weights[v * 4 + k] : 0)
+      }
+    }
+  }
+  // Draw rigid parts in a bound bone's own frame, landing in the model frame;
+  // or, given `frame`, in that frame of the model.
+  function on(bone, draw, frame = null) {
+    const rest = bone.userData.rest
+    const b = new Batch()
+    b.frame = (frame || rest).clone()
+    draw(b)
+    for (const data of b.bins.values()) {
+      if (!data.pos.length) continue
+      const n = data.pos.length / 3
+      skin({ ...data, bones: Array.from({ length: n * 4 }, (_, i) => (i % 4 ? null : bone)), weights: Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)) })
+    }
   }
   function bake(radius = 400) {
     const geometry = raw(pos, null, idx, norm)
@@ -61,17 +107,14 @@ export function herd(root, name) {
     mesh.add(top)
     root.add(mesh)
     mesh.bind(
-      new T.Skeleton(
-        bones,
-        bones.map(() => new T.Matrix4()),
-      ),
+      new T.Skeleton(bones, inverses),
       new T.Matrix4(),
     )
     mesh.boundingSphere = new T.Sphere(new T.Vector3(), radius)
     mesh.computeBoundingSphere = () => {}
     return mesh
   }
-  return { top, joint, bake, count: () => pos.length / 3 }
+  return { top, joint, bind, skin, on, bake, count: () => pos.length / 3 }
 }
 
 // A body drawn from cross-sections along +Z. Each ring is [z, y, w, h, k],
