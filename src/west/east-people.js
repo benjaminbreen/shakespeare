@@ -1,7 +1,7 @@
 // A small company for the lanes beyond the old market. These routes
 // leave the centres of the three long streets and the gateway free.
 import { Group, MathUtils } from 'three'
-import { distant } from '../cheap/distant.js'
+import { distant } from '../town/distant.js'
 import { makePerson } from '../players.js'
 import { forGame } from '../people.js'
 import { contact } from '../inn.js'
@@ -61,7 +61,7 @@ export function eastPeople(root, seed) {
   const company = []
   function citizen(kind, until) {
     const index = company.length
-    const d = { ...forGame(kind, (seed + 1543 * (index + 1)) & 0x7fffffff) }
+    const d = { ...forGame(kind, (seed + 1543 * (index + 1)) & 0x7fffffff, { place: 'east' }) }
     d.streetDetail = true
     d.slot = 4600 + index
     const s = { index, d, speed: 0, shift: 0, offset: random() * 93, until }
@@ -94,7 +94,9 @@ export function eastPeople(root, seed) {
   function keeper(kind, x, z, facing) {
     const s = citizen(kind, 18)
     Object.assign(s, { x, z, facing })
+    // Keepers work at the counter: an apron, no cloak or gown over it.
     s.d.apron = s.d.female ? 'linen' : 'leather'
+    s.d.outer = 'none'
     if (s.d.female) {
       s.d.hat = 'coif'
       // The cloth sellers need to see past a tall stack of folded wool.

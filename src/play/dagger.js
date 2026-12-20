@@ -227,7 +227,7 @@ export function duel({ root, will, caught, say }) {
     last.z = p.z
   }
   function see(g, state, dt) {
-    const { p, moving, traveller: s } = g
+    const { p, moving, walker: s } = g
     const d = distance(v, p)
     const forward = cos(bearing(v, p) - man.root.rotation.y)
     const cover = state.hidden || p.y > 1.68 || screened(v, p)
@@ -257,7 +257,7 @@ export function duel({ root, will, caught, say }) {
   function chance(g, state) {
     const p = g.p,
       d = distance(v, p),
-      m = g.traveller.motion
+      m = g.walker.motion
     if (state.hidden || m.grip || m.climb || phase === 'down' || phase === 'caught') return ''
     const perched = onDeck(awning, p.x, p.z) && p.y >= awning.top - 0.06
     if ((perched || m.air) && p.y > 0.45 && d < 3.85 && !screened(v, p)) return 'dive'
@@ -274,7 +274,7 @@ export function duel({ root, will, caught, say }) {
     }
     const choice = chance(g, state)
     if (!choice) return false
-    const s = g.traveller
+    const s = g.walker
     traveller = s
     if (choice === 'dive' && code !== 'KeyQ') return false
     s.motion.queue = s.motion.skid = 0
@@ -296,7 +296,7 @@ export function duel({ root, will, caught, say }) {
   // Gravity and collision stay in the normal controller. Integrate its
   // drag over the remaining fall so the feet aim just short of the guard.
   function steer(g) {
-    const { p, traveller: s } = g
+    const { p, walker: s } = g
     const vy = s.motion.vy
     const time = (vy + sqrt(vy * vy + 35.6 * max(0, s.y))) / 17.8
     const speed = clamp(((distance(p, v) - 0.83) * 1.7) / max(0.08, 1 - Math.exp(-1.7 * time)), 0, 7.6)
@@ -317,7 +317,7 @@ export function duel({ root, will, caught, say }) {
     }
   }
   function player(g, state, dt) {
-    const { p, traveller: s } = g
+    const { p, walker: s } = g
     if (!move) return
     if (move === 'dive') {
       if (s.motion.air && !s.motion.grip) return steer(g)
@@ -367,7 +367,7 @@ export function duel({ root, will, caught, say }) {
     change('recover')
     if (
       state.hidden ||
-      g.traveller.motion.grip ||
+      g.walker.motion.grip ||
       distance(v, p) > 1.68 ||
       p.y > 1.08 ||
       cos(bearing(v, p) - man.root.rotation.y) < 0.41 ||
@@ -381,7 +381,7 @@ export function duel({ root, will, caught, say }) {
       return
     }
     streetSound('bump', 1, 0)
-    if (move === 'dive') g.traveller.diving = false
+    if (move === 'dive') g.walker.diving = false
     start('hurt')
     stop = 0.064
     if (--willPoints <= 0) change('caught')
@@ -500,7 +500,7 @@ export function duel({ root, will, caught, say }) {
     if (state.hidden) return ''
     if (choice === 'dive') return 'Q · Drop strike'
     if (choice === 'seize') return 'Q · Silent disarm'
-    if (!g.traveller.motion.air && g.p.y >= 2.1 && onDeck(awning, g.p.x, g.p.z))
+    if (!g.walker.motion.air && g.p.y >= 2.1 && onDeck(awning, g.p.x, g.p.z))
       return 'Wait for him to pass below'
     if (phase === 'wind') {
       meter = age / windup
@@ -531,7 +531,7 @@ export function duel({ root, will, caught, say }) {
     return ''
   }
   function update(dt, g, state) {
-    const { p, traveller: s } = g
+    const { p, walker: s } = g
     traveller = s
     const x = v.x,
       z = v.z

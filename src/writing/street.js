@@ -208,7 +208,7 @@ export function street({ host, field, has, collect, open, active, record, save, 
     add = document.createElement('button')
   add.textContent = '＋ Keep line'
   add.style.cssText =
-    'display:block;pointer-events:auto;color:#ffe29e;margin:auto;padding:.35em;font:15px Archivo'
+    'display:inline;pointer-events:auto;color:#ffe29e;margin-left:.8em;padding:.2em;font:15px Archivo;text-shadow:none'
   add.onclick = () => keep(byId('voice').textContent, byId('words').textContent)
   echo.append(add)
   function cityAction(name, e) {

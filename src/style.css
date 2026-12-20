@@ -1369,7 +1369,6 @@ body:has(#scrim.object) #hud {
   border-block: 1px solid #d9ac69;
   padding: 10px 16px;
 }
-#echo,
 #finder {
   position: absolute;
   transform: translate(-50%, -100%);
@@ -1389,22 +1388,34 @@ body:has(#scrim.object) #hud {
   border: 1px solid #e3b678;
   pointer-events: none;
 }
-#voice {
-  font-size: 0.66em;
-  color: #f2c777;
-  letter-spacing: 0.17em;
-  margin-bottom: 3px;
-}
-#echo:not(.docked):after {
-  content: '';
+/* What Will overhears in the street, in every place: one line under
+   the middle of the picture, the speaker's name first. */
+#echo {
   position: absolute;
-  top: 100%;
-  left: calc(50% - 9px);
-  border: 9px solid transparent;
-  border-top-color: #e3b678;
+  left: 50%;
+  bottom: calc(var(--edge) + 96px);
+  transform: translateX(-50%);
+  max-width: 88vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+  font:
+    21px/1.3 Fell,
+    serif;
+  color: #fff3d8;
+  text-shadow:
+    0 1px 2px #160d0b,
+    0 1px 6px #24110f;
+  pointer-events: none;
 }
-#echo.docked {
-  max-width: min(470px, 87vw);
+#voice {
+  display: inline;
+  font-size: 0.62em;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-right: 0.7em;
 }
 #finder {
   box-shadow: none;
@@ -1502,11 +1513,9 @@ body:has(#scrim.playback) #hud {
     top: 179px;
     left: 14px;
   }
-  #echo,
-  #echo.docked {
+  #echo {
     font-size: 17px;
-    padding: 8px 12px 9px;
-    max-width: 72vw;
+    bottom: calc(var(--edge) + 150px);
   }
   .cheap #use {
     font-size: 17px;

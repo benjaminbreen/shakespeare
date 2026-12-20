@@ -3,6 +3,7 @@
 // The fitted mesh, borders and stitches all sample this same displacement.
 import { Vector3 } from 'three'
 import { S } from '../settings.js'
+import { outerMark } from './layers.js'
 
 const { sin, cos, atan2, min, max, abs, PI, hypot, floor } = Math
 const sides = 20,
@@ -23,17 +24,26 @@ function makeCloth(actor) {
   const { position, normal, skinIndex, uv } = mesh.geometry.attributes
   const parts = mesh.skeleton.bones
   const bag = satchel && satchel.position.clone()
-  const long = profile.female,
+  // A long cloak or gown on a man falls like a skirt; a short cloak hangs
+  // from the shoulders and swings as one piece.
+  const outer = profile.outer || 'none'
+  const long = profile.female || outer === 'gown' || outer === 'longcloak',
     cover = profile.apron !== 'none'
+  const cape = outer === 'cloak'
   const apron = profile.apron === 'leather'
   const first = parts.indexOf(gown)
-  const list = []
+  const list = [],
+    swing = []
   let hem = 0,
     apronHem = 0
   if (gown)
     for (let i = 0; i < skinIndex.count; i++) {
       if (skinIndex.getX(i) !== first) continue
       const depth = hip - position.getY(i)
+      if (cape && uv.getY(i) > outerMark - 0.5) {
+        swing.push(i)
+        continue
+      }
       const loose = uv.getX(i) > 1.5
       if (depth <= 0 && (!loose || depth <= -0.055)) continue
       if (loose) apronHem = max(apronHem, depth)
@@ -143,7 +153,30 @@ function makeCloth(actor) {
       if (verts.length) folds.push({ arm, verts, side: limb.d, limb })
     }
   }
+  // The short cloak turns about the shoulders: the further below them,
+  // the more a vertex moves with the swing.
+  let capeTop = -Infinity,
+    capeHem = Infinity
+  for (const i of swing) {
+    capeTop = max(capeTop, position.getY(i))
+    capeHem = min(capeHem, position.getY(i))
+  }
+  const cloak = swing.map((i) => {
+    const y = position.getY(i)
+    return {
+      k: i * 3,
+      x: position.getX(i),
+      y,
+      z: position.getZ(i),
+      w: ramp((capeTop - 0.03 - y) / max(0.05, capeTop - capeHem)) ** 1.2,
+    }
+  })
+  const capeFrom = swing.length ? swing[0] * 3 : 0,
+    capeSize = swing.length ? (swing.at(-1) - swing[0] + 1) * 3 : 0
   return {
+    cloak,
+    capeFrom,
+    capeSize,
     folds,
     bag,
     hem,
@@ -167,6 +200,7 @@ function upload(c) {
   for (const a of [c.position, c.normal]) {
     a.clearUpdateRanges()
     if (c.size) a.addUpdateRange(c.from, c.size)
+    if (c.capeSize && a === c.position) a.addUpdateRange(c.capeFrom, c.capeSize)
     if (a === c.position)
       for (const { verts } of c.folds) {
         const k = verts[0].k
@@ -186,6 +220,7 @@ export function undrape(actor) {
     c.position.setXYZ(v.k / 3, v.x, v.y, v.z)
     c.normal.setXYZ(v.k / 3, v.nx, v.ny, v.nz)
   }
+  for (const v of c.cloak) c.position.setXYZ(v.k / 3, v.x, v.y, v.z)
   upload(c)
 }
 
@@ -213,6 +248,7 @@ function pull(s, target, impulse, omega, limit, dt) {
 function init(actor, state) {
   return {
     yaw: actor.root.rotation.y,
+    hipX: actor.hips.position.x,
     vx: state.vx || 0,
     vz: state.vz || 0,
     sway: spring(),
@@ -226,6 +262,9 @@ function init(actor, state) {
     pressures: Array.from({ length: sides }, spring),
     kneeDrive: Array(sides * rows).fill(0),
     sleeves: [spring(), spring()],
+    capeX: spring(),
+    capeZ: spring(),
+    cape: { x: 0, y: 0, z: 0 },
     breeches: [spring(), spring()],
   }
 }
@@ -254,6 +293,14 @@ function draw(c) {
       pos[v.k] = v.x + v.dx * fold
       pos[v.k + 1] = v.y + v.dy * fold
       pos[v.k + 2] = v.z + v.dz * fold + v.w * ripple
+    }
+  }
+  if (c.cloak.length) {
+    const { x: dx, y: dy, z: dz } = p.cape
+    for (const v of c.cloak) {
+      pos[v.k] = v.x + v.w * dx
+      pos[v.k + 1] = v.y + v.w * dy
+      pos[v.k + 2] = v.z + v.w * dz
     }
   }
   if (c.hem) apply(c, p)
@@ -309,6 +356,12 @@ function solve(c, p, actor, state, dt, forces) {
   const release = Math.exp(-dt * (actor.profile.outfit === 'gown' ? 13 : 18))
   const lAngle = atan2(l.knee.z, -l.knee.y),
     rAngle = atan2(r.knee.z, -r.knee.y)
+  // A walker's legs show through a long skirt even where they do not
+  // touch it: the leading knee carries the front folds forward and the
+  // trailing heel draws the back of the hem after it.
+  const step = long ? clamp(pace * 3, 0, 1) : 0
+  const lShin = atan2(l.shoe.z, -l.shoe.y),
+    rShin = atan2(r.shoe.z, -r.shoe.y)
   for (let i = 0; i < sides; i++) {
     const x = sx[i],
       z = sz[i],
@@ -330,6 +383,8 @@ function solve(c, p, actor, state, dt, forces) {
     const over = mix(lAngle, rAngle, ramp(0.5 + x * 1.8))
     const lead = mix(max(lAngle, rAngle), over, c.cover ? 0.3 : 1)
     const flick = z > 0 ? clamp(lead - 0.17, 0, 1.26) : clamp(over + 0.2, -0.7, 0)
+    const heel = mix(lShin, rShin, ramp(0.5 + x * 1.8))
+    const stride = step * (max(0, z) * 0.45 * max(0, over) + max(0, -z) * 0.3 * max(0, -heel - 0.05))
     for (let j = 1; j < rows; j++) {
       const k = j * sides + i
       const n = nodes[k],
@@ -338,7 +393,7 @@ function solve(c, p, actor, state, dt, forces) {
       const blend = d * (0.5 + 0.5 * d)
       // The skirt follows the leg only where it makes contact. Away from
       // contact the cloth retains its momentum, especially across a turn.
-      const natural = (tug + radial) * blend
+      const natural = (tug + radial + stride) * blend
       const tangent = (drift + shake * 0.4) * blend
       if (long) {
         const clear = max(pressure(left, depth), pressure(right, depth))
@@ -460,15 +515,20 @@ export function drape(actor, state, dt) {
   const hit = state.hit || 0
   const wind = 0.008 + 0.016 * run
   const gain = c.long ? 0.47 : 0.28
-  const spin = pull(p.spin, -0.035 * turn, 0, c.tempo, 0.44, dt)
-  const sway = pull(p.sway, -across * wind, -gain * ax, c.tempo, 0.22, dt)
+  // The pelvis turns and shifts over each standing leg. The cloth hangs
+  // from it and lags behind, so the hem swings a little with every step.
+  const pelvis = actor.hips.rotation.y,
+    shift = actor.hips.position.x
+  const slide = clamp((shift - p.hipX) / max(dt, 0.002), -1, 1)
+  p.hipX = shift
+  const spin = pull(p.spin, -0.035 * turn - 0.8 * pelvis, 0, c.tempo, 0.44, dt)
+  const sway = pull(p.sway, -across * wind - 0.12 * slide, -gain * ax, c.tempo, 0.22, dt)
   const trail = pull(p.trail, -velocity * wind, -gain * az, c.tempo, 0.24, dt)
   const flutter = pull(p.flutter, hit, 0, 18, 1.2, dt)
   if (actor.satchel) {
     const bag = actor.satchel
     // A leather strap carries the bag on the left hip. Accelerating pulls
     // the flap back; the body arrests the return swing at the belt.
-    const shift = actor.hips.position.x
     const rock = actor.spine.rotation.y
     const loose = S.motion.satchel
     const side =
@@ -481,6 +541,17 @@ export function drape(actor, state, dt) {
     bag.rotation.z += 0.29 * side
     bag.rotation.y += 0.16 * side + 0.14 * spin
     bag.rotation.x += 0.32 * back
+  }
+  if (c.cloak.length) {
+    // The cape lags a change of pace or direction and streams back a
+    // little as the wearer walks, lifting at the hem as it swings.
+    const back = -velocity * (0.05 + 0.05 * run)
+    const x = pull(p.capeX, -0.04 * across - 0.03 * turn * 0.1, -0.35 * ax, 7.5, 0.16, dt)
+    const z = pull(p.capeZ, back, -0.35 * az, 7.5, 0.2, dt)
+    const flap = 0.008 * min(speed, 2) * sin((state.clock || 0) * 7.3 + actor.profile.slot)
+    p.cape.x = x + 0.5 * flap
+    p.cape.z = z + flap
+    p.cape.y = 0.6 * (x * x + z * z) / 0.3
   }
   pleats(c, p, dt, ax, az, hit)
   c.pending = p

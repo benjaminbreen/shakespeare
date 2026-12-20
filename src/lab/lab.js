@@ -43,6 +43,14 @@ const names = {
   beard: 'Facial hair',
   hat: 'Headwear',
   hatColor: 'Hat color',
+  rank: 'Rank',
+  under: 'Under the hat',
+  outer: 'Outer layer',
+  outerColor: 'Outer layer',
+  gear: 'At the belt',
+  carry: 'Carrying',
+  aid: 'In the other hand',
+  badge: 'Livery badge',
   shoes: 'Footwear',
   wear: 'Wear',
   colors0: 'Bodice',
@@ -58,6 +66,22 @@ const terms = {
   braid: 'Braided',
   recede: 'Receding',
   clean: 'Shaven',
+  forehead: 'Coif and forehead cloth',
+  longcloak: 'Long cloak',
+  copotain: 'Copotain',
+  square: 'Square cap',
+  broad: 'Broad-brimmed hat',
+  kerchief: 'Head kerchief',
+  rail: 'Linen rail',
+  mantle: 'Cloak over the head',
+  knot: 'Porter’s knot',
+  tankard: 'Water tankard',
+  bill: 'Watchman’s bill',
+  startups: 'Startups',
+  penner: 'Penner and inkhorn',
+  sword: 'Rapier and dagger',
+  small: 'Small ruff',
+  rolled: 'Rolled up',
   shadow: 'Stubble',
   trunk: 'Trunk hose',
   ties: 'Tied shoes',
@@ -479,12 +503,20 @@ function editor() {
   } else {
     html =
       section('Cut & layers') +
+      dropdown('rank') +
       dropdown('outfit', outfits(d.female)) +
+      dropdown('sleeves') +
       dropdown('collar') +
       dropdown('hat') +
+      dropdown('under') +
+      dropdown('outer') +
       dropdown('apron') +
       (d.female ? '' : dropdown('breeches')) +
       dropdown('shoes') +
+      dropdown('gear') +
+      dropdown('carry') +
+      dropdown('aid') +
+      dropdown('badge') +
       range('wear') +
       section('Cloth & dyes') +
       '<div class="palettes">' +
@@ -508,7 +540,8 @@ function editor() {
       swatch('colors2', d.female ? 'Skirt' : 'Breeches') +
       swatch('colors3') +
       swatch('colors4') +
-      (['none', 'coif'].includes(d.hat) ? '' : swatch('hatColor'))
+      (['none', 'coif'].includes(d.hat) ? '' : swatch('hatColor')) +
+      (d.outer === 'none' ? '' : swatch('outerColor'))
   }
   $('fields').innerHTML = html
   for (const el of all('#fields input')) {

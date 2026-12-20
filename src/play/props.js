@@ -115,7 +115,8 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   const state = (will.props ??= { items: [], index: -1, phase: 'free', since: 0, aim: 0 })
   const { items } = state
   const stalls = positions.map((row) => row.join(':'))
-  const street = stalls[0]
+  // A street with no goods of its own still keeps what is carried into it.
+  const street = stalls[0] ?? group.uuid
   if (!transfers.has(actor)) transfers.set(actor, new Map())
   const moved = transfers.get(actor)
   // City saves before road crossings contained only the native slots.

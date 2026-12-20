@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { rng } from '../motion.js'
-import { stocks, wet, glow, wind, texture } from './craft.js'
+import { stocks, wet, glow, wind, texture, muck } from './craft.js'
 const { sin, cos, max, min, hypot, PI } = Math
 // A plan painted at build time. The path, soil and masonry weights come from
 // actual street and plot positions. Gravel and wheel tracks share the bends.
@@ -88,6 +88,14 @@ export function earth(group, style, seed) {
     }
     g.restore()
   }
+  // A kennel: the stone gutter that carries rain and slops along a street.
+  // It is drawn as a strip of the same ground lying just above it, whose
+  // middle is lower, darker, dirtier and wetter, and whose edges match the
+  // street exactly. Only for flat ground.
+  const gutters = []
+  function kennel(points, width = 0.6) {
+    gutters.push([points, width])
+  }
   // Clip each ground to its side of a shared threshold. The paving,
   // wheel ruts and grass stay fixed when the active district changes.
   const seam = new T.Vector3(0,0,-1)
@@ -114,10 +122,11 @@ export function earth(group, style, seed) {
         glow,
       })
       s.vertexShader =
-        'varying vec3 atlasGround;\n' +
-        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\natlasGround=position;')
+        'attribute float gutter; varying float kennel; varying vec3 atlasGround;\n' +
+        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\natlasGround=position;kennel=gutter;')
       s.fragmentShader =
-        'uniform vec3 seam; uniform sampler2D estate,pave,relief,hummock; uniform float wet,glow; varying vec3 atlasGround;\n' +
+        'uniform vec3 seam; uniform sampler2D estate,pave,relief,hummock; uniform float wet,glow; varying float kennel; varying vec3 atlasGround;\n' +
+        muck +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
@@ -133,10 +142,13 @@ export function earth(group, style, seed) {
      vec3 scheme=texture2D(estate,uv).rgb*(1.-smoothstep(.482,.496,max(abs(uv.x-.5),abs(uv.y-.5))));
      float roughness=grit*.55+f.r*.45;
      float track=smoothstep(.17,.88,scheme.r+roughness*1.5-.84);
-     float stone=smoothstep(.07,.99,scheme.g+roughness*1.51-.91-.21*scheme.b);
+     float gully=smoothstep(.05,.7,kennel);
+     float stone=max(gully,smoothstep(.07,.99,scheme.g+roughness*1.51-.91-.21*scheme.b));
      float occlusion=clamp(1.-scheme.b*.82,.25,1.);
      vec3 earth=texture2D(map,p*.34+scatter*.016).rgb;
      vec2 stoneUV=p*vec2(.399,.376)+scatter*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
+     // The kennel is laid with smaller stones running along it.
+     stoneUV=mix(stoneUV,stoneUV.yx*1.8+.37,step(.5,kennel));
      vec3 pebbles=texture2D(pave,stoneUV).rgb;
      vec3 crown=texture2D(relief,stoneUV).rgb;
      pebbles*=.82+.18*crown.b;
@@ -148,9 +160,15 @@ export function earth(group, style, seed) {
      float furrow=sin(6.45*(p.x-.18*p.y)+field*5.);
      sod=mix(sod,mix(vec3(.147,.111,.046),vec3(.393,.325,.087),strips+.05*furrow),smoothstep(30.,63.,length(p))*.71);
      float worn=smoothstep(.25,.71,texture2D(hummock,p*.075+.04*f).r);
-     vec3 setts=pebbles*mix(vec3(.72,.71,.72),vec3(1.,.86,.74),worn);
+     vec3 setts=pebbles*mix(vec3(.76,.75,.74),vec3(.95,.86,.76),worn)*(1.-.42*gully);
+     // Dirt gathers at the feet of walls and round trees and stalls (the
+     // blue of the plan), in the kennel, and a little everywhere.
+     float mire;
+     setts=muck(p,setts,crown.b,1.3*scheme.b+.8*gully,hummock,mire);
      vec3 surface=mix(mix(sod,dirt,track)*earth,setts,stone);
      puddle=track*smoothstep(.518-.053*wet,.665-.053*wet,roughness*.72+scheme.b*.23+field*.23)*(.12+.88*wet);
+     // Water lies in the kennel and the muddiest hollows, some even when dry.
+     puddle=max(puddle,smoothstep(.35,.62,gully*(.55+.45*grit)+.25*mire*stone)*(.28+.72*wet));
      diffuseColor.rgb*=surface*(.75+.38*f.r)*occlusion*(1.-wet*.32);
     `,
           )
@@ -212,10 +230,47 @@ export function earth(group, style, seed) {
       }
       geo.setIndex(keep)
     }
+    geo.setAttribute('gutter', new T.Float32BufferAttribute(new Float32Array(pos.count), 1))
     const floor = new T.Mesh(geo, material)
     floor.receiveShadow = true
     floor.userData.surface = plan
     group.add(floor)
+    if (flat && gutters.length) {
+      const p = [], q = [], uv = [], ix = []
+      for (const [points, width] of gutters)
+        for (let i = 0; i < points.length - 1; i++) {
+          const [x, z] = points[i], [X, Z] = points[i + 1]
+          const len = hypot(X - x, Z - z),
+            n = Math.max(1, Math.ceil(len)),
+            ux = ((Z - z) / len) * width * 0.5,
+            uz = (-(X - x) / len) * width * 0.5
+          for (let j = 0; j <= n; j++) {
+            const t = j / n,
+              cx = x + (X - x) * t,
+              cz = z + (Z - z) * t
+            const k = p.length / 3
+            for (const side of [-1, 0, 1]) {
+              const px = cx + side * ux,
+                pz = cz + side * uz
+              p.push(px, 0.004, pz)
+              q.push(side ? 0 : 1)
+              uv.push(px / 2.1, pz / 2.1)
+            }
+            if (j && !(cut && cut(cx, cz)))
+              for (const a of [0, 1]) ix.push(k - 3 + a, k + a, k - 2 + a, k - 2 + a, k + a, k + 1 + a)
+          }
+        }
+      const strip = new T.BufferGeometry()
+      strip.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+      strip.setAttribute('gutter', new T.Float32BufferAttribute(q, 1))
+      strip.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      strip.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+      strip.setIndex(ix)
+      const gutter = new T.Mesh(strip, material)
+      gutter.name = 'Kennels'
+      gutter.receiveShadow = true
+      group.add(gutter)
+    }
   }
   let cut = null
   // cut(x, z) is true where another ground takes over from this one.
@@ -238,7 +293,7 @@ export function earth(group, style, seed) {
     if (grid[i + 1] >= 120) return 'stone'
     return grid[i] < 115 ? 'grass' : 'dirt'
   }
-  return { spot, plot, way, fill, finish, surface, trim, seam }
+  return { spot, plot, way, kennel, fill, finish, surface, trim, seam }
 }
 
 export function pool(group, b, x, z, w, d, seed) {

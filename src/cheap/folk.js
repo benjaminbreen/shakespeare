@@ -2,8 +2,6 @@ import { citizens } from './households.js'
 import { visitorRows, visitorDress } from '../writing/life/world-roster.js'
 import { hillRows, hillDress } from './hill.js'
 import { roll, redraw, clone } from '../people.js'
-import { figure } from '../lab/encounter.js'
-import { point, distance as distanceTo } from './course.js'
 
 // A stop records the activity, facing and time to spend there. Positive Z
 // points east. The two shop thresholds are kept at the same addresses in
@@ -745,12 +743,12 @@ const westDress = {
   Tobias: { outfit: 'doublet', age: 42, hat: 'flat', apron: 'none' },
   Elias: { outfit: 'jerkin', age: 49, hat: 'felt', apron: 'leather' },
 }
-const pace = { proud: 1.01, quick: 1.57, merry: 1.24, bold: 1.09, wry: 1.17 }
-export function roster(seed, player, wardrobe, memories) {
-  const people = [figure(player, 0, 0, 0, 0)]
-  people[0].id = 'will'
+// The City's people as rows for the town engine (src/town/). Will is
+// person 0, so the first row is person 1.
+export function roster(seed, wardrobe, memories) {
+  const people = []
   for (const [name, title, job, template, friend, humour, until, stops] of neighbours) {
-    const i = people.length,
+    const i = people.length + 1,
       base = roll.find((x) => x.name === template)
     let d = clone(wardrobe?.find((x) => x.slot === base.slot) || base)
     if (name !== template) {
@@ -789,24 +787,16 @@ export function roster(seed, player, wardrobe, memories) {
       }
       if (['Miles', 'Stephen', 'Wat', 'Dorcas', 'Hodge', 'Matthew', 'Maud', 'Ursula'].includes(name))
         d.age = 41 + (i % 14)
-      if (['Rose', 'Jane', 'Nan', 'Dorcas', 'Maud', 'Ursula', 'Bet', 'Doll', 'Judith'].includes(name))
-        d.hat = 'coif'
+      // The shared wardrobe dresses each neighbour for their trade and age.
+      d = redraw(d, 'dress', key, cut, { trade: title, place: 'city' })
       if (name === 'Hodge' || name === 'Miles') d.apron = 'leather'
       if (name === 'Stephen') {
         d.hat = 'flat'
         d.hatColor = '#342920'
       }
-      if (name === 'Robin') {
-        d.hat = 'bonnet'
-        d.hatColor = '#b53727'
-      }
       if (name === 'Dick') {
         d.hat = 'flat'
         d.hatColor = '#38472c'
-      }
-      if (name === 'Giles') {
-        d.hat = 'felt'
-        d.hatColor = '#bc8d33'
       }
       if (westDress[name]) Object.assign(d, westDress[name])
       if (d.age < 40 && ['#877867', '#d2c7ae'].includes(d.hair))
@@ -819,66 +809,23 @@ export function roster(seed, player, wardrobe, memories) {
     // Only these pedestrians use the camera-dependent street meshes.
     // Household costumes add their own fittings after the rig is made.
     d.streetDetail = true
-    const start = stops[0]
-    const s = figure(d, i, start.x, start.z, start.a)
     const memory = (memories[name] ??= { visits: 0, favour: 0, wrong: 0, shared: false, news: false })
-    Object.assign(s, {
+    people.push({
+      profile: d,
       name,
       id: resident.id,
       resident,
+      house: resident.home.id,
       title,
       job,
       humour,
       friend,
       until,
       stops,
-      stop: 0,
-      pace: pace[humour],
       memory,
-      since: 0,
-      action: 'idle',
       loaded: name !== 'Hal' && job !== 'water',
       carry: job === 'books',
-      cool: 0,
-      spoken: -1,
-      greet: 0,
-      dx: 0,
-      dz: 0,
     })
-    people.push(s)
   }
   return people
-}
-export function workday(sim, s, rng) {
-  const { clock: t } = sim
-  const place = s.stops[s.stop]
-  // On the hill a stop where Will stands is reached from beside him, so no
-  // one walks into him to get there. The market keeps its own rule.
-  const will = sim.people[0]
-  const near = (q) => (s.zone && distanceTo(will, q) < s.r + will.r + 0.1 ? s.r + will.r + 0.45 : 0)
-  const there = distanceTo(s, place) < (near(place) || 0.31)
-  if (s.arrived === undefined && there) {
-    s.arrived = t
-    s.untilStop = t + place.seconds * (0.81 + rng() * 0.45)
-  }
-  if (s.arrived !== undefined && t >= s.untilStop) {
-    if (place.load !== undefined) s.loaded = place.load
-    s.stop = (s.stop + 1) % s.stops.length
-    s.arrived = undefined
-  }
-  const goal = s.stops[s.stop]
-  const beside = near(goal),
-    still = distanceTo(s, goal) < (beside || 0.32)
-  const talking = still && goal.action === 'talk'
-  const friend = sim.byName[s.friend]
-  const facing =
-    talking && !friend.away && distanceTo(s, friend) < 3
-      ? friend
-      : point(s.x + Math.sin(goal.a) * 2, s.z + Math.cos(goal.a) * 2)
-  return {
-    goal: beside && still ? point(s.x, s.z) : goal,
-    facing,
-    pace: s.pace,
-    action: still ? (talking && facing !== friend ? 'idle' : goal.action) : 'walk',
-  }
 }

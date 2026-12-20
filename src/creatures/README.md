@@ -1,0 +1,189 @@
+# Creatures: horses, carts, riders, droves, livestock, dogs and cats
+
+One set of modules for every place. A place describes its roads and spots in
+plain data and gets back one object; nothing here knows which district it is
+drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
+
+## Files
+
+- `index.js` – `creatures(root, plan)`, the one entry point for a place.
+- `sculpt.js` – smooth bodies: rounded shapes tied to bones, blended into a
+  distance field, meshed, and weighted to the bones so joints bend without
+  seams.
+- `rig.js` – the skinned-mesh rig: rigid parts as bones (`joint`), skinned
+  surfaces in a model frame (`bind`, `skin`), rigid parts on a bound bone
+  (`on`); also `loft` and `card`.
+- `horse.js` – the horse (three builds, coats, markings, mane and tail) and its
+  gait.
+- `harness.js` – bridle or halter; cart harness (collar and hames, cart
+  saddle, tugs, traces, hip straps, breeching, belly band); pack saddle with
+  panniers or sacks, breast strap and crupper; riding saddle with cloth,
+  girth, breastplate, stirrups and reins.
+- `cart.js` – a two-wheeled cart built from the market cart in
+  `src/places/goods.js`, with shafts and a load.
+- `carter.js` – the man at the horse's head, or on its back: a street figure
+  from `makePerson` with the same level of detail as the town's people, a
+  hand on the bridle, or seated astride with his legs round the barrel and
+  his feet in the irons. Kept thin so a shared people engine can replace it.
+- `traffic.js` – the pool of teams (carts, pack horses, riders), their roads,
+  stopping, stepping aside, standing places and sound.
+- `drove.js` – a drover with a few cattle or a small flock of sheep, and his
+  dog.
+- `beasts.js` – cattle, sheep, dogs (cur, mastiff, spaniel, hound) and cats,
+  sculpted like the horse; `walk()` moves any four-legged one.
+- `dogs.js` – dogs that nose about a spot or follow an owner, and cats on
+  sills or roofs.
+- `livestock.js` – pigs, hens and geese.
+
+## How a place asks
+
+Everything is in metres in the place's own coordinates. Every part is
+optional.
+
+```js
+import { creatures } from '../creatures/index.js'
+
+const animals = creatures(root, {
+  seed,
+  ground: heightAt, // (x, z) => height of the ground
+  roads: [
+    // kind: 'cart', 'pack', 'rider', 'any' (any of those) or 'drove'.
+    // A road runs from its first point (where teams appear) to its last
+    // (where they leave); both ends should be out of sight.
+    { id: 'main', kind: 'any', path: [[x, z], ...], every: [35, 80], first: 5,
+      stands: [{ at: 40, wait: [10, 20], chance: 0.5 }], // stops to load
+      rate: [1, 0.4, 0] }, // morning, dusk, night (default [1, 0.4, 0])
+    { id: 'drove', kind: 'drove', beasts: 'sheep', n: [8, 12], path: [...],
+      every: [240, 480] },
+  ],
+  narrows: [{ x, z, r }], // where two teams cannot pass each other
+  standing: [{ kind: 'rider', at: [x, z], a, hours: [0, 1], mounted: false }],
+  teams: { cart: 2, pack: 1, rider: 1 }, // how many of each to keep
+  busy: [1, 0.5, 0.1], // scales every road's rate, morning, dusk, night
+  stock: [{ kind: 'hen', n: 6, at: [x, z], r: 2 }, // or area: [x0, x1, z0, z1]
+    { kind: 'pig', n: 3, area: [...] }],
+  dogs: [{ at: [x, z], r: 5, n: 1, kind: 'cur' }], // kind optional
+  cats: [{ at: [x, y, z], a }], // y: the sill or roof it sits on
+})
+// After the street's sim exists: people walk round the animals, Will cannot
+// pass through them, sounds play, and teams stepping aside keep off the
+// place's solid boxes (an array, or a function that returns one).
+animals.attach(sim, effect, () => world.layout)
+// Each frame: will is { x, z, speed }; hour 0 morning, 1 dusk, 2 night;
+// dog is a place's own dog, if it has one, which carts stop for.
+animals.update(t, dt, will, people, hour, dog)
+// For the pointer: everything that can be named, with its card.
+things.push(...animals.things())
+// On leaving the place:
+animals.dispose()
+```
+
+### A village street
+
+```js
+creatures(root, {
+  seed, ground,
+  roads: [
+    { id: 'through', kind: 'any', path: [[-80, 2], [0, 0], [90, -3]], every: [90, 200], rate: [1, 0.5, 0] },
+    { id: 'to-market', kind: 'drove', beasts: 'cattle', n: [3, 5], path: [[-80, 2], [90, -3]], every: [300, 600] },
+  ],
+  teams: { cart: 1, pack: 1, rider: 1 },
+  standing: [{ kind: 'pack', at: [12, 4], a: 1.6, hours: [0] }],
+  stock: [{ kind: 'hen', n: 8, at: [6, 9], r: 3 }, { kind: 'goose', n: 5, at: [-20, 8], r: 4 }],
+  dogs: [{ at: [4, 6], r: 6 }],
+  cats: [{ at: [9.2, 1.1, 5.4], a: Math.PI }],
+})
+```
+
+### Bankside's lane
+
+Carts between the quay and the lane, a horse standing at the inn door, hens
+in a yard, pigs in an alley and a dog:
+
+```js
+creatures(root, {
+  seed, ground,
+  roads: [
+    { id: 'quay-up', kind: 'cart', path: [quay, ...lane], every: [60, 140], stands: [{ at: 6, wait: [20, 40], chance: 0.8 }] },
+    { id: 'lane-down', kind: 'cart', path: [...lane].reverse().concat([quay]), every: [70, 160] },
+  ],
+  narrows: [{ x: laneMouth[0], z: laneMouth[1], r: 5 }],
+  teams: { cart: 2, rider: 1 },
+  standing: [{ kind: 'rider', at: innDoor, a: alongLane, hours: [0, 1] }],
+  stock: [{ kind: 'hen', n: 6, area: yard }, { kind: 'pig', n: 2, area: alley }],
+  dogs: [{ at: alleyMouth, r: 4, kind: 'mastiff' }],
+})
+```
+
+Adding `traffic=off` to the address leaves every place's roads empty and no
+team standing, for checks that walk Will along fixed lines.
+
+## What is modelled
+
+**Horses** come in three builds from the seed: a heavy cart horse of about
+14 to 15 hands, a lighter pack or riding horse of about 13½ to 14½, and a
+pony of about 12. Their bodies are one smooth skin over a skeleton: a deep
+chest and barrel, sloping shoulder and withers, a back that dips a little,
+rounded quarters; a crested neck; a head with a broad forehead and jaw,
+tapering face, nostrils, lips, lidded eyes at the sides and small mobile ears;
+muscled forearm and gaskin, flat knee, angled hock, slim cannon, fetlock,
+sloping pastern and hoof. Coats are bay and dark bay (black points), chestnut
+and flaxen chestnut, dappled and white grey, black, dun (dark points, a stripe
+down the back, faint leg barring) and roan; faces have a star, stripe, blaze or
+snip, and legs white socks or stockings. Manes are full and lying to one side,
+short, or hogged; tails full or docked. Heavy horses have feather at the heel.
+
+The walk is the four-beat lateral sequence (left hind, left fore, right hind,
+right fore) with the head nodding and the barrel swinging in time. Each hoof is
+placed by working back from where it stands on the ground, so a planted hoof
+does not slide. At a halt the horse rests a hind leg, swishes, flicks its ears,
+tosses or lowers its head and sometimes snorts.
+
+**Teams** are made afresh from the seed each time one sets out, so a morning's
+horses, carts, loads and carters do not repeat. A team stops for anyone in
+front, waits longer for Will, and after a while steps aside to pass someone
+who does not move, but only where that side is clear of the place's solid
+boxes. Carts are led on foot; riders sit astride and go at a walk.
+
+**Droves** are three to six cattle or eight to fourteen sheep, ahead of a
+drover with his dog behind. Cattle are small and horned or polled in reds,
+browns, black, dun, brindle and pied; sheep are small, often horned, with
+white, grey, brown or black fleeces and white, dark or speckled faces.
+
+**Dogs** are curs, mastiffs, spaniels and hounds in mixed colours. They nose
+about their spot or follow their owner, and get out of the way of Will, of
+runners and of moving teams. **Cats** sit on a sill or a roof, watch Will go
+by and flick their tails.
+
+**Pigs** are long-legged, long-snouted and bristled; **hens** small and mixed
+in colour; **geese** grey or grey and white. They feed, walk a few steps, and
+scatter from Will, from anyone running and from a moving cart.
+
+## Basis, and what is less certain
+
+- Horse size. The general view of historians of the horse is that most
+  working horses in sixteenth-century England were small by modern
+  standards, mostly between about 13 and 15 hands (1.32–1.52 m), with the
+  great horse kept by the rich for war the exception. I am fairly confident
+  of that range; the exact heights here are a judgement within it.
+- Carmen were licensed and regulated by the City, and carts were commonly led
+  on foot rather than driven from a seat. Two-wheeled carts were the usual
+  town vehicle.
+- Riding: those who travelled went on horseback; long stirrups and a nearly
+  straight leg were the usual seat. The three kinds of rider (gentleman,
+  servant on an errand, countryman) are a game choice.
+- Cattle and sheep reached London on foot, driven to Smithfield. The small
+  flock that sometimes crosses Cheapside westward is a game choice to show a
+  drove, not a record of a particular route.
+- Pre-improvement cattle and sheep were smaller and more varied than modern
+  breeds; the colours here are a spread of what is described for the period,
+  not a breed list. The pied cattle and belted pigs may be over-represented.
+- Pigs follow descriptions of pre-improvement English pigs. City orders
+  against swine in the streets were repeated, which suggests pigs were still
+  kept; they are placed in side lanes.
+- Mastiffs were kept as guard dogs and for baiting on Bankside; curs and
+  spaniels are attested generally. Breed shapes are simplified.
+- Water carts: water-bearers more often carried tankards on foot; a cart with
+  a water butt is a plausible load, not a documented one.
+- Blinkers, bells and brasses are left out because I could not confirm them
+  for London carts of the 1590s.

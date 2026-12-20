@@ -152,7 +152,7 @@ export function* openHouseSteps(district, game) {
   let last = ''
   function listen(g, dt) {
     const { p, moving, yaw } = g
-    const quiet = g.writing?.field.crouching() && moving < 1.25 && !g.traveller.motion.air
+    const quiet = g.writing?.field.crouching() && moving < 1.25 && !g.walker.motion.air
     const hidden = behind(p)
     house.concealed = hidden
     const near = range(p, a.clerk)

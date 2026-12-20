@@ -84,8 +84,10 @@ export function makeTraits(d) {
   const jitter = () => 2 * rand() - 1
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
   const control = (key) => clamp(Number(d[key]) || 0, -1, 1)
-  const years = clamp(d.age || 30, 18, 79)
-  const age = (years - 18) / 61
+  const years = clamp(d.age || 30, 4, 79)
+  const age = Math.max(0, (years - 18) / 61)
+  // 1 at four years old, falling to 0 at eighteen.
+  const youth = clamp((18 - years) / 14, 0, 1)
   const width = control('faceWidth'),
     jaw = control('jaw')
   const nose = control('nose'),
@@ -95,20 +97,124 @@ export function makeTraits(d) {
   const lips = control('mouth'),
     space = control('eyes')
   const exposure = (control('weather') + 1) / 2
-  const wear = clamp((age - 0.31) * 1.1 + exposure * 0.37, 0, 1)
+  const wear = clamp((age - 0.31) * 1.1 + exposure * 0.37, 0, 1) * (1 - youth)
   const grey = clamp((years - 41 + 7 * jitter()) / 38, 0, 1)
   const pigment = new Color(d.hair ?? '#4b2e22')
   const warmGrey = new Color(0xd1c6b6)
   const beardPigment = pigment.clone().lerp(warmGrey, grey ** 1.45 * 0.72)
   const woman = !!d.female
   const soft = woman ? 1 : 0
-  const breadth = 0.139 * width + 0.022 * jitter()
+  const breadth = 0.139 * width + 0.03 * jitter()
   const length = clamp(
     0.139 * control('length') - 0.065 * width + 0.042 * jitter() + 0.021 * jaw,
     -0.157,
     0.185,
   )
-  return {
+  // A second stream for the bone structure and the marks of a life, so
+  // these draws do not shift the ones above. The same seed always gives
+  // the same face.
+  const bone = random(id ^ 0x3c6ef372)
+  const vary = () => 2 * bone() - 1
+  const chance = (p) => bone() < p
+  const light = new Color(d.skin ?? '#c48059')
+  const fair = clamp((light.r + light.g + light.b) / 3 / 0.75 - 0.35, 0, 1)
+  const redHair = new Color(d.hair ?? '#4b2e22')
+  const ginger = clamp((redHair.r - redHair.b) * 3 - 0.6, 0, 1)
+  const job = String(d.job || '')
+  const water = /water|wherry|sail|mariner|boat|barge|ferry|seam(a|e)n/i.test(job)
+  const outdoor = water || /porter|carrier|carter|labour|drover|seller|hawker|stair|dock|builder|smith/i.test(job)
+  const gallant = !woman && years < 36 && ['velvet', 'doublet'].includes(d.outfit)
+  const shape = {
+    // The cranium behind the ears, and the forehead above the brows.
+    skull: 0.045 * vary() + 0.015 * width,
+    bossing: 0.009 * vary() + 0.003 * soft,
+    // The lower face set forward or back gives a convex or a flat profile.
+    snout: 0.016 * vary() - 0.003 * control('chin'),
+    jawAngle: (0.08 * jaw + 0.1 * vary()) * (1 - 0.45 * soft),
+    chinWidth: 0.09 * vary() + 0.03 * jaw,
+    chinHeight: 0.008 * control('chin') + 0.01 * vary(),
+    noseSize: 1 + 0.2 * vary() + 0.06 * nose,
+    tipWidth: 1 + 0.22 * vary(),
+    cheekbone: 0.093 + 0.009 * vary() + 0.004 * cheek,
+    socket: 0.016 + 0.004 * vary() + 0.002 * brow + 0.002 * age,
+    nostrils: 0.91 + 0.18 * bone() + 0.12 * nose,
+    tipLift: 0.005 * vary(),
+    earSize: 0.007 * vary(),
+    // Most ears lie close to the head. A few stand out.
+    earOut: bone() ** 2.5,
+    neck: vary(),
+  }
+  // Marks. Smallpox survivors, moles, freckles on fair skin, stubble and
+  // a small scar. Rates are a judgement, not a measurement.
+  const marks = {
+    pocks: chance(0.09) ? 0.4 + 0.6 * bone() : 0,
+    freckleRate: fair * (0.35 + 0.65 * ginger) + 0.15 * fair * exposure,
+    mole: chance(0.3) ? Math.floor(bone() * 6) + 1 : 0,
+    moleSize: 0.7 + 0.6 * bone(),
+    stubble: !woman && chance(outdoor || exposure > 0.6 ? 0.5 : 0.22) ? 0.35 + 0.65 * bone() : 0,
+    scarAt: Math.floor(bone() * 4),
+    scarred: chance(woman ? 0.03 : outdoor ? 0.14 : 0.08),
+    gapYoung: chance(0.12),
+    // Earrings were worn by some fashionable young men and by seamen.
+    earring: (gallant && chance(0.28)) || (water && !woman && chance(0.3)) || (woman && d.outfit === 'gown' && chance(0.2)),
+    earringSide: bone() < 0.8 ? 1 : -1,
+    scarSide: bone() < 0.5 ? 1 : -1,
+    veins: exposure * (0.4 + 0.6 * bone()) * (age > 0.3 ? 1 : 0.5),
+  }
+  // The features people tell faces apart by, from a third stream: the outline
+  // of the face, the size, spacing, opening and tilt of the eyes, the weight
+  // and height of the brows, the nose, the mouth, the jaw and the cheeks.
+  // Each varies about as much as it does in a crowd. Will keeps the face he
+  // was drawn with.
+  const form = random(id ^ 0x5bd1e995)
+  const spread = d.kind === 'will' ? 0 : 1
+  const draw = () => spread * (form() + form() + form() - 1.5) / 0.75
+  const outline = { long: draw(), jaw: draw(), round: draw(), heart: draw() }
+  const look = {
+    eyeSize: draw(), eyeSpace: draw(), lids: draw(), tilt: draw(),
+    browThick: draw(), browHigh: draw(), noseLong: draw(), noseWide: draw(),
+    noseHigh: draw(), mouthWide: draw(), lips: draw(), cheeks: draw(),
+    crown: draw(), chinSet: draw(), mandible: draw(),
+  }
+  // How a woman's face differs from a man's, and an old face from a young
+  // one, beyond what the recipe sets. Will is left as he was drawn.
+  const her = spread * soft,
+    him = spread * (1 - soft)
+  const old = spread * age
+  const young = youth
+  const extra = {
+    faceBreadth: 0.05 * outline.round - 0.04 * outline.long + 0.02 * him - 0.02 * young,
+    faceLength: 0.075 * outline.long - 0.03 * outline.round - 0.02 * her,
+    chin: 0.08 * outline.jaw - 0.05 * outline.heart + 0.03 * him - 0.08 * her - 0.12 * young,
+    jawAngle: 0.035 * outline.jaw - 0.03 * outline.heart + 0.02 * outline.round + 0.02 * him - 0.04 * her - 0.06 * young,
+    chinWidth: 0.06 * outline.jaw - 0.07 * outline.heart + 0.04 * him - 0.04 * her - 0.04 * young,
+    cheekWidth: 0.045 * outline.heart + 0.035 * outline.round + 0.05 * young,
+    fullness: 0.006 * outline.round + 0.004 * look.cheeks + 0.012 * young - 0.006 * old,
+    cheek: 0.004 * look.cheeks + 0.006 * young,
+    eye: 0.0045 * look.eyeSpace + 0.003 * young,
+    eyeWidth: 0.0036 * look.eyeSize + 0.002 * her + 0.008 * young - 0.0015 * old,
+    lid: 0.12 * look.lids + 0.06 * her + 0.14 * young - 0.1 * old,
+    // How far the upper lid sits over the iris at rest.
+    lidRest: Math.max(0, 0.13 - 0.11 * look.lids - 0.05 * her - 0.12 * young + 0.16 * old),
+    tilt: 0.0022 * look.tilt + 0.001 * her - 0.0015 * old,
+    brow: 0.0035 * look.browHigh + 0.003 * her + 0.002 * young - 0.002 * him * old,
+    browWeight: 0.3 * look.browThick - 0.55 * her - 0.35 * young + 0.12 * him,
+    browDepth: 0.003 * look.browThick * him + 0.003 * him - 0.005 * her - 0.006 * young,
+    noseDrop: 0.006 * look.noseLong + 0.003 * him - 0.002 * her - 0.012 * young + 0.004 * old,
+    noseSize: 0.1 * look.noseLong + 0.07 * look.noseHigh + 0.06 * him - 0.12 * her - 0.45 * young,
+    noseWidth: 0.12 * look.noseWide + 0.05 * him - 0.06 * her - 0.08 * young,
+    bridge: 0.008 * look.noseHigh + 0.003 * him - 0.002 * her - 0.02 * young,
+    mouth: 0.0055 * look.mouthWide + 0.002 * him - 0.009 * young,
+    snout: -0.008 * young,
+    lipFullness: 0.18 * look.lips + 0.2 * her - 0.2 * young - 0.22 * old,
+    bossing: 0.004 * look.crown + 0.004 * her + 0.014 * young,
+    skull: 0.02 * look.crown + 0.02 * young,
+    chinDepth: 0.004 * outline.jaw + 0.003 * him - 0.004 * her - 0.004 * young,
+    chinSet: 0.7 * look.chinSet * (1 - young),
+    crownWidth: 0.015 * look.crown + 0.02 * young,
+    youth: young,
+  }
+  const traits = {
     id,
     will: d.kind === 'will',
     woman,
@@ -126,10 +232,10 @@ export function makeTraits(d) {
     faceBreadth: breadth,
     faceLength: length,
     chin: -0.014 - 0.035 * soft + 0.197 * jaw + 0.021 * jitter(),
-    chinDepth: 0.025 * control('chin') + 0.02 * jaw + 0.009 * jitter() - 0.005 * wear,
+    chinDepth: 0.025 * control('chin') + 0.02 * jaw + 0.012 * jitter() - 0.005 * wear,
     jowls: (0.045 + 0.036 * jitter()) * wear,
-    eye: 0.061 + 0.011 * space + 0.002 * jitter(),
-    eyeWidth: 0.033 + 0.004 * jitter() - 0.0015 * age,
+    eye: 0.061 + 0.011 * space + 0.0035 * jitter(),
+    eyeWidth: 0.033 + 0.0055 * jitter() - 0.0015 * age,
     tilt: 0.0042 * control('tilt') + 0.001 - 0.0015 * wear + 0.0055 * jitter(),
     lid: 0.199 * control('lids') + 1.08 + 0.152 * jitter() - 0.24 * wear,
     brow: 0.012 + 0.003 * soft + 0.013 * brow + 0.003 * jitter(),
@@ -137,10 +243,10 @@ export function makeTraits(d) {
     browTilt: 0.0042 * jitter() + 0.006 * brow,
     browDepth: 0.009 - 0.004 * brow + 0.003 * jitter(),
     noseWidth: 1 + 0.345 * nose + 0.067 * jitter(),
-    bridge: 0.029 + 0.022 * arch + 0.005 * jitter(),
-    ridge: 0.009 * arch + 0.004 * jitter(),
+    bridge: 0.029 + 0.022 * arch + 0.007 * jitter(),
+    ridge: 0.009 * arch + 0.006 * jitter(),
     tip: 0.006 * nose + 0.003 * arch + 0.006 * jitter(),
-    noseDrop: 0.0075 * arch + 0.0045 * age + 0.004 * jitter(),
+    noseDrop: 0.0075 * arch + 0.0045 * age + 0.006 * jitter(),
     cheek: 0.014 + 0.018 * cheek + 0.004 * jitter(),
     cheekWidth: 0.061 * cheek + 0.018 * jitter(),
     fullness: 0.014 * cheek - 0.006 * wear,
@@ -148,10 +254,11 @@ export function makeTraits(d) {
     lipFullness: 1.055 + 0.385 * lips + 0.077 * jitter() - 0.136 * wear,
     skew: 0.0045 * jitter(),
     rest: 0.002 - 0.005 * wear + 0.0056 * jitter(),
-    freckles: Math.floor(Math.pow(rand(), 2) * 20 + exposure * 6),
-    scar: !!d.scar,
+    // Freckles come with fair skin, and most of all with red hair.
+    freckles: Math.floor(marks.freckleRate * (6 + 36 * rand())),
+    scar: !!d.scar || marks.scarred,
     cupid: jitter(),
-    gap: wear > 0.48 && rand() < 0.31,
+    gap: (wear > 0.48 && rand() < 0.31) || (age > 0.2 && marks.gapYoung),
     hairStyle: d.hairStyle || 'wave',
     beard: d.beard || 'clean',
     locks: jitter(),
@@ -162,8 +269,34 @@ export function makeTraits(d) {
     tempo: 1.06 - 0.12 * age + 0.1 * jitter(),
     reserve: rand(),
     sun: 0.21 * exposure,
-    earrings: !!d.earrings,
+    earrings: !!d.earrings || marks.earring,
+    worn: clamp(Number(d.wear) || 0, 0, 1),
+    ...shape,
+    ...marks,
   }
+  for (const [key, value] of Object.entries(extra)) traits[key] = (traits[key] || 0) + value
+  traits.lipFullness = Math.max(0.55, traits.lipFullness)
+  traits.browWeight = Math.max(0.35, traits.browWeight)
+  traits.noseSize = Math.max(0.5, traits.noseSize)
+  // Keep the extremes of a broad recipe and a broad draw human.
+  traits.faceLength = clamp(traits.faceLength, -0.2, 0.22)
+  traits.faceBreadth = clamp(traits.faceBreadth, -0.17, 0.2)
+  traits.chin = clamp(traits.chin, -0.22, 0.2)
+  traits.chinWidth = clamp(traits.chinWidth, -0.15, 0.15)
+  // A jaw angle much wider than the face above it reads as a swelling.
+  traits.jawAngle = clamp(traits.jawAngle, -0.1, 0.08)
+  if (youth > 0) {
+    // Children have no beard, no stubble and no earrings, and their skin is
+    // smooth however much they are out of doors.
+    if (years < 16) traits.beard = 'clean'
+    traits.stubble = years < 15 ? 0 : traits.stubble * (1 - youth)
+    traits.earrings = !!d.earrings && years >= 14
+    traits.veins = 0
+    traits.jowls = 0
+    traits.gap = false
+    traits.earSize = (traits.earSize || 0) - 0.008 * youth
+  }
+  return traits
 }
 
 // The eye lives on a curved patch cut to the lids. Shade its iris in that

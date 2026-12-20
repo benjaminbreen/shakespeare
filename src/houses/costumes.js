@@ -8,10 +8,12 @@ import { random, pick } from '../players/random.js'
 import { Batch, tau, tint } from '../players/geometry.js'
 import { sweep, sheet } from '../players/sculpt.js'
 import { drape } from '../players/drape.js'
-import { kinds } from '../players/surface.js'
+import { kinds, fitWear } from '../players/surface.js'
 import { armour, onDuty, headpiece } from './costumes-arms.js'
 import { jewels } from './jewels.js'
-import { blackwork, hangingSleeves, partlet, wing } from './costumes-sleeves.js'
+import { blackwork, wing } from './costumes-sleeves.js'
+// Linen and girdle pieces come from the one wardrobe the street uses.
+import { hangingSleeves, kerchief, keys, partlet } from '../players/layers.js'
 
 const { abs, sin, cos, PI, min, max } = Math
 const { lerp, smoothstep } = T.MathUtils
@@ -82,7 +84,10 @@ function fit(role, seed, options) {
   const outdoor = options.outdoor ?? false
   const dinner = !!options.dinner
   const kind = role === 'lady' || role === 'maid' ? 'woman' : role === 'courtier' ? 'player' : 'porter'
-  const base = forGame(kind, seed)
+  // The body and face come from the street generator, as a grown person
+  // of the household's sort, so a household never draws a child's height.
+  const sort = { lady: 'Gentlewoman', maid: 'Maidservant', courtier: 'Gentleman' }[role] || 'Serving man'
+  const base = forGame(kind, seed, { trade: sort, place: 'court', age: options.age ?? 30 })
   let dyes = one(cloth[role])
   if (v === 4 && role === 'courtier') dyes = 'c98d38 f1cf8d 241d2b 573325 ece1c7'
   const colors = dyes.split(' ').map((q) => '#' + q)
@@ -111,6 +116,17 @@ function fit(role, seed, options) {
     name: base.name,
     job: role,
     armed: false,
+    // The household dresses its own people: nothing carried from the
+    // street generator but face, build and stature.
+    rank: role === 'courtier' || role === 'lady' ? 'gentry' : 'servant',
+    under: 'none',
+    outer: 'none',
+    outerColor: colors[0],
+    gear: 'none',
+    badge: 'none',
+    sleeves: 'full',
+    carry: 'none',
+    aid: 'none',
   }
   if (role === 'courtier')
     Object.assign(profile, {
@@ -122,6 +138,9 @@ function fit(role, seed, options) {
       collar: ['ruff', 'band', 'ruff', 'ruff', 'band', 'open'][v],
       wear: 0.031,
       beard: one(['pointed', 'short', 'moustache', 'clean']),
+      // The short cloak with a guarded border, from the shared wardrobe.
+      outer: v === 1 || v === 4 ? 'none' : 'cloak',
+      outerColor: tint(colors[0], 0.84),
     })
   if (role === 'lady')
     Object.assign(profile, {
@@ -333,6 +352,9 @@ function needlework(person, role) {
     }
     b.bins.clear()
     indices.length = weights.length = 0
+    // The cloth marks were measured before these pieces were sewn on.
+    g.deleteAttribute('worn')
+    fitWear(mesh, true)
     mesh.boundingSphere.radius = d.armed ? 1.64 : 1.37
   }
   return { piece, arm, hat, onBody, finish }
@@ -526,44 +548,6 @@ function shoulderBand(b, side, d, guard) {
   }
 }
 
-function kerchief(b, surface, d) {
-  b.kind = kinds.linen
-  for (const side of both) {
-    const at = (u, v, pad = 0) => {
-      const a = side * lerp(0.17 + u * 1.1, 0.01 + 0.057 * u, v)
-      return surface(a, lerp(0.534 - 0.053 * u, 0.303 + 0.064 * u, v), 0.006 + 0.009 * sin(u * PI) + pad)
-    }
-    sheet(b, 10, 8, (u, v) => at(u, v), d.outdoor ? tint(d.colors[2], 1.24) : linen)
-    for (const t of [0.11, 0.23])
-      sheet(b, 1, 8, (u, v) => at(t + 0.023 * u, v, 0.001), d.outdoor ? d.colors[3] : d.colors[0])
-  }
-}
-
-function keys(b, onBody) {
-  b.kind = kinds.metal
-  const [x, y, z] = onBody(-0.84, 0.112, 0.029)
-  b.box(x, y - 0.015, z, 0.03, 0.068, 0.019, 0x573c28)
-  sweep(
-    b,
-    Array.from({ length: 15 }, (_, j) => [
-      x + 0.029 * cos((j * PI) / 7),
-      y - 0.053 + 0.029 * sin((j * PI) / 7),
-      z + 0.032,
-      0.0036,
-    ]),
-    brass,
-    5,
-  )
-  for (let j = 0; j < 3; j++) {
-    const u = x + 0.021 * (j - 1),
-      a = u + 0.026 * (j - 1),
-      k = y - 0.191 + 0.012 * j
-    b.rod([u, y - 0.073, z + 0.038], [a, k, z + 0.067], 0.0047, silver, 6)
-    b.box(a + 0.007, k + 0.008, z + 0.067, 0.021, 0.016, 0.007, brass, [0, 0, 0.24 * (j - 1)])
-  }
-}
-const brass = 0xb7813d
-
 function dressGentry(person, kit, lady) {
   const d = person.profile
   kit.piece(person.spine, (b) => {
@@ -599,8 +583,7 @@ function dressGentry(person, kit, lady) {
       }
     }
     neckChain(b, kit.onBody, lady, d.variant)
-    if (!lady && d.variant !== 1 && d.variant !== 4) cloak(b, d, kit)
-    if (lady && d.variant === 5) hangingSleeves(b, kit, d)
+    if (lady && d.variant === 5) hangingSleeves(b, kit.onBody, d)
   })
   if (d.variant === 4) return blackwork(person, kit, lady)
   for (const limb of person.limbs)
@@ -612,27 +595,6 @@ function dressGentry(person, kit, lady) {
       },
       [kit.arm, 1, kit.arm],
     )
-}
-
-function cloak(b, d, kit) {
-  const point = (u, t, pad = 0) => {
-    const a = (u - 0.5) * 2.96
-    const fall = (0.71 + 0.044 * d.variant) * (1 - t)
-    const r = 0.094 + 0.159 * (1 - t) ** 0.64
-    const fold = sin(9 * a + 0.18 * t)
-    const [x, y, z] = kit.onBody(PI + a, 0.501 - 0.031 * a * a, 0.006)
-    const gather = smoothstep(t, 0.72, 1)
-    return [
-      lerp(-(0.181 + 0.117 * (1 - t)) * sin(a), x, gather),
-      y - fall,
-      lerp(-0.076 - r * cos(a) + 0.019 * fold, z, gather) - pad,
-      0.8 + 0.16 * fold,
-    ]
-  }
-  b.kind = kinds.velvet
-  sheet(b, 52, 12, (u, t) => point(u, t), tint(d.colors[0], 0.84))
-  for (const t of [0.013, 0.044]) sheet(b, 52, 1, (u, v) => point(u, t + v * 0.008, 0.003), d.colors[3])
-  for (const u of [0.008, 0.986]) sheet(b, 1, 12, (f, t) => point(u + f * 0.006, t, 0.003), d.colors[3])
 }
 
 // Details can fix a cut (variant 0–5), outdoor dress, dinner service or
@@ -655,7 +617,7 @@ export function courtPerson(role, seed, details = {}) {
       } else if (role === 'maid') {
         if (d.variant >= 4 || d.variant === 2) partlet(b, kit.onBody, d)
         else kerchief(b, kit.onBody, d)
-      } else if (!d.outdoor && d.variant % 2 === 0) keys(b, kit.onBody)
+      } else if (!d.outdoor && d.variant % 2 === 0) keys(b, kit.onBody, -0.84, 0.112)
     })
     if (wearsBand(role, d))
       for (const m of person.limbs)

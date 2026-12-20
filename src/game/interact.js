@@ -3,7 +3,7 @@
 import { walks } from '../places/settlements.js'
 import { toggleSound } from '../sound.js'
 import { G, $ } from './session.js'
-import { roamMoves, place } from './player.js'
+import { place } from './player.js'
 import { say, record, close, help, atlas, menu, toRose, skies } from './panels.js'
 import { visit, reset } from './travel.js'
 import { clock, periodAt, reading } from '../world/clock.js'
@@ -18,10 +18,8 @@ export function nearby() {
     choice = f
   }
   G.place.offers(G, offer)
-  const pick = !ride && G.place.props?.near()
-  if (pick) offer(...pick)
   G.thief.offers(offer,label)
-  const sm = city?.world.will.motion || G.traveller.motion
+  const sm = G.walker.motion
   const windowEntry = !ride && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
   G.target = (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
   const item = G.props?.held
@@ -74,7 +72,7 @@ export function action(key) {
   if (!G.ride && G.props?.held && key === 'KeyC') return G.props.drop()
   if (!G.ride && G.place.heist?.key(key, G)) return
   if (!G.ride && key==='KeyQ' && G.thief.toss()) return
-  const moves = G.city?.moves || roamMoves
+  const moves = G.town.moves
   if (key === 'KeyC' && !G.ride && !G.props?.held && !G.place.heist?.locked && moves.drop()) return
   if (key === 'Space' && !G.ride) {
     if (!G.place.heist?.locked) moves.jump()

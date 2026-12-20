@@ -290,6 +290,7 @@ export function streetSound(name, amount, pan, source) {
   if (name === 'bump') action.play('cloth', amount * 0.33, pan)
   if (name === 'paper') action.play('page', amount * 0.29, pan)
   if (name === 'song') score.ballad()
+  if (['hoof', 'wheel', 'snort', 'hen', 'goose', 'grunt', 'low', 'bleat'].includes(name)) amount *= 0.55
   log(name)
   const bus = ctx.createStereoPanner()
   bus.pan.value = pan
@@ -386,6 +387,43 @@ export function streetSound(name, amount, pan, source) {
       play(392, 118, 0.13, 0.193, t, 'triangle')
       play(865, 306, 0.61, 0.179, t, 'noise', 3)
     }
+  } else if (name === 'hoof') {
+    // An iron-shod hoof on stone: a dull knock with a short ring of the shoe.
+    const k = between(0.88, 1.14)
+    play(190 * k, 92 * k, 0.07, 0.07)
+    play(2400 * k, 900 * k, 0.11, 0.05, 0, 'noise', 3)
+    play(1530 * k, 1500 * k, 0.012, 0.09, 0.004, 'triangle')
+  } else if (name === 'wheel') {
+    // Iron tyres grinding and knocking over the cobbles.
+    play(600, 300, 0.07, 0.3, 0, 'noise', 1.2)
+    for (let i = 0; i < 3; i++) play(between(120, 170), 80, 0.035, 0.05, i * between(0.06, 0.12))
+  } else if (name === 'snort') {
+    play(520, 260, 0.12, 0.55, 0, 'noise', 0.9)
+    play(240, 180, 0.08, 0.22, 0.1, 'noise', 4)
+  } else if (name === 'hen') {
+    for (let i = 0; i < 4; i++) play(between(780, 950), between(600, 700), 0.035, 0.07, i * 0.11, 'triangle')
+    play(1100, 620, 0.03, 0.26, 0.46, 'triangle')
+  } else if (name === 'goose') {
+    for (const t of [0, 0.24]) {
+      play(between(420, 470), 360, 0.05, 0.18, t, 'sawtooth')
+      play(1300, 900, 0.07, 0.16, t, 'noise', 5)
+    }
+  } else if (name === 'grunt') {
+    for (const t of [0, between(0.18, 0.3)]) {
+      play(between(95, 120), 70, 0.07, 0.16, t, 'sawtooth')
+      play(420, 260, 0.06, 0.14, t, 'noise', 2)
+    }
+  } else if (name === 'low') {
+    // A cow's low: a long falling note, rough at the start.
+    const k = between(0.9, 1.15)
+    play(150 * k, 105 * k, 0.09, 1.1, 0, 'sawtooth')
+    play(300 * k, 210 * k, 0.03, 0.9, 0.05, 'triangle')
+    play(700, 400, 0.04, 0.3, 0, 'noise', 2)
+  } else if (name === 'bleat') {
+    // A sheep's bleat: a wavering nasal note.
+    const k = between(0.9, 1.2)
+    for (let i = 0; i < 4; i++) play(330 * k, 300 * k, 0.05, 0.11, i * 0.09, 'sawtooth')
+    play(1200 * k, 900 * k, 0.02, 0.4, 0, 'noise', 4)
   } else play(3120, 1397, 0.61, 0.28, 0, 'noise')
 }
 

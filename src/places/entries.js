@@ -417,7 +417,7 @@ export function streetEntries(root, blocks, id, seed) {
   function offers(s, offer, { say, place, record }) {
     const { p } = s
     const [x, z] = local(p.x, p.z)
-    const actor = s.city?.world.will || s.traveller
+    const actor = s.walker
     const grip = actor.motion.grip
     if (grip?.kind === 'hang' && grip.edge.address != null) {
       const q = lots[grip.edge.address]

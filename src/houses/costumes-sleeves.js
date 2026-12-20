@@ -1,39 +1,10 @@
-import { tau, tint } from '../players/geometry.js'
+import { tau } from '../players/geometry.js'
 import { sheet, rings } from '../players/sculpt.js'
 import { kinds } from '../players/surface.js'
 
 const { sin, cos, PI } = Math
 const linen = 0xfff4d6,
   black = 0x282330
-
-// Fit the little collar and the square partlet independently. The broad
-// lower edge is turned under. A pair of ties closes the front.
-export function partlet(b, body, d) {
-  const pale = d.variant !== 5
-  const cloth = pale ? linen : black
-  const thread = pale ? d.colors[0] : d.colors[3]
-  b.kind = pale ? kinds.linen : kinds.cloth
-  const at = (a, v, extra = 0) => {
-    const hem = 0.35 + 0.076 * sin(a) ** 4
-    return body(a, hem + v * (0.529 - hem), 0.016 + extra + 0.0023 * sin(28 * a) * v)
-  }
-  sheet(b, 64, 10, (u, v) => at(u * tau, v), cloth, { wrap: true })
-  for (const h of [0.019, 0.084])
-    sheet(b, 64, 1, (u, v) => at(u * tau, h + 0.021 * v, 0.002), thread, { wrap: true })
-  for (const side of [-1, 1]) {
-    sheet(b, 2, 10, (u, v) => at(side * (0.01 + 0.026 * u), v, 0.002), thread)
-    sheet(
-      b,
-      2,
-      10,
-      (u, v) => {
-        const [x, y, z] = at(side * (0.061 + 0.14 * v + 0.03 * sin(v * tau) + u * 0.035), 0, 0.003)
-        return [x, y - 0.085 * v, z + 0.007 * sin(v * PI)]
-      },
-      thread,
-    )
-  }
-}
 
 // Broad padded wings curve back down to the upper arm. The sewn strips
 // run around the outside of the roll, clear of the elbow and wrist.
@@ -59,29 +30,6 @@ export function wing(b, d, side, large) {
     sheet(b, 2, 8, (u, v) => at((i + 0.25 * (u - 0.5)) / 7, v, 0.002), braid)
   }
   for (const v of [0.82, 0.93]) sheet(b, 42, 1, (u, t) => at(u, v + 0.037 * t, 0.0026), braid)
-}
-
-// These are empty outer sleeves. The wearer's arms move independently
-// in the fitted pair beneath. The extra fabric hangs from the shoulders.
-export function hangingSleeves(b, kit, d) {
-  b.kind = kinds.velvet
-  for (const side of [-1, 1]) {
-    const [x, y, z] = kit.onBody(side * 1.87, 0.45)
-    const at = (u, v, pad = 0) => {
-      const w = 2 * u - 1
-      const fold = sin(5 * PI * u + 0.8 * v)
-      const flare = 1 - (1 - v) ** 2
-      return [
-        x + side * (0.018 + 0.274 * flare + (0.016 + 0.065 * flare) * w + 0.009 * fold + pad),
-        y - v * (0.965 - 0.081 * w * w + 0.036 * w),
-        z - 0.015 - 0.262 * flare - (0.041 + 0.088 * flare) * w + 0.022 * fold + pad,
-        0.85 + 0.21 * fold,
-      ]
-    }
-    sheet(b, 32, 16, (u, v) => at(u, v), tint(d.colors[0], 1.3))
-    for (const u of [0.004, 0.928]) sheet(b, 2, 16, (f, v) => at(u + 0.068 * f, v, 0.0018), d.colors[3])
-    for (const v of [0.951, 0.979]) sheet(b, 32, 1, (u, f) => at(u, v + 0.009 * f, 0.002), d.colors[3])
-  }
 }
 
 // Embroidery sits just above a linen ground. Work the narrow stem and the

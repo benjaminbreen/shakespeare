@@ -6,6 +6,7 @@ import { sheetNormals } from '../players/sculpt.js'
 import { mark } from '../things/labels.js'
 import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
+import { creatures as animalsOf } from '../creatures/index.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, exp, hypot, atan2, floor } = Math
 const tau = PI * 2,
@@ -425,7 +426,84 @@ function cur(root) {
   return { mesh, move }
 }
 
+// The City's carts and pack horses. Carts come in at the east end of the
+// Poultry, go west along the middle of Cheapside past the Cross and the
+// Little Conduit and leave by the lane north of St Michael, which led on to
+// Paternoster Row and Newgate; others come the other way. Down the hill a cart
+// comes in from Thames Street, stands on Paul's Wharf to load and goes out by
+// Thames Street again, and a pack horse climbs from the wharf towards Carter
+// Lane and back. No cart enters Paul's Churchyard: the chains kept them out.
+const west = [
+  [0.3, 128],
+  [0.3, 100],
+  [0.8, 70],
+  [1.6, 35],
+  [2.4, 5],
+  [3.0, -6],
+  [3.0, -16],
+  [3.2, -28],
+  [3.6, -34],
+  [5.2, -40],
+  [6.6, -46],
+  [8.6, -53],
+  [8.7, -60],
+  [8.7, -71],
+]
+const wharf = [
+  [-237.5, -179.5],
+  [-237.5, -189],
+  [-240.5, -193],
+  [-247, -195.5],
+  [-252, -199],
+  [-256, -196],
+  [-255, -191.5],
+  [-249, -190.5],
+  [-242, -193.5],
+  [-238, -199],
+  [-237.5, -210.5],
+]
+const climb = [
+  [-237.5, -210.5],
+  [-237.5, -200],
+  [-233, -194.2],
+  [-200, -194.2],
+  [-170, -194.4],
+  [-150, -194.2],
+  [-138, -194.2],
+]
+// The City's animals, in the shape every place uses (src/creatures/README.md).
+export const cityAnimals = {
+  roads: [
+    { id: 'cheap-west', kind: 'any', path: west, every: [35, 80], first: 4, stands: [{ at: 112, wait: [14, 30], chance: 0.5 }] },
+    { id: 'cheap-east', kind: 'any', path: west.slice().reverse(), every: [40, 90], first: 20, stands: [{ at: 88, wait: [12, 26], chance: 0.4 }] },
+    { id: 'wharf', kind: 'cart', path: wharf, every: [50, 100], first: 3, stands: [{ at: 33, wait: [25, 50], chance: 0.9 }], rate: [1, 0.5, 0] },
+    { id: 'climb', kind: 'pack', path: climb, every: [60, 120], first: 30 },
+    // Now and then a small flock goes west along Cheapside towards Newgate.
+    { id: 'drove-west', kind: 'drove', beasts: 'sheep', path: west, every: [240, 480], first: 90, rate: [1, 0.3, 0] },
+  ],
+  // Gaps a cart and a team coming the other way cannot pass in together.
+  narrows: [
+    { x: 3, z: -11, r: 5.5 },
+    { x: 5.5, z: -41, r: 6 },
+    { x: 0.3, z: 88, r: 6 },
+  ],
+  // A late cart left standing on the wharf after dark.
+  standing: [{ kind: 'cart', at: [-250.5, -198.5], a: Math.PI * 0.5, hours: [2] }],
+  teams: { cart: 4, pack: 2, rider: 2 },
+  // Hens and geese by the poulterers' stalls in the Poultry, and a few pigs
+  // rooting in the dead end of the lane off the hill street.
+  stock: [
+    { kind: 'hen', n: 7, area: [-5.3, -3.3, 95, 104] },
+    { kind: 'goose', n: 4, area: [3.3, 5.1, 97, 106] },
+    { kind: 'pig', n: 3, area: [-167.2, -165.9, -190, -182] },
+  ],
+  // A stray nosing about the west end of Cheapside, and a cat on a sill.
+  dogs: [{ at: [4.5, -33], r: 5, n: 1 }],
+  cats: [{ at: [7.62, 0.63, -20.4], a: -Math.PI / 2 }],
+}
+
 export function market(root, seed) {
+  const life = animalsOf(root, { seed, ground: heightAt, ...cityAnimals })
   const pup = cur(root)
   const birds = flock(root, rng(seed ^ 76572))
   const westBirds = flock(
@@ -461,7 +539,15 @@ export function market(root, seed) {
   const shadows = contact(root, [...birds.birds, ...westBirds.birds, ...yardBirds.birds])
   return {
     flocks: [birds, westBirds, yardBirds],
+    life,
+    // The street's sim, so carts stand in people's way, its sound and its
+    // solid boxes.
+    attach(sim, effect, blocks) {
+      life.attach(sim, effect, blocks)
+    },
+    things: () => life.things(),
     update(t, dt, p, dog, alarm, people = [], period = 0) {
+      life.update(t, dt, p, people, period, dog)
       pup.move(t, dt, dog)
       for (const [flock, z] of [
         [birds, 5],
@@ -476,6 +562,7 @@ export function market(root, seed) {
       shadows(dog, period === 2)
     },
     dispose() {
+      life.dispose()
       pup.mesh.skeleton.dispose()
       for (const f of [birds, westBirds, yardBirds]) f.mesh.skeleton.dispose()
     },

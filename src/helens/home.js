@@ -203,7 +203,8 @@ function washing(ui) {
         ],
   )
 }
-function speak(ui, person) {
+// A neighbour's remark, which Will may keep for his book.
+export function listen(ui, person) {
   const key = person.story
   const [name, trade, line] = voices[key]
   ui.talk(person, trade, name, '<p>“' + line + '”</p>', [
@@ -214,7 +215,7 @@ function speak(ui, person) {
   ])
 }
 export function atHome(ui) {
-  const { district, p, residents, offer, record, inspect, close, place, visit } = ui
+  const { district, p, conversation, offer, record, inspect, close, place, visit } = ui
   const { room, stops, well } = district.close
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z)
   if (room.has(p.x, p.z)) {
@@ -298,16 +299,7 @@ export function atHome(ui) {
     )
   if (p.z > 32 && p.x > 10)
     return offer('Return to Cheapside', () => visit('city'))
-  let near = 2.2,
-    who
-  for (const person of residents) {
-    const { x, z } = person.root.position
-    const d = dist(x, z)
-    if (person.story && d < near) {
-      near = d
-      who = person
-    }
-  }
-  if (who) return offer('Talk to ' + voices[who.story][0], () => speak(ui, who))
+  // A neighbour near by (src/town/ finds the nearest in sight).
+  if (conversation) return offer(...conversation)
   if (dist(-27, -4) < 11.25) return offer('Where did Will live?', () => showSource(ui))
 }

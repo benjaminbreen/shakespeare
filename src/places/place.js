@@ -13,20 +13,24 @@
 //   root               its Three.js group
 //   blocks             solid boxes { x, z, X, Z, high, top }. The City
 //                      replaces these with its own for each hour.
+//   solids             the same boxes in world numbers, if blocks are not
+//   stage              a group in world numbers for people and things, if root is not
 //   people             where the residents stand or walk: { kind, x, z, a, path, story }
-//   footing            { body, shade }: the height of residents' feet and of their shadows
+//   folk(seed)         its people for the town engine: { cast, streets: { pairs,
+//                      calls }, voice } (src/town/README.md, src/town/folk.js)
+//   talk(person, s)    Will speaks to one of them
+//   town               the place's people and Will among them (src/town/),
+//                      set by the game when the place is raised
+//   course             what Will can climb: { decks, rope, vault, roll, clear }
 //   starts             named starting points, [x, z, yaw, pitch]
 //   stream             the City's street loader, or undefined
-//   free(x, z, r)      may a body of radius r stand here
+//   free(x, z, r, y)   may a body of radius r stand here, at height y
 //   groundAt(x, z)     height of the floor or ground under a point
 //   setDown(x, z)      the height at which Will is put down here
 //   roomAt(x, z)       the roofed room at a point, or null (camera, sound and light use it)
 //   walled(e, p)       would a wall, lintel or ceiling hide Will, standing at p,
 //                      from a camera at e
-//   shown(a, p)        is a resident at a drawn while Will is at p
-//   who(m)             { name, trade } for a resident this place knows by
-//                      name, or null. Otherwise the figure keeps the name
-//                      it has on Bankside.
+//   shown(a, p)        is a person at a drawn while Will is at p
 //   placeName(p)       the short label in the HUD
 //   offers(s, offer)   what E does here, if anything: calls offer(label, fn)
 //   carry(dt)          moves whatever carries Will, before his pose is set
@@ -41,13 +45,17 @@ import { magpie } from '../play/heist.js'
 import { yardDecks, yardRope } from '../play/route.js'
 import { openHouse } from '../houses/household.js'
 import { openShops } from '../west/company.js'
-import { atHome, prepareHome, neighbour, trade } from '../helens/home.js'
+import { atHome, prepareHome, neighbour, trade, listen } from '../helens/home.js'
+import { company } from '../town/folk.js'
+import { commons, voice } from './commons.js'
 import { westViews, districtName, landmarks } from '../west/walk.js'
 import { readWalk } from '../cheap/save.js'
 import { heightAt } from '../world/ground.js'
 import { landing } from '../south/plan.js'
 
 const { sin, cos, atan2, hypot } = Math
+// The walks out in the fields; the rest are on the edge of town or in it.
+const country = new Set(['village', 'hamlet'])
 
 // Where Will may walk on each generated walk, in world coordinates, as
 // [least x, most x, least z, most z]. The City's limits are also kept in
@@ -147,6 +155,30 @@ export function generated(district, game, preparedHouse) {
   }
   // St Helen's sets out the draft on the desk and the washing on the line.
   if (close) prepareHome(close)
+  // What the lodging at St Helen's asks of the game (src/helens/home.js).
+  const home = (s, conversation = null, offer = null) => ({
+    district,
+    p: s.p,
+    conversation,
+    offer,
+    record: game.record,
+    display: game.display,
+    close: game.close,
+    say: game.say,
+    visit: game.visit,
+    place: game.place,
+    inspect: game.inspect,
+    talk: (person, trade, name, line, buttons) => {
+      s.focus = s.town.meet(person)
+      game.display('speech', trade, name, line, buttons)
+    },
+    profile: s.will.profile,
+    sleep: () => s.writing.bedtime(),
+    rememberLine: (name, line) => s.writing.keep(name, line, 'voice', true),
+    get lines() {
+      return [...(s.bookOfCheap?.lines || readWalk(s.seed)?.lines || []), ...s.writing.houseLines()]
+    },
+  })
   let indexed, near
   function nearby(x,z) {
     if (indexed !== place.blocks) {
@@ -177,7 +209,29 @@ export function generated(district, game, preparedHouse) {
     root: district.root,
     blocks: district.blocks,
     people: district.people,
-    footing: { body: 0.003, shade: 0.006 },
+    // The walk's people for the town: St Helen's neighbours by name, and
+    // everyone else made up from the shared book (commons.js).
+    folk(seed) {
+      const setting = country.has(id) ? 'country' : 'town'
+      const rows = district.people.map((row) =>
+        close && neighbour(row.story) ? { ...row, name: neighbour(row.story), title: trade(row.story), job: 'local' } : row,
+      )
+      const { cast, pairs, calls } = company({ place: id, setting, seed: district.seed ?? seed, rows, data: commons(setting) })
+      return { cast, streets: { pairs, calls }, voice }
+    },
+    // Will speaks to one of them.
+    talk(person, s) {
+      if (close && person.story) return listen(home(s), person)
+      const [line, ask, answer] = person.words || ['Good day.', 'Good day.', 'Good day to you.']
+      const say = (text, buttons) => {
+        s.focus = s.town.meet(person)
+        game.display('speech', person.title || 'A neighbour', person.name, '<p>“' + text + '”</p>', buttons)
+      }
+      say(line, [
+        [ask, () => say(answer, [['Fare you well.', game.close]])],
+        ['Leave', game.close],
+      ])
+    },
     starts,
     stream: district.stream,
     // The rectangle, and any ground the walk opens beyond it: the City's
@@ -208,48 +262,26 @@ export function generated(district, game, preparedHouse) {
       house?.screens(e) ||
       screened(nearby(e.x,e.z), e.x, e.y, e.z),
     shown: () => true,
-    who(m) {
-      const name = close && neighbour(m.story)
-      return name ? { name, trade: trade(m.story) } : null
-    },
     placeName: (p) =>
       district.roomAt(p.x, p.z)?.name || close?.name(p) || (city ? districtName(p) : recipe.name),
     offers(s, offer) {
       if (district.entries.roomAt(s.p.x, s.p.z)) return
-      if (heist) return heist.offers(s, offer)
+      if (heist) {
+        heist.offers(s, offer)
+        const pick = s.town?.props.near()
+        if (pick) offer(...pick)
+        return
+      }
       if (household?.offers(s, offer)) return
       const { p, yaw } = s
       const q = district.roomAt(p.x, p.z)
       if (q && shops?.offers(s, q, offer)) return
       const door = district.rooms.find((k) => hypot(p.x - k.x, p.z - k.z) < 3.44)
       const facingDoor = door && cos(atan2(door.x - p.x, p.z - door.z) - yaw) > 0.9
-      const conversation = s.city?.near()
+      const conversation = s.town?.near()
       const trader = s.city && s.writing?.near()
       const site = s.city && !s.city.world.will.motion.climb && s.city.world.will.y < 0.12 && landmarks(p)
-      if (close)
-        atHome({
-          district,
-          p,
-          residents: s.residents,
-          offer,
-          record: game.record,
-          display: game.display,
-          close: game.close,
-          say: game.say,
-          visit: game.visit,
-          place: game.place,
-          inspect: game.inspect,
-          talk: (actor, trade, name, line, buttons) => {
-            s.focus = actor
-            game.display('speech', trade, name, line, buttons)
-          },
-          profile: s.will.profile,
-          sleep: () => s.writing.bedtime(),
-          rememberLine: (name, line) => s.writing.keep(name, line, 'voice', true),
-          get lines() {
-            return [...(s.bookOfCheap?.lines || readWalk(s.seed)?.lines || []), ...s.writing.houseLines()]
-          },
-        })
+      if (close) atHome(home(s, conversation, offer))
       else if (q) offer('Examine · ' + q.title, () => game.record(q, true))
       else if (
         trader &&

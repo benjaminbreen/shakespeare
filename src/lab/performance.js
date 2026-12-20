@@ -188,6 +188,9 @@ export function pose(f, s, marks = false) {
     hit,
     dip: (brace ? 0.031 * impact : 0) + watch * (highGuard ? 0.045 : 0.017) + (s.motion?.compress || 0),
   })
+  // Books held before the chest, or a trade's wares, shorten the step,
+  // still the arms and keep the walker from leaning into the load.
+  a.bearing.load = books ? 1 : s.loaded && f.task?.cargo ? 0.7 : 0
   const speed = s.speed * (1 - 0.72 * hit)
   if (s.face && t > 1.52 && watch < 0.12) Object.assign(act, s.face)
   a.update(s.clock, dt, speed, 'idle', body.feet?.phase, act)

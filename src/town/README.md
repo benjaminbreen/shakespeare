@@ -1,0 +1,213 @@
+# The town engine
+
+All people in every place go through this engine: who is out at which hour, where they walk, whom they talk to, how they react when Will knocks into them, how they are drawn near and far, and Will himself on foot among them. A place gives it plain data and gets back the object the game already talks to. Nothing here names a person, a street or a line of story. Those belong to the place.
+
+Every walk is built on it. The City (Cheapside, the western walk and the hill down to Paul's Wharf) calls `town` itself: [clock.js](../cheap/clock.js) holds the City's data, [story.js](../cheap/story.js) its scenario and [street.js](../cheap/street.js) its panel. Bankside, St Helen's, the generated walks and the houses in them go through [settle.js](settle.js), which reads a place as [place.js](../places/place.js) describes it. Bankside's people and their day are in [bankside-folk.js](../places/bankside-folk.js); the generated walks make theirs from the shared book in [commons.js](../places/commons.js).
+
+Will is always on the town of the place he is in (`G.town`, and his own record `G.walker`, in [session.js](../game/session.js)). The inn rooms' seated company ([crowd.js](../game/crowd.js)), the east market, the household staff and retinue, and the company still have their own people.
+
+## The files
+
+- [population.js](population.js) runs the people with no drawing. Every step is 1/60 s through the shared solver in [encounter.js](../lab/encounter.js), which owns momentum, contact and recovery after a bump. Tests can run it in Node.
+- [index.js](index.js) has `town`, the entry point. It adds the figures, Will's movement and climbing, the things he can carry, and the sounds.
+- [road.js](road.js) builds a road from solid boxes: clear tests, sight lines, route posts and the steering towards a goal.
+- [workday.js](workday.js) moves a person through the day's stops.
+- [distant.js](distant.js) draws people too far to model as shared instanced shapes.
+- [settle.js](settle.js) builds a town for a place outside the City from its ground, its climbing and its people.
+- [folk.js](folk.js) makes people for a place: `resident(context)` is the one function that makes a person's looks, `round` turns a place's standing spot or beat into stops, and `company` makes cast rows with names, trades, friends, talk and cries from a place's rows and a book of people.
+- [trade.js](trade.js) and [wares.js](wares.js) give a figure its work pose and the goods it carries, by job.
+
+## The day
+
+There are three hours: 0 morning, 1 evening and 2 night. A person whose `until` is earlier than the hour stays at home. At each change of hour the place may change its solid boxes (`layout`) and the roads are rebuilt. From evening on nobody cries their wares unless the scenario allows it, and at night no cries are heard.
+
+Each person keeps a round of stops. At each stop they work, talk, call, idle or bow for about the stop's `seconds`, then walk to the next. Several things can override this:
+
+- an order, such as joining a conversation or a scene from the story
+- a request from the scenario's `plan` hook
+- staying to listen when Will speaks to them (`s.stay`)
+- a reply to someone speaking to them
+- a start, followed by pointing, scolding, laughing or listening, when there is a commotion nearby (`fuss`)
+
+Pairs who are near each other and in sight take turns through their lines. Hawkers cry their wares. People who know Will greet him. Friends who pass greet each other. Every so often, someone near Will either calls out about their trade or brings a friend over. Will hears the clearest line within earshot, and it is passed to `hear`.
+
+People of the first zone stay within `bounds`. Will may walk beyond them where `beyond(x, z)` allows. People of a later zone have `s.zone` set and stay on `zone.open`. Every zone has its own road, people, talk timers and random numbers. The first zone uses the town's random numbers, which the scenario also uses. Outside the City everyone is in a second zone whose `open` is the place's own `free`, and Will keeps to `ground.free` the same way.
+
+People turn towards where they mean to go before they step off: the further the way lies from their facing, the slower they set out (`walkTo` in road.js). No one walks backwards.
+
+## What a place passes in
+
+```js
+town({
+  // The people (population.js uses these alone)
+  seed,                 // whole number; the same seed gives the same day
+  player,               // Will's profile (actor.profile)
+  cast: [{              // one row per person, Will excluded
+    profile,            // dress and body, as src/people.js makes them
+    name, id,           // name is unique in the place; id is permanent, for saves
+    title, job,         // 'Ballad singer', 'ballad'; job picks trade poses and voice.stir
+    humour,             // proud, quick, merry, bold or wry: sets the walking pace
+    friend,             // name of the person they greet and turn to at a 'talk' stop
+    until,              // last hour they are out (0, 1 or 2); default 2
+    stops,              // [{ x, z, a, seconds, action, load }], see workday.js
+    topic,              // record id behind their lines, for the commonplace book
+    memory,             // optional; otherwise kept in memories[name]
+    loaded, carry,      // carrying goods; carrying books
+    // any other field is kept on the person (the City adds resident, house)
+  }],
+  memories,             // object holding each person's memory of Will between visits
+  solids,               // solid boxes { x, X, z, Z, top?, high?, parts? }
+  layout(period),       // optional: the boxes standing at this hour
+  bounds,               // { minX, maxX, minZ, maxZ } for the first zone
+  beyond(x, z),         // optional: where Will may walk outside bounds
+  zones: [{             // the first zone is the ground; default one plain zone
+    id,
+    road,               // a road, or (layout, period) => road; default road(layout)
+    members,            // Set of names, or s => boolean (not for the first zone)
+    open(x, z, r),      // later zones: where their people may stand
+    random,             // later zones: their own rng (src/motion.js)
+    pairs,              // [[name, friend, topic, line, line, ...]]
+    calls,              // { name: [cry, ...] }
+    cries,              // 'any': a hawker out of Will's hearing may cry too; 'near': only within hearing
+    giveWay,            // a stop where Will stands is reached from beside him
+    talk,               // { chatAt, cryAt }: first times for talk and cries
+  }],
+  voice: {              // lines the engine speaks for the place; leave one out and it stays silent
+    source,             // record id for these lines
+    known(s),           // greeting to Will from someone who knows him
+    met(s, friend, period), // greeting between friends
+    bump(s, moving),    // reply to a knock; moving is whether Will was walking
+    stir: { job: line },// a call that stirs those about
+  },
+  scenario(town),       // optional: returns hooks (below)
+  hear(s, q), hit(sim, e), record(people), effect(name, s), // optional listeners
+
+  // The drawing and Will (index.js)
+  root,                 // scene node for the people and things
+  actor, shadow,        // Will's figure and shadow
+  ui,                   // { heading(), say(text) }
+  ground: {
+    height(x, z),       // ground height
+    room(x, z),         // the room at a point, if any ({ street, baseY, floor })
+    covered(x, z),      // optional: open-air ground counted as indoors for climbing
+    floor(x, z),        // optional: the floor under a point, in place of height and room
+    free(x, z, r, y),   // optional: where Will may stand at height y; else bounds and beyond
+    indoors(x, z),      // optional: under a roof, for climbing and sound
+  },
+  entries,              // the place's door register (src/places/entries.js), for props and climbing
+  goods,                // optional: where props stand, [[kind, x, z]]; default the City's stalls
+  climb: {              // what Will can climb (src/play/agility.js)
+    ladders,            // boxes with a ladder up the +z face
+    hurdles,            // low boxes he hurdles at a run
+    course,             // decks, rope and rules for src/play/traverse.js
+  },
+  trade(figure, s),     // optional: trade poses and carried goods for a figure
+  card(s),              // optional: what the pointer says of a person
+  talk(s),              // opens a conversation; without it, no one offers talk
+  scene: { ... },       // optional drawing hooks (below)
+  saved,                // optional: a snapshot to restore
+  detail,               // metres within which people are modelled; default 21
+})
+```
+
+## What comes back
+
+- `run(dt, input, mode)` advances one frame with Will on foot. In `mode` 'speech', the person Will is talking to turns to him.
+- `apart(dt, eye)` advances one frame while Will is elsewhere, drawn as seen from `eye`.
+- `leave(on)` marks that Will has gone elsewhere or returned. While he is away no one gives way to him.
+- `aboard(on)` takes Will out of the place for a ride and puts him back; the place goes on through `apart`.
+- `stride(body, move, spin, turn)` carries Will's feet in from another walk's numbers, so a gate crossing keeps his step.
+- `meet(s)` stops a person to talk with Will, turned to him, and returns their figure for the camera.
+- `near()` returns what Will can act on now as `[prompt, action]`, or a ladder or prop.
+- `talkTo(s)` and `actorFor(s)` give conversation and trade access to a person who is within reach and drawn.
+- `day(period)` changes the hour and returns the solid boxes for that hour.
+- `warp(x, z, angle)` moves Will.
+- `update(cam, mode, hidden)` sets the figures to show for this view. It returns the person whose line Will hears best, so the place can show it.
+- `portraits()`, `things()` and `debug()` support the playtest camera, the pointer and `debugGame()`.
+- `figure(s)`, `drawn(s)` and `attend(s)` return a person's figure, return the figure if it already exists, and set the person Will is talking to.
+- `world` is the population. It provides `sim`, `will`, `folk`, `byName`, `zones` (all after the first), `ground`, `road`, `layout`, `period`, `alarm`, `step`, `caption`, `speak`, `order`, `pair`, `hush`, `fuss`, `audible`, `random`, `pick`, `effect`, `snapshot`, `restore`, and whatever the scenario adds through `api`.
+- `moves`, `props`, `groups`, `effect`, `restored`, `failed`, `dispose`.
+
+## Scenario hooks
+
+`scenario(town)` is called once with the population before the first hour begins. It returns any of these hooks. Each step runs them in this order:
+
+1. `before()`
+2. the first zone's talk and the queued lines
+3. the first zone's cries
+4. `afterCries()`
+5. greetings
+6. `afterGreetings()`
+7. calls and visits
+8. talk and cries for the other zones
+9. the solver, which calls `plan(s, p)` for each person (p is `{ goal, facing, pace, action, crying }`; set `crying` to keep calling after dark) and `bumped(s, e)` when Will knocks into someone
+10. `after()`
+
+Other hooks are called when something happens:
+
+- `fussed(place)`: a commotion begins
+- `day(period)`: the hour changes, after people have moved clear of the new layout
+- `save()`: returns extra state to store in the snapshot. Fields named `timers` are merged with the engine's timers.
+- `load(data)`: reads that state back
+- `accepts(data)`: return false to reject a save
+- `api`: an object whose properties, including getters, are added to `world`
+
+Place scenario state in closures and person fields. In a snapshot, a person anywhere in the saved state becomes `{ person: id }`, then turns back into the person on restore.
+
+The drawing hooks in `scene`:
+
+- `step()` runs once per fixed step after Will is posed.
+- `frame(steps, eye, away)` runs after each frame's steps.
+- `cutaway(dt)` returns true when the place shows something else this frame, such as a replayed gesture.
+- `shown(s, eye)` returns false for a person who should not be drawn from where Will is, such as someone inside the Crow seen from the water.
+- `released(s, figure)` runs before a figure is released.
+- `warped()` runs after Will is moved.
+- `reach()` returns anything other than a person that Will can act on.
+- `pull(s)` returns metres by which to favour a person when choosing whom Will faces.
+- `offer(s)` returns the prompt text for that person.
+- `things(out)` adds the place's own creatures for the pointer.
+
+## A small place
+
+A yard with a well and three people: two neighbours who talk and an egg seller who goes home at dusk. [tests/town.mjs](../../tests/town.mjs) runs a yard like this in Node.
+
+```js
+import { town } from '../town/index.js'
+
+const stop = (x, z, a, seconds, action) => ({ x, z, a, seconds, action })
+export function yard(place, actor, shadow, ui) {
+  return town({
+    seed: place.seed,
+    player: actor.profile,
+    memories: {},
+    solids: place.blocks,
+    bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 },
+    cast: [
+      { profile: neighbour, name: 'Cass', id: 'yard.cass', friend: 'Dunn', humour: 'merry', topic: 'yard', stops: [stop(-2, 2, 0, 9, 'talk')] },
+      { profile: other, name: 'Dunn', id: 'yard.dunn', friend: 'Cass', humour: 'wry', topic: 'yard', stops: [stop(-1, 2, Math.PI, 9, 'talk')] },
+      { profile: seller, name: 'Eve', id: 'yard.eve', until: 0, humour: 'quick', topic: 'yard', stops: [stop(3, -2, 0, 20, 'call')] },
+    ],
+    zones: [{ id: 'yard', pairs: [['Cass', 'Dunn', 'yard', 'Is the well sweet?', 'Sweet as ever.']], calls: { Eve: ['Fresh eggs!'] }, cries: 'any' }],
+    voice: { source: 'yard', bump: () => 'Mind out!' },
+    root: place.root,
+    actor,
+    shadow,
+    ui,
+    ground: { height: () => 0, room: () => null },
+    entries: place.entries,
+    talk: (s) => ui.say(s.name + ' nods.'),
+  })
+}
+```
+
+The game calls `run` each frame while Will is in the yard and `update` before drawing. It calls `near` when Will looks for something to do. It calls `snapshot` and `restore` on `world` when saving.
+
+## A place outside the City
+
+A place gives `folk(seed)` and `talk(person, s)` (see the contract at the top of [place.js](../places/place.js)); the game passes them to `settle`. A generated walk describes its people only by where they stand or walk, `{ kind, x, z, a, path }`, and `company` in folk.js turns each into a named person with a trade, a round of stops, a friend nearby, a line for Will and a cry if their trade has one. To make people differently, change `resident` in folk.js: it is given the figure, a seed, the setting (town or country), the place and the job.
+
+Overheard lines show in one caption for every place, under the picture (`overheard` in [hud.js](../game/hud.js)).
+
+## Checks
+
+`node tests/town.mjs` runs a small yard without a browser. `npm run check -- city` runs the City's people, save and story. `node tests/play.mjs "open city west; people"` lists the people near Will in the game.

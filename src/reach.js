@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Frame, breeze } from './places/craft.js'
+import { Frame, breeze, timber } from './places/craft.js'
 import { building } from './places/building.js'
 import { floatHull, level as water, wakes } from './thames-water.js'
 
@@ -321,8 +321,9 @@ function house(m, r, x, y, z, w, floors, detail) {
   const d = 7.3,
     wall = plaster[Math.floor(r() * plaster.length)],
     roof = tile[Math.floor(r() * tile.length)]
+  // The frames follow the shared palette for the waterside (craft.js).
   const pitch = w * (0.47 + r() * 0.34),
-    frame = r() > 0.51 ? oak : coal
+    frame = timber(r(), 'water', wall).colour
   const h = 2.73 * floors,
     t = y + h,
     front = z + d / 2
@@ -360,7 +361,7 @@ function house(m, r, x, y, z, w, floors, detail) {
     for (const s of sides) {
       const cx = s * w * 0.19
       panel(cx, level + 0.74, w * 0.29, 1.5, 0x382e2c, 0.025)
-      panel(cx, level + 0.86, w * 0.244, 1.23, lights.shift() ? 0xe09c53 : 0x48505a, 0.04)
+      panel(cx, level + 0.86, w * 0.244, 1.23, lights.shift() ? 0xe09c53 : 0x59625c, 0.04)
       panel(cx, level + 0.83, 0.095, 1.32, frame, 0.056)
       if (detail > 1) {
         panel(cx, level + 1.71, w * 0.29, 0.095, frame, 0.059)
@@ -465,10 +466,11 @@ function wharfHouse(m, x, z, width, levels) {
       levels,
       depth: 7.3,
       district: 'city',
+      waterside: true,
       quality: 'far',
     }),
   )
-  const tints = { glass: 0x65767a, wood: 0xd8c5b5, tiles: 0xa35940, stone: 0xb9a891, brick: 0xb66649 }
+  const tints = { glass: 0x6d7770, lattice: 0x5c5549, wood: 0xd8c5b5, tiles: 0xa35940, stone: 0xb9a891, brick: 0xb66649 }
   for (const [key, bin] of b.bins) {
     const tone = new T.Color(tints[key] || 0xffffff)
     const lit = key === 'glow'

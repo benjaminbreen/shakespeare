@@ -1,27 +1,21 @@
-import { decks } from '../play/scaffold.js'
-import { blocked } from '../places/place.js'
+import { decks, staging } from '../play/scaffold.js'
 import { catAtCheap } from '../play/cat.js'
-import { castGuide } from '../play/aim.js'
-import { scuffs } from '../play/scuffs.js'
-import { agility, actionPose } from '../play/agility.js'
-import { streetProps } from '../play/props.js'
 import { label } from './households.js'
-import { distant } from './distant.js'
 import * as T from 'three'
 import { waterBearer } from '../west/water.js'
 import { looseSheet } from '../west/sheet.js'
 import { pose, performer } from '../lab/performance.js'
 import { DT, delta, gestures, clamp } from '../lab/encounter.js'
 import { notebook, pack, readFrame } from '../lab/memories.js'
-import { community } from './clock.js'
+import { city } from './clock.js'
 import { heightAt } from '../world/ground.js'
 import { distance, point } from './course.js'
 import { market } from './market.js'
-import { business } from './business.js'
+import { business } from '../town/trade.js'
 import { chat, records } from './tales.js'
-import { streetSound, footfall } from '../sound.js'
+import { creatures } from '../things/catalogue.js'
 import { S } from '../settings.js'
-import { creatures, wares } from '../things/catalogue.js'
+import { town } from '../town/index.js'
 const { sin, cos, hypot, abs, min, max, atan2 } = Math
 const $ = (id) => document.getElementById(id)
 const esc = (s) =>
@@ -57,93 +51,110 @@ export function journal(say, clips = notebook(() => {}, say)) {
     },
   }
 }
+// The City: Cheapside, the western walk and the hill down to Paul's
+// Wharf. Its people run on the shared town engine (src/town/); what is
+// here is the City's own: its story's things and panel, the evidence and
+// the gesture films.
 export function street(place, actor, shadow, wardrobe, book, ui) {
   const { say, display, close } = ui
   const { clips } = book
-  const group = new T.Group(),
-    animals = new T.Group()
-  place.root.add(group, animals)
-  const life = market(animals, place.seed)
-  let acc = 0,
-    focus = null,
-    film = null,
+  let film = null,
     selectTime = -99,
-    bumped = '',
-    lastHeard = -1,
-    uiTime = 0
+    bumped = ''
   const coin = purse()
-  const world = community({
-    seed: place.seed,
-    player: actor.profile,
-    wardrobe,
-    memories: book.memories,
-    solids: place.blocks,
-    hear: (s, q) => book.save(s, q),
-    record: (a) => clips.record(a),
-    hit(sim, e) {
-      const s = sim.people[e.source]
-      clips.meet(sim, { ...e, cheapside: s.name })
-      selectTime = sim.clock
-      bumped = gestures[e.kind][0]
-      effect('bump', s)
+  const people = town({
+    ...city({
+      seed: place.seed,
+      player: actor.profile,
+      wardrobe,
+      memories: book.memories,
+      solids: place.blocks,
+      hear: (s, q) => book.save(s, q),
+      record: (a) => clips.record(a),
+      hit(sim, e) {
+        const s = sim.people[e.source]
+        clips.meet(sim, { ...e, cheapside: s.name })
+        selectTime = sim.clock
+        bumped = gestures[e.kind][0]
+        people.effect('bump', s)
+      },
+      announce: say,
+    }),
+    // Where Will may walk on past the edge of the market's rectangle.
+    beyond: place.open,
+    saved: ui.saved?.world,
+    root: place.root,
+    actor,
+    shadow,
+    ui,
+    ground: {
+      height: heightAt,
+      room: place.roomAt,
+      // The passage under the tower at the west end counts as indoors.
+      covered: (x, z) => Math.abs(x) < 6 && Math.abs(z + 73.5) < 1.5,
     },
-    effect,
-    announce: say,
+    entries: place.entries,
+    climb: { ladders: staging, hurdles: decks, course: { decks: [...decks, ...place.entries.decks] } },
+    trade: (figure, s) => (s.job === 'water' ? waterBearer(figure) : business(figure, s.job, s.d.slot, { herbs: s.d.name === 'Joan', sings: s.d.name === 'Rose' })),
+    card: (s) => ({
+      kind: proper(s.title || s.job || 'Londoner'),
+      name: s.name,
+      note: s.resident ? label(s) : '',
+    }),
+    talk: (s) => talk(s),
+    scene: {
+      cutaway: (dt) => !!film && (playFrame(dt), true),
+      released(s, f) {
+        if (coin.parent === f.actor.hips) coin.removeFromParent()
+      },
+      warped() {
+        clips.reset()
+        selectTime = -99
+      },
+      step: () => tabby.update(sim.clock, DT, will, world.dog, will.props.items),
+      frame(steps, eye, away) {
+        if (!away) sound()
+        leaf.update()
+        equip()
+        life.update(sim.clock, DT * steps, will, world.dog, world.alarm, [...people.onStreet, tabby.c], world.period)
+      },
+      reach: () => leaf.near(),
+      pull: (s) =>
+        s === leaf.peter && leaf.state.status === 'carry'
+          ? 1.08
+          : s === score.thief && world.active() && !world.period
+            ? 1.48
+            : s === sim.byName.James && score.stage === 'return'
+              ? 1.09
+              : 0,
+      offer(s) {
+        if (score.stage === 'return' && s.name === 'James') return 'Return the purse'
+        if (s === leaf.peter && leaf.state.status === 'carry') return 'Give Peter his sheet'
+        if (world.active() && !world.period && s === score.thief) return 'Call out the red purse'
+      },
+      things(out) {
+        if (world.active() && !world.period)
+          out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
+        if (tabby.c) out.push({ x: tabby.c.x, y: 0.16, z: tabby.c.z, r: 0.24, thing: creatures.cat })
+        out.push(...life.things())
+        for (const flock of life.flocks)
+          if (flock.mesh.visible)
+            for (const o of flock.birds)
+              out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, thing: creatures.pigeon })
+      },
+    },
   })
-  const { sim, folk, score, will } = world
-  // Where Will may walk on past the edge of the market's rectangle.
-  sim.beyond = place.open
-  let restored = false
-  if (ui.saved) {
-    try {
-      world.restore(ui.saved.world)
-      restored = true
-    } catch {
-      say('This earlier save could not be opened.')
-    }
-  }
-  const figures = [{ actor, shadow, soles: [{}, {}], body: {} }]
+  if (ui.saved && !people.restored) say('This earlier save could not be opened.')
+  const { world, moves, props, restored } = people
+  const { sim, score, will } = world
+  const { crowd: group, things: animals } = people.groups
+  const life = market(animals, place.seed)
+  life.attach(sim, people.effect, () => world.layout)
   const tabby = catAtCheap(animals)
-  const trail = scuffs(animals)
-  const aim = castGuide(animals, world, actor, ui)
-  const props = streetProps(animals, world, actor, ui, effect, place.entries)
-  const moves = agility(
-    will,
-    true,
-    effect,
-    () => !!place.roomAt(will.x, will.z) || (Math.abs(will.x) < 6 && Math.abs(will.z + 73.5) < 1.5),
-  )
-  moves.setCourse({
-    decks: [...decks, ...place.entries.decks],
-    scale: actor.height,
-    heading: ui.heading,
-    clear: (x, z) => !blocked(world.layout, x, z, 0.31, Infinity),
-  })
-  const leaf = looseSheet(animals, world, book, ui, effect)
-  const farWalkers = distant(group, folk.length, heightAt)
-  const detail = 21
-  // Faces near enough to read are built at the same detail as Will's.
-  const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
-  function fetchActor(s) {
-    if (figures[s.index]) return figures[s.index]
-    const f = performer(group, s.d, s.carry, fineFaces)
-    f.task = s.job === 'water' ? waterBearer(f.actor) : business(f.actor, s.job, s.d.slot)
-    f.hide()
-    return (figures[s.index] = f)
-  }
-  function release(s) {
-    const f = figures[s.index]
-    if (!f) return
-    if (coin.parent === f.actor.hips) coin.removeFromParent()
-    f.task.dispose()
-    f.dispose()
-    figures[s.index] = null
-    s.feet = null
-  }
-  const visibleFolk = () => folk.filter((s) => !s.away)
-  let onStreet = visibleFolk()
+  const leaf = looseSheet(animals, world, book, ui, people.effect)
+  const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+  const effect = people.effect
   const pane = $('cheap'),
-    banner = $('echo'),
     sign = $('finder'),
     job = $('hue'),
     collect = $('keepAct')
@@ -154,94 +165,21 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   collect.onclick = keep
   const inWest = () => will.z < -19 && score.stage !== 'return'
   job.onclick = () => (inWest() ? bookTrail() : brief())
-  function effect(name, s) {
-    if ((name === 'launch' || name === 'scuff' || name === 'land') && !place.roomAt(s.x, s.z))
-      trail.strike(name, s)
-    if (name === 'launch' || name === 'land' || name === 'scuff' || name === 'rung') {
-      footfall(name, s)
-      return
-    }
-    const d = distance(s, actor.root.position)
-    const x = s.x - actor.root.position.x,
-      z = s.z - actor.root.position.z
-    const yaw = ui.heading()
-    if (d < 17)
-      streetSound(name, 1 / (1 + 0.188 * d), clamp((x * cos(yaw) + z * sin(yaw)) * 0.22, -0.89, 0.89), s)
-  }
-  function warp(x, z, a) {
-    props.warp()
-    moves.reset()
-    world.warp(x, z, a)
-    figures[0].body = {}
-    const room = place.roomAt(x, z)
-    actor.root.position.set(x, room?.street ? room.baseY + room.floor : (room ? 0.036 : 0.001) + heightAt(x, z), z)
-    clips.reset()
-    selectTime = -99
-    acc = 0
-  }
   // Will has left the City by the river, or come back. While he is away
   // the street keeps its people and leaves the page alone.
   let absent = false
   const caption = () => ($('county').textContent = ['Market morning', 'Sundown', 'Moonlight'][world.period])
   function day(period) {
-    if (world.period !== period) {
-      world.day(period)
-      onStreet = visibleFolk()
-      for (const s of folk) {
-        if (s.away) release(s)
-        else if (figures[s.index]) figures[s.index].body = {}
-      }
-    }
+    const layout = people.day(period)
+    ui.layout?.(layout)
     place.booths.visible = period === 0
     if (!absent) caption()
-    return world.layout
+    return layout
   }
-  // Tilt a shadow into the plane of the ground under it, keeping its turn.
-  // On level ground the tilt is zero and the shadow lies as it always has.
-  function lie(shadow, s) {
-    const gx = (heightAt(s.x + 0.3, s.z) - heightAt(s.x - 0.3, s.z)) / 0.6,
-      gz = (heightAt(s.x, s.z + 0.3) - heightAt(s.x, s.z - 0.3)) / 0.6
-    const n = Math.sqrt(1 + gx * gx + gz * gz),
-      ax = Math.asin(-gz / n)
-    shadow.rotation.set(ax, s.angle, Math.asin(clamp(gx / (n * Math.cos(ax)), -1, 1)), 'ZXY')
-  }
-  function dress(f, s, act, clock, elapsed, level = 1) {
-    let phase = clock - (s.since || 0)
-    s.face = f.task?.face(clock, act, phase)
-    // Each shoe is set on the ground under it, so feet meet a slope.
-    f.body.ground = heightAt
-    const madeStep = pose(f, s)
-    if (f.task) {
-      f.task.setLoaded(s.loaded)
-      const age = s.react ? (s.clock - s.react.time) * s.react.rate : 9
-      f.task.pose(
-        clock,
-        elapsed,
-        s.speed,
-        act,
-        phase,
-        level * clamp((age - 0.76) * 1.59) * (1 - s.prep),
-        s.index % 2 ? 1 : -1,
-      )
-    }
-    const room = place.roomAt(s.x, s.z)
-    const y = room?.street ? room.baseY + room.floor : (room ? 0.016 : 0.001) + heightAt(s.x, s.z)
-    f.actor.root.position.y = y
-    f.shadow.position.y = y + 0.007
-    lie(f.shadow, s)
-    if (madeStep && !s.index)
-      footfall(
-        'step',
-        s,
-        madeStep,
-        f.body.feet.legs.find((leg) => leg.side === madeStep),
-      )
-    if (madeStep && s.index && s.speed > 0.22 && distance(s, will) < 4.29) effect('step', s)
-    s.feet = f.body.feet
-  }
+  // The purse goes with whoever has it: James, the thief, then Will.
   function equip() {
     const carrier = score.stage === 'chase' ? score.thief : score.stage === 'return' ? will : sim.byName.James
-    const f = figures[carrier.index]
+    const f = people.drawn(carrier)
     if (!f) {
       coin.visible = false
       return
@@ -253,104 +191,24 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     coin.position.set(0.21, -0.09, -0.114)
     coin.rotation.set(0.09 + swinging, 0.58, -0.18 + swinging)
   }
+  // The smith's hammer, the conduit and the churchyard, heard near by.
   const sources = [
     ['hammer', -7.7, -4, 4.3],
     ['water', -0.4, -46, 1.29],
     ['yard', -11, -105, 17],
   ]
   const lastSound = [-10, -10, -20]
-  function run(dt, input, mode) {
-    uiTime += dt
-    if (film) {
-      playFrame(dt)
-      return
-    }
-    if (mode) {
-      if (mode === 'speech' && focus) {
-        const s = focus
-        const q = {
-          ...s,
-          angle: atan2(will.x - s.x, will.z - s.z),
-          dx: 0,
-          dz: 0,
-          speed: 0,
-          react: null,
-          run: 0,
-          turn: 0,
-          lean: 0,
-          look: 0,
-          brake: 0,
-          clock: uiTime,
-          since: 0,
-          prep: 0,
-        }
-        dress(figures[s.index], q, 'talk', uiTime, dt)
+  function sound() {
+    for (const [i, [name, x, z, interval]] of sources.entries()) {
+      if (
+        sim.clock > lastSound[i] + interval &&
+        hypot(x - will.x, z - will.z) < 15 &&
+        (!world.period || name !== 'hammer')
+      ) {
+        lastSound[i] = sim.clock
+        effect(name, { x, z })
       }
-      return
     }
-    if (focus) {
-      figures[focus.index].body = {}
-      focus = null
-    }
-    acc += dt
-    let steps = 0
-    while (acc >= DT) {
-      acc -= DT
-      steps++
-      will.handsBusy = !!props.held
-      will.carryingBarrel = props.held === 'barrel'
-      const drag = will.carryingBarrel ? 0.67 : 1
-      world.step({ x: input.x * drag, z: input.z * drag, drive: moves.drive })
-      dress(figures[0], will, 'idle', sim.clock, DT)
-      actor.root.position.y += will.y
-      const ground = moves.floor()
-      shadow.position.y += ground
-      shadow.visible = !will.motion.climb && !will.motion.grip
-      shadow.material.opacity = 0.89 / (1 + max(0, will.y - ground) * 2.47)
-      actionPose(actor, will)
-      props.step()
-      trail.update(DT)
-      tabby.update(sim.clock, DT, will, world.dog, will.props.items)
-      townsfolk(will)
-    }
-    if (steps) {
-      for (const [i, [sound, x, z, interval]] of sources.entries()) {
-        if (
-          sim.clock > lastSound[i] + interval &&
-          hypot(x - will.x, z - will.z) < 15 &&
-          (!world.period || sound !== 'hammer')
-        ) {
-          lastSound[i] = sim.clock
-          effect(sound, { x, z })
-        }
-      }
-      around(steps, will)
-    }
-  }
-  // One step of the people on the street, drawn by how far each is from
-  // `eye`: Will, or the boat he is watching from.
-  function townsfolk(eye) {
-    for (const s of onStreet) {
-      const d = distance(s, eye)
-      if (d >= detail) {
-        if (d > 38) release(s)
-        else figures[s.index]?.hide()
-        continue
-      }
-      const f = fetchActor(s)
-      if (d > 16 && Math.round(sim.clock / DT) % 3 !== s.index % 3 && f.body.feet) continue
-      dress(f, s, s.action, sim.clock, DT)
-    }
-  }
-  // What follows a frame's steps: the loose sheet, the walkers too far to
-  // model, one more figure made ready, the purse, the birds.
-  function around(steps, eye) {
-    leaf.update()
-    farWalkers(onStreet, eye, sim.clock, detail)
-    const next = onStreet.find((s) => !figures[s.index] && distance(s, eye) < detail + 5)
-    if (next) fetchActor(next)
-    equip()
-    life.update(sim.clock, DT * steps, will, world.dog, world.alarm, [...onStreet, tabby.c], world.period)
   }
   // Leaving puts the street's own panel out of sight, and coming back
   // shows it and the time of day again.
@@ -359,67 +217,12 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     pane.hidden = on
     document.body.classList.toggle('cheap', !on)
     if (!on) caption()
-    else {
-      banner.hidden = sign.hidden = collect.hidden = true
-      aim(false)
-      if (focus) figures[focus.index].body = {}
-      focus = null
-    }
-  }
-  // A frame of the street while Will is away, seen from `eye` on the
-  // river. The people go about their day. Will's own figure is not posed
-  // here: he sits in the wherry or walks on Bankside.
-  function apart(dt, eye) {
-    if (film) return
-    acc += dt
-    let steps = 0
-    while (acc >= DT) {
-      acc -= DT
-      steps++
-      world.step({ x: 0, z: 0, drive: moves.drive })
-      townsfolk(eye)
-    }
-    if (steps) around(steps, eye)
-    for (const a of onStreet) {
-      const f = figures[a.index]
-      if (f) f.actor.root.visible = distance(a, eye) < detail && !!f.body.feet
-    }
-  }
-  function near() {
-    if (will.motion.climb || will.motion.air) return null
-    const ladder = moves.ladder()
-    if (ladder && !props.held) return ladder
-    if (will.y > 1) return null
-    const item = props.near()
-    if (item) return item
-    const sheet = leaf.near()
-    if (sheet) return sheet
-    let candidate = null,
-      best = 2.38
-    for (const s of onStreet) {
-      let d = distance(will, s)
-      if (d > 2.56 || !world.road.line(will, s, 0.018)) continue
-      const angle = delta(atan2(s.x - will.x, will.z - s.z), ui.heading())
-      d += 0.62 * (1 - cos(angle))
-      if (s === leaf.peter && leaf.state.status === 'carry') d -= 1.08
-      if (s === score.thief && world.active() && !world.period) d -= 1.48
-      if (s === sim.byName.James && score.stage === 'return') d -= 1.09
-      if (d < best) {
-        candidate = s
-        best = d
-      }
-    }
-    if (!candidate) return null
-    const s = candidate
-    let text = 'Talk to ' + s.name
-    if (world.active() && !world.period && s === score.thief) text = 'Call out the red purse'
-    if (s === leaf.peter && leaf.state.status === 'carry') text = 'Give Peter his sheet'
-    if (score.stage === 'return' && s.name === 'James') text = 'Return the purse'
-    return [text, () => talk(s)]
+    else sign.hidden = collect.hidden = true
+    people.leave(on)
   }
   function speak(s, line, choices, source = chat[s.name][0]) {
-    focus = s
-    ui.portrait(fetchActor(s).actor)
+    people.attend(s)
+    ui.portrait(people.figure(s).actor)
     const buttons = [...choices, ['Leave', close]]
     display(
       'speech',
@@ -822,6 +625,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       say('Let the gesture finish, then open your book.')
       return
     }
+    const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
     const cast = item.cast.map((d, j) => performer(place.root, d, j === 1 && item.carry, fineFaces))
     const at = item.frames[item.first].map(readFrame)
     const origin = point((at[0].x + at[1].x) / 2, (at[0].z + at[1].z) / 2)
@@ -913,21 +717,11 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     if (!target || (world.period > 0 && target === sim.byName.James)) return null
     return { x: target.x, z: target.z, name: goalName(target) }
   }
-  function update(cam, mode, hidden, listening=false) {
+  // The line Will overhears is returned for the game's caption.
+  function update(cam, mode, hidden) {
     pane.hidden = !!mode || hidden
-    aim(!pane.hidden)
-    if (mode) return
-    const s = world.caption()
-    if (pane.hidden) return
-    banner.hidden = !s||listening
-    if (s) {
-      if (s.speech.id !== lastHeard) {
-        lastHeard = s.speech.id
-        $('voice').textContent = s.name
-        $('words').textContent = s.speech.line
-      }
-      anchor(banner, s, (2.04 * s.d.height) / 177.5 + 0.17, cam)
-    }
+    const s = people.update(cam, mode, pane.hidden)
+    if (mode || pane.hidden) return null
     const step = score.stage
     const inTavern = place.roomAt(will.x, will.z)?.key === 'paulshead'
     job.hidden = inTavern || (world.period > 0 && !inWest())
@@ -975,81 +769,29 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     collect.hidden = !clips.latest || clips.latest.keeping || sim.clock - selectTime >= 8.6
     if (!collect.hidden) $('movement').textContent = bumped
     $('scraps').textContent = ui.countNotes() ?? 0
-    for (const a of onStreet) {
-      if (!figures[a.index]) continue
-      const root = figures[a.index].actor.root
-      root.visible =
-        distance(a, will) < detail &&
-        !!figures[a.index].body.feet &&
-        hypot(a.x - cam.position.x, a.z - cam.position.z) > 0.59
-    }
+    return s
   }
   function debug() {
+    const { props, motion, clock, models, hits, actors } = people.debug()
     return {
-      props: props.debug(),
-      motion: moves.debug(),
+      props,
+      motion,
       sheet: { ...leaf.state, x: leaf.position.x, y: leaf.position.y, z: leaf.position.z },
       stage: score.stage,
       ideas: book.leaves,
       restored,
       choice: world.row.decision,
-      clock: sim.clock,
+      clock,
       thief: score.thief.name,
       hat: score.hat,
       heard: book.lines.length,
       kept: clips.saved.length,
-      models: figures.filter(Boolean).length,
-      hits: sim.hits,
+      models,
+      hits,
       dog: world.dog,
       playing: !!film,
-      actors: onStreet.map((s) => ({
-        name: s.name,
-        id: s.id,
-        house: s.resident.home.id,
-        skin: s.d.skin,
-        job: s.job,
-        x: s.x,
-        z: s.z,
-        // Where the figure is drawn, if it is drawn, and its zone.
-        y: figures[s.index]?.actor.root.visible ? figures[s.index].actor.root.position.y : null,
-        zone: s.zone?.id || 'market',
-        speech: s.speech?.until > sim.clock ? s.speech.line : null,
-        a: s.angle,
-        action: s.action,
-        stop: s.stop,
-        memory: s.memory,
-        loaded: s.loaded,
-      })),
+      actors,
     }
-  }
-  // The detailed figures currently on the street, for playtest cameras.
-  const portraits = () =>
-    onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job, s.id])
-  // What the pointer can name here that moves: the people, the dog, the
-  // cat, the pigeons and the things Will can pick up.
-  const cards = new Map()
-  const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-  const propNames = { barrel: wares.cask, broom: wares.besom, club: wares.cudgel }
-  function things() {
-    const out = []
-    for (const s of onStreet) {
-      const actor = figures[s.index]?.actor
-      if (!actor?.root.visible || s.away) continue
-      if (!cards.has(s))
-        cards.set(s, { kind: proper(s.title || s.job || 'Londoner'), name: s.name, note: s.resident ? label(s) : '' })
-      const h = actor.height
-      out.push({ x: s.x, y: 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
-    }
-    if (world.active() && !world.period)
-      out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
-    if (tabby.c) out.push({ x: tabby.c.x, y: 0.16, z: tabby.c.z, r: 0.24, thing: creatures.cat })
-    for (const flock of life.flocks)
-      if (flock.mesh.visible)
-        for (const o of flock.birds) out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, thing: creatures.pigeon })
-    for (const item of will.props?.items || [])
-      if (propNames[item.kind])
-        out.push({ x: item.x, y: (item.y || 0) + 0.4, z: item.z, r: 0.36, tall: 0.2, thing: propNames[item.kind] })
-    return out
   }
   function dispose() {
     if (film) leaveFilm()
@@ -1059,7 +801,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
       o.geometry?.dispose()
       o.material?.dispose()
     })
-    for (const s of folk) release(s)
+    people.dispose()
     life.dispose()
     pane.hidden = true
     for (const el of [job, $('streetNotes'), $('whistle'), collect]) el.onclick = null
@@ -1073,20 +815,16 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     world,
     moves,
     props,
-    warp,
+    warp: people.warp,
     day,
-    run,
-    near,
-    // Trade and conversation can follow the same person through a crowd.
-    // Never fetch a new actor for a resident who is out of range or at home.
-    actorFor: (s) => (!s.away && distance(s, will) < detail ? figures[s.index]?.actor : null),
-    talkTo(s) {
-      if (onStreet.includes(s) && distance(s, will) <= 2.56 && world.road.line(s, will, 0.018)) talk(s)
-    },
+    run: people.run,
+    near: people.near,
+    actorFor: people.actorFor,
+    talkTo: people.talkTo,
     keep,
     notes,
     leave,
-    apart,
+    apart: people.apart,
     replay,
     exportGestures: file,
     bookTrail,
@@ -1097,7 +835,14 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
     leaveFilm,
     dispose,
     debug,
-    portraits,
-    things,
+    portraits: people.portraits,
+    things: people.things,
+    // The rest of the town's own API, so the game asks the City as it asks
+    // any other place (src/town/README.md).
+    aboard: people.aboard,
+    stride: people.stride,
+    meet: people.meet,
+    figure: people.figure,
+    drawn: people.drawn,
   }
 }

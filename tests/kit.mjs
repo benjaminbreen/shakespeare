@@ -23,6 +23,90 @@ const files = {
 }
 const hours = ['morning', 'dusk', 'night']
 const skies = ['clear', 'mist', 'rain']
+// Count how varied a company of generated people is. `rows` are their profiles.
+const tally = (rows, pick) => {
+  const out = {}
+  for (const r of rows) out[pick(r) ?? '-'] = (out[pick(r) ?? '-'] || 0) + 1
+  return Object.fromEntries(Object.entries(out).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)))
+}
+const bands = (rows, pick, edges, unit = '') => {
+  const names = edges.map((e, i) => (i === edges.length - 1 ? e + unit + '+' : e + '–' + (edges[i + 1] - 1) + unit))
+  const out = Object.fromEntries(names.map((k) => [k, 0]))
+  for (const r of rows) {
+    const v = pick(r)
+    let i = edges.findLastIndex((e) => v >= e)
+    out[names[Math.max(i, 0)]]++
+  }
+  return out
+}
+const top = (counts, n) => Math.max(0, ...Object.values(counts)) / n
+export function census(rows) {
+  const n = rows.length
+  const key = (...f) => (r) => f.map((k) => (Array.isArray(r[k]) ? r[k].join('') : r[k])).join(' · ')
+  const exact = tally(rows, key('outfit', 'hat', 'collar', 'colors'))
+  const near = tally(rows, key('outfit', 'hat'))
+  const layered = tally(rows, key('outfit', 'hat', 'collar', 'outer'))
+  const shape = tally(rows, (r) => [r.outfit, r.hat, r.collar, r.outer || 'none', r.apron !== 'none' && r.apron ? 'apron ' + r.apron : r.breeches].join(' · '))
+  const c = {
+    n,
+    women: rows.filter((r) => r.female).length,
+    outfit: tally(rows, (r) => r.outfit),
+    hat: tally(rows, (r) => r.hat),
+    collar: tally(rows, (r) => r.collar),
+    breeches: tally(rows, (r) => r.breeches),
+    shoes: tally(rows, (r) => r.shoes),
+    apron: tally(rows, (r) => r.apron),
+    outer: tally(rows, (r) => r.outer || 'none'),
+    rank: tally(rows, (r) => r.rank || '?'),
+    skin: tally(rows, (r) => r.skin),
+    hair: tally(rows, (r) => r.hair),
+    age: bands(rows, (r) => r.age, [0, 14, 18, 30, 40, 50, 60]),
+    // Grown people only; children are counted by age.
+    height: bands(rows.filter((r) => r.age >= 18), (r) => r.height, [0, 148, 155, 165, 175, 180], ' cm'),
+    stature: Object.fromEntries(
+      ['men', 'women'].map((sex) => {
+        const h = rows.filter((r) => r.age >= 18 && !!r.female === (sex === 'women')).map((r) => r.height)
+        return [sex, h.length ? Math.round((10 * h.reduce((a, b) => a + b, 0)) / h.length) / 10 : 0]
+      }),
+    ),
+    exactRepeats: n - Object.keys(exact).length,
+    nearRepeats: n - Object.keys(near).length,
+    silhouettes: Object.keys(shape).length,
+    // The largest share of the sample any one value or combination takes.
+    maxShare: {
+      outfit: top(tally(rows, (r) => r.outfit), n),
+      hat: top(tally(rows, (r) => r.hat), n),
+      outfitHat: top(near, n),
+      layered: top(layered, n),
+      silhouette: top(shape, n),
+      exact: top(exact, n),
+    },
+  }
+  c.height = { ...c.height }
+  return c
+}
+export function describe(c) {
+  const row = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(' · ')
+  const lines = [
+    `census of ${c.n} · ${c.women} women, ${c.n - c.women} men`,
+    'outfit    ' + row(c.outfit),
+    'hat       ' + row(c.hat),
+    'collar    ' + row(c.collar),
+    'breeches  ' + row(c.breeches),
+    'shoes     ' + row(c.shoes),
+    'apron     ' + row(c.apron),
+    'outer     ' + row(c.outer),
+    'rank      ' + row(c.rank),
+    'skin      ' + row(c.skin),
+    'hair      ' + row(c.hair),
+    'age       ' + row(c.age),
+    'height    ' + row(c.height) + ` (grown) · mean men ${c.stature.men} cm, women ${c.stature.women} cm`,
+    `exact repeats ${c.exactRepeats} (same outfit, hat, collar and colours) · near repeats ${c.nearRepeats} (same outfit and hat)`,
+    `commonest outfit + hat + collar + outer takes ${(100 * c.maxShare.layered).toFixed(1)}%`,
+    `${c.silhouettes} distinct silhouettes among ${c.n} (outfit + hat + collar + breeches or apron) · commonest takes ${(100 * c.maxShare.silhouette).toFixed(0)}%`,
+  ]
+  return lines.join('\n')
+}
 const number = (n) => (typeof n === 'number' ? +n.toFixed(2) : n)
 
 export async function start({
@@ -332,19 +416,19 @@ export async function start({
       return file
     },
     // Lay named shots out on one sheet for a quick comparison.
-    async sheet(name, names = [...shots.keys()], { columns = 4, width = 420 } = {}) {
+    async sheet(name, names = [...shots.keys()], { columns = 4, width = 420, captions = {}, wide = false } = {}) {
       sheets ??= await context.newPage()
       const cells = names
         .filter((n) => shots.has(n))
         .map(
           (n) =>
-            `<figure><img src="data:image/jpeg;base64,${readFileSync(shots.get(n)).toString('base64')}"><figcaption>${n}</figcaption></figure>`,
+            `<figure><img src="data:image/jpeg;base64,${readFileSync(shots.get(n)).toString('base64')}"><figcaption>${captions[n] ?? n}</figcaption></figure>`,
         )
       const cols = Math.min(columns, cells.length || 1)
       await sheets.setViewportSize({ width: cols * (width + 8) + 8, height: 60 })
       await sheets.setContent(
         `<style>body{margin:8px;background:#1b1716;display:grid;grid-template-columns:repeat(${cols},${width}px);gap:8px;font:13px/1.2 system-ui;color:#e9d9b6}
-         figure{margin:0}img{width:100%;display:block}figcaption{padding:3px 2px 5px}</style>` + cells.join(''),
+         figure{margin:0}img{width:100%;display:block}figcaption{padding:3px 2px 5px}figcaption small{opacity:.7}</style>` + cells.join(''),
       )
       const file = path.join(out, name + '.jpg')
       await sheets.screenshot({ path: file, quality: 88, fullPage: true })
@@ -379,6 +463,53 @@ export async function start({
       }
       await game.steps(2)
       return game.sheet(name, names, { columns: count, width: Math.min(420, Math.floor(1700 / count)) })
+    },
+    // Stand n generated people in rows on plain ground, one tile each, and save
+    // contact sheets: census-bodies (full length) and census-faces. `view` is
+    // front, back or side. The sheets are named for the view too when it is
+    // not the front. Everything the census put in the game is taken out again.
+    async census(n = 60, seed = 1, cols = 12, view = 'front', where = {}) {
+      const turn = { front: 0, back: Math.PI, side: Math.PI / 2 }[view]
+      if (turn === undefined) throw Error('census view is front, back or side, not ' + view)
+      const was = { size: page.viewportSize(), view: await game.view() }
+      const geometries = (await game.state())?.geometries
+      await game.time('morning')
+      await game.weather(where.weather === 'rain' ? 'rain' : 'clear')
+      const rows = await run(([n, seed, where]) => window.playtest.census.start(n, seed, where), [n, seed, where])
+      game.lastCensus = census(rows)
+      const context = Object.values(where).join('-').replace(/[^\w-]/g, '')
+      const suffix = (view === 'front' ? '' : '-' + view) + (context ? '-' + context : '')
+      const files = []
+      try {
+        for (const [part, w, h] of [['body', 230, 430], ['face', 260, 300]]) {
+          await page.setViewportSize({ width: w, height: h })
+          // The first view after the cut can come out black, so let the
+          // first person stand a few frames before any picture is taken.
+          await run(([part, turn]) => window.playtest.census.show(0, part, turn), [part, turn])
+          await game.steps(8)
+          const names = [],
+            captions = {}
+          for (let i = 0; i < rows.length; i++) {
+            await run(([i, part, turn]) => window.playtest.census.show(i, part, turn), [i, part, turn])
+            names.push(`census-${part}-${i}`)
+            await game.shot(names.at(-1), { quiet: true, settle: 2 })
+            const r = rows[i]
+            captions[names.at(-1)] =
+              `<b>${r.seed}</b> ${r.job || r.kind} · ${r.age}<br><small>${r.outfit}${r.outer && r.outer !== 'none' ? ' + ' + r.outer : ''}${r.apron && r.apron !== 'none' ? ' + ' + r.apron + ' apron' : ''} · ${r.hat === 'none' ? 'bareheaded' : r.hat}</small>`
+          }
+          files.push(await game.sheet(`census-${part === 'body' ? 'bodies' : 'faces'}${suffix}`, names, { columns: cols, width: w, captions }))
+          for (const k of names) shots.delete(k)
+        }
+      } finally {
+        await run(() => window.playtest.census.stop())
+        await page.setViewportSize(was.size)
+        await run((v) => window.playtest.set({ period: v.period, weather: v.weather }), was.view)
+        await game.steps(70)
+      }
+      const after = (await game.state())?.geometries
+      game.log(describe(game.lastCensus))
+      game.log(`geometries ${geometries} before, ${after} after`)
+      return game.lastCensus
     },
     // Milliseconds to simulate and draw one frame of the current view.
     async bench(groups = 9, frames = 8) {

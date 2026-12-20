@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { aleWindow, balance, garland, quayWares } from './places/goods.js'
 import { fabric, linen } from './places/line-cloth.js'
-import { Frame, stocks, wet, glow, wind, breeze } from './places/craft.js'
+import { Frame, stocks, wet, glow, wind, breeze, timber as frameOf, muck } from './places/craft.js'
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
@@ -24,6 +24,7 @@ export function makeLane(scene, block, register) {
     stone: stock.stone,
     glass: stock.glass,
     light: stock.glow,
+    lattice: stock.lattice,
     canvas: stock.cloth,
   }
   const R = (a = 0, b = 1) =>
@@ -76,6 +77,7 @@ export function makeLane(scene, block, register) {
     brick: [2.24, 1.39],
     glass: [1.1, 1.34],
     light: [1.1, 1.34],
+    lattice: [0.62, 0.62],
     stone: [2.48, 1.95],
     canvas: [0.54, 0.45],
   }
@@ -161,7 +163,8 @@ export function makeLane(scene, block, register) {
     block(Math.min(x, a), Math.min(z, b), Math.max(x, a), Math.max(z, b))
   }
   const iron = 0x38342c,
-    timber = 0x61402d,
+    // Joinery shared by the whole lane: doors, sills, poles and frames.
+    timber = 0x6b5a48,
     black = 0x34221c,
     gold = 0xe5ab49
   // Add carved and painted details in the local plane of a shopfront.
@@ -187,13 +190,20 @@ export function makeLane(scene, block, register) {
   function sprig(P, x, y, z, w, h, c) {
     face('flat', c, P(x - w, y, z), P(x, y - h, z), P(x + w, y, z), P(x, y + h, z), [0.7, 0.8, 1, 1.15])
   }
-  function windowFrame(P, x, y, z, w, h, style, glass = 'glass', inside = false) {
+  // bare: the chance that this light of a poorer house has a lath lattice
+  // and no glass. The choice goes by where the window stands, so the
+  // street's random sequence is the same either way.
+  function windowFrame(P, x, y, z, w, h, style, glass = 'glass', inside = false, bare = 0) {
     const edge = style || timber
     const p = (u, v) => P(x + u, y + v, z)
     const a = w * 0.5,
       b = h * 0.5
     const k = glass === 'light' ? 1.04 : R(0.54, 1.18)
+    const at = P(x, y, z),
+      draw = Math.sin(at[0] * 12.9898 + at[1] * 4.1414 + at[2] * 78.233) * 43758.5453
     if (inside) face('pane', 0xa6c9c2, p(-a, -b), p(a, -b), p(a, b), p(-a, b))
+    else if (draw - Math.floor(draw) < bare)
+      face('lattice', 0xd3cab8, p(-a, -b), p(a, -b), p(a, b), p(-a, b), [0.8, 0.8, 1, 1])
     else face(glass, 0xffffff, p(-a, -b), p(a, -b), p(a, b), p(-a, b), [k * 0.43, k * 0.43, k, k])
     for (const s of [-1, 1]) {
       box(P, x + s * a, y, z, w * 0.04 + 0.03, h + 0.09, 0.145, edge)
@@ -420,7 +430,7 @@ export function makeLane(scene, block, register) {
     box(P, x, 0.016, 0.16, w + 0.44, 0.046, 0.59, 0x958571, 'stone')
     detail(() => {
       fillet(P, x, h + 0.349, 0.114, w + 0.133, 0.364, timber)
-      fillet(P, x, h + 0.338, 0.124, w - 0.021, 0.272, 0xfde2aa, 'glass')
+      fillet(P, x, h + 0.338, 0.124, w - 0.021, 0.272, 0xd8dacb, 'glass')
       for (const u of [-0.25, 0, 0.25]) fillet(P, x + w * u, h + 0.338, 0.136, 0.035, 0.274, black)
       box(P, x, h + 0.553, 0.13, w + 0.329, 0.086, 0.231, timber)
       fillet(P, x, h + 0.109, 0.253, w + 0.306, 0.029, 0xdaae65)
@@ -618,7 +628,9 @@ export function makeLane(scene, block, register) {
       hw = w / 2,
       eave = inn ? 3.35 : R(2.88, 3.34)
     const col = opt.lime || pick(lime),
-      beam = pick([0x604332, 0x50382e, 0x654431, 0x492e24, 0x48332b])
+      beam = frameOf(R(), 'water', col).colour
+    // Houses without a sign, a shop or a brick front are the poorer ones.
+    const poor = !inn && !sign && !brick ? 1 : 0
     const paint = opt.paint || pick([0x9d4228, 0x334a47, 0x866734, 0x5e4435, 0x527067, 0x873d2b])
     const roof = pick(slate),
       jet = R(0.24, 0.53)
@@ -727,7 +739,7 @@ export function makeLane(scene, block, register) {
           })
         } else box(P, 0, 0.235, 0, w + 0.094, 0.47, 0.17, 0xae9581, 'stone')
         door(P, -du, doorWidth, doorHeight, paint)
-        windowFrame(P, w * 0.133, eave * 0.561, 0.082, w * 0.417, 1.37, beam, R() < 0.44 ? 'light' : 'glass')
+        windowFrame(P, w * 0.133, eave * 0.561, 0.082, w * 0.417, 1.37, beam, R() < 0.44 ? 'light' : 'glass', false, shop ? 0 : poor * 0.3)
         if (!shop)
           detail(() => {
             shutters(P, w * 0.133, eave * 0.561, 0.144, w * 0.417, 1.362, Math.min(0.687, w * 0.086), paint)
@@ -826,7 +838,7 @@ export function makeLane(scene, block, register) {
                   const p = (dz, q) => P(x, q, f + dz)
                   face(
                     'glass',
-                    0xe9d6bd,
+                    0xd9dccf,
                     p(0.009, L + 0.04),
                     p(proj - 0.058, L + 0.04),
                     p(proj - 0.058, T - 0.038),
@@ -848,7 +860,7 @@ export function makeLane(scene, block, register) {
               })
             }
             const glass = R() < 0.193 ? 'light' : 'glass'
-            windowFrame(P, u, Y, f + proj + 0.024, W, H, beam, glass)
+            windowFrame(P, u, Y, f + proj + 0.024, W, H, beam, glass, false, proj ? 0 : poor * 0.45)
             if (quality === 2) {
               for (const a of [-1, 1]) {
                 rod(P(u + a * bw * 0.42, y + 0.12, f), P(u + a * 0.32, y + 0.653, f), 0.062, beam)
@@ -867,8 +879,8 @@ export function makeLane(scene, block, register) {
           } else {
             const a = bw * 0.278
             face(
-              'glass',
-              0xcabab2,
+              poor && Math.abs(u * 7.3 + y + x) % 1 < 0.35 ? 'lattice' : 'glass',
+              0xc4c8bd,
               P(u - a, y + 0.676, f),
               P(u + a, y + 0.676, f),
               P(u + a, y + h - 0.424, f),
@@ -1098,6 +1110,7 @@ export function makeLane(scene, block, register) {
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalGround=position;')
     shader.fragmentShader =
       'uniform sampler2D wash,silt,relief;uniform mat3 normalMatrix;uniform float wet,glow;varying vec3 localGround;\n' +
+      muck +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -1116,19 +1129,29 @@ export function makeLane(scene, block, register) {
       vec3 stones=texture2D(map,st).rgb;
       vec3 earth=texture2D(silt,p*.42).rgb*vec3(.42,.31,.24)*(.76+.5*grain.g);
       vec3 crown=texture2D(relief,st).rgb;
-      vec3 soil=mix(stones*(.83+.17*crown.b),earth,wear*.86);
+      // The kennel runs down the middle of the lane between the wheel ruts.
+      // Dirt gathers in it, at the feet of the walls and along the quay
+      // where carts stand to load.
+      float kennel=(1.-smoothstep(.13,.32,x))*lane;
+      float foot=smoothstep(2.7,3.9,abs(p.x+.2))*lane;
+      float quay=(1.-smoothstep(.5,4.,p.y))*(1.-lane);
+      float mire;
+      vec3 setts=muck(p,stones*(.83+.17*crown.b),crown.b,.9*foot+.7*kennel+.35*quay+.15*rut,wash,mire);
+      vec3 soil=mix(setts,earth,wear*.86)*(1.-.38*kennel);
       // Water settles in the ruts and the joints between the raised stones.
       float hollow=texture2D(wash,p*vec2(.351,.223)+.28*blot.xy).r;
-      float basin=.61*hollow+.29*blot.b+.1*grain.g+.105*rut+.038*(1.-crown.b);
+      float basin=.61*hollow+.29*blot.b+.1*grain.g+.105*rut+.038*(1.-crown.b)+.05*mire+.12*kennel;
       float puddle=smoothstep(.634-.13*wet,.683-.105*wet,basin)*(.28+.72*wet);
-      float film=clamp(.21*wet+.053*rut+.86*puddle,0.,1.);
-      diffuseColor.rgb*=soil*ao*(1.-rut*.37)*(.78+blot.g*.61)*(1.-.27*wet-.13*puddle);
+      // Water runs in the kennel in rain.
+      float film=clamp(.21*wet+.053*rut+.86*puddle+kennel*.45*wet*smoothstep(.45,.6,hollow+.2*mire),0.,1.);
+      diffuseColor.rgb*=soil*ao*(1.-rut*.37)*(.72+blot.g*.55)*(1.-.27*wet-.13*puddle);
     `,
       ).replace(
         '#include <normal_fragment_maps>',
         `
         vec2 slope=(crown.rg*2.-1.)*(1.-wear*.82)*(1.-.91*puddle);
         slope+=(grain.rg-.5)*(.095+.1*wear)*(1.-puddle);
+        slope.x-=sign(p.x+.33)*.3*kennel*(1.-puddle);
         normal=normalize(normal+normalMatrix*vec3(slope.x,0.,slope.y));`,
       ).replace(
         '#include <specularmap_fragment>',
