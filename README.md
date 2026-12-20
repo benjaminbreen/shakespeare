@@ -164,6 +164,8 @@ These are new compositions and interpretations of the environment. The [instrume
 
 Will and the people in the street stand with their weight over their shoes. Watch from the side as a heel takes weight, the sole flattens, then the heel rolls up. Space uses the current step, speed, load and nearby obstacles. Try it at rest, on a walk, in a sprint, carrying a barrel, approaching the chest and leaving the scaffold. A slip off the edge and a deliberate leap look different.
 
+By default the camera keeps your heading as you pass a doorway or tree. It moves closer to Will when something blocks the view and eases back when the way clears. In a very tight space Will disappears until there is room to see him again. Press **V** to switch views yourself. Under **O → Camera**, choose **Swing round** to allow a small turn around obstacles, or **See through Will’s eyes** for an automatic first-person view in tight spaces.
+
 Turn around at the Little Conduit to see sunlight across the paving. **T** changes the hour and **B** changes the weather. The street lights reflect in wet paving. Under **H**, “Use lighter graphics” skips the atmospheric effects, reflections on paving and screen-space contact shadows, and reduces the resolution limit.
 
 **Start at G → Little Conduit** if a saved walk opens elsewhere. Look right for two small barrels and a broom. To the left a cat watches the pigeons from a low chest. Beyond the chest is a ladder up to a working platform. Turn the view with the mouse or a drag on the screen.
@@ -399,6 +401,8 @@ The London skyline is an interpretation. The river is narrow, the buildings on t
 Bankside tests movement, art direction, lighting and encounters. The two memories last for the current session. The Workshop plays a short writing scene. At St Helen’s you can write and export a draft. There is no live language model or staging of a player’s text. There is no unpublished archival material in the game.
 
 ## Development
+
+Run `node tests/camera.mjs` to check the view at a shop door, a wall, a tree and a window. Add `--file` after a build to check the standalone game. Run `node tests/finish.mjs` to check for dark outlines on the street and bright edges against the sky. The test also checks that a nearby surface can still receive a contact shadow.
 
 Run `node tests/magpie.mjs` to play two routes through to the gate with the ordinary controls. Run `node tests/light-fingers.mjs` for the shops, street, overheard lines, palace and watchman’s key. Add `--file` for the offline build. Run `node tests/scaffold-grab.mjs` for the Cheapside ledges. The tests for belongings, sight, hand contact, slips, rope timing and dagger combat run with `npm run check -- world`.
 

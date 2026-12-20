@@ -6,6 +6,8 @@ import { Euler, Quaternion, Vector3 } from 'three'
 const { cos, sin, abs, hypot, atan2, sqrt, PI, max, min } = Math
 const clip = (x, a = 0, b = 1) => max(a, min(b, x))
 const mix = (a, b, k) => a + (b - a) * k
+// Round the approach to a reach limit without ever passing through it.
+const lower = (a, b, range) => min(a, b) - max(0, range - abs(a - b)) ** 2 / (4 * range)
 const angle = (t) => atan2(sin(t), cos(t))
 function ease(x) {
   const t = clip(x)
@@ -18,7 +20,7 @@ const inverse = new Quaternion(),
 
 // Share the same stance between the preview, street and touchdown poses.
 // The ankle sits behind the centre of the sole when standing at ease.
-export const restingLead = (d, side) => -0.041 + side * 0.049 * cos((d.personalSeed ?? d.slot) * 1.395)
+export const restingLead = (d, side) => (d.kind === 'will' ? -0.014 : -0.041) + side * 0.049 * cos((d.personalSeed ?? d.slot) * 1.395)
 export const restingStance = (d, side) => side * (0.029 + 0.017 * sin((d.personalSeed ?? d.slot) * 0.7) + 0.016 * d.weight)
 export const restingHeading = (d, side) => side * (0.117 + 0.052 * sin((d.personalSeed ?? d.slot) * 7.7))
 
@@ -79,7 +81,14 @@ export function bearing(d) {
   }
 }
 
-function begin(actor) {
+// The leading shoe reaches the same spot in flight and on the first
+// grounded frame. At a standstill both feet return to their resting spots.
+export function landingLead(d, side, front, speed) {
+  const run = ramp(speed, 1.9, 4.8)
+  return mix(restingLead(d, side), front ? 0.151 + 0.092 * run : -0.147 - 0.162 * run, ramp(speed, 0.4, 1.72))
+}
+
+function begin(actor, state, dt) {
   const { root, hips, profile: d, height: h } = actor
   const yaw = root.rotation.y,
     x = root.position.x,
@@ -106,7 +115,7 @@ function begin(actor) {
       age: 1,
     }
   })
-  return {
+  const f = {
     root,
     hips,
     legs,
@@ -125,6 +134,35 @@ function begin(actor) {
     run: 0,
     cy: 2 * actor.L + 0.048,
   }
+  // Leave the rear foot in swing. Restarting with two planted shoes
+  // would stop the stride for a beat even when running through a jump.
+  if (state.landing && state.speed > 0.4) {
+    const run = ramp(state.speed, 1.9, 4.8)
+    f.x -= dt * state.vx
+    f.z -= dt * state.vz
+    f.energy = ramp(state.speed, 0.4, 1.72)
+    f.run = run
+    f.forward = f.energy
+    f.rate = 2.67 + 0.99 * run
+    for (const a of legs) {
+      const front = a.side === state.landing
+      const advance = landingLead(d, a.side, front, state.speed) - a.lead
+      a.x += h * sin(yaw) * advance
+      a.z += h * cos(yaw) * advance
+      if (front) {
+        a.age = 0
+        a.landing = -0.052 * f.energy
+      } else {
+        liftFoot(f, a, 0.93 + 0.6 * run, false)
+        a.travel = 0.31 + 0.04 * run
+        a.x -= dt * state.vx
+        a.z -= dt * state.vz
+      }
+    }
+    f.beat = 0.32 + 0.14 * run
+    f.phase = f.next * PI * 0.5 + PI * f.beat
+  }
+  return f
 }
 
 // A step usually begins on the regular beat. When shoved or spun around,
@@ -134,6 +172,7 @@ function liftFoot(f, a, span, emergency) {
   a.travel = 0
   a.span = span
   a.fromPitch = a.pitch
+  a.run = f.run
   a.effort = clip(f.energy + 0.6 * f.hit + 0.47 * f.turn, 0.23)
   a.catch = emergency || f.hit > 0.19
   f.next = -a.side
@@ -144,13 +183,17 @@ function liftFoot(f, a, span, emergency) {
 // at speed. A long ease-out makes it kick beyond its landing point, then
 // rise a second time to clear the cobbles just before contact.
 export function arcTime(u) {
-  const shoulder = 0.094
+  const shoulder = 0.128
   const d = min(u, 1 - u)
   const progress = (d < shoulder ? (d * d) / (2 * shoulder) : d - shoulder / 2) / (1 - shoulder)
   return u > 0.5 ? 1 - progress : progress
 }
 
 function swing(f, a, dt, run) {
+  // While braking, carry the elevated heel through its arc instead of
+  // turning it into a walking step halfway down.
+  a.run = mix(a.run, run, 1 - Math.exp(-8 * dt))
+  run = a.run
   const prev = a.travel
   const du = (dt * f.rate * f.hurry) / max(0.55, a.span)
   a.effort = mix(a.effort, clip(f.energy + f.hit * 0.41 + 0.52 * f.turn, 0.25), clip(dt * 8))
@@ -173,14 +216,20 @@ function swing(f, a, dt, run) {
   a.yaw += angle(a.goalYaw - a.yaw) * toward
   // Lift the trailing heel promptly. As the knee comes forward, unfold
   // the shin and aim the shoe toward the ground before it bears weight.
-  const lift = 0.044 + 0.2 * run + 0.046 * Number(a.catch) * (1 - run)
-  const fold = sin(PI * (u + (0.066 - 0.084 * run) * arc))
-  a.lift = lift * fold * fold * a.effort
-  const kick = sin(PI * clip(u / (0.61 + run * 0.095))) ** 2
-  const heel = sin(PI * clip((u - 0.615) / 0.645)) ** 2
+  const lift = 0.042 + 0.202 * run + 0.046 * Number(a.catch) * (1 - run)
+  const fold = sin(PI * (u + (0.095 - 0.025 * run) * arc))
+  // At speed the foot has upward velocity as it leaves the ground.
+  // Carry that push into the first part of the arc as the knee folds.
+  const push = 0.116 * run * arc * (1 - u) ** 4
+  a.lift = (lift * fold * fold + push) * a.effort
+  const kick = sin(PI * clip(u / (0.61 + run * 0.14))) ** 2
+  // Finish rolling over the toe as it leaves the ground. Freezing the
+  // angle at this point made the trailing knee straighten a second time.
+  const roll = a.fromPitch * (3.4 + 0.5 * run) * u * (1 - ease(u / 0.31))
+  const heel = ease((u - 0.64) / 0.34)
   a.pitch =
-    a.fromPitch * (1 - ease(u / 0.49)) +
-    a.effort * ((0.222 + 0.487 * run) * kick - (0.152 - 0.088 * run) * heel) * f.forward
+    a.fromPitch * (1 - ease(u / 0.54)) + roll +
+    a.effort * ((0.196 + 0.46 * run) * kick - (0.161 - 0.104 * run) * heel) * f.forward
   if (u >= 1) {
     a.planted = true
     a.age = 0
@@ -266,7 +315,7 @@ export function plantFeet(actor, state, dt) {
   const ground = state.ground,
     base = ground ? ground(x, z) : 0
   let f = state.feet
-  if (!f || f.root !== root || hypot(x - f.x, z - f.z) > 0.6 || dt > 0.16) f = state.feet = begin(actor)
+  if (!f || f.root !== root || hypot(x - f.x, z - f.z) > 0.6 || dt > 0.16) f = state.feet = begin(actor, state, dt)
   const { legs, hips } = f
   f.step = 0
   const m = clip(dt * 21),
@@ -324,7 +373,7 @@ export function plantFeet(actor, state, dt) {
     const width = mix(a.stance, a.thigh.position.x + a.side * (0.5 * b.width + 0.01 * b.load + 0.055 * f.hit), coverage)
     // Aim for a heel strike a little nearer the body than half a stride.
     // The foot is already rolling forward as the hip passes over it.
-    const lead = mix(a.lead, -f.forward * (0.066 + 0.014 * f.run), drive)
+    const lead = mix(a.lead, -f.forward * (0.094 + 0.016 * f.run), drive)
     a.goalX = x + (width * c + lead * s) * h + f.vx * reach
     a.goalZ = z + (-width * s + lead * c) * h + f.vz * reach
     a.goalYaw = yaw + mix(a.heading, b.toeOut * a.side, drive) + 0.21 * lateral
@@ -349,7 +398,11 @@ export function plantFeet(actor, state, dt) {
   }
   if (target) liftFoot(f, target, fromRest ? min(span, 0.82) : span, target.urgent && f.beat < 0.89)
   const stridePhase = (f.next === 1 ? PI / 2 : -PI / 2) + PI * f.beat
-  f.phase = angle(f.phase + clip(angle(stridePhase - f.phase), -dt * 18, dt * 18))
+  // Follow the footfalls without snapping the shoulders to a new angle
+  // whenever contact occurs a fraction of a frame early or late.
+  const advance = f.beat < 1 ? PI * dt * f.rate * f.hurry : 0
+  const error = angle(stridePhase - f.phase - advance)
+  f.phase = angle(f.phase + advance + clip(error * (1 - Math.exp(-14 * dt)), -dt * 8, dt * 8))
   let weight = 0
   for (const a of legs) {
     if (!a.planted) swing(f, a, dt, f.run)
@@ -357,10 +410,10 @@ export function plantFeet(actor, state, dt) {
       a.age += dt
       const heel = (a.landing || 0) * (1 - ease(a.age / (0.066 - 0.033 * f.run)))
       const distance = ((x - a.x) * s + (z - a.z) * c) / h
-      const toe = ease((distance - 0.184) / 0.286)
+      const toe = ease((distance - (0.158 - 0.078 * f.run)) / 0.48)
       // Complete the roll even if the body suddenly stops. Flattening
       // a trailing foot here pulls the hips sharply down before it can lift.
-      a.pitch = heel + toe * (0.459 + 0.08 * f.run)
+      a.pitch = heel + toe * (0.713 + 0.086 * f.run)
     }
     // An abrupt turn can rotate the chest by half a circle during a
     // single step. Let the supporting foot pivot around the sole centre.
@@ -375,8 +428,9 @@ export function plantFeet(actor, state, dt) {
     }
     weight -= a.side * (a.planted ? 0 : sin(PI * a.travel))
   }
-  const shift = mix(hips.position.x, weight * (0.034 * b.sway + 0.015 * f.hit), clip(f.energy + f.turn))
-  hips.position.x = shift
+  const shift = mix(hips.position.x, weight * ((0.029 - 0.011 * f.run) * b.sway + 0.015 * f.hit), clip(f.energy + f.turn))
+  f.shift = mix(f.shift ?? shift, shift, 1 - Math.exp(-31 * dt))
+  hips.position.x = f.shift
   // The pelvis turns with the leading leg and drops on the side of the
   // swinging one. The chest turns back the other way and stays level.
   const ahead = (a) => ((a.x - x) * s + (a.z - z) * c) / h
@@ -395,11 +449,15 @@ export function plantFeet(actor, state, dt) {
   // At a walk the standing leg sets the height of the pelvis: it rises
   // over the leg at mid-stance and falls as the weight passes between
   // the feet. A run keeps its own rhythm.
-  const runBob = 0.026 * cos(2 * PI * (f.beat - 0.154))
+  const cycle = 2 * f.phase - PI
+  const runBob = 0.026 * cos(cycle - 0.81)
   let plantedLimit = Infinity
   const nominal = 2 * L + 0.06
+  // Carry the weight across the change of foot. A heel rising behind
+  // the body must not produce a second upward jolt before contact.
+  const walkDrop = (0.012 + 0.039 * stepSize) * (0.5 + 0.5 * cos(cycle - 0.086))
   let hipY =
-    mix(hips.position.y, mix(2 * L + 0.11, nominal + 0.007 - 0.02 * stepSize + 0.008 + runBob, f.run), f.energy) -
+    mix(hips.position.y, nominal + mix(0.018 - walkDrop, -0.01 + runBob, f.run), f.energy) -
     0.079 * f.hit -
     clip(state.dip || 0, 0, 0.12)
   for (const a of legs) {
@@ -451,20 +509,27 @@ export function plantFeet(actor, state, dt) {
       const lead = s * gx + c * gz - 0.009 * f.forward - a.jz
       const below = ground ? (ground(a.goalX, a.goalZ) - base) / h : 0
       const landing = 0.087 + below - a.jy + sqrt(max(0, (2 * L - 0.003) ** 2 - side ** 2 - lead ** 2))
-      hipY = min(hipY, landing + (0.82 * (1 - a.travel) * a.span) / f.rate)
+      hipY = lower(hipY, landing + (0.84 * (1 - a.travel) * a.span) / f.rate, 0.015)
     }
-    a.extend = available - 0.014 * free
+    // Begin absorbing the landing before the heel hits. Even with the
+    // shin out in front, a runner keeps some flex in the leading knee.
+    const absorb = 0.007 * f.run ** 2 * ease((a.travel - 0.72) / 0.24)
+    a.extend = available - 0.024 * sin(PI * a.travel) ** 2 - absorb
   }
   // A springy walker dips further between the feet; an old one rises
   // less over the standing leg.
   const dip = walking * (max(0, b.bounce - 1) * 0.016 * (1 - arc) + max(0, 1 - b.bounce) * 0.016 * arc)
   const low = nominal - 0.179
-  f.cy = min(plantedLimit - dip, clip(hipY, max(low, f.cy - dt * 1.84), f.cy + dt * 1.48))
+  const limit = 0.53 + 0.28 * f.run + 1.24 * f.hit + (state.dip ? 1.5 : 0)
+  const targetY = clip(hipY, max(low, f.cy - dt * limit), f.cy + dt * limit)
+  f.cy = lower(plantedLimit - dip, targetY, 0.001 + 0.014 * f.energy)
   hips.position.y = f.cy
   for (const a of legs) {
-    if (!a.planted && a.ty < f.cy + a.jy - a.extend) {
-      a.sole += f.cy + a.jy - a.extend - a.ty
-      a.ty = f.cy + a.jy - a.extend
+    if (!a.planted) {
+      const height = f.cy + a.jy - a.ty
+      const extra = height - lower(height, a.extend, 0.046 * sin(PI * a.travel) + 0.004)
+      a.sole += extra
+      a.ty += extra
     }
     solveLeg(a, hips, L, yaw)
   }

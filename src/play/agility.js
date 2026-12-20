@@ -1,5 +1,5 @@
 import { clamp, delta, smooth } from '../lab/encounter.js'
-import { restingLead, restingStance, restingHeading } from '../players/footing.js'
+import { airborne, contact, landTime, rememberPushOff } from './jumpPose.js'
 import { traverse } from './traverse.js'
 import { gripPose } from './gripPose.js'
 import { onDeck } from './route.js'
@@ -52,7 +52,6 @@ function timeToGround(s, surfaces, vy) {
   return timeLeft
 }
 
-const landTime = 0.259
 const loadPulse = (elapsed, peak, end) => ramp(elapsed, 0, peak) * (1 - ramp(elapsed, peak, end))
 
 // Position and velocity are world metres. During a grab or climb the
@@ -225,7 +224,6 @@ export function agility(s, terrain, sound, indoors) {
         m.air = false
         m.vy = 0
         sound('land', s)
-        pushOff.delete(m)
       } else m.untilGround = timeToGround(s, grips.decks(), m.vy)
     } else m.grace = 0.106
     // The first part of a reversal still travels in the old direction.
@@ -271,7 +269,7 @@ export function agility(s, terrain, sound, indoors) {
     m.compress = 0
     if (m.squat) {
       const elapsed = 1 - m.squat / (m.load || 0.055)
-      m.compress = (m.leap === 'spring' ? 0.09 : 0.063) * loadPulse(elapsed, 0.47, 1)
+      m.compress = (m.leap === 'spring' ? 0.087 : 0.06) * loadPulse(elapsed, 0.5, 1.09)
     } else if (m.land) {
       m.compress = 0.101 * m.impact * loadPulse(landTime - m.land, 0.082, 0.246)
     }
@@ -324,75 +322,6 @@ export function agility(s, terrain, sound, indoors) {
   }
 }
 
-// Wind-up and landing reuse the walk solver. Away from Cheapside the
-// simpler roaming rig has no foot anchors, so shorten each leg around
-// its current ankle instead.
-function compressRig({ hips, limbs, L }, amount) {
-  hips.position.y -= amount
-  for (const { thigh, knee, ankle } of limbs) {
-    const u = thigh.rotation.x,
-      v = u + knee.rotation.x
-    const forward = -L * (sin(u) + sin(v))
-    const down = L * (cos(u) + cos(v)) - amount
-    const half = Math.acos(min(0.99999, hypot(down, forward) / (2 * L)))
-    thigh.rotation.x = -atan2(forward, down) - half
-    knee.rotation.x = 2 * half
-    ankle.rotation.x += v - thigh.rotation.x - knee.rotation.x
-  }
-}
-
-// Keep the last supported pose through toe-off. The free gait uses a
-// different phase, so fading straight from that would swap feet on lift.
-const pushOff = new WeakMap()
-function rememberPushOff(m, { hips, limbs, spine, head }) {
-  let pose = pushOff.get(m)
-  if (!pose) {
-    pose = { legs: [{}, {}] }
-    pushOff.set(m, pose)
-  }
-  pose.y = hips.position.y
-  pose.x = hips.position.x
-  pose.z = hips.position.z
-  pose.pitch = spine.rotation.x
-  pose.twist = spine.rotation.y
-  pose.look = head.rotation.x
-  for (let i = 0; i < limbs.length; i++) {
-    const { thigh, knee, ankle, shoulder, elbow } = limbs[i]
-    const leg = pose.legs[i]
-    leg.thigh = thigh.rotation.x
-    leg.knee = knee.rotation.x
-    leg.ankle = ankle.rotation.x
-    leg.roll = thigh.rotation.z
-    leg.reach = shoulder.rotation.x
-    leg.yaw = shoulder.rotation.y
-    leg.open = shoulder.rotation.z
-    leg.bend = elbow.rotation.x
-  }
-}
-function contact(actor, s) {
-  const m = s.motion
-  const load = !!m.squat
-  const dip = (m.compress || 0) * 10
-  const w = load ? ramp(1 - m.squat / (m.load || 0.055), 0, 0.68) : ramp(m.land, 0, 0.218)
-  const { spine, head, limbs } = actor
-  if (!s.feet && m.compress) compressRig(actor, m.compress)
-  const heavy = m.leap === 'loaded'
-  const run = ramp(s.speed, 1.2, 4.7)
-  const lean = 0.08 + 0.14 * run + (heavy ? 0.16 : 0.37) * dip
-  spine.rotation.x = blend(spine.rotation.x, lean, w)
-  spine.rotation.y *= 1 - w * 0.64
-  head.rotation.x = blend(head.rotation.x, -0.53 * lean + (load ? -0.07 : 0.058), w)
-  const arms = load ? w * (1 - 0.72 * run) : w
-  for (const { d, shoulder, elbow } of limbs) {
-    const side = d * m.side
-    const reach = load ? 0.52 + 0.29 * side * run : -0.33 + 0.65 * dip + 0.23 * side * run
-    const open = load ? 0.27 : 0.93 - 0.41 * dip
-    shoulder.rotation.x = blend(shoulder.rotation.x, reach, arms)
-    shoulder.rotation.z = blend(shoulder.rotation.z, d * open, arms)
-    elbow.rotation.set(blend(elbow.rotation.x, -0.49 - 0.36 * dip, arms), 0, 0)
-  }
-}
-
 // Local forward is +Z. The shin and elbow each bend about a single hinge.
 export function actionPose(actor, s) {
   const m = s.motion
@@ -417,59 +346,25 @@ function freePose(actor, s, vy) {
     if (m.squat || s.y > 0.05) rememberPushOff(m, actor)
     return
   }
+  if (m.air) return airborne(actor, s, vy)
   const { hips, spine, head, height, limbs, L, hip } = actor
   const r = m.climb
   const skid = m.skid ? sin(PI * (1 - m.skid / 0.251)) ** 0.58 : 0
   const grip = r?.weight || 0
   const stride = r?.stride || 0
-  const leap = m.air ? m.leap : null
-  const spring = leap === 'spring',
-    bound = leap === 'bound',
-    hurdle = leap === 'hurdle',
-    loaded = leap === 'loaded',
-    launch = leap === 'launch',
-    dismount = leap === 'dismount',
-    falling = dismount || leap === 'drop'
-  const variation = m.accent === 1 ? 1 : m.accent === 2 ? -1 : 0
-  const w = r ? grip : m.air ? ramp(m.hang, 0, falling ? 0.157 : 0.169) : 1
-  const from = m.air && w < 1 ? pushOff.get(m) : null
-  // Arms lead, then knees crest. Reach for the ground only as it nears.
-  const rise = ramp(m.hang, 0.065, 0.304)
-  const fall = ramp(-vy, -0.72, 4.3)
-  const extend = m.air ? 1 - ramp(m.untilGround ?? 0.4, 0.01, 0.202) : 0
-  const tuck = (m.air ? 1 - extend : 0) * (0.54 + 0.46 * rise)
-  const tilt = spring ? 0.074 : hurdle ? 0.35 : bound ? 0.286 : falling ? 0.016 : loaded ? 0.057 : 0.196
-  const twist = spring || loaded ? 0.045 : falling ? -0.11 : bound ? 0.29 : 0.184
-  const y = hip - 0.046 - 0.161 * skid - 0.052 * grip + (m.air ? 0.034 - 0.034 * tuck : 0)
-  const run = ramp(s.speed, 1.2, 4.7)
-  const lean = m.air
-    ? blend(0.064 + tilt * tuck, 0.08 + 0.14 * run, extend)
-    : 0.06 - 0.22 * skid + 0.061 * grip
-  const bank = m.side * (0.321 * skid + tuck * (launch || falling ? -0.185 : hurdle ? 0.135 : 0.046))
-  if (from) hips.position.z = from.z * (1 - w)
-  hips.position.y = blend(from?.y ?? hips.position.y, y, w)
-  hips.position.x = blend(
-    from?.x ?? hips.position.x,
-    skid * m.side * 0.084 + grip * 0.027 * sin(stride * PI),
-    w,
-  )
-  spine.rotation.x = blend(from?.pitch ?? spine.rotation.x, lean, w)
-  spine.rotation.y = blend(
-    from?.twist ?? spine.rotation.y,
-    m.side * (twist * tuck - 0.56 * skid) + 0.099 * grip * sin(stride * PI),
-    w,
-  )
+  const w = r ? grip : 1
+  const y = hip - 0.046 - 0.161 * skid - 0.052 * grip
+  const lean = 0.06 - 0.22 * skid + 0.061 * grip
+  const bank = m.side * 0.321 * skid
+  hips.position.y = blend(hips.position.y, y, w)
+  hips.position.x = blend(hips.position.x, skid * m.side * 0.084 + grip * 0.027 * sin(stride * PI), w)
+  spine.rotation.x = blend(spine.rotation.x, lean, w)
+  spine.rotation.y = blend(spine.rotation.y, -m.side * 0.56 * skid + 0.099 * grip * sin(stride * PI), w)
   spine.rotation.z = blend(spine.rotation.z, bank, w)
-  head.rotation.x = blend(
-    from?.look ?? head.rotation.x,
-    m.air ? -0.61 * lean - 0.145 * (1 - rise) + 0.11 * fall : 0.116 * skid - 0.318 * grip,
-    w,
-  )
-  head.rotation.y = blend(head.rotation.y, m.side * (0.419 * skid - 0.71 * twist * tuck), w)
+  head.rotation.x = blend(head.rotation.x, 0.116 * skid - 0.318 * grip, w)
+  head.rotation.y = blend(head.rotation.y, m.side * 0.419 * skid, w)
   head.rotation.z = blend(head.rotation.z, -0.62 * bank, w)
-  for (const [i, limb] of limbs.entries()) {
-    const { thigh, knee, ankle, d, shoulder, elbow, wrist } = limb
-    const start = from?.legs[i]
+  for (const { thigh, knee, ankle, d, shoulder, elbow, wrist } of limbs) {
     const lead = d === m.side
     let forward = lead ? 0.103 + skid * 0.352 : -0.079 - skid * 0.126
     let drop = y - 0.082
@@ -478,65 +373,8 @@ function freePose(actor, s, vy) {
     let bend = -0.39
     let open = 0.19 + skid * 0.87,
       roll = -d * 0.14
-    let toe = 0.018
-    if (m.air) {
-      // Start with a walking skip. The knee leading through the jump
-      // opposes the arm that reaches forward.
-      forward = lead ? 0.245 : -0.29
-      let lift = lead ? 0.312 : 0.201
-      toe = lead ? 0.1 : 0.62
-      reach = lead ? 0.655 : -0.96
-      bend = lead ? -0.55 : -1.24
-      open = 0.33 + 0.34 * fall
-      if (spring) {
-        // Both feet leave together. Scoop the hands up, then open them.
-        forward = lead ? 0.018 : -0.125
-        lift = lead ? 0.25 : 0.185
-        toe = lead ? 0.19 : 0.376
-        reach = (lead ? -1.24 : -1.59) + 0.67 * fall + 0.19 * variation
-        bend = -0.68 + 0.23 * rise
-        open = 0.46 + 0.34 * rise + 0.19 * variation
-      } else if (bound) {
-        // A sprint opens into a long split stride, heel tucked behind.
-        forward = lead ? 0.23 + 0.226 * rise : -0.536
-        lift = lead ? 0.376 : 0.267
-        toe = lead ? 0.22 - 0.315 * rise : 0.85
-        reach = lead ? 0.928 : -1.19
-        bend = lead ? -0.594 : -1.225
-        open = 0.252 + 0.42 * fall
-      } else if (hurdle) {
-        // Clear timber by gathering both heels under the seat.
-        forward = lead ? 0.145 : -0.184
-        lift = lead ? 0.456 : 0.398
-        spread += 0.074
-        reach = lead ? 0.546 : -0.723
-        open = lead ? 0.897 : 0.467
-      } else if (loaded) {
-        forward = lead ? 0.023 : -0.164
-        lift = lead ? 0.161 : 0.135
-        spread += 0.077
-        toe = lead ? 0.116 : 0.34
-      } else if (launch || falling) {
-        // Balance with one arm high on release from a ladder. On a long
-        // descent, uncurl into a wider stance before impact.
-        forward = lead ? 0.23 : -0.322
-        lift = launch ? (lead ? 0.36 : 0.28) : 0.127
-        lift *= 1 - 0.44 * fall
-        spread += 0.092
-        reach = dismount && lead ? -1.99 + 1.4 * fall : lead ? 0.235 : -0.702
-        bend = lead ? -0.37 : -0.655
-        open = (lead ? 1.36 : 0.904) + 0.21 * fall
-      }
-      // The trailing foot folds later, swinging underneath for contact.
-      forward = blend(lead ? -0.012 : -0.279, forward, ramp(m.hang, 0.041, lead ? 0.24 : 0.31))
-      forward = blend(forward, restingLead(actor.profile, d), extend)
-      drop -= (lift + 0.023 * variation) * tuck
-      toe *= 1 - extend
-      spread = blend(spread, d * restingStance(actor.profile, d), extend)
-      reach = blend(reach + 0.097 * variation, -0.33 + 0.23 * d * m.side * run, extend)
-      bend = blend(bend, -0.49, extend)
-      open = blend(open + 0.054 * variation, 0.93, extend)
-    } else if (r) {
+    const toe = 0.018
+    if (r) {
       // Each hand/foot dwells on one step while its partner passes it.
       const step = (offset) => {
         const low = Math.floor((stride + offset) / 2) * 2 - offset
@@ -563,21 +401,21 @@ function freePose(actor, s, vy) {
     const half = Math.acos(min(0.999, hypot(distance, forward) / (2 * L)))
     const thighPitch = -atan2(forward, distance) - half
     thigh.rotation.set(
-      blend(start?.thigh ?? thigh.rotation.x, thighPitch, w),
+      blend(thigh.rotation.x, thighPitch, w),
       0,
-      blend(start?.roll ?? thigh.rotation.z, atan2(spread, drop), w),
+      blend(thigh.rotation.z, atan2(spread, drop), w),
       'ZXY',
     )
-    knee.rotation.set(blend(start?.knee ?? knee.rotation.x, 2 * half, w), 0, 0)
-    ankle.rotation.x = blend(start?.ankle ?? ankle.rotation.x, toe - thighPitch - 2 * half, w)
-    if (m.air) ankle.rotation.y = blend(ankle.rotation.y, restingHeading(actor.profile, d), extend)
+    knee.rotation.set(blend(knee.rotation.x, 2 * half, w), 0, 0)
+    ankle.rotation.x = blend(ankle.rotation.x, toe - thighPitch - 2 * half, w)
     ankle.rotation.z = -thigh.rotation.z
     shoulder.rotation.set(
-      blend(start?.reach ?? shoulder.rotation.x, reach, w),
-      blend(start?.yaw ?? shoulder.rotation.y, roll, w),
-      blend(start?.open ?? shoulder.rotation.z, d * open, w),
+      blend(shoulder.rotation.x, reach, w),
+      blend(shoulder.rotation.y, roll, w),
+      blend(shoulder.rotation.z, d * open, w),
     )
-    elbow.rotation.set(blend(start?.bend ?? elbow.rotation.x, bend, w), 0, 0)
+    elbow.rotation.set(blend(elbow.rotation.x, bend, w), 0, 0)
     wrist.rotation.z = blend(wrist.rotation.z, d * grip * 0.6, w)
   }
+  if (r) rememberPushOff(m, actor)
 }

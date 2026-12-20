@@ -89,8 +89,10 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
     const nape = seed >= 11 && seed <= 25 && !braid
     if (!nape && seed % 3 === 0) return
 
-    // Peel a smaller wisp from the side of the lock. It keeps the same
-    // root, follows the curvature of its parent, then curls off on its own.
+    // The outer locks pass behind the ears. Comb their wisps back into
+    // the parent lock so the sky doesn't show a second hairline down
+    // either side of the head. Keep the free tips across the nape.
+    const behindEar = nape ? ss((abs(points[rows][0]) - 0.062) / 0.054) : 0
     const count = nape && seed % 3 ? 2 : 1
     for (let strandNo = 0; strandNo < count; strandNo++) {
       const first = Math.floor(rows * (0.33 + 0.17 * roll()))
@@ -104,18 +106,20 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
           const k = j + first, f = k / rows
           const [up, lateral] = frames[k]
           const [x, y, z, r] = points[k]
-          const open = ss((v - 0.36) / 0.64)
+          const tucked = behindEar * ss((v - 0.05) / 0.61)
+          const open = ss((v - 0.36) / 0.64) * (1 - tucked)
           const arc = sin(v * PI)
           const width = 0.00022 + (strandNo ? 0.0067 : 0.0048) * arc * (0.4 + 0.6 * f)
           const ridge = 1 - (2 * u - 1) ** 2
           const across = (2 * u - 1) * width + side *
             (r * (0.51 + 0.26 * sin(v * 4 + seed)) + (strandNo ? 0.023 : 0.012) * open * sin(seed * 4.7 + 3 * v))
-          const out = depth * r * (0.78 + 0.31 * arc) + open * (0.004 + tip) + 0.55 * ridge * width
+          const out = depth * r * (0.78 + 0.31 * arc - 0.42 * tucked) + open * (0.004 + tip) + 0.55 * ridge * width
           // Comb back the short hair that would otherwise spear the ear.
           const ear = ss((abs(x) - 0.145) / 0.024) * ss((0.19 - y) / 0.074) * ss((0.047 - z) / 0.055)
           if (!i) {
-            const weight = freedom * open * (bare ? 1 : ss((0.23 - y) / 0.11))
-            if (weight) loose.push([strand + j * 12, weight * 1.32, f, cos(seed + strandNo), 12])
+            const weight = freedom * (1.32 * open + tucked * ss((f - 0.48) / 0.52)) * (bare ? 1 : ss((0.23 - y) / 0.11))
+            const phase = T.MathUtils.lerp(cos(seed + strandNo), sin(seed), tucked)
+            if (weight) loose.push([strand + j * 12, weight, f, phase, 12])
           }
           return [
             x + lateral.x * across + up.x * out,

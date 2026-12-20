@@ -37,24 +37,24 @@ export const groups = [
       choice(
         'camera.walls',
         'Against a wall',
-        'swing',
+        'pull',
         [
-          ['swing', 'Swing round'],
           ['pull', 'Pull in'],
+          ['swing', 'Swing round'],
         ],
-        'Swing round looks for a clear spot beside or above Will before moving closer.',
+        'Pull in keeps your direction. Swing round also allows a small turn to clear an obstacle.',
       ),
       choice(
         'camera.closeUp',
         'When there is no room',
-        'eyes',
+        'fade',
         [
-          ['eyes', 'See through Will’s eyes'],
           ['fade', 'Hide Will'],
+          ['eyes', 'See through Will’s eyes'],
         ],
         'What the camera does when it cannot stay far enough away.',
       ),
-      range('camera.minimum', 'Closest following distance', 1.5, 0.85, 2.4, 0.05, 'Nearer than this, the view changes.', {
+      range('camera.minimum', 'Closest following distance', 0.85, 0.85, 2.4, 0.05, 'Nearer than this, the view changes.', {
         unit: ' m',
       }),
       range('camera.talkDistance', 'Conversation distance', 2.5, 1, 3.6, 0.05, 'Distance from the speaker.', {
@@ -313,9 +313,6 @@ export const presets = {
   classic: {
     label: 'As before',
     values: {
-      'camera.walls': 'pull',
-      'camera.closeUp': 'fade',
-      'camera.minimum': 0.85,
       'camera.talkDistance': 1.8,
       'camera.talkLens': 41,
       'camera.talkHeight': 0.2,

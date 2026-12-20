@@ -57,15 +57,20 @@ function play(
     }
     actor.root.position.y = s.y
     actionPose(actor, s)
-    const ankles = []
+    const ankles = [],
+      knees = [],
+      wrists = []
     for (const { knee, ankle, elbow, wrist } of actor.limbs) {
       assert(knee.rotation.x >= 0 && knee.rotation.x < 2.7, style + ' knee')
       assert(elbow.rotation.x <= 0 && elbow.rotation.x >= -Math.PI, style + ' elbow')
       assert(abs(elbow.rotation.y) + abs(elbow.rotation.z) < 1e-6)
-      assert(Number.isFinite(wrist.getWorldPosition(new Vector3()).length()))
+      const hand = wrist.getWorldPosition(new Vector3()).sub(actor.root.position)
+      assert(Number.isFinite(hand.length()))
+      wrists.push(hand)
+      knees.push(knee.getWorldPosition(new Vector3()).sub(actor.root.position))
       ankles.push(ankle.getWorldPosition(new Vector3()).sub(actor.root.position))
     }
-    return ankles
+    return { ankles, wrists, knees }
   }
   if (climb) actions.ladder()[1]()
   for (let i = 0; i < warm; i++) step(speed)
@@ -81,18 +86,26 @@ function play(
     pre = 0,
     seen = false,
     reach = 0
-  let previous
+  const moving = style === 'skip' || style === 'bound'
+  let frame,
+    contact = false
   for (let i = 0; i < 98; i++) {
-    const ankles = step(i < stopAfter ? move : 0)
+    const previous = frame
+    frame = step(i < stopAfter ? move : 0)
+    const { ankles, wrists, knees } = frame
     const m = s.motion
     // Compare relative to the root, so a sprint cannot disguise an
     // abrupt swap of the ankles when the foot solver changes over.
     if (previous && (m.air || m.squat || m.land)) {
       ankles.forEach((ankle, j) =>
-        assert(ankle.distanceTo(previous[j]) < 0.12, style + ' ankle discontinuity'),
+        assert(ankle.distanceTo(previous.ankles[j]) < 0.12, style + ' ankle discontinuity'),
       )
+      if (moving) {
+        wrists.forEach((wrist, j) =>
+          assert(wrist.distanceTo(previous.wrists[j]) < 0.15, style + ' wrist discontinuity'),
+        )
+      }
     }
-    previous = ankles
     if (!m.leap) continue
     if (!seen) {
       seen = true
@@ -101,8 +114,14 @@ function play(
       if (expectedSide) assert.equal(side, expectedSide)
     }
     if (m.squat) pre = max(pre, m.compress)
+    const front = actor.limbs.findIndex((l) => l.d === side)
+    const rear = 1 - front
     if (m.air) {
       assert(!s.feet)
+      if (moving && abs(m.vy) < 0.3) {
+        assert(knees[front].z > knees[rear].z + 0.2, style + ' knee drive')
+        assert(wrists[rear].z > wrists[front].z + 0.3, style + ' opposite arm drive')
+      }
       const spread = abs(ankles[0].z - ankles[1].z)
       if (s.y >= apex) {
         reach = spread
@@ -112,6 +131,17 @@ function play(
     }
     if (m.land) {
       if (!roam) assert(s.feet)
+      if (moving && !contact) {
+        // The leading shoe lands without an intervening standing pose.
+        assert(s.feet.legs[front].planted && !s.feet.legs[rear].planted)
+        assert(ankles[front].z > ankles[rear].z + 0.18)
+        assert(ankles[rear].y > ankles[front].y + 0.05)
+        for (const j of [front, rear]) {
+          assert(ankles[j].distanceTo(previous.ankles[j]) < 0.055, style + ' ankle at impact')
+          assert(wrists[j].distanceTo(previous.wrists[j]) < 0.055, style + ' wrist at impact')
+        }
+        contact = true
+      }
       landing = max(landing, m.compress)
       low = min(low, actor.hips.position.y)
     }
@@ -133,6 +163,9 @@ function play(
 const idle = play('spring')
 const step = play('skip', { speed: 2.14 })
 const sprint = play('bound', { speed: 5.18 })
+// Leave on the other foot and make sure both hands change sides with it.
+const other = play('bound', { speed: 5.18, warm: 42 })
+assert.equal(other.side, -sprint.side)
 const hurdle = play('hurdle', { x: -3.62, z: -30.63, move: 5.18 })
 // Approach the same chest at a walk and stop on its lid.
 play('hurdle', { x: -3.62, z: -30.52, move: 2.14, stopAfter: 34, surface: 0.63 })

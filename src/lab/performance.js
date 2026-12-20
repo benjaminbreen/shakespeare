@@ -151,6 +151,9 @@ export function pose(f, s, marks = false) {
   const jacket = pulse(rest, 20.1, 20.83, 21.95)
   const response = 1 - Math.exp(-dt * 18)
   const settle = (value, goal) => mix(value || 0, goal, response)
+  // The brakes can engage fully in one tick. Let the shoulders catch up
+  // over the following few frames while the feet stop immediately.
+  body.brake = settle(body.brake, s.brake)
   body.survey = settle(body.survey, survey)
   body.pick = settle(body.pick, pick)
   body.ponder = settle(body.ponder, ponder)
@@ -183,6 +186,7 @@ export function pose(f, s, marks = false) {
     vx: s.dx,
     vz: s.dz,
     speed: s.speed,
+    landing: s.motion?.land && s.motion.leap !== 'land' ? s.motion.side : 0,
     clock: s.clock,
     run: s.run,
     hit,
@@ -203,7 +207,7 @@ export function pose(f, s, marks = false) {
   const sway = sin(local)
   spine.rotation.x +=
     watch * (highGuard ? 0.12 : -0.056) +
-    S.motion.lean * clamp(s.lean * 0.1 - 0.105 * s.brake, -0.18, 0.15) +
+    S.motion.lean * clamp(s.lean * 0.085 - 0.084 * body.brake, -0.15, 0.15) +
     (brace ? 0.35 : direction * (0.36 + loose * 0.55)) * impact +
     (brace ? 0.14 : -0.11 * direction) * recover +
     check * 0.21 +

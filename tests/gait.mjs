@@ -83,6 +83,10 @@ for (let i = 0; i < 1500; i++) {
 }
 assert.equal(observedIdle.size, 4)
 actor.root.updateMatrixWorld(true)
+const shoulderLine = relative(actor.limbs[0].shoulder).lerp(relative(actor.limbs[1].shoulder), 0.5)
+const ankleLine = relative(actor.limbs[0].ankle).lerp(relative(actor.limbs[1].ankle), 0.5)
+assert(Math.abs(shoulderLine.z - relative(actor.hips).z) < 0.026, 'shoulders ahead of hips at rest')
+assert(Math.abs(shoulderLine.z - ankleLine.z) < 0.035, 'stance out of balance')
 for (const [j, { ankle }] of actor.limbs.entries()) {
   const { high, low } = leather(j)
   assert(high < 0.001 && low > -0.001, 'standing sole rests flat')
@@ -98,6 +102,7 @@ frame()
 assert(f.body.feet.legs.every((l) => l.planted))
 
 for (const speed of [2.14, 5.18]) {
+  let previous, velocity, hipJolt = 0, kneeStep = 0, kneeJolt = 0
   let contacts = 0,
     flight = 0,
     work = 0,
@@ -113,6 +118,19 @@ for (const speed of [2.14, 5.18]) {
     if (i < 60) continue
     contacts += Number(!!step)
     const { legs } = f.body.feet
+    // A planted foot can pass every contact check even if the knee
+    // snaps straight or the pelvis bounces twice on the same step.
+    const motion = [actor.hips.position.y, ...legs.map(l => l.knee.rotation.x)]
+    if (previous) {
+      const delta = motion.map((v, j) => v - previous[j])
+      kneeStep = max(kneeStep, abs(delta[1]), abs(delta[2]))
+      if (velocity) {
+        hipJolt = max(hipJolt, abs(delta[0] - velocity[0]))
+        kneeJolt = max(kneeJolt, abs(delta[1] - velocity[1]), abs(delta[2] - velocity[2]))
+      }
+      velocity = delta
+    }
+    previous = motion
     if (legs.every((l) => !l.planted)) flight++
     actor.root.updateMatrixWorld(true)
     for (const [j, l] of legs.entries()) {
@@ -143,6 +161,9 @@ for (const speed of [2.14, 5.18]) {
   }
   const cadence = contacts / 5
   const bend = (midKnee / midFrames) * (180 / Math.PI)
+  assert(hipJolt < 0.008, 'two upward jolts on the same contact')
+  assert(kneeStep < (speed < 3 ? 0.19 : 0.29), 'knee snaps in a single tick')
+  assert(kneeJolt < (speed < 3 ? 0.125 : 0.21), 'knee reverses too sharply')
   assert(bend > 5 && bend < (speed < 3 ? 24 : 48), 'supporting leg crouched under the hip')
   assert(forward < (speed < 3 ? 0.357 : 0.333), 'foot kicks out in front')
   assert(flatFrames / contacts >= (speed < 3 ? 8 : 2), 'too little time on a flat sole')
@@ -153,6 +174,9 @@ for (const speed of [2.14, 5.18]) {
   console.log({
     speed,
     cadence,
+    maxKneeChangeDegrees: (180 / Math.PI) * kneeStep,
+    maxKneeSecondDifference: kneeJolt,
+    maxHipSecondDifference: hipJolt,
     midstanceDegrees: bend,
     forward,
     flightFrames: flight,

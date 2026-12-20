@@ -30,10 +30,11 @@ click #tab-camera
 pause 0.5
 focus #set-camera-fov
 press ArrowDown 2
-press ArrowRight
 see window.gameSettings.get('camera.walls') === 'pull'
-press ArrowLeft
+press ArrowRight
 see window.gameSettings.get('camera.walls') === 'swing'
+press ArrowLeft
+see window.gameSettings.get('camera.walls') === 'pull'
 press PageDown
 see document.querySelector('[role=tab][aria-selected=true]').id === 'tab-figures'
 

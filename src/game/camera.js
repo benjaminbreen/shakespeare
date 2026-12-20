@@ -6,9 +6,11 @@ import { S } from '../settings.js'
 import { G, $, PI, sin, cos, atan2, abs, min, max, clamp, damp, smoothstep, vec } from './session.js'
 import { cam } from './stage.js'
 import { inRoom } from './player.js'
+import { cameraArm } from './camera-arm.js'
 
 const eye = vec(),
   anchor = vec(),
+  vertical = vec(0, 1, 0),
   direction = vec()
 let rail = 0,
   sight = 0,
@@ -24,13 +26,9 @@ let cameraLift = 0,
   earTurn = 0,
   runView = 0,
   overShoulder = 0
-// Where the camera has swung to clear a wall, and how far it has moved
-// into Will's own eyes when no clear place is left.
-let swingYaw = 0,
-  swingLift = 0,
-  swungTo = null,
-  cramped = false,
-  through = 0
+let cramped = false,
+  through = 0,
+  inside = null
 // 1 while the camera is on a speaker. The background then goes soft.
 let focusPull = 0
 
@@ -40,8 +38,9 @@ export function steady() {
   closeTurn = closeLift = cornerView = 0
   closeSide = null
   earTurn = cameraLift = runView = overShoulder = 0
-  swingYaw = swingLift = through = 0
-  swungTo = null
+  arm.reset()
+  through = 0
+  inside = null
   cramped = false
 }
 
@@ -57,19 +56,9 @@ export function regard() {
   return { yaw: clamp(round, -1.15, 1.15) * reach, pitch: clamp((0.12 - G.pitch) * 0.62, -0.42, 0.4) * reach }
 }
 const mobilePortrait = () => innerWidth < 680 && innerWidth < innerHeight
-// Directions the camera may swing to, as [turn, lift] in radians.
-const swings = [
-  [0, 0.3],
-  [0.5, 0.1],
-  [-0.5, 0.1],
-  [0, 0.6],
-  [0.9, 0.2],
-  [-0.9, 0.2],
-  [0.5, 0.5],
-  [-0.5, 0.5],
-]
 // True where a wall, lintel or ceiling would hide Will from the camera.
 export const walled = (e) => G.place.walled(e, G.p)
+const arm = cameraArm(walled)
 export function camera(dt) {
   const {
     will,
@@ -158,17 +147,13 @@ export function camera(dt) {
     cameraLift = damp(cameraLift, lift, follow, dt)
     if (!first) anchor.y += clamp(cameraLift - lift, -0.42, 0.34)
     runView = damp(runView, ride || inRoom() ? 0 : clamp((G.moving - 2.4) / 2.65, 0, 1), 6, dt)
-    // Give the carried object its own space on screen. Centre the view
-    // again if the player turns against a wall.
     const listening = G.thief.listening && !first ? min(1.05, cam.aspect * 0.91) : 0
     earTurn = damp(earTurn, 0.31 * listening, 4.8, dt)
-    overShoulder = damp(
-      overShoulder,
-      G.props?.held && !first ? min(1.16, cam.aspect * 0.87) : listening,
-      G.props?.held ? 9 : 4.8,
-      dt,
-    )
     if (first) {
+      arm.reset()
+      overShoulder = 0
+      through = 0
+      cramped = false
       anchor.y += ride ? 1.16 : 1.64 * will.root.scale.y + min(1, G.moving / 1.5) * 0.023 * sin(13 * t)
       cam.position.copy(anchor)
       direction.set(sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch))
@@ -252,14 +237,15 @@ export function camera(dt) {
         if (!walled(eye)) anchor.copy(eye)
         anchor.y -= 0.16 * duel + 0.09 * rail
       }
-      if (overShoulder > 0.002) {
-        const dx = overShoulder * cos(yaw),
-          dz = overShoulder * sin(yaw)
-        if (G.place.free(anchor.x + dx, anchor.z + dz, 0.24)) {
-          anchor.x += dx
-          anchor.z += dz
-        }
-      }
+      // Leave space for a carried object, but slide the shoulder back
+      // towards Will as a wall approaches. Avoid switching sides at once.
+      const shoulder = G.props?.held ? min(1.16, cam.aspect * 0.87) : listening
+      if (shoulder || overShoulder > 0.002) {
+        direction.set(cos(yaw), 0, sin(yaw))
+        const space = arm.reach(anchor, direction, max(shoulder, overShoulder))
+        overShoulder = min(space, damp(overShoulder, shoulder, G.props?.held ? 9 : 4.8, dt))
+        anchor.addScaledVector(direction, overShoulder)
+      } else overShoulder = 0
       const h = clamp(
         pitch + 0.079 * overShoulder + 0.1 * rail + dip + closeLift,
         -0.185,
@@ -272,61 +258,37 @@ export function camera(dt) {
           : inRoom()
             ? min(2.81 + 0.64 * duel, zoom)
             : max(1.53, zoom - 0.42 * overShoulder + 0.76 * rail + 0.32 * duel - 1.25 * throughWindow)
-      const aimBoom = (a, v) => direction.set(-sin(a) * cos(v), sin(v), cos(a) * cos(v))
-      // How far the camera can go along the present direction before a wall.
-      const clearTo = () => {
-        if (ride) return desired
-        for (let d = 0.08; d < desired; d += 0.067) {
-          eye.copy(anchor).addScaledVector(direction, d)
-          if (walled(eye)) return max(0.15, d - 0.095)
-        }
-        return desired
+      if (ride) {
+        arm.reset()
+        through = 0
+        direction.set(-sin(orbit) * cos(h), sin(h), cos(orbit) * cos(h))
+        G.boom = damp(G.boom, desired, 7, dt)
+      } else {
+        const swing = S.camera.walls === 'swing' && !inspecting
+        G.boom = arm.follow(anchor, direction, orbit, h, desired, G.boom, dt, swing)
       }
-      aimBoom(orbit, h)
-      let len = clearTo(),
-        open = len,
-        choice = null
-      if (S.camera.walls === 'swing' && !ride && !inspecting && len < desired - 0.3) {
-        // Look for a clearer line beside or above Will before moving in.
-        // Stay with the present choice unless another is clearly better.
-        let best = len + (swungTo ? 0 : 0.4)
-        for (const side of swings) {
-          const v = clamp(h + side[1], -0.185, 1.05)
-          aimBoom(orbit + side[0], v)
-          const reach = clearTo()
-          const score = reach - 0.3 * abs(side[0]) - 0.45 * side[1] + (side === swungTo ? 0.4 : 0)
-          if (score > best) {
-            best = score
-            choice = side
-            open = reach
-          }
-        }
-      }
-      const eyes = S.camera.closeUp === 'eyes' && !ride && !inspecting
-      const least = S.camera.minimum * (inRoom() ? 0.8 : 1)
-      cramped = eyes && (cramped ? open < least + 0.35 : open < least)
-      // Through Will's eyes the view has to match the way he walks.
-      if (cramped) choice = null
-      swungTo = choice
-      swingYaw = damp(swingYaw, choice ? choice[0] : 0, 5, dt)
-      swingLift = damp(swingLift, choice ? clamp(h + choice[1], -0.185, 1.05) - h : 0, 5, dt)
-      through = damp(through, cramped ? 1 : 0, 8, dt)
-      aimBoom(orbit + swingYaw, h + swingLift)
-      // Shorten the orbit in a doorway, restoring it smoothly in open space.
-      len = clearTo()
-      G.boom = min(len, damp(G.boom, len, 7, dt))
       const boom = G.boom
+      const eyes = S.camera.closeUp === 'eyes' && !ride && !inspecting
+      // Use a little more space to show Will again than to hide him.
+      // Brushing a corner should never flick his body on and off.
+      const least = min(desired - 0.22, max(0.85, S.camera.minimum * (inRoom() ? 0.8 : 1)))
+      cramped = !ride && boom < least + (cramped ? 0.16 : 0)
+      through = damp(through, eyes && cramped ? 1 : 0, 8, dt)
       eye.copy(anchor).addScaledVector(direction, boom)
-      if (!eyes) eye.y += 0.32 * clamp((1.28 - boom) / 0.52, 0, 1)
+      if (!eyes) {
+        const up = 0.28 * (1 - smoothstep(boom, 0.63, 1.55))
+        if (up) eye.y += arm.reach(eye, vertical, up)
+      }
       cam.position.copy(eye)
       // Never under the ground, on the level or on a slope.
       cam.position.y = max(0.17 + heightAt(cam.position.x, cam.position.z), cam.position.y)
       const near = smoothstep(through, 0, 1)
       if (near > 0.001) {
         // Travel along the line of sight to Will's eyes.
-        eye.copy(anchor)
-        eye.y += 1.64 * will.root.scale.y - 1.32
+        eye.copy(p)
+        eye.y += 1.64 * will.root.scale.y
         cam.position.lerp(eye, near)
+        direction.lerp(eye.set(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), near).normalize()
       }
       const aimOffset = (overShoulder * 0.201 + sight * 0.23) * (1 - near)
       cam.lookAt(
@@ -337,10 +299,14 @@ export function camera(dt) {
       )
       // A wall can shorten the boom in one frame. Hide the body as
       // soon as the lens reaches the satchel, even mid-transition.
-      will.root.visible = boom > 0.85 && (!eyes || near < 0.3)
+      will.root.visible = (eyes ? boom > 0.85 : !cramped) && near < 0.3
     }
   }
   const wide = S.camera.fov
+  // Crossing a threshold changes the room in one step. Let the lens
+  // widen or narrow gradually while the camera follows Will through.
+  const room = inRoom() ? 1 : 0
+  inside = inside === null ? room : damp(inside, room, 7, dt)
   let fov =
     mode === 'object'
       ? 49
@@ -352,9 +318,7 @@ export function camera(dt) {
             ? 42
             : ride
               ? wide + 2
-              : inRoom()
-                ? wide + 9
-                : wide
+              : wide + 9 * inside
   if (!portrait && mode !== 'object' && !first) fov += (wide + 15 - fov) * smoothstep(through, 0, 1)
   if (!mode && !inspecting && S.camera.runWiden) fov += runView * (first ? 3.4 : 4.8)
   fov += max(0, 1.23 - cam.aspect) * 19

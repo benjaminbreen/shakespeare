@@ -338,7 +338,8 @@ function shoe(b, style) {
     slim
       ? [
           [-0.079, 0, 0, 0, 0.049],
-          [-0.079, 0.052, 0.131, 0, 0.057],
+          // Match the shoe pivots at the heel (-0.076) and toe (0.19).
+          [-0.079, 0.052, 0.133, 0, 0.057],
           [-0.07, 0.055, 0.134, 0, 0.057],
           [-0.067, 0.054, 0.133, 0, 0.057],
         ]
@@ -1121,8 +1122,10 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     const beatHand = bench && acting.table ? max(speaking, 0.49 * max(0, sin(q * (1 + plant * 0.15) + id * 0.38)) ** 6) : 0
     // Free gait and the planted solver use different stride references.
     // Begin the arm drive as the opposite knee recovers under the hips.
-    const phaseArm = acting?.planted ? phase - 0.11 - 0.36 * run : phase - PI * 0.5 + (0.5 - support) * 1.13
-    const swingArm = sin(phaseArm)
+    const phaseArm = acting?.planted ? phase - 0.076 - 0.51 * run : phase - PI * 0.5 + (0.5 - support) * 1.13
+    // Let the elbows and hands follow the shoulder through the change
+    // of direction. The return behind the body is a little quicker.
+    const swingArm = sin(phaseArm + 0.046 * sin(2 * phaseArm - 0.47))
     const corner = bank * gait * M.lean
     const settleBack = slow * M.lean * (acting?.planted ? 0.024 : 0.058)
     hips.rotation.set(0, 0, 0)
@@ -1174,20 +1177,23 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       arc = single ? sin(PI * (single === left ? right : left).travel) : 0
       pelvis(hips, right.footZ - left.footZ, single ? single.d * arc : 0, walkness, b.sway)
     }
+    // Will stands with the shoulders over the pelvis and the ear over
+    // the instep. His doublet already has a pronounced front below the ribs.
+    const upright = will ? 0.065 * (1 - seated) : 0
     spine.rotation.set(
       0.009 +
         0.196 * profile.stoop +
-        b.head +
+        b.head - upright +
         walkness * (b.lean + 0.03 * min(1, max(0, pace - 1)) - 0.07 * b.load) +
-        (0.009 + 0.016 * still) * breath +
-        gait * (0.221 * run + (0.018 + 0.036 * run) * hop) +
+        (0.008 + 0.011 * still) * breath +
+        gait * (0.211 * run + (0.011 + 0.012 * run) * cos(2 * phase - 0.54)) +
         0.239 * rowing * cos(stroke) -
         0.05 * seated + (bench ? 0.182 + 0.046 * rock + 0.071 * beatHand : 0) - settleBack,
-      swingArm * gait * (0.113 + 0.119 * run) * carriage -
+      sin(phaseArm + 0.21) * gait * (0.103 + 0.061 * run) * carriage -
         hips.rotation.y +
         (0.035 * rock + 0.037 * balance) * (1 - gait) -
         0.093 * lead * speaking + 0.12 * tableHand * beatHand,
-      (0.041 + 0.02 * run) * (acting?.planted ? step : over) * gait +
+      (0.031 + 0.009 * run) * (acting?.planted ? cos(phase - 0.27) : over) * gait +
         0.008 * breath +
         (0.048 * poise + 0.042 * balance + 0.04 * rests) * still +
         0.04 * lead * speaking + (bench ? 0.057 * ease + 0.019 * balance : 0) - 0.036 * corner -
@@ -1198,7 +1204,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       -0.77 * spine.rotation.x -
         0.23 * (b.head + walkness * b.lean) +
         0.017 * sin(breathing - 0.47) +
-        0.025 * gait * sin(2 * phase - 0.58) -
+        0.013 * gait * sin(2 * phase - 0.58) -
         0.062 * talk,
       -0.84 * (spine.rotation.y + hips.rotation.y) +
         (1 - 0.87 * gait) *
@@ -1280,7 +1286,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       // runner folds the elbow and lets the hand cross towards the chest.
       const drive = d * swingArm
       const forward = 0.5 - 0.5 * drive
-      const bend = 0.5 - 0.5 * d * sin(phaseArm - 0.36)
+      const bend = 0.5 - 0.5 * d * sin(phaseArm - 0.58)
       // Keep the elbow outside the satchel strap. Turn the upper arm
       // slightly inward so the wrist still comes back toward the hip.
       const bagSide = satchel && d < 0 ? 1 - seated : 0
@@ -1290,13 +1296,13 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         (workshop
           ? 0
           : still * (0.01 * breath - 0.007 * d * rests) +
-            gait * (0.009 + 0.012 * run) * forward +
+            gait * (0.011 + 0.01 * run) * (0.5 - 0.5 * d * sin(phaseArm + 0.31)) +
             0.015 * say)
       // The arm swings from the shoulder, against the leg on its side,
       // further as the pace rises. A loaded arm hardly swings.
-      const reach = lerp((0.24 + 0.14 * min(1, pace / 1.4)) * b.arms * (1 - 0.8 * b.load), 0.752, run)
+      const reach = lerp((0.185 + 0.137 * min(1, pace / 1.6)) * b.arms * (1 - 0.8 * b.load), 0.65, run)
       shoulder.rotation.set(
-        0.103 +
+        0.103 + 0.058 * gait + 0.089 * run + 0.55 * upright +
           drive * gait * reach * armDrive -
           slow * 0.084 -
           (aside ? 0.4 : 0.52) * say -
@@ -1327,7 +1333,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
           still * (0.083 + 0.057 * ease + 0.076 * d * plant) -
           1.14 * say -
           0.083 * open -
-          gait * (b.elbow - 0.161 + 0.31 * bend + run * (0.855 + 0.427 * bend)) -
+          gait * (b.elbow - 0.156 + 0.255 * bend + run * (0.834 + 0.261 * bend)) -
           0.506 * seated -
           0.032 * rock -
           0.46 * rowing * (1 - cos(stroke)),

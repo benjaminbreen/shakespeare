@@ -160,16 +160,18 @@ vec3 paving(vec3 colour,vec3 view,float d,float film){
   }
   return colour;
 }
-// Integrate both directions of the horizon in each slice. On a tilted
-// surface the two slopes cancel. Reject foreground silhouettes far away
-// from the surface being shaded.
+// On a tilted surface the two slopes cancel. A foreground silhouette
+// hides one of them. Reject the pair together or the remaining slope
+// paints a dark halo along the outline. Keep the reach local in metres
+// even when one pixel covers a wide patch of street.
 float slice(vec2 dir,float z,float lengthInPixels) {
   vec2 offset=dir*lengthInPixels*pixel;
   vec2 dz=z-vec2(distanceAt(tex+offset),distanceAt(tex-offset));
   float radius=max(.0001,z*lengthInPixels*pixel.y*focus);
-  vec2 w=1.-smoothstep(2.2,8.,abs(dz)/radius);
+  float span=max(abs(dz.x),abs(dz.y));
+  float w=1.-smoothstep(min(.15,2.2*radius),min(.42,8.*radius),span);
   vec2 s=dz*inversesqrt(dz*dz+radius*radius);
-  return clamp(dot(w,s)-.06,0.,1.);
+  return clamp(w*(s.x+s.y)-.06,0.,1.);
 }
 void main(){
   float d=distanceAt(tex);
@@ -177,13 +179,16 @@ void main(){
   vec3 daylight=sampleColour.rgb;
   vec3 view=vec3((tex*2.-1.)*frustum,-1.);
   if(street>.5 && mirror>.5 && sampleColour.a<.96) daylight=paving(daylight,view,d,1.-sampleColour.a);
-  // Contrast-limited detail. Keep the silhouette clean against the sky
-  // and keep distant mullions from dissolving into the adjacent masonry.
+  // A single dark neighbour scarcely shifts the mean, even at a hard
+  // edge. Limit sharpening by the full contrast across the same taps so
+  // a strand of hair against the sky gets no light or dark fringe.
   vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
-  vec3 mean=.25*(texture2D(picture,tex-dx).rgb+texture2D(picture,tex+dx).rgb+
-                 texture2D(picture,tex-dy).rgb+texture2D(picture,tex+dy).rgb);
-  vec3 detail=daylight-mean;
-  float edge=dot(abs(detail),vec3(.24,.68,.08));
+  vec3 left=texture2D(picture,tex-dx).rgb, right=texture2D(picture,tex+dx).rgb;
+  vec3 down=texture2D(picture,tex-dy).rgb, up=texture2D(picture,tex+dy).rgb;
+  vec3 detail=daylight-.25*(left+right+down+up);
+  vec3 low=min(daylight,min(min(left,right),min(down,up)));
+  vec3 high=max(daylight,max(max(left,right),max(down,up)));
+  float edge=dot(high-low,vec3(.24,.68,.08));
   daylight+=clamp(detail,-daylight*.11,daylight*.14)*(.32*(1.-smoothstep(.045,.18,edge)));
   vec3 world=eye+viewToWorld*(view*d);
   // Project slow cloud shadows back along the sun ray. Roofs and paving
