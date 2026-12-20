@@ -425,6 +425,7 @@ function stair({ b, house }, { wall, ew, ns, ceiling, deck }) {
 }
 
 export function windsor(site) {
+  site.b.boards = []
   const kit = masonry(site)
   court(site, kit)
   stair(site, kit)

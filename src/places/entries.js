@@ -61,7 +61,7 @@ function release(group) {
 
 // Each district has one register. In Bankside the boxes and street mesh
 // use lane coordinates, while movement, views and handholds use the world.
-export function streetEntries(root, blocks, id, seed) {
+export function streetEntries(root, blocks, id, seed, rooms = []) {
   const bank = id === 'bank'
   const world = bank ? toWorld : identity, local = bank ? toLocal : identity
   const lift = bank ? frame.y : 0
@@ -75,7 +75,7 @@ export function streetEntries(root, blocks, id, seed) {
   const key = (x, z) => x * 65536 + z
   const neighbours = (x, z) => cells.get(key(cell(x), cell(z)))
   const frustum = new T.Frustum(), projection = new T.Matrix4()
-  let last, screens, here, lastHour
+  let last, screens, here, fixed, lastHour
   const panel = new T.Object3D()
   // A larger grid is enough for door motions and the little roofs.
   // Fit a whole activation radius in one cell in either direction.
@@ -214,6 +214,7 @@ export function streetEntries(root, blocks, id, seed) {
     q.sky = new T.Vector3(...q.viewAt([q.windowX, 1.78, -0.52]))
     root.add(group)
     const b = new Frame(group), solids = []
+    b.boards = []
     const transform = ([i, j, k]) => {
       const [x, z] = q.project(i, k)
       return [x, q.baseY + j, z]
@@ -264,8 +265,11 @@ export function streetEntries(root, blocks, id, seed) {
     active.delete(q)
   }
   function update(t, p) {
-    if (!lots.length) return
     const [x, z] = local(p.x, p.z)
+    // The named shops and Will's upstairs room have no moving shop
+    // front. Keep them on the same light budget as a streamed address.
+    fixed = rooms.find(q => q.lighting && q.has(x, z))?.lighting
+    if (!lots.length) return
     const dt = last == null ? 0 : min(0.1, t - last)
     last = t
     const h = hour()
@@ -348,6 +352,7 @@ export function streetEntries(root, blocks, id, seed) {
   // Use the same field looking through the open door and crossing it.
   // Build it on first sight, never for a closed house or on low detail.
   function field(cam) {
+    if (fixed) return fixed.field ??= streetLight(fixed, fixed.solids)
     let target = here
     if (!target) {
       let nearest = 6
@@ -368,32 +373,41 @@ export function streetEntries(root, blocks, id, seed) {
     return f
   }
   function light(t, cam, lamps, inside) {
-    if (inside && !here) return
+    const room = fixed || (here?.room && here)
+    if (inside && !room) return
     const candidates = []
-    for (const q of active) if (q.room?.visible && (!here || q === here))
+    const gather = q => {
       for (const f of q.lamps) {
         f.distance = f.pos.distanceToSquared(cam.position)
         if (f.distance < 55) candidates.push(f)
       }
+    }
+    if (room) {
+      // Clear the street lights still in these slots. Otherwise a lantern
+      // can shine through a wall, or duplicate a light already at the hearth.
+      for (const l of lamps) l.intensity = 0
+      gather(room)
+    } else for (const q of active) if (q.room?.visible) gather(q)
     candidates.sort((a, b) => a.distance - b.distance)
     // Reserve one source for cool daylight at the window. Use the
     // remaining lights for this room's own flames, in order of distance.
     const h = hour()
-    const daylight = here?.room && (1 - T.MathUtils.smoothstep(h, 16, 19)) * T.MathUtils.smoothstep(h, 5, 8)
+    const daylight = room && (1 - T.MathUtils.smoothstep(h, 16, 19)) * T.MathUtils.smoothstep(h, 5, 8)
     if (daylight) {
       const l = lamps[0]
-      l.position.copy(here.sky)
-      l.distance = 5.9
-      l.color.setHex(0xb4d8ff)
-      l.intensity = 2.2 * daylight * S.light.sky
+      l.position.copy(room.sky)
+      l.distance = 6.7
+      l.color.setHex(0xbadfff)
+      l.intensity = 4.55 * daylight * S.light.sky
     }
     candidates.slice(0, lamps.length - (daylight ? 1 : 0)).forEach((f, i) => {
       const l = lamps[lamps.length - i - 1]
       l.position.copy(f.pos)
       l.distance = S.light.lampReach
       const pulse = waver(t, f.pos.x * 0.73 + f.pos.z * 0.31)
-      const power = f.kind === 'wick' ? 0.96 : f.kind === 'horn' ? 1.08 : 1.4
-      l.intensity = f.power * (power + 0.16 * pulse) * S.light.lamps * pulse *
+      const power = f.kind === 'wick' ? 0.87 : f.kind === 'horn' ? 0.72 : 1.33
+      l.color.setHex(f.kind === 'horn' ? 0xffc377 : f.kind === 'wick' ? 0xffb561 : 0xff8838)
+      l.intensity = f.power * (power + 0.16 * pulse) * (1 - 0.18 * (daylight || 0)) * S.light.lamps * pulse *
         (1 - T.MathUtils.smoothstep(f.distance, 31, 55))
     })
   }

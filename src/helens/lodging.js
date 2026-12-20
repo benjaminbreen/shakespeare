@@ -448,6 +448,7 @@ function threshold(b, x, z, block, land, R) {
 
 export function* lodging({ root, x, z, lamps, chimneys, seed, block, land }) {
   const b = new Frame(root)
+  b.boards = []
   const random = rng(seed ^ 7559)
   let room
   quarries(b)

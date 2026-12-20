@@ -1,5 +1,6 @@
 // Thomas Wood's rebus on Cheapside. See Gold.md for the evidence and the
 // stationer's bay. Each shop has its own door below the shared frame.
+import { plate } from '../places/plate.js'
 import { glazing, paneUV } from '../places/glazing.js'
 import { mul } from '../places/craft.js'
 import { rng } from '../motion.js'
@@ -123,45 +124,6 @@ function arms(b, wear) {
   }
 }
 
-// Hammered plate. Vary the reflection across each facet and pick out a few
-// edges in gold. Radii and heights in these profiles are fractions of a metre.
-const silver = 0xe4e6de
-function turn(b, x, y, z, scale, profile, tilt = 0) {
-  const count = tilt ? 12 : 8
-  const rim = (r, h, i) => {
-    const a = (2 * PI * i) / count
-    const side = r * Math.cos(a),
-      back = r * Math.sin(a)
-    return [
-      x + side * scale,
-      y + (h * Math.cos(tilt) - back * Math.sin(tilt)) * scale,
-      z + (back * Math.cos(tilt) + h * Math.sin(tilt)) * scale,
-    ]
-  }
-  const light = [0.63, 1.42, 0.69, 1.1, 0.75, 0.67, 1.35, 0.82]
-  for (let j = 1; j < profile.length; j++) {
-    const [u, v] = profile[j - 1],
-      [r, h, colour] = profile[j]
-    for (let i = 0; i < count; i++) {
-      const f = light[i % 8]
-      b.face(rim(u, v, i + 1), rim(u, v, i), rim(r, h, i), rim(r, h, i + 1), colour, 'metal', null, [
-        f * 0.64,
-        f * 0.72,
-        f * 1.19,
-        f,
-      ])
-    }
-  }
-  const [r, h, colour] = profile[profile.length - 1]
-  b.face(
-    rim(r * 1.43, h, 0),
-    rim(r * 1.43, h, count / 4),
-    rim(r * 1.43, h, count / 2),
-    rim(r * 1.43, h, count * 0.75),
-    colour,
-    'metal',
-  )
-}
 function display(b, width, n) {
   const r = rng(1511 * n + 61)
   for (const y of [1.0, 1.5]) for (const u of [-0.28, 0.28]) mark(b, u * width, y, -0.1, Math.min(0.3, width * 0.24), wares.plate)
@@ -185,54 +147,13 @@ function display(b, width, n) {
       const x = width * ((i + 0.5) / count - 0.5),
         y = top ? 1.42 : 0.927,
         z = top ? -0.305 : 0.18
-      const c = r() < 0.28 ? edge : silver
-      const s = 0.73 + 0.32 * r()
-      if (top && (n + i) % 2) {
-        turn(
-          b,
-          x,
-          y + 0.18 * s,
-          z,
-          s,
-          [
-            [0.18, 0.02],
-            [0.168, 0.023, leaf],
-            [0.142, 0.024, c],
-            [0.117, -0.01, c],
-            [0.009, -0.01, c],
-          ],
-          1.32,
-        )
-      } else if (!top && (n + i) % 4 === 0) {
-        turn(b, x, y, z, s, [
-          [0.092, 0],
-          [0.066, 0.049, leaf],
-          [0.14, 0.122, c],
-          [0.14, 0.133, edge],
-          [0.074, 0.066, c],
-          [0.01, 0.066, silver],
-        ])
-      } else {
-        const covered = (n + i + Number(top)) % 3 !== 0
-        const radius = 0.083 + r() * 0.041
-        const end = covered
-          ? [
-              [0.034, 0.372, c],
-              [0.009, 0.414, edge],
-            ]
-          : [
-              [radius * 0.62, 0.22, bronze],
-              [0.006, 0.22, c],
-            ]
-        turn(b, x, y, z, s, [
-          [0.08, 0],
-          [0.017, 0.05, c],
-          [0.024, 0.141, leaf],
-          [radius * 0.72, 0.189, c],
-          [radius, 0.31, c],
-          [radius + 0.004, 0.326, leaf],
-          ...end,
-        ])
+      const color = r() < 0.28 ? 0xe5b86e : 0xd6e6eb
+      const scale = 0.73 + 0.32 * r()
+      if (top && (n + i) % 2) plate(b, x, y, z, scale, color, 3)
+      else if (!top && (n + i) % 4 === 0) plate(b, x, y, z, scale, color, 2)
+      else {
+        const lid = (n + i + Number(top)) % 3 !== 0
+        plate(b, x, y, z, scale, color, lid ? 1 : 0, 0.76 + r() * 0.33)
       }
     }
   }

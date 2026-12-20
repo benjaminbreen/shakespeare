@@ -2,7 +2,12 @@
 // Positioning a scene here says nothing about Will's actual possessions.
 import * as T from 'three'
 import { mul, texture } from '../places/craft.js'
+import { shadowOnBoard } from '../places/underfoot.js'
+import { bedCloth } from './tester.js'
+import { panel } from '../places/house-cloth.js'
+import { turned, pitcher, dish } from '../places/turnery.js'
 import { motes } from '../places/motes.js'
+import { blaze } from '../places/hearth.js'
 import { candleFlame } from '../places/wicks.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
@@ -119,7 +124,7 @@ function scratch(b) {
 
 function candle(b, x, y, z, h) {
   mark(b, x, y + 0.1 + h / 2, z, 0.07, wares.candle, h / 2)
-  b.lathe(
+  turned(b,
     x,
     y,
     z,
@@ -133,8 +138,8 @@ function candle(b, x, y, z, h) {
       [0.064, 0.031],
       [0.089, 0.028],
     ],
-    brass,
-    14,
+    brass, 'metal',
+    18,
   )
   b.cyl(x, y + 0.089 + h * 0.5, z, 0.016, 0.022, h, 0xfbe8b1, 9)
   for (let i = 0; i < 5; i++)
@@ -187,9 +192,12 @@ function birdQuill(b, foot, tip) {
 
 function book(b, x, y, z, angle, colour) {
   b.local(x, y, z, angle, () => {
+    shadowOnBoard(b, 0, 0, 0, .23, .297)
     mark(b, 0, 0.024, 0, 0.13, bookFor(x * 911 + y * 53 + z * 17, 0.25, 'room'))
     b.box(0, 0.024, 0, 0.172, 0.037, 0.248, linen)
     for (const h of [0.003, 0.045]) b.box(0, h, 0, 0.182, 0.006, 0.258, colour)
+    panel(b,12,[[-.089,.0485,-.126],[.089,.0485,-.126],[.089,.0485,.126],[-.089,.0485,.126]])
+    for(const h of [.014,.023,.03]) b.box(.086,h,0,.0015,.001,.247,0xb59461)
     b.box(-0.091, 0.024, 0, 0.015, 0.048, 0.257, colour)
     for (let i = -1; i <= 1; i++) b.box(-0.099, 0.024, i * 0.087, 0.008, 0.052, 0.01, mul(colour, 0.68))
     for (const s of sides) b.box(0.097, 0.049, s * 0.074, 0.064, 0.003, 0.008, 0xb89e71, [0, -0.21 * s, 0])
@@ -262,7 +270,7 @@ function desk(b, R, lamp) {
     book(b, -0.612, 0.819, -0.188, 0.066, 0x582f25)
     book(b, -0.632, 0.867, -0.173, -0.236, 0x7c4929)
     lamp(-0.49, -0.053, candle(b, -0.49, 0.819, -0.053, 0.173))
-    b.lathe(
+    turned(b,
       0.253,
       0.818,
       -0.136,
@@ -277,7 +285,7 @@ function desk(b, R, lamp) {
         [0.128, 0.031],
         [0.113, 0.031],
       ],
-      0x273538,
+      0x273538, 'glaze', 18,
     )
     b.cyl(0.253, 0.927, -0.136, 0.033, 0.033, 0.003, black)
     mark(b, 0.253, 0.875, -0.136, 0.075, wares.ink)
@@ -289,7 +297,8 @@ function desk(b, R, lamp) {
       b.box(0, 0.008, -0.058, 0.035, 0.014, 0.015, brass)
     })
     // Sand shaker with piercings, for drying ink.
-    b.lathe(
+    shadowOnBoard(b, .707, .819, .129, .094)
+    turned(b,
       0.707,
       0.819,
       0.129,
@@ -300,9 +309,9 @@ function desk(b, R, lamp) {
         [0.117, 0.043],
         [0.121, 0.039],
       ],
-      0x9d6030,
+      0x9d6030, 'wood', 16,
     )
-    b.cyl(0.707, 0.942, 0.129, 0.04, 0.04, 0.007, 0xc49358)
+    b.cyl(0.707, 0.942, 0.129, 0.04, 0.04, 0.007, 0xc49358, 16, null, 'metal')
     for (let i = 0; i < 7; i++)
       b.cyl(
         0.707 + 0.023 * sin(i * 0.898),
@@ -314,10 +323,16 @@ function desk(b, R, lamp) {
         black,
         5,
       )
+    // Through-tenons and a peg on the stool, a stopped chamfer on the board.
+    for(const t of sides){
+      b.box(0,.755,.412*t,1.851,.012,.007,elm,null,'wood')
+      for(const q of sides) b.cyl(.632*t,.8194,q*.207,.008,.009,.002,old,8)
+    }
     // Just a slight skew to the stool.
     b.local(0.012, 0, 0.751, -0.139, () => {
       b.box(0, 0.459, 0, 0.438, 0.054, 0.369, elm, null, 'wood')
       for (const s of sides) {
+        for(const t of sides) b.cyl(.144*t,.486,.124*s,.011,.012,.002,oak,8)
         b.box(0, 0.402, s * 0.121, 0.355, 0.071, 0.042, old, null, 'wood')
         for (const q of sides)
           b.beam([0.185 * q, 0.019, 0.171 * s], [0.142 * q, 0.426, 0.126 * s], 0.053, 0.054, oak)
@@ -334,7 +349,6 @@ function cot(b) {
     for (const t of sides) {
       for (const u of sides) {
         b.post([t * 0.597, u * 1.031], 0.03, 1.979, 0.083, old)
-        b.ball(t * 0.597, 2.008, u * 1.031, 0.124, 0.139, 0.124, elm)
         b.post([t * 0.597, u * 1.031], 0.308, 0.435, 0.129, oak)
       }
       box(t * 0.566, 0.362, 0, 0.099, 0.19, 2.068, oak)
@@ -342,30 +356,30 @@ function cot(b) {
       box(0, t < 0 ? 0.623 : 0.353, t * 1.045, 1.185, t < 0 ? 0.74 : 0.246, 0.088, oak)
       box(0, 1.92, t * 1.034, 1.25, 0.093, 0.081, oak)
     }
-    box(0, 0.463, 0, 1.051, 0.227, 1.987, linen, 'cloth')
+    box(0, 0.449, 0, 1.013, 0.205, 1.987, linen, 'cloth')
     b.ball(0, 0.605, -0.752, 0.986, 0.214, 0.383, 0xf8e8cc, [0, 0.017, 0.037], 16)
     box(0, 1.937, 0, 1.204, 0.029, 2.06, 0xcab08b, 'cloth')
     // The coverlet bends over the mattress. Alternate warp stripes
     // follow the same folds rather than lying on a second flat plane.
     const profile = [
-      [-0.604, 0.232],
-      [-0.56, 0.531],
-      [-0.497, 0.596],
+      [-0.641, 0.211],
+      [-0.621, 0.493],
+      [-0.542, 0.605],
       [-0.278, 0.614],
       [0.02, 0.609],
       [0.32, 0.619],
-      [0.505, 0.596],
-      [0.563, 0.527],
-      [0.6, 0.245],
+      [0.545, 0.606],
+      [0.627, 0.504],
+      [0.649, 0.209],
     ]
     const edgePoint = (j, z) => {
       let [x, y] = profile[j]
       const fold = sin(z * 16 + 0.4 * j) + 0.27 * cos(z * 8 - j * 0.38)
-      return [x + 0.018 * fold * abs(x), y + 0.018 * fold + (z < -0.391 ? 0.029 : 0), z + 0.015 * sin(j)]
+      return [x + 0.014 * fold * abs(x), y + 0.018 * fold + (z < -0.391 ? 0.029 : 0), z + 0.015 * sin(j)]
     }
-    const rows = [-0.516, -0.39, -0.28, -0.13, 0, 0.17, 0.35, 0.52, 0.662, 0.71, 0.744, 0.81, 0.894, 1.042]
+    const rows = [-.526,-.43,-.391,-.377,-.343,-.24,-.12,0,.095,.207,.32,.426,.533,.584,.622,.643,.71,.736,.76,.832,.95,.997]
     for (let i = 1; i < rows.length; i++) {
-      const c = i === 1 ? linen : i === 9 || i === 11 ? 0xba8854 : i === 10 ? rust : 0x3e6d6a
+      const c = i <= 2 ? linen : [3,14,17,19].includes(i) ? 0xd7af6b : i===16 ? rust : 0x416e6a
       for (let j = 1; j < profile.length; j++) {
         b.face(
           edgePoint(j - 1, rows[i - 1]),
@@ -377,30 +391,7 @@ function cot(b) {
         )
       }
     }
-    // Short cloth head hanging gathered with a cord on the room side.
-    const veil = (i, j) => {
-      const pull = sin((j * PI) / 4) ** 2
-      return [
-        0.62 + 0.037 * cos(i * 2.59),
-        1.92 - (1.27 * j) / 4 - 0.036 * sin(i),
-        -1.009 + (i * (0.94 - 0.722 * pull)) / 12 + 0.11 * pull,
-      ]
-    }
-    for (let i = 0; i < 12; i++)
-      for (let j = 0; j < 4; j++)
-        b.face(
-          veil(i, j),
-          veil(i + 1, j),
-          veil(i + 1, j + 1),
-          veil(i, j + 1),
-          wool,
-          'cloth',
-          null,
-          [0.86, 1, 1, 0.86],
-        )
-    b.rod([0.679, 1.28, -0.953], [0.679, 1.236, -0.626], 0.024, 0xbb864d)
-    b.rod([0.683, 1.23, -0.631], [0.688, 1.024, -0.604], 0.009, edge)
-    b.cyl(0.687, 0.968, -0.604, 0.014, 0.038, 0.102, edge, 8)
+    bedCloth(b)
   })
 }
 
@@ -412,35 +403,10 @@ function rushes(b) {
   const r = rng(46541)
   b.local(2.443, 0, -2.464, -0.071, () => {
     b.box(0, 0.001, 0, 1.159, 0.002, 2.026, 0x94713f, null, 'straw')
-    for (let i = 0; i < 59; i++) {
-      const x = (i - 29) * 0.0195
-      const h = 2.053 + r() * 0.077
-      b.box(
-        x,
-        0.0023 + r() * 0.0007,
-        (r() - 0.5) * 0.065,
-        0.0197,
-        0.002,
-        h,
-        mul(0xcf9757, 0.65 + 0.38 * r()),
-        null,
-        'straw',
-        [0.171, 3],
-      )
-    }
-    for (let i = -8; i <= 8; i++) {
-      const a = abs(i)
-      b.box(
-        0,
-        0.0045,
-        i * 0.113,
-        1.169,
-        0.001,
-        a === 7 ? 0.047 : 0.017,
-        a === 7 ? 0x964f34 : a === 6 ? 0xc78643 : 0x996333,
-        null,
-        'straw',
-      )
+    panel(b, 8, [[-.58,.004,-1.013],[.58,.004,-1.013],[.58,.004,1.013],[-.58,.004,1.013]])
+    for (const end of sides) for (let i=0;i<32;i++) {
+      const u=(i-15.5)*.035
+      b.box(u,.003,end*1.008,.023,.002,.029+.087*r(),mul(0xc59352,.65+.4*r()),null,'straw')
     }
     for (const s of sides) b.box(s * 0.578, 0.003, 0, 0.038, 0.005, 1.997, 0x9b764d, null, 'straw')
   })
@@ -542,44 +508,8 @@ function boxAndBasin(b) {
     box(0, 0.593, 0, 1.196, 0.069, 0.62, elm)
     box(0, 0.482, 0.311, 0.118, 0.176, 0.031, grey, 'metal')
     b.ball(0, 0.484, 0.342, 0.046, 0.053, 0.04, brass)
-    b.lathe(
-      -0.246,
-      0.628,
-      -0.028,
-      [
-        [0, 0.076],
-        [0.024, 0.086],
-        [0.111, 0.123],
-        [0.163, 0.096],
-        [0.218, 0.058],
-        [0.294, 0.052],
-        [0.307, 0.065],
-        [0.324, 0.062],
-        [0.314, 0.041],
-        [0.26, 0.037],
-      ],
-      0x95512d,
-    )
-    for (let j = 0; j < 8; j++) {
-      const p = (t) => [-0.288 - 0.105 * sin(t * PI), 0.803 + 0.1 * cos(t * PI), -0.028]
-      b.rod(p(j / 8), p((j + 1) / 8), 0.014, 0x764027)
-    }
-    b.lathe(
-      0.173,
-      0.638,
-      0.014,
-      [
-        [0, 0.092],
-        [0.049, 0.148],
-        [0.094, 0.169],
-        [0.101, 0.171],
-        [0.102, 0.154],
-        [0.082, 0.149],
-        [0.027, 0.093],
-        [0.023, 0.001],
-      ],
-      0xc49264,
-    )
+    b.local(-.246,.628,-.028,PI,()=>pitcher(b,0,0,0,1.27,0xaa612c))
+    dish(b,.173,.628,.014,.171,0xe3bf84)
     b.cyl(0.173, 0.683, 0.014, 0.111, 0.105, 0.004, 0x849a94)
     box(0.449, 0.636, 0.08, 0.194, 0.011, 0.498, linen, 'cloth')
     box(0.449, 0.518, 0.327, 0.194, 0.244, 0.017, linen, 'cloth')
@@ -637,9 +567,11 @@ function hearth(b, R) {
         z = 0.524 + 0.26 * R()
       b.oval(x, 0.102, z, 0.192, 0.089, 0.108, 0x392427)
       b.box(x, 0.142, z, 0.083, 0.015, 0.028, i % 3 ? 0xff6532 : 0xffb02c, [0, 2 * R(), 0], 'flame')
-      if (i % 2)
-        b.cyl(x, 0.182, z, 0.005, 0.033, 0.13 + 0.196 * R(), 0xff9829, 6, [0.049, 0.02, 0.33 * R()], 'flame')
+      if (i % 2) { R(); R() } // Preserve the positions of the other coals.
     }
+    b.material('blaze', blaze())
+    for (const z of [.496, .636])
+      b.wall([-.45, z], [.45, z], .118, z < .6 ? .697 : .392, 0xffffff, 'blaze', undefined, [1, 1])
     b.rod([-0.464, 0.174, 0.653], [0.423, 0.197, 0.712], 0.062, 0x432823, 7)
     b.rod([-0.473, 0.252, 0.543], [0.452, 0.236, 0.631], 0.049, 0x5a3328, 7)
     for (const [u, dy] of [
@@ -647,21 +579,12 @@ function hearth(b, R) {
       [-0.71, 0.139],
       [0.641, 0.164],
     ]) {
-      b.lathe(
-        u,
-        1.605,
-        0.702,
-        [
-          [0, 0.038],
-          [0.019, 0.049],
-          [dy - 0.024, 0.063],
-          [dy, 0.064],
-          [dy, 0.058],
-          [dy - 0.052, 0.05],
-        ],
-        0x925a3a,
-      )
-      b.cyl(u, 1.606 + dy - 0.031, 0.702, 0.053, 0.053, 0.002, 0x322323)
+      turned(b, u, 1.604, .702, [
+        [0,.04,.48], [.009,.047], [.017,.047,1.2], [.024,.041,.71],
+        [dy-.036,.058], [dy-.027,.059,1.19], [dy-.024,.057,.72],
+        [dy-.008,.061], [dy,.064,1.31], [dy,.058], [dy-.052,.05,.31], [dy-.067,0,.07],
+      ], u < -.6 ? 0x527065 : 0xa65a35, 'glaze', 12)
+      b.cyl(u, 1.604 + dy - .031, .702, .053, .053, .002, 0x322323)
     }
     b.rod([0.978, 0.046, 0.941], [0.968, 1.174, 0.574], 0.013, grey)
   })
@@ -819,8 +742,13 @@ export function chamber(b, { root, x, z, lamps, random }) {
   smallThings(b, random)
   rushes(b)
   hearth(b, random)
-  desk(b, random, (u, v, y) => lamps.push([[x + 5.34 - v, 3.2 + y, z - 2.2 + u], 0.635]))
-  lamps.push([[x + 4.31, 3.697, z - 5.45], 1.267])
+  const fixtures = []
+  function lamp(at, power, kind) {
+    lamps.push([at, power])
+    fixtures.push({ pos: new T.Vector3(...at), power, kind })
+  }
+  desk(b, random, (u, v, y) => lamp([x + 5.34 - v, 3.2 + y, z - 2.2 + u], 0.635, 'wick'))
+  lamp([x + 4.31, 3.697, z - 5.45], 1.267, 'fire')
   atmosphere(root, x, z, furniture, random)
   return {
     write,
@@ -828,7 +756,7 @@ export function chamber(b, { root, x, z, lamps, random }) {
     bounds: [0.2, -6.3, 6.08, -0.03],
     door: [1.46, -6.3],
     window: [3.43, -0.03],
-    furniture,
+    furniture, fixtures,
     desk: [5.34, -2.2],
     view: [4.42, 4.933, -2.1],
     focus: [5.34, 4.028, -2.2],

@@ -1,9 +1,17 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Frame } from './places/craft.js'
+import { Batch } from './players/geometry.js'
+import { sheet } from './players/sculpt.js'
+import { binding } from './things/binding.js'
+import { finish as F, finishObject } from './things/surfaces.js'
+import { panel } from './places/house-cloth.js'
+import { field, trestle } from './places/joinery.js'
+import { beaker, pitcher, dish, turned, splitLoaf } from './places/turnery.js'
 import { rng } from './motion.js'
 import { mark } from './things/labels.js'
 import { bookFor } from './things/books.js'
-import { wakeUniforms, wakeGLSL } from './world/air.js'
+import { blaze, lamplight } from './places/hearth.js'
 import { flicker } from './places/wicks.js'
 
 const R = rng(1593),
@@ -132,16 +140,7 @@ export function quay(scene, cargo) {
     for (const i of [-1, 0, 1]) box(x + i * 1.29, -0.19, -4, 0.17, 0.25, 8, beam, true)
     for (let j = 0; j < 31; j++) {
       const z = (-(j + 0.5) * 8) / 31
-      box(
-        x,
-        0.0,
-        z,
-        3.06 + R() * 0.08,
-        0.113,
-        0.251,
-        new T.Color(0xeed8b7).multiplyScalar(0.65 + 0.31 * R()),
-        true,
-      )
+      box(x, 0.0, z, 3.06 + R() * 0.08, 0.113, 0.251, new T.Color(0xeed8b7).multiplyScalar(0.65 + 0.31 * R()), true)
       for (const k of [-1, 1]) pot(x + k * 1.29, 0.058, z, 0.018, 0.007, 0x44352d)
     }
     for (let i of [-1, 1])
@@ -178,76 +177,43 @@ export function quay(scene, cargo) {
 export function inn(scene, block) {
   const inside = new T.Group()
   scene.add(inside)
-  const { box, pot, rod, insert, end } = builder(inside)
-  const blaze = [],
-    halos = []
-  const wisp = paint(96, 208, (c, w, h) => {
-    for (let j = 0; j < 15; j++) {
-      let f = j / 15
-      c.beginPath()
-      c.moveTo(49, 201 - j * 3)
-      c.bezierCurveTo(2 + 42 * f, 202, 4 + 52 * f, 162, 47, 4 + 98 * f)
-      c.bezierCurveTo(45 - 19 * f, 85 + 52 * f, 139 - 59 * f, 158, 49, 201 - j * 3)
-      c.fillStyle = 'rgba(255,' + (64 + 155 * f) + ',' + (17 + 91 * f) + ',' + (0.07 + f * 0.3) + ')'
-      c.fill()
-    }
-  })
-  const firemat = new T.SpriteMaterial({
-    map: wisp,
-    blending: T.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-  })
-  firemat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, wakeUniforms, { flicker })
-    s.vertexShader = wakeGLSL + 'uniform float flicker;\n' + s.vertexShader.replace(
-      'mvPosition.xy += rotatedPosition;',
-      `vec2 v=draught(modelMatrix[3].xyz);
-       float tip=uv.y*min(flicker,1.4)*scale.y*min(.75,.09/scale.y);
-       rotatedPosition.x+=(mat3(viewMatrix)*vec3(v.x,0.,v.y)).x*tip;
-       rotatedPosition.y-=length(v)*tip*.46;
-       mvPosition.xy+=rotatedPosition;`,
-    )
-  }
+  const b = new Frame(inside)
+  b.boards = []
+  const timber = (x, y, z, w, h, d, c) => b.box(x, y, z, w, h, d, c, null, 'wood')
+  const box = (x, y, z, w, h, d, c, oak = false) => b.box(x, y, z, w, h, d, c, null, oak ? 'wood' : 'base')
+  const rod = (a, z, r, c, top = r, n = 8) => b.rod(a, z, r, c, n, top)
+  const insert = (g, x, y, z, c) => b.add(g, x, y, z, 1, 1, 1, c)
+  const handle = new T.TorusGeometry(0.037, 0.0078, 5, 12)
+  const candles = []
+  const shadows = []
   const gold = 0xd69944,
     brown = 0x55301f
   const solid = (x, z, w, d) => block(x - w / 2, z - d / 2, x + w / 2, z + d / 2, false)
-  const haloMap = paint(88, 88, (c) => {
-    let g = c.createRadialGradient(44, 44, 0, 44, 44, 44)
-    g.addColorStop(0, '#fff1bba8')
-    g.addColorStop(0.24, '#ffac3b51')
-    g.addColorStop(1, '#f70a0000')
-    c.fillStyle = g
-    c.fillRect(0, 0, 88, 88)
-  })
-  function fire(x, y, z, s, glow = true) {
-    const f = new T.Sprite(firemat)
-    f.scale.set(s * 2.93, s * 6.5, 1)
-    f.position.set(x, y, z)
-    inside.add(f)
-    blaze.push([f, s, x, z])
-    if (glow) {
-      let halo = new T.Sprite(
-        new T.SpriteMaterial({
-          map: haloMap,
-          blending: T.AdditiveBlending,
-          transparent: true,
-          depthWrite: false,
-        }),
-      )
-      halo.position.copy(f.position)
-      halo.scale.setScalar((s > 0.04 ? 15 : 26) * s)
-      inside.add(halo)
-      halos.push(halo)
-    }
-  }
   function candle(x, y, z, tall = 0.195) {
-    pot(x, y + 0.012, z, 0.094, 0.024, brass, 0.08)
-    pot(x, y + 0.072, z, 0.032, 0.13, brass, 0.018)
-    pot(x, y + 0.139, z, 0.056, 0.025, brass, 0.058)
-    pot(x, y + 0.142 + tall / 2, z, 0.029, tall, 0xfce1a7)
-    fire(x, y + 0.18 + tall, z, 0.018)
+    turned(b, x, y, z, stand, brass, 'metal', 12)
+    b.cyl(x, y + 0.144 + tall / 2, z, 0.022, 0.024, tall, 0xffdfa1, 11)
+    b.cyl(x, y + 0.146 + tall, z, 0.003, 0.003, 0.022, black, 5)
+    b.ball(x + 0.018, y + 0.124 + tall, z + 0.012, 0.009, 0.051, 0.01, 0xffeabb, null, 6)
+    candles.push({ kind: 'wick', local: [x, y + 0.184 + tall, z] })
   }
+  const stand = [
+    [0, 0.082],
+    [0.012, 0.084],
+    [0.017, 0.071],
+    [0.021, 0.047],
+    [0.029, 0.036],
+    [0.052, 0.021],
+    [0.061, 0.02],
+    [0.068, 0.031],
+    [0.079, 0.019],
+    [0.104, 0.015],
+    [0.117, 0.028],
+    [0.119, 0.068],
+    [0.127, 0.068],
+    [0.128, 0.04],
+    [0.137, 0.03],
+    [0.157, 0.029],
+  ]
   for (let i = 0; i < 30; i++) {
     box(
       -8.5,
@@ -256,75 +222,116 @@ export function inn(scene, block) {
       9,
       0.105,
       0.258,
-      new T.Color(0xdbb489).multiplyScalar(0.59 + R() * 0.27),
+      new T.Color(0x9a6844).multiplyScalar(0.67 + R() * 0.29),
       true,
     )
-    box(-8.5, 3.38, 8 + ((i + 0.5) * 8) / 30, 9, 0.1, 0.26, 0x9d7358, true)
+    box(-8.5, 3.38, 8 + ((i + 0.5) * 8) / 30, 9, 0.1, 0.26, 0x815133, true)
   }
   for (let j = 0; j < 6; j++) box(-12.82 + j * 1.72, 3.18, 12, 0.175, 0.32, 7.94, beam, true)
   box(-8.5, 3.05, 12, 9, 0.23, 0.23, 0x654231, true)
   for (const z of [8.14, 15.86]) {
-    for (let i = 0; i < 42; i++) box(-12.78 + i * 0.208, 0.51, z, 0.203, 0.99, 0.06, wood, true)
+    for (let i = 0; i < 42; i++) box(-12.78 + i * 0.208, 0.51, z, 0.203, 0.99, 0.06, 0x714025, true)
     for (const y of [0.15, 1.045, 2.93]) box(-8.5, y, z, 8.87, 0.12, 0.12, beam, true)
     for (const x of [-12.75, -9.19, -7.8, -4.26]) box(x, 1.6, z, 0.14, 3.2, 0.19, beam, true)
   }
-  // Quarto at the long table, binding to the left, quills and seal to the right.
+  // Draw-leaf tables and the low bench share the old footprints. Run
+  // the grain along each plank and leave a fine joint between boards.
   function table(x, z, w, d, h = 0.78) {
-    box(x, h - 0.047, z, w, 0.094, d, 0xdfac72, true)
-    box(x, h - 0.126, z, w - 0.11, 0.104, d - 0.127, wood, true)
-    for (let a of [-1, 1])
-      for (let b of [-1, 1]) {
-        const u = x + a * (w / 2 - 0.12),
-          v = z + b * (d / 2 - 0.12)
-        pot(u, h * 0.48, v, 0.052, h * 0.9, beam, 0.077, 8)
-        pot(u, h * 0.6, v, 0.088, 0.122, wood, 0.079)
-        pot(u, 0.101, v, 0.082, 0.15, wood, 0.068)
+    const n = Math.ceil(d / 0.285)
+    for (let i = 0; i < n; i++)
+      timber(x, h - 0.039, z + ((i + 0.5) / n - 0.5) * d, w, 0.078, d / n - 0.003, i % 2 ? 0x99603c : 0xac7043)
+    timber(x, h - 0.134, z, w - 0.131, 0.119, d - 0.119, beam)
+    for (const s of [-1, 1]) {
+      timber(x, h - 0.171, z + s * (d / 2 - 0.062), w - 0.146, 0.018, 0.019, 0xb57b46)
+      const u = x + s * (w / 2 - 0.15)
+      timber(u, 0.115, z, 0.079, 0.079, d - 0.183, beam)
+      for (const t of [-1, 1]) {
+        const v = z + t * (d / 2 - 0.116)
+        if (h > 0.5) trestle(b, timber, u, v, h, 0x794229)
+        else timber(u, 0.19, v, 0.095, 0.36, 0.088, 0x6f3b23)
+        b.oval(u, h - 0.133, z + t * (d / 2 - 0.064), 0.023, 0.023, 0.014, 0x241810)
       }
+    }
+    timber(x, 0.116, z, w - 0.178, 0.072, 0.059, 0x6d3c1f)
     solid(x, z, w, d)
-    contact(inside, w * 1.56, d * 2).position.set(x, 0.041, z)
+    shadows.push([x, z, w * 1.56, d * 2])
   }
-  function cup(x, y, z) {
-    pot(x, y + 0.092, z, 0.064, 0.18, 0xbb7040, 0.073)
-    pot(x, y + 0.183, z, 0.074, 0.012, paper)
-    pot(x, y + 0.19, z, 0.061, 0.004, black)
-    insert(new T.TorusGeometry(0.054, 0.012, 5, 10), x + 0.074, y + 0.117, z, 0x994b2c)
+  function cup(x, y, z, pewter = false) {
+    beaker(b, x, y, z, pewter ? 0xa9a5a1 : 0x994826, pewter)
+    b.add(handle, x + 0.066, y + 0.083, z, 1, 1.21, 1, pewter ? 0xaaa8a6 : 0x863718, null, pewter ? 'metal' : 'glaze')
   }
-  function flask(x, y, z, c) {
-    pot(x, y + 0.101, z, 0.073, 0.196, c, 0.09)
-    pot(x, y + 0.222, z, 0.09, 0.052, c, 0.034)
-    pot(x, y + 0.31, z, 0.034, 0.14, c, 0.032)
-    pot(x, y + 0.38, z, 0.043, 0.029, c)
+  function flask(x, y, z, c, shelf = true) {
+    b.local(x, y, z, 0.25 * cos(x * 13 + z), () => pitcher(b, 0, 0, 0, shelf ? 0.9 : 1.28, c, shelf))
   }
   const bookcase = (x, z) => {
-    box(x, 1, z, 2, 1.98, 0.39, beam, true)
-    for (let i = 0; i < 5; i++) box(x, 0.151 + 0.43 * i, z - 0.15, 2.08, 0.052, 0.45, wood, true)
+    timber(x, 1.008, z, 2, 1.956, 0.264, 0x441f13)
+    for (const s of [-1, 1]) {
+      timber(x + 0.995 * s, 0.992, z - 0.125, 0.077, 1.92, 0.42, 0x64351b)
+      timber(x + 0.995 * s, 1.019, z - 0.337, 0.054, 1.84, 0.029, 0x975936)
+    }
+    for (let i = 0; i < 5; i++) {
+      timber(x, 0.151 + 0.43 * i, z - 0.15, 2.08, 0.052, 0.45, 0x8e532c)
+      timber(x, 0.122 + 0.43 * i, z - 0.365, 2.077, 0.018, 0.034, 0xb47944)
+    }
+    timber(x, 1.935, z - 0.137, 2.122, 0.076, 0.479, 0x62341e)
+    timber(x, 1.976, z - 0.137, 2.173, 0.024, 0.494, 0xbc7746)
+    // Keep the identity and gap of each shelf book. The visible spines
+    // get raised sewing supports, with a few fore-edges turned out.
+    const dyes = [0x59281f, 0x803522, 0x98572f, 0x294535, 0x421f19, 0xc29557]
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 20; j++) {
         if (R() < 0.1) continue
         const y = 0.177 + 0.43 * i,
           u = x - 0.9 + j * 0.095,
           h = 0.22 + R() * 0.158
-        mark({ root: inside }, u, y + h / 2, z - 0.33, 0.055, bookFor(i * 37 + j * 3.3 + 5, h * 0.72, 'room'), h / 2 - 0.05)
-        box(
+        mark(
+          { root: inside },
           u,
           y + h / 2,
-          z - 0.272,
-          0.086,
-          h,
-          0.186,
-          [0x522723, 0x7b3525, 0x875033, 0x314439, 0x3d2321, 0x946737][Math.floor(R() * 6)],
+          z - 0.33,
+          0.055,
+          bookFor(i * 37 + j * 3.3 + 5, h * 0.72, 'room'),
+          h / 2 - 0.05,
         )
-        for (let q of [0.044, h - 0.05]) box(u, y + q, z - 0.369, 0.08, 0.01, 0.009, gold)
+        const dye = dyes[Math.floor(R() * dyes.length)]
+        const front = z - 0.344 - 0.023 * cos(j * 3.6 + i * 8)
+        const thick = 0.032 + 0.011 * sin(j * 5.1 + i * 2.1)
+        box(u, y + h / 2, front + 0.096, 2 * thick, h, 0.183, dye)
+        box(u, y + h - 0.004, front + 0.096, 2 * thick - 0.012, 0.009, 0.161, 0xd7bd89)
+        if ((i + j) % 7 === 1) {
+          box(u, y + h / 2, front + 0.004, 2 * thick - 0.013, h - 0.013, 0.005, 0xbd9d68)
+          continue
+        }
+        const support = (height, span, colour, radius) => {
+          sheet(
+            b,
+            5,
+            1,
+            (a, v) => [
+              u + thick * cos(a * PI),
+              y + height + span * (v - 0.5),
+              front + 0.005 - radius * sin(a * PI),
+              0.69 + 0.3 * v,
+            ],
+            colour,
+          )
+        }
+        support(h / 2, h, dye, 0.018)
+        for (const k of [0.106, 0.307, 0.69, 0.887]) support(h * k, 0.006, j % 3 ? 0xb37738 : 0x401813, 0.0215)
       }
     }
-    for (let j = 0; j < 4; j++) flask(x - 0.73 + j * 0.224, 1.47, z - 0.243, j % 2 ? green : 0x935431)
-    candle(x + 0.61, 1.47, z - 0.272)
+    for (let j = 0; j < 3; j++) flask(x - 0.72 + j * 0.267, 1.467, z - 0.24, [green, 0xa86231, 0x664633][j])
+    dish(b, x + 0.2, 1.467, z - 0.25, 0.116, 0x986039, null, true)
+    candle(x + 0.61, 1.467, z - 0.272, 0.106)
     solid(x, z - 0.125, 2.1, 0.69)
   }
   bookcase(-9.86, 15.51)
-  function page(map, x, y, z, w, d, a = 0) {
-    let p = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-PI / 2), new T.MeshLambertMaterial({ map }))
-    p.rotation.y = a
+  function page(map, x, y, z, w, d, side, bend) {
+    const geo = new T.PlaneGeometry(w, d, 24, 1).rotateX(-PI / 2)
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) pos.setY(i, bend(0.5 + (side * pos.getX(i)) / w))
+    geo.computeVertexNormals()
+    const p = new T.Mesh(geo, new T.MeshLambertMaterial({ map }))
     p.position.set(x, y, z)
     p.receiveShadow = true
     inside.add(p)
@@ -334,9 +341,26 @@ export function inn(scene, block) {
     return paint(512, 720, (c, w, h) => {
       c.fillStyle = '#fff1c8'
       c.fillRect(0, 0, w, h)
+      const bits = rng(1559)
+      c.fillStyle = '#91562117'
+      for (let i = 0; i < 1300; i++) c.fillRect(bits() * w, bits() * h, 0.85 + bits() * 5, 1)
+      for (let i = 0; i < 100; i++) c.fillRect(0, i * 7.2, w, 1)
       c.strokeStyle = '#522d21'
       c.strokeRect(30, 30, w - 60, h - 60)
       c.strokeRect(35, 35, w - 70, h - 70)
+      for (const x of [49, w - 49])
+        for (const y of [49, h - 49]) {
+          c.save()
+          c.translate(x, y)
+          c.fillStyle = '#653224'
+          for (let k = 0; k < 6; k++) {
+            c.beginPath()
+            c.ellipse(0, 7, 2.8, 6, 0, 0, PI * 2)
+            c.fill()
+            c.rotate(PI / 3)
+          }
+          c.restore()
+        }
       c.fillStyle = '#442118'
       c.textAlign = 'center'
       const type = (s, y, size) => {
@@ -395,47 +419,163 @@ export function inn(scene, block) {
     })
   }
   table(-9.67, 9.62, 2.94, 1.08)
-  box(-9.55, 0.806, 9.73, 0.81, 0.048, 0.56, 0x5c2818)
-  for (let a of [-1, 1]) {
-    box(-9.55 + 0.189 * a, 0.845, 9.73, 0.365, 0.066, 0.525, paper)
-    page(leaf(a < 0), -9.55 + 0.189 * a, 0.88, 9.73, 0.364, 0.52)
+  // Spread a narrow Turkey-work carpet over the writing board. Its
+  // turned ends protect the stock while leaving bare oak under the candles.
+  const rug = (x, y, z) => [x - 9.59, y, z]
+  panel(
+    b,
+    6,
+    [rug(-0.622, 0.784, 9.076), rug(0.622, 0.784, 9.076), rug(0.622, 0.784, 10.164), rug(-0.622, 0.784, 10.164)],
+    0,
+    1,
+    0,
+    0.76,
+  )
+  panel(
+    b,
+    6,
+    [rug(-0.622, 0.784, 10.164), rug(0.622, 0.784, 10.164), rug(0.622, 0.46, 10.177), rug(-0.622, 0.46, 10.177)],
+    0,
+    1,
+    0.76,
+    1,
+  )
+  for (let i = 0; i < 49; i++) {
+    const x = -10.198 + i * 0.0253
+    rod([x, 0.462, 10.176], [x + 0.004, 0.414 + 0.009 * sin(i * 5), 10.18], 0.004, 0xe6ca8a, 0.002, 4)
+  }
+  const volumes = new Batch()
+  volumes.kind = F.hide
+  volumes.box(-9.55, 0.805, 9.73, 0.81, 0.037, 0.56, 0x672714)
+  const paperY = (v) => 0.872 + 0.016 * sin(PI * v) - 0.019 * (1 - v) ** 8
+  for (const s of [-1, 1]) {
+    volumes.kind = F.pages
+    volumes.box(-9.55 + 0.189 * s, 0.836, 9.73, 0.365, 0.029, 0.525, paper)
+    for (const side of [-1, 1]) {
+      sheet(
+        volumes,
+        16,
+        1,
+        (u, v) => [
+          -9.55 + s * (0.006 + u * 0.366),
+          0.84 + (paperY(u) - 0.84) * v,
+          9.73 + side * 0.262,
+          sin(u * 2) + 0.54,
+        ],
+        paper,
+      )
+    }
+    page(leaf(s < 0), -9.55 + 0.189 * s, 0, 9.73, 0.364, 0.52, s, paperY)
   }
   for (let i = 0; i < 5; i++) {
-    const a = -0.2 + R() * 0.4,
-      y = 0.836 + i * 0.103
-    box(-10.59, y, 9.61, 0.405, 0.071, 0.527, paper, false, a)
-    for (const side of [-1, 1])
-      box(-10.59, y + side * 0.042, 9.61, 0.43, 0.014, 0.55, i % 2 ? green : 0x67291d, false, a)
-    box(
-      -10.59 - 0.207 * cos(a),
-      y,
-      9.61 + 0.207 * sin(a),
-      0.018,
-      0.087,
-      0.55,
-      i % 2 ? green : 0x67291d,
-      false,
-      a,
-    )
+    const angle = -0.2 + R() * 0.4,
+      y = 0.82 + i * 0.081
+    volumes.local(-10.607, y, 9.61, angle, () => {
+      volumes.frame.multiply(new T.Matrix4().makeRotationX(-PI / 2))
+      binding(volumes, 0.372 - i * 0.019, 0.47 - i * 0.019, 0.079, i % 2 ? green : 0x67291d)
+    })
   }
-  for (let i = 0; i < 3; i++) candle(-8.58 + i * 0.107, 0.78, 9.29 + R() * 0.203, 0.18 + R() * 0.23)
-  pot(-8.824, 0.835, 9.85, 0.082, 0.11, 0x1b1713, 0.045)
-  rod([-8.82, 0.88, 9.86], [-8.62, 1.31, 9.85], 0.006, paper)
-  insert(new T.SphereGeometry(1, 7, 8).scale(0.041, 0.195, 0.009).rotateZ(-0.44), -8.679, 1.218, 9.85, paper)
+  finishObject(volumes, inside)
+  for (let i = 0; i < 3; i++) candle(-8.824 + i * 0.213, 0.78, 9.244 + R() * 0.142, 0.125 + R() * 0.217)
+  b.local(-8.571, 0.784, 9.79, -0.097, () => {
+    panel(b, 11, [
+      [-0.143, 0, -0.182],
+      [0.143, 0, -0.182],
+      [0.143, 0, 0.182],
+      [-0.143, 0, 0.182],
+    ])
+    b.cyl(0.095, 0.005, 0.132, 0.028, 0.031, 0.01, 0x86211d, 11)
+    b.cyl(0.095, 0.011, 0.132, 0.019, 0.02, 0.003, 0xc33221, 9)
+  })
+  turned(
+    b,
+    -8.824,
+    0.78,
+    9.85,
+    [
+      [0, 0.067],
+      [0.011, 0.079],
+      [0.018, 0.076],
+      [0.067, 0.063],
+      [0.085, 0.041],
+      [0.094, 0.041],
+      [0.1, 0.048],
+      [0.11, 0.047],
+      [0.11, 0.031],
+      [0.089, 0.028],
+      [0.088, 0],
+    ],
+    0x284038,
+    'glaze',
+    16,
+  )
+  b.cyl(-8.824, 0.873, 9.85, 0.032, 0.032, 0.008, black, 12)
+  b.cyl(-8.824, 0.795, 9.85, 0.078, 0.078, 0.005, brass, 14, null, 'metal')
+  b.local(-8.819, 0.873, 9.85, 0.306, () => {
+    const stem = (v) => [0.171 * v + 0.079 * v * v, 0.482 * v, 0]
+    rod(stem(0), stem(0.34), 0.004, 0xc19e60, 0.004)
+    for (const side of [-1, 1]) {
+      sheet(
+        b,
+        2,
+        24,
+        (u, v, i, j) => {
+          const k = 0.25 + 0.75 * v
+          const [x, y] = stem(k)
+          const w = side * u * (side > 0 ? 0.051 : 0.037) * sin(PI * v) ** 0.64
+          return [x + w, y - 0.44 * w, 0.013 * sin(v * PI) * u, i === 0 ? 0.68 : j % 2 ? 1.07 : 0.9]
+        },
+        paper,
+      )
+    }
+  })
   table(-6.21, 14.36, 2.39, 1.03)
   table(-6.21, 15.26, 2.24, 0.41, 0.44)
-  for (const a of [-1, 1]) {
-    cup(-6.21 + a * 0.76, 0.782, 14.41)
-    flask(-6.22 + a * 0.21, 0.782, 14.33, a > 0 ? green : 0x73301d)
-    pot(-6.52 + a * 0.29, 0.81, 14.02, 0.125, 0.036, 0xb77e48, 0.184)
+  cup(-6.95, 0.781, 14.3, true)
+  cup(-5.49, 0.781, 14.41)
+  flask(-6.398, 0.781, 14.43, 0x96452a, false)
+  flask(-5.971, 0.781, 14.52, 0x485228, false)
+  dish(b, -6.65, 0.781, 14.026, 0.168, 0x81432b, 0x795321)
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.34,
+      r = 0.089 * sin(i * 1.35)
+    b.oval(-6.65 + r * cos(a), 0.862, 14.026 + r * sin(a), 0.035, 0.016, 0.025, i % 2 ? 0xbe934d : 0x7b912b)
   }
-  for (const x of [-7.16, -6.81, -6.47]) candle(x, 0.78, 14.67)
+  dish(b, -6.118, 0.781, 14.063, 0.181, 0x9c7144)
+  splitLoaf(b, -6.118, 0.822, 14.063, 0.126)
+  // A small game of hazard, with one throw left on the table.
+  for (const [x, z, n] of [
+    [-5.63, 14.094, 3],
+    [-5.524, 14.039, 6],
+  ]) {
+    b.local(x, 0.781, z, sin(x * 3), () => {
+      box(0, 0.018, 0, 0.036, 0.036, 0.036, 0xfcdeab)
+      for (let i = 0; i < n; i++) {
+        const u = n === 3 ? i - 1 : i % 2 ? 1 : -1
+        const v = n === 3 ? i - 1 : Math.floor(i / 2) - 1
+        b.cyl(u * 0.009, 0.036, 0.01 * v, 0.0027, 0.0027, 0.001, 0x351815, 6)
+      }
+      b.oval(0, 0.018, -0.018, 0.006, 0.006, 0.0012, 0x351815)
+    })
+  }
+  for (const x of [-7.16, -6.81, -6.47]) candle(x, 0.78, 14.697, 0.194 + 0.067 * sin(x * 14))
+  const seat = [
+    [0, 0.223],
+    [0.012, 0.254],
+    [0.037, 0.264],
+    [0.041, 0.294],
+    [0.08, 0.302],
+    [0.087, 0.29],
+    [0.092, 0.278],
+    [0.092, 0],
+  ]
   for (const [x, z] of [
     [-10.98, 10.55],
     [-5.47, 13.37],
     [-11.84, 14.02],
   ]) {
-    pot(x, 0.48, z, 0.302, 0.092, wood)
+    turned(b, x, 0.42, z, seat, 0x97552d, 'wood', 16)
+    shadows.push([x, z, 0.89, 0.84])
     for (let j = 0; j < 3; j++)
       rod(
         [x + 0.22 * cos((2 * PI * j) / 3), 0.01, z + 0.22 * sin((2 * PI * j) / 3)],
@@ -446,25 +586,20 @@ export function inn(scene, block) {
     solid(x, z, 0.5, 0.5)
   }
   // Brick hearth, andirons and a warming pot.
-  box(-12.78, 1.64, 11.77, 0.28, 3.28, 2.7, 0x442725)
-  box(-12.18, 0.089, 11.77, 1.46, 0.153, 2.93, 0x81705c)
-  for (let j = 0; j < 21; j++) {
-    for (let i = 0; i < 8; i++) {
-      if (i > 0 && i < 7 && j < 8) continue
-      box(
-        -12.48,
-        0.245 + j * 0.149,
-        10.545 + i * 0.35,
-        0.762,
-        0.143,
-        0.342,
-        [0x944527, 0x783823, 0xb15b35, 0x9f5030][Math.floor(R() * 4)],
-      )
-    }
+  // A continuous brick bond runs across the jambs and chimney breast.
+  // The darkest masonry is inside the opening, behind the fire.
+  b.box(-12.78, 1.64, 11.77, 0.28, 3.28, 2.7, 0x3f3029, null, 'brick')
+  for (let i = 0; i < 5; i++) b.box(-12.18, 0.089, 10.6 + i * 0.585, 1.46, 0.153, 0.58, 0xd8c8b2, null, 'stone')
+  for (const s of [-1, 1]) {
+    b.box(-12.48, 0.76, 11.77 + s * 1.225, 0.762, 1.196, 0.35, 0xc4a08b, null, 'brick', [0.173, 0.77])
+    b.box(-12.46, 0.252, 11.77 + s * 1.225, 0.85, 0.18, 0.434, 0x997660, null, 'stone')
+    b.box(-12.46, 1.28, 11.77 + s * 1.225, 0.85, 0.116, 0.434, 0xcead87, null, 'stone')
   }
+  b.box(-12.48, 2.319, 11.77, 0.762, 1.937, 2.8, 0xd3af91, null, 'brick', [1.235, 1.184])
+  for (const y of [1.406, 1.558, 1.597]) timber(-11.927, y, 11.77, 0.125, 0.026, 2.97, 0xa06331)
   box(-12.086, 1.51, 11.77, 0.404, 0.193, 2.942, beam, true)
   box(-12.025, 1.395, 11.77, 0.36, 0.105, 2.77, brass, true)
-  for (let i = 0; i < 3; i++) cup(-12.05, 1.611, 10.79 + i * 0.182)
+  for (let i = 0; i < 3; i++) cup(-12.05, 1.611, 10.79 + i * 0.182, i !== 1)
   flask(-12.05, 1.611, 12.34, 0x42472c)
   flask(-12.07, 1.611, 12.59, 0x713424)
   candle(-12.06, 1.611, 12.93, 0.26)
@@ -489,11 +624,23 @@ export function inn(scene, block) {
     box(-12.78, 1.53, z, 0.125, 0.137, 1.74, wood, true)
     for (let i = -2; i <= 2; i++) rod([-12.738, 1.53, z + i * 0.32], [-12.57, 1.57, z + i * 0.32], 0.03, beam)
   }
-  for (let i = 0; i < 5; i++) {
-    const z = 9.02 + i * 0.27
-    box(-12.4, 0.27, z, 0.62, 0.48, 0.265, wood, true)
-    box(-12.45, 0.56, z, 0.78, 0.092, 0.265, 0xd0b892, true)
-  }
+  // Joined settle with a hinged lid, panelled front and iron hasp.
+  b.local(-12.435, 0.037, 9.535, PI / 2, () => {
+    timber(0, 0.223, 0, 1.34, 0.43, 0.588, 0x63321b)
+    timber(0, 0.458, 0, 1.411, 0.082, 0.698, 0x97522c)
+    for (const x of [-0.628, 0, 0.628]) timber(x, 0.207, 0.309, 0.076, 0.441, 0.051, 0x89502c)
+    for (const y of [0.061, 0.377]) timber(0, y, 0.303, 1.32, 0.072, 0.049, 0x965a2e)
+    for (const s of [-1, 1]) {
+      field(b, 0.309 * s, 0.211, 0.314, 0.502, 0.211, 0x9e5b30)
+      timber(s * 0.64, 0.666, 0, 0.084, 0.076, 0.644, 0x69331d)
+      timber(s * 0.64, 0.577, 0.242, 0.063, 0.212, 0.067, 0x945228)
+    }
+    timber(0, 0.78, -0.254, 1.35, 0.558, 0.082, 0x754829)
+    for (const x of [-0.447, 0, 0.447]) field(b, x, 0.783, -0.186, 0.368, 0.382, 0x925525)
+    timber(0, 1.061, -0.247, 1.453, 0.081, 0.14, 0x59341f)
+    b.box(0, 0.39, 0.351, 0.048, 0.127, 0.012, 0x342624, null, 'metal')
+    b.oval(0, 0.378, 0.36, 0.033, 0.028, 0.022, brass)
+  })
   solid(-12.4, 9.53, 0.8, 1.43)
   for (let j = 0; j < 19; j++)
     rod(
@@ -511,8 +658,12 @@ export function inn(scene, block) {
       0.081,
       0x321616,
     )
-  for (let i = 0; i < 19; i++)
-    fire(-12.24 + 0.31 * R(), 0.42 + R() * 0.104, 11.21 + R() * 1.19, 0.046 + R() * 0.096, i % 5 === 0)
+  b.material('flame', blaze())
+  for (const [x, height] of [
+    [-12.35, 1.068],
+    [-12.06, 0.793],
+  ])
+    b.face([x, 0.225, 12.63], [x, 0.225, 10.91], [x, height, 10.91], [x, height, 12.63], 0xffffff, 'flame', [1, 1])
   for (let i = 0; i < 4; i++)
     rod(
       [-11.92 + R() * 0.14, 0.212 + R() * 0.092, 11.07 + R() * 0.21],
@@ -522,7 +673,42 @@ export function inn(scene, block) {
     )
   rod([-12.235, 1.19, 10.742], [-12.235, 1.19, 12.799], 0.022, black)
   rod([-12.235, 1.19, 11.49], [-12.235, 0.77, 11.49], 0.026, black)
-  pot(-12.235, 0.766, 11.49, 0.19, 0.292, black, 0.24)
+  turned(
+    b,
+    -12.235,
+    0.456,
+    11.49,
+    [
+      [0, 0.097],
+      [0.021, 0.143],
+      [0.098, 0.185],
+      [0.144, 0.188],
+      [0.206, 0.154],
+      [0.212, 0.167],
+      [0.224, 0.165],
+      [0.227, 0.151],
+      [0.193, 0.143],
+      [0.19, 0.002],
+    ],
+    0x352d26,
+    'metal',
+    16,
+  )
+  for (const s of [-1, 1]) rod([-12.235, 0.794, 11.49], [-12.235, 0.655, 11.49 + s * 0.148], 0.011, black)
+  const fireDog = [
+    [0, 0.067],
+    [0.038, 0.064],
+    [0.066, 0.031],
+    [0.181, 0.027],
+    [0.209, 0.047],
+    [0.247, 0.026],
+    [0.251, 0],
+  ]
+  for (const s of [-1, 1]) {
+    const z = 11.77 + s * 0.574
+    turned(b, -11.77, 0.157, z, fireDog, 0x352f2c, 'metal', 9)
+    b.cyl(-11.995, 0.252, z, 0.021, 0.021, 0.535, black, 8, [0, 0, 1.571], 'metal')
+  }
   solid(-12.28, 11.76, 1.48, 2.9)
   const light = (x, y, z, k, color = 0xffa140, d = 5) => {
     const l = new T.PointLight(color, k, d, 1.68)
@@ -533,44 +719,39 @@ export function inn(scene, block) {
   const hearth = light(-11.49, 0.67, 11.71, 6.1, 0xff8b2c, 5.6),
     desk = light(-8.62, 1.44, 9.69, 1.24)
   light(-6.78, 1.47, 14.255, 1.92)
-  const pattern = paint(512, 324, (c, w, h) => {
-    c.fillStyle = '#812d1f'
-    c.fillRect(0, 0, w, h)
-    for (let n = 0; n < 9; n++) {
-      c.strokeStyle = n % 2 ? '#d29046' : '#311b18'
-      c.lineWidth = n === 2 ? 8 : 2
-      c.strokeRect(4 * n, 4 * n, w - 8 * n, h - 8 * n)
-    }
-    for (let i = 0; i < 7; i++)
-      for (let j = 0; j < 4; j++) {
-        c.save()
-        c.translate(70 + 62 * i, 70 + 61 * j)
-        c.rotate(0.7854)
-        for (let k = 40; k > 3; k -= 8) {
-          c.fillStyle = ['#251d26', '#dca059', '#97311b', '#bd7741', '#3b4a3e'][k / 8 - 1]
-          c.fillRect(-k / 2, -k / 2, k, k)
-        }
-        c.restore()
-      }
-    for (let j = 0; j < 324; j += 3) {
-      c.fillStyle = '#170e0e40'
-      c.fillRect(0, j, w, 1)
-    }
-  })
-  page(pattern, -8.412, 0.041, 12.14, 3.74, 2.16, 0.021)
-  end()
+  // Joined lengths of plaited rush matting in the traffic across the
+  // common room. Keep the drinking and writing tables out of the path.
+  for (let i = 0; i < 3; i++) {
+    const x = -10.28 + i * 1.243
+    panel(b, 8, [
+      [x, 0.039, 11.044],
+      [x + 1.241, 0.039, 11.044],
+      [x + 1.241, 0.039, 13.19],
+      [x, 0.039, 13.19],
+    ])
+  }
+  // A painted cloth hangs between the studs above the ale table.
+  rod([-7.54, 2.652, 15.736], [-4.53, 2.652, 15.736], 0.021, beam)
+  for (const x of [-7.49, -4.58]) {
+    b.oval(x, 2.652, 15.736, 0.039, 0.047, 0.047, brass)
+    rod([x, 2.64, 15.735], [x, 2.565, 15.979], 0.018, black)
+  }
+  const fold = (u, y) => [-4.732 - u * 2.59, y, 15.735 + 0.028 * sin(16 * PI * u)]
+  for (let i = 0; i < 32; i++) {
+    const l = i / 32,
+      r = (i + 1) / 32
+    panel(b, 4, [fold(l, 2.65), fold(r, 2.65), fold(r, 1.327), fold(l, 1.327)], l, r)
+  }
+  b.complete()
+  inside.add(lamplight(candles))
+  const shade = contact(inside, 1, 1, 0.041, shadows.length)
+  shadows.forEach(([x, z, w, d], i) => shade.setMatrixAt(i, new T.Matrix4().makeScale(w, 1, d).setPosition(x, 0, z)))
   const middle = new T.Vector3(-8, 1, 12)
   // `eye` is where the camera stands, in Bankside's own numbers.
   return (t, eye) => {
     inside.visible = eye.distanceToSquared(middle) < 36 * 36
     if (!inside.visible) return
     const flutter = flicker.value
-    for (let i = 0; i < blaze.length; i++) {
-      let [f, s, x, z] = blaze[i]
-      f.scale.y = s * (5.71 + flutter * (1.34 * sin(8 * t + i) + 0.84 * sin(11 * t + i * 4)))
-      f.position.z = z + s * 0.37 * flutter * sin(t * 6 + i)
-      if (s > 0.04) f.position.y = 0.281 + f.scale.y * 0.332
-    }
     hearth.intensity = 5.05 + flutter * (0.54 * sin(t * 7) + 0.34 * sin(t * 13))
     desk.intensity = 1.13 + flutter * 0.08 * sin(t * 7.6)
   }

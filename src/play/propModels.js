@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Batch, vec, tint, raw } from '../players/geometry.js'
+import { sheet, sweep } from '../players/sculpt.js'
+import { finish as F, finishObject, objectFinish } from '../things/surfaces.js'
 import { rng } from '../motion.js'
 
 const { PI, sin, cos, sqrt } = Math
@@ -10,74 +12,88 @@ const oak = 0xb86730,
   brass = 0xd7a153,
   red = 0xab3224
 
-// Narrow staves bulge between the hoops. The irregular colour, split seams,
-// oak bung and cooper's slashes make the rotation legible when a cask rolls.
+// Each stave has a bevel down both edges. The end boards meet the inside
+// of the rim all the way round, including when Will tips the cask over.
 function cask(b, random, mark) {
-  const n = 16,
-    arc = (2 * PI) / n,
-    edge = 0.292
-  const radius = (y) => 0.228 - 0.035 * (y / edge) ** 2
-  const slats = [0xba6429, 0xa65227, 0xc97836, 0x984624, 0xc16a33]
+  const n = 18, arc = 2 * PI / n, edge = 0.292
+  const radius = (y) => 0.223 - 0.031 * (y / edge) ** 2
+  const slats = [0x975327, 0x88431f, 0xa86836, 0x824123, 0xa05a2b]
+  b.kind = F.oak
   for (let i = 0; i < n; i++) {
-    const ang = i * arc
+    const start = 0.67 * random()
     const dye = slats[Math.floor(random() * slats.length)]
-    b.local(0, 0, 0, ang, () => {
-      for (let j = 0; j < 6; j++) {
-        const y0 = ((2 * j) / 6 - 1) * edge,
-          y1 = y0 + edge / 3,
-          r0 = radius(y0),
-          r1 = radius(y1)
-        const tilt = -Math.atan2(r1 - r0, y1 - y0)
-        const h = Math.hypot(y1 - y0, r1 - r0)
-        const r = (r0 + r1) * 0.5
-        b.box(0, (y0 + y1) / 2, r - 0.009, 2 * r * Math.tan(arc / 2), h + 0.0008, 0.018, dye, [tilt, 0, 0])
-        b.rod(
-          [r0 * Math.tan(arc / 2), y0, r0 - 0.001],
-          [r1 * Math.tan(arc / 2), y1, r1 - 0.001],
-          0.0019,
-          coal,
-          4,
-        )
-        if (i % 3 !== 0 && j > 0 && j < 5) {
-          const x = 0.014 * cos(ang * 3) + 0.001 * cos(j * 3)
-          b.rod([x, y0, r0], [x + 0.001, y1, r1], 0.00095, tint(dye, 1.19), 3)
-        }
-      }
-    })
+    sheet(b, 4, 8, (u, v, k) => {
+      const a = arc * (i + [0, 0.045, 0.5, 0.955, 1][k])
+      const y = (2 * v - 1) * edge
+      const seam = k === 0 || k === 4
+      const r = radius(y) - (seam ? 0.002 : 0)
+      const shade = 1 - 0.49 * Math.abs(2 * v - 1) ** 3
+      return [r * sin(a), y, r * cos(a), shade * (seam ? 0.19 : 1), start + u * 0.28, v]
+    }, dye)
   }
   for (const s of [-1, 1]) {
-    b.cyl(0, s * 0.27, 0, 0.192, 0.192, 0.024, 0x743715, n)
-    for (let j = -3; j <= 3; j++) {
-      const x = 0.05 * j
-      const l = 2 * sqrt(0.18 ** 2 - (Math.abs(x) + 0.022) ** 2)
-      b.box(x, s * 0.281, 0, 0.049, 0.007, l, tint(willow, 0.72 + random() * 0.3))
+    b.kind = F.hoop
+    b.lathe(0, 0, 0, [
+      [s * 0.282, 0.192], [s * edge, 0.192], [s * edge, 0.178],
+      [s * 0.29, 0.174], [s * 0.267, 0.178], [s * 0.267, 0],
+    ], 0x7f4722, n * 2)
+    b.kind = F.oak
+    for (let j = 0; j < 7; j++) {
+      const start = random() * 0.67
+      sheet(b, 6, 2, (u, v, i) => {
+        const x = ((j + 0.016 + u * 0.968) / 7 - 0.5) * 0.358
+        const z = (2 * v - 1) * sqrt(0.179 ** 2 - x * x)
+        const light = 1 - 0.68 * ((x * x + z * z) / 0.032) ** 4
+        return [x, s * 0.274, z, light * (i && i < 6 ? 1 : 0.68), start + 0.31 * u, v]
+      }, tint(0xae733d, 0.8 + 0.35 * random()), { reverse: s > 0 })
     }
-    for (const y of [0.099, 0.247]) {
-      const top = s * y + 0.017,
-        bottom = s * y - 0.017
-      b.cyl(0, s * y, 0, radius(top) + 0.011, radius(bottom) + 0.011, 0.034, band, n, [0, arc / 2, 0])
-      b.cyl(0, top, 0, radius(top) + 0.012, radius(top) + 0.012, 0.0038, 0x8b7861, n, [0, arc / 2, 0])
-      for (let i = 0; i < 6; i++) {
-        const a = (i * PI) / 3 + s * y,
-          r = radius(y) + 0.009
-        b.oval(r * sin(a), s * y, r * cos(a), 0.016, 0.013, 0.016, brass)
-      }
+    // An incised house mark, readable while the barrel rolls.
+    b.kind = F.plain
+    for (const [x, z, w, a] of [[0, 0, 0.155, PI / 2], [0, 0, 0.107, 0],
+        [-0.029, -0.028, 0.084, 0.79], [0.029, 0.028, 0.084, 0.79], [0.023, -0.058, 0.062, -0.68]]) {
+      b.box(x + 0.0015, s * 0.2744, z, w, 0.0006, 0.007, willow, [0,a,0])
+      b.box(x, s * 0.275, z, w, 0.0008, 0.006, coal, [0,a,0])
     }
-    for (const z of [-0.048, 0, 0.048]) b.box(0.012, s * 0.286, z, 0.143, 0.002, 0.009, coal, [0, 0.39, 0])
+    // Split wooden hoops bound at the overlaps. Two narrower strips
+    // take the strain just inside the chime.
+    for (const y of [0.103, 0.227, 0.253]) {
+      const h = y < 0.2 ? 0.016 : 0.011
+      b.kind = F.hoop
+      sheet(b, 27, 5, (u, v, i, j) => {
+        const [lift, thick, light] = [[-1, -0.002, 0.21], [-1, 0.007, 0.4], [-0.82, 0.011, 1],
+          [0.78, 0.011, 1], [1, 0.007, 1.34], [1, -0.002, 0.53]][j]
+        const Y = s * y + lift * h, r = radius(Y) + thick
+        return [r * sin(2 * PI * u), Y, r * cos(2 * PI * u), light]
+      }, y < 0.2 ? 0x573723 : 0x714226, { wrap: true })
+      b.kind = F.twine
+      b.local(0, s * y, 0, 7 * s * y + (s > 0 ? 0 : 1.7), () => {
+        for (let i = -2; i <= 2; i++) {
+          const x = i * 0.0082
+          b.box(x, 0, radius(y) + 0.011 - x * x * 2, 0.0074, 2 * h + 0.004, 0.005, 0xc1894f, [0, 4 * x, 0.105])
+        }
+      })
+    }
   }
-  b.cyl(0, 0.002, 0.228, 0.031, 0.031, 0.019, coal, 10, [PI / 2, 0, 0])
-  b.cyl(0, 0.002, 0.237, 0.024, 0.024, 0.014, willow, 10, [PI / 2, 0, 0])
-  for (let i = 0; i < 4; i++)
-    b.local(0, 0, 0, (i * PI) / 2 + PI / 4, () => {
-      for (const y of [-0.048, 0.048]) b.box(0, y, 0.228, 0.078, 0.007, 0.002, mark)
-      b.box(0, 0, 0.23, 0.039, 0.039, 0.003, mark, [0, 0, PI / 4])
-    })
+  b.kind = F.hoop
+  b.cyl(0, 0.002, 0.222, 0.033, 0.033, 0.01, coal, 14, [PI / 2, 0, 0])
+  b.cyl(0, 0.002, 0.228, 0.025, 0.027, 0.01, willow, 14, [PI / 2, 0, 0])
+  b.kind = F.plain
+  for (const a of [1.23, 4.37]) b.local(0, 0, 0, a, () => {
+    for (const s of [-1, 1]) {
+      b.box(0, s * 0.044, 0.223, 0.058, 0.005, 0.002, mark)
+      b.box(0, 0, 0.224, 0.076, 0.006, 0.002, mark, [0, 0, s * 0.77])
+    }
+  })
 }
 
 function besom(b, r) {
-  b.cyl(0, -0.09, 0, 0.021, 0.017, 0.986, oak, 9)
+  b.kind = F.oak
+  b.cyl(0, -0.09, 0, 0.021, 0.017, 0.986, 0x905125, 11)
+  b.kind = F.hide
   b.cyl(0, -0.408, 0, 0.021, 0.021, 0.268, 0x803c26, 9)
-  for (const y of [-0.565, -0.535, -0.289, -0.265]) b.cyl(0, y, 0, 0.023, 0.023, 0.011, brass, 9)
+  b.kind = F.twine
+  for (const y of [-0.565, -0.535, -0.289, -0.265]) b.cyl(0, y, 0, 0.023, 0.023, 0.011, 0xb88b4d, 9)
+  b.kind = F.oak
   b.lathe(
     0,
     0,
@@ -86,35 +102,49 @@ function besom(b, r) {
       [0.19, 0.022],
       [0.253, 0.048],
       [0.33, 0.053],
-      [0.46, 0.092],
-      [0.58, 0.1],
-      [0.596, 0.002],
+      [0.426, 0.082],
+      [0.52, 0.076],
+      [0.558, 0.002],
     ],
     0x835227,
     15,
     0.8,
   )
-  for (let i = 0; i < 50; i++) {
-    const a = (i * 2 * PI) / 50
-    const end = 0.087 + 0.041 * r()
-    const twig = tint(willow, 0.38 + r() * 0.74)
-    b.rod([0.04 * sin(a), 0.202, 0.034 * cos(a)], [0.055 * sin(a), 0.33, 0.046 * cos(a)], 0.007, twig, 5)
-    b.rod(
-      [0.055 * sin(a), 0.33, 0.046 * cos(a)],
-      [end * sin(a), 0.56 + r() * 0.07, 0.81 * end * cos(a)],
-      0.009,
-      twig,
-      5,
-      0.006,
-    )
+  for (let i = 0; i < 58; i++) {
+    const a = (i * 2 * PI) / 58
+    const end = 0.091 + 0.026 * r()
+    const twig = tint(willow, 0.27 + r() * 0.79)
+    const tip = 0.538 + r() * 0.083
+    sweep(b, [
+      [0.033 * sin(a), 0.172 + r()*0.047, 0.027 * cos(a), 0.002],
+      [0.044 * sin(a), 0.238, 0.04 * cos(a), 0.008],
+      [0.052 * sin(a), 0.322, 0.046 * cos(a), 0.01],
+      [0.086 * sin(a), 0.432, 0.073 * cos(a), 0.008],
+      [end * sin(a + 0.11), tip, 0.82 * end * cos(a + 0.11), 0.002],
+    ], twig, 4)
   }
-  for (const y of [0.223, 0.238, 0.311, 0.33]) {
+  b.kind = F.twine
+  for (const y of [0.229, 0.32]) {
     const radius = y > 0.3 ? 0.064 : 0.054
-    b.cyl(0, y, 0, radius + 0.002, radius, 0.015, y > 0.3 ? red : coal, 13)
+    for (let j = -1; j <= 1; j++)
+      b.cyl(0, y + j * 0.01, 0, radius + 0.002 * j, radius + 0.002 * j, 0.0095, j ? 0x684327 : 0x91472b, 16)
+    b.oval(0, y, radius, 0.018, 0.019, 0.012, 0xb2783d)
   }
-  b.cyl(0, 0.302, 0, 0.065, 0.063, 0.008, brass, 13)
 }
+// A single helical wrap. The edges darken where one turn of hide
+// tucks underneath the next. No end caps inside the grip.
+function grip(b, y, turn, count, radius) {
+  b.kind = F.hide
+  sheet(b, 9, count * 2, (u, v, i, j) => {
+    const a = 2 * PI * u
+    const rise = y + (v * count + u) * turn
+    const r = radius - (j % 2 ? 0 : 0.001)
+    return [r * sin(a), rise, r * cos(a), j % 2 ? 1.05 : 0.52]
+  }, 0x89432a)
+}
+
 function cudgel(b) {
+  b.kind = F.oak
   b.lathe(
     0,
     0,
@@ -135,41 +165,41 @@ function cudgel(b) {
     oak,
     11,
   )
+  b.kind = F.metal
   for (const y of [-0.383, -0.166, 0.26, 0.367]) {
     const radius = y < 0 ? 0.028 : 0.06
     b.cyl(0, y, 0, radius, radius, 0.021, band, 11)
     b.cyl(0, y + 0.012, 0, radius + 0.001, radius, 0.005, brass, 11)
   }
-  for (let j = 0; j < 15; j++)
-    b.cyl(0, -0.366 + 0.0134 * j, 0, 0.025, 0.024, 0.013, j % 3 ? red : 0x93311e, 10, [0.067, 0, 0.1])
-  for (let i = 0; i < 11; i++) {
-    const a = (i * 2 * PI) / 11
-    b.rod(
-      [0.029 * sin(a), -0.05, 0.029 * cos(a)],
-      [0.058 * sin(a), 0.31, 0.058 * cos(a)],
-      0.0023,
-      0x7f411d,
-      4,
-    )
+  grip(b, -0.374, 0.0135, 15, 0.025)
+  b.kind = F.oak
+  for (let i = 0; i < 9; i++) {
+    const a = (i * 2 * PI) / 9
+    const ring = (r, y) => [r * sin(a), y, r * cos(a), 0.0019]
+    sweep(b, [ring(0.031, -0.029), ring(0.046, 0.17), ring(0.055, 0.275)], 0x66331c, 4)
   }
 }
 
 // A short pike. The socket straps continue down the shaft and a narrow
 // ridge picks up the light on either face of the head as it turns.
 function pike(b) {
+  b.kind = F.oak
   b.cyl(0, -0.117, 0, 0.021, 0.025, 2.09, willow, 10)
+  b.kind = F.metal
   b.cyl(0, -1.117, 0, 0.028, 0.032, 0.116, band, 10)
   for (const y of [-1.068, -0.542, -0.072, 0.704, 0.822])
     b.cyl(0, y, 0, 0.028, 0.028, 0.017, brass, 10)
-  for (let i = 0; i < 22; i++)
-    b.cyl(0, -0.525 + 0.021 * i, 0, 0.026, 0.026, 0.02, i % 3 ? 0x642c1c : 0x80402a, 10, [0, 0, 0.13])
+  grip(b, -0.535, 0.0207, 21, 0.026)
+  b.kind = F.metal
   for (const s of [-1, 1]) {
     b.box(0, 0.725, s * 0.021, 0.021, 0.36, 0.005, band)
     for (const y of [0.56, 0.674, 0.777])
       b.ball(0, y, s * 0.024, 0.013, 0.013, 0.009, brass, null, 5)
   }
   b.cyl(0, 0.874, 0, 0.016, 0.034, 0.12, band, 10)
+  b.kind = F.hide
   b.cyl(0, 0.804, 0, 0.033, 0.033, 0.037, red, 10)
+  b.kind = F.metal
   for (const y of [0.783, 0.824, 0.912])
     b.cyl(0, y, 0, y > 0.9 ? 0.024 : 0.035, y > 0.9 ? 0.026 : 0.035, 0.01, 0xffce6b, 12)
   // The two polished bevels meet a darker ridge. Each plane has a
@@ -196,7 +226,7 @@ function pike(b) {
 }
 
 export function propAssets(group) {
-  const wood = new T.MeshPhongMaterial({ vertexColors: true, shininess: 16, specular: 0x271914 })
+  const surface = objectFinish()
   const templates = new Map()
   const rgba = []
   for (let y = 0; y < 40; y++)
@@ -218,10 +248,7 @@ export function propAssets(group) {
       if (kind === 'broom') besom(b, r)
       if (kind === 'club') cudgel(b)
       if (kind === 'pike') pike(b)
-      const surface = kind === 'pike'
-        ? new T.MeshPhongMaterial({ vertexColors: true, shininess: 32, specular: 0x65594b })
-        : wood
-      b.finish(g, { base: surface })
+      finishObject(b, g, surface)
       templates.set(model, g.children[0])
     }
     // The two hands define a frame across the cask. Keep the staves at

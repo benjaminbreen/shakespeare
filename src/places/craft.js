@@ -3,6 +3,8 @@ import { Frame as Timber, texture } from '../rose/fabric.js'
 import { rng } from '../motion.js'
 import { glassMap, paneSample } from './glazing.js'
 import { wind, breeze, indoors, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
+import { oakMaterial, cutBoards, finishVessels } from './oak.js'
+import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
 export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
@@ -544,6 +546,9 @@ export function stocks() {
     }
     mats[key] = m
   }
+  mats.glaze = new T.MeshPhongMaterial({
+    vertexColors: true, side: T.DoubleSide, specular: 0x9b8969, shininess: 58,
+  })
   mats.floor = mats.earth
   mats.glow = mats.glass.clone()
   mats.ivy = ivy()
@@ -551,6 +556,44 @@ export function stocks() {
   mats.flame = flameMaterial()
   const noise = surface('noise')
   noise.colorSpace = T.NoColorSpace
+  finishVessels(mats.metal, noise, glow, false)
+  finishVessels(mats.glaze, noise, glow, true)
+  mats.contactShade = shadeMaterial()
+  mats.oak = oakMaterial()
+  // Limewash inside a dwelling picks up its shade from the joists and
+  // fittings. Keep the rain and mud shader on the walls facing the street.
+  mats.lime = mats.plaster.clone()
+  mats.lime.bumpScale = 0.039
+  // Worn flags in wet trades and kitchens. Read the same flecks as the
+  // limewash in room space. Each stone has its own rounded, chipped edge.
+  mats.flags = mats.lime.clone()
+  mats.flags.specular.set(0x302821)
+  mats.flags.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec2 flag;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n flag=position.xz*.46;')
+    shader.fragmentShader = 'varying vec2 flag;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        vec3 stone=texture2D(map,flag).rgb;
+        vec2 d=abs(vMapUv-.5)-.455;
+        float seam=.045-length(max(d,0.))-min(0.,max(d.x,d.y))+.049*(stone.r-.88);
+        float w=max(.001,fwidth(seam));
+        float slope=smoothstep(.0,.036+w,seam);
+        diffuseColor.rgb*=stone*(.48+.52*smoothstep(-.004,.009+w,seam)+.18*(1.-slope));
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        float depth=stone.r*.25+slope*.56;
+        normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(depth),dFdy(depth)),faceDirection);
+      `)
+  }
+  mats.cloth.specular.set(0x241e19)
+  mats.cloth.shininess = 5
+  mats.cloth.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float edge=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);
+      outgoingLight+=reflectedLight.indirectDiffuse*edge*edge*.46;
+      #include <opaque_fragment>
+    `)
+  }
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
     const wall = key === 'stone' || key === 'brick' || key === 'plaster'
@@ -692,6 +735,7 @@ export class Frame extends Timber {
   constructor(parent) {
     super(parent)
     this.accents = {}
+    this.boards = null
   }
   material(key, m) {
     this.accents[key] = m
@@ -700,6 +744,8 @@ export class Frame extends Timber {
   box(x, y, z, w, h, d, c, r, s = 'base', uv) {
     const k = scale[s]
     super.box(x, y, z, w, h, d, c, r, s, uv || (k ? [Math.max(w, d) / k[0], h / k[1]] : undefined))
+    if (this.boards && s === 'wood')
+      this.boards.push(this.bins.get(s).pos.length / 3 - 24, abs(w), abs(h), abs(d))
   }
   face(a, b, c, d, tint, skin = 'wood', uv, shade) {
     const size = scale[skin]
@@ -709,6 +755,11 @@ export class Frame extends Timber {
         Math.hypot(...c.map((v, i) => v - b[i])) / size[1],
       ]
     super.face(a, b, c, d, tint, skin, uv, shade ?? undefined)
+    if (this.boards && skin === 'wood') {
+      const w = Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+      const h = Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2])
+      if (w > .026 && h > .026) this.boards.push(this.bins.get(skin).pos.length / 3 - 4, w, h, 0)
+    }
     if (skin === 'scatter') {
       const coords = this.bins.get(skin).uv, m = this.frame.elements
       const [x, z] = uv
@@ -723,19 +774,30 @@ export class Frame extends Timber {
     }
   }
   complete(extra = {}, cast = true) {
-    const mats = { ...stocks(), ...this.accents, ...extra }
+    const shared = stocks()
+    const mats = { ...shared, ...this.accents, ...extra }
+    if (this.boards) {
+      if (mats.wood === shared.wood) mats.wood = shared.oak
+      if (mats.plaster === shared.plaster) mats.plaster = shared.lime
+    }
     for (const k of this.bins.keys()) if (!mats[k]) throw Error('Unknown building material ' + k)
     const n = this.g.children.length
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {
+      if (this.boards && o.material === shared.oak) cutBoards(o.geometry, this.boards)
+      // Fill the depth buffer with the room first. The GPU can then
+      // reject street fragments hidden behind its walls and floor.
+      if (this.boards && !o.material.transparent) o.renderOrder = -1
       if (this.looseWood && o.material === mats.wood) {
         this.looseWood.install(o.geometry)
         this.looseWood = null
       }
       if (o.material?.windShadow) o.customDepthMaterial = o.material.windShadow
-      if (o.material === mats.flame || o.material === mats.quarries || o.material === mats.scatter) o.castShadow = false
+      if (o.material === mats.contactShade || o.material === mats.flame || o.material === mats.blaze ||
+        o.material === mats.quarries || o.material === mats.scatter) o.castShadow = false
       o.name = 'Surface · ' + Object.keys(mats).find((k) => mats[k] === o.material)
     }
+    if (this.boards) this.boards.length = 0
     // Lit windows stay with the group, so they go when the group is dropped.
     if (this.lit?.length) {
       this.g.userData.casements = (this.g.userData.casements || []).concat(this.lit)
@@ -748,6 +810,7 @@ export const scale = {
   tiles: [2.33, 1.97],
   brick: [2.24, 1.39],
   plaster: [3.7, 3.12],
+  lime: [3.7, 3.12],
   wood: [2.2, 0.84],
   glass: [1.1, 1.34],
   glow: [1.1, 1.34],

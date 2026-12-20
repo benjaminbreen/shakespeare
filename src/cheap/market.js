@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { orchard } from '../places/produce.js'
 import { heightAt } from '../world/ground.js'
 import { rng } from '../motion.js'
 import { Batch, raw, tint } from '../players/geometry.js'
-import { sheetNormals } from '../players/sculpt.js'
+import { wind, breeze, gustGLSL } from '../world/air.js'
 import { mark } from '../things/labels.js'
 import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
@@ -550,7 +551,7 @@ export function* prepareMarket(parent, seed) {
   root.add(stands)
   const r = rng(seed ^ 224147)
   provisions(stands, r)
-  const drapes = cloth(stands)
+  cloth(stands)
   grain(root, r)
   const shadows = contact(root, [...birds.birds, ...westBirds.birds, ...yardBirds.birds])
   return {
@@ -575,7 +576,6 @@ export function* prepareMarket(parent, seed) {
         else flock.mesh.visible = false
       }
       stands.visible = period === 0
-      if (stands.visible) drapes(t)
       shadows(dog, period === 2)
     },
     dispose() {
@@ -857,11 +857,11 @@ function flock(root, r, grounds = marketGround, count = 15) {
 // between the folds is enough to make the weave read from across the lane.
 function swatch() {
   const n = 256,
-    data = new Uint8Array(n * n * 4)
-  for (let j = 0, k = 0; j < n; j++)
+    data = new Uint8Array(n * n * 8)
+  for (let j = 0, k = 0; j < 2 * n; j++)
     for (let i = 0; i < n; i++) {
       const x = abs(i / n - 0.5) * 2,
-        y = j / n
+        y = (j % n) / n
       const v = ((y * 3) % 1) - 0.5
       // Paired sprays, an ogee border and a seeded fruit on watered silk.
       const curve = 0.71 * sin(PI * (v + 0.5)) ** 1.4
@@ -875,11 +875,11 @@ function swatch() {
       } else if (x < curve && abs(x - curve + 0.19) < 0.06 + 0.112 * cos(28 * v + 3 * x)) gold = true
       if (abs(v - 0.281) < 0.043 && x < 0.134 - 0.06 * cos(52 * x)) gold = true
       const k0 = 0.92 + fleck + 0.053 * cos(tau * (x * 4 + sin(y * tau)))
-      const c = gold ? [255, 196, 89] : [151, 30, 41]
+      const c = gold ? [255, 196, 89] : j < n ? [151, 30, 41] : [34, 70, 101]
       for (let i = 0; i < 3; i++) data[k++] = min(255, c[i] * k0)
       data[k++] = 255
     }
-  const tex = new T.DataTexture(data, n, n)
+  const tex = new T.DataTexture(data, n, n * 2)
   tex.generateMipmaps = true
   tex.minFilter = T.LinearMipmapLinearFilter
   tex.magFilter = T.LinearFilter
@@ -892,11 +892,11 @@ function cloth(group) {
   const pos = [],
     uv = [],
     idx = [],
-    points = []
+    drape = []
   function hang(x, z, n, s, offset, side, drop, width) {
     const start = pos.length / 3
     const count = 14,
-      rows = 16
+      rows = 9
     for (let j = 0; j <= rows; j++)
       for (let i = 0; i <= count; i++) {
         const f = i / count,
@@ -908,20 +908,13 @@ function cloth(group) {
         const Z = side ? 0.19 + dx : 0.624
         const Y = side ? 2.255 - 0.245 * Z : 2.155
         const folds = 0.022 * ripples * (1 + v)
-        pos.push(x + n * (Z + folds * (side ? 0 : 1)), Y - v * drop, -n * X + z)
-        uv.push(f, 1 - v)
+        const dirX = side ? 0 : n, dirZ = side ? a * n : 0
+        pos.push(x + n * Z + dirX * folds, Y - v * drop - 0.024 * v * ripples - 0.038 * sin(f * PI),
+          -n * X + z + dirZ * folds)
+        // Keep a small gutter between the madder and blue swatches.
+        uv.push(f, (side ? 0 : 0.5) + 0.494 - v * 0.488)
         const k = start + j * (count + 1) + i
-        points.push({
-          k,
-          amp: v * v * 0.052,
-          base: offset + f * 5 + v * 0.75,
-          dirX: side ? 0 : n,
-          dirZ: side ? a * n : 0,
-          x: x + n * Z,
-          y: Y - v * drop - 0.024 * v * ripples - 0.038 * sin(f * PI),
-          z: -n * X + z,
-          folds,
-        })
+        drape.push(dirX, dirZ, v * v, offset + f * 5 + v * 0.75)
         if (i && j) idx.push(k - 1, k - count - 2, k, k - count - 2, k - count - 1, k)
       }
   }
@@ -936,24 +929,28 @@ function cloth(group) {
     }
   }
   const geo = raw(pos, uv, idx)
-  const material = new T.MeshPhongMaterial({ map: swatch(), side: T.DoubleSide, specular: 0x251710 })
+  geo.setAttribute('drape', new T.Float32BufferAttribute(drape, 4))
+  // The crease is in the rest mesh. Bend it from its pinned edge in the
+  // same gust as the surrounding awning, including in the shadow pass.
+  const material = new T.MeshPhongMaterial({ map: swatch(), side: T.DoubleSide, specular: 0x321f12 })
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
+  material.addEventListener('dispose', () => depth.dispose())
+  material.onBeforeCompile = depth.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { wind, breeze })
+    s.vertexShader = gustGLSL + 'uniform float wind; attribute vec4 drape;\n' + s.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+      vec3 pin = (modelMatrix * vec4(position, 1.)).xyz;
+      float gust = streetGust(wind, pin.xz);
+      float wave = (.014 + .111 * gust) * drape.z *
+        (1.12 + .48 * sin(wind * 2.41 - drape.w) + .24 * cos(wind * 6.11 + drape.w * .52));
+      transformed += wave * vec3(drape.x, .21, drape.y);
+      `)
+  }
   const mesh = new T.Mesh(geo, material)
+  mesh.customDepthMaterial = depth
   group.add(mesh)
   mesh.castShadow = mesh.receiveShadow = true
   mesh.name = 'Silk • display lengths'
-  const field = geo.attributes.position
-  field.setUsage(T.DynamicDrawUsage)
-  geo.attributes.normal.setUsage(T.DynamicDrawUsage)
-  return (t) => {
-    const gust = 0.65 + 0.35 * sin(1.17 * t)
-    for (const p of points) {
-      const wave =
-        gust * p.amp * (1.12 + 0.48 * sin(t * 2.41 - p.base) + 0.24 * cos(t * 6.11 + p.base * 0.52))
-      field.setXYZ(p.k, p.x + p.dirX * (p.folds + wave), p.y + 0.21 * wave, p.z + p.dirZ * (p.folds + wave))
-    }
-    field.needsUpdate = true
-    sheetNormals(geo)
-  }
 }
 function provisions(group, r) {
   const b = new Batch()
@@ -1018,15 +1015,8 @@ function provisions(group, r) {
     for (let k = 0; k < 19; k++) {
       const a = tau * k * 0.618,
         rad = 0.241 * sqrt(k / 19)
-      b.oval(
-        x + rad * cos(a),
-        0.343 - rad * 0.082,
-        z + rad * sin(a),
-        0.104,
-        0.101,
-        0.108,
-        r() > 0.54 ? 0xc33b27 : 0xd7af45,
-      )
+      orchard(b, x + rad * cos(a), 0.416 - rad * 0.34, z + rad * sin(a),
+        0.106, r() > 0.54 ? 0xca4925 : 0xd7af45, false, a)
     }
   }
   for (const [x, z, n] of [

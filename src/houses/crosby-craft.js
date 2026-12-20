@@ -1,7 +1,8 @@
 // Local +Z faces the viewer. The glazing, carved ribs and pavement follow
 // the survey. Painted colours and patterns are interpretations for the game.
 import * as T from 'three'
-import { texture, glow, wet, wind } from '../places/craft.js'
+import { blaze } from '../places/hearth.js'
+import { texture, glow, wet } from '../places/craft.js'
 import { rng } from '../motion.js'
 
 const { PI, cos, sin } = Math
@@ -209,7 +210,7 @@ export function* finishes() {
   yield
   return {
     lights,
-    coals: flames(),
+    coals: blaze(),
     arms: yield* finish(1024, achievement),
     lozenges: yield* finish(1024, lozenges),
     brocade: yield* finish(512, brocade),
@@ -679,43 +680,4 @@ function achievement(g, n) {
   ram(0, 104)
   g.setTransform(1, 0, 0, 1, 0, 0)
   return rng(1475)
-}
-
-// The tongues share the street animation clock. Three groups of low flames
-// in each grate move independently over the fuel.
-function flames() {
-  const m = new T.MeshBasicMaterial({
-    side: T.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-  })
-  m.onBeforeCompile = (s) => {
-    s.uniforms.seconds = wind
-    s.vertexShader =
-      'varying vec3 coal;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ncoal=vec3(uv,position.z+position.x);',
-      )
-    s.fragmentShader =
-      'uniform float seconds; varying vec3 coal;\n' +
-      s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-      float t = seconds*4.1+coal.z*6.;
-      float y = coal.y;
-      float u = coal.x - 0.5 + 0.046*y*sin(t + y*6.);
-      float w = abs(2.*u);
-      float flux = sin(42.*u-t*.7-y*5.)*.118 + cos(27.*u+t+y*3.)*.124 + sin(16.*u-t+y*4.)*.084;
-      float line = max(.14, .62 + flux - w*w*.48);
-      float edge = 1.-smoothstep(.1*line, line+.07, y);
-      float flame = edge*(1.-smoothstep(.65,1.,w))*smoothstep(.01,.25,y);
-      diffuseColor.a = flame*.92;
-      outgoingLight = mix(vec3(.8,.015,.003),vec3(1.,.76,.15),smoothstep(.42,1.,flame));
-      #include <opaque_fragment>
-    `,
-      )
-  }
-  return m
 }

@@ -1,44 +1,21 @@
 import * as T from 'three'
+import { Batch } from '../../players/geometry.js'
+import { binding } from '../../things/binding.js'
+import { finishObject } from '../../things/surfaces.js'
 
 // A prop for any book or gift. Keep it on the hand as the elbow lifts,
 // then turn the front board towards the reader. All measurements are
 // local to the unscaled rig so the grip also works for a shorter seller.
 export function volume() {
   const body = new T.Group()
-  const cover = new T.MeshStandardMaterial({ color: 0x742120, roughness: 0.85 })
-  const gold = new T.MeshStandardMaterial({ color: 0xffcb67, roughness: 0.32, metalness: 0.21 })
-  const text = new T.MeshStandardMaterial({ color: 0xe2c289 })
-  function add(shape, material, x, y, z) {
-    const part = new T.Mesh(shape, material)
-    part.position.set(x, y, z)
-    body.add(part)
-    return part
-  }
-  function bar(mat, x, y, z, w, h, d) {
-    return add(new T.BoxGeometry(w, h, d), mat, x, y, z)
-  }
-  bar(text, 0, 0, 0, 0.126, 0.181, 0.03)
-  for (const side of [-1, 1]) {
-    bar(cover, 0, 0, 0.018 * side, 0.137, 0.19, 0.007)
-    for (const r of [0, 0.005]) {
-      bar(gold, side * (0.059 - r), 0, 0.02155, 0.0015, 0.169 - r * 2, 0.001)
-      bar(gold, 0, side * (0.084 - r), 0.02155, 0.118 - r * 2, 0.0015, 0.001)
-    }
-  }
-  bar(cover, -0.066, 0, 0, 0.011, 0.19, 0.04)
-  for (const y of [-0.08, -0.05, 0.05, 0.08]) bar(gold, -0.067, y, 0, 0.012, 0.003, 0.042)
-  add(new T.TorusGeometry(0.027, 0.0017, 4, 30), gold, 0, 0, 0.022)
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6
-    bar(gold, 0.035 * Math.sin(a), 0.035 * Math.cos(a), 0.022, 0.002, 0.009, 0.001).rotation.z = -a
-  }
-  for (let i = 0; i < 5; i++) {
-    const a = (i * 2 * Math.PI) / 5
-    add(new T.SphereGeometry(0.008, 6, 5), gold, 0.013 * Math.sin(a), 0.013 * Math.cos(a), 0.022).scale.z =
-      0.2
-  }
-  bar(gold, 0.066, 0, 0, 0.018, 0.017, 0.046)
-  bar(cover, 0.031, -0.096, 0.004, 0.009, 0.037, 0.002)
+  const batch = new Batch()
+  const { start, end } = binding(batch, 0.137, 0.19, 0.043, 0xffffff, true)
+  finishObject(batch, body)
+  const mesh = body.children[0]
+  const colours = mesh.geometry.attributes.color
+  const light = colours.array.slice(3 * start, 3 * end)
+  let last
+  bind()
   const wrist = new T.Vector3()
   function place(person, mount, strength) {
     body.visible = strength > 0.04
@@ -61,8 +38,8 @@ export function volume() {
     body.scale.setScalar(Math.min(1, strength * 3))
   }
   function free() {
-    body.traverse((m) => m.geometry?.dispose())
-    for (const mat of [cover, gold, text]) mat.dispose()
+    mesh.geometry.dispose()
+    mesh.material.dispose()
     body.removeFromParent()
   }
   function bind(id) {
@@ -71,7 +48,14 @@ export function volume() {
       typeof id === 'string' && id !== 'petrarch'
         ? dyes[Array.from(id).reduce((n, c) => n + c.charCodeAt(0), 0) % dyes.length]
         : 0x742120
-    cover.color.setHex(dye)
+    if (last === dye) return
+    last = dye
+    const c = new T.Color(dye)
+    for (let i = start; i < end; i++) {
+      const value = light[3 * (i - start)]
+      colours.setXYZ(i, c.r * value, c.g * value, c.b * value)
+    }
+    colours.needsUpdate = true
   }
   return { body, place, free, bind }
 }

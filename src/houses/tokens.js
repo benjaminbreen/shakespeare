@@ -1,6 +1,7 @@
 // The mouth of the purse, the middle of the folded sheet and the grip of
 // the standing cup are the three origins used to pose the wearer's hands.
 import * as T from 'three'
+import { finish as F, finishObject, objectFinish } from '../things/surfaces.js'
 import { Batch, tau } from '../players/geometry.js'
 import { rings, sheet, sweep } from '../players/sculpt.js'
 import { crescent } from './jewels.js'
@@ -10,17 +11,15 @@ const gilt = 0xf4bf59,
   silver = 0xe3dfcc
 const surface = (roughness, metalness = 0) =>
   new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness, metalness })
-const leather = surface(0.54),
-  paper = surface(0.89),
-  wax = surface(0.36)
-const silverware = surface(0.23, 0.34),
-  wine = surface(0.14)
+const wax = surface(0.36), wine = surface(0.14)
+let goods
 const leaf = new T.BoxGeometry(1, 1, 1, 8, 6, 1)
 
 export function pouch() {
   const bag = new T.Group(),
     b = new Batch()
   bag.name = 'Leather purse'
+  b.kind = F.hide
   // Soft sides gathered on a slack drawstring. Run the lining down
   // inside the mouth so the hand can draw the packet straight out.
   const sections = [
@@ -95,6 +94,7 @@ export function pouch() {
       )
     }
   }
+  b.kind = F.twine
   const cord = 0xd5a66c
   for (let i = -4; i < 4; i++) {
     const a = (i + 0.5) * 0.38
@@ -123,7 +123,7 @@ export function pouch() {
     b.cyl(1.6 * x, -0.063 + 0.7 * x, 0.036, 0.002, 0.0045, 0.012, cord, 7)
   }
   b.ball(0, -0.017, 0.03, 0.011, 0.009, 0.009, cord)
-  b.finish(bag, { base: leather })
+  finishObject(b, bag, (goods ??= objectFinish()))
   return bag
 }
 
@@ -217,6 +217,7 @@ function impression(b) {
 export function packet(sealed = true) {
   const letter = new T.Group(),
     b = new Batch()
+  b.kind = F.paper
   letter.name = sealed ? 'The crescent in red wax' : 'A paper lock'
   b.add(leaf, 0, 0, -0.00155, 0.125, 0.08, 0.0019, 0xfff4d9)
   b.add(leaf, 0, -0.0004, 0.00025, 0.126, 0.078, 0.0017, 0xe1c391)
@@ -251,7 +252,7 @@ export function packet(sealed = true) {
     const wear = 1 + 0.026 * cos(x * 379 + y * 63) - 0.078 * ((y / 0.04) ** 6 + (x / 0.063) ** 8)
     for (let j = 0; j < 3; j++) bin.color[i + j] *= wear
   }
-  b.finish(letter, { base: paper })
+  finishObject(b, letter, (goods ??= objectFinish()))
   if (sealed) {
     b.local(0, -0.005, 0, 0, () => impression(b))
     b.finish(letter, { base: wax })
@@ -263,6 +264,7 @@ export function cup() {
   const vessel = new T.Group(),
     b = new Batch()
   vessel.name = 'Standing cup'
+  b.kind = F.metal
   const circle = (profile, color) => rings(b, 36, profile, color)
   circle(
     [
@@ -365,7 +367,7 @@ export function cup() {
       )
     }
   }
-  b.finish(vessel, { base: silverware })
+  finishObject(b, vessel, (goods ??= objectFinish()))
   // The inside of the bowl is cylindrical at the waterline. Shear the
   // surface to meet the wall at every angle and keep it below the lip.
   circle(

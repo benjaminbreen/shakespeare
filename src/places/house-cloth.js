@@ -3,6 +3,8 @@
 import { MeshPhongMaterial, DoubleSide } from 'three'
 import { texture } from './craft.js'
 import { rng } from '../motion.js'
+import { plait, vine } from './painted-cloth.js'
+import { paintTable } from './table-paint.js'
 
 let sheet = null
 const gilt = '#e6b653', flax = '#f0d9a4', ink = '#342522'
@@ -40,7 +42,9 @@ function paint(g) {
     g.rect(0, 0, 256, 256)
     g.clip()
     box(0, 0, 256, 256, color)
+    g.save()
     draw()
+    g.restore()
     for (let i = 0; i < 256; i += 2) {
       box(0, i, 256, 1, i % 4 ? '#22140b23' : '#ffebb415')
       box(i, 0, 1, 256, '#170d0d13')
@@ -160,25 +164,29 @@ function paint(g) {
       g.rotate(Math.PI / 2)
     }
   })
+  tile(8, '#9a7948', () => plait(g, r))
+  tile(9, flax, () => vine(g, true))
+  tile(10, flax, () => vine(g, false))
+  for (let n = 11; n <= 13; n++) tile(n, flax, () => paintTable(g, n))
 }
 
 // One material batch for cloth and print. The corners run from top left
 // to bottom left. The two-pixel inset keeps the neighbouring tiles out.
-export function panel(b, n, points, l = 0, r = 1, top = 0, bottom = 1) {
+export function panel(b, n, points, l = 0, r = 1, top = 0, bottom = 1, tint = 0xffffff) {
   if (!b.accents.needle) {
     if (!sheet && typeof document !== 'undefined') {
-      sheet = texture(1024, 512, paint)
+      sheet = texture(1024, 1024, paint)
       sheet.userData.persistent = true
     }
     b.material('needle', new MeshPhongMaterial({
       map: sheet, side: DoubleSide, vertexColors: true, shininess: 3,
     }))
   }
-  b.face(...points, 0xffffff, 'needle', [1, 1], [1, 1, 0.87, 0.91])
+  b.face(...points, tint, 'needle', [1, 1], [1, 1, 0.87, 0.91])
   const uv = b.bins.get('needle').uv
   let k = uv.length - 8
   for (const [x, y] of [[l, top], [r, top], [r, bottom], [l, bottom]]) {
     uv[k++] = ((n % 4) * 256 + 2 + x * 252) / 1024
-    uv[k++] = 1 - (Math.floor(n / 4) * 256 + 2 + y * 252) / 512
+    uv[k++] = 1 - (Math.floor(n / 4) * 256 + 2 + y * 252) / 1024
   }
 }

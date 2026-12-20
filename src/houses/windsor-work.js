@@ -2,6 +2,10 @@
 // records are known. The beds, press and tables are particular to this walk.
 import * as T from 'three'
 import { Frame, texture } from '../places/craft.js'
+import { roastingFire } from './roasting.js'
+import { carving } from '../places/joinery.js'
+import { turned, pitcher } from '../places/turnery.js'
+import { orchard } from '../places/produce.js'
 import { blaze } from '../places/hearth.js'
 import { candleFlame } from '../places/wicks.js'
 import { placeCargo } from '../places/street-cargo.js'
@@ -183,7 +187,7 @@ function dresser({ b, root, house, lamps }) {
   }
   const wood = (x, y, z, w, h, d, c = timber) => b.box(x, y, z, w, h, d, c, null, 'wood')
   function candle(x, y, z, power = 1.25) {
-    b.lathe(
+    turned(b,
       x,
       y,
       z,
@@ -200,7 +204,7 @@ function dresser({ b, root, house, lamps }) {
         [0.279, 0.079],
         [0.268, 0.039],
       ],
-      brass,
+      brass, 'metal', 14,
     )
     b.cyl(x, y + 0.39, z, 0.024, 0.027, 0.245, linen)
     b.cyl(x, y + 0.535, z, 0.005, 0.005, 0.051, dark)
@@ -256,6 +260,7 @@ function dresser({ b, root, house, lamps }) {
     for (let j = -1; j <= 1; j++) {
       wood(j * 0.416, 0.317, 0.335, 0.346, 0.346, 0.025, dark)
       wood(j * 0.416, 0.317, 0.347, 0.308, 0.307, 0.028)
+      carving(b,j*.416,.317,.362,.147)
     }
     for (const s of sides) {
       wood(s * 0.634, 0.307, 0, 0.111, 0.595, 0.709)
@@ -286,7 +291,8 @@ function dresser({ b, root, house, lamps }) {
           for (const t of sides) {
             const a = t < 0 ? 1.16 : 0.616
             wood(s * 0.589, a / 2, t * 1.028, 0.097, a, 0.097, oak)
-            b.ball(s * 0.589, a, t * 1.028, 0.132, 0.153, 0.132, edge)
+            turned(b,s*.589,a-.04,t*1.028,[[0,.05],[.012,.069],[.041,.04],[.102,.077],[.146,.045],[.171,.006]],edge,'wood',10)
+            wood(s*.589,a-.056,t*1.028,.123,.031,.123,edge)
           }
         }
       }
@@ -295,10 +301,10 @@ function dresser({ b, root, house, lamps }) {
       cloth.ball(-0.056, h + 0.203, -0.715, 0.916, 0.17, 0.414, 0xffeecf, [0, 0.086, 0])
       // The woven bands follow the blanket down over the rail.
       const hem = (i, j) => {
-        const x = (i - 7) * 0.084
+        const x = (i - 7) * (i % 14 === 0 ? .092 : .094)
         return [
           x,
-          h + 0.163 + 0.009 * cos(3 * i + j * 0.3) - (i % 14 === 0 ? h * 0.57 + 0.126 : 0),
+          h + 0.177 + 0.013 * cos(3 * i + j * 0.3) - (i % 14 === 0 ? h * 0.57 + 0.126 : 0),
           [-0.48, -0.358, -0.313, 0.541, 0.562, 0.623, 0.649, 0.995][j] + 0.019 * sin(i * 2),
         ]
       }
@@ -316,26 +322,7 @@ function dresser({ b, root, house, lamps }) {
     return obstacle
   }
   function jug(x, y, z) {
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [0, 0.097],
-        [0.026, 0.104],
-        [0.093, 0.148],
-        [0.188, 0.159],
-        [0.33, 0.082],
-        [0.399, 0.076],
-        [0.421, 0.096],
-        [0.424, 0.08],
-        [0.39, 0.064],
-      ],
-      0xa5522b,
-    )
-    b.cyl(x, y + 0.391, z, 0.066, 0.066, 0.009, dark)
-    const arc = (t) => [x + 0.104 + 0.124 * sin(t), y + 0.256 + 0.114 * cos(t), z]
-    for (let j = 0; j < 9; j++) b.rod(arc((PI * j) / 9), arc((PI * (j + 1)) / 9), 0.018, 0x7f381b)
+    pitcher(b, x, y, z, 1.57, 0xa9562a)
   }
   return {
     piece,
@@ -531,28 +518,12 @@ function kitchens({ root, b, lamps, house }, { piece, table, jug, wood, bracket 
     for (const s of sides) {
       b.box(s * 1.957, 1.289, 0, 0.521, 2.59, 2.071, 0xe6c99b, null, 'stone')
       b.box(s * 1.97, 2.172, 0.02, 0.67, 0.196, 2.184, 0xdec29b)
-      b.rod([s * 1.217, 0.146, 0.702], [s * 1.217, 1.467, 0.702], 0.033, iron)
+      b.rod([s * 1.217, 0.146, .584], [s * 1.217, 1.467, .584], 0.033, iron)
     }
     b.box(0, 2.857, -0.013, 4.534, 0.746, 2.16, 0xe3c294, null, 'stone')
     b.box(0, 2.509, 0.84, 4.619, 0.181, 0.544, 0xd9b582)
-    b.rod([-1.33, 1.11, 0.702], [1.33, 1.11, 0.702], 0.038, iron)
-    for (let i = -2; i < 3; i++)
-      b.cyl(i * 0.48, 0.257, 0.428, 0.107, 0.143, 1.23, 0x523124, 7, [1.58, -0.365, 0])
-    b.rod([0.68, 1.134, 0.703], [0.68, 0.767, 0.703], 0.016, iron)
-    b.lathe(
-      0.68,
-      0.514,
-      0.703,
-      [
-        [0, 0.18],
-        [0.121, 0.28],
-        [0.281, 0.253],
-        [0.297, 0.271],
-        [0.312, 0.232],
-        [0.25, 0.218],
-      ],
-      iron,
-    )
+    b.rod([-1.33, 1.378, .584], [1.33, 1.378, .584], .035, iron)
+    roastingFire(b)
   })
   lamps.push([[16, 0.951, 2.657], 3.9])
   for (const x of [11.54, 20.46]) {
@@ -574,16 +545,11 @@ function kitchens({ root, b, lamps, house }, { piece, table, jug, wood, bracket 
           ],
           j ? timber : copper,
         )
-        for (let i = 0; i < 11; i++)
-          b.oval(
-            j * 0.72 + 0.148 * sin(i * 2.27),
-            1.074 + r() * 0.068,
-            -0.184 + 0.127 * cos(i * 2.27),
-            0.126,
-            0.123,
-            0.12,
-            [0xab4431, 0x908737, 0xc48e3d][j + 1],
-          )
+        for (let i = 0; i < 11; i++) {
+          const a = (i%7) * 2*PI/7 + j, d = i<7 ? .158 : .067
+          orchard(b,j*.72+d*sin(a), (i<7 ? 1.056 : 1.127)+.026*r(), -.184+d*cos(a),.12,
+            [0xab4431,0x908737,0xc48e3d][j+1],j===0,a,i===8)
+        }
       }
       for (let i = 0; i < 4; i++) b.ball(i * 0.372 - 1.376, 0.98, 0.296, 0.361, 0.198, 0.245, 0xc88738)
     })
@@ -1049,7 +1015,7 @@ function fires(root) {
   const b = new Frame(root)
   b.material('blaze', blaze())
   for (const [x, y, z, w, h] of [
-    [16, 0.294, 2.32, 2.75, 1.06],
+    [16, 0.294, 2.04, 2.68, 1.14],
     [-30.5, 4.453, -0.577, 1.35, 0.747],
   ])
     for (const s of sides) {

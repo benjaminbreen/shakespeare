@@ -623,6 +623,19 @@ export function windowLight(parent, o, transform, solids, exposure) {
   const map = texture(resolution, resolution, (g, w, h) => {
     g.scale(w / o.width, h / o.depth)
     g.translate(o.width / 2, 0)
+    // The boards just under a skirting get little light. Bake that
+    // narrow line into the existing shadows, leaving the doorway clear.
+    for (const side of [-1, 1, 0]) {
+      const x = side * o.width / 2
+      const edge = side
+        ? g.createLinearGradient(x, 0, x - side * .46, 0)
+        : g.createLinearGradient(0, o.depth, 0, o.depth - .58)
+      edge.addColorStop(0, '#1e0904db')
+      edge.addColorStop(.42, '#200b0668')
+      edge.addColorStop(1, '#1a090400')
+      g.fillStyle = edge
+      g.fillRect(-o.width / 2, 0, o.width, o.depth)
+    }
     for (const [x, z, width, depth] of solids) {
       g.save()
       g.translate(x, -z)
@@ -643,7 +656,7 @@ export function windowLight(parent, o, transform, solids, exposure) {
   const a = transform([0, 0, 1])
   const b = transform([0, 0, 0])
   screen.rotation.y = Math.atan2(a[0] - b[0], a[2] - b[2])
-  screen.position.set(...transform([0, 0.012, -o.depth / 2]))
+  screen.position.set(...transform([0, 0.016, -o.depth / 2]))
   parent.add(screen)
   const group = new T.Group()
   group.position.set(...b)
@@ -658,7 +671,6 @@ export function windowLight(parent, o, transform, solids, exposure) {
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    side: T.DoubleSide,
     vertexShader: `varying vec2 st;
      void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec2 st;uniform float exposure,glow,wet;
@@ -666,7 +678,10 @@ export function windowLight(parent, o, transform, solids, exposure) {
     uniform vec3 leadwork;
     void main(){
       vec2 edge=abs(st-.5)*2.;
-      float fade=smoothstep(0.,.21,1.-max(edge.x,edge.y));
+      float blur=.049+.21*st.y;
+      float fade=smoothstep(.0,blur,1.-edge.x)*smoothstep(0.,blur*1.7,1.-edge.y);
+      // The bright end nearest the sill falls away towards the room.
+      fade*=1.-.46*st.y;
       // An open counter casts no shadow from mullions or lead.
       float lattice=1.;
       if (leadwork.x>0.) {
@@ -674,9 +689,13 @@ export function windowLight(parent, o, transform, solids, exposure) {
         ${paneSample}
         lattice=.24+.76*smoothstep(.035,.115,panes.g);
         lattice*=.16+.84*smoothstep(.032,.123,abs(fract(vMapUv.x*2.+.5)-.5));
+      } else {
+        // The shopboard and the brackets of its roof soften the two ends.
+        lattice=mix(.22,1.,smoothstep(.12,.53,st.y+.93*(1.-edge.x)));
+        lattice*=.74+.26*smoothstep(.0,.36,st.x+st.y);
       }
       float sun=exposure*(1.-glow)*(1.-wet*.89);
-      gl_FragColor=vec4(mix(vec3(.89,.74,.48),vec3(1.,.34,.075),glow),(.14+.86*lattice)*fade*sun*.44);
+      gl_FragColor=vec4(mix(vec3(.89,.74,.48),vec3(1.,.34,.075),glow),(.09+.91*lattice)*fade*sun*.49);
     }`,
   })
   const dust = []
@@ -688,8 +707,11 @@ export function windowLight(parent, o, transform, solids, exposure) {
     const rays = shaft(width, dx, exposure)
     rays.matrix.elements[12] += pane
     group.add(rays)
+    const plane = mesh.geometry.attributes.position
+    for (let j = 0; j < plane.count; j++)
+      plane.setX(j, plane.getX(j) + dx * plane.getY(j) * .63)
     mesh.rotation.x = -PI / 2
-    mesh.position.set(pane + dx, 0.016, -2.224)
+    mesh.position.set(pane + dx, 0.019, -2.224)
     group.add(mesh)
     for (let i = 0; i < 110; i++) {
       const h = R()

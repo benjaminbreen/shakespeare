@@ -1,4 +1,4 @@
-import { Group } from 'three'
+import { Group, Vector3 } from 'three'
 import { Frame } from '../places/craft.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
@@ -417,6 +417,14 @@ export function* greatHelens(site) {
     view: camera(upstairs.view),
     focus: camera(upstairs.focus),
     write: upstairs.write,
+    lighting: {
+      width: 6.25, depth: 6.3, doorX: 1.46 - 3.125, swing: 0, windowX: 0.305,
+      viewAt: ([i, j, k]) => [x + 3.125 + i, 3.2 + j, z + k],
+      windows: [[0.305, 1.63, -0.45], [2.64, 1.63, -2.2, true]],
+      sky: new Vector3(x + 4.87, 5.04, z - 1.4),
+      solids: upstairs.furniture.map(([u,...rest]) => [u - 3.125,...rest]),
+      lamps: upstairs.fixtures,
+    },
     door: point(upstairs.door),
     window: point(upstairs.window),
     desk: point(upstairs.desk),

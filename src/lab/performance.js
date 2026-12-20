@@ -6,6 +6,8 @@ import { drape } from '../players/drape.js'
 import { hold as grip } from '../play/propModels.js'
 import { faceLoad, takeWeight } from '../play/handling.js'
 import { Batch } from '../players/geometry.js'
+import { binding } from '../things/binding.js'
+import { finishObject } from '../things/surfaces.js'
 import { contact } from '../inn.js'
 import { clamp, delta, smooth, DT } from './encounter.js'
 import { S } from '../settings.js'
@@ -16,21 +18,18 @@ const vec = (...a) => new T.Vector3(...a)
 function bookStack() {
   const g = new T.Group()
   const batch = new Batch()
-  const slab = (...args) => batch.box(...args)
+  batch.frame.makeBasis(vec(0, 0, -1), vec(-1, 0, 0), vec(0, 1, 0))
   let h = 0
   for (const [w, z, t, c] of [
     [0.295, 0.188, 0.064, 0x612b1f],
     [0.26, 0.177, 0.048, 0x253f39],
     [0.213, 0.151, 0.048, 0x922e22],
   ]) {
-    slab(0, h + t / 2, 0, w - 0.012, t - 0.01, z - 0.013, 0xdac398)
-    for (const a of [0.004, t - 0.004]) slab(0, h + a, 0, w, 0.008, z, c)
-    slab(0, h + t / 2, z * 0.5 - 0.004, w, t, 0.013, c)
-    for (const x of [-0.36, -0.29, 0.29, 0.36])
-      slab(x * w, h + t / 2, z * 0.5 + 0.003, 0.006, t - 0.01, 0.004, 0xe2ae5e)
+    batch.frame.setPosition(0, h + t / 2, 0)
+    binding(batch, z, w, t, c)
     h += t + 0.002
   }
-  batch.finish(g, { base: new T.MeshStandardMaterial({ vertexColors: true }) })
+  finishObject(batch, g)
   return g
 }
 function soleMarker(color) {

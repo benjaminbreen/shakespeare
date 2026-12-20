@@ -1,9 +1,11 @@
 // A purse hangs from a belt, a letter lies flat and a book has a clasp.
 // Each object is a single mesh, even when it has embroidery or gilding.
-import { Euler, Group, MathUtils, MeshPhongMaterial, Quaternion, TorusGeometry } from 'three'
+import { CylinderGeometry, Euler, Group, MathUtils, Quaternion, TorusGeometry } from 'three'
 import { Batch, vec, tint } from '../players/geometry.js'
 import { rings, sweep } from '../players/sculpt.js'
 import { rng } from '../motion.js'
+import { binding } from '../things/binding.js'
+import { finish as F, finishObject } from '../things/surfaces.js'
 import { hold } from './propModels.js'
 
 const { PI, sin, acos, atan2, hypot } = Math
@@ -14,9 +16,13 @@ const gold = 0xf5c868,
   ink = 0x382116
 const colours = [0xa12e31, 0x16666b, 0x2f5394, 0x6d365a, 0xbb551d, 0x466630]
 const band = new TorusGeometry(1, 0.17, 6, 20)
+// The table and the eight sloping facets catch the light separately.
+const jewel = new CylinderGeometry(.01, .016, .009, 8).toNonIndexed()
+jewel.computeVertexNormals()
 const circle = (b, x, y, z, r, c, rot) => b.add(band, x, y, z, r, r, r, c, rot)
 
 function purse(b, dye, r) {
+  b.kind = F.hide
   const angle = tau * r()
   rings(
     b,
@@ -43,6 +49,7 @@ function purse(b, dye, r) {
       return [x * k, y + 0.004 * fold, z * 0.78 * k, 0.89 + 0.25 * fold]
     },
   )
+  b.kind = F.twine
   for (const d of [-1, 1]) {
     b.cyl(0, 0.053 + d * 0.004, 0, 0.033, 0.034, 0.008, d > 0 ? gold : brass, 14)
     const end = 0.003 - r() * 0.026
@@ -59,10 +66,12 @@ function purse(b, dye, r) {
     b.cyl(d * 0.025, end - 0.008, 0.062, 0.004, 0.009, 0.019, brass, 7)
     b.ball(d * 0.025, end, 0.062, 0.014, 0.014, 0.014, gold)
   }
+  b.kind = F.metal
   b.ball(0, 0.053, 0.031, 0.023, 0.019, 0.017, gold)
 }
 
 function letter(b, dye, r) {
+  b.kind = F.paper
   const paper = tint(0xffedc5, 0.86 + 0.15 * r())
   for (let j = 0; j < 3; j++)
     b.box(0, -0.004 + j * 0.003, 0, 0.2 - 0.002 * j, 0.003, 0.119, j === 1 ? 0xc39668 : paper, [
@@ -71,54 +80,59 @@ function letter(b, dye, r) {
       0,
     ])
   b.box(0, 0.005, -0.025, 0.195, 0.003, 0.068, 0xffefcc, [-0.028, 0, 0])
+  b.kind = F.linen
   for (const x of [-0.004, 0.004]) b.box(x, 0, 0, 0.003, 0.018, 0.123, dye)
+  b.kind = F.hide
   b.cyl(0, 0.01, 0.01, 0.02, 0.023, 0.007, 0xb82518, 9)
   circle(b, 0, 0.014, 0.01, 0.014, 0xe04429, [PI / 2, 0, 0])
-  b.box(0, 0.015, 0.01, 0.01, 0.002, 0.01, 0x872315, [0, PI / 4, 0])
-  for (let i = 0; i < 3; i++) b.box(-0.057, 0.007, -0.031 + i * 0.009, 0.028 + r() * 0.03, 0.001, 0.0024, ink)
+  // A rosette pressed into the sealing wax.
+  for (let j = 0; j < 5; j++)
+    b.local(0, .014, .01, j * tau / 5, () => b.oval(0, 0, .006, .006, .002, .009, 0x961b0b))
+  b.cyl(0, .0148, .01, .0026, .003, .001, 0xef5231, 8)
+  b.kind = F.plain
+  // Broken pen strokes on the outside fold.
+  for (let i = 0; i < 3; i++) {
+    const length = .028 + r() * .03
+    for (let j = 0; j < 7; j++) {
+      const a = sin(i * 8 + j * 5)
+      b.box(-.082 + length * j / 7, .007, -.031 + i * .009 + .0008 * a,
+        length * (j % 3 ? .15 : .107), .0006, .0012, ink, [0, a * .29, 0])
+    }
+  }
 }
 
-function book(b, dye, r) {
-  b.box(0, 0, 0, 0.149, 0.041, 0.203, 0xf0c885)
-  for (let i = -2; i <= 2; i++) b.box(0, i * 0.007, 0, 0.15, 0.0014, 0.204, 0xc49351)
-  for (const d of [-1, 1]) {
-    b.box(0, d * 0.024, 0, 0.161, 0.008, 0.214, dye)
-    for (const edge of [0.008, 0.013]) {
-      b.box(d * (0.08 - edge), 0.028, 0, 0.002, 0.002, 0.214 - 2 * edge, gold)
-      b.box(0, 0.028, d * (0.107 - edge), 0.16 - 2 * edge, 0.002, 0.002, gold)
-    }
-    b.box(0.077, 0, d * 0.052, 0.019, 0.06, 0.014, brass)
-    b.ball(0.068, 0.03, d * 0.052, 0.01, 0.006, 0.01, gold)
-  }
-  b.cyl(-0.068, 0, 0, 0.027, 0.027, 0.214, tint(dye, 0.69), 12, [PI / 2, 0, 0])
-  for (const z of [-0.087, -0.036, 0.036, 0.087])
-    b.cyl(-0.068, 0, z, 0.0285, 0.0285, 0.005, brass, 12, [PI / 2, 0, 0])
-  const points = r() < 0.5 ? 6 : 8
-  for (let i = 0; i < points; i++)
-    b.local(0, 0.029, 0, (tau * i) / points, () => {
-      b.oval(0, 0, 0.02, 0.013, 0.005, 0.036, gold)
-      b.ball(0, 0, 0.044, 0.006, 0.004, 0.006, brass)
-    })
-  b.box(0.032, 0.01, 0.11, 0.013, 0.002, 0.033, 0xac2420, [0.25, 0, 0])
+function book(b, dye) {
+  // Cover upwards when the book lies on a table. Keep the handhold
+  // and breadth of the stolen volume as the binding changes.
+  const saved = b.frame
+  b.frame = saved.clone().makeRotationX(-PI / 2)
+  binding(b, .161, .214, .056, dye, true)
+  b.frame = saved
 }
 
 function ring(b, dye, r) {
+  b.kind = F.metal
   circle(b, 0, -0.006, 0, 0.024, gold)
   for (const d of [-1, 1]) {
     b.oval(0.015 * d, 0.012, 0, 0.013, 0.017, 0.015, brass)
     b.ball(0.017 * d, 0.012, 0.005, 0.007, 0.007, 0.007, 0xfff3ce)
   }
   b.cyl(0, 0.019, 0, 0.019, 0.013, 0.009, gold, 8)
-  b.cyl(0, 0.026, 0, 0.01, 0.016, 0.009, tint(dye, 1.8), 8, [0, r(), 0])
-  b.cyl(0, 0.0305, 0, 0.009, 0.01, 0.001, dye, 8)
+  b.add(jewel, 0, .026, 0, 1, 1, 1, tint(dye, 2.1), [0, r(), 0])
+  for (let i = 0; i < 4; i++) b.local(0, .024, 0, i * PI / 2, () => {
+    b.oval(0, 0, .015, .003, .006, .003, gold)
+  })
 }
 
 function key(b, dye, r) {
+  b.kind = F.metal
   circle(b, 0, 0.058, 0, 0.028, gold)
   for (const d of [-1, 1]) circle(b, d * 0.012, 0.047, 0, 0.01, brass)
   b.box(0, 0.056, 0.001, 0.015, 0.015, 0.006, dye, [0, 0, PI / 4])
-  b.cyl(0, -0.029, 0, 0.007, 0.006, 0.121, brass, 9)
+  b.cyl(0, -0.029, 0, 0.007, 0.006, 0.121, 0xedbf69, 9)
+  b.kind = F.chased
   for (const y of [-0.046, 0.019, 0.027]) b.cyl(0, y, 0, 0.012, 0.012, 0.006, gold)
+  b.kind = F.metal
   for (let i = 0; i < 3; i++) {
     const l = 0.023 + r() * 0.015
     b.box(l / 2, -0.079 + i * 0.011, 0, l, 0.007, 0.009, gold)
@@ -126,6 +140,7 @@ function key(b, dye, r) {
 }
 
 function silk(b, dye, r) {
+  b.kind = F.silk
   const weave = tint(dye, 1.38)
   for (let j = 0; j < 3; j++) {
     b.local(0, 0.014 * (j - 1), 0, 0.082 * (r() - 0.5), () => {
@@ -139,6 +154,7 @@ function silk(b, dye, r) {
   for (let i = -3; i <= 3; i++) {
     for (const d of [-1, 1]) b.box(0.023 * i, 0.022, 0.042 * d, 0.009, 0.002, 0.009, gold, [0, PI / 4, 0])
   }
+  b.kind = F.linen
   b.box(0, 0, 0, 0.024, 0.049, 0.149, 0xf6d590)
   for (const d of [-1, 1]) circle(b, d * 0.018, 0.033, 0, 0.016, gold, [1.3, 0, d * 0.21])
   b.oval(0, 0.032, 0, 0.02, 0.016, 0.026, brass)
@@ -152,13 +168,7 @@ export function keepsake(kind, seed = 0) {
   const r = rng(Math.imul(seed, 2417) ^ 0x925)
   const dye = colours[Math.floor(r() * colours.length)]
   build[kind](b, dye, r)
-  const bright = kind === 'ring' || kind === 'key'
-  const base = new MeshPhongMaterial({
-    vertexColors: true,
-    shininess: bright ? 78 : 29,
-    specular: bright ? 0xffeaad : kind === 'silk' ? 0xb5a3ac : 0x55332a,
-  })
-  b.finish(group, { base })
+  finishObject(b, group)
   const mesh = group.children[0]
   mesh.geometry.center()
   mesh.geometry.computeBoundingBox()

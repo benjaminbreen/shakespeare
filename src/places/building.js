@@ -3,13 +3,16 @@
 // Use the same design random stream for near and distant silhouettes.
 // Separate streams for joinery and shop goods keep a change of merchandise
 // from moving the chimney or changing the upper-storey window pattern.
+import { Matrix4 } from 'three'
 import { rng } from '../motion.js'
 import { tint } from '../players/geometry.js'
-import { aleWindow, fish, garland } from './goods.js'
+import { aleWindow, fish, garland, foldedWool } from './goods.js'
 import { panel as print } from './house-cloth.js'
 import { fabric } from './line-cloth.js'
 import { glazing, paneUV, casement } from './glazing.js'
 import { shopGlass } from './quarries.js'
+import { plate } from './plate.js'
+import { pitcher, turned } from './turnery.js'
 import { timber } from './craft.js'
 
 const { min, max, abs, hypot, ceil, floor, round, sin, PI } = Math
@@ -401,6 +404,9 @@ function entrance(b, m, x, width, open) {
   if (open || m.city) rect(x, h + 0.028, -0.022, len - 0.069, 0.056, 0.31, frame)
 }
 
+const shopJar = [[0, 0.076, 0.36], [0.09, 0.086], [0.28, 0.097], [0.79, 0.098],
+  [0.87, 0.094, 1.22], [0.969, 0.082, 0.42], [1, 0.083]]
+
 // A dropped lower shutter forms a counter. Stock sits behind the sill.
 function counter(b, m, r, x, w) {
   const { plane, line, rect } = facade(b)
@@ -436,14 +442,11 @@ function counter(b, m, r, x, w) {
       const y = 1.77 + 0.061 * sin(j * 2.499)
       b.rod([u, 2.209, -0.212], [u, y + 0.161, -0.212], 0.006, 0xc09153, 4)
       const scale = (j % 3) * 0.069 + 0.927
-      b.ball(u, y, -0.212, 0.14, 0.438 * scale, 0.099, j % 2 ? 0xd09048 : 0xab6c36, [0, 0.18, 0.035], 8)
-      b.oval(u - 0.036, y + 0.025, -0.18, 0.052, 0.303, 0.032, 0x784428, [0, 0, -0.055])
-      for (const sign of sides) {
-        b.oval(u + sign * 0.032, y + 0.212 * scale, -0.214, 0.049, 0.153, 0.044, 0x9c5b2c, [0, 0, -sign * 0.691])
-        b.oval(u + sign * 0.062, y - 0.032, -0.211, 0.036, 0.116, 0.026, 0x844637, [0, 0, -sign * 0.663])
-      }
-      b.oval(u + 0.014, y - 0.132, -0.167, 0.029, 0.029, 0.021, 0xedc584)
-      b.oval(u + 0.014, y - 0.132, -0.161, 0.019, 0.019, 0.019, soot)
+      b.local(u, y, -0.212, 0.168 * sin(j * 0.72), () => {
+        b.frame.multiply(new Matrix4().makeRotationX(PI / 2))
+        b.frame.scale({ x: 1, y: 1, z: scale })
+        fish(b, true)
+      })
     }
     const n = max(1, floor(w / 0.24))
     rect(x, low + 0.055, 0.19, w, 0.046, 0.655, 0x97867a, 'stone')
@@ -511,19 +514,9 @@ function counter(b, m, r, x, w) {
       if (band) rect(x, y - 0.033, z, w, 0.066, 0.435, 0x9d5a2f)
       for (let i = 0; i < n; i++) {
         const u = span(l, h, (i + 0.5) / n)
-        const metal = (i + band) % 3 === 0 ? 0xe9b248 : 0xe9e6d8
-        const rise = r() * 0.057
-        if ((i + band) % 4 === 0) {
-          b.cyl(u, y + 0.196, z, 0.185, 0.184, 0.012, metal, 14, [PI / 2 - 0.36, 0, 0], 'metal')
-          b.cyl(u, y + 0.187, z + 0.024, 0.122, 0.129, 0.016, 0xbc863a, 14, [PI / 2 - 0.36, 0, 0], 'metal')
-        } else {
-          const lip = y + 0.291 + rise
-          b.cyl(u, y + 0.018, z, 0.072, 0.111, 0.036, metal, 10, null, 'metal')
-          b.cyl(u, y + 0.096, z, 0.021, 0.025, 0.145, metal, 8, null, 'metal')
-          b.ball(u, y + 0.105, z, 0.079, 0.065, 0.079, 0xf6c363)
-          b.cyl(u, lip - 0.085, z, 0.116, 0.044, 0.17, metal, 10, null, 'metal')
-          b.cyl(u, lip + 0.002, z, 0.122, 0.119, 0.021, 0xf4c065, 10, null, 'metal')
-        }
+        const metal = (i + band) % 3 === 0 ? 0xe0ab5a : 0xe2e6e0
+        const kind = (i + band + (m.seed & 3)) % 4
+        plate(b, u, y, z, 0.88 + r() * 0.19, metal, kind)
       }
     }
   } else if (type === 0) {
@@ -534,7 +527,7 @@ function counter(b, m, r, x, w) {
         y = low + 0.077
       const n = 1 + floor(r() * 4)
       for (let k = 0; k < n; k++)
-        rect(
+        foldedWool(b,
           X + 0.041 * sin(k),
           y + 0.101 * k,
           r() * 0.183 - 0.139,
@@ -542,7 +535,6 @@ function counter(b, m, r, x, w) {
           0.098,
           0.3,
           choose(r, [...ochres, ...colours, ...ivories]),
-          'cloth',
         )
       if (i % 2 === 1) {
         const tint = choose(r, [...colours, ...ivories]),
@@ -600,13 +592,9 @@ function counter(b, m, r, x, w) {
         const c = choose(r, [0xae6a46, 0x8b6227, 0x665731, 0xdba864, 0xad7a54])
         const H = pitch(r, 0.143, 0.243)
         if (m.trade === 'potter' && (i + j) % 3) {
-          b.lathe(X, Y, -0.13, [[0, 0.059], [0.021, 0.071], [H * 0.51, 0.096],
-            [H * 0.89, 0.07], [H, 0.04], [H + 0.042, 0.057], [H + 0.042, 0.043], [H, 0.029]],
-            [0x398474, 0xcf9548, c][(i + 2 * j) % 3], 8)
-          b.rod([X + 0.039, Y + H, -0.131], [X + 0.122, Y + H - 0.023, -0.131], 0.012, c, 4)
-          b.rod([X + 0.122, Y + H - 0.023, -0.131], [X + 0.085, Y + H * 0.552, -0.131], 0.011, c, 4)
+          pitcher(b, X, Y, -0.13, (H + 0.041) / 0.257, [0x61733c, 0xc48941, c][(i + 2 * j) % 3], true)
         } else {
-          b.cyl(X, Y + H * 0.5, -0.13, 0.086, 0.097, H, c, 7)
+          turned(b, X, Y, -0.13, shopJar, c, 'glaze', 8, 1, H)
           b.cyl(X, Y + H, -0.13, 0.106, 0.104, 0.023, 0xaf8c55, 7)
           rect(X, Y + H * 0.56, -0.036, 0.076, 0.053, 0.009, 0xe5c896, 'base')
         }
@@ -686,7 +674,7 @@ function groundFront(b, m) {
     const mat = high <= 0.409 ? base : 'plaster'
     const white = mat === 'plaster' ? color : 0xffeede
     if (out) plane(u, v, low, high, 0, white, mat, uvFor(mat, v - u, high - low), [0.79, 0.94, 0.91, 0.85])
-    if (inside) plane(u, v, low, high, -0.16, 0xffedca, 'plaster', undefined, [0.73, 0.81, 0.88, 0.77])
+    if (inside) plane(u, v, low, high, -0.16, 0xffedca, 'lime', undefined, [0.73, 0.81, 0.88, 0.77])
   }
   if (room) {
     const win = w * 0.24,
@@ -956,7 +944,7 @@ function wallFrame(b, m, len, f, j, side) {
   plane(l, r, low, y + h, z, c, skin, undefined, [0.65, 0.8, 0.78, 0.63])
   if (!j) plane(l, r, 0, low, z, 0xf5e1c9, m.base)
   if (inner) {
-    plane(l + 0.089, r - 0.089, 0, 3.05, -0.16, 0xf8e2bd, 'plaster', undefined, [0.83, 0.78, 0.93, 0.76])
+    plane(l + 0.089, r - 0.089, 0, 3.05, -0.16, 0xf8e2bd, 'lime', undefined, [0.83, 0.78, 0.93, 0.76])
     rect(0, 2.957, -0.099, len, 0.173, 0.217, m.oak)
   }
   const yCap = y + h - 0.104

@@ -43,10 +43,14 @@ export function blaze() {
         p.x+=twist*y*2.;
         float light=noise(p)*.57+noise(p*1.87)*.31+noise(p*4.09)*.12;
         float edge=1.-smoothstep(.57,.99,abs(v.x*2.-1.));
-        float flame=(light*.96+.11)*edge-y;
-        float a=smoothstep(.01,.29,flame)*smoothstep(0.,.088,y);
+        // Dark gaps between the logs keep the base from turning into one
+        // strip of white. The hotter cores rise at uneven intervals.
+        float fuel=.5+.5*sin(v.x*31.416+seed+.57*sin(t*.47));
+        float flame=(light*1.24-.15+.16*fuel)*edge-y;
+        flame-=.29*(1.-fuel)*(1.-smoothstep(.07,.37,y));
+        float a=smoothstep(.015,.197,flame)*smoothstep(0.,.088,y);
         vec3 col=mix(vec3(.91,.142,.021),vec3(1.,.53,.048),smoothstep(.05,.33,flame));
-        col=mix(col,vec3(1.,.92,.54),smoothstep(.29,.68,flame));
+        col=mix(col,vec3(1.,.92,.54),smoothstep(.28,.73,flame));
         // Each column sheds an ember at its own speed and height.
         float lane=floor(v.x*14.), phase=hash(vec2(lane,seed));
         float lift=fract(time*(.34+.26*phase)+phase*3.);

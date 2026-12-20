@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { finish as F, finishObject } from '../things/surfaces.js'
+import { sheet, sweep } from '../players/sculpt.js'
 import { Batch, vec } from '../players/geometry.js'
 import { hold } from './propModels.js'
 
@@ -13,21 +15,43 @@ function knife(wrist, watch) {
   hand.position.set(0.032, -0.071, 0.002)
   wrist.add(hand)
   const brass = watch ? 0xc69246 : 0xedbd64
+  const blued = watch ? 0x493f3a : 0x3e424c
+  b.kind = F.hide
   b.rod([0, 0, -0.083], [0, 0, 0.078], 0.015, 0x422520, 10)
-  for (let i = -5; i <= 5; i++) b.cyl(0, 0, i * 0.012, 0.016, 0.016, 0.002, brass, 10, [1.57, 0, 0.23])
-  b.ball(0, 0, -0.094, 0.049, 0.049, 0.063, brass)
-  b.ball(0, 0, -0.123, 0.026, 0.026, 0.018, watch ? 0xa52613 : 0x195557)
-  b.box(0, 0, 0.072, 0.036, 0.055, 0.027, brass)
+  b.kind = F.metal
+  for (let i = -5; i <= 5; i++) b.cyl(0, 0, i * 0.012, 0.016, 0.016, 0.002, brass, 8, [1.57, 0, 0.23])
+  b.ball(0, 0, -0.094, 0.049, 0.049, 0.063, blued, null, 10)
+  b.ball(0, 0, -0.123, 0.026, 0.026, 0.018, brass)
+  b.box(0, 0, 0.072, 0.036, 0.055, 0.027, blued)
   for (const d of [-1, 1]) {
-    b.rod([0, d * 0.022, 0.071], [0, d * 0.105, 0.071 + d * 0.024], 0.014, brass, 8, 0.007)
-    b.ball(0, d * 0.105, 0.071 + d * 0.024, 0.026, 0.026, 0.026, brass)
+    // Recurved quillons and a small side ring, after the Met's 26.145.94.
+    sweep(b, [[0,d*0.017,0.071,0.014], [0,d*0.063,0.071,0.01],
+      [0,d*0.091,0.071+d*0.013,0.007], [0,d*0.105,0.071+d*0.027,0.008]], blued, 8)
+    b.ball(0, d * 0.105, 0.071 + d * 0.027, 0.024, 0.024, 0.024, brass)
+    b.oval(d * 0.018, 0, 0.072, 0.007, 0.024, 0.024, brass)
   }
-  // Four long facets catch the light in turn as the blade rolls.
-  const steel = new T.CylinderGeometry(0, 1, 0.36, 4, 1, true).toNonIndexed().rotateX(Math.PI / 2)
-  steel.computeVertexNormals()
-  b.add(steel, 0, 0, 0.277, 0.011, 0.027, 1, 0xebf8ff)
-  b.box(0, 0, 0.094, 0.021, 0.048, 0.024, 0x97a8b7)
-  b.finish(hand, { base: new T.MeshPhongMaterial({ vertexColors: true, shininess: 91, specular: 0xf6f9ff }) })
+  sweep(b, Array.from({ length: 11 }, (_, i) => {
+    const a = i * Math.PI / 10
+    return [-0.029 * sin(a), 0.063 * Math.cos(a), 0.071 + 0.004 * sin(a), 0.005]
+  }), blued, 6, [0,0,1])
+  // The thicker unsharpened heel meets a pair of narrow bright bevels.
+  // Preserve the contact point used by the existing glint and blade trail.
+  b.box(0, 0, 0.103, 0.019, 0.041, 0.04, 0x97a8b7)
+  for (const side of [-1,1]) for (const face of [-1,1]) {
+    const bevel = (u, v) => {
+      const taper = 1 - v
+      return [face * (0.011 - u * 0.011) * taper, side * 0.024 * u * taper, 0.122 + 0.335 * v]
+    }
+    const opts = { reverse: side !== face }
+    sheet(b, 1, 1, (u,v) => bevel(0.74 * u, v), side > 0 ? 0xe6edf3 : 0x9caec2, opts)
+    sheet(b, 1, 1, (u,v) => bevel(0.74 + 0.26 * u, v), 0xf9fbff, opts)
+    sheet(b, 1, 1, (u,v) => {
+      const xyz = bevel(0.13 + 0.085 * u, 0.03 + 0.47 * v)
+      xyz[0] += face * 0.0003
+      return xyz
+    }, 0x626a74, opts)
+  }
+  finishObject(b, hand)
   const star = new Batch()
   for (const d of [-1, 1]) {
     for (const axis of [

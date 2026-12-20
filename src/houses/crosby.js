@@ -28,6 +28,7 @@ export function* crosby(site, parts) {
   const { root, house, lamps, chimneys } = site
   const { front, cap, stack, archway, lamp, window } = parts
   const b = new Frame(root)
+  b.boards = []
   const fabric = yield* finishes()
   house.anchors = {
     start: [-61.5, 30, half, 0],

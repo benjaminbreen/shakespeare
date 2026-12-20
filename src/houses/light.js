@@ -63,12 +63,19 @@ export function streetLight(q, solids) {
     walls.push(bounds(side * (q.width / 2 - 0.12), -q.depth / 2, 0.1, q.depth, 2.82))
   walls.push(bounds(0, -q.depth + 0.14, q.width, 0.12, 2.82))
   const fixtures = q.lamps.map(({pos, power}) => [pos.toArray(), power * 0.64])
-  const window = [[...q.viewAt([q.windowX, 1.28, -0.75]), 3.66, 3.1, 3.66]]
+  // Light reaches further into the room than along the wall. Rotate
+  // the footprint too, including the side casement in Will's chamber.
+  const across = Math.abs(q.viewAt([1, 0, 0])[0] - q.viewAt([0, 0, 0])[0]) < .5
+  const windows = (q.windows || [[q.windowX, 1.54, -0.68]]).map(([x, y, z, side = false]) => {
+    const alongX = across !== side
+    return [...q.viewAt([x, y, z]), alongX ? 4.25 : 3.33, 3.07, alongX ? 3.33 : 4.25]
+  })
   // Street rooms are small and must be lit in the same frame.
-  const job = bake({ rooms: [room], walls }, fixtures, window, origin, size, pitch)
+  const job = bake({ rooms: [room], walls }, fixtures, windows, origin, size, pitch)
   let step = job.next()
   while (!step.done) step = job.next()
   const field = step.value
+  field.open = q.swing ?? 0
   field.door = new Vector3(...q.viewAt([q.doorX, 1.09, -0.41]))
   return field
 }

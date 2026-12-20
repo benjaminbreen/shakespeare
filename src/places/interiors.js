@@ -5,8 +5,12 @@ import { mark } from '../things/labels.js'
 import { foods, wares } from '../things/catalogue.js'
 import { bookFor, byId } from '../things/books.js'
 import { greyhoundShop } from '../west/greyhound.js'
+import { blaze } from './hearth.js'
 import { streetRoom } from './street-rooms.js'
 import { candleFlame } from './wicks.js'
+import { beaker, dish, pitcher, splitLoaf, turned } from './turnery.js'
+import { carving, dresser, field, trestle } from './joinery.js'
+import { panel as clothPanel } from './house-cloth.js'
 import { looseStool } from './room-objects.js'
 import { tavern } from '../south/pauls-head.js'
 
@@ -60,39 +64,22 @@ function kit(b, o) {
     for (let j = 0; j < n; j++)
       box(0, h - 0.037, ((j + 0.5) / n - 0.5) * d, w, 0.074, d / n - 0.004, mul(c, 0.92 + 0.23 * R()))
     box(0, h - 0.115, 0, w - 0.136, 0.103, d - 0.092, chestnut)
+    // Even an ordinary stool has a projecting lip above its rails.
+    box(0, h - 0.065, 0, w + 0.006, 0.012, d + 0.006, mul(c, 1.24))
     for (const u of pair) {
       const x = u * (w * 0.5 - 0.133)
       for (const v of pair) {
         const z = v * (d * 0.5 - 0.101)
-        if (ornate) {
-          b.lathe(
-            x,
-            0,
-            z,
-            [
-              [0, 0.066],
-              [0.077, 0.066],
-              [0.13, 0.042],
-              [0.256, 0.041],
-              [0.283, 0.058],
-              [0.326, 0.058],
-              [0.36, 0.04],
-              [h - 0.335, 0.086],
-              [h - 0.292, 0.088],
-              [h - 0.204, 0.047],
-              [h - 0.194, 0.063],
-              [h - 0.105, 0.064],
-            ],
-            c,
-            8,
-          )
-          band(x, h - 0.299, z, 0.088, 0.022, edge)
-        } else post(x, z, 0, h - 0.11, 0.087, c)
+        if (ornate) trestle(b, box, x, z, h, c)
+        else post(x, z, 0, h - 0.11, h < 0.5 ? 0.064 : 0.082, c)
       }
       box(x, 0.126, 0, 0.074, 0.073, d - 0.087, c)
       box(0, 0.176, u * (d * 0.5 - 0.101), w - 0.248, 0.065, 0.064, c)
     }
-    if (ornate) for (const y of [h - 0.095, h - 0.172]) box(0, y, 0, w - 0.12, 0.018, d - 0.063, edge)
+    if (ornate) {
+      for (const y of [h - 0.095, h - 0.13, h - 0.172]) box(0, y, 0, w - 0.12, 0.014, d - 0.063, edge)
+      for (const u of pair) box(u * (w / 2 - 0.042), h - 0.036, 0, 0.081, 0.075, d, c)
+    }
   }
   const block = (x, z, w, d, draw, a = 0, high = false) => {
     const co = Math.abs(cos(a)),
@@ -107,10 +94,8 @@ function kit(b, o) {
   }
   const candle = (x, y, z, h = 0.244, power = 1.8) => {
     mark(b, x, y + h * 0.5, z, 0.07, wares.candle, h * 0.5)
-    b.lathe(
-      x,
-      y,
-      z,
+    turned(
+      b, x, y, z,
       [
         [0, 0.103],
         [0.014, 0.106],
@@ -128,21 +113,18 @@ function kit(b, o) {
         [0.258, 0.039],
         [0.29, 0.037],
       ],
-      brass,
-      12,
+      brass, 'metal', 12,
     )
     band(x, y + 0.148, z, 0.041, 0.023, honey)
     b.cyl(x, y + 0.286 + h / 2, z, 0.021, 0.024, h, 0xffdb91, 10)
     const a = y + 0.286 + h
     b.rod([x, a - 0.01, z], [x + 0.003, a + 0.024, z], 0.003, ink, 5)
-    if (o.room === 'paulshead' || o.room === 'greyhound' || o.trade) {
-      for (let i = 0; i < 3; i++) {
-        const t = h * 120 + i * 2.21
-        const end = a - (0.036 + 0.011 * i)
-        const u = x + 0.02 * cos(t), v = z + 0.02 * sin(t)
-        b.rod([u, a - 0.004, v], [u, end, v], 0.0042, 0xffe2ab, 6, 0.0025)
-        b.oval(u, end, v, 0.008, 0.014, 0.008, 0xffedc4)
-      }
+    for (let i = 0; i < 3; i++) {
+      const t = h * 120 + i * 2.21
+      const end = a - (0.036 + 0.011 * i)
+      const u = x + 0.02 * cos(t), v = z + 0.02 * sin(t)
+      b.rod([u, a - 0.004, v], [u, end, v], 0.0042, 0xffe2ab, 6, 0.0025)
+      b.oval(u, end, v, 0.008, 0.014, 0.008, 0xffedc4)
     }
     candleFlame(b, x, a + 0.014, z, 0.059)
     o.lamp(x, y + 0.337 + h, z, power, 'wick')
@@ -214,6 +196,7 @@ function kit(b, o) {
           [h, w + 0.171, edge],
         ])
           box(0, top, 0, width, 0.067, d + 0.033, c)
+        dresser(b, box, w, h, d, y0)
         for (let k = 0; k < n; k++) {
           const y = y0 + k * pitch
           box(0, y - 0.031, 0, w - 0.045, 0.061, d, oak)
@@ -242,12 +225,14 @@ function kit(b, o) {
             box(u * 0.32, 0.45, 0.199, 0.517, 0.597, 0.03, chestnut)
             box(u * 0.32, 0.45, 0.222, 0.478, 0.546, 0.029, edge)
             box(u * 0.32, 0.45, 0.24, 0.41, 0.48, 0.016, oak)
+            carving(b, u * 0.32, 0.45, 0.249, 0.184)
+            for (const h of [0.243, 0.647]) box(u * 0.537, h, 0.257, 0.174, 0.027, 0.015, iron, 'metal')
             b.ball(u * 0.113, 0.47, 0.263, 0.036, 0.041, 0.062, brass, null, 6)
           }
         }
         if (k === 0 || k === 2)
           for (let i = 0; i < 4; i++)
-            jug((i - 1.5) * 0.29, y, 0.0, 0.66 + 0.29 * R(), pick([willow, sea, honey, earth]))
+            jug((i - 1.5) * 0.29, y, 0.0, 0.66 + 0.29 * R(), pick([willow, sea, honey, earth]), true)
         if (k === 1)
           for (let i = 0; i < 4; i++) {
             const x = (i - 1.5) * 0.305
@@ -258,80 +243,17 @@ function kit(b, o) {
       a,
     )
   }
-  const jug = (x, y, z, s = 1, c = honey) => {
+  const jug = (x, y, z, s = 1, c = honey, onShelf = false) => {
     mark(b, x, y + 0.13 * s, z, 0.13 * s, foods.jug)
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [0, 0.068],
-        [0.018, 0.072],
-        [0.056, 0.085],
-        [0.125, 0.095],
-        [0.193, 0.087],
-        [0.245, 0.046],
-        [0.29, 0.04],
-        [0.3, 0.054],
-        [0.319, 0.054],
-        [0.319, 0.043],
-        [0.242, 0.04],
-      ].map(([v, r]) => [v * s, r * s]),
-      c,
-      10,
-    )
-    disc(x, y + 0.266 * s, z, 0.043 * s, walnut)
-    for (let i = 0; i < 5; i++) {
-      const pt = (j) => [
-        x + s * (0.061 + 0.079 * sin((j * PI) / 5)),
-        y + s * (0.193 + 0.074 * cos((j * PI) / 5)),
-        z,
-      ]
-      b.rod(pt(i), pt(i + 1), 0.012 * s, c, 5)
-    }
-    band(x, y + 0.277 * s, z, 0.046 * s, 0.012 * s, edge, 10)
+    pitcher(b, x, y, z, s, c, onShelf)
   }
-  const bowl = (x, y, z, r, c = earth, food = null) => {
+  const bowl = (x, y, z, r, c = earth, food = null, onShelf = false) => {
     mark(b, x, y + 0.04, z, r * 1.05, foods.bowl)
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [0, 0.58],
-        [0.102, 0.61],
-        [0.304, 0.81],
-        [0.47, 0.94],
-        [0.52, 1],
-        [0.6, 1],
-        [0.605, 0.89],
-        [0.18, 0.56],
-        [0.17, 0],
-      ].map(([v, u]) => [r * v, r * u]),
-      c,
-      12,
-    )
-    if (food) disc(x, y + r * 0.486, z, r * 0.816, food)
+    dish(b, x, y, z, r, c, food, onShelf)
   }
   const cup = (x, y, z, c = tin) => {
     mark(b, x, y + 0.06, z, 0.07, foods.cup)
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [0, 0.058],
-        [0.011, 0.063],
-        [0.021, 0.045],
-        [0.145, 0.058],
-        [0.163, 0.064],
-        [0.164, 0.05],
-        [0.091, 0.041],
-      ],
-      c,
-      10,
-    )
-    disc(x, y + 0.125, z, 0.051, walnut)
+    beaker(b, x, y, z, c, c === tin || c === 0xc1c2b7)
   }
   const tub = (x, z, s = 1, y = 0) => {
     const d = 0.64 * s,
@@ -432,6 +354,7 @@ function lining(m, finish) {
   const { panel, stone } = finish || roomTypes[o.room]
   const shop = panel === 'tall'
   const n = stone ? 14 : Math.round(D / 0.274)
+  const painted = shop || o.trade === 'inn' || (o.trade === 'house' && ((o.seed >>> 3) & 1)) || o.room === 'paulshead'
   for (let j = 0; j < n; j++) {
     const a = (-D * j) / n,
       c = (-D * (j + 1)) / n + 0.003
@@ -444,7 +367,7 @@ function lining(m, finish) {
         v2 = fade((u + W * 0.5) / W)
       const y1 = 0.58 + 0.42 * Math.min(1, j / 3, (n - j) / 3),
         y2 = 0.58 + 0.42 * Math.min(1, (j + 1) / 3, (n - j - 1) / 3)
-      const mat = stone ? 'plaster' : 'wood',
+      const mat = stone ? 'flags' : 'wood',
         color = mul(stone ? 0xbca082 : 0x99623e, 0.83 + 0.26 * R())
       b.face(
         [x, 0.008, a],
@@ -453,9 +376,15 @@ function lining(m, finish) {
         [x, 0.008, c],
         color,
         mat,
-        [0.38 * (u - x), 0.91 * (a - c)],
+        stone ? [1, 1] : [0.38 * (u - x), 0.91 * (a - c)],
         [v1 * y1, v2 * y1, v2 * y2, v1 * y2],
       )
+      if (!stone && j % 2 === 0 && x > -W / 2 && u - x > 0.3) {
+        for (const l of [a - 0.053, c + 0.053]) {
+          const u = x + 0.032, y = 0.0092, r = 0.008
+          b.face([u-r, y, l], [u, y, l+r], [u+r, y, l], [u, y, l-r], walnut)
+        }
+      }
       x = u
     }
   }
@@ -479,14 +408,28 @@ function lining(m, finish) {
         box(0, h / 2, 0, w, h, 0.051, chestnut)
         for (let j = 0; j < count; j++) {
           const u = ((j + 0.5) / count - 0.5) * w
-          box(u, h * 0.5, 0.032, w / count - 0.036, h - 0.165, 0.035, edge)
-          box(u, h * 0.5, 0.051, w / count - 0.067, h - 0.207, 0.017, mul(oak, 0.9 + R() * 0.27))
+          field(b, u, h * 0.5 + 0.013, 0.034, w / count - 0.046, h - 0.211, mul(oak, 0.96 + R() * 0.34), 0.037)
+          post(u + w / count / 2 - 0.007, 0.036, 0.075, h - 0.044, 0.045, oak)
         }
         for (const y of [h - 0.076, h]) box(0, y, 0, w, 0.06, 0.153, y === h ? edge : walnut)
+      }
+      // Run the vine between the posts above the dado. Keep the wall
+      // beside the fireplace plain, where soot would cover the painting.
+      if (painted && (x || (o.trade !== 'inn' && o.trade !== 'house' && !roomTypes[o.room]?.hearth))) {
+        const y = panel ? h + 0.054 : 0.969
+        const count = Math.max(1, Math.round(w / 0.88))
+        for (let i = 0; i < count; i++) {
+          const a = w * (i / count - 0.5), c = a + w / count
+          clothPanel(b, 9, [[a, y + 0.22, 0.006], [c, y + 0.22, 0.006], [c, y, 0.006], [a, y, 0.006]])
+        }
       }
       for (let j = -2; j <= 2; j++) {
         const u = (j * (w - 0.15)) / 4
         post(u, 0.024, 0, 2.97, 0.145, walnut)
+        for (const y of [2.17, 2.688]) {
+          const r = 0.017
+          b.face([u-r,y,0.098],[u,y-r,0.098],[u+r,y,0.098],[u,y+r,0.098],edge)
+        }
         for (const v of pair)
           if (j * v < 2) b.beam([u, 2.084, 0.048], [u + v * 0.614, 2.768, 0.048], 0.134, 0.099, chestnut)
       }
@@ -495,11 +438,16 @@ function lining(m, finish) {
   // A street room has a single shop window or shutter and an offset door.
   // The facade builder supplies their jambs and reveals.
   if (finish) {
-    box(0, 2.855, -D / 2, W, 0.07, D, 0xd4b386)
+    box(0, 2.855, -D / 2, W, 0.07, D, 0xc7ab88, 'plaster')
     const count = Math.ceil(D / 0.63)
     for (let j = 0; j < count; j++)
       box(0, 2.775, (-D * (j + 0.5)) / count, W - 0.28, 0.11, 0.104, chestnut)
-    for (const s of W > 5 ? pair : [0]) box(s * W * 0.22, 2.708, -D / 2, 0.182, 0.189, D - 0.29, walnut)
+    for (const s of W > 5 ? pair : [0]) {
+      const x = s * W * 0.22
+      box(x, 2.708, -D / 2, 0.182, 0.189, D - 0.29, walnut)
+      for (const t of pair)
+        box(x + t * 0.076, 2.615, -D / 2, 0.017, 0.011, D - 0.289, shop ? edge : chestnut)
+    }
     return
   }
   for (const s of pair) {
@@ -1054,36 +1002,18 @@ function hearth(m, bake = false) {
       const x = (R() - 0.5) * r * 1.69,
         v = R() * 0.38 - 0.029
       b.oval(x, h + 0.072, v, 0.28, 0.11, 0.177, i % 4 ? 0x54261b : 0xc55022, [R() * 0.67, R(), 0])
-      if (!m.liveFire && i % 2 === 0)
-        b.box(
-          x,
-          h + 0.139,
-          v,
-          0.165,
-          0.082 + 0.091 * R(),
-          0.109,
-          0xff6221,
-          [0, R() * 0.8, R() * 0.65],
-          'flame',
-        )
+      // Named rooms used three random numbers per coal and four per
+      // tongue of fire. Preserve the layout and item positions on old saves.
+      if (!o.street && i % 2 === 0) {
+        R()
+        R()
+        R()
+      }
     }
-    for (let i = 0; !m.liveFire && i < 14; i++) {
-      const x = (R() - 0.5) * r * 1.26,
-        a = h + 0.137,
-        v = 0.181 * R()
-      const height = i % 3 === 0 ? 0.399 : 0.203
-      b.rod([x, a, v], [x - 0.051, a + 0.211, v - 0.02], 0.052, 0xd85015, 5, 0.012)
-      b.box(
-        x,
-        a + 0.07,
-        v,
-        0.073,
-        height,
-        0.059,
-        i % 3 ? 0xff8c19 : 0xffac23,
-        [R() * 0.32, 0, 0.54 - R() * 0.91],
-        'flame',
-      )
+    if (!o.street) for (let i = 0; i < 14 * 4; i++) R()
+    b.material('blaze', blaze())
+    for (const v of [0.12, 0.347]) {
+      b.wall([-0.61, v], [0.61, v], h + 0.07, h + (v < 0.2 ? 0.81 : 0.56), 0xffffff, 'blaze', undefined, [1, 1])
     }
     if (!bake) {
       b.rod([0, h + 0.696, 0.451], [0, h + 0.963, 0.451], 0.013, iron)
@@ -1111,14 +1041,12 @@ function hearth(m, bake = false) {
   return [0, h + 0.304, z + 1.185]
 }
 function bartmann(m, x, y, z) {
-  const { b, band } = m
+  const { b } = m
   mark(b, x, y + 0.14, z, 0.16, foods.jug)
   const clay = 0x8e5334,
     relief = 0xb87a49
-  b.lathe(
-    x,
-    y,
-    z,
+  turned(
+    b, x, y, z,
     [
       [0, 0.037],
       [0.018, 0.037],
@@ -1133,8 +1061,7 @@ function bartmann(m, x, y, z) {
       [0.185, 0.025],
       [0.14, 0.024],
     ],
-    clay,
-    24,
+    clay, 'glaze', 24,
   )
   for (const [h, d] of [
     [0.016, 0.042],
@@ -1143,7 +1070,7 @@ function bartmann(m, x, y, z) {
     [0.168, 0.031],
     [0.181, 0.033],
   ])
-    band(x, y + h, z, d, 0.004, relief, 22)
+    b.cyl(x, y + h, z, d, d, 0.004, relief, 22, null, 'glaze')
   for (let i = 0; i < 8; i++) {
     const u = (PI * i) / 4
     for (const h of [0.051, 0.107]) {
@@ -1175,7 +1102,7 @@ function inn(m) {
   hearth(m)
   cupboard(-flip * (L - 0.359), K + 1.419, (flip * PI) / 2)
   for (let i = 0; i < 4; i++)
-    jug(-0.884 + i * 0.539, 1.442, K + 1.283, 0.881 + 0.263 * R(), i % 2 === 0 ? sea : honey)
+    jug(-0.884 + i * 0.539, 1.442, K + 1.283, 0.881 + 0.263 * R(), i % 2 === 0 ? sea : honey, true)
   const x = flip * W * (0.232 + 0.033 * R()),
     z = -D * (0.438 + 0.048 * R()),
     h = 0.858
@@ -1335,7 +1262,7 @@ function farm(m) {
         const dx = ((k - 1.5) * w) / 4
         const r = 0.183 + R() * 0.043
         if (j === 2) {
-          jug(dx, h, 0, 0.79 + 0.26 * R(), pick([earth, honey, leaf]))
+          jug(dx, h, 0, 0.79 + 0.26 * R(), pick([earth, honey, leaf]), true)
           continue
         }
         band(dx, h + 0.064, 0, r, 0.128, j ? 0xe3b05c : butter, 14)
@@ -1348,7 +1275,7 @@ function farm(m) {
   stool(-flip * W * 0.249, -1.427, 1.38, 0.435)
   for (let j = 0; j < 6; j++) herbs(-flip * (0.778 + j * 0.334), 2.33 + R() * 0.327, K + 1.969, 5)
   for (let j = 0; j < 3; j++)
-    jug(-0.868 + j * 0.63, 1.437, K + 1.283, 0.7 + 0.31 * R(), pick([honey, willow, sea]))
+    jug(-0.868 + j * 0.63, 1.437, K + 1.283, 0.7 + 0.31 * R(), pick([honey, willow, sea]), true)
   return {
     title: 'Churn and cheese moulds',
     detail:
@@ -1364,15 +1291,7 @@ function bakehouse(m) {
   hearth(m, true)
   function loaf(x, y, z, r = 0.145) {
     mark(b, x, y + 0.06, z, r * 1.1, foods.bread)
-    b.ball(x, y + 0.061, z, r * 2, 0.159, r * 1.729, 0xd78932, null, 8)
-    for (let s of pair)
-      b.rod(
-        [x + s * 0.05, y + 0.117, z - r * 0.468],
-        [x + s * 0.05, y + 0.128, z + r * 0.385],
-        0.011,
-        0xffc86e,
-        5,
-      )
+    splitLoaf(b, x, y, z, r, true)
   }
   // A broad peel at the mouth of the oven with a long wooden handle.
   const peeler = flip * 0.881,
@@ -1458,7 +1377,7 @@ export function* furnishSteps(b, o) {
 // This room follows the footprint and trade of its street front. Keep the
 // same kit as the named shops, including the labels on individual objects.
 export function furnishStreet(b, o) {
-  const m = kit(b, { ...o, room: o.trade })
+  const m = kit(b, { ...o, street: true, room: o.trade })
   const fine = ['mercer', 'goldsmith', 'stationer'].includes(o.trade)
   lining(m, {
     panel: fine ? 'tall' : o.trade === 'inn' || m.R() < 0.42 ? 'low' : null,

@@ -212,6 +212,11 @@ void main(){
     float sky=light.g*(1.-evening*.77);
     vec3 tint=mix(vec3(.71,.75,.82),vec3(.45,.50,.65),night);
     tint+=sky*vec3(.46,.54,.69)+pool*mix(vec3(.49,.246,.065),vec3(1.08,.49,.095),evening);
+    // The high windows in the great halls cast a cool wash above the
+    // reach of the fires. Courtyards have a partial mask in this field.
+    float enclosed=smoothstep(.83,.99,light.a);
+    tint+=enclosed*(sky*(1.-.36*rain)*vec3(.21,.31,.44)
+       +pool*vec3(.16,.105,.051)-vec3(.123,.107,.074));
     if(threshold.w>=0.){
       // Light spills in as the door swings. In a closed room the only
       // cool light comes through the panes, including on moving figures.
@@ -219,10 +224,16 @@ void main(){
       float entry=max(0.,1.-dot(toDoor,toDoor))*threshold.w;
       float day=1.-evening*.83;
       float window=light.g*(1.-rain*.27);
-      tint=mix(vec3(.65,.71,.81),vec3(.36,.47,.76),night);
-      tint+=vec3(.49,.65,.88)*(window+.75*entry*entry)*day;
-      tint+=vec3(.12,.22,.47)*night*(window+entry);
-      tint+=mix(vec3(.45,.24,.065),vec3(.97,.48,.11),evening)*pool;
+      // Keep the indirect light cool where only the sky is visible.
+      // Let local flames warm the table and faces under a darker ceiling.
+      float height=uvw.y;
+      float under=1.-smoothstep(.59,.92,height);
+      float floorBounce=.13*(1.-smoothstep(.19,.50,height));
+      tint=mix(vec3(.58,.665,.82),vec3(.27,.345,.55),night)*(.78+.22*under);
+      tint+=vec3(.74,.87,1.01)*(window+.6*entry*entry)*day;
+      tint+=vec3(.18,.35,.72)*night*(window+entry);
+      tint+=vec3(1.,.64,.24)*floorBounce*(.3+window*day+.48*pool);
+      tint+=mix(vec3(.46,.28,.087),vec3(1.18,.57,.16),evening)*pool;
     }
     float mid=1.-smoothstep(.42,.96,max(daylight.r,max(daylight.g,daylight.b)));
     daylight+=light.a*mid*pool*mix(vec3(.006,.0025,.0008),vec3(.022,.007,.0014),evening);

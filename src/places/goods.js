@@ -1,5 +1,8 @@
 // Street furniture in metres. The cart handles and counter face local +Z.
 // Everything bakes into the surrounding street's ordinary Frame materials.
+import { turned, pitcher, beaker } from './turnery.js'
+import { orchard } from './produce.js'
+export { fish } from './produce.js'
 import { fabric } from './line-cloth.js'
 import { rng } from '../motion.js'
 import { tint } from '../players/geometry.js'
@@ -40,11 +43,22 @@ function wheel(b, side, r) {
     }
     b.face(a(0.55, -0.044), c(0.55, -0.044), c(0.55, 0.044), a(0.55, 0.044), iron, 'metal')
     b.face(a(0.473, -0.044), c(0.473, -0.044), c(0.473, 0.044), a(0.473, 0.044), oak)
-    if (!(i % 2)) b.beam(a(0.06, 0), a(0.49, 0), 0.04, 0.04, wood)
+    // The outer edge is worn pale. A peg passes through the felloe
+    // over each spoke. All these faces travel with the wheel.
+    const outer = 0.045 * side
+    b.face(a(0.476, outer), c(0.476, outer), c(0.489, outer), a(0.489, outer), 0xc89562,
+      'wood', null, [0.63, 0.84, 1.19, 1.05])
+    if (!(i % 2)) {
+      b.beam(a(0.06, 0), a(0.49, 0), 0.039, 0.039, wood)
+      b.face(point(i - 0.083, 0.511, outer), a(0.498, outer), point(i + 0.083, 0.511, outer),
+        a(0.525, outer), iron, 'metal')
+    }
   }
   const rot = [0, 0, PI / 2]
   b.cyl(x, 0.55, -0.44, 0.111, 0.111, 0.216, ash, 10, rot, 'wood')
   b.cyl(x + side * 0.084, 0.55, -0.44, 0.115, 0.115, 0.028, iron, 10, rot, 'metal')
+  b.cyl(x + side * 0.104, 0.55, -0.44, 0.084, 0.1, 0.03, ash, 10, rot, 'wood')
+  b.box(x + side * 0.151, 0.552, -0.44, 0.025, 0.166, 0.021, 0x594f41, [0.38, 0, 0], 'metal')
   b.cyl(x + side * 0.126, 0.55, -0.44, 0.052, 0.052, 0.054, iron, 8, rot, 'metal')
 }
 
@@ -59,6 +73,7 @@ function sack(b, x, y, z, h, r) {
     [0.9, 0.056],
     [1, 0.096],
   ]
+  const shade = [0.36, 0.77, 0.94, 1.29, 0.48, 1.13]
   const ring = (j, i) => {
     const [v, radius] = profile[j],
       a = (i * PI) / 6
@@ -78,28 +93,43 @@ function sack(b, x, y, z, h, r) {
         ring(j + 1, i),
         i === 3 ? tint(colour, 0.8) : colour,
         'cloth',
-        undefined,
-        [0.83, 0.91, 1, 0.94],
+        [0.22, (profile[j + 1][0] - profile[j][0]) * h],
+        [shade[j], shade[j] * 1.04, shade[j + 1] * 1.13, shade[j + 1] * 0.94],
       )
     }
   }
-  b.cyl(x + 0.9 * lean, y + h * 0.9, z, 0.079, 0.079, 0.04, 0x704a2a, 9, null, 'cloth')
+  // The harness can exchange the whole load at once. Keep every
+  // bit of the sack, including its ties, in the cloth bin.
+  const head = x + 0.9 * lean
+  for (const t of [-0.011, 0.011])
+    b.cyl(head, y + h * 0.9 + t, z, 0.071, 0.073, 0.019, 0x9b6a3b, 8, null, 'cloth')
+  for (const t of [-1, 1]) {
+    b.cyl(head + t * 0.021, y + h * 0.84, z + 0.103, 0.008, 0.006, 0.136, hemp, 5, [-0.59, 0, t * 0.35], 'cloth')
+    const seam = t > 0 ? 3 : 9
+    for (let j = 1; j < 4; j++) {
+      const at = (row, i) => {
+        const a = ring(row, seam), b = ring(row, seam + i)
+        return [a[0] + (b[0] - a[0]) * 0.086, a[1], a[2] + (b[2] - a[2]) * 0.086 + 0.002 * t]
+      }
+      b.face(at(j, -1), at(j, 1), at(j + 1, 1), at(j + 1, -1), 0xa25531, 'cloth')
+    }
+  }
 }
 
 function hayLoad(b, r) {
   // Irregular, loose hay with cut ends overhanging the boards.
   const ring = (i, j) => {
     const a = (i * PI) / 10,
-      amount = [0.81, 1, 0.78, 0.4, 0.014][j]
+      amount = [0.67, 0.7, 1, 0.78, 0.4, 0.014][j]
     const rib = amount * (1 + 0.052 * sin(9 * a) + 0.045 * cos(5 * a))
     return [
-      rib * 0.692 * Math.sign(cos(a)) * Math.abs(cos(a)) ** 0.58,
-      [0.8, 1.31, 1.61, 1.81, 1.84][j] + 0.055 * amount * sin(7 * a),
+      rib * (j === 2 ? 0.671 : 0.626) * Math.sign(cos(a)) * Math.abs(cos(a)) ** 0.58,
+      [0.796, 1.218, 1.31, 1.61, 1.81, 1.84][j] + 0.055 * amount * sin(7 * a),
       -0.514 + rib * 1.003 * Math.sign(sin(a)) * Math.abs(sin(a)) ** 0.69,
     ]
   }
   for (let i = 0; i < 20; i++) {
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < 5; j++) {
       b.face(
         ring(i, j),
         ring(i + 1, j),
@@ -111,20 +141,30 @@ function hayLoad(b, r) {
         [0.78, 0.8, 1, 1],
       )
     }
-    for (let j = 0; j < 5; j++) {
-      const [x, y, z] = ring(i + r(), 1)
-      const u = x * (1.04 + r() * 0.075),
+    for (let j = 0; j < 6; j++) {
+      const [x, y, z] = ring(i + r(), j % 4 === 0 ? 3 : 2)
+      const u = x * (1.035 + r() * 0.096),
         v = Math.max(-1.625, z + (r() - 0.5) * 0.12)
-      const h = y - 0.069 - 0.2 * r()
+      const h = Math.max(1.132, y - 0.048 - 0.341 * r())
       b.face(
-        [x - 0.029, y, z + 0.036],
-        [x + 0.029, y, z - 0.036],
+        [x - 0.014, y, z + 0.015],
+        [x + 0.014, y, z - 0.015],
         [u, h, v],
         [u - 0.004, h, v + 0.005],
         pick(r, [0xf1c86b, 0xdca847, 0xb97a28]),
         'base',
       )
     }
+  }
+  // Take a section of the actual load for each lashing. Follow the
+  // bulge over both rails, then meet at a point along the crown.
+  for (const side of [-1, 1]) {
+    const left = (j) => ring(10 - 2 * side, j)
+    const right = (j) => ring(2 * side, j)
+    const low = -0.514 + 0.64 * side
+    const rope = [[-0.552, 1.081, low], left(2), left(3), left(4), ring(5 * side, 4),
+      right(4), right(3), right(2), [0.552, 1.081, low]]
+    for (let i = 1; i < rope.length; i++) b.rod(rope[i - 1], rope[i], 0.017, 0x945a2c, 5)
   }
 }
 
@@ -140,8 +180,14 @@ export function cart(b, seed, hay = false) {
     b.beam([s * 0.422, 0.645, -1.454], [s * 0.365, 0.69, 1.355], 0.094, 0.082, oak)
     b.rod([s * 0.365, 0.69, 1.326], [s * 0.36, 0.698, 1.62], 0.038, ash, 8, 0.031)
     b.beam([s * 0.42, 0.016, 0.62], [s * 0.384, 0.672, 0.365], 0.085, 0.08, oak)
-    for (const z of [-1.38, -0.52, 0.345])
+    for (const z of [-1.38, -0.52, 0.345]) {
       b.beam([s * 0.536, 0.69, z], [s * 0.596, 1.255, z], 0.059, 0.063, ash)
+      b.box(s * 0.593, 1.227, z, 0.068, 0.032, 0.07, iron, [0, 0, -s * 0.105], 'metal')
+      for (const h of [0.835, 1.12]) {
+        const x = s * (0.57 + 0.106 * (h - 0.69))
+        b.face([x, h - 0.014, z], [x, h, z - 0.014], [x, h + 0.014, z], [x, h, z + 0.014], iron, 'metal')
+      }
+    }
     for (let i = 0; i < 3; i++) {
       const y = 0.83 + i * 0.148
       b.box(s * (0.503 + i * 0.015), y, -0.52, 0.035, 0.126, 1.85, tint(paint, 0.9 + r() * 0.2), null, 'wood')
@@ -156,69 +202,119 @@ export function cart(b, seed, hay = false) {
 
 function awning(b, dye, r) {
   const n = r() < 0.5 ? 9 : 11
+  const plain = dye === dyes[3] || dye === dyes[2]
   const fold = (i, j) => {
     const x = 3.16 * (i / (2 * n) - 0.5),
       t = j / 5
-    const y = 2.567 - 0.339 * t - (0.074 + (i % 2) * 0.032) * sin(t * PI)
+    const y = 2.567 - 0.339 * t - 0.043 * cos(PI * x / 3.16) - (0.074 + (i % 2) * 0.032) * sin(t * PI)
     const z = -0.708 + t * 1.409
     return [x, y, z]
   }
   for (let i = 0; i < 2 * n; i++) {
-    const colour = floor(i / 2) % 2 ? linen : dye
+    const index = floor(i / 2)
+    const colour = plain ? (index === 1 || index === n - 2 ? dye : 0xdec79e)
+      : index % 2 ? linen : dye
     for (let j = 0; j < 5; j++)
       fabric(b, [fold(i, j), fold(i + 1, j), fold(i + 1, j + 1), fold(i, j + 1)], colour,
-        i / n, (i + 1) / n, 0.116 * sin(PI * j / 5), 0.116 * sin(PI * (j + 1) / 5))
+        i / n, (i + 1) / n, 0.116 * sin(PI * j / 5), 0.116 * sin(PI * (j + 1) / 5), [0.85, 0.83, 1, 1])
     const edge = (k, drop) => {
       const [x, y, z] = fold(k, 5)
-      return [x, y - drop * (0.162 + (k % 2) * 0.057), z + drop * (0.015 + (k % 2) * 0.038)]
+      return [x, y - drop * (0.152 + (k % 2) * 0.023 + 0.048 * sin(k * PI / n) ** 2), z + drop * (0.015 + (k % 2) * 0.038)]
     }
     for (const [a, c, tint] of [
-      [0, 0.78, colour],
-      [0.78, 0.87, 0xe6ac55],
-      [0.87, 1, colour],
+      [0, 0.55, colour],
+      [0.55, 0.616, plain ? dye : 0xc99553],
+      [0.616, 0.81, colour],
+      [0.81, 0.91, plain ? dye : 0xe6ac55],
+      [0.91, 1, colour],
     ])
       fabric(b, [edge(i, a), edge(i + 1, a), edge(i + 1, c), edge(i, c)], tint,
-        i / n, (i + 1) / n, 0.218 * a, 0.218 * c)
+        i / n, (i + 1) / n, 0.218 * a, 0.218 * c, i % 2 ? [0.9, 0.72, 0.88, 1] : [0.72, 0.98, 1, 0.81])
+  }
+}
+
+// The cut root stands out from the leaves. Turn the two edges of each
+// cabbage leaf up around its pale rib.
+function roots(b, x, y, z, size, c, cabbage, turn) {
+  const leaf = cabbage ? 0x7c9941 : 0x688942
+  b.ball(x, y, z, size, size * 0.91, size, c, [0, turn, 0], 7)
+  if (!cabbage) b.oval(x, y + 0.022, z, 0.094, 0.062, 0.091, 0xba7763)
+  const n = cabbage ? 8 : 5
+  for (let k = 0; k < n; k++) {
+    const a = turn + k * 2.4, u = cos(a), v = sin(a)
+    const p = (d, w, h) => [x + size * (u * d - v * w), y + size * h, z + size * (v * d + u * w)]
+    const spread = cabbage ? 0.61 - 0.046 * k : 0.32 + 0.16 * sin(a)
+    const drop = 0.06 * cos(6 * a)
+    const base = cabbage ? p(0.34, 0, -0.26) : p(0, 0, 0.35)
+    const mid = cabbage ? p(spread, 0, 0.18) : p(spread * 0.6, 0, 0.657)
+    const tip = cabbage ? p(spread * 0.36, 0, 0.462 + drop) : p(spread, 0, 0.99 + drop)
+    for (const s of sides) {
+      const edge = cabbage ? p(spread - 0.123, s * 0.242, 0.373 + drop) : p(spread * 0.68, s * 0.149, 0.719)
+      b.face(base, edge, tip, mid, tint(leaf, 0.76 + 0.34 * cos(a)), 'base', null, [0.33, 0.65, 1.67, 1.14])
+    }
   }
 }
 
 function greengrocer(b, r) {
-  const crates = [0xbc3823, 0xc7c455, 0xeac084, 0x6f983f]
+  const crates = [0xd35426, 0xd1ab52, 0xf4deb3, 0x93ae59]
   const start = floor(4 * r())
   for (let j = 0; j < 4; j++) {
-    const x = (j - 1.5) * 0.654,
-      type = (j + start) % 4
-    b.box(x, 0.96, 0.347, 0.595, 0.125, 0.495, tint(crates[type], 0.36))
+    const x = (j - 1.5) * 0.654, type = (j + start) % 4
+    b.box(x, 0.958, 0.347, 0.595, 0.118, 0.495, 0x604329)
     mark(b, x, 1.06, 0.347, 0.3, [foods.apples, foods.pears, foods.turnips, foods.coleworts][type])
     for (const s of sides) {
       b.box(x, 0.96, 0.347 + s * 0.258, 0.64, 0.139, 0.024, ash, null, 'wood')
       b.box(x + s * 0.302, 0.96, 0.347, 0.023, 0.139, 0.501, ash, null, 'wood')
+      b.box(x + s * 0.259, 0.967, 0.627, 0.16, 0.047, 0.02, 0xd8ab75, [0, 0, s * 1.57], 'wood')
+      for (const h of [0.923, 1.009])
+        b.cyl(x + s * 0.259, h, 0.638, 0.007, 0.01, 0.004, iron, 5, [PI / 2, 0, 0])
     }
     const n = type === 3 ? 3 : 5
     for (let u = 0; u < n; u++)
       for (let v = 0; v < n - 1; v++) {
-        const X = x + ((u + 0.5) / n - 0.5) * 0.573 + 0.016 * r()
-        const Z = 0.108 + ((v + 0.5) * 0.48) / (n - 1)
-        const Y = 1.122 + 0.02 * r() - 0.23 * Math.hypot(X - x, Z - 0.347)
-        const size = (0.55 + 0.086 * r()) / n
-        b.oval(X, Y, Z, size, size, size, tint(crates[type], 0.65 + r() * 0.64), [r(), r(), r()])
-        if (type === 1) b.oval(X + 0.012, Y + 0.052, Z, 0.079, 0.098, 0.077, 0xb9bc50, [0, r(), -0.24])
-        if (type < 2 && r() < 0.51)
-          b.oval(X + 0.03, Y + (type ? 0.096 : 0.054), Z, 0.074, 0.012, 0.032, 0x54662f, [0, r(), 0.45])
-        if (type >= 2)
-          for (let k = 0; k < 4; k++) {
-            const a = (k * PI) / 2 + r() * 0.5,
-              d = type === 3 ? 0.11 : 0.052
-            b.face(
-              [X, Y + 0.056, Z],
-              [X + d * cos(a - 0.6), Y + 0.098, Z + d * sin(a - 0.6)],
-              [X + d * cos(a), Y + 0.139 + r() * 0.05, Z + d * sin(a)],
-              [X + d * cos(a + 0.6), Y + 0.104, Z + d * sin(a + 0.6)],
-              pick(r, [0x5a783f, 0x88a756, 0x50714b]),
-              'base',
-            )
-          }
+        const X = x + ((u + 0.5) / n - 0.5) * 0.563 + (r() - 0.5) * 0.021
+        const Z = 0.108 + ((v + 0.47 + 0.1 * (u % 2) + 0.088 * sin(u * 23 + v * 4)) * 0.48) / (n - 1)
+        const Y = 1.102 + 0.043 * r() - 0.18 * Math.hypot(X - x, Z - 0.347)
+        const size = (0.52 + 0.104 * r()) / n
+        const col = tint(crates[type], 0.64 + r() * 0.65)
+        const turn = r() * PI * 2
+        if (type < 2) orchard(b, X, Y, Z, size, col, type === 1, turn, r() < 0.31)
+        else roots(b, X, Y, Z, size, col, type === 3, turn)
       }
+  }
+}
+
+// A length of wool has a curved fold at the front and a strip of undyed
+// selvedge where the two edges overlap. Keep the end returns on the same
+// cloth batch as the counter.
+export function foldedWool(b, x, y, z, w, h, d, color) {
+  b.box(x, y, z - h * 0.27, w, h, d - 0.54 * h, color, null, 'cloth')
+  const edge = (k, t) => [x + k * w / 2, y + 0.5 * h * cos(t * PI),
+    z + d / 2 - h * 0.535 + h * 0.5 * sin(t * PI)]
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5, c = a + 0.2
+    b.face(edge(-1, a), edge(1, a), edge(1, c), edge(-1, c),
+      i === 3 ? 0xe9cf94 : color, 'cloth', [w, 0.038], [1.14, 1.09, 0.74, 0.81])
+  }
+}
+
+function drape(b, x, y, low, c) {
+  const lip = 0.703
+  const at = (u, t) => {
+    const fold = sin(PI * (u * 3 + t * 0.22)) * 0.037
+    return [x + (u - 0.5) * (0.353 - 0.018 * t), y - (y - low - fold * 0.42) * t, lip + 0.007 + (0.044 + fold) * t]
+  }
+  b.face([x - 0.176, y, 0.003], [x + 0.176, y, 0.003], at(1, 0), at(0, 0), c, 'cloth')
+  const edge = [0, 0.36, 0.694, 0.722, 0.831, 0.91, 0.953, 1]
+  for (let j = 0; j < 8; j++) {
+    const u = j / 8, v = (j + 1) / 8
+    for (let k = 1; k < edge.length; k++) {
+      const top = edge[k - 1], base = edge[k]
+      const gold = k === 3 || k === 6 || (k === 5 && j % 2 === 0)
+      const f = 0.8 + 0.24 * sin(PI * 3 * u), g = 0.8 + 0.24 * sin(PI * 3 * v)
+      fabric(b, [at(u, top), at(v, top), at(v, base), at(u, base)], gold ? 0xe8b258 : c,
+        u, v, top * 0.147, base * 0.147, [f, g, g, f])
+    }
   }
 }
 
@@ -229,31 +325,31 @@ function mercer(b, dye, r) {
     for (let j = 0; j < count; j++) {
       const c = pick(r, dyes)
       b.local(x, 0.947 + j * 0.084, 0.306, (r() - 0.5) * 0.154, () => {
-        b.box(0, 0, 0, 0.581, 0.084, 0.46, c, null, 'cloth')
-        b.wall([-0.29, 0.231], [0.29, 0.231], -0.018, -0.005, linen, 'cloth')
+        foldedWool(b, 0, 0, 0, 0.581, 0.084, 0.46, c)
       })
     }
   }
   for (let j = 0; j < 3; j++) {
-    const x = (j - 1) * 0.36,
-      y = 0.914,
-      low = 0.26 + r() * 0.34
+    const x = (j - 1) * 0.36, y = 0.914
     const c = [linen, dye, pick(r, dyes)][j]
-    b.face(
-      [x - 0.178, y, 0.003],
-      [x + 0.178, y, 0.003],
-      [x + 0.178, y, 0.706],
-      [x - 0.178, y, 0.706],
-      c,
-      'cloth',
-    )
-    b.wall([x - 0.178, 0.706], [x + 0.178, 0.706], low, y, c, 'cloth')
-    for (const a of [0.027, 0.05, 0.109])
-      b.wall([x - 0.178, 0.708], [x + 0.178, 0.708], low + a, low + a + 0.012, 0xe8a74c, 'cloth')
+    drape(b, x, y, 0.257 + r() * 0.32, c)
     const h = 0.75 + r() * 0.26
-    b.cyl(x, y + h / 2, 0.198, 0.132, 0.132, h, pick(r, dyes), 12, null, 'cloth')
+    const roll = pick(r, dyes)
+    b.cyl(x, y + h / 2, 0.198, 0.132, 0.132, h, roll, 12, null, 'cloth')
     b.cyl(x, y + h, 0.198, 0.049, 0.049, 0.025, oak, 8, null, 'wood')
-    for (const k of [0.13, h - 0.13]) b.cyl(x, y + k, 0.198, 0.136, 0.136, 0.022, hemp, 12)
+    // A short overlap at the outside edge and two ties hold the bolt.
+    b.box(x + 0.031, y + h / 2, 0.331, 0.038, h, 0.013, tint(roll, 0.67), [0, 0.26, 0], 'cloth')
+    b.box(x + 0.046, y + h / 2, 0.332, 0.008, h, 0.007, 0xe5bd84, null, 'cloth')
+    for (const k of [0.13, h - 0.13]) {
+      b.cyl(x, y + k, 0.198, 0.141, 0.141, 0.022, hemp, 12)
+      b.rod([x + 0.04, y + k, 0.334], [x + 0.092, y + k - 0.077, 0.327], 0.0065, hemp, 4)
+    }
+    // Lead alnage seal on a woollen length. London Museum, 2001.71.
+    if (j === 1) {
+      b.cyl(x + 0.092, y + h - 0.214, 0.33, 0.023, 0.024, 0.006, 0x959490, 9, [PI / 2, 0, 0], 'metal')
+      for (const t of [-1, 1])
+        b.box(x + 0.092, y + h - 0.213, 0.334, t < 0 ? 0.033 : 0.005, t > 0 ? 0.033 : 0.005, 0.002, 0xd7cbbc)
+    }
   }
 }
 
@@ -270,7 +366,9 @@ export function stall(b, seed, produce = true) {
     b.post([x, 0], 0, 0.82, 0.075, oak)
     const y = s > 0 ? 2.181 : 2.493
     b.bar([-1.562, 0.617 * s], [1.562, 0.617 * s], y, 0.084, 0.093, ash)
-    for (const k of [0, 0.034]) b.cyl(x, 2.044 + k, 0.59, 0.065, 0.065, 0.032, hemp, 8)
+    for (const k of [0, 0.027, 0.054]) b.cyl(x, 2.031 + k, 0.59, 0.065, 0.065, 0.023, hemp, 8)
+    b.rod([x - 0.044, 2.007, 0.643], [x + 0.044, 2.095, 0.65], 0.012, hemp, 5)
+    b.rod([x + 0.051, 2.021, 0.645], [x - 0.046, 2.091, 0.645], 0.012, hemp, 5)
   }
   for (let j = 0; j < 4; j++)
     b.box(0, 0.864, 0.075 + j * 0.176, 2.742, 0.081, 0.174, tint(ash, 0.84 + 0.2 * r()), null, 'wood')
@@ -280,20 +378,6 @@ export function stall(b, seed, produce = true) {
     greengrocer(b, r)
     balance(b, 0, 2.18, 0.613)
   } else mercer(b, dye, r)
-}
-
-// Used both on the fishmonger's shutter and on the stone slab inside.
-export function fish(b) {
-  b.ball(0, 0, 0.055, 0.138, 0.089, 0.416, 0x9bb4b1, null, 10)
-  b.oval(-0.042, 0.027, 0.055, 0.058, 0.045, 0.381, 0x385961)
-  b.oval(0, 0.018, -0.181, 0.042, 0.018, 0.181, 0x587777)
-  b.oval(0.037, 0.026, 0.046, 0.052, 0.038, 0.287, 0xd8dac5, [0, 0, -0.33])
-  b.oval(-0.042, 0.033, -0.029, 0.054, 0.022, 0.086, 0x48737c, [0, 0.431, 0])
-  for (let i = 0; i < 5; i++)
-    b.oval(-0.006, 0.042, 0.117 - 0.041 * i, 0.031, 0.009, 0.011, 0x58777f, [0, 0.391, 0])
-  for (const j of sides)
-    b.oval(j * 0.034, 0.015, -0.223, 0.041, 0.02, 0.142, 0x5c7674, [0, -j * 0.64, 0])
-  b.ball(0, 0.035, 0.203, 0.024, 0.017, 0.024, 0x2a181a, null, 6)
 }
 
 // Narrow horizontal strips alternate over and under the upright withies.
@@ -314,21 +398,6 @@ function hamper(b, x, y, z, w, d) {
     b.rod(q, ring(i + 1, 6), 0.017, 0xc7904d, 5)
   }
   b.ball(x, y + 0.115, z, 1.82 * w, 0.086, 1.76 * d, 0x59311b, null, 10)
-}
-
-function apple(b, x, y, z, size, c, pear, angle) {
-  const top = (pear ? 0.78 : 0.447) * size
-  b.ball(x, y, z, size, 0.918 * size, size, c, [0, angle, 0.058], 7)
-  if (pear) b.ball(x, y + size * 0.35, z, size * 0.686, 0.84 * size, size * 0.68, c, [0, angle, -0.14], 6)
-  const tip = [x + 0.014 * sin(angle), y + top + 0.029, z + 0.014 * cos(angle)]
-  b.rod([x, y + top - 0.016, z], tip, 0.005, 0x5c3520, 4)
-  if (angle > 0) {
-    const dx = 0.093 * cos(angle), dz = 0.093 * sin(angle)
-    b.face(tip, [x + dx * 0.52 - 0.23 * dz, tip[1] + 0.02, z + dz * 0.52 + 0.23 * dx],
-      [x + dx, tip[1] + 0.009, z + dz],
-      [x + dx * 0.52 + 0.23 * dz, tip[1] - 0.011, z + dz * 0.52 - 0.23 * dx],
-      0x739348, 'base', null, [0.6, 1.15, 0.85, 0.67])
-  }
 }
 
 // Apples and pears are heaped into three wicker baskets. The grocer
@@ -362,13 +431,15 @@ export function quayWares(b, x, w, fruit, seed) {
     for (let i = 0; i < 17; i++) {
       const a = i * 2.4, radius = Math.sqrt(i / 17)
       const y = 1.187 - radius * 0.159 + r() * 0.032
-      apple(b, X + sin(a) * radius * width * 0.8, y, 0.762 + cos(a) * radius * 0.243,
-        0.132 + r() * 0.028, tint(dye, 0.71 + r() * 0.67), pear, i % 3 ? a : -a)
+      orchard(b, X + sin(a) * radius * width * 0.8, y, 0.762 + cos(a) * radius * 0.243,
+        0.132 + r() * 0.028, tint(dye, 0.71 + r() * 0.67), pear, a, !!(i % 3))
     }
   }
 }
 
 // A merchant's small hanging balance, suspended from the front crossbar.
+const pan = [[0, 0, 0.4], [0.002, 0.057], [0.019, 0.111], [0.053, 0.159],
+  [0.062, 0.162, 1.39], [0.061, 0.15], [0.011, 0.053, 0.67], [0.011, 0, 0.52]]
 export function balance(b, x, y, z) {
   const brass = 0xc99039, thread = 0xe3c58e
   b.rod([x, y, z], [x, y - 0.201, z], 0.008, iron, 5)
@@ -380,9 +451,7 @@ export function balance(b, x, y, z) {
       const a = j * PI * 2 / 3
       b.rod([u, h, z], [u + 0.153 * sin(a), h - 0.308, z + 0.153 * cos(a)], 0.0035, thread, 4)
     }
-    b.lathe(u, h - 0.361, z, [[0, 0], [0.002, 0.057], [0.019, 0.111], [0.053, 0.159],
-      [0.062, 0.162], [0.061, 0.15], [0.011, 0.053], [0.011, 0]], brass, 12)
-    b.cyl(u, h - 0.304, z, 0.164, 0.163, 0.01, 0xf6c365, 12, null, 'metal')
+    turned(b, u, h - 0.361, z, pan, brass, 'metal', 14)
   }
 }
 
@@ -425,23 +494,9 @@ export function aleWindow(b, x, y, w, z, seed) {
     }
     if (w < 1.06) return
     const j = side * len * 0.31
-    // A thrown body and a dipped shoulder, a turned lip and a dark mouth.
-    b.lathe(j, 0, 0.139, [[0, 0.064], [0.017, 0.071], [0.029, 0.064],
-      [0.109, 0.097], [0.163, 0.096]], clay, 12)
-    b.lathe(j, 0, 0.139, [[0.163, 0.096], [0.179, 0.094], [0.24, 0.046],
-      [0.281, 0.044], [0.29, 0.054], [0.303, 0.054], [0.305, 0.043], [0.274, 0.038]], glaze, 12)
-    b.lathe(j, 0, 0.139, [[0.177, 0.095], [0.182, 0.094]], 0xe1b672, 12)
-    b.cyl(j, 0.275, 0.139, 0.039, 0.039, 0.002, ink, 10)
-    const h = (t) => [j + side * (0.047 + 0.082 * sin(PI * t) + 0.04 * t), 0.193 + 0.069 * cos(PI * t), 0.139]
-    for (let i = 0; i < 5; i++) b.rod(h(i / 5), h((i + 1) / 5), 0.012, glaze, 5)
-    const tall = pottery() > 0.5
-    for (const u of [j - side * 0.22, -j]) {
-      const height = tall ? 0.161 : 0.116
-      const depth = 0.122 + 0.07 * pottery()
-      b.lathe(u, 0, depth, [[0, 0.052], [0.012, 0.06], [0.024, 0.044], [height - 0.018, 0.058],
-        [height - 0.009, 0.065], [height, 0.063], [height, 0.056], [height - 0.02, 0.053]], pewter, 10)
-      b.cyl(u, height - 0.019, depth, 0.054, 0.054, 0.002, ink, 10)
-    }
+    b.local(j, 0, 0.139, side > 0 ? 0 : PI,
+      () => pitcher(b, 0, 0, 0, 1.09, side > 0 ? clay : glaze, true))
+    for (const u of [j - side * 0.22, -j]) beaker(b, u, 0, 0.122 + 0.07 * pottery(), pewter, true)
     const u = -side * len * 0.41
     b.rod([u, 1.397, -0.08], [u, 1.397, 0.391], 0.023, iron, 5)
     b.rod([u, 1.404, 0.36], [u, 1.182, 0.36], 0.009, hemp, 5)

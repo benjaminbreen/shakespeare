@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { start } from './kit.mjs'
 
-const g = await start({ out: 'review/traffic' })
+const g = await start({ out: 'review/traffic', hmr: false })
 await g.open('city', 'west')
 await g.steps(10)
 const ev = (fn, a) => g.page.evaluate(fn, a)
@@ -19,8 +19,16 @@ const cart = (await teams()).findIndex((t) => t.kind === 'cart')
 const route = await ev(() => window.traffic.route('cheap-west'))
 const s = await ev(([r, x, z]) => window.traffic.along(r, x, z), [route, 3, wz + 16])
 await ev(([i, r, s]) => window.traffic.launch(i, r, s), [cart, route, s])
-await g.seconds(22)
-let t = (await teams())[cart]
+// The team can pause farther up the street. Give it time to reach
+// Will and finish braking, then check that it holds its position.
+let t
+for (let i = 0; i < 30; i++) {
+  await g.seconds(1)
+  t = (await teams())[cart]
+  if (t.why === 'person 0' && t.v < 0.05) break
+}
+await g.seconds(0.5)
+t = (await teams())[cart]
 const nose = await ev((i) => window.traffic.nose(i), cart)
 const gap = Math.hypot(nose.x - wx, nose.z - wz)
 g.log(`cart stopped ${gap.toFixed(2)} m from Will, moving ${t.v}`)

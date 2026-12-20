@@ -134,7 +134,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     lamps = [],
     people = [],
     plots = []
-  const entries = streetEntries(root, blocks, id, seed)
+  const entries = streetEntries(root, blocks, id, seed, rooms)
   let stream,
     yard,
     close,
@@ -176,8 +176,9 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     // A shop has its own bounds, so its books and furnishings can
     // leave the view independently of the street or the other shops.
     const parent = site.parent ?? root
-    const frame = urban && room ? new Frame(parent) : far ? horizon : b
-    const solids = []
+    const frame = site.parent ? new Frame(parent) : far ? horizon : b
+    const interior = room && new Frame(parent)
+    const solids = [], fixtures = []
     const design = {
       rearStack: roomTypes[room]?.hearth,
       objectsRoot: root,
@@ -189,12 +190,16 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       levels,
       room,
       trade: residential ? 'house' : room || ['bakehouse', 'weaver', 'mercer', ''][floor(detail() * 4)],
-      material: (k, m) => frame.material(k, m),
+      material: (k, m) => (interior || frame).material(k, m),
       block: (i, k, w, d, high = false) => {
-        solids.push([i, k, w, d])
+        solids.push([i, k, w, d, high])
         localBlock(i, k, w, d, high)
       },
-      lamp: (i, j, k, power) => lamps.push([transform([i, j, k]), power]),
+      lamp(i, j, k, power, kind) {
+        const pos = transform([i, j, k])
+        lamps.push([pos, power])
+        if (room) fixtures.push({ pos: new T.Vector3(...pos), power, kind })
+      },
     }
     // Omit only distant scenery that used to stand across the road.
     // Consume its design seed above to preserve existing house identities.
@@ -230,7 +235,11 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       localBlock(0, 0.016, width, 0.2, 'lintel')
       localBlock(0, -depth + 0.05, width, 0.21)
       yield
-      const record = yield* furnishSteps(frame, design)
+      // Even when the street is one mesh, the furniture keeps its own
+      // bounds and dry materials. Only the facade catches the rain.
+      interior.frame.copy(frame.frame)
+      interior.boards = []
+      const record = yield* furnishSteps(interior, design)
       windowLight(
         parent,
         { ...design, leadwork },
@@ -251,6 +260,12 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
         a,
         // The width of its front and how far back it runs, for the map.
         plot: [width, depth],
+        lighting: {
+          viewAt: transform, width, depth, doorX: 0, swing: 1, windowX: 0,
+          windows: [[-width * .305, 1.58, -.62], [width * .305, 1.58, -.62]],
+          sky: new T.Vector3(...transform([0, 1.86, -.54])),
+          solids, lamps: fixtures,
+        },
         approach: [dx, dz, -a, 0.069],
         view: transform(record.view),
         focus: transform(record.focus),
@@ -261,9 +276,10 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
         },
       })
     })
-    if (urban && room) {
+    if (site.parent) frame.complete()
+    if (room) {
       yield
-      frame.complete()
+      interior.complete()
     }
     if (!far && !urban && id !== 'helen' && id !== 'magpie')
       land.way(
@@ -863,6 +879,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     }
   }
   function dispose() {
+    for (const room of rooms) room.lighting?.field?.map.dispose()
     house?.light.map.dispose()
     close?.writer?.dispose()
     stream?.dispose?.()

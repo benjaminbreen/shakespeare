@@ -8,7 +8,7 @@ import { heightAt, slopeAt } from '../world/ground.js'
 import { inside } from '../world/limits.js'
 import { Frame, mul, stocks } from './craft.js'
 
-const { abs, cos, sin, PI, min, max, round, hypot } = Math
+const { abs, cos, sin, PI, min, max, round, floor, hypot } = Math
 const sides = [-1, 1]
 const washes = [0xfff6e5, 0xbac6ce, 0xeec4a5, 0xc6bcae, 0xe9dec0]
 const key = (x, z) => round(x * 100) + '/' + round(z * 100)
@@ -98,67 +98,109 @@ export function cargoSites(district, road, limits, goods = [], folk = []) {
 
 // Make one model of each kind in the street's timber material. The
 // board grain runs up the staves and across the planks of a packing case.
+// Flat gouge cuts used to tally a delivery. The marks are drawn from
+// line segments so they share the timber batch even on a moving case.
+function tally(b, x, y, z, width) {
+  for (const [u, v, w, h] of [
+    [0, 0.6, 0, -0.63], [-0.4, -0.28, 0.38, -0.28],
+    [0, 0.56, 0.37, 0.24], [0.38, 0.25, -0.39, -0.35],
+  ]) {
+    const k = 0.036 / hypot(w - u, h - v)
+    const cut = (a, c, s) => [x + width * (a + s * k * (v - h)), y, z + width * (c + s * k * (w - u))]
+    b.face(cut(u, v, 1), cut(w, h, 1), cut(w, h, -1), cut(u, v, -1),
+      0x683d25, 'wood', [0.04, 0.02], [0.63, 0.8, 1.6, 1.23])
+  }
+}
+
+// Oak staves and split hazel hoops with overlapping, bound ends. See the
+// construction of cask W.71, Exeter excavations, fig. 178. The distribution
+// of lashings and the tally on the head are our own.
 function cask(b) {
   const n = 16, arc = 2 * PI / n
   const radius = h => 0.4 - 0.224 * (h - 0.5) ** 2
   const at = (i, y, r = radius(y)) => [sin(i * arc) * r, y, cos(i * arc) * r]
-  const dye = [0xd59a58, 0xb67544, 0xc88a4a, 0xe1a568, 0xb37746]
-  const bands = [0.067, 0.297, 0.703, 0.933]
+  const dye = [0xdcb47e, 0xc99261, 0xcf9e67, 0xdfb774, 0xba8759]
+  const bands = [0.067, 0.277, 0.723, 0.933]
   for (let i = 0; i < n; i++) {
-    const oak = dye[i % 5]
+    const oak = dye[(i + floor(i / 3)) % 5]
     const grain = 0.43 * sin(i * 4.23)
-    const stave = (a, top, aTone, bTone) => {
-      b.face(at(i + 1, a), at(i + 1, top), at(i, top), at(i, a), oak, 'wood',
-        [0.7 * (top - a), 0.18, i * 0.17], [aTone, bTone, bTone * 0.77, aTone * 0.77])
+    const stave = (a, top, low, high) => {
+      const edge = top - a > 0.081 ? i + 0.033 : i
+      b.face(at(i + 1, a), at(i + 1, top), at(edge, top), at(edge, a), oak, 'wood',
+        [0.59 * (top - a), 0.169, i * 0.17], [low, high, high * 0.78, low * 0.78])
       const { uv } = b.bins.get('wood')
-      for (let k = uv.length - 8; k < uv.length; k += 2) uv[k] += a * 0.7 + grain
+      for (let k = uv.length - 8; k < uv.length; k += 2) uv[k] += a * 0.59 + grain
+      if (edge > i) b.face(at(i, a), at(i + 0.033, a), at(i + 0.033, top), at(i, top), 0x563620, 'wood', null,
+        [0.66, 1.43, 1.34, 0.8])
     }
-    const strip = (y, r, h, t, c, shade) =>
-      b.face(at(i, y, r), at(i + 1, y, r), at(i + 1, h, t), at(i, h, t), c, 'wood', [0.07, 0.02], shade)
-    // The hoops replace the wood underneath. Model the thin upper bevel,
-    // and bake the dirt trapped at the iron into the next length of stave.
+    function strip(y, r, h, t, c, shade) {
+      b.face(at(i, y, r), at(i + 1, y, r), at(i + 1, h, t), at(i, h, t), c, 'wood', [0.08, 0.031, i * 0.027], shade)
+    }
     let from = 0
     for (let j = 0; j <= bands.length; j++) {
-      const to = j === bands.length ? 1 : bands[j] - 0.024
-      const low = j ? 0.96 : 0.36, high = j === bands.length ? 1.15 : 0.72
+      const inner = j === 1 || j === 2
+      const to = j === bands.length ? 0.989 : bands[j] - (inner ? 0.021 : 0.041)
+      const low = j ? 0.93 : 0.43, high = j === bands.length ? 1.18 : 0.56
       if (j === 2) {
         stave(from, 0.5, low, 1.05)
         stave(0.5, to, 1.05, high)
       } else stave(from, to, low, high)
       if (j === bands.length) break
-      const lip = to + 0.047
-      strip(to, radius(to), to + 0.005, radius(to) + 0.01, 0x342720)
-      strip(to + 0.005, radius(to) + 0.01, lip, radius(lip) + 0.01,
-        i === j * 4 ? 0x66524a : 0x504643, [0.62, 0.62, 1.1, 1])
-      from = lip + 0.005
-      strip(lip, radius(lip) + 0.01, from, radius(from), 0x98816a)
+      from = to
+      // The thicker end hoops sit next to a second, narrower rod.
+      for (let k = 0; k < (inner ? 1 : 2); k++) {
+        const y = from, t = y + 0.043
+        const c = tintHoop[(i + 2 * j + k) % 4]
+        strip(y, radius(y), y + 0.009, radius(y) + 0.011, 0x59331e)
+        strip(y + 0.009, radius(y) + 0.011, t - 0.008, radius(t) + 0.012, c, [0.68, 0.61, 1, 1.13])
+        strip(t - 0.008, radius(t) + 0.012, t, radius(t), 0xcba064)
+        if (i === (3 + 5 * j + 7 * k) % n) {
+          // Wraps follow the flat facet to avoid lifting away from the hoop.
+          const loop = (u, v) => {
+            const h = y + 0.043 * v
+            const r = radius(h) + 0.016
+            const a = at(i, h, r), c = at(i + 1, h, r)
+            return [a[0] + u * (c[0] - a[0]), h, a[2] + u * (c[2] - a[2])]
+          }
+          for (let u = 0.15; u < 0.84; u += 0.16)
+            b.face(loop(u, 0), loop(u + 0.115, 0), loop(u + 0.161, 1), loop(u + 0.046, 1),
+              0xebc381, 'wood', null, [0.54, 0.75, 1.28, 0.85])
+        }
+        from = t
+      }
     }
-    // The cut ends surround the recessed head. No diagonal grain across it.
-    b.face(at(i, 1), at(i + 1, 1), at(i + 1, 1, 0.316), at(i, 1, 0.316), oak)
-    b.face(at(i, 1, 0.316), at(i + 1, 1, 0.316), at(i + 1, 0.951, 0.316), at(i, 0.951, 0.316),
-      oak, 'wood', null, [0.83, 0.94, 0.31, 0.24])
+    strip(0.989, radius(0.989), 1, 0.338, 0xf3c38c)
+    strip(1, 0.338, 1, 0.317, oak, [1.06, 0.84, 0.86, 1.22])
+    strip(1, 0.317, 0.951, 0.317, oak, [0.87, 0.94, 0.27, 0.31])
   }
-  // Cut parallel planks just past the inside of the rim, with narrow joints.
-  const end = z => Math.sqrt(0.322 ** 2 - z ** 2)
+  // Cut continuous grain across the recessed, jointed head.
+  const end = z => Math.sqrt(0.321 ** 2 - z ** 2)
   const board = (a, z, color, shade) => {
     const A = end(a), B = end(z)
-    b.face([-A, 0.956, a], [A, 0.956, a], [B, 0.956, z], [-B, 0.956, z],
-      color, 'wood', [A + B, 1.5 * (a - z), a], shade)
+    b.face([-A, 0.956, a], [A, 0.956, a], [B, 0.956, z], [-B, 0.956, z], color, 'wood', null, shade)
+    const { uv } = b.bins.get('wood')
+    uv.splice(-8, 8, 0.5 - A, a, 0.5 + A, a, 0.5 + B, z, 0.5 - B, z)
   }
   for (let i = 0; i < 12; i++) {
     const a = 0.32 * cos(i * PI / 12), z = 0.32 * cos((i + 1) * PI / 12)
     const seam = i % 2 && i < 11
-    board(a, seam ? z + 0.006 : z, dye[Math.floor(i / 2) % 5], i % 2 ? [1, 1, 0.82, 0.82] : [0.96, 0.96, 1, 1])
-    if (seam) board(z + 0.006, z, 0x56331c)
+    board(a, seam ? z + 0.006 : z, dye[floor(i / 2) % 5], i % 2 ? [1, 1, 0.65, 0.65] : [0.92, 0.92, 1, 1])
+    if (seam) board(z + 0.006, z, 0x54311c)
   }
-  b.cyl(0, 0.5, 0.403, 0.04, 0.045, 0.023, 0x543620, 8, [PI / 2, 0, 0], 'wood')
-  b.cyl(0, 0.5, 0.416, 0.032, 0.034, 0.01, 0xd09b60, 8, [PI / 2, 0, 0], 'wood')
+  tally(b, 0.035, 0.957, -0.079, 0.127)
+  b.cyl(-0.088, 0.959, 0.178, 0.027, 0.031, 0.009, 0x65412b, 8, null, 'wood')
+  b.cyl(-0.088, 0.966, 0.178, 0.022, 0.023, 0.01, 0xd5ad71, 8, null, 'wood')
+  const bung = [PI / 2, arc * 0.5, 0]
+  b.cyl(...at(0.5, 0.5, 0.397), 0.04, 0.045, 0.023, 0x543620, 8, bung, 'wood')
+  b.cyl(...at(0.5, 0.5, 0.411), 0.032, 0.034, 0.01, 0xd09b60, 8, bung, 'wood')
 }
+const tintHoop = [0x86532c, 0x7a4629, 0x654123, 0x75492c]
 
 function crate(b) {
-  b.box(0, 0.494, 0, 0.702, 0.975, 0.702, 0x704527, null, 'wood')
+  b.box(0, 0.494, 0, 0.702, 0.975, 0.702, 0x402719, null, 'wood')
   for (let j = -2; j <= 2; j++)
     b.box(0, 0.968, j * 0.145, 0.734, 0.037, 0.141, mul(0xd99b5a, 1 + 0.09 * j), null, 'wood')
+  tally(b, -0.062, 0.988, 0.045, 0.176)
   for (const sign of sides) {
     b.box(0.318 * sign, 0.984, 0, 0.093, 0.05, 0.768, 0xe2ac69, null, 'wood')
     for (const z of [-0.296, 0, 0.296]) {
@@ -173,11 +215,18 @@ function crate(b) {
     for (let j = 0; j < 5; j++) {
       const y = 0.006 + j * 0.192, top = y + 0.185
       b.face([-0.355, y, 0.37], [0.355, y, 0.37], [0.355, top, 0.37], [-0.355, top, 0.37],
-        j % 2 ? 0xd19a5c : 0xc3884d, 'wood', [0.46, 0.22, 0.18 * j], [0.68, 0.73, 0.95, 1.02])
+        [0x91623d, 0xb5845c, 0xd1a870, 0xc89a5f, 0xc18b5b][j], 'wood', [0.46, 0.22, 0.18 * j], [0.68, 0.73, 0.95, 1.02])
     }
     for (const s of sides)
-      b.beam([s * 0.322, 0, 0.38], [s * 0.322, 1, 0.38], 0.087, 0.038, 0xf0b978)
-    b.beam([-0.28, 0.074, 0.38], [0.28, 0.917, 0.38], 0.074, 0.037, 0xdda663)
+      b.beam([s * 0.322, 0, 0.38], [s * 0.322, 1, 0.38], 0.087, 0.038, 0xe9bb87)
+    const lean = i % 2 ? -1 : 1
+    b.beam([-0.255 * lean, 0.123, 0.387], [0.255 * lean, 0.868, 0.387], 0.077, 0.033, 0xdca76b)
+    for (const y of [0.071, 0.919]) {
+      b.beam([-0.282, y, 0.386], [0.282, y, 0.386], 0.083, 0.031, 0xbb8656)
+      for (const x of [-0.18, 0.18])
+        b.face([x - 0.012, y, 0.403], [x, y - 0.013, 0.403], [x + 0.012, y, 0.403], [x, y + 0.014, 0.403],
+          0x655546, 'wood', null, [0.41, 0.59, 1.43, 1.88])
+    }
     for (const s of sides) for (const y of [0.079, 0.916]) {
       const x = s * 0.322
       b.face([x - 0.01, y - 0.012, 0.401], [x + 0.01, y - 0.012, 0.401],

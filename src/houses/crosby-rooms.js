@@ -1,6 +1,9 @@
 // Movable furniture is a proposal. A long board and benches leave a
 // passage from the west screen door to the hearth and the high end.
 import { arch, panel, spill } from './crosby-craft.js'
+import { pitcher as jug, beaker, turned } from '../places/turnery.js'
+import { field } from '../places/joinery.js'
+import { plate } from '../places/plate.js'
 import { candleFlame } from '../places/wicks.js'
 
 const { PI, cos, sin } = Math
@@ -15,32 +18,10 @@ const ivory = 0xffedc5,
   brass = 0xb17e39
 
 function pitcher(b, x, y, z, c) {
-  b.lathe(
-    x,
-    y,
-    z,
-    [
-      [0, 0.082],
-      [0.021, 0.086],
-      [0.051, 0.064],
-      [0.095, 0.099],
-      [0.171, 0.112],
-      [0.237, 0.079],
-      [0.289, 0.05],
-      [0.314, 0.065],
-      [0.322, 0.045],
-      [0.267, 0.043],
-    ],
-    c,
-  )
-  for (let j = 0; j < 7; j++) {
-    const point = (i) => [x + 0.059 + 0.101 * sin((i * PI) / 7), y + 0.205 + 0.071 * cos((i * PI) / 7), z]
-    b.rod(point(j), point(j + 1), 0.014, c, 5)
-  }
-  b.cyl(x, y + 0.285, z, 0.042, 0.042, 0.01, dark, 8)
+  jug(b, x, y, z, 1.21, c)
 }
 function candle(b, x, y, z) {
-  b.lathe(
+  turned(b,
     x,
     y,
     z,
@@ -56,8 +37,7 @@ function candle(b, x, y, z) {
       [0.2, 0.068],
       [0.209, 0.025],
     ],
-    brass,
-    10,
+    brass, 'metal', 12,
   )
   b.cyl(x, y + 0.317, z, 0.028, 0.031, 0.235, ivory, 8)
   candleFlame(b, x, y + 0.433, z, 0.062)
@@ -65,9 +45,10 @@ function candle(b, x, y, z) {
 
 function chest(b, w = 1.35) {
   b.box(0, 0.278, 0, w, 0.476, 0.597, oak, null, 'wood')
+  for (const q of [-1,1]) field(b,q*w*.154,.289,.31,w*.234,.314,elm)
   b.box(0, 0.551, 0, w + 0.062, 0.071, 0.647, elm, null, 'wood')
   for (const s of both) {
-    b.box(s * w * 0.343, 0.3, 0, 0.056, 0.576, 0.655, iron)
+    b.box(s * w * 0.343, 0.3, 0, 0.056, 0.576, 0.655, iron, null, 'metal')
     for (const h of [0.138, 0.31, 0.467]) b.ball(s * w * 0.343, h, 0.333, 0.022, 0.024, 0.018, brass)
   }
   b.box(0, 0.445, 0.322, 0.163, 0.157, 0.045, iron, [0, 0, PI / 4])
@@ -108,7 +89,7 @@ function board(b, w, height, depth, fine = false) {
 }
 
 // Plate 36. A low arch within a square surround, a soot-blackened back
-// and several returns. Set the service pan on the near edge of the stone.
+// and several returns. The andirons hold the billets above the ash.
 function hearth(b) {
   b.box(0, 0.09, 0.473, 3.15, 0.18, 0.963, 0x82715d, null, 'stone')
   b.box(0, 0.907, 0.078, 2.65, 1.51, 0.16, 0x34211c, null, 'brick')
@@ -124,20 +105,26 @@ function hearth(b) {
   for (const h of [2.19, 2.32]) b.box(0, h, 0.279, 3.26, 0.091, 0.409, 0xe0c794)
   for (const s of both) {
     const x = s * 0.817
-    b.box(x, 0.253, 0.541, 0.061, 0.172, 0.612, iron)
-    b.cyl(x, 0.537, 0.794, 0.043, 0.052, 0.741, iron, 8)
-    b.ball(x, 0.899, 0.794, 0.191, 0.198, 0.191, brass)
+    b.box(x, 0.31, 0.541, 0.06, 0.058, 0.612, iron, null, 'metal')
+    for (const side of both) {
+      b.rod([x, .43, .794], [x + .126 * side, .202, .844], .028, iron, 7)
+      b.cyl(x + .126 * side, .2, .844, .032, .044, .042, iron, 8)
+    }
+    b.cyl(x, .233, .276, .026, .036, .12, iron, 8)
+    b.cyl(x, .555, .794, .032, .041, .51, iron, 8, null, 'metal')
+    turned(b, x, .708, .794, [[0,0],[.002,.059],[.023,.064],[.041,.035],[.085,.036],
+      [.111,.08],[.16,.096],[.215,.077],[.247,.03],[.267,.04],[.28,0]], brass, 'metal', 12)
   }
   for (let j = 0; j < 4; j++)
     b.box(
       0.14 * cos(j),
-      0.233 + j * 0.063,
-      0.398,
-      1.261,
+      0.385 + Math.floor(j / 2) * 0.095,
+      0.354 + (j % 2) * 0.228,
+      1.791,
       0.093,
       0.152,
       0x45211a,
-      [0, 0.142 * sin(j), 0.072 * cos(j)],
+      [0, 0.065 * sin(j), 0.016 * cos(j)],
       'wood',
     )
   for (let i = 0; i < 26; i++) {
@@ -153,12 +140,12 @@ function hearth(b) {
       'flame',
     )
   }
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 2; k++) {
     b.wall(
-      [-0.86 + k * 0.086, 0.52 + k * 0.064],
-      [0.78, 0.46 + k * 0.085],
-      0.19,
-      1.43 - k * 0.28,
+      [-0.91 + k * 0.086, 0.49 + k * 0.216],
+      [0.87, 0.45 + k * 0.235],
+      0.23,
+      1.54 - k * 0.81,
       0xffffff,
       'coals',
       undefined,
@@ -202,12 +189,16 @@ function longTable(b) {
   for (let i = 0; i < 5; i++) {
     const x = -1.17 + i * 0.63,
       z = i % 2 ? 0.29 : -0.31,
-      ht = i === 4 ? 0.861 : 0.837
-    b.cyl(x, ht, z, 0.149, 0.126, 0.039, 0xa49985, 16)
-    b.cyl(x, ht + 0.022, z, 0.113, 0.115, 0.008, 0xb5b29d, 14)
-    b.cyl(x + 0.21, ht + 0.081, z + 0.08, 0.058, 0.05, 0.151, 0xa26c3b, 10)
-    b.cyl(x + 0.21, ht + 0.159, z + 0.08, 0.047, 0.047, 0.007, dark, 10)
+      ht = i === 4 ? 0.856 : 0.83
+    turned(b,x,ht,z,[[0,.071,.28],[.009,.118,.64],[.03,.141],[.036,.165],[.041,.165,1.18],
+      [.04,.138],[.02,.115,.57],[.015,.092],[.014,.001]],0xbfb5a1,'metal',16)
+    beaker(b,x+.212,ht,z+.082,i%2 ? 0x979896 : 0x93462a,i%2)
+    const side = z>0 ? 1 : -1
+    b.box(x-.193,ht+.007,z+.055*side,.022,.012,.239,0x704026,[0,-.053,0])
+    b.oval(x-.186,ht+.011,z-.088*side,.054,.016,.085,0x99603c)
   }
+  // The salt stands farther up the board, above the trenchers.
+  plate(b,.445,.83,.021,.81,0xc7ae82,2)
   pitcher(b, 1.74, 0.86, 0.12, 0xa36a32)
   candle(b, -1.78, 0.829, 0.04)
 }

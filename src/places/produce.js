@@ -1,0 +1,111 @@
+import { raw } from '../players/geometry.js'
+
+// Rings for the equator, shoulder and crown of each fruit. Width is one
+// diameter. A single mesh for each shape is stamped into the stall batch.
+const { sin, cos, PI, min, max } = Math
+function fruit(bottom, sections, crown) {
+  const pos = [0, bottom, 0], index = [], tints = [0.42, 0.26, 0.22]
+  const n = 7
+  const point = (i, j) => 1 + j * n + (i % n)
+  for (let j = 0; j < sections.length; j++) {
+    const [y, radius, lean, light] = sections[j]
+    for (let i = 0; i < n; i++) {
+      const a = 2 * PI * i / n
+      const r = radius * (1 + 0.052 * sin(a * 3.0 + y))
+      pos.push(lean + r * sin(a), y + 0.018 * sin(3 * a + 0.7), r * cos(a))
+      // A warm cheek and a patch of green where the light falls away.
+      const blush = max(0, cos(a - 0.74))
+      tints.push(light * (1.12 - 0.29 * blush), light * (0.64 + 1.48 * blush), light * (0.89 - 0.43 * blush))
+      const u = point(i, j), v = point(i + 1, j)
+      if (j === 0) index.push(u, 0, v)
+      else index.push(u - n, v - n, v, u - n, v, u)
+    }
+  }
+  const tip = pos.length / 3, j = sections.length - 1
+  pos.push(sections[j][2], crown, 0)
+  tints.push(0.37, 0.33, 0.18)
+  for (let i = 0; i < n; i++) index.push(point(i, j), point(i + 1, j), tip)
+  return { mesh: raw(pos, new Float32Array(2 * pos.length / 3), index), tints }
+}
+const apple = fruit(-0.404, [
+  [-0.364, 0.263, 0.008, 0.54], [-0.077, 0.473, 0, 0.89], [0.224, 0.485, -0.016, 1.3],
+  [0.439, 0.253, -0.02, 1.56],
+], 0.32)
+const pear = fruit(-0.462, [
+  [-0.37, 0.352, 0, 0.59], [-0.114, 0.49, 0, 0.81], [0.16, 0.44, 0.005, 1.11],
+  [0.536, 0.236, 0.047, 1.42], [0.727, 0.139, 0.111, 1.53],
+], 0.731)
+
+export function orchard(b, x, y, z, size, color, long, angle, leaf = false) {
+  const { mesh, tints } = long ? pear : apple
+  const lean = (long ? 0.57 : 0.33) * sin(angle * 8.15 + z * 31)
+  b.add(mesh, x, y, z, size, size, size, color, [0, angle, lean])
+  const c = b.bins.get('base').color
+  const s = long ? 0.39 : 1
+  for (let i = 0, k = c.length - tints.length; i < tints.length; i++, k++)
+    c[k] *= min(1.82, 1 + s * (tints[i] - 1))
+  const u = cos(angle) * size, v = -sin(angle) * size
+  const a = long ? 0.695 : 0.314, d = long ? 0.104 : -0.018
+  const along = d * cos(lean) - a * sin(lean)
+  const x0 = x + along * u, z0 = z + along * v
+  const h = y + (a * cos(lean) + d * sin(lean)) * size
+  const q = 0.084 - 0.24 * sin(lean)
+  const tip = [x0 + q * u, h + 0.24 * size * cos(lean), z0 + q * v]
+  b.rod([x0, h - 0.021 * size, z0], tip, 0.03 * size, 0x644121, 3, 0.021 * size)
+  if (leaf) {
+    const blade = (f, d, drop) => [tip[0] + u * f - d * v, tip[1] - drop * size, tip[2] + v * f + d * u]
+    b.face(blade(0, 0, 0.04), blade(0.25, -0.128, -0.04), blade(0.55, 0, 0.176), blade(0.28, 0.095, 0.116),
+      0x789647, 'base', null, [0.36, 1.31, 0.83, 0.53])
+  }
+}
+
+// A fish lies on its side. The back is dark, the belly almost white.
+// The same sections can hang from a line with a smoked, amber skin.
+function catchShape() {
+  const pos = [], index = [], fresh = [], smoked = []
+  const profiles = [
+    [-0.212, 0.014, 0.008], [-0.15, 0.021, 0.013], [-0.062, 0.049, 0.028],
+    [0.042, 0.071, 0.041], [0.137, 0.066, 0.042], [0.205, 0.046, 0.034], [0.264, 0.006, 0.005],
+  ]
+  const n = 10
+  for (let j = 0; j < profiles.length; j++) {
+    const [z, w, h] = profiles[j]
+    for (let k = 0; k < n; k++) {
+      const angle = 2 * PI * k / n, a = sin(angle)
+      const i = j * n + k, next = j * n + (k + 1) % n
+      pos.push(w * a, h * cos(angle), z)
+      const light = 0.83 + 0.17 * cos(angle) + 0.03 * sin(k * 2 + j * 3)
+      const cold = a < -0.45 ? [0.047, 0.143, 0.164] : a < 0.21 ? [0.296, 0.533, 0.541] : [0.861, 0.854, 0.716]
+      const warm = a < -0.45 ? [0.201, 0.065, 0.023] : a < 0.21 ? [0.565, 0.227, 0.069] : [0.86, 0.535, 0.251]
+      for (let t = 0; t < 3; t++) {
+        fresh.push(cold[t] * light)
+        smoked.push(warm[t] * light)
+      }
+      if (j) index.push(i - n, i, next, i - n, next, next - n)
+    }
+  }
+  return { mesh: raw(pos, new Float32Array(2 * pos.length / 3), index), fresh, smoked }
+}
+const catchModel = catchShape()
+
+export function fish(b, smoked = false) {
+  const ink = smoked ? 0x803e20 : 0x345257
+  const gleam = smoked ? 0xfbc47b : 0xd1e5e0
+  b.add(catchModel.mesh, 0, 0, 0, 1, 1, 1, 0xffffff)
+  const rgb = b.bins.get('base').color, dye = smoked ? catchModel.smoked : catchModel.fresh
+  for (let i = 0, k = rgb.length - dye.length; i < dye.length; i++) rgb[k++] *= dye[i]
+  for (const s of [-1, 1]) {
+    b.face([-s * 0.001, 0.001, -0.156], [s * 0.017, 0.006, -0.175],
+      [s * 0.067, 0.013, -0.271], [0, 0.003, -0.224], ink, 'base', null, [0.63, 1.31, 1.08, 0.56])
+    b.face([s * 0.045, 0.031, 0.126], [s * 0.059, 0.024, 0.083],
+      [s * 0.098, 0.034, 0.026], [s * 0.054, 0.036, 0.066], ink, 'base')
+  }
+  for (let i = 0; i < 6; i++) {
+    const z = 0.114 - 0.031 * i, w = 0.011 + 0.004 * sin(i)
+    const y = 0.044 + 0.004 * sin(0.8 * i + 0.96) - 0.009 * (i / 5) ** 2
+    b.face([-w, y, z], [w * 0.2, y, z + 0.008], [2 * w, y - 0.006, z - 0.012],
+      [w * 0.2, y, z], gleam, 'base', null, [0.27, 1.28, 0.56, 0.65])
+  }
+  b.oval(-0.007, 0.035, 0.19, 0.034, 0.009, 0.034, gleam)
+  b.oval(-0.007, 0.038, 0.19, 0.021, 0.008, 0.021, 0x251e18)
+}
