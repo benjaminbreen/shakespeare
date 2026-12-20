@@ -117,7 +117,7 @@ export function meeting(cast, who, other, mode = 'walk', side = 0, fast = true) 
     hits: 0,
   }
 }
-function walls(s, blocks, limits, beyond) {
+function walls(s, blocks, limits, beyond, movers) {
   const r = s.r
   const width = limits?.x ?? 3.62,
     depth = limits?.z ?? 13
@@ -163,6 +163,52 @@ function walls(s, blocks, limits, beyond) {
       s.z += dz * (r / d - 1)
     }
   }
+  if (movers) for (const m of movers) clear(s, m)
+}
+// Things that move but are not people: a horse, a cart, a pen of pigs. Each
+// is an oriented box { x, z, a, w, l } facing (sin a, cos a), with w its half
+// width and l its half length. A person other than Will keeps `room` farther
+// off. A body that strays inside is put back on the nearest side, and one
+// pressed square against an end slips a little to the side it already leans
+// to, so two waiting parties cannot hold each other for ever.
+function clear(s, m) {
+  if (s.away || (!s.index && (s.y || 0) > (m.top ?? 1.4))) return
+  const c = cos(m.a),
+    n = sin(m.a)
+  const dx = s.x - m.x,
+    dz = s.z - m.z
+  const u = dx * c - dz * n,
+    v = dx * n + dz * c
+  const r = s.r + (s.index ? m.room || 0 : 0)
+  if (abs(u) >= m.w + r || abs(v) >= m.l + r) return
+  const cu = clamp(u, -m.w, m.w),
+    cv = clamp(v, -m.l, m.l)
+  let eu = u - cu,
+    ev = v - cv
+  const d = hypot(eu, ev)
+  let U = u,
+    V = v
+  if (d > 1e-6) {
+    if (d >= r) return
+    U = cu + (eu * r) / d
+    V = cv + (ev * r) / d
+  } else if (m.w - abs(u) < m.l - abs(v)) U = (u < 0 ? -1 : 1) * (m.w + r)
+  else V = (v < 0 ? -1 : 1) * (m.l + r)
+  if (s.index && abs(V) > m.l && abs(U) < m.w) U += (u < 0 ? -1 : 1) * 0.012
+  s.x = m.x + U * c + V * n
+  s.z = m.z - U * n + V * c
+}
+// A mover seen by the steering as a row of round neighbours along its length,
+// so people walk round a cart instead of into it.
+function discs(m) {
+  const k = max(1, Math.ceil(m.l / max(0.2, m.w))),
+    out = []
+  const r = m.w + (m.room || 0)
+  for (let i = 0; i < k; i++) {
+    const f = k === 1 ? 0 : -m.l + m.w + ((2 * (m.l - m.w)) * i) / (k - 1)
+    out.push({ x: m.x + f * sin(m.a), z: m.z + f * cos(m.a), r, index: -1, speed: m.speed || 0, vx: 0, vz: 0, away: false })
+  }
+  return out
 }
 function selectAction(a, force, slant, speed) {
   if (!a.index) return 'check'
@@ -322,6 +368,12 @@ function contacts(sim, p) {
     s.neighbours = []
     s.distant = hypot(p.x - s.x, p.z - s.z) > 52
   }
+  for (const m of sim.movers || []) {
+    const near = order.filter((s) => s.index && abs(s.x - m.x) < m.l + 2.5 && abs(s.z - m.z) < m.l + 2.5)
+    if (!near.length) continue
+    const round = discs(m)
+    for (const s of near) s.neighbours.push(...round)
+  }
   for (let i = 0; i < order.length; i++)
     for (let j = i + 1; j < order.length; j++) {
       let a = order[i],
@@ -389,7 +441,7 @@ export function tick(sim, input, blocks, emit) {
     s.prep = ease(s.prep, alert, alert > 0 ? 13 : 22)
     s.x += s.vx * DT
     s.z += s.vz * DT
-    walls(s, blocks, sim.limits, sim.beyond)
+    walls(s, blocks, sim.limits, sim.beyond, sim.movers)
   }
   for (let pass = 0; pass < 3; pass++) {
     if (pairs) {
@@ -398,7 +450,7 @@ export function tick(sim, input, blocks, emit) {
       for (let i = 0; i < sim.people.length; i++)
         for (let j = i + 1; j < sim.people.length; j++)
           bump(sim, sim.people[i], sim.people[j], DT, emit, pass)
-    for (const s of sim.people) if (!s.away && (!pass || !s.distant)) walls(s, blocks, sim.limits, sim.beyond)
+    for (const s of sim.people) if (!s.away && (!pass || !s.distant)) walls(s, blocks, sim.limits, sim.beyond, sim.movers)
   }
   for (const s of sim.people) {
     if (s.away) continue
