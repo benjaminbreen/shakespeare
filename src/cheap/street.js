@@ -137,6 +137,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
         if (world.active() && !world.period)
           out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
         if (tabby.c) out.push({ x: tabby.c.x, y: 0.16, z: tabby.c.z, r: 0.24, thing: creatures.cat })
+        out.push(...life.things())
         for (const flock of life.flocks)
           if (flock.mesh.visible)
             for (const o of flock.birds)
@@ -149,6 +150,7 @@ export function street(place, actor, shadow, wardrobe, book, ui) {
   const { sim, score, will } = world
   const { crowd: group, things: animals } = people.groups
   const life = market(animals, place.seed)
+  life.attach(sim, people.effect)
   const tabby = catAtCheap(animals)
   const leaf = looseSheet(animals, world, book, ui, people.effect)
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
