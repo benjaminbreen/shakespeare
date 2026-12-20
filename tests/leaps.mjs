@@ -5,7 +5,7 @@ import { makePerson } from '../src/players.js'
 import { pose } from '../src/lab/performance.js'
 import { figure, DT } from '../src/lab/encounter.js'
 import { agility, actionPose } from '../src/play/agility.js'
-import { staging } from '../src/play/scaffold.js'
+import { staging, scaffolding } from '../src/play/scaffold.js'
 
 // Exercise the real bones across the transition from planted to free feet.
 const will = roll.find((d) => d.name === 'Will')
@@ -34,7 +34,7 @@ function play(
   const sounds = []
   const actions = agility(
     s,
-    !roam,
+    roam ? null : scaffolding,
     (k) => sounds.push(k),
     () => loft,
   )

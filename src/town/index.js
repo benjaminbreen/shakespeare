@@ -63,17 +63,16 @@ export function town(spec) {
   const props = goods
     ? streetProps(things, world, actor, ui, effect, entries, goods)
     : streetProps(things, world, actor, ui, effect, entries)
-  const moves = agility(
-    will,
-    !!climb.scaffold,
-    effect,
-    () => !!roomAt(will.x, will.z) || !!ground.covered?.(will.x, will.z),
-  )
+  // Will keeps to the place's own ground where it gives one, as a person
+  // of a later zone keeps to zone.open (src/lab/encounter.js).
+  if (ground.free) will.zone = { id: 'footing', open: (x, z, r) => ground.free(x, z, r, will.y) }
+  const indoors = ground.indoors || ((x, z) => !!roomAt(x, z) || !!ground.covered?.(x, z))
+  const moves = agility(will, climb, effect, () => indoors(will.x, will.z))
   moves.setCourse({
-    decks: climb.decks || [],
+    ...climb.course,
     scale: actor.height,
     heading: ui.heading,
-    clear: (x, z) => !blocked(world.layout, x, z, 0.31, Infinity),
+    clear: climb.course?.clear || ((x, z) => !blocked(world.layout, x, z, 0.31, Infinity)),
   })
   const farWalkers = distant(crowd, folk.length, heightAt)
   // Faces near enough to read are built at the same detail as Will's.
@@ -111,8 +110,10 @@ export function town(spec) {
     }
     spec.effect?.(name, s)
   }
-  // The floor under a point: a room's floor, or the ground.
+  // The floor under a point: the place's own floor, or a room's floor,
+  // or the ground.
   const floorAt = (x, z, lift) => {
+    if (ground.floor) return ground.floor(x, z)
     const room = roomAt(x, z)
     return room?.street ? room.baseY + room.floor : (room ? lift : 0.001) + heightAt(x, z)
   }
@@ -124,6 +125,24 @@ export function town(spec) {
     actor.root.position.set(x, floorAt(x, z, 0.036), z)
     scene.warped?.()
     acc = 0
+  }
+  // Will walks in from another walk mid-stride. His feet come with him,
+  // turned into this walk's numbers: `move(x, z)` gives a point, `spin(x,
+  // z)` a velocity, and `turn` is added to every heading.
+  function stride(body, move, spin, turn) {
+    const feet = body?.feet
+    if (feet) {
+      ;[feet.x, feet.z] = move(feet.x, feet.z)
+      if (feet.yaw !== undefined) feet.yaw += turn
+      if (feet.vx !== undefined) [feet.vx, feet.vz] = spin(feet.vx, feet.vz)
+      for (const a of feet.legs) {
+        ;[a.x, a.z] = move(a.x, a.z)
+        a.yaw += turn
+        if (a.goalX !== undefined) [a.goalX, a.goalZ] = move(a.goalX, a.goalZ)
+        if (a.goalYaw !== undefined) a.goalYaw += turn
+      }
+    }
+    figures[0].body = body || {}
   }
   // A change of hour: some go home, the rest are moved clear of the
   // day's layout. Returns the solid boxes for the hour.
@@ -260,12 +279,20 @@ export function town(spec) {
     scene.frame?.(steps, eye, away)
   }
   // Will goes elsewhere (`on`), or comes back. While he is away the
-  // people keep their day and the place is seen only through `apart`.
+  // people keep their day, no one gives way to him, and the place is
+  // seen only through `apart`.
   function leave(on = true) {
+    will.away = on
     if (!on) return
     aim(false)
     if (focus) figures[focus.index].body = {}
     focus = null
+  }
+  // Will steps out of the place without leaving it, into a boat or onto
+  // any other ride, and back. The place goes on through `apart`.
+  function aboard(on) {
+    will.away = on
+    if (!on) figures[0].body = {}
   }
   // A frame of the place while Will is away, seen from `eye` (a boat on
   // the river, say). The people go about their day. Will's own figure is
@@ -283,7 +310,7 @@ export function town(spec) {
     if (steps) around(steps, eye, true)
     for (const a of onStreet) {
       const f = figures[a.index]
-      if (f) f.actor.root.visible = distance(a, eye) < detail && !!f.body.feet
+      if (f) f.actor.root.visible = distance(a, eye) < detail && !!f.body.feet && (!scene.shown || scene.shown(a, eye))
     }
   }
   // What Will can act on now: a ladder, a thing to pick up, the place's
@@ -330,7 +357,8 @@ export function town(spec) {
       root.visible =
         distance(a, will) < detail &&
         !!figures[a.index].body.feet &&
-        hypot(a.x - cam.position.x, a.z - cam.position.z) > 0.59
+        hypot(a.x - cam.position.x, a.z - cam.position.z) > 0.59 &&
+        (!scene.shown || scene.shown(a, will))
     }
     return s
   }
@@ -377,7 +405,7 @@ export function town(spec) {
       if (!cards.has(s))
         cards.set(s, card?.(s) || { kind: proper(s.title || s.job || 'passer-by'), name: s.name, note: '' })
       const h = actor.height
-      out.push({ x: s.x, y: 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
+      out.push({ x: s.x, y: actor.root.position.y + 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
     }
     scene.things?.(out)
     for (const item of will.props?.items || [])
@@ -401,6 +429,8 @@ export function town(spec) {
     run,
     apart,
     leave,
+    aboard,
+    stride,
     near,
     update,
     // Trade and conversation can follow the same person through a crowd.
@@ -415,6 +445,14 @@ export function town(spec) {
     // The person Will is talking to, posed facing him until the talk ends.
     attend(s) {
       focus = s
+    },
+    // Will speaks to someone: they stop, turn to him and stay while the
+    // talk lasts. Returns their figure, for the camera.
+    meet(s) {
+      focus = s
+      s.stay = sim.clock + 1.23
+      s.memory.visits++
+      return fetchActor(s).actor
     },
     get onStreet() {
       return onStreet

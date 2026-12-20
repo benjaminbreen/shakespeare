@@ -12,7 +12,7 @@ const root = new Group(),
   will = makePerson('will', 36)
 const p = will.root.position,
   s = { speed: 0, vx: 0, vz: 0, angle: 0 }
-const g = { p, traveller: s, moving: 0 }
+const g = { p, walker: s, moving: 0 }
 const course = agility(
   s,
   false,

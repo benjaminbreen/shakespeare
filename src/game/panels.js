@@ -138,7 +138,7 @@ export function help() {
    ['Scroll', 'Zoom'],
    ['V', 'Change view'],
    ['E', 'Interact'],
-   ...(place.props ? [['Q', 'Throw or thrust'], ['C', 'Put down']] : []),
+   ...(G.props ? [['Q', 'Throw or thrust'], ['C', 'Put down']] : []),
    ['T', 'Time of day'],
    ['G', 'Travel · The Magpie'],
    ['I', 'Will’s satchel & skills'],

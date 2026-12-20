@@ -114,7 +114,7 @@ export function magpie({ root, yard, recipe }, game) {
     }
   }
   function update(t, dt, current) {
-    const { p, moving, traveller: s, thief } = current
+    const { p, moving, walker: s, thief } = current
     const grip = s.motion.grip
     if (!current.mode && !done) {
       if (clock.day() !== day && !thief.count && !thief.busy) start(current)
@@ -163,14 +163,14 @@ export function magpie({ root, yard, recipe }, game) {
         meter: min(1, listening / 3.15),
       }
     }
-    const grip = g.traveller.motion.grip
+    const grip = g.walker.motion.grip
     if (grip?.kind === 'slip') return route
     if (
       guard.hint &&
       (guard.danger ||
         guard.locked ||
         guard.option ||
-        (g.traveller.y >= 2.1 && g.p.z < -6) ||
+        (g.walker.y >= 2.1 && g.p.z < -6) ||
         (!route?.text && g.p.z < -5))
     )
       return { text: guard.hint, meter: guard.meter, danger: guard.danger }

@@ -1,22 +1,16 @@
-// Will: his figure, how he walks outside the City and how he carries
-// himself. Where he may stand is up to the place he is in.
-import { onDeck } from '../play/route.js'
-import { agility, actionPose } from '../play/agility.js'
+// Will: his figure, where he is put down, and how the keys steer him.
+// The town of the place he is in (src/town/) walks, climbs and poses him,
+// the same in every place. A ride takes him out of it and seats him.
 import { makePerson } from '../players.js'
-import { carriage, habits } from '../players/manner.js'
 import { unpack, castFromLink } from '../people.js'
 import { contact } from '../inn.js'
-import { footfall } from '../sound.js'
-import { G, PI, sin, cos, hypot, max, clamp } from './session.js'
+import { G, PI, sin, cos, hypot, max, clamp, vec } from './session.js'
 import { scene } from './stage.js'
 import { regard, steady } from './camera.js'
 import { roam } from './panels.js'
 
 // A figure made in the Character Lab, or a whole company, arrives in the link.
-export let fitting, wardrobe, roamMoves
-let vx = 0,
-  vz = 0
-const manner = {}
+export let fitting, wardrobe
 
 export function townsperson(kind, slot) {
   return makePerson(
@@ -39,11 +33,6 @@ export function shadeWill() {
   scene.add(G.will.root)
 }
 
-// Jumps, climbs and landings on the walks outside the City.
-export function startPlayer() {
-  roamMoves = agility(G.traveller, false, footfall, inRoom)
-}
-
 // Is Will under a roof.
 export const inRoom = () => {
   const room = G.place.roomAt(G.p.x, G.p.z)
@@ -51,35 +40,38 @@ export const inRoom = () => {
 }
 
 export function place(x, z, a, tilt, level, onFoot = false) {
-  G.place.props?.warp()
   if (!onFoot) steady()
-  roamMoves.reset()
-  roamMoves.setCourse({ ...G.place.course, heading: () => G.yaw })
-  G.traveller.diving = false
-  Object.assign(G.traveller, { vx: 0, vz: 0, angle: PI - a, speed: 0 })
-  G.p.set(x, G.place.setDown(x, z, level), z)
+  // Setting down also tells a house which floor Will is on.
+  G.place.setDown(x, z, level)
+  G.town.warp(x, z, PI - a)
+  G.walker.diving = false
   G.yaw = a
   G.pitch = tilt
   G.will.root.rotation.y = PI - a
-  G.city?.warp(x, z, PI - a)
   if (!onFoot) G.place.stream?.update(G.p, true)
-  vx = vz = G.moving = 0
+  G.moving = 0
   if (!onFoot) G.boom = G.zoom
 }
 
 const held = (...codes) => (codes.some((c) => G.keys.has(c)) ? 1 : 0)
+const afloat = vec()
 export function walk(dt) {
-  const { city, p, traveller } = G
-  if (city && city.world.period !== G.period) G.place.blocks = city.day(G.period)
-  if (G.ride || G.mode) {
-    traveller.vx = traveller.vz = 0
-    city?.run(dt, { x: 0, z: 0 }, G.mode)
-    vx = vz = G.moving = 0
+  const { town, p } = G
+  if (town.world.period !== G.period) town.day(G.period)
+  // Aboard, Will is out of the town. It goes on as seen from the boat.
+  if (G.ride) {
+    town.apart(dt, G.will.root.getWorldPosition(afloat))
+    G.moving = 0
+    return
+  }
+  if (G.mode) {
+    town.run(dt, { x: 0, z: 0 }, G.mode)
+    G.moving = 0
     return
   }
   // Cross the sill before posing Will and framing the shot. Moving
   // during the prompt update left one empty frame in the street.
-  const actor = city?.world.will || traveller
+  const actor = G.walker
   const grip = actor.motion.grip
   if (grip?.kind === 'window' && grip.q === 1) {
     place(...grip.landing, 0.08)
@@ -102,86 +94,27 @@ export function walk(dt) {
         : inRoom()
           ? 1.66
           : 2.14) / max(1, hypot(x, f))
-  if (city) {
-    const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k }
-    // The City poses Will from his own record, so the look goes there.
-    const w = city.world.will,
-      view = regard(),
-      ease = 1 - Math.exp(-6 * dt)
-    w.look = (w.look || 0) + ((view?.yaw || 0) - (w.look || 0)) * ease
-    w.tilt = view?.pitch || 0
-    city.run(dt, input, G.mode)
-    G.moving = city.world.will.speed
-    if (G.moving > 0.05) roam()
-    return
-  }
-  traveller.handsBusy = !!G.props?.held
-  traveller.carryingBarrel = G.props?.held === 'barrel'
-  const steps = Math.ceil(dt / 0.017)
-  const ox = p.x, oz = p.z
-  const clear = (x, z) => {
-    if (!G.place.free(x, z, 0.282, traveller.y)) return false
-    for (const m of G.residents) {
-      const v = m.root.position
-      if (!m.path && Math.abs(v.y - p.y) < 1.8 && hypot(x - v.x, z - v.z) < 0.58) return false
-    }
-    return true
-  }
-  // Resolve horizontal contact on each gravity step, so fast descents
-  // still meet the lip and a grip can take over either axis mid-frame.
-  for (let i = 0; i < steps; i++) {
-    const h = dt / steps
-    traveller.x = p.x
-    traveller.z = p.z
-    roamMoves.drive((x * cos(yaw) + f * sin(yaw)) * k, (x * sin(yaw) - f * cos(yaw)) * k, 10, h)
-    vx = traveller.vx
-    vz = traveller.vz
-    p.x = traveller.x
-    p.z = traveller.z
-    // Clear a lip that was just under the feet. Without this the wall
-    // would catch the player's radius as soon as he started to fall.
-    if (G.place.course && traveller.motion.air && !traveller.motion.grip && !traveller.diving) {
-      for (const b of G.place.course.decks) {
-        if (b.overhead || traveller.y >= b.top || !onDeck(b, p.x, p.z, 0.282)) continue
-        const dx = p.x - b.x, dz = p.z - b.z
-        if (Math.abs(dx) - b.w / 2 > Math.abs(dz) - b.d / 2)
-          p.x = b.x + Math.sign(dx) * (b.w / 2 + 0.285)
-        else p.z = b.z + Math.sign(dz) * (b.d / 2 + 0.285)
-      }
-    }
-    if (vx && clear(p.x + vx * h, p.z)) p.x += vx * h
-    if (vz && clear(p.x, p.z + vz * h)) p.z += vz * h
-  }
-  traveller.x = p.x
-  traveller.z = p.z
-  if (traveller.motion.grip) G.will.root.rotation.y = traveller.angle
-  G.moving = hypot(p.x - ox, p.z - oz) / max(dt, 0.001)
+  const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k }
+  // The town poses Will from his own record, so the look goes there.
+  const view = regard(),
+    ease = 1 - Math.exp(-6 * dt)
+  actor.look = (actor.look || 0) + ((view?.yaw || 0) - (actor.look || 0)) * ease
+  actor.tilt = view?.pitch || 0
+  town.run(dt, input, G.mode)
+  G.moving = actor.speed
+  // A house keeps the floor Will is on, upstairs or down.
+  if (G.district?.house) G.district.house.level = G.place.groundAt(p.x, p.z)
   if (G.moving > 0.05) {
     G.inspecting = false
-    G.will.root.rotation.y = traveller.angle
     roam()
   }
-  traveller.speed = G.moving
-  const floor = G.place.groundAt(p.x, p.z)
-  if (G.district?.house) G.district.house.level = floor
-  p.y = traveller.y + floor
 }
 
-// Will's own pose outside the City: his step, his seat on a ride, his
-// habits and the lean of his walk, and his shadow.
+// Will seated on a ride: in the wherry, his feet on the boards.
 export function pose(dt) {
-  const { will, traveller, ride, mode, t, p, avatarShade } = G
-  const side = will.update(t, dt, G.moving, ride ? 'sit' : 'idle', undefined, { look: regard(), ...G.thief.face })
-  if (side && !ride && !mode && !traveller.motion.air) footfall('step', traveller, side)
-  if (ride) ride.seat()
-  else if (!G.city) {
-    habits(will, manner, dt, !!mode || G.moving > 0.09 || !!traveller.y)
-    carriage(will, manner, dt, t, mode ? 0 : traveller.vx, mode ? 0 : traveller.vz, !traveller.y)
-    actionPose(will, traveller)
-    if (!mode) G.place.props?.update(dt, p, traveller)
-  }
-  const deck = roamMoves.floor()
-  avatarShade.visible = !ride && (!traveller.motion.grip || traveller.motion.grip.kind === 'roll')
-  avatarShade.position.set(p.x, p.y - traveller.y + deck + 0.015, p.z)
-  avatarShade.material.opacity = 0.9 / (1 + max(0, traveller.y - deck) * 2.5)
+  const { will, ride, t, avatarShade } = G
+  if (!ride) return
+  will.update(t, dt, 0, 'sit', undefined, { look: regard(), ...G.thief.face })
+  ride.seat()
+  avatarShade.visible = false
 }

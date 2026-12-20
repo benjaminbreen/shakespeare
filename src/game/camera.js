@@ -152,7 +152,7 @@ export function camera(dt) {
   } else {
     if (ride) will.root.getWorldPosition(anchor)
     else anchor.copy(p)
-    const state = city?.world.will || G.traveller
+    const state = G.walker
     const lift = ride ? 0 : state.y || 0
     const follow = state.motion?.climb ? 16 : 11
     cameraLift = damp(cameraLift, lift, follow, dt)
