@@ -8,7 +8,7 @@ import { random, pick } from '../players/random.js'
 import { Batch, tau, tint } from '../players/geometry.js'
 import { sweep, sheet } from '../players/sculpt.js'
 import { drape } from '../players/drape.js'
-import { kinds } from '../players/surface.js'
+import { kinds, fitWear } from '../players/surface.js'
 import { armour, onDuty, headpiece } from './costumes-arms.js'
 import { jewels } from './jewels.js'
 import { blackwork, wing } from './costumes-sleeves.js'
@@ -352,6 +352,9 @@ function needlework(person, role) {
     }
     b.bins.clear()
     indices.length = weights.length = 0
+    // The cloth marks were measured before these pieces were sewn on.
+    g.deleteAttribute('worn')
+    fitWear(mesh, true)
     mesh.boundingSphere.radius = d.armed ? 1.64 : 1.37
   }
   return { piece, arm, hat, onBody, finish }
