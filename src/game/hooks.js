@@ -12,7 +12,7 @@ import { world, cam, renderer, lite, scene } from './stage.js'
 import { wardrobe, inRoom, place } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
 import { tips } from './pointer.js'
-import { cast, ferryman, words, heard, read } from '../places/bankside.js'
+import { bank, ferryman, heard, read } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
 import { frame, toLocal } from '../world/thames.js'
 import { paused } from './front.js'
@@ -134,6 +134,8 @@ export function startHooks() {
       theft: G.thief?.debug(),
       house: G.place.household?.debug(G.p),
       city: G.city?.debug(),
+      // The people of a place outside the City (the City's are under `city`).
+      town: G.city ? undefined : G.town.debug(),
       writing: G.district?.close?.writer?.group.visible,
       merchant: G.writing?.near()?.id,
       equipment: G.writing?.worn(),
@@ -170,7 +172,7 @@ export function startHooks() {
       read,
       draws: renderer.info.render.calls,
       tri: renderer.info.render.triangles,
-      profiles: wardrobe ? [G.will, ...cast, ferryman].map((p) => p.profile) : undefined,
+      profiles: wardrobe ? [G.will.profile, ...bank.town.world.folk.map((s) => s.d), ferryman.profile] : undefined,
       t: G.t,
       ready: G.ready,
     })
@@ -214,13 +216,7 @@ export function startHooks() {
       [G.will, 'Will'],
       ...(G.place.heist ? [[G.place.heist.guard.actor, 'Ned', 'Watchman']] : []),
       ...(G.place.household?.people || []).filter((m) => m.root.visible).map((m) => [m, m.name, m.trade]),
-      ...(G.city
-        ? G.city.portraits()
-        : G.residents.map((m) => [
-            m,
-            G.place.who(m)?.name || words[m.line]?.[0] || m.kind,
-            m.story || m.line,
-          ])),
+      ...G.town.portraits(),
     ]
     const framing = {
       face: [0.075, 0, 0.82, 27],

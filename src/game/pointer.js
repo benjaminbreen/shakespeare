@@ -5,7 +5,6 @@ import { watch } from '../things/labels.js'
 import * as picture from '../finish.js'
 import { G, vec } from './session.js'
 import { world, cam } from './stage.js'
-import { words } from '../places/bankside.js'
 
 export let tips
 
@@ -16,7 +15,6 @@ const willCard = {
   name: 'William Shakespeare',
   note: 'Twenty-nine years old this October. Venus and Adonis, printed this year, is the first book to carry his name.',
 }
-const cards = new Map()
 
 function sightline(px, py) {
   const r = world.getBoundingClientRect()
@@ -27,26 +25,14 @@ function sightline(px, py) {
 
 export function startPointer() {
   watch(() => {
-    const { will, p, city } = G
+    const { will, p } = G
     const out = []
     const stand = (o, h, thing) => out.push({ x: o.x, y: o.y + 0.86 * h, z: o.z, r: 0.3, tall: 0.82 * h, thing })
     if (will.root.visible && !G.first && !G.ride) stand(p, will.height, willCard)
-    if (city) return out.concat(city.things())
     for (const m of G.place.household?.people || []) {
       if (m.root.visible) stand(m.root.position,m.height,{kind:m.trade,name:m.name})
     }
-    for (const m of G.residents) {
-      if (!m.root.visible) continue
-      if (!cards.has(m)) {
-        const own = G.place.who(m)
-        cards.set(m, {
-          kind: (own ? own.trade : words[m.line]?.[1]) || 'Londoner',
-          name: own?.name || words[m.line]?.[0] || 'A passer-by',
-        })
-      }
-      stand(m.root.position, m.height, cards.get(m))
-    }
-    return out
+    return out.concat(G.town.things())
   })
   tips = tooltips({
     canvas: world,

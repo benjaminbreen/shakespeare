@@ -2,7 +2,7 @@
 // See Conduit.md. The vessel stays with him after delivery.
 import * as T from 'three'
 import { Batch, group, vec } from '../players/geometry.js'
-import { business } from '../cheap/business.js'
+import { business } from '../town/trade.js'
 
 const { sin, cos, max, min, sqrt, PI } = Math
 const ease = T.MathUtils.smoothstep

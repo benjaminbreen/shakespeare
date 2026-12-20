@@ -13,16 +13,17 @@ import { G, $, params, vec } from './session.js'
 import { scene } from './stage.js'
 import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
-import { assignCast } from './crowd.js'
 import { bank, endRide, wherry } from '../places/bankside.js'
 import { cross } from './crossing.js'
-import { midstream, riverInSight } from '../world/thames.js'
+import { riverInSight } from '../world/thames.js'
 import { clock } from '../world/clock.js'
 import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
 import { S, settings } from '../settings.js'
 
+// What the people of each walk remember of Will, while the game is open.
+const memories = {}
 // The people of a place and Will among them, on the town engine. The City
 // builds its own with its story (raiseCity). A generated walk's town goes
 // when the walk is taken down; Bankside's stays, as Bankside does.
@@ -32,6 +33,9 @@ function settled(here) {
     shadow: G.avatarShade,
     ui: { heading: () => G.yaw, say },
     seed: G.seed,
+    memories: (memories[here.id + '/' + G.seed] ??= {}),
+    people: here.folk?.(G.seed) || {},
+    talk: here.talk && ((s) => here.talk(s, G)),
     goods: goods(here),
   })
   if (here !== bank) {
@@ -150,7 +154,6 @@ export function toBank() {
   bank.root.visible = true
   bank.town.leave(false)
   $('county').textContent = bank.label
-  assignCast()
 }
 
 // There is one wherry. It lies on the shore Will is on: at the foot of
@@ -238,7 +241,6 @@ export function visit(id, shop = null, fresh = false, resume = false) {
       scene.add(next.root)
     }
     prune()
-    assignCast()
   }
   const { place: here, city, p } = G
   $('county').textContent = here.label
@@ -287,6 +289,7 @@ function enterRoad(row,gate) {
   const angle = G.will.root.rotation.y + gate.angle
   const speed = G.moving
   const yaw = G.yaw - gate.angle
+  const step = G.town.drawn(actor)?.body
   const carried = G.props?.depart(gate)
   G.thief?.reset()
   remember()
@@ -298,10 +301,10 @@ function enterRoad(row,gate) {
   $('county').textContent = G.place.label
   G.town.leave(false)
   G.town.day(G.period)
-  assignCast()
   place(x,z,yaw,G.pitch,0,true)
   // Will walks on as he was: the same pace, heading and stride.
   Object.assign(G.walker,{vx,vz,speed,angle})
+  G.town.stride(step, gate.point, gate.vector, gate.angle)
   G.will.root.rotation.y = angle
   G.moving = speed
   G.props?.arrive(carried)
@@ -337,17 +340,18 @@ export function shores(dt) {
     kept.district.fromRiver(true)
     kept.place.stream.update(eye)
     kept.district.update(G.t, eye)
-    if (eye.x > midstream - 14) kept.city.apart(dt, eye)
+    // The City's people keep their day while Will is across the river.
+    kept.city.apart(dt, eye)
   } else if (G.city) {
     const seen = riverInSight(G.p.x)
     bank.root.visible = seen
     if (seen) {
       bank.update(G.t, dt, G)
       wherry(dt)
-      // Bankside's people go about their day, seen from the north shore.
-      if (bank.town.world.period !== G.period) bank.town.day(G.period)
-      bank.town.apart(dt, G.p)
     }
+    // Bankside's people go about their day while Will is in the City.
+    if (bank.town.world.period !== G.period) bank.town.day(G.period)
+    bank.town.apart(dt, G.p)
   }
 }
 

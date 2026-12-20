@@ -6,6 +6,9 @@
 import assert from 'node:assert/strict'
 import { population } from '../src/town/population.js'
 import { roll } from '../src/people.js'
+import { company } from '../src/town/folk.js'
+import { commons, voice } from '../src/places/commons.js'
+import { delta } from '../src/lab/encounter.js'
 
 const stop = (x, z, a = 0, seconds = 3, action = 'work') => ({ x, z, a, seconds, action })
 // A yard ten metres square with a well in the middle.
@@ -112,4 +115,34 @@ d.restore(late)
 assert.equal(d.rounds, 60 * 30)
 assert.equal(d.period, 2)
 assert.deepEqual(d.snapshot(), late)
-console.log('A yard of two with no scenario, and of three with talk, cries, hours and a scenario, ran, saved and restored.')
+
+// A village described only by where its people stand or walk becomes
+// named people with trades, rounds, friends, talk and cries.
+const rows = [
+  { kind: 'woman', x: -3, z: 0, a: 0 },
+  { kind: 'porter', x: 3, z: 0, a: 0, path: { x: 0, z: 3 } },
+  { kind: 'player', x: 0, z: 3, a: 1 },
+  { kind: 'woman', x: 0, z: -3, a: 2 },
+]
+const folk = company({ place: 'yard', setting: 'country', seed: 7, rows, data: commons('country') })
+assert.equal(new Set(folk.cast.map((s) => s.name)).size, rows.length, 'Names repeat')
+assert(folk.cast.every((s) => s.profile && s.stops.length && s.job && s.id.startsWith('yard.')))
+assert.equal(folk.cast[1].stops.length, 2, 'A walker has a stop at each end of the beat')
+assert(folk.pairs.length && folk.cast.some((s) => s.friend), 'Neighbours are not friends')
+const again = company({ place: 'yard', setting: 'country', seed: 7, rows, data: commons('country') })
+assert.deepEqual(again.cast.map((s) => s.name), folk.cast.map((s) => s.name), 'The same seed gave other people')
+const village = population({ seed: 7, player: roll[0], cast: folk.cast, solids, bounds, voice, zones: [{ id: 'yard', pairs: folk.pairs, calls: folk.calls }] })
+// Nobody walks backwards: whenever someone moves, they face the way they go.
+let moving = 0,
+  backwards = 0
+for (let i = 0; i < 60 * 40; i++) {
+  village.step({ x: 0, z: 0 })
+  for (const s of village.folk) {
+    if (s.speed < 0.35) continue
+    moving++
+    if (Math.cos(delta(Math.atan2(s.dx, s.dz), s.angle)) < -0.2) backwards++
+  }
+}
+assert(moving > 100, 'Nobody walked')
+assert.equal(backwards, 0, backwards + ' of ' + moving + ' moving steps were backwards')
+console.log('A yard of two with no scenario, and of three with talk, cries, hours and a scenario, ran, saved and restored. A village of four made from where they stand walked forwards.')

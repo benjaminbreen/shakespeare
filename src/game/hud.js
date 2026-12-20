@@ -337,3 +337,16 @@ function courseHud() {
   lip.classList.toggle('risk', route.odds < 1)
   hide(lip, false)
 }
+
+// What Will overhears in the street, the same in every place: the line
+// the town says he hears best (src/town/), under the picture, with the
+// speaker's name before it.
+let heard = -1
+export function overheard(s) {
+  const echo = $('echo')
+  echo.hidden = !s
+  if (!s || s.speech.id === heard) return
+  heard = s.speech.id
+  $('voice').textContent = s.name
+  $('words').textContent = s.speech.line
+}

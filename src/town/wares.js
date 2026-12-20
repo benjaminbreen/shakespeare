@@ -416,7 +416,7 @@ function broadside(b) {
 
 const builders = {
   bread: (b) => basket(b, true),
-  apple: (b, slot, name) => basket(b, false, name === 'Joan'),
+  apple: (b, slot, style) => basket(b, false, !!style.herbs),
   porter: (b, s) => bale(b, false, s),
   carrier: (b, s) => bale(b, true, s),
   mercer: silk,
@@ -426,11 +426,12 @@ const builders = {
   ballad: broadside,
 }
 
-export function wares(actor, job, slot) {
+// The goods a person of this trade carries, hung from the spine.
+export function wares(actor, job, slot, style = {}) {
   const build = builders[job]
   if (!build) return null
   const b = new Batch()
-  build(b, slot, actor.profile.name)
+  build(b, slot, style)
   const metal = job === 'goldsmith'
   const material = new T.MeshPhongMaterial({
     vertexColors: true,

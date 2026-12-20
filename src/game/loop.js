@@ -8,11 +8,11 @@ import { voice, hideToast, say, inRose } from './panels.js'
 import { paused } from './front.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
-import { people, indoors } from './crowd.js'
+import { indoors } from './crowd.js'
 import { remember, deadline, shores, onFoot } from './travel.js'
 import { boat } from '../places/bankside.js'
 import { clock } from '../world/clock.js'
-import { hud } from './hud.js'
+import { hud, overheard } from './hud.js'
 import { chart } from './map.js'
 
 let last = 0,
@@ -75,7 +75,6 @@ function render(now) {
   onFoot()
   G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
   if (G.t >= deadline) remember()
-  people(dt)
   G.place.carry(dt)
   pose(dt)
   G.place.update(G.t, dt, G)
@@ -85,7 +84,9 @@ function render(now) {
   G.place.entries?.view(cam)
   indoors(dt)
   cam.updateMatrixWorld()
-  G.town.update(cam, G.mode, G.hidden || !!G.composition, G.thief.listening)
+  const speaker = G.town.update(cam, G.mode, G.hidden || !!G.composition)
+  // At a hatch, listening in, the street's talk gives way to the room's.
+  overheard(G.ride || G.thief.listening ? null : speaker)
   G.place.light(G.t, cam)
   G.writing?.streetUpdate({
     city: G.city,
@@ -119,7 +120,15 @@ function render(now) {
     weather: G.weather,
     period: G.period,
     ride: G.ride,
-    residents: G.residents,
+    // The people of the place, and a way to keep two of them where a
+    // scene wants them (src/writing/field).
+    residents: G.town.world.folk,
+    // A staged scene is set as Will arrives, so its people start in place.
+    hold: (s, x, z, other) => {
+      Object.assign(s, { x, z, vx: 0, vz: 0 })
+      G.town.world.order(s, { x, z }, other, 'talk', Infinity)
+    },
+    free: (s) => (s.order = null),
     hidden: G.hidden || !!G.composition,
     bookOfCheap: G.bookOfCheap,
     city: G.city,

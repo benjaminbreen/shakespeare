@@ -102,10 +102,12 @@ function faceCue(job, slot, sings) {
 // Shake out a bolt, inspect the cap of a cup or tip the contents of a
 // basket into view. Positions here are relative to the doublet. A hand
 // holding the stock follows it through an interruption or change of gait.
-export function business(actor, job = 'local', slot = actor.profile.slot) {
+// `job` picks the goods and the work (see wares.js). `style` may ask for
+// a singer's voice (`sings`) or herbs in an apple basket (`herbs`).
+export function business(actor, job = 'local', slot = actor.profile.slot, style = {}) {
   const { spine, head, hips, profile, limbs, height } = actor
-  const cargo = wares(actor, job, slot)
-  const sings = job === 'ballad' || profile.name === 'Rose'
+  const cargo = wares(actor, job, slot, style)
+  const sings = job === 'ballad' || !!style.sings
   const vessel = job === 'goldsmith' || job === 'apothecary'
   const single = job === 'carrier' || vessel || job === 'ballad'
   const fruit = job === 'apple' || job === 'bread'

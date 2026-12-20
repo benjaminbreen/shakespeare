@@ -6,6 +6,7 @@
 // with its story (src/cheap/street.js).
 import { town } from './index.js'
 import { road } from './road.js'
+import { business } from './trade.js'
 
 // Generous outer limits. The place's own `free` holds Will and its people.
 const everywhere = { minX: -1e4, maxX: 1e4, minZ: -1e4, maxZ: 1e4 }
@@ -56,7 +57,7 @@ export function settle(place, { actor, shadow, ui, seed, memories = {}, people =
     entries: place.entries,
     goods,
     climb: { course: place.course || undefined },
-    trade,
+    trade: trade || ((figure, s) => business(figure, s.job, s.d.slot)),
     card: people.card,
     talk,
     scene: { shown: place.shown && ((s, eye) => place.shown(s, eye)) },

@@ -71,7 +71,6 @@ export const G = {
   get props() {
     return this.place?.town?.props
   },
-  residents: [],
   bookOfCheap: null,
 
   // The player: Will's figure and position, his speed, the wherry ride

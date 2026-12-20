@@ -126,6 +126,24 @@ export function town(spec) {
     scene.warped?.()
     acc = 0
   }
+  // Will walks in from another walk mid-stride. His feet come with him,
+  // turned into this walk's numbers: `move(x, z)` gives a point, `spin(x,
+  // z)` a velocity, and `turn` is added to every heading.
+  function stride(body, move, spin, turn) {
+    const feet = body?.feet
+    if (feet) {
+      ;[feet.x, feet.z] = move(feet.x, feet.z)
+      if (feet.yaw !== undefined) feet.yaw += turn
+      if (feet.vx !== undefined) [feet.vx, feet.vz] = spin(feet.vx, feet.vz)
+      for (const a of feet.legs) {
+        ;[a.x, a.z] = move(a.x, a.z)
+        a.yaw += turn
+        if (a.goalX !== undefined) [a.goalX, a.goalZ] = move(a.goalX, a.goalZ)
+        if (a.goalYaw !== undefined) a.goalYaw += turn
+      }
+    }
+    figures[0].body = body || {}
+  }
   // A change of hour: some go home, the rest are moved clear of the
   // day's layout. Returns the solid boxes for the hour.
   function day(period) {
@@ -387,7 +405,7 @@ export function town(spec) {
       if (!cards.has(s))
         cards.set(s, card?.(s) || { kind: proper(s.title || s.job || 'passer-by'), name: s.name, note: '' })
       const h = actor.height
-      out.push({ x: s.x, y: 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
+      out.push({ x: s.x, y: actor.root.position.y + 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
     }
     scene.things?.(out)
     for (const item of will.props?.items || [])
@@ -412,6 +430,7 @@ export function town(spec) {
     apart,
     leave,
     aboard,
+    stride,
     near,
     update,
     // Trade and conversation can follow the same person through a crowd.

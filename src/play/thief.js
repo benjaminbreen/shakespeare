@@ -152,7 +152,7 @@ function stone(root) {
   }
 }
 
-export function lightFingers(g, scene, words) {
+export function lightFingers(g, scene) {
   const aside = asides(g, visible)
   const kit = visualPool(scene)
   const arc = stone(kit.root)
@@ -219,17 +219,7 @@ export function lightFingers(g, scene, words) {
     }
   }
   function people() {
-    if (g.city) return g.city.portraits()
-    const roster = g.residents.map((a, i) => {
-      const info = g.place.who(a)
-      const voice = here.id === 'bank' && words[a.line]
-      return [
-        a,
-        info?.name || voice?.[0] || a.profile?.name || 'A passer-by',
-        info?.trade || voice?.[1] || a.kind,
-        'street-' + i,
-      ]
-    })
+    const roster = g.town.portraits()
     for (const a of g.place.household?.people || [])
       roster.push([a, a.name, a.trade, 'house-' + (a.card?.id || a.role || a.name)])
     return roster

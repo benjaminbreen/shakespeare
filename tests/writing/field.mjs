@@ -54,10 +54,17 @@ try {
       root: new T.Group(),
       L: 0.5,
     }
-    const residents = ['pump', 'note'].map((story) => ({ story, root: new T.Group() }))
-    residents[0].root.position.set(-20.36, 0.003, 10.16)
-    residents[1].path = { x: 18 }
+    // Nan at the pump and Isabel on her round. The host holds them where
+    // the field asks and lets them go again.
+    const residents = [
+      { story: 'pump', x: -20.36, z: 10.16 },
+      { story: 'note', x: -15, z: 8.11 },
+    ]
+    const held = new Set()
     const frame = {
+      hold: (s, x, z) => (held.add(s), Object.assign(s, { x, z })),
+      free: (s) => held.delete(s),
+      held,
       p: new T.Vector3(-32.5, 0, 2.84),
       cam,
       will,
@@ -121,7 +128,7 @@ try {
     if (found.has('whisper')) throw Error('Heard while seen')
     frame.p.set(-23, 0, 9.1)
     draw(108)
-    if (!frame.residents[1].path) throw Error('Walking route not restored')
+    if (frame.held.size) throw Error('The two at the pump were not let go')
     field.key('KeyZ', true)
     frame.p.set(-12, 0, -4.3)
     draw(3)
