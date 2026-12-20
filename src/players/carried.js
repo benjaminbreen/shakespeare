@@ -220,23 +220,102 @@ export function aid(b, item, d, reach = 0.8) {
 // Borne on the back and shoulders, in the spine's frame.
 export function load(b, item, d, side = -1) {
   if (item === 'knot') {
-    // A porter's knot: a padded roll over the shoulders and round the back
-    // of the neck, with a bale corded on the back below it.
+    // A porter's knot: a padded roll, stuffed and bound with cord, bent
+    // round the back of the neck and down over both shoulders, on which the
+    // load rests. The load rides high on the back: a sack, a corded bale or
+    // a small chest, by the porter.
     b.kind = K.leather
-    sweep(
-      b,
-      Array.from({ length: 11 }, (_, i) => {
-        const a = PI * (i / 10 - 0.5) * 1.5
-        return [0.12 * sin(a), 0.53, -0.07 - 0.05 * cos(a), 0.034]
-      }),
-      0x6a4a30,
-      7,
-    )
+    const pad = 0x6b5038,
+      cord = 0x8f7a55
+    const roll = Array.from({ length: 13 }, (_, i) => {
+      const a = PI * (i / 12 - 0.5) * 1.45
+      return [0.15 * sin(a), 0.535 + 0.012 * cos(a), -0.05 - 0.075 * cos(a), 0.036 - 0.008 * abs(sin(a))]
+    })
+    sweep(b, roll, pad, 8)
+    // Cord wound round the roll.
     b.kind = K.cloth
-    b.box(0, 0.33, -0.25, 0.4, 0.34, 0.22, 0xa08a62, [0.12, 0, 0])
-    b.kind = K.leather
-    for (const x of [-0.11, 0.11]) b.box(x, 0.33, -0.25, 0.02, 0.35, 0.226, 0x4a3422, [0.12, 0, 0])
-    b.box(0, 0.33, -0.25, 0.405, 0.02, 0.226, 0x4a3422, [0.12, 0, 0])
+    for (let i = 1; i < 12; i += 2) {
+      const [x, y, z] = roll[i]
+      rings(b, 8, [[-0.004, 0.039, 0.039], [0.004, 0.039, 0.039]], cord, (p) => [p[0] + x, p[1] + y, p[2] + z, p[3]])
+    }
+    const kind = Math.round((d.age || 0) + (d.height || 0)) % 3
+    // The load stands on the back, its top tipped forward onto the pad.
+    const lean = (p, y0 = 0.08, z0 = -0.18) => {
+      const [x, y, z, l] = p
+      const c = cos(0.15),
+        s2 = sin(0.15)
+      return [x, y0 + y * c + z * s2, z0 - y * s2 + z * c, l]
+    }
+    if (kind === 0) {
+      // A sack of coarse cloth, full and lumpy, tied at the neck.
+      b.kind = K.cloth
+      rings(
+        b,
+        18,
+        [
+          [0.0, 0.0, 0.0],
+          [0.03, 0.16, 0.11],
+          [0.12, 0.2, 0.14],
+          [0.3, 0.21, 0.15],
+          [0.45, 0.17, 0.13],
+          [0.53, 0.06, 0.05],
+          [0.56, 0.035, 0.03],
+          [0.62, 0.05, 0.045],
+          [0.63, 0.0, 0.0],
+        ],
+        0xb39d76,
+        (p, a, si, co, j) => {
+          const lump = 1 + 0.07 * sin(3 * a + j) * (j > 0 && j < 5 ? 1 : 0)
+          return lean([p[0] * lump, p[1], p[2] * lump, p[3] * (0.85 + 0.15 * sin(5 * a + 2 * j))])
+        },
+      )
+      rings(b, 8, [[0.54, 0.038, 0.033], [0.57, 0.038, 0.033]], cord, (p) => lean(p))
+    } else if (kind === 1) {
+      // A bale wrapped in canvas and corded both ways.
+      b.kind = K.cloth
+      const w = 0.42,
+        h = 0.5,
+        t = 0.26
+      rings(
+        b,
+        24,
+        [
+          [0, 0, 0],
+          [0, w / 2 - 0.02, t / 2 - 0.02],
+          [0.02, w / 2, t / 2],
+          [h - 0.02, w / 2, t / 2],
+          [h, w / 2 - 0.02, t / 2 - 0.02],
+          [h, 0, 0],
+        ],
+        0xa8946c,
+        (p, a) => {
+          // Square the round section into a soft-cornered block.
+          const k = 1 / Math.max(abs(sin(a)), abs(cos(a))) ** 0.85
+          return lean([p[0] * k, p[1], p[2] * k, p[3] * (0.9 + 0.1 * cos(4 * a))])
+        },
+      )
+      const bind = (pts) => sweep(b, pts.map((q) => [...lean([...q, 1]).slice(0, 3), 0.006]), cord, 5)
+      for (const x of [-0.11, 0.11]) bind([[x, -0.003, t / 2 + 0.004], [x, h + 0.004, t / 2 + 0.004], [x, h + 0.004, -t / 2 - 0.004], [x, -0.003, -t / 2 - 0.004]])
+      for (const y of [0.14, 0.36]) bind([[-w / 2 - 0.004, y, t / 2 + 0.004], [w / 2 + 0.004, y, t / 2 + 0.004], [w / 2 + 0.004, y, -t / 2 - 0.004], [-w / 2 - 0.004, y, -t / 2 - 0.004]])
+    } else {
+      // A small iron-bound chest.
+      b.kind = K.cloth
+      const w = 0.44,
+        h = 0.32,
+        t = 0.27
+      b.local(0, 0, 0, 0, () => {
+        const at = (x, y, z) => lean([x, y, z, 1]).slice(0, 3)
+        const [x0, y0, z0] = at(0, h / 2, 0)
+        b.box(x0, y0, z0, w, h, t, 0x6e4a2c, [-0.15, 0, 0])
+        const [x1, y1, z1] = at(0, h + 0.03, 0)
+        b.box(x1, y1, z1, w + 0.01, 0.06, t + 0.01, 0x5e3e24, [-0.15, 0, 0])
+        b.kind = K.metal
+        for (const x of [-0.15, 0, 0.15]) {
+          const [x2, y2, z2] = at(x, h / 2 + 0.03, 0)
+          b.box(x2, y2, z2, 0.025, h + 0.07, t + 0.014, 0x3d3a37, [-0.15, 0, 0])
+        }
+      })
+    }
     return
   }
   if (item === 'tankard') {
