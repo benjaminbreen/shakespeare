@@ -14,6 +14,7 @@ const { sin, cos, PI, abs, max, min, sqrt, hypot, atan2, exp, floor } = Math
 const tau = PI * 2
 const sides = [-1, 1]
 const unit = (x) => min(1, max(0, x))
+const clamp = (x, a, b) => min(b, max(a, x))
 const ease = (x) => unit(x) ** 2 * (3 - 2 * unit(x))
 const lerp = (a, b, t) => a + (b - a) * t
 const pick = (r, list) => list[floor(r() * list.length)]
@@ -39,7 +40,7 @@ const white = new T.Color(0xece6da),
 // Builds, as the 1590s knew them: most working horses stood between 13 and
 // 15 hands (1.32 to 1.52 m); the heavier cart horses a little over.
 const builds = {
-  heavy: { wide: 1.12, bone: 1.18, neck: 1.1, crest: 1.25, head: 1.12, belly: 1.05, hair: 1.3, feather: true },
+  heavy: { wide: 1.12, bone: 1.18, neck: 1.1, crest: 1.25, head: 1.0, long: 1.04, belly: 1.05, hair: 1.3, feather: true },
   light: { wide: 0.92, bone: 0.95, neck: 0.94, crest: 0.9, head: 1.08, belly: 0.95, hair: 1 },
   pony: { wide: 1.04, bone: 1.08, neck: 1.06, crest: 1.15, head: 1.18, belly: 1.08, hair: 1.5 },
 }
@@ -64,12 +65,21 @@ export function horseKind(seed, use = 'cart') {
   return { seed, kind, coat, face, socks, height, side: r() < 0.5 ? -1 : 1, age: r(), mane: r() < 0.25 ? 'hogged' : r() < 0.5 ? 'short' : 'full', tail: r() < 0.2 ? 'docked' : 'full' }
 }
 
-// Leg geometry at the reference size. S is the point of the shoulder (fore)
-// or the hip joint (hind), in the trunk's frame at rest.
-const fore = { S: [0.6, -0.02], upper: 0.34, lower: 0.45, cannon: 0.27, x: 0.16, home: 0.55, lift: 0.17 }
-const hind = { S: [-0.5, 0.02], upper: 0.36, lower: 0.42, cannon: 0.36, x: 0.17, home: -0.62, lift: 0.12 }
-// From the fetlock joint to the middle of the sole, and its slope at rest.
-const pastern = { len: 0.27, slope: 0.52 }
+// Leg geometry at the reference size, where the withers stand 1.55 high.
+// S is the shoulder joint (fore) or the hip joint (hind), as [z, y] in the
+// trunk's frame at rest. The joints of the standing pose follow from these
+// lengths: elbow at 0.55 of the height, knee 0.30 and fetlock 0.14 on a
+// vertical column; stifle 0.60, hock 0.36 with the point of the hock at
+// about 0.39, the hind cannon vertical and the hock open at about 154 degrees.
+// `shift` moves the middle of a foot's time on the ground at the walk: the
+// fore feet work a little ahead of where they stand, the hind a little
+// behind, so that a hind foot lands in the print of the fore.
+const fore = { S: [0.72, -0.12], upper: 0.266, lower: 0.385, cannon: 0.248, x: 0.16, home: 0.635, lift: 0.105, shift: 0.1 }
+const hind = { S: [-0.62, 0.08], upper: 0.375, lower: 0.416, cannon: 0.343, x: 0.17, home: -0.415, lift: 0.1, shift: -0.1 }
+// From the fetlock joint to the middle of the sole, and its slope from the
+// vertical at rest. The pastern itself, from the fetlock to the top of the
+// hoof, slopes at about 50 degrees to the ground.
+const pastern = { len: 0.256, slope: 0.56 }
 const trunkY = 1.12
 // Footfalls in a four-beat walk: left hind, left fore, right hind, right fore.
 const order = [
@@ -78,12 +88,14 @@ const order = [
   { side: 1, fore: false, at: 0.5 },
   { side: 1, fore: true, at: 0.75 },
 ]
-export const walk = { stride: 1.42, duty: 0.6 }
+// A walk's stride is about 1.1 times the height at the withers, and each foot
+// is on the ground for 62 percent of it.
+export const walk = { stride: 1.72, duty: 0.62 }
 // The neck from its root to the poll, and the slope of the face below.
 const neckLine = [
-  [0, 1.29, 0.55],
-  [0, 1.54, 0.82],
-  [0, 1.8, 1.0],
+  [0, 1.27, 0.62],
+  [0, 1.6, 0.97],
+  [0, 1.86, 1.25],
 ]
 const faceSlope = 0.94
 
@@ -118,20 +130,69 @@ function aim(part, x, y, z, X, Y, Z) {
   part.rotation.set(atan2(z - Z, y - Y), 0, atan2(X - x, d) * -1, 'XZY')
 }
 const w3 = new T.Vector3()
+// The angle at b between a and c, for points given as [y, z].
+const bend = (a, b, c) => {
+  const uy = a[0] - b[0],
+    uz = a[1] - b[1],
+    vy = c[0] - b[0],
+    vz = c[1] - b[1]
+  return Math.acos(clamp((uy * vy + uz * vz) / (hypot(uy, uz) * hypot(vy, vz) || 1), -1, 1))
+}
 // Solve one leg from the hoof up and set its four bones. H is the middle of
-// the sole in the root's frame; toe tips the hoof. Returns the joints.
-function poseLeg(trunk, l, H, toe) {
+// the sole in the root's frame; toe tips the hoof (and lets the fetlock
+// sink); flex folds the knee or the hock in the swing. A fore leg that is not
+// folded is straight from elbow to fetlock, as a leg carrying weight is. In a
+// hind leg the stifle and the hock bend and straighten together, as they do
+// in a horse, where one cannot move without the other. Returns the joints.
+function poseLeg(trunk, l, H, toe, flex = 0) {
   const L = l.L
   const sZ = L.S[0] + (l.fore ? -0.05 * unit((L.home - H[2]) / 0.4) : 0)
   const S = w3.set(l.side * L.x, L.S[1], sZ).applyMatrix4(trunk.matrix)
   const slope = pastern.slope + toe
   const F = [H[1] + pastern.len * cos(slope), H[2] - pastern.len * sin(slope)]
-  const leanAll = atan2(S.z - H[2], S.y - H[1]) - atan2(L.S[0] - L.home, trunkY + L.S[1])
-  let theta = leanAll * 0.85
-  if (l.fore) theta += 1.15 * max(0, toe - 0.35) * 1.2
-  else theta += -0.5 * max(0, toe - 0.3) + 0.55 * l.rest
-  const C = [F[0] + L.cannon * cos(theta), F[1] + L.cannon * sin(theta)]
-  const E = knee([S.y, S.z], C, L.upper, L.lower, l.fore ? -1 : 1)
+  const Sp = [S.y, S.z]
+  let C, E
+  if (l.fore) {
+    // The straight leg first, then the knee folded by `flex`.
+    const straight = knee(Sp, F, L.upper, L.lower + L.cannon, -1)
+    const theta = atan2(straight[1] - F[1], straight[0] - F[0]) + flex
+    C = [F[0] + L.cannon * cos(theta), F[1] + L.cannon * sin(theta)]
+    E = knee(Sp, C, L.upper, L.lower, -1)
+  } else {
+    // Try angles for the cannon and keep the one where hock and stifle have
+    // folded by the same amount from rest (plus `flex` more at the hock).
+    const rest = L.rest
+    let best = Infinity,
+      pick = 0
+    const score = (theta) => {
+      const c = [F[0] + L.cannon * cos(theta), F[1] + L.cannon * sin(theta)]
+      const e = knee(Sp, c, L.upper, L.lower, 1)
+      const far = max(0, hypot(c[0] - Sp[0], c[1] - Sp[1]) - (L.upper + L.lower) * 0.999)
+      if (!rest) return abs(theta) + far * 10
+      const hock = bend(e, c, F),
+        stifle = bend(Sp, e, c)
+      return (rest.hock - hock - (rest.stifle - stifle) - flex) ** 2 + 0.01 * theta * theta + 10 * far * far
+    }
+    for (let k = -12; k <= 12; k++) {
+      const th = k * 0.07
+      const j = score(th)
+      if (j < best) {
+        best = j
+        pick = th
+      }
+    }
+    for (let step = 0.035; step > 0.002; step /= 2)
+      for (const th of [pick - step, pick + step]) {
+        const j = score(th)
+        if (j < best) {
+          best = j
+          pick = th
+        }
+      }
+    C = [F[0] + L.cannon * cos(pick), F[1] + L.cannon * sin(pick)]
+    E = knee(Sp, C, L.upper, L.lower, 1)
+    if (!rest) L.rest = { hock: bend(E, C, F), stifle: bend(Sp, E, C) }
+  }
   const x = S.x,
     X = H[0]
   const xa = lerp(x, X, 0.4),
@@ -141,6 +202,7 @@ function poseLeg(trunk, l, H, toe) {
   aim(l.lower, xa, E[0], E[1], xb, C[0], C[1])
   aim(l.cannon, xb, C[0], C[1], xc, F[0], F[1])
   aim(l.foot, xc, F[0], F[1], X, H[1], H[2])
+  l.sole = H
   return { S: [x, S.y, S.z], E: [xa, ...E], C: [xb, ...C], F: [xc, ...F], H: [...H] }
 }
 const home = (l) => [l.side * l.L.x * (l.fore ? 1 : 1.02), l.L.home]
@@ -166,7 +228,7 @@ function skeleton(root, make, P) {
   const ears = sides.map((e) => at(head, e * 0.052 * s, 0.0, 0.005 * s, -faceSlope + 0.25, e * 0.25, -e * 0.22))
   const maneA = at(neck1, 0, 0.2, 0.16)
   const maneB = at(neck2, 0, 0.13, 0.12)
-  const dock = at(trunk, 0, 1.42 - trunkY, -0.75, 0.93)
+  const dock = at(trunk, 0, 1.47 - trunkY, -0.74, 0.93)
   const tail1 = at(dock, 0, -0.2, 0, -0.62)
   const tail2 = at(tail1, 0, -0.24, 0, -0.12)
   const tail3 = at(tail2, 0, -0.24, 0, -0.06)
@@ -211,37 +273,43 @@ function template(kind) {
   const shapes = []
   const ell = (c, r, bone, tag, rot) => shapes.push({ type: 'ell', c, r, bone, tag, rot })
   const cone = (a, b, ra, rb, bone, tag, sx) => shapes.push({ type: 'cone', a, b, ra, rb, bone, tag, sx })
-  // Trunk: chest, barrel, flank and quarters, the back dipping a little
-  // between withers and croup.
+  // Trunk: chest, barrel, flank and quarters. The withers stand 1.55 high
+  // and the croup as high; the back dips a little between them. The point of
+  // the shoulder is 0.78 forward and the point of the buttock 0.77 back, so
+  // the body is as long as the horse is high (a little longer in a heavy
+  // horse). The girth is 0.75 deep, and the flank rises behind the belly.
   const deep = P.belly
-  ell([0, 1.15, 0.36], [0.26 * w, 0.33 * deep, 0.38], 'trunk', 'body')
-  ell([0, 1.13, -0.04], [0.31 * w, 0.32 * deep, 0.4], 'trunk', 'body')
-  ell([0, 1.2, -0.4], [0.27 * w, 0.26, 0.3], 'trunk', 'body')
-  ell([0, 0.97, 0.12], [0.19 * w, 0.1, 0.34], 'trunk', 'belly')
-  cone([0, 1.4, 0.24], [0, 1.37, -0.18], 0.1, 0.11, 'trunk', 'back', 0.9)
-  cone([0, 1.37, -0.18], [0, 1.4, -0.5], 0.11, 0.1, 'trunk', 'back', 1)
+  const long = P.long || 1
+  ell([0, 1.17, 0.4 * long], [0.25 * w, 0.37, 0.37], 'trunk', 'body')
+  ell([0, 1.16, 0], [0.31 * w, 0.355 * deep, 0.42], 'trunk', 'body')
+  ell([0, 1.22, -0.45 * long], [0.27 * w, 0.29, 0.33], 'trunk', 'body')
+  ell([0, 0.96, 0.06], [0.21 * w, 0.12 * deep, 0.34], 'trunk', 'belly')
+  cone([0, 1.43, 0.32], [0, 1.41, -0.1], 0.1, 0.11, 'trunk', 'back', 0.9)
+  cone([0, 1.41, -0.1], [0, 1.44, -0.48 * long], 0.11, 0.1, 'trunk', 'back', 1)
   // Withers rising into the neck.
-  cone([0, 1.36, 0.06], [0, 1.47, 0.36], 0.1, 0.075, 'trunk', 'back', 0.6)
-  // Croup, quarters, point of the hip and the rounded buttocks.
-  ell([0, 1.33, -0.5], [0.2 * w, 0.14, 0.29], 'trunk', 'body')
+  cone([0, 1.42, 0.12], [0, 1.5, 0.42], 0.1, 0.06, 'trunk', 'withers', 0.6)
+  // Croup, quarters, point of the hip and the rounded buttocks; the tail head.
+  ell([0, 1.43, -0.5 * long], [0.2 * w, 0.12, 0.28], 'trunk', 'body')
   for (const e of sides) {
-    ell([e * 0.14 * w, 1.18, -0.56], [0.14 * w, 0.27, 0.24], 'trunk', 'quarter')
-    ell([e * 0.19 * w, 1.34, -0.4], [0.05, 0.04, 0.06], 'trunk', 'quarter')
+    ell([e * 0.15 * w, 1.2, -0.56 * long], [0.14 * w, 0.27, 0.22], 'trunk', 'quarter')
+    ell([e * 0.1 * w, 1.12, -0.72 * long], [0.07 * w, 0.08, 0.05], 'trunk', 'buttock')
+    ell([e * 0.2 * w, 1.42, -0.38 * long], [0.05, 0.04, 0.06], 'trunk', 'hip')
     // Sloping shoulder blade from the withers to the point of the shoulder.
-    cone([e * 0.12 * w, 1.42, 0.36], [e * 0.16 * w, 1.13, 0.64], 0.08, 0.12, 'trunk', 'shoulder', 0.55)
-    ell([e * 0.1 * w, 0.98, 0.6], [0.1 * w, 0.15, 0.12], 'trunk', 'breast')
+    cone([e * 0.12 * w, 1.47, 0.42], [e * 0.16 * w, 1.04, 0.72 * long], 0.08, 0.11, 'trunk', 'shoulder', 0.55)
+    ell([e * 0.15 * w, 1.0, 0.72 * long], [0.08, 0.09, 0.065], 'trunk', 'shoulder')
+    ell([e * 0.09 * w, 0.98, 0.7 * long], [0.1 * w, 0.15, 0.09], 'trunk', 'breast')
   }
-  ell([0, 0.68 * 0 + 1.2, -0.66], [0.19 * w, 0.24, 0.15], 'trunk', 'body')
-  ell([0, 1.06, 0.64], [0.19 * w, 0.22, 0.14], 'trunk', 'breast')
-  // The neck, deep at the shoulder and flattened side to side, with a crest
-  // along its top and the throat running up to the jaw.
+  ell([0, 1.36, -0.68 * long], [0.15 * w, 0.14, 0.1], 'trunk', 'body')
+  ell([0, 1.06, 0.7 * long], [0.18 * w, 0.21, 0.09], 'trunk', 'breast')
+  // The neck, deep where it joins the shoulder and flattened side to side,
+  // with a crest along its top and the throat running up to the jaw.
   const [N0, N1, N2] = neckLine
-  cone(N0, N1, 0.23 * nk, 0.165 * nk, 'neck1', 'neck', 0.58)
-  cone(N1, [0, N2[1] - 0.07, N2[2] - 0.03], 0.165 * nk, 0.1 * nk, 'neck2', 'neck', 0.62)
-  cone([0, 1.5, 0.38], [0, 1.62, 0.74], 0.075 * P.crest, 0.07 * P.crest, 'neck1', 'crest', 0.62)
-  cone([0, 1.62, 0.74], [0, 1.7, 0.94], 0.07 * P.crest, 0.05, 'neck2', 'crest', 0.66)
-  cone([0, 1.14, 0.76], [0, 1.38, 0.9], 0.11 * nk, 0.08 * nk, 'neck1', 'neck', 0.6)
-  cone([0, 1.38, 0.9], [0, 1.58, 1.0], 0.08 * nk, 0.06, 'neck2', 'throat', 0.62)
+  cone(N0, N1, 0.24 * nk, 0.16 * nk, 'neck1', 'neck', 0.58)
+  cone(N1, [0, N2[1] - 0.07, N2[2] - 0.04], 0.16 * nk, 0.1 * nk, 'neck2', 'neck', 0.62)
+  cone([0, 1.52, 0.44], [0, 1.72, 0.94], 0.075 * P.crest, 0.065 * P.crest, 'neck1', 'crest', 0.62)
+  cone([0, 1.72, 0.94], [0, 1.82, 1.17], 0.065 * P.crest, 0.05, 'neck2', 'crest', 0.66)
+  cone([0, 1.1, 0.78], [0, 1.42, 1.06], 0.11 * nk, 0.075 * nk, 'neck1', 'neck', 0.6)
+  cone([0, 1.42, 1.06], [0, 1.66, 1.16], 0.075 * nk, 0.06, 'neck2', 'throat', 0.62)
   // The head, in its own frame: poll at the origin, +Z down the face, +Y
   // to the front. Broad forehead and jaw, a tapering face, a soft muzzle.
   ell(H(0, -0.06 * s, 0.07 * s), [0.095 * s, 0.09 * s, 0.11 * s], 'head', 'head')
@@ -725,6 +793,8 @@ export function horse(rig, parent, spec) {
     // A point in the head's frame, in the root's frame at rest: for harness.
     headPoint: (x, y, z) => toRoot(head, x, y, z),
     rest: (bone) => bone.userData.rest,
+    // The joints of the standing pose, for the measurements in tests/anatomy.mjs.
+    marks: t.marks,
   }
 }
 
@@ -821,9 +891,10 @@ export function rider(model) {
     const nod = sin(2 * gait - 0.9) * moving
     const toss = act.toss
     const look = act.look
-    turn(neck1, 0.05 * nod + 0.55 * act.lower - 0.28 * toss, 0.06 * sin(t * 0.21) * (1 - moving) + 0.25 * look, 0)
-    turn(neck2, 0.06 * nod + 0.32 * act.lower - 0.1 * toss, 0.08 * sin(t * 0.33 + 1) * (1 - moving) + 0.2 * look, 0)
-    turn(head, 0.03 * nod - 0.12 * act.lower + 0.32 * toss + 0.03 * sin(t * 0.7), 0.06 * sin(t * 0.27) * (1 - moving) + 0.1 * look, 0.05 * toss * sin(t * 14))
+    const pull = model.pulling ? moving : 0
+    turn(neck1, 0.03 * nod + 0.12 * pull + 0.55 * act.lower - 0.28 * toss, 0.06 * sin(t * 0.21) * (1 - moving) + 0.25 * look, 0)
+    turn(neck2, 0.035 * nod + 0.05 * pull + 0.32 * act.lower - 0.1 * toss, 0.08 * sin(t * 0.33 + 1) * (1 - moving) + 0.2 * look, 0)
+    turn(head, 0.02 * nod - 0.1 * pull - 0.12 * act.lower + 0.32 * toss + 0.03 * sin(t * 0.7), 0.06 * sin(t * 0.27) * (1 - moving) + 0.1 * look, 0.05 * toss * sin(t * 14))
     for (const [i, e] of ears.entries()) {
       const s = i ? 1 : -1
       const flick = act.flick[i]
@@ -843,7 +914,10 @@ export function rider(model) {
     return events
   }
   function stepLeg(l, t, dt, speed, cycle, duty, stride) {
-    const [hx, hz] = home(l)
+    const [hx, h0] = home(l)
+    // Where this foot's time on the ground is centred: its standing place,
+    // moved forward (fore) or back (hind) as the horse walks.
+    const hz = h0 + l.L.shift * moving
     const p = cycle - l.at,
       phase = p - floor(p),
       round = floor(p)
@@ -863,7 +937,8 @@ export function rider(model) {
         if (square) timers.squaring = t + 0.45
       }
     }
-    let H, toe
+    let H, toe,
+      flex = 0
     if (!l.planted) {
       const byPhase = speed > 0.05 && !l.timed ? unit((phase - duty) / (1 - duty)) : 0
       l.u = max(l.u + dt / 0.5, byPhase, l.timed ? 0 : l.u)
@@ -874,7 +949,10 @@ export function rider(model) {
       const e = ease(u)
       const y = l.L.lift * sin(PI * u) ** 0.9 * (0.5 + 0.5 * unit(speed / 0.6) + (l.timed ? 0.2 : 0))
       H = [lerp(start.x, hx, e), y, lerp(start.z, tz, e)]
-      toe = sin(PI * min(1, u * 1.15)) * (l.fore ? 1.25 : 0.9)
+      toe = sin(PI * min(1, u * 1.15)) * (l.fore ? 0.9 : 0.7)
+      // The knee folds to lift the hoof clear and opens to reach forward; the
+      // hock folds a little less.
+      flex = (l.fore ? 1.35 * sin(PI * min(1, u * 1.1)) ** 1.2 : 0.55 * sin(PI * u)) * unit(speed / 0.3 + (l.timed ? 1 : 0))
       if (u >= 1) {
         l.planted = true
         const g = toWorld(H[0], 0, H[2])
@@ -891,7 +969,9 @@ export function rider(model) {
       H = [qx, q2.y, qz]
       // Breakover: the heel comes up as the hoof is left behind.
       const back = unit((hz - reach * 0.55 - qz) / (reach * 0.6))
-      toe = 0.6 * back * unit(speed / 0.3)
+      // The fetlock sinks a little as the leg takes the weight in mid-stance.
+      const mid = unit((hz + reach - qz) / (2 * reach))
+      toe = 0.6 * back * unit(speed / 0.3) + 0.14 * sin(PI * mid) * (1 - back) * unit(speed / 0.3)
       H[1] += 0.06 * back * unit(speed / 0.3)
     } else {
       const g = toWorld(H[0], 0, H[2])
@@ -900,7 +980,7 @@ export function rider(model) {
     }
     l.rest = lerp(l.rest, restOf(l), 1 - exp(-dt * 3))
     toe += 0.9 * l.rest
-    poseLeg(trunk, l, H, toe)
+    poseLeg(trunk, l, H, toe, flex + 0.5 * l.rest)
   }
   const restOf = (l) => (!l.fore && l.side === act.restSide && want.rest ? 1 : 0)
   const restReach = (l) => (restOf(l) ? 0.06 : 0)
