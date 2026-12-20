@@ -146,6 +146,10 @@ function objectPose({ spine, head, limbs }, s, age, strength, recoil) {
 // the rim comes close, before the body hits or slips past it.
 function clearRims({ cargo, actor, body }, s, dt) {
   const dx = sin(s.angle), dz = cos(s.angle)
+  // A resting hand hangs close to the seam. Looking a full swing ahead
+  // here held a hand at chest height while Will stood beside a cask.
+  const stride = smooth(s.speed / 0.7)
+  const handZ = mix(0.035, 0.17, stride)
   const reach = 0.48 + 0.067 * s.speed
   const lifts = body.lifts ??= [0, 0]
   for (const limb of actor.limbs) {
@@ -156,14 +160,14 @@ function clearRims({ cargo, actor, body }, s, dt) {
       const x = p.x - s.x, z = p.z - s.z
       if (abs(x) > 1.4 || abs(z) > 1.4) continue
       const across = x * dz - z * dx - side
-      const ahead = x * dx + z * dz - 0.17
+      const ahead = x * dx + z * dz - handZ
       const gap = Math.hypot(across, ahead) - p.r
       const near = smooth((reach - gap) / (reach - 0.1))
-      const moving = max(smooth(s.speed / 0.7), smooth((0.15 - gap) / 0.15))
+      const moving = max(stride, smooth((0.095 - gap) / 0.105))
       lift = max(lift, moving * near * smooth((p.h / actor.height - 0.64) / 0.28))
     }
     lifts[hand] += clamp(lift - lifts[hand], -dt * 4.7, dt * 8.3)
-    if (lifts[hand]) hold(limb, side, 0.37, 0.194, lifts[hand])
+    if (lifts[hand]) hold(limb, side, 0.25 + 0.12 * stride, 0.17 + 0.024 * stride, lifts[hand])
   }
 }
 
@@ -395,7 +399,7 @@ export function pose(f, s, marks = false) {
     wrist.rotation.y += strength * sign * 0.37
     if (a.satchel && !s.handsBusy && !s.freeFeet && !r) {
       if (sign < 0 && body.pick > 0.002) {
-        hold(l, -0.29, 0.012, -0.087, body.pick * 0.79)
+        hold(l, -0.261, 0.028, -0.112, body.pick * 0.82)
       } else if (sign > 0 && body.ponder > 0.002) {
         const chin = vec(0.052, -0.112, 0.165).applyQuaternion(head.quaternion).add(head.position)
         hold(l, chin.x + 0.008 * sin(13 * rest), chin.y - 0.013 + 0.014 * sin(9 * rest), chin.z, body.ponder)

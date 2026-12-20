@@ -129,7 +129,6 @@ const segment = (label, name, options, chosen, about, i) =>
     .join('')}</div></div><span class="back"></span></div>`
 
 let tab = 'camera',
-  looking = '',
   stop = null,
   frame = null
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -143,8 +142,12 @@ export function clearing() {
   const sheet = frame?.isConnected && (theme === 'paper' ? frame : frame.querySelector('.sheet'))
   if (!sheet || theme === 'candle') return { across: 0.5, open: 1 }
   const r = sheet.getBoundingClientRect()
-  // A menu across the foot of a narrow screen leaves the top open.
-  if (r.width > innerWidth * 0.8) return { across: 0.5, open: Math.max(0.35, r.top / innerHeight) }
+  // The tab strip sits above the sliders on narrow screens. Leave
+  // the boots clear of it when framing the whole costume.
+  if (r.width > innerWidth * 0.8) {
+    const top = frame.getBoundingClientRect().top
+    return { across: 0.5, open: Math.max(0.35, top / innerHeight) }
+  }
   return { across: Math.max(0.2, (r.left - 24) / innerWidth / 2), open: 1 }
 }
 
@@ -154,7 +157,7 @@ export function clearing() {
 export function openSettings({ display, say, panel, apply, preview, scene, tab: first }) {
   const ids = settings.groups.map((g) => g.id)
   if (first && ids.includes(first)) tab = first
-  looking = ''
+  let looking = '', chosenView
   const now = scene.now()
   const body = `<div class="settings">
   <div class="scene" aria-hidden="true"><i class="dark"></i><i class="table"></i><i class="glow"></i><div class="candle"><i class="halo"></i>${candle}</div></div>
@@ -375,8 +378,11 @@ gameSettings.apply()           // rebuild the figures now</pre>
       for (const b of index.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', b.dataset.tab === from)
       landing.then(() => showing === want && swap(true))
     } else swap()
-    // Leave Will's portrait when the page has nothing to do with him.
-    if (looking && tab !== 'figures' && tab !== 'look') look('')
+    // Show the whole costume on Skin & cloth. Remember an explicit choice,
+    // including the street, until the menu closes.
+    const characterPage = !finding && (tab === 'figures' || tab === 'look')
+    const view = characterPage ? chosenView ?? (tab === 'look' ? 'body' : '') : ''
+    if (view !== looking) look(view)
     explain(null)
   }
   // Show the rows on any page that match what is typed.
@@ -592,8 +598,10 @@ gameSettings.apply()           // rebuild the figures now</pre>
     else if (d.preset) {
       settings.preset(d.preset)
       say(settings.presets[d.preset].label)
-    } else if ('look' in d) look(d.look)
-    else if ('hour' in d || 'sky' in d) {
+    } else if ('look' in d) {
+      chosenView = d.look
+      look(chosenView)
+    } else if ('hour' in d || 'sky' in d) {
       scene.set('hour' in d ? { period: d.hour === 'clock' ? null : +d.hour } : { weather: +d.sky })
       for (const other of b.parentNode.children) other.setAttribute('aria-checked', other === b)
       rove()

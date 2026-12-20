@@ -18,6 +18,12 @@ step 20
 pause 0.4
 shot overlay-light
 click [data-sky="0"]
+click #tab-look
+see document.querySelector('#page-look [data-look=body]').getAttribute('aria-checked') === 'true'
+click #page-look [data-look=""]
+click #tab-camera
+click #tab-look
+see document.querySelector('#page-look [data-look=""]').getAttribute('aria-checked') === 'true'
 click #tab-figures
 click [data-look=body]
 step 14
@@ -124,4 +130,16 @@ key Escape
 
 sheet settings-themes overlay-camera overlay-light overlay-figures candle-camera candle-general candle-find paper-camera paper-turning paper-picture paper-face cols=2
 sheet settings-panels overlay-travel overlay-guide overlay-talk candle-travel candle-guide paper-travel paper-talk cols=2
+errors
+
+# At river level the preview camera should stay with Will.
+open bank
+key o
+click #tab-look
+step 12
+expect s.cam[1] > s.p[1] + 0.5 && s.cam[1] < s.p[1] + 1.2
+click #page-look [data-look=face]
+step 12
+expect s.cam[1] > s.p[1] + 1.25 && s.cam[1] < s.p[1] + 1.8
+key Escape
 errors

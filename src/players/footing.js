@@ -20,7 +20,7 @@ const inverse = new Quaternion(),
 
 // Share the same stance between the preview, street and touchdown poses.
 // The ankle sits behind the centre of the sole when standing at ease.
-export const restingLead = (d, side) => (d.kind === 'will' ? -0.014 : -0.041) + side * 0.049 * cos((d.personalSeed ?? d.slot) * 1.395)
+export const restingLead = (d, side) => (d.kind === 'will' ? -0.026 : -0.041) + side * 0.049 * cos((d.personalSeed ?? d.slot) * 1.395)
 export const restingStance = (d, side) => side * (0.029 + 0.017 * sin((d.personalSeed ?? d.slot) * 0.7) + 0.016 * d.weight)
 export const restingHeading = (d, side) => side * (0.117 + 0.052 * sin((d.personalSeed ?? d.slot) * 7.7))
 

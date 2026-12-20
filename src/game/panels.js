@@ -299,7 +299,9 @@ function preview(part) {
       aim[0] += cos(a) * shift
       aim[1] += drop * k
       aim[2] -= sin(a) * shift
-      const eye = [aim[0] + sin(a) * d, max(0.12, aim[1]), aim[2] + cos(a) * d]
+      // Bankside is well below the City's zero. Keep the portrait at
+      // Will's own height when the street descends to the river.
+      const eye = [aim[0] + sin(a) * d, max(will.root.matrixWorld.elements[13] + 0.12, aim[1]), aim[2] + cos(a) * d]
       aim[1] -= (1 - open) * half
       return { eye, aim, fov: lens }
     },

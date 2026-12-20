@@ -501,9 +501,9 @@ function strap(b, at) {
     const [x, , z] = at(a, y, pad)
     point(x, y, z, 0.8 * sin(a), 0.53 * T.MathUtils.smoothstep(y, 0.39, 0.51), cos(a))
   }
-  point(-0.243, 0.072, -0.157, -1, 0, 0)
-  point(-0.233, 0.101, -0.104, -1, 0, 0)
-  point(-0.205, 0.143, 0.02, -1, 0.05, 0.25)
+  point(-0.204, 0.072, -0.176, -1, 0, 0)
+  point(-0.192, 0.101, -0.115, -1, 0, 0)
+  point(-0.172, 0.143, 0.017, -1, 0.05, 0.25)
   fitted(-1.02, 0.173, 0.019)
   fitted(-0.66, 0.207)
   fitted(-0.35, 0.249, 0.016)
@@ -524,8 +524,8 @@ function strap(b, at) {
   fitted(PI + 0.09, 0.291)
   fitted(PI + 0.36, 0.229)
   fitted(PI + 0.62, 0.154)
-  point(-0.12, 0.108, -0.145, 0, 0.2, -1)
-  point(-0.122, 0.072, -0.152, 0, 0, -1)
+  point(-0.093, 0.108, -0.156, 0, 0.2, -1)
+  point(-0.096, 0.072, -0.161, 0, 0, -1)
   const curve = new T.CatmullRomCurve3(path)
   const normals = new T.CatmullRomCurve3(facing)
   const frame = (v) => {
@@ -828,7 +828,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const spine = part(hips, 0, 0, 0, 'Doublet', (b) => {
     jacket = top(b, d)
   })
-  const satchel = will && !workshop && part(hips, -0.135 * hipSpan, 0.016, -0.156 * hipSpan, 'Satchel', bag)
+  const satchel = will && !workshop && part(hips, -0.091 * hipSpan, 0.018, -0.175 * hipSpan, 'Satchel', bag)
   if (satchel) {
     const leather = part(spine, 0, 0, 0, 'Strap', (b) => strap(b, jacket))
     blend(leather, satchel, (y) => 1 - T.MathUtils.smoothstep(y, 0.083 * torso, 0.134 * torso))
@@ -1202,8 +1202,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       pelvis(hips, right.footZ - left.footZ, single ? single.d * arc : 0, walkness, b.sway)
     }
     // Will stands with the shoulders over the pelvis and the ear over
-    // the instep. His doublet already has a pronounced front below the ribs.
-    const upright = will ? 0.065 * (1 - seated) : 0
+    // the instep. Settle a little more upright after the last step.
+    const upright = will ? (0.065 - 0.019 * still) * (1 - seated) : 0
     spine.rotation.set(
       0.009 +
         0.196 * profile.stoop +
@@ -1260,7 +1260,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     if (satchel)
       satchel.rotation.set(
         0.02 + 0.07 * gait * hop,
-        0.52 - 0.066 * gait * swing,
+        0.334 - 0.066 * gait * swing,
         -0.117 + 0.067 * rock + 0.105 * gait * step,
       )
     if (gown) {
@@ -1312,10 +1312,11 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       const forward = 0.5 - 0.5 * drive
       const bend = 0.5 - 0.5 * d * sin(phaseArm - 0.47 - 0.1 * run)
       const pass = d * cos(phaseArm - 0.23)
-      // Keep the elbow outside the satchel strap. Turn the upper arm
-      // slightly inward so the wrist still comes back toward the hip.
       const bagSide = satchel && d < 0 ? 1 - seated : 0
       const clear = bagSide * (1 - say) * (1 - 0.8 * forward * gait)
+      // Let the hand hang beside the thigh. The bag needs the most
+      // clearance when the arm passes behind the waist on a stride.
+      const hang = will ? still * (1 - say) : 0
       shoulder.position.y =
         0.45 * torso +
         (workshop
@@ -1335,11 +1336,11 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
           (aside ? 0.4 : 0.52) * say -
           0.268 * seated -
           0.036 * breath * still +
-          still * (0.075 * plant * d + 0.053 * ease) +
+          still * ((will ? 0.014 : 0.075) * plant * d + 0.053 * ease) +
           rowing * (-0.464 - 0.51 * cos(stroke)),
         -d *
           (0.134 +
-            0.32 * clear * still +
+            0.183 * clear * still +
             (aside ? 0.22 : 0.6) * say +
             0.2 * seated +
             gait * forward * (0.13 + 0.196 * run)),
@@ -1348,7 +1349,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
             still * (0.026 * rest + 0.031 * poise * d) +
             (0.022 + 0.136 * run) * gait * (1 - forward) +
             (aside ? 0.32 : 0.123) * say +
-            0.146 * clear +
+            lerp(0.209, 0.069, hang) * clear +
             0.069 * rowing + max(0, -d * corner) * 0.095 +
             0.02 * rock),
       )
@@ -1357,7 +1358,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       elbow.rotation.set(
         -0.245 -
           0.2 * tuck * (1 - 0.6 * gait) -
-          still * (0.083 + 0.057 * ease + 0.076 * d * plant) -
+          still * (0.083 + 0.057 * ease + 0.076 * d * plant) +
+          hang * (0.111 + 0.055 * d * plant) -
           1.14 * say -
           0.083 * open -
           gait * (b.elbow - 0.147 + 0.351 * bend + run * (0.752 + 0.194 * bend) - 0.05 * pass) -
@@ -1369,13 +1371,13 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       )
       const trail = d * cos(phaseArm - 0.46 - run * 0.23 + 0.052 * poise)
       // A walking hand hangs loose with the fingers curled.
-      const relax = 0.67 + still * (0.064 * sin(breathing - d * 0.9) + 0.071 * d * rests) +
+      const relax = 0.67 + 0.19 * hang + still * (0.064 * sin(breathing - d * 0.9) + 0.071 * d * rests) +
         gait * (1 - run) * (0.24 + 0.06 * trail) + gait * run * (0.088 * trail - 0.077 * forward)
       const curl = S.figures.fingerCurl * relax * (1 - 0.77 * open)
       grasp?.(min(1.04, curl + 0.43 * run + 0.6 * rowing), open)
       wrist.rotation.set(
-        0.063 + 0.25 * say - 0.36 * open + (0.158 - 0.068 * run) * gait * trail + 0.058 * slow,
-        d * (0.22 + (aside ? 1.15 : 0.73) * open - (0.29 + 0.16 * run) * gait * forward),
+        0.063 + 0.058 * hang + 0.25 * say - 0.36 * open + (0.158 - 0.068 * run) * gait * trail + 0.058 * slow,
+        d * (0.22 + 0.151 * hang + (aside ? 1.15 : 0.73) * open - (0.29 + 0.16 * run) * gait * forward),
         d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
         'XYZ',
       )

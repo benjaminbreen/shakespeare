@@ -1,6 +1,6 @@
 // Local measurements are in metres. The rig grades all the pattern pieces,
 // including their topstitching, to the wearer before binding the mesh.
-import { Color } from 'three'
+import { Color, MathUtils } from 'three'
 import { tau, tint } from './geometry.js'
 import { sheet, rings, sweep } from './sculpt.js'
 import { kinds as K } from './surface.js'
@@ -513,6 +513,7 @@ export function top(b, d) {
     )
   }
   const tailored = S.figures.build === 'tailored'
+  const will = d.kind === 'will'
   if (tailored && !d.female && !shirt && !coat) {
     // A padded front that swells over the belt and comes to a point there.
     const swell = [
@@ -523,9 +524,11 @@ export function top(b, d) {
       [6, 0.006, 0.013],
       [7, 0.002, 0.004],
     ]
+    // Will wears a close-cut doublet. Keep a small point over the belt
+    // and let the rib cage carry the fullest part of the front.
     for (const [row, deep, forward] of swell) {
-      profile[row][2] += deep
-      profile[row][3] = (profile[row][3] || 0) + forward
+      profile[row][2] += deep * (will ? 0.21 : 1)
+      profile[row][3] += forward * (will ? 0.13 : 1)
     }
   }
   b.kind = stuff
@@ -602,9 +605,9 @@ export function top(b, d) {
         const y = 0.084 * v - (0.023 + 0.025 * scallop ** 0.53 + 0.021 * max(0, cos(a)) ** 6) * (1 - v)
         // Flare over the two lobes of the breeches, then fold into the belt.
         const curve = (1 - v) ** 0.74
-        const fullness = d.breeches === 'trunk' ? 0.082 : 0.07
+        const fullness = d.breeches === 'trunk' ? (will ? 0.04 : 0.082) : 0.07
         const width = 0.17 + fullness * curve + 0.005 * scallop
-        const depth = 0.126 + 0.048 * curve + 0.012 * sin(angle) ** 2 + 0.006 * scallop
+        const depth = 0.126 + (will ? 0.019 : 0.048) * curve + 0.012 * sin(angle) ** 2 + 0.006 * scallop
         return [width * sin(angle), y, 0.012 + depth * cos(angle), 0.7 + v * 0.15 + 0.23 * scallop]
       }
       sheet(b, 8, 5, tab, i % 2 ? body : tint(body, 1.15))
@@ -968,6 +971,16 @@ export function hose(b, d, side) {
   // Return the upper edges of the breeches behind the doublet's tabs.
   if (d.outfit !== 'shirt') {
     for (const row of levels) row[1] *= 1 - 0.19 * max(0, min(1, row[0] / 0.052))
+  }
+  // Bring Will's gathered hose back under the tabs. Keep the band at
+  // the knee and the overlap under the belt, with less puff at the seat.
+  if (d.kind === 'will' && trunk) {
+    for (const row of levels) {
+      const fullness = MathUtils.smoothstep(row[0], -0.288, -0.205)
+      const gather = 1 - MathUtils.smoothstep(row[0], -0.215, -0.065)
+      row[2] = row[1] * (1 - 0.221 * fullness)
+      row[1] *= 1 - (0.18 + 0.065 * gather) * fullness
+    }
   }
   // Cloth bound under a work apron is compressed across the upper thigh.
   if (d.apron !== 'none' || d.outfit === 'coat') {
