@@ -173,6 +173,26 @@ export function agility(s, terrain, sound, indoors) {
       requested = hypot(ix, iz)
     const moving = requested > 0.01
     const toward = moving ? atan2(ix, iz) : s.angle
+    // Keep the heading the player chose. Only the part of the drive
+    // going into a load is limited by the footing available to push it.
+    if (m.push && !m.air && !m.queue && !m.squat) {
+      const { nx, nz, gap } = m.push
+      const limit = 1.31 + 0.124 * requested + 4 * gap
+      const excess = min(0, ix * nx + iz * nz + limit)
+      ix -= nx * excess
+      iz -= nz * excess
+    }
+    // After a blow, let the checking foot take weight before pushing into
+    // the load again. Backing out or steering past stays responsive.
+    if (m.bump) {
+      const { time, nx, nz, force } = m.bump
+      const since = s.clock - time
+      const pressure = min(0, ix * nx + iz * nz)
+      const check = (1 - ramp(since, 0.075 * force, 0.1 + 0.18 * force)) * min(1, force * 2)
+      ix -= nx * pressure * check
+      iz -= nz * pressure * check
+      if (since > 0.55) m.bump = null
+    }
     const heading = speed > 0.21 ? atan2(s.vx, s.vz) : s.angle
     const alignment = cos(toward - heading)
     const foot = floor()
@@ -281,6 +301,8 @@ export function agility(s, terrain, sound, indoors) {
       vy: m.vy,
       speed: s.speed,
       angle: s.angle,
+      bump: m.bump,
+      pushing: m.push?.weight || 0,
       leap: !m.skid && (m.air || m.squat || m.land) ? m.leap : null,
       lead: m.side,
       grip: m.grip && {

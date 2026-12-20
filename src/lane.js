@@ -8,7 +8,7 @@ import { foods, wares, signFor } from './things/catalogue.js'
 
 // Our local carpenter faces out along v. u runs across a shopfront.
 // Faces are batched by finish, including the dressed stone and window leads.
-export function makeLane(scene, block, register) {
+export function makeLane(scene, block, register, cargo) {
   // Says what a thing is, for the pointer. pt is a placed point.
   const label = (pt, r, thing, tall) => mark({ root: scene }, pt.x ?? pt[0], pt.y ?? pt[1], pt.z ?? pt[2], r, thing, tall)
   // Keep the street layout independent of the joinery inside each door.
@@ -567,8 +567,24 @@ export function makeLane(scene, block, register) {
     for (let i = 0; i < 3 * (12 + 36); i++) R()
     solid(P, x, 0.65, w * 0.91, 1.16)
   }
-  function cask(P, x, z, r, h, walk = true) {
-    label(P(x, h * 0.5, z), r + 0.06, wares.cask, Math.max(0, h * 0.5 - r))
+  // Moving goods keep their original grain, colours and place in each
+  // material batch. Only their own vertices change when they slide.
+  function loose(kind, [x, , z], r, h, tag) {
+    const parts = (kind === 'barrel' ? ['oak', 'flat'] : ['oak']).map((key) => ({
+      key, start: (batches[key]?.p.length || 0) / 3,
+    }))
+    cargo.push({ kind, x, z, r, h, tag, parts })
+    return () => {
+      for (const part of parts) {
+        const batch = batches[part.key]
+        part.end = batch.p.length / 3
+        ;(batch.moving ??= []).push(part)
+      }
+    }
+  }
+  function cask(P, x, z, r, h) {
+    const tag = label(P(x, h * 0.5, z), r + 0.06, wares.cask, Math.max(0, h * 0.5 - r))
+    const finish = cargo && loose('barrel', P(x, 0, z), r, h, tag)
     const staves = 13,
       pt = (i, y, w = 1) =>
         P(x + r * w * cos((i * 2 * PI) / staves), h * y, z + r * w * sin((i * 2 * PI) / staves))
@@ -590,9 +606,11 @@ export function makeLane(scene, block, register) {
         )
       }
     }
-    if (walk) solid(P, x, z, r * 1.8, r * 1.8)
+    if (finish) finish()
+    else solid(P, x, z, r * 1.8, r * 1.8)
   }
-  function crate(P, x, z, y, w = 0.88) {
+  function crate(P, x, z, y, w = 0.88, stacked = false) {
+    const finish = cargo && !stacked && !y && loose('crate', P(x, 0, z), w / 2, w * 0.86)
     box(P, x, y + w * 0.42, z, w, w * 0.84, w, 0x966546)
     for (let s of [-1, 1]) {
       for (let k of [-1, 1])
@@ -617,7 +635,8 @@ export function makeLane(scene, block, register) {
         0xb6885a,
       )
     }
-    if (!y) solid(P, x, z, w, w)
+    if (finish) finish()
+    else if (!y) solid(P, x, z, w, w)
   }
   const lime = [0xffe9c0, 0xffffe9, 0xe8d4aa, 0xe2a576, 0xe9cda6, 0xd6cab2, 0xffeacb, 0xf5ddac]
   const slate = [0xe1b898, 0xf6dccc, 0xf3e2da, 0xe1d5c1, 0xaaacb3, 0xfff1cf]
@@ -1053,7 +1072,7 @@ export function makeLane(scene, block, register) {
   ]) {
     cask(W, x, z, 0.46, 1.155)
     cask(W, x + 0.83, z + 0.114, 0.363, 0.899)
-    crate(W, x - 1.05, z + 0.165, 0, 0.99)
+    crate(W, x - 1.05, z + 0.165, 0, 0.99, true)
     crate(W, x - 1.095, z + 0.198, 0.833, 0.75)
     for (let k = 0; k < 6; k++)
       box(
@@ -1218,6 +1237,7 @@ export function makeLane(scene, block, register) {
       geo.setAttribute(name, new T.Float32BufferAttribute(B[src], n))
     }
     geo.setIndex(B.i)
+    for (const part of B.moving || []) part.geo = geo
     const sign = signs.find((s) => s.key === key)
     const icon = !!sign
     const config = { vertexColors: true, side: T.DoubleSide, map: textures[sign ? sign.which : key] || null }

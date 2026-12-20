@@ -57,7 +57,7 @@ export function regard() {
 }
 const mobilePortrait = () => innerWidth < 680 && innerWidth < innerHeight
 // True where a wall, lintel or ceiling would hide Will from the camera.
-export const walled = (e) => G.place.walled(e, G.p)
+export const walled = (e) => G.place.walled(e, G.p) || !!G.town?.props.impacts.screened(e)
 const arm = cameraArm(walled)
 export function camera(dt) {
   const {

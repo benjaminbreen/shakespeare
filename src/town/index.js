@@ -29,6 +29,8 @@ export function town(spec) {
     ground = {},
     entries,
     goods,
+    cargo,
+    cargoBounds,
     climb = {},
     trade,
     card,
@@ -61,9 +63,8 @@ export function town(spec) {
   const figures = [{ actor, shadow, soles: [{}, {}], body: {} }]
   const trail = scuffs(things)
   const aim = castGuide(things, world, actor, ui)
-  const props = goods
-    ? streetProps(things, world, actor, ui, effect, entries, goods)
-    : streetProps(things, world, actor, ui, effect, entries)
+  const props = streetProps(things, world, actor, ui, effect, entries, goods, cargo, cargoBounds)
+  figures[0].cargo = sim.cargo
   // Will keeps to the place's own ground where it gives one, as a person
   // of a later zone keeps to zone.open (src/lab/encounter.js).
   if (ground.free) will.zone = { id: 'footing', open: (x, z, r) => ground.free(x, z, r, will.y) }
@@ -99,7 +100,7 @@ export function town(spec) {
   const visibleFolk = () => folk.filter((s) => !s.away)
   let onStreet = visibleFolk()
   // Sounds and marks on the ground, heard from where Will's figure stands.
-  function effect(name, s) {
+  function effect(name, s, volume = 1) {
     if ((name === 'launch' || name === 'scuff' || name === 'land') && !roomAt(s.x, s.z)) trail.strike(name, s)
     if (name === 'launch' || name === 'land' || name === 'scuff' || name === 'rung') {
       footfall(name, s)
@@ -109,7 +110,7 @@ export function town(spec) {
         z = s.z - actor.root.position.z
       const yaw = ui.heading()
       if (d < 17)
-        streetSound(name, 1 / (1 + 0.188 * d), clamp((x * cos(yaw) + z * sin(yaw)) * 0.22, -0.89, 0.89), s)
+        streetSound(name, volume / (1 + 0.188 * d), clamp((x * cos(yaw) + z * sin(yaw)) * 0.22, -0.89, 0.89), s)
     }
     spec.effect?.(name, s)
   }
@@ -243,7 +244,7 @@ export function town(spec) {
       will.handsBusy = !!props.held
       will.carryingBarrel = props.held === 'barrel'
       const drag = will.carryingBarrel ? 0.67 : 1
-      world.step({ x: input.x * drag, z: input.z * drag, drive: moves.drive })
+      world.step({ x: input.x * drag, z: input.z * drag, drive: moves.drive, impacts: props.impacts })
       dress(figures[0], will, 'idle', sim.clock, DT)
       actor.root.position.y += will.y
       const floor = moves.floor()
@@ -307,7 +308,7 @@ export function town(spec) {
     while (acc >= DT) {
       acc -= DT
       steps++
-      world.step({ x: 0, z: 0, drive: moves.drive })
+      world.step({ x: 0, z: 0, drive: moves.drive, impacts: props.impacts })
       townsfolk(eye)
     }
     if (steps) around(steps, eye, true)

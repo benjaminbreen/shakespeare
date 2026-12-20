@@ -11,7 +11,7 @@ import { footrest, pull } from '../rowing.js'
 import { floatHull, berths, swing, wherryCourse, rowingAt } from '../thames-water.js'
 import { makeReach, makeWherry } from '../reach.js'
 import { makeLane } from '../lane.js'
-import { quay, inn } from '../inn.js'
+import { quay, inn, contact } from '../inn.js'
 import { G, PI, sin, hypot, abs, min, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
 import { townsperson, place, wardrobe } from '../game/player.js'
@@ -34,6 +34,7 @@ const lift = frame.y
 
 // The solid boxes of the lane, the inn and the quay, in Bankside's numbers.
 const quayBlocks = []
+const limits = { west: -43.1, east: 37.46, south: 47, quay: 0.25 }
 let solids = [],
   solidsFrom = -1
 const eye = vec()
@@ -50,9 +51,9 @@ const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
 const inInn = (x, z) => x < -4 && z > 8
 // May Will stand at a point, in Bankside's numbers.
 function open(x, z, r) {
-  if (x < -43.1 || x > 37.46 || z > 47 || z < -7.69) return false
-  if ((abs(x) > 33.55 || z > 34.4) && !bank.entries.extendsWalk(x, z) && !(z <= 8.8 && z >= 0.25) && !(abs(x) < 4.4 && z < 40.1)) return false
-  if (z < 0.25 && min(abs(x), abs(x - 29)) > 1.17) return false
+  if (x < limits.west || x > limits.east || z > limits.south || z < -7.69) return false
+  if ((abs(x) > 33.55 || z > 34.4) && !bank.entries.extendsWalk(x, z) && !(z <= 8.8 && z >= limits.quay) && !(abs(x) < 4.4 && z < 40.1)) return false
+  if (z < limits.quay && min(abs(x), abs(x - 29)) > 1.17) return false
   return !blocked(quayBlocks, x, z, r)
 }
 // A starting point, from Bankside's numbers to the world's.
@@ -72,6 +73,11 @@ export const bank = {
   },
   root: null,
   blocks: quayBlocks,
+  cargo: [],
+  cargoBounds: {
+    minX: frame.x - limits.south, maxX: frame.x - limits.quay,
+    minZ: frame.z + limits.west, maxZ: frame.z + limits.east,
+  },
   // The same boxes in world metres, for the people and Will's footing
   // (src/town/), and a group under Bankside's own that stands in world
   // metres too, for the figures and the things Will can carry.
@@ -171,6 +177,86 @@ function block(x, z, X, Z, high = true) {
   quayBlocks.push({ x, z, X, Z, high })
 }
 
+// Keep a copy of each loose object's vertices relative to its foot. The
+// lane and quay still draw in batches, even when a cask is moving.
+function fitCargo(loads) {
+  const shadows = contact(bankside, 1, 1, 0.002, loads.length)
+  shadows.name = 'Shadows under the cargo'
+  shadows.frustumCulled = false
+  const up = vec(0, 1, 0), v = vec(), pivot = vec(), shift = vec()
+  const spin = new T.Quaternion(), rotation = new T.Quaternion(), mat = new T.Matrix4()
+  return loads.map(({ kind, x: u, z: w, r, h, tag, parts }, index) => {
+    const [x, z] = toWorld(u, w)
+    for (const part of parts) {
+      const { position, normal } = part.geo.attributes
+      const first = part.start * 3, end = part.end * 3
+      part.p = position.array.slice(first, end)
+      part.n = normal.array.slice(first, end)
+      for (let i = 0; i < part.p.length; i += 3) {
+        part.p[i] -= u
+        part.p[i + 2] -= w
+      }
+    }
+    const size = r * (kind === 'barrel' ? 3.1 : 3.8)
+    function shade(a, b) {
+      shadows.setMatrixAt(index, mat.makeScale(size, 1, size).setPosition(a, 0, b))
+      shadows.instanceMatrix.needsUpdate = true
+    }
+    shade(u, w)
+    let px = x, pz = z, lx = 0, lz = 0, angle = 0
+    function draw(X, Z, leanX = 0, leanZ = 0, yaw = 0) {
+      if (px === X && pz === Z && lx === leanX && lz === leanZ && angle === yaw) return
+      px = X
+      pz = Z
+      lx = leanX
+      lz = leanZ
+      angle = yaw
+      const [a, b] = toLocal(X, Z)
+      spin.setFromAxisAngle(up, yaw)
+      rotation.copy(spin)
+      shift.set(a, 0, b)
+      const lean = hypot(leanX, leanZ)
+      if (lean) {
+        // World lean (x,z) is (z,-x) on the quay. Rock around the lowest
+        // point of the turned rim or crate corner, keeping that edge down.
+        rotation.setFromAxisAngle(v.set(-leanX / lean, 0, -leanZ / lean), lean).multiply(spin)
+        const e = mat.makeRotationFromQuaternion(rotation).elements
+        let low = Infinity
+        for (const { p } of parts) for (let i = 0; i < p.length; i += 3) {
+          const y = e[1] * p[i] + e[5] * p[i + 1] + e[9] * p[i + 2]
+          if (y < low) {
+            low = y
+            pivot.fromArray(p, i)
+          }
+        }
+        shift.add(v.copy(pivot).applyQuaternion(spin)).sub(pivot.applyQuaternion(rotation))
+      }
+      for (const { geo, start, p, n } of parts) {
+        const { position, normal } = geo.attributes
+        const first = start * 3
+        for (let i = 0; i < p.length; i += 3) {
+          v.fromArray(p, i).applyQuaternion(rotation).add(shift).toArray(position.array, first + i)
+          v.fromArray(n, i).applyQuaternion(rotation).toArray(normal.array, first + i)
+        }
+        for (const attr of [position, normal]) {
+          attr.addUpdateRange(first, p.length)
+          attr.needsUpdate = true
+        }
+      }
+      if (tag) {
+        v.set(0, h / 2, 0).applyQuaternion(rotation).add(shift)
+        tag.x = v.x
+        tag.y = v.y
+        tag.z = v.z
+      }
+      shade(shift.x, shift.z)
+    }
+    // Will's soles are just above the base of the goods. The palms
+    // reach the lid at its height relative to the soles.
+    return { kind, x, z, r, h: h + lift - bank.groundAt(x, z), draw }
+  })
+}
+
 // Bankside's group joins the scene before the sky, as it always has. It
 // stands across the river from Paul's Wharf, turned so that its quay faces
 // north, and its ground joins the heights of the world.
@@ -198,11 +284,13 @@ export function buildBankside() {
   // front to the far end of its eastern one (src/south/walk.js).
   reach = makeReach(bankside, [toLocal(0, riverFront.west)[0], toLocal(0, riverFront.east)[0]])
   bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
-  lane = makeLane(bankside, block, bank.entries.register)
+  const loads = []
+  lane = makeLane(bankside, block, bank.entries.register, loads)
   bank.entries.finish()
   bank.course = { decks: bank.entries.decks, get scale() { return G.will.height }, clear: (x, z) => bank.free(x, z, 0.29) }
   room = inn(bankside, block)
-  quay(bankside, block)
+  quay(bankside, loads)
+  bank.cargo = fitCargo(loads)
 }
 
 // The wherry and its ferryman.

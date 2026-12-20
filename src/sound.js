@@ -1,5 +1,5 @@
 import { acoustics, between, bus, footwork, voices } from './audio/foley.js'
-import { floorAt, surroundings } from './audio/environment.js'
+import { clamp, floorAt, surroundings } from './audio/environment.js'
 import { kick } from './places/dust.js'
 import { ambience } from './audio/ambience.js'
 import { musicians } from './audio/music.js'
@@ -282,7 +282,7 @@ export function streetSound(name, amount, pan, source) {
     movement(name, env, material, source.speed || 0, 1, 1, amount * (env.room ? 0.108 : 0.29), pan)
     return
   }
-  const effect = ['bump', 'wood', 'hurl', 'swish', 'paper', 'coin', 'whistle'].includes(name)
+  const effect = ['bump', 'wood', 'hurl', 'swish', 'paper', 'coin', 'whistle', 'cask', 'crate', 'thud'].includes(name)
   const mix = effect ? stage.input : channels.world
   amount *= effect ? 0.91 : env.room ? 0.29 : 0.84
   if (name === 'latch') return action.play('door', 0.4, pan, between(0.91, 1.08))
@@ -292,6 +292,31 @@ export function streetSound(name, amount, pan, source) {
   if (name === 'song') score.ballad()
   if (['hoof', 'wheel', 'snort', 'hen', 'goose', 'grunt', 'low', 'bleat'].includes(name)) amount *= 0.55
   log(name)
+  if (name === 'cask') {
+    // Larger casks sound lower. The hoop rings briefly on a hard knock.
+    const size = clamp(((source?.r ?? 0.35) - 0.23) / 0.25)
+    const pitch = (1.11 - 0.48 * size) * between(0.96, 1.04)
+    action.play('wood', amount * 0.37, pan, pitch)
+    action.hit(158 * pitch, 133 * pitch, amount * 0.17, 0.23, pan)
+    action.hit(397 * pitch, 367 * pitch, amount * 0.07, 0.125, pan)
+    action.hit(1240 * pitch, 1225 * pitch, amount ** 2 * 0.027, 0.29, pan, 0.009)
+    return
+  }
+  if (name === 'crate') {
+    // A short clack followed by the boards knocking together.
+    const pitch = between(0.95, 1.1)
+    action.play('wood', amount * 0.4, pan, pitch)
+    action.hit(295 * pitch, 201 * pitch, amount * 0.12, 0.099, pan)
+    action.hit(2040, 530, amount * 0.43, 0.116, pan, 0, 1.3)
+    action.hit(409 * pitch, 305 * pitch, amount * 0.078, 0.08, pan, between(0.027, 0.046))
+    return
+  }
+  if (name === 'thud') {
+    action.play('cloth', amount * 0.38, pan, between(0.8, 1.03))
+    action.hit(114, 49, amount * 0.18, 0.163, pan)
+    action.hit(690, 170, amount * 0.44, 0.15, pan, 0.003, 0.86)
+    return
+  }
   const bus = ctx.createStereoPanner()
   bus.pan.value = pan
   bus.connect(mix)

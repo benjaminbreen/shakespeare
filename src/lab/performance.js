@@ -3,6 +3,7 @@ import { makePerson } from '../players.js'
 import { plantFeet } from '../players/footing.js'
 import { showContacts } from '../players/contacts.js'
 import { drape } from '../players/drape.js'
+import { hold as grip } from '../play/propModels.js'
 import { contact } from '../inn.js'
 import { clamp, delta, smooth, DT } from './encounter.js'
 import { S } from '../settings.js'
@@ -113,6 +114,104 @@ export function hold(limb, x, y, z, weight) {
   wrist.rotation.y = mix(wrist.rotation.y, -0.29 * d, weight)
 }
 export const pulse = (t, a, b, c) => smooth((t - a) / (b - a)) * (1 - smooth((t - b) / (c - b)))
+
+// The shoulder nearest the obstacle draws back. The other arm opens
+// for balance a little later, as the next foot takes the weight.
+function objectPose({ spine, head, limbs }, s, age, strength, recoil) {
+  const { nx, nz, kind } = s.motion.bump
+  const lateral = nx * cos(s.angle) - nz * sin(s.angle)
+  const forward = nx * sin(s.angle) + nz * cos(s.angle)
+  const low = kind === 'barrel' || kind === 'crate'
+  const settle = strength * pulse(age, 0.11, 0.25, 0.49)
+  const reach = strength * pulse(age, 0.015, 0.145, 0.44)
+  const lean = forward * ((low ? 0.22 : 0.31) * recoil - (low ? 0.15 : 0.074) * settle)
+  const twist = -lateral * (0.31 * recoil + 0.13 * settle)
+  spine.rotation.x += lean
+  spine.rotation.y += twist
+  spine.rotation.z -= lateral * (0.27 * recoil - 0.1 * settle)
+  head.rotation.x += -0.6 * lean + (low ? 0.28 : 0.12) * reach
+  head.rotation.y -= 0.65 * twist + 0.28 * lateral * settle
+  head.rotation.z += 0.17 * lateral * reach
+  if (s.handsBusy) return
+  for (const { d, shoulder, elbow, wrist } of limbs) {
+    const away = d * lateral
+    shoulder.position.y += (0.019 - 0.012 * away) * recoil
+    shoulder.rotation.x = mix(shoulder.rotation.x, (low ? -0.16 : 0.08) - 0.17 * away, reach)
+    shoulder.rotation.z = mix(shoulder.rotation.z, d * ((low ? 0.61 : 0.51) + 0.29 * away), reach)
+    elbow.rotation.x = mix(elbow.rotation.x, (low ? -1.25 : -1.68) + 0.48 * away, reach)
+    wrist.rotation.x -= 0.34 * reach
+  }
+}
+
+// Check the space each arm swings through. Draw just that arm in as
+// the rim comes close, before the body hits or slips past it.
+function clearRims({ cargo, actor, body }, s, dt) {
+  const dx = sin(s.angle), dz = cos(s.angle)
+  const reach = 0.48 + 0.067 * s.speed
+  const lifts = body.lifts ??= [0, 0]
+  for (const limb of actor.limbs) {
+    const side = limb.d * 0.24
+    const hand = limb.d > 0 ? 1 : 0
+    let lift = 0
+    for (const p of cargo) {
+      const x = p.x - s.x, z = p.z - s.z
+      if (abs(x) > 1.4 || abs(z) > 1.4) continue
+      const across = x * dz - z * dx - side
+      const ahead = x * dx + z * dz - 0.17
+      const gap = Math.hypot(across, ahead) - p.r
+      const near = smooth((reach - gap) / (reach - 0.1))
+      const moving = max(smooth(s.speed / 0.7), smooth((0.15 - gap) / 0.15))
+      lift = max(lift, moving * near * smooth((p.h / actor.height - 0.64) / 0.28))
+    }
+    lifts[hand] += clamp(lift - lifts[hand], -dt * 4.7, dt * 8.3)
+    if (lifts[hand]) hold(limb, side, 0.37, 0.194, lifts[hand])
+  }
+}
+
+// The soles and pelvis move with the step. Solve the wrists last so the
+// palms stay on the rim while the shoulders rise and fall above them.
+function pushPose({ spine, head, limbs, hips }, s, weight, low) {
+  const { x, z, r, h, nx, nz, kind, leanX = 0, leanZ = 0 } = s.motion.push
+  const angle = Math.atan2(-nx, -nz)
+  const facing = clamp(delta(angle, s.angle), -0.8, 0.8)
+  const lean = 0.32 + 0.31 * low
+  spine.rotation.x = mix(spine.rotation.x, lean + 0.021 * sin(5 * s.clock), weight)
+  spine.rotation.y = mix(spine.rotation.y, 0.76 * facing - hips.rotation.y, 0.77 * weight)
+  spine.rotation.z *= 1 - 0.67 * weight
+  head.rotation.x = mix(head.rotation.x, 0.14 - 0.69 * lean, 0.81 * weight)
+  head.rotation.y *= 1 - 0.65 * weight
+  const chest = spine.getWorldQuaternion(new T.Quaternion()).invert()
+  for (const limb of limbs) {
+    const d = limb.d
+    const side = d * Math.min(0.178, 0.46 * r)
+    let point
+    if (kind === 'crate') {
+      // Keep both hands on the boards even at a corner.
+      const edge = r - 0.056
+      const depth = s.r + 0.065
+      point = vec(
+        clamp(s.x - nx * depth - nz * side, x - edge, x + edge),
+        h * 0.98,
+        clamp(s.z - nz * depth + nx * side, z - edge, z + edge),
+      )
+    } else {
+      const rim = Math.sqrt((0.85 * r) ** 2 - side ** 2) - 0.052
+      const dx = nx * rim - nz * side, dz = nz * rim + nx * side
+      const rock = r * 0.86 * Math.hypot(leanX, leanZ)
+      point = vec(x + dx + h * leanX, h + rock - dx * leanX - dz * leanZ, z + dz + h * leanZ)
+    }
+    // Lift the hands clear of the rim before turning away. A target
+    // left behind the moving shoulder can turn the elbow inside out.
+    spine.worldToLocal(point).lerp(vec(d * 0.28, 0.365 - 0.23 * low, 0.145), 1 - weight * weight)
+    point.y += sin(PI * weight) * (0.054 + 0.14 * max(0, d * facing)) * (1 - low)
+    const yaw = s.angle + facing * weight
+    const palm = new T.Quaternion().setFromEuler(new T.Euler(-PI / 2, yaw - d * 0.21, d * PI / 2, 'YZX'))
+    const reach = weight * (1.72 - 0.72 * weight)
+    grip(limb, point, reach, palm.premultiply(chest), vec(-d * 0.015, -0.051, 0))
+    limb.grasp?.(mix(0.66, 0.06, weight), 0.73 * weight)
+  }
+}
+
 export function pose(f, s, marks = false) {
   const { actor: a, shadow, soles, books, body } = f
   const { hips, spine, head, limbs, root, profile: d } = a
@@ -138,11 +237,25 @@ export function pose(f, s, marks = false) {
   const angry = kind === 'protest' || brace
   const surprise = pulse(t, 0, 0.135, 0.55)
   const check = r && kind === 'books' ? answer : 0
-  const hit = clamp((impact * 0.58 + recover * 0.5) * (mild ? 0.55 : 1) * (brace ? 0.7 : 1))
+  const bump = !s.freeFeet && s.motion?.bump
+  const pushing = !s.freeFeet && !s.handsBusy && s.motion?.push
+  const available = 1 - clamp(impact + recover)
+  const press = pushing ? pushing.weight * available : 0
+  const low = press ? smooth((1.21 - pushing.h / a.height) / 0.55) : 0
+  const age = bump ? s.clock - bump.time : 1
+  const jolt = age >= 0 && age < 0.49 ? bump.force * available : 0
+  const recoil = jolt && jolt * pulse(age, 0, 0.092, 0.314)
+  // Let the planted solver shorten the catch step and bend the knees
+  // without moving an anchored shoe.
+  const hit = max(
+    0.81 * recoil,
+    clamp((impact * 0.58 + recover * 0.5) * (mild ? 0.55 : 1) * (brace ? 0.7 : 1)),
+  )
   const idle = (1 - clamp(s.speed * 1.8)) * (1 - attention)
   // Let Will settle first, then look round, check his satchel or touch
   // his beard. A turn, collision, or object action takes priority.
-  const occupied = !S.motion.habits || s.handsBusy || s.freeFeet || s.speed > 0.09 || t < 1.86 || s.prep > 0.04
+  const occupied =
+    !S.motion.habits || s.handsBusy || s.freeFeet || s.speed > 0.09 || jolt || press || t < 1.86 || s.prep > 0.04
   body.still = occupied || !a.satchel ? 0 : (body.still || 0) + dt
   const rest = body.still % 25.3
   const survey = pulse(rest, 1.85, 2.68, 4.78) - pulse(rest, 15.4, 16.17, 17.9)
@@ -190,13 +303,22 @@ export function pose(f, s, marks = false) {
     clock: s.clock,
     run: s.run,
     hit,
-    dip: (brace ? 0.031 * impact : 0) + watch * (highGuard ? 0.045 : 0.017) + (s.motion?.compress || 0),
+    dip:
+      (brace ? 0.031 * impact : 0) +
+      watch * (highGuard ? 0.045 : 0.017) +
+      (s.motion?.compress || 0) +
+      press * (0.024 + 0.096 * low),
   })
   // Books held before the chest, or a trade's wares, shorten the step,
   // still the arms and keep the walker from leaning into the load.
-  a.bearing.load = books ? 1 : s.loaded && f.task?.cargo ? 0.7 : 0
+  a.bearing.load = books ? 1 : s.loaded && f.task?.cargo ? 0.7 : 0.83 * press
   const speed = s.speed * (1 - 0.72 * hit)
   if (s.face && t > 1.52 && watch < 0.12) Object.assign(act, s.face)
+  if (jolt) {
+    act.blink = max(act.blink, clamp(1.65 * jolt) * pulse(age, 0, 0.05, 0.152))
+    act.brow += 1.15 * recoil
+    act.smile -= 0.39 * recoil
+  }
   a.update(s.clock, dt, speed, 'idle', body.feet?.phase, act)
   // Momentum arrives at the shoulder first, then the head follows. Settle
   // into a held look after the catch step, preserving the original walk.
@@ -307,9 +429,14 @@ export function pose(f, s, marks = false) {
       elbow.rotation.x -= 0.43 * recover
     }
   }
+  if (jolt) objectPose(a, s, age, jolt, recoil)
+  if (f.cargo && !s.freeFeet && !s.handsBusy && !s.react) clearRims(f, s, dt)
+  else body.lifts = null
+  hips.position.z -= 0.042 * press
   // A leap, climb or deliberate slide owns its feet until contact. The
   // next planted frame will seed both anchors at the new position.
   if (!s.freeFeet) showContacts(a, shadow, plantFeet(a, body, dt))
+  if (press) pushPose(a, s, press, low)
   drape(a, body, dt)
   shadow.position.set(s.x, 0.009, s.z)
   shadow.rotation.y = s.angle

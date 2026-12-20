@@ -3,6 +3,7 @@ import { DT, clamp, smooth, delta } from '../lab/encounter.js'
 import { vec } from '../players/geometry.js'
 import { propAssets, hold } from './propModels.js'
 import { heightAt } from '../world/ground.js'
+import { impacts, propRadius as radius } from './impacts.js'
 
 const { abs, min, max, sin, cos, hypot, PI, atan2, exp } = Math
 const { lerp } = T.MathUtils
@@ -47,7 +48,6 @@ const goods = [
 const grips = { broom: -0.308, club: -0.274, pike: -0.43 }
 const lengths = { broom: 0.608, club: 0.412, pike: 1.175 }
 const gripY = (p) => grips[p.kind]
-const radius = (p) => (p.kind === 'barrel' ? 0.233 : p.kind === 'broom' ? 0.101 : 0.061)
 const length = (p) => lengths[p.kind]
 const words = { barrel: 'barrel', broom: 'broom', club: 'cudgel', pike: 'pike' }
 // Walking can unload a district and later rebuild it. Keep only the plain
@@ -95,7 +95,7 @@ function wake(p, vx, vz, vy = 0) {
   p.vy = vy
   p.active = true
   p.lean = false
-  if (hypot(vx, vz) > 1.4) p.rolling = true
+  if (hypot(vx, vz) > 2.25) p.rolling = true
   if (p.rolling) p.yaw = atan2(vx, vz)
 }
 
@@ -108,12 +108,13 @@ function bounce(a, nx, nz, elasticity) {
   a.vz -= (1 + elasticity) * along * nz
 }
 
-export function streetProps(group, world, actor, ui, effect, entries, positions = goods) {
+export function streetProps(group, world, actor, ui, effect, entries, positions = goods, cargo, bounds) {
   const { sim, will, folk } = world
   const { root, spine, limbs, height } = actor
   const assets = propAssets(group)
   const state = (will.props ??= { items: [], index: -1, phase: 'free', since: 0, aim: 0 })
   const { items } = state
+  const contacts = impacts(world, cargo, bounds, effect, wake, startle)
   const stalls = positions.map((row) => row.join(':'))
   // A street with no goods of its own still keeps what is carried into it.
   const street = stalls[0] ?? group.uuid
@@ -285,7 +286,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       ...p, origin: p.origin ?? stalls[i], design: p.design ?? i,
       x: u, z: v, y: state.phase === 'lift' ? p.y : mesh.position.y,
       yaw: p.yaw + gate.angle, base: 0, active: false, rolling: false, lean: false,
-      vx: 0, vy: 0, vz: 0, cool: 0, ignore: 0,
+      vx: 0, vy: 0, vz: 0, cool: 0, ignore: 0, touched: null,
     }
     const load = {
       item, phase: state.phase, queued: state.queued, aim: state.aim + gate.angle,
@@ -588,11 +589,10 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       const support = items[i - 1]
       if (!support || support.away || current() === support || dist(p, support) > 0.6 || support.rolling) wake(p, 0, 0)
     }
-    // Barrels give when someone barges into them. A brush knocks the
-    // propped tools over but doesn't send loose tools skating forever.
+    // Will has already exchanged momentum during his movement step.
     if (cask || p.lean || p.active) {
-      for (const s of sim.people) {
-        if (s.away || (!s.index && sim.clock < p.ignore)) continue
+      for (const s of folk) {
+        if (s.away) continue
         const dx = s.x - p.x,
           dz = s.z - p.z
         if (abs(dx) > 1 || abs(dz) > 1) continue
@@ -605,7 +605,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
           nz = d > 0.0001 ? dz / d : 0
         const speed = p.vx * nx + p.vz * nz
         const entry = max(0, -s.vx * nx - s.vz * nz)
-        if (s.index && speed > 1.52) {
+        if (speed > 1.52) {
           startle(s, nx, nz, clamp(speed * 0.237, 0.41, 1.14), false)
           bounce(p, nx, nz, 0.21)
           p.vy = max(0.5, p.vy)
@@ -691,11 +691,13 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   function debug() {
     return {
       held: current()?.kind || null,
+      cargo: contacts.debug(),
       phase: state.phase,
       items: items.map((p, i) => p.away ? null : { ...p, ...drawings[i].mesh.position }).filter(Boolean),
     }
   }
   return {
+    impacts: contacts,
     near,
     act,
     drop,

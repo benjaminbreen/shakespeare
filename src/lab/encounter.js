@@ -117,7 +117,8 @@ export function meeting(cast, who, other, mode = 'walk', side = 0, fast = true) 
     hits: 0,
   }
 }
-function walls(s, blocks, limits, beyond, movers) {
+function walls(s, blocks, limits, beyond, movers, impacts) {
+  const x = s.x, z = s.z
   const r = s.r
   const width = limits?.x ?? 3.62,
     depth = limits?.z ?? 13
@@ -163,7 +164,13 @@ function walls(s, blocks, limits, beyond, movers) {
       s.z += dz * (r / d - 1)
     }
   }
-  if (movers) for (const m of movers) clear(s, m)
+  if (impacts && (x !== s.x || z !== s.z)) impacts.stop(s.x - x, s.z - z, 'wall')
+  if (movers) for (const m of movers) {
+    const beforeX = s.x, beforeZ = s.z
+    clear(s, m)
+    if (impacts && (beforeX !== s.x || beforeZ !== s.z))
+      impacts.stop(s.x - beforeX, s.z - beforeZ, 'cart')
+  }
 }
 // Things that move but are not people: a horse, a cart, a pen of pigs. Each
 // is an oriented box { x, z, a, w, l } facing (sin a, cos a), with w its half
@@ -367,6 +374,9 @@ function contacts(sim, p) {
   for (const s of order) {
     s.neighbours = []
     s.distant = hypot(p.x - s.x, p.z - s.z) > 52
+    // Walk round the load where it came to rest, even after Will moved it.
+    if (s.index && sim.cargo) for (const b of sim.cargo)
+      if (abs(s.x - b.x) < 1.6 && abs(s.z - b.z) < 1.6) s.neighbours.push(b)
   }
   for (const m of sim.movers || []) {
     const near = order.filter((s) => s.index && abs(s.x - m.x) < m.l + 2.5 && abs(s.z - m.z) < m.l + 2.5)
@@ -441,7 +451,7 @@ export function tick(sim, input, blocks, emit) {
     s.prep = ease(s.prep, alert, alert > 0 ? 13 : 22)
     s.x += s.vx * DT
     s.z += s.vz * DT
-    walls(s, blocks, sim.limits, sim.beyond, sim.movers)
+    walls(s, blocks, sim.limits, sim.beyond, sim.movers, !s.index && input.impacts)
   }
   for (let pass = 0; pass < 3; pass++) {
     if (pairs) {
@@ -450,6 +460,9 @@ export function tick(sim, input, blocks, emit) {
       for (let i = 0; i < sim.people.length; i++)
         for (let j = i + 1; j < sim.people.length; j++)
           bump(sim, sim.people[i], sim.people[j], DT, emit, pass)
+    // Resolve loose goods before the final wall pass and before measuring
+    // travel. A foot must not plant at a position the body never reached.
+    if (pass === 2) input.impacts?.step()
     for (const s of sim.people) if (!s.away && (!pass || !s.distant)) walls(s, blocks, sim.limits, sim.beyond, sim.movers)
   }
   for (const s of sim.people) {

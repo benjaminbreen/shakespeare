@@ -56,6 +56,8 @@ export function settle(place, { actor, shadow, ui, seed, memories = {}, people =
     },
     entries: place.entries,
     goods,
+    cargo: place.cargo,
+    cargoBounds: place.cargoBounds,
     climb: { course: place.course || undefined },
     trade: trade || ((figure, s) => business(figure, s.carry ? 'books' : s.job, s.d.personalSeed ?? s.d.slot)),
     card: people.card,

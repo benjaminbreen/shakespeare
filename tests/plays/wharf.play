@@ -1,0 +1,18 @@
+# The small cask by the Pike and its larger neighbour, in world metres.
+open bank
+at -362.295 -147.31 0 0.16
+expect s.town.props.cargo.some(p => p.r === 0.32 && Math.abs(p.z + 150.092) < 0.01)
+run 0.62
+expect s.motion.bump?.kind === 'barrel' && s.motion.bump.force > 0.45
+expect s.town.props.cargo.some(p => p.r === 0.32 && p.active && p.vz < -1)
+wait 2
+see window.playtest.things().some(p => p.name === 'Cask' && p.at[0] < -362.4 && p.at[0] > -363 && p.at[2] < -150.45)
+expect !s.motion.bump && !s.town.props.cargo.some(p => p.active)
+at -363.16 -146.66 0 0.16
+walk 1.68
+expect s.motion.pushing > 0.7
+expect s.town.props.cargo.some(p => p.r === 0.482 && p.z < -149.5)
+expect s.town.props.cargo.some(p => p.kind === 'crate' && p.r === 0.41 && p.z < -150.39)
+wait 2
+expect !s.motion.pushing && !s.town.props.cargo.some(p => p.active)
+errors
