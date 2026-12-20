@@ -68,6 +68,7 @@ export function magpie({ root, yard, recipe }, game) {
         ' unseen escapes</p>',
       [
         ['See who’s lodging here now', retry],
+        ['Out to Bishopsgate Street', () => game.visit('helen', 'magpie')],
         ['Return to Will’s desk', () => game.visit('helen', 'desk')],
         [
           'Read the commonplace book',
@@ -84,7 +85,7 @@ export function magpie({ root, yard, recipe }, game) {
     if (current.p.z > 13.45 && abs(current.p.x) < 2.1) {
       if (done) offer('See the new lodgers', retry)
       else if (g.thief?.count) offer('Escape with the goods', escape)
-      else offer('Return to St Helen’s', () => game.visit('helen'))
+      else offer('Out to Bishopsgate Street', () => game.visit('helen', 'magpie'))
     }
   }
   function listen(dt) {

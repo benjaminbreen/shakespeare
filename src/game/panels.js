@@ -390,6 +390,7 @@ export function atlas() {
     'Travels &nbsp; · &nbsp; October 1593',
     'London <i>&amp;</i> environs',
     `${G.place.household?.orders?'<div class="edition"><button id="courtDay">The day at court · Hours and errands</button></div>':''}
+    <div class="edition"><button id="openSurvey">Map of London · Routes &amp; fast travel</button></div>
     <div class="routes">${rows}</div>
   <div class="edition"><button data-stop="west">Little Conduit</button><button data-stop="yard">Paul’s Cross</button><button data-stop="sermon">Cathedral</button><button data-stop="chain">South Chain</button><button data-stop="wharf">Paul’s Wharf</button></div>
   <div class="edition"><button data-bank="roseYard">Maiden Lane</button><button data-bank="palace">Palace yards</button><button data-bank="stable">Stable yard</button><button data-bank="bridgeFoot">London Bridge</button><button data-stop="queenhithe">Queenhithe</button></div>
@@ -400,6 +401,7 @@ export function atlas() {
   <p class="fine">${G.thief?.count ? 'Travel now and you’ll leave the goods behind. ' : ''}Choose a street or doorway. Allow four hours each way for Windsor. Each walk compresses distance. Landmarks stay fixed while houses and planting vary outside Bankside.</p>
   <div class="edition"><button id="entry">${G.place.heist ? 'The manuscript thief · Guide' : 'Historical notes ↗'}</button><button id="playhouse">The Rose ↗</button></div>`,
   )
+  $('openSurvey').onclick = () => { close(); $('chart').click() }
   if (city) {
     $('saveWalk').onclick = () => {
       remember()

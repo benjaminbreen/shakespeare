@@ -1,3 +1,6 @@
+import { helenPlan } from '../world/country-plots.js'
+import { greenGate } from '../play/yard.js'
+import { regions, yardGate } from '../world/atlas.js'
 import { Group, Vector3 } from 'three'
 import { Frame } from '../places/craft.js'
 import { rng } from '../motion.js'
@@ -14,8 +17,14 @@ export const roll = 'https://shakespearedocumented.folger.edu/node/372'
 export const parishWalk = {
   name: 'St Helen’s',
   label: 'Bishopsgate',
+  ground(land) {
+    land.fill(0, 0, 174, 174, '#ad5700')
+    land.fill(-6, 2, 104, 27, '#a02e00')
+    land.fill(5, 5.3, 68, 16.9, '#151000')
+    land.fill(-13, -10.8, 17, 14, '#251400')
+  },
   north: 0,
-  start: [-32.5, 2.84, 0.992, -0.119],
+  start: regions.helen.start,
   shops: ['chamber', 'yard', 'gate', 'crosby'],
   marker: [-27, -4],
   subject: 'The house on the close',
@@ -159,48 +168,6 @@ export function* greatHelens(site) {
   const east = PI / 2,
     west = -east
   const rect = (x, z, w, d) => land.plot(x, z, w, d, 0)
-  land.fill(0, 0, 174, 174, '#ad5700')
-  land.fill(-6, 2, 104, 27, '#a02e00')
-  land.fill(5, 5.3, 68, 16.9, '#151000')
-  land.fill(-13, -10.8, 17, 14, '#251400')
-  land.way(
-    [
-      [-62, -86],
-      [-62, -20],
-      [-62, 15],
-      [-62, 84],
-    ],
-    11.9,
-    0.92,
-    true,
-  )
-  land.way(
-    [
-      [-60, 0],
-      [-47, 0],
-      [-38, 2],
-      [-23, 6],
-      [-7, 8],
-      [10, 11.12],
-      [17, 12.33],
-      [16, 31],
-      [19, 43],
-    ],
-    4.81,
-    0.76,
-    true,
-  )
-  land.way(
-    [
-      [-37, 1.94],
-      [-26, -0.9],
-      [-14, -0.11],
-      [-4, 2.29],
-      [-0.12, 4.3],
-    ],
-    2.42,
-    0.55,
-  )
   land.way(
     [
       [-4, 7.78],
@@ -209,14 +176,6 @@ export function* greatHelens(site) {
     ],
     2.42,
     0.7,
-  )
-  land.way(
-    [
-      [-26.96, 4.95],
-      [-27, -4.2],
-    ],
-    1.91,
-    0.72,
   )
   land.way(
     [
@@ -271,13 +230,10 @@ export function* greatHelens(site) {
   yield
   // The rear houses face lanes along the backs of the church and
   // lodgings. There is a footway at either end of the former convent.
-  for (let i = 0; i < 6; i++) {
+  const plan = helenPlan()
+  for (const lot of plan.rear) {
     yield
-    plot(3.51 + 5.83 * i, -16, 0, 5.76, 12, i % 3 === 2 ? 3 : 2, null, false, 'city', true)
-  }
-  for (let i = 0; i < 6; i++) {
-    yield
-    plot(-39 + i * 5.62, -19.2, 0, 5.5, 8, 2 + (i % 2), null, false, 'city', true)
+    plot(...lot)
   }
   yield
   enclosure(-20.75, -6.7, -7.02, -6.7, 1.62)
@@ -292,14 +248,13 @@ export function* greatHelens(site) {
   plants.hedge(-19, -7.4, -8, -7.4, 1.72)
   for (let i = 0; i < 23; i++) plants.patch(-20 + r() * 12, -6.19 + r() * 0.42, 0.42, 10)
   yield
-  for (const i of [0, 1]) plot(-40.08 + i * 4.53, -4, 0, 4.45, 8, 2, null, false, 'city', true)
+  for (const lot of plan.side) plot(...lot)
   enclosure(-33.15, -4, -33.15, -15, 3.12)
   // The Crane estate. Ten distinct residential frontages face the yard.
-  for (let i = 0; i < 10; i++) {
-    const X = -33.64 + 4.694 * i
-    const Z = 14.81 + 0.18 * sin(i * 3.61)
+  for (const [i, lot] of plan.crane.entries()) {
+    const [X, Z] = lot
     yield
-    plot(X, Z, PI, 4.622, 8.94, i === 0 || i === 1 || i === 6 || i === 9 ? 3 : 2, null, false, 'city', true)
+    plot(...lot)
     b.local(X, 0, Z, PI, () => {
       if (i % 3 === 0) lantern(b, 1.67, lamps)
       if (i % 3 === 1 || i === 7) ivy(b, -1.69, r, 1.6)
@@ -311,13 +266,9 @@ export function* greatHelens(site) {
   }
   yield
   // South exit, further yards and a glimpse of the garden to the east.
-  for (let i = 0; i < 5; i++) {
+  for (const lot of plan.south) {
     yield
-    plot(10.96, 26.9 + 6.08 * i, east, 5.93, 8, 2 + (i % 2), null, i > 1, 'city', true)
-  }
-  for (let i = 0; i < 5; i++) {
-    yield
-    plot(22.15, 29.48 + 5.08 * i, west, 4.91, 7.3, 3, null, i > 1, 'city', true)
+    plot(...lot)
   }
   yield
   for (let i = 0; i < 4; i++) plot(32.98 + 6.44 * i, 27.21, PI, 6.29, 9, 2, null, true, 'city', true)
@@ -329,12 +280,16 @@ export function* greatHelens(site) {
   enclosure(43.68, -9.18, 45, -9.18, 3)
   enclosure(21.91, 26.46, 45, 26.46, 2.16)
   // Shops crowd both sides of the through street. Leave the gate passage free.
-  for (let i = -10; i < 10; i++) {
+  for (const {i, z: Z, inn, lots} of plan.shops) {
     yield
-    const Z = i * 6.83 + 3.42
-    plot(-68.4, Z, east, 6.77, 9.5, 2 + (i % 3 ? 1 : 0), null, Math.abs(Z) > 32, 'city')
-    if (Z < -7 || Z > 41) plot(-56, Z, west, 6.76, 8.44, 2 + (i % 2 ? 1 : 0), null, Math.abs(Z) > 32, 'city')
-    if (Math.abs(Z) < 32)
+    plot(...lots[0])
+    if (inn) {
+      const [x,z] = yardGate.from
+      b.local(x, 0, z, east, () => greenGate(b, true))
+      block(x - 2.91, z, 6.45, 6.77)
+    }
+    if (lots[1]) plot(...lots[1])
+    if (!inn && Math.abs(Z) < 32)
       b.local(-68.35, 0, Z, east, () => {
         if (i % 2) lantern(b, 2.42, lamps)
         if (i % 3 === 1 || i === -1) silks(b, -0.68, r, 1)
@@ -448,6 +403,7 @@ export function* greatHelens(site) {
     desk: [room.desk[0] - 1.88, room.desk[1], Math.PI / 2, 0.08],
     yard: [-16.6, 6.54, 1.31, -0.151],
     gate: [-62.71, 0.26, 1.57, -0.21],
+    magpie: [yardGate.from[0]+1.8, yardGate.from[1], east, 0],
   }
   let last = 0
   return {

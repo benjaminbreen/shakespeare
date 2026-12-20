@@ -1,3 +1,4 @@
+import { poultryRows, cornhillRows } from '../world/parcels.js'
 import * as T from 'three'
 import { Frame } from '../places/craft.js'
 import { tower } from '../places/landmarks.js'
@@ -13,34 +14,9 @@ const north = PI/2
 export function* eastWalk(site,row) {
   const { block, land, root, seed, lamps } = site
   const r = rng(seed ^ 826)
-  for (const m of [-1,1]) {
-    // Behind the shops stand the two old boundary walls. The last
-    // frontage on the south side has the school gate round the corner.
-    const rear = [7.75, 8.14]
-    row('cheap.back'+m, 24.5*m, 11.6, -m*north, 111, 17, 3,
-      i => m < 0 && i === 16 ? [6.7,6.95] : rear, false, { endTrim: .24 })
-    row('poultry.side'+m, 24.5*m, 95, -m*north, 56, 9, 2, rear, false, { omit: m<0 ? [8] : [] })
-    row('poultry.shop'+m, 6.45*m, 86, -m*north, 26, 4, 3, [9.75,10.4])
-    row('cornhill.shop'+m, 7.4*m, 113.3, -m*north, 16.6, 3, 3, [9.1,9.5])
-    // A short row turns the rear lanes back into the square.
-    row('poultry.return'+m, 15*m, 127.7, PI, 12.4, 3, 2, [5.14,5.43])
-    land.way([[m*19.7,-43],[m*20.3,31],[m*19.8,70],[m*19.3,125]],4.3,.68,true)
-  }
+  poultryRows(row)
   yield
-  row('cornhill.east', 0, 146, PI, 47.6, 8, 3, [9.1,10.8])
-  row('cornhill.south', -24.55, 127.56, north, 9.05, 2, 3, [8.95,10])
-  row('cornhill.southeast', -24.55, 143.02, north, 5.77, 1, 3, [8.95,10])
-  for (const [z,width] of [[69.7,4.55],[136,7.1]]) land.way([[-85,z],[-18,z]],width,.87,true)
-  // Turn the corner into Bishopsgate. Both ends meet the gate's returns.
-  row('bishop.west',29.35,130.4,0,8.99,2,3,6.9)
-  row('bishop.east',29.35,141.6,PI,8.99,2,3,[8.25,9.4])
-  // Houses on the far side of the bend, behind the playable roofs.
-  row('cornhill.distant',4,165,PI,99,14,3,6,true)
-  row('poultry.distant1',43,84.5,-north,69,12,3,7,true)
-  row('poultry.distant-1',-43,99.5,north,39,7,3,7,true)
-  for (const z of [69.78,101.94,125.15]) land.way([[-23,z],[0,z+.32],[23,z]],4.6,.85)
-  land.way([[0,58],[.34,102],[-.5,128],[1,136],[39,136]],10.4,.93,true)
-
+  cornhillRows(row)
   yield
   // The rear of a plot should meet a real fence, even where a gap in
   // the row is narrower than a shoulder. Leave the two return walks clear.
@@ -63,11 +39,11 @@ export function* eastWalk(site,row) {
       wall(-24,-62.05,.85,5.9,4.5)
     } else wall(m*28.8,-54.85,10.45,20.3,4.5)
     if (m>0) wall(33.25,13.5,.48,117)
-    else wall(-33.25,10.95,.48,111.9)
+    else for (const [a,b] of [[-45,-35.8],[-31.5,37.3],[42.3,66.9]])
+      wall(-33.25,(a+b)/2,.48,b-a)
   }
   wall(31.46,-72.06,9.16,8.44,5.5)
   wall(31.38,-66.36,10.68,3.08,4.5)
-  land.way([[20,-41],[22.35,-48],[22.35,-65],[20.6,-69.75],[11,-69.8]],2,.56)
   // Raking light along the lane catches the brick buttresses.
   for (let j=0;j<6;j++) {
     const z = -45.2-3.86*j

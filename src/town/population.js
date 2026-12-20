@@ -16,6 +16,7 @@ export function population({
   seed,
   player,
   cast,
+  visitors = [],
   zones: plans = [{ id: 'ground' }],
   solids = [],
   bounds,
@@ -36,7 +37,7 @@ export function population({
   const will = figure(player, 0, 0, 0, 0)
   will.id = 'will'
   const people = [will]
-  for (const row of cast) {
+  for (const row of [...cast, ...visitors]) {
     const { profile, stops, ...fields } = row
     const start = stops[0]
     const s = figure(profile, people.length, start.x, start.z, start.a)
@@ -55,7 +56,12 @@ export function population({
     )
     people.push(s)
   }
-  const folk = people.slice(1)
+  // Travellers share local contacts and conversation, but each district
+  // saves only its own households. The clock owns the road timetable.
+  const residents = people.slice(0, 1 + cast.length)
+  const folk = residents.slice(1)
+  const passing = people.slice(residents.length)
+  for (const s of passing) s.away = true
   const byName = Object.fromEntries(folk.map((s) => [s.name, s]))
 
   // Zones. The first is the ground: its people are held inside `bounds`
@@ -119,7 +125,7 @@ export function population({
     road = ground.road
     alarm = null
     sim.locks.clear()
-    for (const s of people) {
+    for (const s of residents) {
       // Will is away only while he is elsewhere or aboard (index.js).
       s.away = s.index ? s.until < period : !!s.away
       if (!s.away && !(s.storey || s.y > 0 || s.motion?.climb || s.motion?.swim)) {
@@ -323,7 +329,7 @@ export function population({
     const { goal, facing, pace, action } = stop || workday(sim, s, zone.random, zone.giveWay)
     const plan = { goal, facing, pace, action, crying: false }
     if (stop && distance(plan.goal, s) > 0.42) plan.action = 'walk'
-    hooks.plan?.(s, plan)
+    if (!s.journey) hooks.plan?.(s, plan)
     // From evening on no one cries wares, unless the scenario says so.
     if (period && !plan.crying && plan.action === 'call') plan.action = 'idle'
     if (s.stay > t) {
@@ -386,7 +392,7 @@ export function population({
   function caption() {
     let best = null,
       val = -Infinity
-    for (const s of folk) {
+    for (const s of people) {
       const q = s.speech
       if (
         s.away ||
@@ -419,7 +425,7 @@ export function population({
   // saves made before there were other zones keep them.
   function snapshot() {
     const actors = Object.fromEntries(
-      people.map((p) => [p.id, Object.fromEntries(stateKeys.map((k) => [k, p[k]]))]),
+      residents.map((p) => [p.id, Object.fromEntries(stateKeys.map((k) => [k, p[k]]))]),
     )
     const { timers: own, ...extra } = hooks.save?.() || {}
     const data = {
@@ -434,7 +440,9 @@ export function population({
       random: random.read(),
       hits: sim.hits,
       clock: sim.clock,
-      locks: [...sim.locks].map((key) => [people[Math.floor(key / 65536)].id, people[key % 65536].id]),
+      locks: [...sim.locks]
+        .filter(k => k % 65536 < residents.length)
+        .map((key) => [people[Math.floor(key / 65536)].id, people[key % 65536].id]),
       zones: Object.fromEntries(
         zones.map((z) => [
           z.id,
@@ -486,6 +494,7 @@ export function population({
     will,
     folk,
     byName,
+    passing,
     step,
     day,
     warp,

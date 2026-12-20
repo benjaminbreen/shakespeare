@@ -1,12 +1,12 @@
 # London and its environs in October 1593
 
-These five walks are small settings for Shakespeare in Trouble. They use real place names, a few buildings or street features with a substantial record, and invented plots between them. The player can change those plots. A layout number identifies a repeatable design, never a year or an archival reference.
+The connected streets in Shakespeare in Trouble use real place names, a few buildings or street features with a substantial record, and invented plots between them. The player can change those plots. A layout number identifies a repeatable design, never a year or an archival reference.
 
 ## How to read the scenes
 
 The most reliable details often concern a change. Stow tells us which way a preacher faced before 1594. An account of repairs tells us what had been damaged by 1593. A surviving building can be more difficult to read because it contains later work. The notes below distinguish these details from visual choices.
 
-[John Norden’s London, engraved by Pieter van der Keere](https://collections.soane.org/ARC15852), first published in 1593, is a point of reference for the city, river, approaches and fields. The walks do not trace individual roofs from the engraving. Each has a local north. The compass turns when travelling between maps. Each new playable area runs about 72 metres along the principal road. The skyline, streets beyond the playable area and the opposite shore give depth to the view. Distances between landmarks have been compressed.
+[John Norden’s London, engraved by Pieter van der Keere](https://collections.soane.org/ARC15852), first published in 1593, is a point of reference for the city, river, approaches and fields. The [game map](src/world/README.md) follows the broad bend of the river and the relative positions of landmarks. Its precise shorelines, widths and individual roofs are conjectural. The routes compress distances. Both banks are playable between the ends of the river reach. The faint roofs and wall in the margins supply context beyond the playable streets.
 
 ## Cheapside
 

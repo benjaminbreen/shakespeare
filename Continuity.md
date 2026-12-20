@@ -1,6 +1,8 @@
 # Development log
 
-## Resume here
+See [the London plan](src/world/README.md) for the current geography, map, travel and checks. The entries below describe earlier builds.
+
+## Previous work
 
 **One game on `main`, 17 December 2026.** Work from `main`. It joins the two lines of work that had run side by side: the foundation branch, with the writing game, Will’s inventory, trade and the Almanack, and the motion branch, with the pointer notes, movement and settings. Each was committed whole before the merge, as `claude/foundation` and as the first commit of `integration`, so either can be recovered. The branch `rough-parts` then drew both shores in one frame, put people on the hill and built the hill’s buildings in detail.
 

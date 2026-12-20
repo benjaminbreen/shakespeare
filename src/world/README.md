@@ -1,0 +1,30 @@
+# The London plan
+
+The game compresses distances between landmarks and invents many of the connecting plots. [Norden’s 1593 plan](https://collections.soane.org/ARC15852) gives the broad arrangement of the City, the Thames and Southwark. The bends are an interpretation. See [the source register](../../London-sources.md), [the City walk](../south/Route.md) and [the Borough](../bankside/README.md) for the evidence behind individual streets.
+
+## Coordinates
+
+[atlas.js](atlas.js) locates each district in survey metres, measured north and east from Cheap. Convert local X and Z with `toAtlas` and change back with `fromAtlas`. Use [thames.js](thames.js) once for plots drawn in Bankside’s own axes. The bridge, Will and the boats already use City axes in play.
+
+[geography.js](geography.js) bends the survey around the river and adjusts street bearings inland. The full map and compass use this projection. [projection.js](../game/projection.js) samples the same offsets for the 3D view. It keeps geometry within six metres of the camera rigid and blends in the wider view over the next 34 metres. Walking distances, collisions, saves and shadows use survey metres. A ruler on the paper map gives an approximate distance.
+
+London and the road to Stoke Newington have playable connections. The Magpie yard opens at the green gate. Windsor occupies a separate inset and takes four game hours by road. The faint rooftops, Tower and City wall around the inked streets show the setting. They have no destinations.
+
+## Adding a street
+
+1. In a new district, add its frame and thresholds in [atlas.js](atlas.js). Check that each end of a crossing resolves to the same survey point.
+2. Give the public line to [streets.js](streets.js). Use `.pave()` on ordinary ground. Where a bridge, drain or stair has its own builder, share its measurements with the line. [routes.js](routes.js) finds junctions for the map, walking directions and travellers. Will can walk anywhere the ground and obstacles allow.
+3. Keep plot keys stable when adding a row. Use [parcels.js](parcels.js) or [country-plots.js](country-plots.js) for layouts that the map can draw before a visit. [survey.js](survey.js) records actual walls, doors and storeys when a street loads. Give named stops in [sites.js](sites.js) a clear arrival point.
+4. Register houses and doors with the [place builders](../places/README.md). Each district indexes plots in 32 m cells. Nearby fronts and visible rooms load separately. [roads.js](../game/roads.js) prepares the adjoining district as Will approaches its boundary.
+
+## Time and saves
+
+[journey.js](journey.js) prices map journeys by walking and rowing distance. [map-book.js](map-book.js) saves discoveries, the destination and notes for each layout. [Travellers](../town/journeys.js) use the same clock and public lines. [Objects](../things/README.md) keep their addresses across crossings. Fires continue on registered surfaces when a room unloads. Unbuilt rooms and houses next door do not catch fire.
+
+## Checks
+
+- `npm run check -- world` checks coordinates, crossings, routes, saved state and the simulation.
+- `node tests/streets.mjs 1593 1601 379` checks the street lines and doorways against three generated layouts.
+- `node tests/atlas.mjs` exercises map controls, fast travel, notes, the green gate and reload. Add `--file` after `npm run build` to test the standalone game.
+- `node tests/streaming.mjs` and `node tests/road-life.mjs` check return visits, travellers, carried objects and fires.
+- `node tests/strand.mjs`, `node tests/bridge.mjs`, `node tests/swimming.mjs` and `node tests/east.mjs` cover the shore, bridge, river and country road.

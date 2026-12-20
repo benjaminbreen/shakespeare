@@ -1,6 +1,7 @@
 // London Bridge and its approaches in City metres. The bridge runs north
 // (+x). The deck, arches, landings, map and walking rules share this plan.
 import { fall, wharfEdge, water, riverWidth, stair } from '../south/plan.js'
+import { wardPaving } from '../south/ward.js'
 import { frame } from '../world/thames.js'
 
 export const bridgeZ = -5
@@ -114,12 +115,25 @@ export const northRoads = [
   [-99, -92, 68, 139.5, 'Lombard Street'],
   [-96, -22, 67.4, 72, 'Walbrook Street'],
   [-96, -19, 132.5, 139.5, 'Gracechurch Street'],
+  ...wardPaving,
 ]
+
+// Collision checks repeat for each nearby pedestrian. Test only the
+// strips that cross the current eight-metre band, in street-name order.
+const bands = new Map()
+const band = x => Math.floor(x / 8)
+for (const street of northRoads) {
+  for (let i = band(street[0]); i <= band(street[1]); i++) {
+    if (!bands.has(i)) bands.set(i, [])
+    bands.get(i).push(street)
+  }
+}
+const noRoads = []
 
 export function northOpen(x, z, r = 0.28) {
   if (x < wharfEdge + r) return shoreHeight(x, z) !== null
   if (x > -19 || z < -178 || z > 139.5) return false
-  for (const [a, b, c, d] of northRoads)
+  for (const [a, b, c, d] of bands.get(band(x)) || noRoads)
     if (x >= a + r && x <= b - r && z >= c + r && z <= d - r) return true
   return false
 }
@@ -130,7 +144,7 @@ export function northName({ x, z }) {
     if (shoreHeight(x, z) !== null) return landings.find((q) => Math.abs(z - q.z) <= landingHalf).name
     return null
   }
-  for (const [a, b, c, d, name] of northRoads)
+  for (const [a, b, c, d, name] of bands.get(band(x)) || noRoads)
     if (x >= a && x <= b && z >= c && z <= d) return name
   return null
 }

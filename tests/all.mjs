@@ -32,6 +32,10 @@ const groups = {
   walk: [
     ['walk', node('walk.mjs')],
     ['street-doors', node('street-doors.mjs')],
+    ['atlas', node('atlas.mjs')],
+    ['streets', node('streets.mjs')],
+    ['road-life', node('road-life.mjs')],
+    ['streaming', node('streaming.mjs')],
     ['street-lots', node('street-lots.mjs')],
     ['storeys', node('storeys.mjs')],
     ['house-life', node('house-life.mjs')],
@@ -63,13 +67,15 @@ const groups = {
     ['bankside', node('bankside.mjs')],
     ['bridge', node('bridge.mjs')],
     ['swimming', node('swimming.mjs')],
+    ['strand', node('strand.mjs')],
   ],
   // The City's people, market and chase.
   city: [
     ['town', node('town.mjs')],
     ['continuity', node('continuity.mjs')],
-    ['hill', node('hill.mjs')],
+    // Capture this build's collision map before exercising its residents.
     ['cheap', node('cheap.mjs')],
+    ['hill', node('hill.mjs')],
     ['cheap-flow', node('cheap-flow.mjs')],
     ['west-paths', node('west-paths.mjs', '--bounds')],
     ['street', node('street.mjs')],

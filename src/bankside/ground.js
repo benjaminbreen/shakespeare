@@ -9,7 +9,8 @@ export function roadField() {
     height = bounds.south * scale
   const distances = new Uint8Array(width * height).fill(255)
   const { min, max, hypot } = Math
-  for (const { points } of streets) {
+  for (const { points, width: span = 4 } of streets) {
+    const density = 32 * 4 / span
     for (let i = 1; i < points.length; i++) {
       const [x, z] = points[i - 1],
         [X, Z] = points[i]
@@ -26,7 +27,7 @@ export function roadField() {
           const a = (col + 0.5) / scale + bounds.west - x
           const t = max(0, min(1, (a * dx + b * dz) / d))
           const idx = row * width + col
-          distances[idx] = min(distances[idx], 32 * hypot(a - t * dx, b - t * dz))
+          distances[idx] = min(distances[idx], density * hypot(a - t * dx, b - t * dz))
         }
       }
     }

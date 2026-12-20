@@ -791,7 +791,15 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       kept: clips.saved.length,
       models,
       hits,
-      dog: world.dog,
+      // The final waypoint may be a live actor with links to the whole
+      // town. Only export the path coordinates in a playtest snapshot.
+      dog: {
+        ...world.dog,
+        route: world.dog.route && {
+          ...world.dog.route,
+          points: world.dog.route.points.map(({ x, z }) => ({ x, z })),
+        },
+      },
       playing: !!film,
       actors,
     }

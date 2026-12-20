@@ -8,6 +8,7 @@ import { streetLight } from '../houses/light.js'
 import { S } from '../settings.js'
 import { windowLight, waver } from './effects.js'
 import { address, access, strikes } from './thresholds.js'
+import { plotPoint, spatialCells } from '../world/cells.js'
 import { save } from '../world/save.js'
 import { standing, clock } from '../world/clock.js'
 import { prune } from '../things/labels.js'
@@ -92,11 +93,23 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   const frustum = new T.Frustum(), projection = new T.Matrix4()
   let last, screens, here, fixed, lastHour, upper
   const panel = new T.Object3D()
-  // A larger grid is enough for door motions and the little roofs.
-  // Fit a whole activation radius in one cell in either direction.
-  const district = new Map()
-  const size = 40
-  const square = (v) => Math.floor(v / size)
+  const district = spatialCells(), viewCells = district.viewer()
+  const eaves = new Set()
+  function awnings(tile) {
+    const group = new T.Group(), b = new Frame(group)
+    for (const q of tile.items) if (!q.coveredWindow)
+      b.local(q.x, q.baseY, q.z, q.a, () => pentice(b, q))
+    b.complete()
+    tile.roof = group
+    group.name = 'Window ledges'
+    root.add(group)
+    eaves.add(tile)
+  }
+  function removeAwnings(tile) {
+    release(tile.roof)
+    tile.roof = null
+    eaves.delete(tile)
+  }
   function register(o) {
     const q = address(o)
     const { x, z, a, y = 0, width: w, depth: d, doorX: u, doorWidth: span } = q
@@ -176,16 +189,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     q.top = built ? 2.42 : 2.48
     q.balcony = !built && q.architecture?.floors.length && q.awningWidth>1.94 &&
       ['house','inn','goldsmith'].includes(q.trade) && ((q.seed>>>6)%3===0)
-    const i = square(x), j = square(z), k = key(i, j)
-    if (!district.has(k)) district.set(k, {
-      lots: [], x: (i + 0.5) * size, z: (j + 0.5) * size, roof: new T.Group(),
-    })
-    const tile = district.get(k)
-    tile.lots.push(q)
-    if (!built) {
-      const roof = tile.b ??= new Frame(tile.roof)
-      roof.local(x, y, z, a, () => pentice(roof, q))
-    }
+    district.at(...plotPoint(id, x, z)).items.push(q)
     const [X, Z] = q.at(q.windowX, q.lip - 0.378)
     const sideways = bank ? c : s
     decks.push({
@@ -210,12 +214,6 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   }
   function finish() {
     if (!lots.length) return
-    for (const tile of district.values()) {
-      if (!tile.b) continue
-      tile.b.complete()
-      tile.b = null
-      root.add(tile.roof)
-    }
     screens = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial({ color: 0x351e13 }), lots.length)
     screens.name = 'Distant doorways'
     lots.forEach((q) => cover(q, true))
@@ -304,6 +302,13 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     }
     active.delete(q)
   }
+  function sleep() {
+    activate(null)
+    here = fixed = last = null
+    for (const q of active) clear(q)
+    for (const tile of eaves) removeAwnings(tile)
+    prune()
+  }
   function update(t, p) {
     const [x, z] = local(p.x, p.z)
     // The named shops and Will's upstairs room have no moving shop
@@ -322,18 +327,26 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       for (const q of lots) if (h < q.opens || h >= q.closes) q.unlatched = false
     }
     for (const q of active) {
-      if ((x - q.x) ** 2 + (z - q.z) ** 2 <= 32 ** 2) continue
+      if ((x - q.x) ** 2 + (z - q.z) ** 2 <= 28 ** 2) continue
       clear(q)
       dropped = true
     }
-    for (const tile of district.values()) {
-      const dx = max(0, abs(tile.x - x) - size / 2), dz = max(0, abs(tile.z - z) - size / 2)
-      const d = dx * dx + dz * dz
+    const [n, e] = plotPoint(id, x, z)
+    // The collision model stays in the address book even when the
+    // awning, door leaf and furnished rooms have left the scene.
+    for (const tile of eaves) {
+      const d = district.distance2(tile, n, e)
       tile.roof.visible = d < 81 ** 2
-      if (d > 32 ** 2) continue
-      for (const q of tile.lots) {
+      if (d < 103 ** 2) continue
+      removeAwnings(tile)
+    }
+    for (const tile of viewCells(n, e, 81)) {
+      const d = district.distance2(tile, n, e)
+      if (!tile.roof && d < 81 ** 2) awnings(tile)
+      if (d > 28 ** 2) continue
+      for (const q of tile.items) {
         const dist = (x - q.x) ** 2 + (z - q.z) ** 2
-        if (dist <= 32 ** 2) updateDoor(q, x, z, dist, h, dt)
+        if (dist <= (q.leaf ? 28 : 23) ** 2) updateDoor(q, x, z, dist, h, dt)
       }
     }
     if (dropped) prune()
@@ -711,6 +724,10 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     }
     return false
   }
-  return { below, register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
+  const stats = () => ({
+    addresses: lots.length, doors: active.size, eaves: eaves.size,
+    interiors: [...active].filter(q => q.room).length,
+  })
+  return { stats, sleep, below, register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
     setDown, wall, warmFloor, get upper() { return upper } }
 }

@@ -1,3 +1,4 @@
+import { goldsmiths } from '../world/parcels.js'
 // Thomas Wood's rebus on Cheapside. See Gold.md for the evidence and the
 // stationer's bay. Each shop has its own door below the shared frame.
 import { plate } from '../places/plate.js'
@@ -411,7 +412,7 @@ function* range(b, start, end, houses, shops, offset, register) {
         floors: levels.map(([y, top, z]) => ({ y, z, h: top - y })),
         eave: 11.01, ridge: 13.498, front: .94, along: true,
       }
-      register(u, { ...front, width, depth: 8.9, seed: 1511 * (i + offset) + 61, architecture })
+      register(u, { ...front, width, depth: goldsmiths.depth, seed: 1511 * (i + offset) + 61, architecture })
     })
   }
   for (let i = 0; i < houses; i++) {
@@ -421,7 +422,5 @@ function* range(b, start, end, houses, shops, offset, register) {
 }
 
 export function* gold(b, register) {
-  yield* range(b, -24, 5.06, 7, 10, 1, register)
-  // The caller sets an eighth house with a playable shop at x = 9.
-  yield* range(b, 12.94, 24, 2, 3, 12, register)
+  for (const tier of goldsmiths.ranges) yield* range(b, ...tier, register)
 }

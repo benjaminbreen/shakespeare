@@ -3,7 +3,8 @@
 import { Frame } from '../places/craft.js'
 import { tower } from '../places/landmarks.js'
 import { hall, tone, both, buttress } from '../south/kit.js'
-import { survey, mix, at } from '../rose/plan.js'
+import { playhousePlan } from './plan.js'
+import { mix, at } from '../rose/plan.js'
 
 const { PI, sin, cos, abs, min, max, ceil } = Math
 const gate = (u) => ({ u, y: 0, h: 3.35, w: 2.14, head: 'four', fill: 'gate', label: true })
@@ -117,13 +118,7 @@ function masonry(b, block) {
 // A surveyed, uneven polygon for the Rose, a lower open wooden ring in
 // the Bear Garden. Follow each short wall with narrow collision boxes.
 function ring(b, block, rose) {
-  const plan = survey()
-  const outer = rose
-    ? plan.outer.map(([x, z]) => [x * 0.875, 50 + z * 0.875])
-    : Array.from({ length: 12 }, (_, i) => [-33 + 8 * sin((i * PI) / 6), 37 + 8 * cos((i * PI) / 6)])
-  const inner = rose
-    ? plan.inner.map(([x, z]) => [x * 0.875, 50 + z * 0.875])
-    : outer.map(([x, z]) => mix([x, z], [-33, 37], 0.28))
+  const { outer, inner } = playhousePlan(rose)
   const h = rose ? 8.14 : 3.49
   const oak = 0x60412e
   const wall = rose ? tone.wash : 0x946547

@@ -1,0 +1,85 @@
+// Drive the UI in the same way in the standalone and web games.
+import assert from 'node:assert/strict'
+import { start } from './kit.mjs'
+import { waymarks } from '../src/world/sites.js'
+import { journeys } from '../src/world/journey.js'
+import { toAtlas } from '../src/world/atlas.js'
+const file = process.argv.includes('--file')
+const game=await start({source:file?'release/Shakespeare in Trouble.html':'dev',out:'review/atlas/check',
+  hmr:false,size:[1024,700],engine:process.argv.includes('--webkit')?'webkit':'chromium'})
+const {page}=game
+async function click(sel) {
+  await page.evaluate(sel=>{
+    const el=document.querySelector(sel)
+    if(!el) throw Error('Missing '+sel)
+    el.click()
+  },sel)
+  await game.steps(4)
+}
+const action=key=>click('#survey [data-action="'+key+'"]')
+const select=uid=>click('#survey [data-stop-id="'+uid+'"]')
+async function trip(uid,choice=0) {
+  const {walk,p,clock}=await game.state()
+  const q=waymarks.get(uid)
+  const expected=journeys(walk,toAtlas(walk,p[0],p[2]),q)[choice]
+  await click('#chart')
+  if(await page.isVisible('#survey [data-action=list]')) await action('list')
+  await select(uid)
+  if(choice)await click('[data-choice="'+choice+'"]')
+  await action('go')
+  const state=await game.state()
+  assert.equal(state.walk,q.id)
+  assert.equal(state.clock.minutes,clock.minutes+expected.minutes)
+  assert(Math.hypot(q.at[0]-state.p[0],q.at[1]-state.p[2])<.3,uid)
+  console.log(uid,expected.minutes,'minutes',state.p)
+}
+try {
+  await game.open('bank')
+  await page.evaluate(()=>window.skipDrawing=true)
+  await game.key('g',3)
+  await click('#openSurvey')
+  assert.equal((await game.state()).mode,'map')
+  await action('pen')
+  await page.mouse.click(306,335)
+  await page.fill('#survey textarea','A door by the <river>')
+  await click('#survey form button')
+  assert.equal(await page.textContent('#survey .written'),'A door by the <river>')
+  await select('city.wharf')
+  await action('follow')
+  assert(await page.isVisible('#leading'))
+  await trip('city.wharf',1)
+  assert(!(await page.isVisible('#leading')))
+  await trip('city.start')
+  await trip('village.start')
+  const url=new URL(game.address)
+  url.searchParams.delete('place')
+  await page.goto(url.href)
+  await game.settle()
+  assert.equal((await game.state()).walk,'village')
+  await page.evaluate(()=>window.skipDrawing=true)
+  await click('#chart')
+  assert.equal(await page.textContent('#survey .written'),'A door by the <river>')
+  await click('#survey .written')
+  await action('erase')
+  await action('close')
+  await trip('windsor.start')
+  await trip('bank.palace')
+  await trip('helen.gate')
+  await game.at(-66.65,23.91,-90,0,true)
+  await game.steps(4)
+  assert.match(await page.textContent('#use'),/Magpie/)
+  await game.key('e',4)
+  assert.equal((await game.state()).walk,'magpie')
+  await game.at(0,14.4,180,0,true)
+  await game.steps(4)
+  await game.key('e',4)
+  assert.equal((await game.state()).walk,'helen')
+  await page.setViewportSize({width:380,height:735})
+  await click('#chart')
+  await select('bank.lane')
+  assert(await page.isVisible('[data-action=go]'))
+  await game.key('Escape',4)
+  assert.equal((await game.state()).mode,'')
+  assert.deepEqual(game.errors,[])
+  console.log('Atlas, routes, notes, time, travel, reload and the green gate passed.')
+}finally{await game.close()}

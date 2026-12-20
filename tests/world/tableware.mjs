@@ -133,6 +133,8 @@ assert(tableware.drop(G))
 advance(120)
 assert(!find('log').flying)
 assert.equal(tableware.flames(G)[0].held, false)
+tableware.age(60)
+assert.equal(tableware.flames(G).length, 0)
 tableware.remember()
 console.log('Tableware, impacts, spilt wine, loose flames and room reload passed')
 

@@ -1,3 +1,5 @@
+import { toAtlas, bearing } from '../world/atlas.js'
+import { direction as mapDirection } from '../world/geography.js'
 // Where the camera stands each frame: behind Will, through his eyes, on a
 // speaker, on an object, or wherever a script or the menu has fixed it.
 import { heightAt } from '../world/ground.js'
@@ -362,5 +364,6 @@ export function camera(dt) {
     cam.fov = fov
     cam.updateProjectionMatrix()
   }
-  $('compass').setAttribute('transform', 'rotate(' + ((G.place.north - yaw) * 180) / PI + ')')
+  const heading = mapDirection(...toAtlas(G.place.id, G.p.x, G.p.z), bearing(G.place.id, yaw))
+  $('compass').setAttribute('transform', 'rotate(' + (-heading * 180) / PI + ')')
 }

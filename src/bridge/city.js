@@ -9,55 +9,6 @@ import { stall } from '../places/goods.js'
 
 const { PI } = Math
 const n = PI / 2
-const depth = [6.8, 7.5]
-
-export function riverHouses(row) {
-  function frontage(id, x, z, Z, a, levels = 3) {
-    row(id, x, (z + Z) / 2, a, Z - z, Math.round((Z - z) / 6.6), levels, depth)
-  }
-  frontage('fish.upper', -161.42, -171.75, -8.8, -n)
-  frontage('fish.east', -161.42, -1.2, 22, -n)
-  row('grass.south.west', -122.65, -8.79, 0, 61.55, 9, 3, depth)
-  row('grass.south.east', -130.5, -1.19, PI, 45.88, 7, 3, depth)
-  frontage('market.lower', -99.35, -.9, 139.6, n, 2)
-  for (const [street, z, Z] of [['market',-8.4,67.1],['lombard',72.25,132.18]])
-    frontage(street+'.north', -91.68, z, Z, -n)
-  for (const [street,z,Z] of [['stocks',67.22,72.22],['grass',132.22,139.79]]) {
-    row(street+'.west',-59.66,z,0,48.35,7,3,depth)
-    row(street+'.east',-59.66,Z,PI,48.35,7,3,depth)
-  }
-  // Returns seal the two corners without blocking the way round them.
-  row('grass.end', -91.95, 139.85, PI, 15.8, 2, 3, depth)
-  for (const [id, z, Z] of [
-    ['bread', -162.5, -119.25],
-    ['vintry', -114.75, -65.25],
-    ['dowgate', -58.75, -8.9],
-    ['eastcheap', -1.1, 17.2],
-  ]) {
-    frontage(id + '.upper', -167.55, z, Z, n)
-    // The south side of this block begins with St Peter's.
-    frontage(id + '.lower', -233.8, Math.max(z, -133.8), Z, -n)
-  }
-  // Lanes down to the river. The street runs alongside the gable ends
-  // of the corner houses for the last eight metres on either side.
-  for (const [id, z, Z] of [
-    ['bread', -119, -115],
-    ['dowgate', -65, -59],
-    ['fish', -8.7, -1.3],
-    ['botolph', 17.5, 22],
-  ]) {
-    row(id + '.west', -200.6, z - 0.15, 0, 49.6, 8, 2, depth)
-    if (id !== 'botolph') row(id + '.east', -200.6, Z + 0.15, PI, 49.6, 8, 3, depth)
-  }
-  row('botolph.east', -201.5, 22.4, PI, 78.7, 12, 3, depth)
-  frontage('river.hithe', -241.18, -139.7, -123.25, n, 2)
-  frontage('river.vintry', -241.18, -110.75, -66.25, n)
-  frontage('river.fishmongers', -241.18, -28.75, -8.9, n)
-  frontage('river.billingsgate', -241.18, 14.3, 21.6, n)
-  // Roofs beyond the built front as the river turns away downstream.
-  for (const [i, x] of [-258.7, -249.1, -239.5].entries())
-    row('river.beyond' + i, x, 47, -n, 49, 8, 3, 8, true)
-}
 
 function magnus(b, solid) {
   // At the east corner of the bridge stood the parish church of St

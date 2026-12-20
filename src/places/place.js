@@ -1,3 +1,5 @@
+import { cityStops } from '../world/sites.js'
+import { yardGate } from '../world/atlas.js'
 import { bridgeScreen } from '../bridge/plan.js'
 // What every walkable place offers the game. Bankside (bankside.js) and the
 // generated walks, including St Helen's, all answer to the same shape, so
@@ -24,7 +26,7 @@ import { bridgeScreen } from '../bridge/plan.js'
 //                      set by the game when the place is raised
 //   course             what Will can climb: { decks, rope, vault, roll, clear }
 //   starts             named starting points, [x, z, yaw, pitch]
-//   stream             the City's street loader, or undefined
+//   stream             the scenery loader and its resource counters
 //   free(x, z, r, y)   may a body of radius r stand here, at height y
 //   groundAt(x, z)     height of the floor or ground under a point
 //   setDown(x, z)      the height at which Will is put down here
@@ -37,8 +39,7 @@ import { bridgeScreen } from '../bridge/plan.js'
 //   carry(dt)          moves whatever carries Will, before his pose is set
 //   update(t, dt, s)   per frame, before the camera
 //   light(t, cam)      per frame, after the camera
-//   dispose()          leave the place. A generated walk frees what it
-//                      made; Bankside is only hidden.
+//   dispose()          release a generated walk or put Bankside to sleep
 // }
 //
 // `s` is the game's shared state, G in src/game/session.js.
@@ -139,7 +140,7 @@ export function generated(district, game, preparedHouse) {
   for (const room of district.rooms) if (!Object.hasOwn(doors, room.key)) doors[room.key] = room.approach
   const starts = {
     start: recipe.start,
-    ...(city ? westViews : {}),
+    ...(city ? { ...westViews, ...cityStops } : {}),
     ...doors,
     ...close?.stops,
     ...household?.starts,
@@ -276,7 +277,9 @@ export function generated(district, game, preparedHouse) {
       const conversation = s.town?.near()
       const trader = s.city && s.writing?.near()
       const site = s.city && !s.city.world.will.motion.climb && s.city.world.will.y < 0.12 && landmarks(p)
-      if (close) atHome(home(s, conversation, offer))
+      if (id === yardGate.a && hypot(p.x-yardGate.from[0], p.z-yardGate.from[1]) < 2.65)
+        offer('Enter the Magpie', () => game.visit(yardGate.b, 'start'))
+      else if (close) atHome(home(s, conversation, offer))
       else if (q) offer('Examine · ' + q.title, () => game.record(q, true))
       else if (
         trader &&

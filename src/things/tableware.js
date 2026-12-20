@@ -24,7 +24,8 @@ const titles = {
   bread: 'loaf',
 }
 const record = save.section('tableware')
-const loose = new Map(),
+const alight = new Set(),
+  loose = new Map(),
   tipped = new Map(),
   active = new Set()
 const catalogue = { candle: wares.candle, goblet: wares.plate, apple: foods.apples }
@@ -61,6 +62,7 @@ function remember() {
 const saved = record.read()
 for (const p of saved?.items || []) {
   loose.set(p.origin + '|' + p.id, p)
+  if (p.lit) alight.add(p)
   if (p.held) carried = p
 }
 for (const [key, sign] of saved?.boards || []) tipped.set(key, sign)
@@ -128,6 +130,7 @@ function detach(G, f) {
     flying: false,
   }
   loose.set(f.key, p)
+  if (p.lit) alight.add(p)
   floor(G).pieces.push(p)
   return p
 }
@@ -420,7 +423,28 @@ function overturn(G, f) {
   return f.id
 }
 
+function extinguish(p) {
+  if (!p?.lit) return false
+  p.lit = false
+  alight.delete(p)
+  p.fire?.removeFromParent()
+  changed = true
+  return true
+}
+
+// A log continues to burn down even when its room has streamed out.
+function age(dt) {
+  for (const p of alight) {
+    const log = p.kind === 'log'
+    if (!log && (p.held || abs(sin(p.angle)) <= 0.75)) continue
+    p.fuel = (p.fuel ?? (log ? 48 : 11)) - dt
+    changed = true
+    if (p.fuel <= 0) extinguish(p)
+  }
+}
+
 export const tableware = {
+  age,
   get held() {
     return carried?.kind || null
   },
@@ -456,12 +480,7 @@ export const tableware = {
     return release(G, false)
   },
   snuff(id) {
-    const p = view?.pieces.find((p) => p.id === id)
-    if (!p?.lit) return false
-    p.lit = false
-    p.fire?.removeFromParent()
-    changed = true
-    return true
+    return extinguish(view?.pieces.find((p) => p.id === id))
   },
   flames(G) {
     const list = []
@@ -501,17 +520,11 @@ export const tableware = {
     for (const p of here.pieces) {
       const source = p.origin === here.layout && items.get(p.id)
       if (p.flying) fly(G, p, dt)
-      // A fallen wick gutters out. A hand-held candle stays upright and
-      // a log has enough ember to be carried between rooms.
-      if (p.lit && (p.kind === 'log' || (!p.held && abs(sin(p.angle)) > 0.75))) {
-        p.fuel = (p.fuel ?? (p.kind === 'log' ? 48 : 11)) - dt
-        changed = true
-        if (p.fuel <= 0) tableware.snuff(p.id)
-      }
       if (nearby(G.p, p, 23)) {
         if (globalThis.document) showPiece(p, source, G.place.stage || G.place.root)
       } else if (p.mesh) hidePiece(p)
     }
+    age(dt)
     splashFrame(G, here, dt)
   },
 }

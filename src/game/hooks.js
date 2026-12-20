@@ -171,7 +171,7 @@ export function startHooks() {
       merchant: G.writing?.near()?.id,
       equipment: G.writing?.worn(),
       motion: G.town.moves.debug(),
-      stream: G.district?.stream?.stats(),
+      stream: G.place.stream?.stats(),
       yaw: G.yaw,
       pitch: G.pitch,
       walk: G.place.id,

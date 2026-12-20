@@ -10,6 +10,14 @@ The builders in [settlements.js](settlements.js), [streets.js](../west/streets.j
 
 Run `npm run check -- world` for the layout and furniture checks. After building the game, run `node tests/street-doors.mjs` to check the latch, ledge, window, pike, barrel, saved damage and shop hours in Chromium.
 
+## Scenery around the player
+
+[cells.js](../world/cells.js) indexes occupied 32 m squares in atlas coordinates. Each district keeps its own plots and queries the same grid coordinates as its neighbours. Bankside plots come from the quay builder, so use `plotPoint` to convert them once. Will and the bridge already use City coordinates on both shores.
+
+[fronts.js](fronts.js) groups nearby houses for drawing. Give it a single plot with `fronts.plot` or a short row with `fronts.add`. Register each walkable address with `entries.register` when laying out the street. Collision, ledges and saved addresses stay available after a mesh leaves memory. Keep landmarks and named interiors with their own builders.
+
+The game draws distant roofs first and assembles nearby shopfronts one house per frame. Arriving by fast travel or reaching a door can finish a batch immediately. Roofs, shopfronts, awnings, moving doors and room furnishings have separate ranges. Walking back and forth near the edge of a cell keeps the last buildings ready for the return trip. Run `node tests/streaming.mjs` against the sources to check repeated trips on both shores, including unloading and revisiting a shop.
+
 ## A new named interior
 
 1. Open [interiors.js](interiors.js). Add an arrangement function beside the six examples. Receive the existing kit, which supplies the interior limits, a seeded random stream and helpers for casework, pots, candles, hearths and work surfaces. The shared lining builds floors, panelling and ceiling timbers.
@@ -26,7 +34,7 @@ The [object guide](../things/README.md) describes how to add loose objects to a 
 
 ## A new district
 
-Add a walk record for the title, county, starting position and heading, shop names, local north, fixed landmark and historical note. Add a layout function alongside city, edge, village and hamlet, register it in settlement, assign the facade style, and add the walkable boundary to the table in [limits.js](../world/limits.js). Extend the number-key shortcuts in src/game/interact.js and the drawn emblems in the travel book in src/game/panels.js when adding a district. St Helen’s uses J.
+Set the district’s axes, starting point and shared crossings in [atlas.js](../world/atlas.js). Each end of a crossing must lead to the same point on the atlas. Register public walking lines in [streets.js](../world/streets.js) and travel stops in [sites.js](../world/sites.js). Add a walk record for the county, shops, landmark and historical note. Add the layout alongside the other builders in [settlements.js](settlements.js) and check the walkable boundary in [limits.js](../world/limits.js).
 
 Lay down the street centre lines before placing houses. Use land.way for traffic, plot for a house, enclosure or hedge for boundaries, and garden and tree for vegetation. Use multiples of a quarter turn for houses and straight orthogonal boundaries. The current collision bounds are axis-aligned. The ground stays level in the playable area. Only the horizon rolls.
 

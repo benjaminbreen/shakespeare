@@ -26,6 +26,13 @@ const bells = ['Six in the morning', 'Four in the afternoon', 'Eight at night']
 
 function render(now) {
   const { writing } = G
+  // The map is a still page. No city simulation, action or GPU frames
+  // while reading it. An explicit trip charges the same clock on arrival.
+  if (G.mode === 'map') {
+    last = 0
+    requestAnimationFrame(render)
+    return
+  }
   if (writing?.active()) {
     last = now
     // A note left open on the street would lie over the book.

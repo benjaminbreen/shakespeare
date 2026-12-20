@@ -1,3 +1,6 @@
+import { countryPlan, plotRandom } from '../world/country-plots.js'
+import { layStreets } from '../world/streets.js'
+import { regions } from '../world/atlas.js'
 import { reachOpen, swimmable } from '../world/riverways.js'
 import { links, byGate } from '../world/east.js'
 import { countryRoad } from './country-road.js'
@@ -16,6 +19,7 @@ import { rng } from '../motion.js'
 import { Frame, stocks } from './craft.js'
 import { earth, pool } from './land.js'
 import { building, frontage } from './building.js'
+import { frontages } from './fronts.js'
 import { streetEntries } from './entries.js'
 import { streetCargo } from './street-cargo.js'
 import { finishBuild } from '../world/build.js'
@@ -43,7 +47,7 @@ export const walks = {
   city: {
     name: 'Cheapside',
     label: 'City of London',
-    start: [2.64, 13.02, -0.079, 0.051],
+    start: regions.city.start,
     shops: ['stationer', 'mercer', 'greyhound', 'paulshead'],
     north: east,
     marker: [-0.88, -11],
@@ -55,7 +59,7 @@ export const walks = {
   edge: {
     name: 'Spital Fields',
     label: 'Outside Bishopsgate',
-    start: [-1.15, 4.25, 0.63, -0.03],
+    start: regions.edge.start,
     shops: ['weaver', 'bakehouse'],
     north: 0,
     marker: [13, -10],
@@ -67,7 +71,7 @@ export const walks = {
   village: {
     name: 'Stoke Newington',
     label: 'Middlesex',
-    start: [-1.91, 4.64, 0.438, -0.075],
+    start: regions.village.start,
     shops: ['inn', 'farm'],
     north: 0,
     marker: [9, -15.53],
@@ -79,7 +83,7 @@ export const walks = {
   hamlet: {
     name: 'Shacklewell',
     label: 'Middlesex',
-    start: [-2.47, 7, 0.311, 0.05],
+    start: regions.hamlet.start,
     shops: ['farm', 'bakehouse'],
     north: 0,
     marker: [4, 1],
@@ -92,7 +96,7 @@ export const walks = {
   windsor: {
     name: 'Windsor Castle',
     label: 'Berkshire',
-    start: [14, 19, 0.42, 0.06],
+    start: regions.windsor.start,
     shops: ['court', 'linen'],
     marker: [14, 19],
     subject: 'Elizabeth’s gallery',
@@ -102,8 +106,9 @@ export const walks = {
   },
   magpie: {
     name: 'The Magpie',
+    north: east,
     label: 'London',
-    start: [0, 12, 0, 0.085],
+    start: regions.magpie.start,
     shops: ['theft'],
     marker: [0, -14],
   },
@@ -123,7 +128,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
   cleanup.attach?.(root)
   const district = id === 'hamlet' ? 'village' : id
   const urban = id === 'city',
-    r = rng(seed ^ 35127),
+    r = plotRandom(seed),
     detail = rng(seed ^ 48756)
   const b = new Frame(root),
     horizon = new Frame(root),
@@ -135,8 +140,11 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     lamps = [],
     people = [],
     plots = []
+  recipe.ground?.(land)
+  const streetOpen = layStreets(id, land)
   const entries = streetEntries(root, blocks, id, seed, rooms)
-  let stream,
+  const fronts = frontages(root, id)
+  let scenery,
     yard,
     close,
     number = 0,
@@ -220,16 +228,26 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       entries.register({ x, z, a, y: baseY, width, depth, district: style, seed: design.seed,
         trade: design.trade, ...design.entry })
     }
-    yield* frame.localSteps(x, baseY, z, a, function* () {
-      const { chimney, leadwork } = building(frame, design)
-      if (chimney && !far && (room || detail() < 0.38)) chimneys.push(transform(chimney))
-      if (!far && !residential && (room || (style === 'city' && detail() < 0.68))) {
-        const device = roomTypes[room]?.device ?? (design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6))
-        if (room || design.trade !== 'house') sign(frame, -width * 0.301, roomTypes[design.trade]?.device ?? device)
+    // Keep the same random draws as the original builder. Rendering
+    // order cannot change house identities, smoke, signs or trades.
+    if (!room) {
+      const chimney = design.entry?.architecture.chimney
+      if (chimney && detail() < 0.38) chimneys.push(transform(chimney))
+      let device
+      if (!far && !residential && style === 'city' && detail() < 0.68) {
+        const choice = design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6)
+        if (design.trade !== 'house') device = roomTypes[design.trade]?.device ?? choice
       }
-      if (!room) {
-        if (far) localBlock(0, -depth / 2 + 0.18, width, depth + 0.49)
-        return
+      fronts.plot({ x, y: baseY, z, a, device, signX: -width * .301, design: {
+        district: style, seed: design.seed, width, depth, levels, entry: design.entry, trade: design.trade,
+      } }, far)
+      if (far) localBlock(0, -depth / 2 + 0.18, width, depth + 0.49)
+    } else yield* frame.localSteps(x, baseY, z, a, function* () {
+      const { chimney, leadwork } = building(frame, design)
+      if (chimney) chimneys.push(transform(chimney))
+      if (!residential) {
+        const device = roomTypes[room]?.device ?? (design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6))
+        sign(frame, -width * 0.301, roomTypes[design.trade]?.device ?? device)
       }
       for (const m of sides) {
         localBlock(m * (width / 4 + 0.43), -0.006, width / 2 - 0.86, 0.25)
@@ -375,7 +393,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       )
     }
     yield
-    stream = yield* westWalk({ cleanup, root, block, register: entries.register, land, plots, seed, chimneys, plot: plotSteps, tree, plants, blocks, lamps })
+    scenery = yield* westWalk({ cleanup, fronts, root, block, register: entries.register, land, plots, seed, chimneys, plot: plotSteps, tree, plants, blocks, lamps })
     cross(b, -0.88, -11)
     block(-0.88, -11, 4.26, 4.26)
     land.spot(-0.88, -11, 4.94, 4.65, 0.99)
@@ -394,60 +412,15 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     temporary.complete()
     // Market-day pedestrians are assigned by cheap/street.js.
   }
-  function* edge() {
-    land.way(
-      [
-        [1, 80],
-        [0.5, 28],
-        [0, 4],
-        [-1.2, -19],
-        [-2.5, -76],
-      ],
-      7.82,
-      0.344,
-      true,
-    )
-    land.way(
-      [
-        [2, -8],
-        [11, -9],
-        [13, -10],
-      ],
-      2.87,
-      0.16,
-    )
-    yield
-    plot(-5.75, 3, east, 7.64, 7.9, 2, 'weaver')
-    yield
-    plot(6.51, 9.56, west, 7.64, 8.1, 2, 'bakehouse')
-    for (const m of sides) {
-      let z = m < 0 ? 7 : 13.6
-      while (z < 62) {
-        yield
-        const w = 4.45 + 2.9 * r()
-        plot(
-          m * ((z > 35.5 ? 7.16 : 5.8) + 1.46 * r()),
-          z + 0.63 + w / 2,
-          -m * east,
-          w,
-          (z > 35.5 ? 6.45 : 8.4) + 3 * r(),
-          2 + (r() < 0.31 ? 1 : 0),
-          null,
-          z > 35.5,
-        )
-        z += w + 0.69
-      }
-      for (let i = 0; i < 7; i++) {
-        yield
-        plot(m * (26 + r() * 2), 9 + i * 7.53, -m * east, 5 + r() * 2, 8.9, 1 + floor(r() * 2), null, i > 3)
-      }
+  function* buildRow(lots) {
+    for (const lot of lots) {
+      yield
+      plot(...lot)
     }
-    yield
-    plot(-6.91 - r() * 0.92, -5.08, east, 6.21 + r() * 0.94, 9.45, 2)
-    yield
-    plot(-7.76 - r(), -14.9 + r(), east, 5.96 + r() * 1.52, 9.35, 1)
-    yield
-    plot(15.31, 0.24, PI, 9.66, 4.93, 2)
+  }
+  function* edge() {
+    const {street, back} = countryPlan(id, r)
+    yield* buildRow(street)
     yield
     pulpit(b, 13, -10)
     block(13, -10, 4.1, 4.1)
@@ -489,44 +462,11 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     yield
     goods(4, -3, 0, true, false)
     people.push(...streetRows(id, detail))
-    for (let j = 0; j < 9; j++) plot(-9 - r() * 3, -40 - j * 7, east, 4.6 + r() * 1.75, 6, 2, null, true)
+    yield* buildRow(back)
   }
   function* village() {
-    land.way(
-      [
-        [1.03, 84],
-        [-0.47, 24],
-        [0, 3],
-        [-1, -13],
-        [-2, -34],
-        [0.18, -82],
-      ],
-      5.8,
-      0.126,
-      true,
-    )
-    land.way(
-      [
-        [-2, -6],
-        [-17, -8],
-        [-46, -6],
-      ],
-      3.68,
-      0.04,
-      true,
-    )
-    land.way(
-      [
-        [1, -15.45],
-        [12, -15.45],
-      ],
-      2.45,
-      0.21,
-    )
-    yield
-    plot(-6.79, 1, east, 8.23, 8, 2, 'inn')
-    yield
-    plot(8.46, 10.28, west, 7.52, 8.49, 2, 'farm')
+    const {street, back} = countryPlan(id, r)
+    yield* buildRow(street)
     yield
     parish(b, 18, -12)
     yield
@@ -551,60 +491,11 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     hedge(-5.45, 10.41, -5.45, 20)
     goods(-4.32, -2.74, 0.18, true, false)
     people.push(...streetRows(id, detail))
-    for (const m of sides) {
-      let z = m === 1 ? 25 : 21
-      for (let i = 0; i < 5; i++) {
-        yield
-        plot(m * (6.61 + 2 * r()), z + 3, -m * east, 5 + 2.61 * r(), 9.15, pick([1, 2]), null, z > 36)
-        z += 9 + 4 * r()
-      }
-    }
-    for (let i = 0; i < 5; i++) {
-      yield
-      plot(-8.97 - 1.56 * r(), -16 - 9.7 * i, east, 5.5 + 2 * r(), 9.26, pick([1, 2]), null, i > 2)
-    }
-    yield
-    plot(6.99, -35, west, 8.1, 9.1, 2)
+    yield* buildRow(back)
     garden(-23, 1.77, 9.4, 8.9)
     hedge(-17.46, 10, -17.46, -3)
   }
   function* hamlet() {
-    land.way(
-      [
-        [1, 78],
-        [1.26, 22],
-        [0, 7],
-        [-2.5, -5],
-        [-2.01, -14],
-        [4, -26],
-        [5.4, -39],
-        [5.4, -74],
-      ],
-      4.22,
-      0,
-      true,
-    )
-    land.way(
-      [
-        [-2, -13],
-        [12, -14],
-        [25, -11],
-        [45, -13],
-      ],
-      2.78,
-      0,
-      true,
-    )
-    land.way(
-      [
-        [1, 5],
-        [12, 4],
-        [23, 8],
-        [36, 7],
-      ],
-      2.65,
-      0.02,
-    )
     yield
     water = pool(root, b, 6.8, -5.4, 6.29, 6.84, seed)
     for (let j = -6; j <= 6; j++) block(6.8, -5.4 + j, 12.2 * Math.sqrt(1 - (j * j) / 46.7), 1.035, false)
@@ -613,16 +504,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     tree(-6.12, 7.09, 8.9, 'elm')
     tree(16.42, -5.68, 8.2, 'ash')
     tree(20.21, 10.7, 10.7, 'oak')
-    yield
-    plot(-8.42, 1.31, east, 7.73, 7.66, 1, 'farm')
-    yield
-    plot(10.93, -17.18, 0, 7.72, 7.73, 2, 'bakehouse')
-    yield
-    plot(18.82 + r() * 1.8, 0.29 - r() * 0.73, west, 5.44 + 2.1 * r(), 9.1, 1)
-    plot(-9.9 - r() * 1.9, -13.8 + r() * 0.45, east, 5.27 + r() * 2.9, 7.51 + r() * 1.24, pick([1, 2]))
-    plot(9.55 + r() * 2, 13.95 + 1.58 * r(), PI, 6.97 + 1.25 * r(), 6.41, 1)
-    yield
-    plot(14.7, -34.6, 0, 11.44, 8.47, 2, null, false, 'edge')
+    const {street, back, orchard} = countryPlan(id, r)
+    yield* buildRow(street)
     yield
     garden(-13, 10.7, 9.84, 6.59)
     yield
@@ -636,16 +519,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     hedge(3.28, 18.21, 3.28, 31.32)
     hedge(14.23, 11.15, 37, 11.15)
     yield
-    for (let i = 0; i < 12; i++)
-      tree(-12 - floor(i / 4) * 4.63 + r(), -18.94 - (i % 4) * 4.72 + r(), 3.89 + 1.37 * r(), 'apple')
-    for (let j = 0; j < 6; j++) {
-      yield
-      plot(7.54 + 8.6 * j, 23.75 + 6 * r(), PI, 4.91 + 2.28 * r(), 8.5, 1, null, j > 3)
-    }
-    for (let j = 0; j < 4; j++) {
-      yield
-      plot(-12 - j * 9.71, 20.61 + 7 * r(), PI, 4.81 + 2.51 * r(), 8.5, pick([1, 2]), null, j > 2)
-    }
+    for (const apple of orchard) tree(...apple)
+    yield* buildRow(back)
     goods(-5.84, -3.44, -0.21, true, true)
     people.push(...streetRows(id, detail))
   }
@@ -858,6 +733,16 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     root.add(houseMotes(house.light))
   }
   const light = fires(root, chimneys, lamps)
+  const approach = gates.find(g => g.id === cleanup.entry)
+  if (approach) yield* fronts.prepare(approach)
+  const stream = {
+    update(p, instant) {
+      scenery?.update(p, instant)
+      fronts.update(p, instant)
+    },
+    open: scenery?.open || (() => false),
+    stats: () => ({ ...fronts.stats(), ...entries.stats() }),
+  }
   // From the river and from Bankside only the south of the City can be
   // seen. Whatever stands wholly north of the cathedral's south side is not
   // drawn while Will is out there. Streets and landmarks that come and go
@@ -866,18 +751,19 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
   function fromRiver(on) {
     if (on === !!unseen) return
     if (on) {
-      unseen = []
+      // Streamed groups may be retired before the player comes back.
+      unseen = new WeakSet()
       const box = new T.Box3()
       for (const child of root.children) {
         if (!child.visible) continue
         box.setFromObject(child)
         if (!box.isEmpty() && box.min.x > -45) {
           child.visible = false
-          unseen.push(child)
+          unseen.add(child)
         }
       }
     } else {
-      for (const child of unseen) child.visible = true
+      for (const child of root.children) if (unseen.has(child)) child.visible = true
       unseen = null
     }
   }
@@ -885,7 +771,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     for (const room of rooms) room.lighting?.field?.map.dispose()
     house?.light.map.dispose()
     close?.writer?.dispose()
-    stream?.dispose?.()
+    scenery?.dispose?.()
     const shared = new Set(Object.values(stocks()))
     for (const m of [...shared]) if (m.map) shared.add(m.map)
     const dispose = new Set()
@@ -928,13 +814,14 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       entries.update(t, p)
       plants.update(t)
       close?.update(t, p)
-      stream?.detail?.(t, p)
+      scenery?.detail?.(t, p)
     },
     surface: land.surface,
     // Beyond the central rectangle, include the walk down to the river,
     // the last few yards of the country road and the rooms themselves.
     swimmable: urban ? swimmable : undefined,
-    open: (x, z, r) => (urban && reachOpen(x, z, r)) || stream?.open?.(x, z, r) || entries.extendsWalk(x, z) || byGate(gates,x,z,r) ||
+    open: (x, z, r) => (urban && reachOpen(x, z, r)) || stream.open(x, z, r) || entries.extendsWalk(x, z) || byGate(gates,x,z,r) ||
+      streetOpen(x,z,r) ||
       ends.some((p) => x * p.x >= 0 && abs(x) <= abs(p.x) && z * p.z > 0 && abs(z) <= abs(p.z)),
     fromRiver,
     roomAt: (x, z) => yard?.roomAt(x, z) || house?.roomAt(x, z) || rooms.find((q) => q.has(x, z)) || entries.roomAt(x, z),

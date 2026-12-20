@@ -1,3 +1,4 @@
+import { tavernNeighbour } from '../world/parcels.js'
 // The named buildings of Paul's Chain and Paul's Wharf Hill. Each keeps the
 // plan, the solid ground plan and the height of the blockout's mass, and
 // takes its looks from the kit. See "How the buildings look" in Route.md
@@ -93,8 +94,7 @@ export function paulsHead(b, solid, register) {
     const u = x + 1.29 * s
     solid([u - 0.43, u + 0.43, front - 0.31, front])
   }
-  const centre = (-131.6 - 122.8) / 2
-  dwelling(b, register, 59377, centre, front, PI, 8.8, depth, 2)
+  dwelling(b, register, 59377, ...tavernNeighbour, 2)
   // The slit between the two houses is closed by a boarded gate.
   b.local(-122.6, fall(south), front + 0.25, PI / 2, () => {
     b.box(0, 1.2, 0, 0.42, 2.4, 0.06, tone.oak, null, 'wood')

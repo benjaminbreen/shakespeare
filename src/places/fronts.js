@@ -1,0 +1,213 @@
+// Permanent plot records own the address, collision and climb routes.
+// Only the render batches move in and out of memory. The same scheduler
+// serves rows of shops, individual houses and the two shores.
+import { Group } from 'three'
+import { plotPoint, spatialCells } from '../world/cells.js'
+import { prune } from '../things/labels.js'
+import { Frame, stocks } from './craft.js'
+import { building } from './building.js'
+import { sign } from './effects.js'
+import { Skyline, skylineMaterial } from '../west/skyline.js'
+
+export function frontages(root, district, horizon = 148) {
+  const cells = spatialCells(), query = cells.viewer()
+  const live = new Set(), signs = new Map()
+  const shared = new Set(Object.values(stocks()))
+  let skyline
+  let total = 0, loads = 0, releases = 0, peak = 0
+  let visits = 0, frame = 0, u = Infinity, v = 0
+  const longViews = [], pending = []
+
+  // Group a few houses per draw. The long side of a block can span
+  // several cells, so index the batch at every occupied doorway.
+  function add(id, lots, far = false, parent = root, sight = null) {
+    if (!lots.length) return
+    // Keep both sides of a changing sightline ready. Approaching land
+    // by boat can reveal the entire hillside in the same frame.
+    const range = Math.max(horizon, sight?.range || 0)
+    const row = { id, lots, far, parent, sight, range }
+    if (range > horizon) longViews.push(row)
+    for (const { x, z } of lots) {
+      const tile = cells.at(...plotPoint(district, x, z))
+      if (tile.items.at(-1) !== row) tile.items.push(row)
+    }
+    total++
+  }
+
+  // Isolated plots use short runs inside one cell. Keep scenery behind
+  // the street separate, since those houses have no detailed model.
+  function plot(lot, far = false) {
+    const tile = cells.at(...plotPoint(district, lot.x, lot.z))
+    const key = far ? 'distant' : 'street'
+    if (!tile[key] || tile[key].length === 4) {
+      tile[key] = [lot]
+      add(key + '.' + tile.i + '.' + tile.j + '.' + total, tile[key], far)
+    } else tile[key].push(lot)
+  }
+
+  function begin(row, near) {
+    const group = new Group()
+    group.name = row.id + (near ? ' · trade' : ' · roofs')
+    group.visible = false
+    row.parent.add(group)
+    return near ? new Frame(group) : new Skyline(group)
+  }
+  function draw(b, { x, y = 0, z, a, device, design, footing, signX }, near) {
+    b.local(x, y, z, a, () => {
+      building(b, { ...design, entry: near && design.entry, quality: near ? 'near' : 'far' })
+      if (footing > 0.03)
+        b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
+      if (!near || device == null) return
+      const skin = 'device' + device
+      const cached = signs.get(device)
+      if (cached) b.material(skin, cached.paint)
+      sign(b, signX ?? -design.width * 0.3, device)
+      if (cached) cached.count++
+      else signs.set(device, { paint: b.accents[skin], count: 1 })
+    })
+  }
+  function drop(group) {
+    group.removeFromParent()
+    const own = new Set()
+    group.traverse(o => {
+      if (o.geometry) own.add(o.geometry)
+      if (o.userData.sign) {
+        const { device } = o.userData.sign
+        if (--signs.get(device).count) return
+        signs.delete(device)
+      }
+      if (o.material && !shared.has(o.material)) {
+        own.add(o.material)
+        if (o.material.map && !o.material.map.userData.persistent) own.add(o.material.map)
+      }
+    })
+    for (const m of own) m.dispose()
+  }
+
+  function proxy(row) {
+    const b = begin(row, false)
+    for (const lot of row.lots) draw(b, lot, false)
+    if (!skyline) {
+      skyline = skylineMaterial()
+      shared.add(skyline)
+    }
+    b.complete({ skyline }, false)
+    row.proxy = b.g
+    live.add(row)
+  }
+  // Assemble off screen, and reveal the whole batch in one frame.
+  function advance(row, instant) {
+    const start = performance.now()
+    const b = row.build ??= begin(row, true)
+    do {
+      draw(b, row.lots[row.next++], true)
+    } while (instant && row.next < row.lots.length)
+    if (row.next === row.lots.length) {
+      b.complete()
+      row.build = null
+      row.detail = b.g
+      row.detail.visible = row.dist < 40
+      if (row.detail.visible) row.proxy.visible = false
+      loads++
+    }
+    peak = Math.max(peak, performance.now() - start)
+  }
+
+  // On a gate approach, build the visible roofs one batch at a time
+  // while the district is hidden. This work can yield to the game.
+  function* prepare({ x, z }) {
+    for (const tile of query(...plotPoint(district, x, z), horizon + 40)) {
+      for (const row of tile.items) {
+        if (row.proxy) continue
+        proxy(row)
+        yield
+      }
+    }
+  }
+  function scan(x, z, instant) {
+    frame++
+    pending.length = 0
+    const tiles = query(...plotPoint(district, x, z), horizon + 24)
+    visits = tiles.length
+    function consider(row) {
+      if (row.check === frame) return
+      row.check = frame
+      let d2 = Infinity
+      for (const l of row.lots) d2 = Math.min(d2, (l.x-x)**2 + (l.z-z)**2)
+      const d = row.dist = Math.sqrt(d2)
+      if (d > row.range + (row.proxy ? 24 : 12)) return
+      row.inRange = frame
+      const sight = row.sight?.from(x, z) ?? horizon
+      if (!row.proxy) proxy(row)
+      if (row.detail) row.detail.visible = d < (row.detail.visible ? 46 : 40)
+      row.proxy.visible = !row.detail?.visible && d < sight
+      if (row.far || row.detail || d >= 49) return
+      if (!row.build) row.next = 0
+      if (instant || d < 12) advance(row, true)
+      else pending.push(row)
+    }
+    for (const tile of tiles) for (const row of tile.items) consider(row)
+    // The few visible from across the water have a longer sightline.
+    for (const row of longViews) consider(row)
+    pending.sort((a,b) => b.dist - a.dist)
+    evict()
+  }
+  function evict() {
+    let dropped = false
+    // Keep a warm band behind the player. Never depend on another visit
+    // to the cell to retire a partial build, e.g. after fast travel.
+    for (const row of live) {
+      const d = row.inRange === frame ? row.dist : Infinity
+      if (row.detail && d > 71) {
+        drop(row.detail)
+        row.detail = null
+        releases++
+        dropped = true
+      }
+      if (row.build && d > 53) {
+        drop(row.build.g)
+        row.build = null
+        dropped = true
+      }
+      if (row.inRange !== frame) {
+        drop(row.proxy)
+        row.proxy = null
+        live.delete(row)
+      }
+    }
+    if (!live.size && skyline) {
+      skyline.dispose()
+      shared.delete(skyline)
+      skyline = null
+    }
+    if (dropped) prune()
+  }
+  function sleep() {
+    frame++
+    visits = 0
+    u = Infinity
+    pending.length = 0
+    evict()
+  }
+  function update({ x, z }, instant = false) {
+    // Re-evaluate distances once per metre. Spend at most one house
+    // per frame on the sorted queue while the player stands still.
+    if (instant || !frame || (x-u)**2 + (z-v)**2 >= 1) {
+      u = x
+      v = z
+      scan(x, z, instant)
+    }
+    if (pending.length) {
+      const row = pending.at(-1)
+      advance(row, false)
+      if (row.detail) pending.pop()
+    }
+  }
+  function stats() {
+    return {
+      loads, releases, peak, total, shells: live.size, cells: cells.count, visits,
+      active: [...live].filter(row => row.detail).map(row => row.id),
+    }
+  }
+  return { add, plot, prepare, update, sleep, stats }
+}

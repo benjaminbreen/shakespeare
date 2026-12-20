@@ -1,3 +1,4 @@
+import { cityProjection, londonVertex } from './game/projection.js'
 import { firelight } from './things/firelight.js'
 import * as T from 'three'
 import { glow, wet, wind, indoors, breeze } from './places/craft.js'
@@ -22,7 +23,7 @@ const vec = (x, y, z) => new T.Vector3(x, y, z)
 // `here` is a point of the water in the reach's own numbers, and `world`
 // the same point in the world's. `turn` takes a direction of the world
 // into the reach's numbers.
-const vertex = `
+const vertex = londonVertex + `
 varying vec3 world, here;
 varying vec2 slope;
 uniform float time;
@@ -40,6 +41,7 @@ void main(){
   }
   here=p+vec3(0.,swell,0.);
   vec4 w=modelMatrix*vec4(position.x,position.y+swell,position.z,1.);
+  w.xz=londonPosition(w.xz);
   world=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w;
 }`
@@ -199,7 +201,9 @@ export function day(scene, renderer) {
   )
   const lastEye = vec(), lastAngle = new T.Quaternion()
   let lastWater, reflectedAt = -Infinity
+  const geography = cityProjection(scene)
   const u = {
+    ...geography.uniforms,
     time: val(0),
     clouds: val(clouds),
     chop: val(ripples()),
@@ -315,6 +319,7 @@ export function day(scene, renderer) {
     // London is the City and Bankside together: one sun, one river, one
     // air. `district` is null on Bankside and on the water.
     const london = !district || district.id === 'city'
+    geography.update(district?.id || 'bank',cam)
     const river = london && riverInSight(cam.position.x)
     reach.visible = london
     // In the westward views north is camera-right. Light London from the

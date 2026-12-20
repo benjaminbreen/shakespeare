@@ -244,12 +244,16 @@ export function wharf(b, solid) {
     [landings[1].z + landingHalf, bridgeZ - bridgeHalf],
     [bridgeZ + bridgeHalf, 60],
   ]) {
-    facade(b, [face, z0], [face, z1], (len) => {
-      plane(b, 0, low, len, top, 0, wall, 'stone')
-      // A dark band of weed and wet at the foot, where the tide reaches.
-      plane(b, 0, low, len, -12.6, 0.01, 0x4e5a3e, 'stone')
-      b.box(len / 2, top + 0.12, -0.55, len, 0.24, 1.3, tone.ashlar, null, 'stone')
-    })
+    // Short lengths follow the projected bank. A single face bridging
+    // the stairs would cut across the paving at the bend.
+    for (let z = z0; z < z1; z += 4.96) {
+      facade(b, [face, z], [face, min(z + 4.96, z1)], (len) => {
+        plane(b, 0, low, len, top, 0, wall, 'stone')
+        // A dark band of weed and wet at the foot, where the tide reaches.
+        plane(b, 0, low, len, -12.6, 0.01, 0x4e5a3e, 'stone')
+        b.box(len / 2, top + 0.12, -0.55, len, 0.24, 1.3, tone.ashlar, null, 'stone')
+      })
+    }
     // The wall's end at the stair, and its top behind the coping.
     for (const zEnd of [z0, z1]) b.box(wharfEdge - 0.6, (top + low) / 2, zEnd, 1.2, top - low, 0.05, wall, null, 'stone')
   }

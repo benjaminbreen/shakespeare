@@ -6,6 +6,7 @@ import { community } from '../src/cheap/clock.js'
 import { distance } from '../src/cheap/course.js'
 import { roll } from '../src/people.js'
 import { greyhound, landmarks } from '../src/west/walk.js'
+import { friday, ward } from '../src/south/ward.js'
 
 const solids = JSON.parse(readFileSync(new URL('../review/cheap-map.json', import.meta.url)))
 const [shop, door] = greyhound
@@ -94,9 +95,9 @@ visit('Back through the tower', [
   start,
 ])
 
-// The broad strips behind the two distant rows have no street detail or exits.
-// Check for a continuous route around either end after a change to the layout.
-// This grid approximates clearance at corners. Confirm a new leak on foot.
+// Friday Street now passes through the south row. Bread Street is east
+// of the market simulation's limit. Require a route through the new
+// opening and keep checking the rest of both rows for gaps.
 if (process.argv.includes('--bounds')) {
   const step = 0.25
   const left = minX + p.r,
@@ -107,18 +108,25 @@ if (process.argv.includes('--bounds')) {
   const queue = [Math.round((p.x - left) / step) + w * Math.round((p.z - top) / step)]
   seen[queue[0]] = 1
   const outside = new Set()
+  const fridayWidth = ward.find(([name]) => name === 'Friday Street')[1]
+  let reachedFriday = false
   for (let head = 0; head < queue.length; head++) {
     const i = queue[head]
     const x = left + (i % w) * step,
       z = top + Math.floor(i / w) * step
     if (!game.road.clear({ x, z }, p.r)) continue
-    if (z > -35 && Math.abs(x) > 26) outside.add(x < 0 ? 'south' : 'north')
+    if (z > -35 && Math.abs(x) > 26) {
+      if (x < 0 && Math.abs(z - friday) <= (fridayWidth + step) / 2) {
+        if (x < left + step && Math.abs(z - friday) < step) reachedFriday = true
+      } else outside.add(x < 0 ? 'south' : 'north')
+    }
     for (const j of [i - 1, i + 1, i - w, i + w]) {
       if (seen[j] !== 0 || Math.abs((j % w) - (i % w)) > 1) continue
       queue.push(j)
       seen[j] = 1
     }
   }
-  assert.deepEqual([...outside], [], 'Reachable beyond the backs of Cheapside')
-  console.log('Outer rows sealed')
+  assert(reachedFriday, 'Friday Street is blocked behind Cheapside')
+  assert.deepEqual([...outside], [], 'Unexpected gap behind Cheapside')
+  console.log('Friday Street open, both rows clear of stray gaps')
 }

@@ -1,6 +1,6 @@
 # London Bridge and the river streets
 
-The river here is 97.9 game metres wide. Ten arches carry a continuous street
+The river spans 97.9 metres in the bridge builder’s local frame. The [London projection](../world/geography.js) varies the width and bearing of the two shores. Ten arches carry a continuous street
 from Southwark to New Fish Street. The game shortens the bridge, straightens
 several lanes and groups many smaller plots into one. The frontages on the
 span are scenery. On land the shops use the City's door and interior system.

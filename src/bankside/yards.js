@@ -7,7 +7,7 @@ import { roof, tone, both } from '../south/kit.js'
 import { horseKind, horseSteps, rider } from '../creatures/horse.js'
 import { herd } from '../creatures/rig.js'
 import { frame, toWorld } from '../world/thames.js'
-import { bounds } from './plan.js'
+import { bounds, maidenAt } from './plan.js'
 
 const { PI, ceil, min, max, hypot } = Math
 const oak = 0x715037,
@@ -70,7 +70,8 @@ function fringe(b, block, r) {
   for (let z = 6; z < 126; z += 7.72) beyond(198 + r() * 5, z)
   for (let z = 8; z < 45; z += 8.21) beyond(-93 - r() * 3, z)
   // Continue the timber revetment from inn.js. Leave bridge foot clear.
-  b.box(153, -1, 0.02, 84, 1.89, 0.32, 0x4a382d, null, 'wood')
+  for (let i = 0; i < 21; i++)
+    b.box(113 + 4 * i, -1, 0.02, 4, 1.89, 0.32, 0x4a382d, null, 'wood')
   for (let j = 79; j < 149; j++) {
     const x = j * 1.31
     wood(b, x, -0.04, 0.058, 1.302, 0.165, 0.36)
@@ -80,37 +81,43 @@ function fringe(b, block, r) {
 
 // Open lanes on the marsh were flanked by drains. Keep the crossovers
 // in the same list for the boards and the passable gaps between banks.
-function watercourse(b, block, green, r, x, z, length, crossings, alongZ = false) {
+function watercourse(b, block, green, r, x, z, length, crossings, alongZ = false, bend = () => 0) {
   const at = (u, v) => (alongZ ? [x - v, z + u] : [x + u, z + v])
   b.local(x, 0, z, alongZ ? -PI / 2 : 0, () => {
-    b.box(length / 2, 0.005, 0, length, 0.019, 1.28, 0x394135, null, 'glaze')
+    // Cut a sloping bank into short boxes so a diagonal drain doesn't
+    // block a whole corner of the footpath. Leave the bridge gaps open.
+    function reach(start, end, bridge) {
+      const count = ceil((end - start) / 1.5)
+      for (let i = 0; i < count; i++) {
+        const a = start + (end-start)*i/count, c = start + (end-start)*(i+1)/count
+        const v = bend(a), w = bend(c)
+        b.face([a,.014,v+.65],[c,.014,w+.65],[c,.014,w-.65],[a,.014,v-.65],0x394135,'glaze')
+        if (bridge) continue
+        const [A,B] = at(a,min(v,w)-.58), [C,D] = at(c,max(v,w)+.58)
+        block(min(A,C),min(B,D),max(A,C),max(B,D),false).top = .16
+        for (const s of both)
+          b.bar([a,v+s*.66],[c,w+s*.66],.034,.107,.23,0x68523a,'earth')
+      }
+    }
     let start = 0
     for (const [u, w] of [...crossings, [length, 0]]) {
       const end = u - w / 2
-      const [X, Z] = at(start, -0.58),
-        [a, c] = at(end, 0.58)
-      block(min(X, a), min(Z, c), max(X, a), max(Z, c), false).top = 0.16
+      reach(start, end, false)
       for (const s of both) {
-        b.box((start + end) / 2, 0.034, s * 0.66, end - start, 0.107, 0.23, 0x68523a, null, 'earth')
-        for (let i = start + 0.3; i < end; i += 2.2 + r()) {
-          b.post([i, s * 0.58], -0.08, 0.17 + r() * 0.19, 0.11, oak)
-          if (r() < 0.5) green.patch(...at(i, 0.87 * s), 0.56, 8)
-          const t = r() * 0.44
-          b.face(
-            [i, 0.016, t],
-            [i + 0.33, 0.016, t],
-            [i + 0.92, 0.016, t + 0.024],
-            [i + 0.63, 0.016, t + 0.024],
-            0x657160,
-            'base',
-          )
+        for (let i = start + .3; i < end; i += 2.2 + r()) {
+          const v = bend(i)
+          b.post([i, v + s*.58], -.08, .17 + r()*.19, .11, oak)
+          if (r() < .5) green.patch(...at(i, v + .87*s), .56, 8)
+          const t = v + r()*.44 - .22
+          b.face([i,.016,t],[i+.63,.016,t+.024],[i+.92,.016,t+.024],[i+.33,.016,t],0x657160,'base')
         }
       }
-      const n = ceil(w / 0.25)
+      const n = ceil(w / .25)
+      reach(end, end + w, true)
       for (let j = 0; j < n; j++) {
-        const q = end + (w * (j + 0.5)) / n
-        wood(b, q, 0.022, 0, w / n - 0.011, 0.061, 1.85 + r() * 0.06, j % 3 ? pale : 0x936339)
-        for (const s of both) b.box(q, 0.055, 0.69 * s, 0.033, 0.009, 0.036, 0x4a3a2f)
+        const q = end + w * (j + .5) / n, v = bend(q)
+        wood(b, q, .022, v, w / n - .011, .061, 1.91 + r()*.06, j % 3 ? pale : 0x936339)
+        for (const s of both) b.box(q, .055, v + .69*s, .033, .009, .036, 0x4a3a2f)
       }
       start = u + w / 2
     }
@@ -225,9 +232,17 @@ export function yards(scene, block, cargo) {
       z,
       141,
       crossings.map((x) => [71 + x, x === -2 ? 5.3 : 2.93]),
+      false, u => maidenAt(u - 71) - 71,
     )
   drain(67, [-50, -33, -16, -2, 14, 30, 47, 64])
-  drain(75, [-50, -33, -2, 31, 47, 64])
+  drain(75, [-50, -33, -2, 14, 31, 47, 64])
+  // Branch drains bend around the orchard. The cross path runs over
+  // plank bridges at the two points shared with the garden track.
+  const creeks = rng(474)
+  watercourse(b, block, green, creeks, -17, 80, 39, [[17,3.2],[30,1.8]], true,
+    u => 1.8 * Math.sin((u-17) * .19))
+  watercourse(b, block, green, creeks, 38, 78, 41, [[20,3.2],[34,1.75]], true,
+    u => .16 * (u - 20) + Math.sin((u - 20) * .2))
   watercourse(
     b,
     block,
@@ -238,6 +253,7 @@ export function yards(scene, block, cargo) {
     24.7,
     [
       [3, 2],
+      [5.5, 2.5],
       [23, 2.7],
     ],
     true,
@@ -274,9 +290,12 @@ export function yards(scene, block, cargo) {
   for (const [x, z, X, Z] of [
     [-71, 40, -54, 40],
     [-51, 41, -51, 61],
-    [-44, 26, -22, 26],
-    [-20, 30, -20, 54],
-    [-22, 51, -41, 51],
+    [-44, 26, -36.45, 26],
+    [-33.55, 26, -22, 26],
+    [-20, 30, -20, 45.5],
+    [-20, 48.5, -20, 54],
+    [-22, 51, -25.7, 51],
+    [-28.3, 51, -41, 51],
     [16, 48, 38, 48],
     [18, 50, 18, 62],
     [43, 27, 43, 43],
@@ -295,10 +314,12 @@ export function yards(scene, block, cargo) {
     [162, 80, 177, 80],
     [-70, 93, -52, 93],
     [-45, 102, -45, 116],
-    [-43, 102, -6, 102],
+    [-43, 102, -19, 102],
+    [-14, 102, -6, 102],
     [-10, 78, -10, 91],
     [6, 78, 6, 91],
-    [10, 92, 41, 92],
+    [10, 92, 14.2, 92],
+    [16.8, 92, 37, 92],
     [50, 81, 50, 92],
     [52, 102, 52, 117],
     [105, 73, 105, 91],
@@ -396,7 +417,7 @@ export function yards(scene, block, cargo) {
     [-48, 110],
     [-57, 91],
     [-34, 113],
-    [-15, 84],
+    [-13.6, 84],
     [-3, 116],
     [8, 90],
     [57, 81],

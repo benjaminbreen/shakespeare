@@ -1,4 +1,7 @@
+import { bankViews, bankStops } from '../world/sites.js'
 import { undercroft } from '../bankside/undercroft.js'
+import { strand } from '../bankside/strand.js'
+import { shelfHeight, wharves } from '../world/strand.js'
 import { bounds, banksideName, roseDoor } from '../bankside/plan.js'
 import { pier, swimmable, reachOpen, southHeight } from '../world/riverways.js'
 import { bridgeDeck, bridgeScreen } from '../bridge/plan.js'
@@ -24,6 +27,7 @@ import { bankFolk, borough } from './bankside-folk.js'
 import { say, display, close, help, toRose } from '../game/panels.js'
 import { cross } from '../game/crossing.js'
 import { blocked, screened, neighbourhood } from './place.js'
+import { frontages } from './fronts.js'
 import { streetEntries } from './entries.js'
 import { lay } from '../world/ground.js'
 import { frame, toLocal, toWorld, yawToWorld, midstream, boxToWorld } from '../world/thames.js'
@@ -59,11 +63,6 @@ function open(x, z, r, height) {
   if (z < 0 && !reachOpen(...toWorld(x, z), r)) return false
   return !blocked(r <= .8 ? nearby(x, z) : quayBlocks, x, z, r, height)
 }
-// A starting point, from Bankside's numbers to the world's.
-function start(x, z, a, v) {
-  return [...toWorld(x, z), yawToWorld(a), v]
-}
-
 export const bank = {
   id: 'bank',
   name: 'Bankside',
@@ -104,18 +103,7 @@ export const bank = {
   },
   talk: (m) => speak(m),
   // The numbered views come first, followed by the extra travel stops.
-  starts: {
-    lane: start(-0.29, 14.6, 0.033, 0.091),
-    inn: start(-6.71, 12.03, -1.16, 0.12),
-    stairs: start(0.02, -4.44, 0.04, 0.089),
-    bridge: start(28.87, -4, 1.03, 0.138),
-    back: start(-0.15, 4.21, 3.25, 0.11),
-    will: start(-0.72, 8.51, 0.11, 0.047),
-    roseYard: start(-2, 71, 0, .03),
-    bridgeFoot: start(151.5, 7, 0, .02),
-    palace: start(77.3, 35, PI/2, .04),
-    stable: start(169, 78, 0, .06),
-  },
+  starts: { ...bankViews, ...bankStops },
   stream: undefined,
   swimmable,
   free(x, z, r = .28, height = 0) {
@@ -162,6 +150,8 @@ export const bank = {
     const [x, z] = toLocal(p.x, p.z)
     if (G.ride || G.walker?.motion.swim) return 'On the Thames'
     if (bridgeDeck(p.x, p.z)) return 'London Bridge'
+    if (z < 0 && shelfHeight(p.x, p.z) !== null)
+      return wharves.some(q => q.dir > 0 && abs(p.z - q.east) <= q.w / 2) ? 'The timber quay' : 'The foreshore'
     if (z < 0 && !pier(x, z)) return 'On the Thames'
     return bank.entries.roomAt(x, z)?.name || banksideName(x, z) || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
   },
@@ -187,7 +177,8 @@ export const bank = {
   },
   carry: (dt) => wherry(dt),
   update(t, dt, s) {
-    bank.entries.update(t, s.p)
+    if (s.place !== bank) bank.stream.update(s.p)
+    bank.entries.update(t, s.ride ? boat.getWorldPosition(eye) : s.p)
     if (s.ride) lane(t, dt, boat.position.x, boat.position.z)
     else lane(t, dt, ...toLocal(s.p.x, s.p.z))
     reach(t, dt, s.period, s.ride)
@@ -195,9 +186,11 @@ export const bank = {
   // The fires and candles of the inn, and whether its inside is worth
   // drawing from where the camera stands, in Bankside's own numbers.
   light: (t, cam) => room(t, bankside.worldToLocal(eye.copy(cam.position))),
-  // Leaving Bankside only hides it.
+  // Keep the quay and district plan, release the streamed buildings.
   dispose() {
     bankside.visible = false
+    bank.stream.sleep()
+    bank.entries.sleep()
   },
 }
 
@@ -209,9 +202,9 @@ function block(x, z, X, Z, high = true) {
 // Fit the builder's local addresses to the world once. The old addresses
 // still identify these deliveries in saves. A stack stays a solid obstacle.
 function fitCargo(loads) {
-  const cargo = loads.map(({ kind, x: u, z: w, y = 0, r, h, fixed }) => {
+  const cargo = loads.map(({ kind, x: u, z: w, y = 0, r, h, fixed, bounds }) => {
     const [x, z] = toWorld(u, w)
-    return { id: `quay/${kind}/${u.toFixed(3)}/${w.toFixed(3)}`, kind, x, z, y: lift + y, r, h, fixed }
+    return { id: `quay/${kind}/${u.toFixed(3)}/${w.toFixed(3)}`, kind, x, z, y: lift + y, r, h, fixed, bounds }
   })
   placeCargo(bank.stage, cargo, bank.root)
 }
@@ -244,12 +237,22 @@ export function buildBankside() {
   reach = makeReach(bankside, [toLocal(0, riverFront.west)[0], toLocal(0, riverFront.east)[0]])
   bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
   const loads = []
-  lane = makeLane(bankside, block, bank.entries.register, loads)
+  const fronts = frontages(bankside, 'bank', 185)
+  lane = makeLane(bankside, block, bank.entries.register, loads, fronts)
+  bank.stream = {
+    stats: () => ({ ...fronts.stats(), ...bank.entries.stats() }),
+    sleep: fronts.sleep,
+    update(p, instant) {
+      const [x, z] = toLocal(p.x, p.z)
+      fronts.update(G.ride ? boat.position : { x, z }, instant)
+    },
+  }
   bank.entries.below.push(undercroft(bankside, block))
   bank.entries.finish()
   bank.course = { decks: bank.entries.decks, get scale() { return G.will.height }, clear: (x, z) => bank.free(x, z, 0.29) }
   room = inn(bankside, block)
   quay(bankside, loads)
+  strand(bankside, block, loads)
   fitCargo(loads)
   nearby = neighbourhood(quayBlocks)
 }

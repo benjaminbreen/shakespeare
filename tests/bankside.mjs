@@ -9,7 +9,7 @@ try {
   await game.open('bank')
   const report = await game.page.evaluate(async () => {
     const { bank, toWorld } = await import('/src/places/bankside.js')
-    const { streets, landmarks, bounds, roseDoor } = await import('/src/bankside/plan.js')
+    const { streets, landmarks, bounds, roseDoor, maidenAt } = await import('/src/bankside/plan.js')
     const failures = []
     const open = (x, z) => bank.free(...toWorld(x, z), 0.3)
     function route(name, points) {
@@ -28,6 +28,16 @@ try {
       }
     }
     for (const { name, points } of streets) route(name, points)
+    for (const x of [-50,-33,-2,14,47,64]) {
+      for (const side of [-4,4]) {
+        if (!open(x, maidenAt(x) + side)) failures.push({ name:'Blocked plank bridge', x, side })
+      }
+    }
+    for (const x of [-58,-26,23,56]) {
+      for (const side of [-4,4]) {
+        if (open(x, maidenAt(x) + side)) failures.push({ name:'Drain missing', x, side })
+      }
+    }
     route('West court passage', [
       [65.08, 18.65],
       [65.08, 22],

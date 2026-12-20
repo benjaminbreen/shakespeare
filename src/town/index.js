@@ -21,6 +21,7 @@ import { conversation } from './attention.js'
 import { population } from './population.js'
 import { streetProfile } from './folk.js'
 import { distance } from './road.js'
+import { travellers, greetTraveller, approachTraveller, departTraveller, recall } from './journeys.js'
 import { distant } from './distant.js'
 export { population } from './population.js'
 const { sin, cos, hypot, max, atan2 } = Math
@@ -50,7 +51,13 @@ export function town(spec) {
   let acc = 0,
     focus = null,
     uiTime = 0
-  const world = population({ ...spec, effect })
+  const world = population({
+    ...spec, effect, visitors: travellers(site?.id),
+    hit(sim, e) {
+      if (sim.people[e.source].journey) recall()
+      spec.hit?.(sim, e)
+    },
+  })
   const morning = world.road
   let restored = false,
     failed = false
@@ -62,7 +69,7 @@ export function town(spec) {
       failed = true
     }
   }
-  const { sim, folk, will } = world
+  const { sim, folk, will, passing } = world
   // Figure 0 is Will's own, made by the game. The rest are made when a
   // person comes near and released when they go far.
   const figures = [{ actor, shadow, soles: [{}, {}], body: {} }]
@@ -90,7 +97,7 @@ export function town(spec) {
     heading: ui.heading,
     clear: climb.course?.clear || ((x, z) => !blocked(world.layout, x, z, 0.31, Infinity)),
   })
-  const farWalkers = distant(crowd, folk.length, heightAt)
+  const farWalkers = distant(crowd, folk.length + passing.length, heightAt)
   // Faces near enough to read are built at the same detail as Will's.
   const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
   function fetchActor(s) {
@@ -111,8 +118,23 @@ export function town(spec) {
     figures[s.index] = null
     s.feet = null
   }
-  const visibleFolk = () => folk.filter((s) => !s.away)
+  const visibleFolk = () => [...folk, ...passing].filter((s) => !s.away)
   let onStreet = visibleFolk()
+  function roadCompany(leaving = false) {
+    let change = false
+    for (const s of passing) {
+      const present = !s.away
+      if (!leaving && approachTraveller(site.id, s, world)) {
+        if (!present) change = true
+      } else if (present) {
+        departTraveller(site.id, s)
+        release(s)
+        change = true
+      }
+    }
+    if (change) onStreet = visibleFolk()
+  }
+  const greet = (s) => s.journey ? greetTraveller(world,s) : talk(s)
   // Sounds and marks on the ground, heard from where Will's figure stands.
   function effect(name, s, volume = 1) {
     if ((name === 'launch' || name === 'scuff' || name === 'land') && !roomAt(s.x, s.z)) trail.strike(name, s)
@@ -279,6 +301,7 @@ export function town(spec) {
       figures[focus.index].body = {}
       focus = null
     }
+    roadCompany()
     acc += dt
     let steps = 0
     while (acc >= DT) {
@@ -346,6 +369,8 @@ export function town(spec) {
   function leave(on = true) {
     will.away = on
     if (!on) return
+    roadCompany(true)
+    farWalkers(onStreet, will, sim.clock, detail)
     releaseAttention()
     aim(false)
     if (focus) figures[focus.index].body = {}
@@ -356,6 +381,7 @@ export function town(spec) {
   function aboard(on) {
     releaseAttention()
     will.away = on
+    if (on) roadCompany(true)
     if (!on) figures[0].body = {}
   }
   // A frame of the place while Will is away, seen from `eye` (a boat on
@@ -392,6 +418,7 @@ export function town(spec) {
     let candidate = null,
       best = 2.38
     for (const s of onStreet) {
+      if (s.journey && s.stay > sim.clock) continue
       let d = distance(will, s)
       if (d > 2.56 || !world.road.line(will, s, 0.018)) continue
       const angle = delta(atan2(s.x - will.x, will.z - s.z), ui.heading())
@@ -405,7 +432,7 @@ export function town(spec) {
     }
     if (!candidate) return null
     const s = candidate
-    return [scene.offer?.(s) || 'Talk to ' + s.name, () => talk(s)]
+    return [scene.offer?.(s) || 'Talk to ' + s.name, () => greet(s)]
   }
   // Once per drawn frame: whether the place's guides show, the line Will
   // hears best (returned for the place to show), and which figures show.
@@ -478,6 +505,7 @@ export function town(spec) {
     props.remember()
     props.dispose()
     for (const s of folk) release(s)
+    for (const s of passing) release(s)
   }
   return {
     world,
@@ -500,7 +528,7 @@ export function town(spec) {
     // Never fetch a new actor for a person who is out of range or at home.
     actorFor: (s) => (!s.away && distance(s, will) < detail ? figures[s.index]?.actor : null),
     talkTo(s) {
-      if (talk && onStreet.includes(s) && distance(s, will) <= 2.56 && world.road.line(s, will, 0.018)) talk(s)
+      if (talk && onStreet.includes(s) && distance(s, will) <= 2.56 && world.road.line(s, will, 0.018)) greet(s)
     },
     // The figure of a person, made now if need be, and the one in hand.
     figure: fetchActor,

@@ -38,4 +38,6 @@ Registration returns a removal function. A streamed room calls it on geometry di
 
 [memory.js](memory.js) saves changed positions and angles by place and layout. Bankside has a fixed plan. [transfers.js](transfers.js) records where a portable object went when Will carried it through a gate. The City also saves its full inventory and animation. Large loads stay within their local bounds. The solver uses upright shapes, with rocking and spin for selected kinds.
 
+[fire-watch.js](fire-watch.js) keeps the surfaces of a burning room in the `embers` save section. When the room leaves view, the same heat and spread rules advance once a second. Travel and sleep also advance the fire and consume fuel in loose logs and fallen candles. Once the room cools, the game drops its fuel records and keeps the scorch marks and chest lids in `rooms`. Run `node tests/road-life.mjs` to check a fire across a river crossing and reload.
+
 Run `npm run check -- world` for placement, contact, sleep, streaming and persistence tests. Use `npm run play -- tests/plays/wharf.play` for a glancing blow and a chain of pushes. The scripts `deliveries.play`, `stools.play` and `carry.play` in the same directory cover outdoor loads, room furniture and a barrel taken through a gate. Compare the same camera positions and settings when measuring draws, triangles or frame time.

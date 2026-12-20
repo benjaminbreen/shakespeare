@@ -1,6 +1,7 @@
 // Both towns ask the same questions about the reach. Paths and water
 // overlap in plan under London Bridge, but have different heights.
 import { frame } from './thames.js'
+import { shelfHeight } from './strand.js'
 import { wharfEdge, onStair, water, coping } from '../south/plan.js'
 import { bounds } from '../bankside/plan.js'
 import { bridgeDeck, bridgeHeight, waterOpen, shoreHeight } from '../bridge/plan.js'
@@ -24,7 +25,7 @@ export function pier(x, z, r = 0) {
 
 export function swimmable(x, z, below = false) {
   if (x <= frame.x || x >= coping || z < westWater - 2 || z > eastWater + 2) return false
-  if (pier(z - frame.z, frame.x - x) || onStair(x, z) || shoreHeight(x, z) !== null) return false
+  if (pier(z - frame.z, frame.x - x) || onStair(x, z) || shoreHeight(x, z) !== null || shelfHeight(x, z) !== null) return false
   return (below || !bridgeDeck(x, z)) && waterOpen(x, z)
 }
 
@@ -40,5 +41,5 @@ export function southHeight(x, z) {
   const road = bridgeHeight(x, z)
   if (road !== null) return road
   if (x <= frame.x) return frame.y
-  return pier(z - frame.z, frame.x - x) ? frame.y + .063 : water
+  return pier(z - frame.z, frame.x - x) ? frame.y + .063 : shelfHeight(x,z) ?? water
 }

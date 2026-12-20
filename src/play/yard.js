@@ -1,5 +1,5 @@
 // The Magpie. The playwright's lodgings overlook the boards and the
-// inn's store of costumes. North is towards the desk.
+// inn's store of costumes. The green gate opens east onto Bishopsgate Street.
 import * as T from 'three'
 import { Frame, stocks, texture } from '../places/craft.js'
 import { building } from '../places/building.js'
@@ -337,24 +337,29 @@ function yardWalls({ b, plot, land, block, lamps }) {
     }
   }
   block(0, 16.1, 4.64, 0.26)
-  b.local(0, 0, 16.13, PI, () => {
-    board(b, 0, 1.88, 0, 4.65, 3.77, 0.2, dark)
-    for (const s of sides) {
-      for (let j = 0; j < 9; j++) board(b, s * (j + 0.5) * 0.179, 1.57, 0.12, 0.172, 3.14, 0.08, green)
-      for (const y of [0.38, 1.55, 2.77]) {
-        b.box(s * 0.935, y, 0.174, 1.32, 0.107, 0.04, iron, null, 'metal')
-        for (let j = 0; j < 6; j++) b.ball(s * (0.32 + j * 0.241), y, 0.201, 0.045, 0.045, 0.045, brass)
-      }
-      b.post([s * 1.74, 0.16], 0, 3.86, 0.238, oak)
-      b.ball(s * 0.237, 1.17, 0.21, 0.16, 0.16, 0.16, brass)
+  b.local(0, 0, 16.13, PI, () => greenGate(b))
+}
+
+// The same timber, studs and sign on the street and in the yard.
+export function greenGate(b, street = false) {
+  if (street) b.material('magpie', device())
+  const span = street ? 6.77 : 4.65
+  board(b, 0, 1.88, 0, span, 3.77, 0.2, dark)
+  for (const s of sides) {
+    for (let j = 0; j < 9; j++) board(b, s * (j + 0.5) * 0.179, 1.57, 0.12, 0.172, 3.14, 0.08, green)
+    for (const y of [0.38, 1.55, 2.77]) {
+      b.box(s * 0.935, y, 0.174, 1.32, 0.107, 0.04, iron, null, 'metal')
+      for (let j = 0; j < 6; j++) b.ball(s * (0.32 + j * 0.241), y, 0.201, 0.045, 0.045, 0.045, brass)
     }
-    board(b, 0, 3.22, 0.12, 4.61, 0.196, 0.32)
-    board(b, 0, 2.95, 0.291, 1.28, 1.28, 0.11, brass)
-    b.wall([-0.612, 0.348], [0.612, 0.348], 2.338, 3.562, chalk, 'magpie', null, [1, 1])
-    b.local(0, 3.75, 0.48, 0, () => {
-      building(b, { district: 'city', trade: 'house', seed: 195, width: 4.58, depth: 6.2, levels: 1 })
-      walk(b, 4.62)
-    })
+    b.post([s * 1.74, 0.16], 0, 3.86, 0.238, oak)
+    b.ball(s * 0.237, 1.17, 0.21, 0.16, 0.16, 0.16, brass)
+  }
+  board(b, 0, 3.22, 0.12, 4.61, 0.196, 0.32)
+  board(b, 0, 2.95, 0.291, 1.28, 1.28, 0.11, brass)
+  b.wall([-0.612, 0.348], [0.612, 0.348], 2.338, 3.562, chalk, 'magpie', null, [1, 1])
+  b.local(0, 3.75, 0.48, 0, () => {
+    building(b, { district: 'city', trade: 'house', seed: 195, width: span - .07, depth: 6.2, levels: street ? 2 : 1 })
+    walk(b, span - .03)
   })
 }
 

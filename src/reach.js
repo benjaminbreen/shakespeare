@@ -519,7 +519,10 @@ function buildCity(scene, r, real) {
         [east, 310],
       ]
     : [[-310, 310]]) {
-    m.box((a + b) / 2, -3, -150, b - a, 4, 104, 0x796052)
+    for(let u=a;u<b;u+=6) {
+      const w=Math.min(b-u,6)
+      m.box(u+w/2,-3,-150,w,4,104,0x796052)
+    }
     m.box((a + b) / 2, 0.7, -145, b - a - (real ? 22.5 : 45), 4, 68, 0x9d8261)
   }
   for (let row = 0; row < 4; row++) {
@@ -583,7 +586,10 @@ function buildCity(scene, r, real) {
   if (real) {
     let seed = 808
     const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-    m.box((east + 310) / 2, -0.65, -103, 310 - east, 4.8, 10, 0x766456)
+    for(let u=east;u<310;u+=6) {
+      const w=Math.min(310-u,6)
+      m.box(u+w/2,-.65,-103,w,4.8,10,0x766456)
+    }
     for (const row of [0, 1]) {
       for (let x = east + 10; x < 243;) {
         const w = 5.5 + 3.4 * next()

@@ -29,6 +29,14 @@ Real distances run from the previous row. "Modern m OD" is the LIDAR value at th
 
 **How far modern levels may mislead.** The Rose yard was at 1.00–1.23 m OD ([Clegg §5.4](https://reconstructingtherose.tome.press/chapter/5-4-the-yard/), cited in [Rose-records.md](../../Rose-records.md)). The LIDAR surface on the Rose site today is 3.71 m, about 2.5 m higher. Riverside ground on the north bank has probably been raised too, so the 1593 wharf may have been lower than 4.5 m, and the total fall greater. The hilltop has changed less, but by an unknown amount. Spot readings used, all modern: churchyard 16.8–17.2; Godliman Street 15.2, 14.9, 14.6, 14.5 (Carter Lane), 14.2, 13.9, 13.6, 13.2 (Knightrider Street), 12.7, 12.2, 11.6, 10.6, 10.4 (Queen Victoria Street); Bennet's Hill 8.8, 8.1, 6.9, 6.0, 5.6, 4.6; Upper Thames Street 4.6–4.7; riverside walk 4.7. Old Change at the east end of Carter Lane is at 16.4, so Carter Lane itself falls about 2 m westward to Paul's Chain.
 
+## Bread Street Ward
+
+[John Stow’s description of Bread Street Ward](https://mapoflondon.uvic.ca/BREA3.htm) in the 1603 *Survey* places Friday Street and Bread Street between West Cheap and the road called Knightrider Street or Old Fish Street. Both cross Watling Street. Stow also puts Basing Lane on the east side of Bread Street. The [Map of Early Modern London entry for the ward](https://mapoflondon.uvic.ca/BREA3.htm) explains the uncertainty of fitting these boundaries to the Agas map. We infer that these connections existed in 1593.
+
+The game keeps that order of junctions. Walk south from the scaffold by the Little Conduit for Friday Street, or take the turning just east of Goldsmiths’ Row for Bread Street and Queenhithe. Watling Street links them and passes behind the school. Basing Lane gives a third way downhill by Bow Lane.
+
+The street widths, shop plots, diagonal bends, passage round the school and short links to the market yards and Dowgate are invented. They join landmarks built at different scales. The route lines in [ward.js](ward.js) also determine the paving. [parcels.js](../world/parcels.js) lays out the shops for both the playable street and the map. At new openings in existing rows, the old frontage positions still identify the households in saved games.
+
 ## Ways round the cathedral
 
 The player arrives in the north-east churchyard, by Paul's Cross and the bookshops. Paul's Chain leaves the south side about 76 m south and 36 m west of the old crossing (Inferred, from the modern street and the crossing position used in the game). Four ways are possible.

@@ -133,7 +133,7 @@ export function contact(parent, w = 1, d = 0.75, y = 0.038, count) {
 }
 export function quay(scene, cargo) {
   const { box, pot, rod, end, insert } = builder(scene)
-  box(0, -1, 0.02, 222, 1.89, 0.32, 0x4a382d, true)
+  for (let x=-111; x<111; x+=3) box(x+1.5, -1, 0.02, 3, 1.89, 0.32, 0x4a382d, true)
   for (let i = -78; i <= 78; i++) {
     const x = i * 1.31
     box(x, -0.04, 0.058, 1.302, 0.165, 0.36, wood, true)

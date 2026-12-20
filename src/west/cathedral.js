@@ -5,11 +5,9 @@ import { mul } from '../places/craft.js'
 
 const { PI, sin, cos, abs } = Math
 const sides = [-1, 1]
-export const eastEnd = 84
-const westEnd = 94,
-  transept = 44,
-  aisle = 15.6,
-  high = 7.62
+import { cathedralPlan } from '../world/sites.js'
+const { eastEnd, westEnd, transept, aisle, high } = cathedralPlan
+export { eastEnd }
 const caen = 0xfff6d8,
   rag = 0xc9baa2,
   honey = 0xe3cda6,

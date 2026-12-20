@@ -2,7 +2,7 @@
 
 ## Where to resume
 
-Read [the development log](Continuity.md) for the last tested build, decisions and next task. Read [the location register](London-sources.md) and [the Rose register](Rose-records.md) before changing historical features. This plan records the design agreed after A Day in Cheapside. It describes future work as well as existing systems. The log distinguishes them.
+See [the London plan](src/world/README.md) for the current geography and checks, and [the development log](Continuity.md) for earlier builds. Read [the location register](London-sources.md) and [the Rose register](Rose-records.md) before changing historical features. This plan records the design agreed after A Day in Cheapside. It describes future work as well as existing systems. The log distinguishes them.
 
 ## The experience
 

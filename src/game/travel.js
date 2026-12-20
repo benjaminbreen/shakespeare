@@ -1,3 +1,6 @@
+import { surveyPlace } from '../world/survey.js'
+import { toAtlas, fromAtlas } from '../world/atlas.js'
+import { waymarks } from '../world/sites.js'
 import { rememberRooms } from './house-life.js'
 // Going from one walk to another, the views of Bankside, and keeping the
 // City walk in the browser.
@@ -29,7 +32,8 @@ const memories = streetMemories(save)
 // The people of a place and Will among them, on the town engine. The City
 // builds its own with its story (raiseCity). A generated walk's town goes
 // when the walk is taken down; Bankside's stays, as Bankside does.
-function settled(here) {
+function settled(here, district) {
+  surveyPlace(here, district?.rooms, G.seed)
   const people = here.folk?.(G.seed) || { cast: [] }
   here.keepMemories = memories(here.id, G.seed, people.cast)
   here.town = settle(here, {
@@ -66,7 +70,10 @@ export function remember(leaving = false) {
   const upstairs = level && !G.walker.motion.climb ? [G.p.x,G.p.z,G.yaw,G.pitch,level.y] : null
   const bankPoint = G.place === bank && !G.ride && !G.inspecting && !upstairs
     ? [G.p.x, G.p.z, G.yaw, G.pitch] : null
-  save.note({ place: G.place.id, seed: G.district?.seed ?? G.seed, upstairs, bankPoint })
+  const id = G.place.id
+  const position = G.inspecting || G.ride || G.walker.motion.climb ? null :
+    { id, at:toAtlas(id,G.p.x,G.p.z), yaw:G.yaw, pitch:G.pitch, weather:G.weather, first:G.first }
+  save.note({ place:id, seed:G.district?.seed ?? G.seed, upstairs, bankPoint, position })
   const ok = city
     ? saveWalk(city, G.bookOfCheap, {
         yaw: G.yaw,
@@ -96,8 +103,6 @@ const views = ['lane', 'inn', 'stairs', 'bridge', 'back', 'will']
 // its place and its street with all its people.
 let kept = null
 const eye = vec()
-// The City's district while it is kept across the river, for the map.
-export const farShore = () => kept?.district || null
 
 // Build the City: its district, its place, its book and its street.
 // `fresh` forgets the walk kept in the browser. Will's figure is lent to
@@ -112,6 +117,7 @@ function raiseCity(fresh, prepared, market) {
   }
   const district = prepared ?? settlement('city', G.seed)
   const here = generated(district, game)
+  surveyPlace(here, district.rooms, G.seed)
   if (!prepared) scene.add(district.root)
   const book = (G.bookOfCheap = journal(say, G.bookOfCheap?.clips))
   let saved = fresh ? null : readWalk(G.seed)
@@ -187,8 +193,8 @@ export function reset(n = 1) {
   close()
   if (G.ride) endRide()
   // The wherry waits at the stairs Will is sent to.
-  if (n === 3) G.dock = 0
-  if (n === 4) G.dock = 1
+  if (n === 3 || n === 'stairs') G.dock = 0
+  if (n === 4 || n === 'bridge') G.dock = 1
   if (n === 6) G.first = false
   const at = bank.starts[typeof n === 'string' ? n : views[n - 1]]
   if (at) place(...at)
@@ -215,7 +221,6 @@ export function visit(id, shop = null, fresh = false, resume = false) {
   close()
   if (G.ride) endRide()
   G.inspecting = false
-  const fromWindsor = G.place.id === 'windsor'
   const change = id !== G.district?.id || G.seed !== G.district.seed || fresh
   let saved = null,
     back = false
@@ -239,8 +244,12 @@ export function visit(id, shop = null, fresh = false, resume = false) {
       saved = c.saved || null
       if (saved) {
         // A walk kept before the clock was saved carries its own hour.
-        if (!fromWindsor && saved.world.period !== G.period) G.period = saved.world.period
-        ;({ first: G.first, weather: G.weather, yaw: G.yaw, pitch: G.pitch, zoom: G.zoom } = saved.camera)
+        if (resume && !restoreClock() && saved.world.period !== G.period) G.period = saved.world.period
+        if (resume) {
+          G.first = saved.camera.first
+          G.weather = saved.camera.weather
+        }
+        ;({ yaw: G.yaw, pitch: G.pitch, zoom: G.zoom } = saved.camera)
         G.boom = G.zoom
       }
       G.city.day(G.period)
@@ -252,7 +261,7 @@ export function visit(id, shop = null, fresh = false, resume = false) {
       bank.root.visible = false
       const next = settlement(id, G.seed)
       G.district = next
-      G.place = settled(generated(next, game))
+      G.place = settled(generated(next, game), next)
       scene.add(next.root)
     }
     prune()
@@ -281,6 +290,28 @@ export function visit(id, shop = null, fresh = false, resume = false) {
   moor()
 }
 
+// Named map journeys use the same arrivals as the travel book. The
+// Windsor crossing already advances time in journey(). Save both ends,
+// including travel within a single district.
+export function travelTo(uid, trip) {
+  const q = waymarks.get(uid)
+  if (!q || !trip || G.ride) return
+  const road = (q.id === 'windsor') !== (G.place.id === 'windsor')
+  if (q.id === G.place.id) {
+    G.props?.warp()
+    remember(true)
+  }
+  if (q.id === 'bank') reset(q.key)
+  else visit(q.id,q.key)
+  if (!road) {
+    clock.spend(trip.minutes)
+    G.writing?.drift(trip.minutes)
+  }
+  if (G.town.world.period !== G.period) G.town.day(G.period)
+  remember()
+  say(q.name + '  ·  ' + (road ? 'Four hours on the road' : trip.minutes + ' min ' + trip.mode.toLowerCase()))
+}
+
 // On foot, the departing walk stays available for the return journey.
 // It keeps the same actors, rooms and story. The next walk has its own
 // coordinate frame but shares the clock, player and direction of travel.
@@ -293,7 +324,7 @@ const approaches = roads({ add(root) { scene.add(root) } }, function* (district)
     return c
   }
   const household = district.house ? yield* openHouseSteps(district,game) : null
-  const here = settled(generated(district,game,household))
+  const here = settled(generated(district,game,household), district)
   // Will is not here yet.
   here.town.leave()
   return {place: here}
@@ -327,7 +358,7 @@ function enterRoad(row,gate) {
   G.props?.arrive(carried)
   G.target = null
   moor()
-  save.note({ place: G.place.id, seed: G.seed, upstairs:null })
+  remember()
 }
 
 // Both London towns are already alive in the same coordinate system.
@@ -445,7 +476,8 @@ export function startTravel() {
   // has just put Will. An address or an offline page that names a place
   // goes there, and a plain start goes where the save says Will was. A room
   // named at the front door without a place is one of the City's.
-  const kept = fitting || wardrobe ? null : save.meta()?.place
+  const last = save.meta()
+  const kept = fitting || wardrobe ? null : last?.place
   const upstairs = save.meta()?.upstairs
   const initial =
     params.get('place') ||
@@ -458,7 +490,19 @@ export function startTravel() {
   } else if (!initial && frontDoor && params.has('room')) {
     visit('city', params.get('room'))
   }
-  const point = save.meta()?.bankPoint
+  // Read the old note captured before the initial handoff from Bankside.
+  const point = last?.bankPoint
+  const pos = last?.position
+  if (pos && kept === G.place.id && pos.id === kept && last.seed === G.seed &&
+      !params.has('place') && !params.has('room') && !document.body.dataset.tour &&
+      Array.isArray(pos.at) && pos.at.length === 2 && [...pos.at,pos.yaw,pos.pitch].every(Number.isFinite)) {
+    const [x,z] = fromAtlas(kept,...pos.at)
+    if ([0,1,2].includes(pos.weather)) G.weather = pos.weather
+    G.first = !!pos.first
+    // The City, upstairs rooms and palace household have their own richer records.
+    if (!upstairs && !G.place.household && !G.city && G.place !== bank && G.place.free(x,z,.22))
+      place(x,z,pos.yaw,pos.pitch)
+  }
   if (G.place === bank && kept === 'bank' && !params.has('place') && !params.has('room') &&
       Array.isArray(point) && point.length === 4 && point.every(Number.isFinite) &&
       point[0] <= midstream + .5 && bank.free(point[0], point[1], .2)) place(...point)

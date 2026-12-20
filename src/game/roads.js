@@ -60,6 +60,7 @@ export function roads(scene, finish) {
       // Labels belong to their district throughout construction. Keep
       // them attached while other streets remove their old room labels.
       const cleanup = {
+        entry: gate.id,
         attach(root) {
           this.root = root
           root.visible = false

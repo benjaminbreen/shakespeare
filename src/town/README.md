@@ -13,6 +13,7 @@ Will is always on the town of the place he is in (`G.town`, and his own record `
 - [The object guide](../things/README.md) covers loose deliveries, furniture, portable tools and saved positions. A room and a street use the same object registry.
 - [road.js](road.js) builds a road from solid boxes: clear tests, sight lines, route posts and the steering towards a goal.
 - [workday.js](workday.js) moves a person through the day's stops.
+- [journeys.js](journeys.js) follows traders between districts. Each has one profile and one record of encounters with Will, shared by all towns.
 - [distant.js](distant.js) draws people too far to model as shared instanced shapes.
 - [settle.js](settle.js) builds a town for a place outside the City from its ground, its climbing and its people.
 - [folk.js](folk.js) draws a resident’s appearance from their trade and district. It also assigns names, friends, stops and dialogue to the generated streets.
@@ -38,6 +39,12 @@ People of the first zone stay within `bounds`. Will may walk beyond them where `
 People turn towards their destination before stepping off. The farther they have to turn, the slower they set out. `walkTo` in [road.js](road.js) keeps a passing side when two walkers meet.
 
 [detour.js](detour.js) checks the next stretch of road for cargo and watches for a loss of progress. It searches up to 160 cells near a blockage, checks door and street limits, and keeps only the turning points. If the way stays shut, the walker pauses between attempts. After five seconds of failed attempts, a walker on a regular round can skip a stop without picking up or delivering goods. Story orders stay in force.
+
+## Journeys between districts
+
+Each entry in `rounds` gives a trader a permanent key, a home and pitch in atlas metres, departure and return times in minutes past midnight, a pace and three greetings. The route uses the same public streets as the map. Away from Will the clock determines position. Within 56 metres, the town draws the traveller and handles detours, contact and conversation. On crossing a boundary, the next town inherits the actual position and any unfinished reply. The `neighbours/road-1593` record holds the shared memories. District saves omit the travellers.
+
+Run `node tests/world/journeys.mjs` for the daily rounds and `node tests/road-life.mjs` to meet Hew Stroud on London Bridge and again at Cheap.
 
 ## Movement
 

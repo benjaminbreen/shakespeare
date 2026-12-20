@@ -5,6 +5,8 @@ import { say } from './panels.js'
 import { place } from './player.js'
 import { streetSound } from '../sound.js'
 import { save } from '../world/save.js'
+import { clock } from '../world/clock.js'
+import { fireWatch, stageOf } from '../things/fire-watch.js'
 import { vitality } from '../world/vitality.js'
 import { tableware } from '../things/tableware.js'
 import { collectFittings, scorch } from '../things/fittings.js'
@@ -14,31 +16,47 @@ import css from './house-life.css?raw'
 
 const warm = new Set()
 const memory = save.section('rooms')
-const items = [],
-  lit = [],
-  fuel = [],
-  changed = new Map()
-let key,
-  previous,
-  elapsed = 0,
-  sources = [],
-  contact = 0,
-  hot = 0
+const items = [], lit = [], fuel = []
+const nearbyRooms = new Set()
+const books = new Map(), dirty = new Set()
+let key, changed, elapsed = 0, sources = [], contact = 0, hot = 0
+
+function book(id) {
+  if (!books.has(id)) books.set(id, new Map(Object.entries(memory.read(id) || {})))
+  return books.get(id)
+}
+
+function store(id, f, open, owner) {
+  const rows = book(id)
+  if (open || f.scorch || f.spent || f.age != null || f.heat > 0 || f.wet > 0)
+    rows.set(f.id, { open, owner, scorch: f.scorch, spent: f.spent, age: f.age, heat: f.heat, wet: f.wet })
+  else if (!rows.delete(f.id)) return
+  dirty.add(id)
+}
+
+const fires = fireWatch(save.section('embers'), (id, owner, f) => {
+  store(id, f, book(id).get(f.id)?.open, owner)
+})
+export const burningHouses = () => fires.pins(G.seed)
+
+// Crossing the map, sleeping and doing business can all advance time
+// without an intervening render. Convert minutes to the same seconds
+// used by stepFire. A paused test clock still accepts deliberate trips.
+clock.watch(({ type, before }) => {
+  if (type !== 'spend' && type !== 'sleep' && type !== 'set') return
+  const seconds = (clock.minutes - before.minutes) * (clock.dayLength || 60) / 24
+  if (seconds > 0) {
+    fires.advance(seconds)
+    tableware.age(seconds)
+  }
+})
+
 let buttons,
   actions = {}
 
 function track(f) {
-  if (f.open || f.scorch || f.spent || f.age != null || f.heat > 0 || f.wet > 0)
-    changed.set(f.id, {
-      open: f.open,
-      scorch: f.scorch,
-      owner: f.group.root.userData.owner,
-      spent: f.spent,
-      age: f.age,
-      heat: f.heat,
-      wet: f.wet,
-    })
-  else changed.delete(f.id)
+  store(key, f, f.open, f.group.root.userData.owner)
+  f.saved = changed.get(f.id)
 }
 
 export function rememberRooms(leaving = false) {
@@ -47,28 +65,19 @@ export function rememberRooms(leaving = false) {
     if (tableware.held) tableware.drop(G)
   }
   tableware.remember()
-  if (!key) return
-  for (const f of items) track(f)
-  if (changed.size || previous) {
-    memory.write(Object.fromEntries(changed), key)
-    previous = changed.size
-  }
+  for (const id of dirty)
+    if (!memory.newer(id) && memory.write(Object.fromEntries(book(id)), id)) dirty.delete(id)
+  fires.remember()
 }
 
 function prepare(dt) {
   const id = G.place.id + '.' + (G.district?.seed ?? 0)
   if (key !== id) {
-    changed.clear()
+    changed = book(id)
     warm.clear()
     lit.length = 0
     G.houseFire = null
-    const data = memory.read(id)
-    if (data)
-      for (const [name, v] of Object.entries(data)) {
-        changed.set(name, v)
-        if (v.owner && v.age != null) warm.add(v.owner)
-      }
-    previous = changed.size
+    for (const v of changed.values()) if (v.owner && v.age != null) warm.add(v.owner)
     key = id
     hot = contact = 0
   }
@@ -80,14 +89,18 @@ function prepare(dt) {
       f.level = level
       f.room = G.place.roomAt(f.x, f.z)
     }
-    if (!f.ready) {
+    const state = changed.get(f.id)
+    if (!f.ready || f.saved !== state) {
       f.ready = true
       f.room = G.place.roomAt(f.x, f.z)
-      const state = changed.get(f.id)
+      f.saved = state
       if (state) {
         const { scorch: stage, ...saved } = state
         Object.assign(f, saved)
         scorch(f, stage)
+      } else {
+        f.age = null
+        f.heat = f.wet = 0
       }
       if (f.move && f.kind === 'chest') {
         f.angleNow = +!!f.open
@@ -113,6 +126,7 @@ function douse(p, r) {
       tableware.snuff(s.id)
       out = true
     }
+  fires.observe(key, items)
   if (out) say('The flames die down.')
 }
 
@@ -152,6 +166,7 @@ export function startRooms() {
 function ignite(f) {
   if (!kindle(f)) return
   track(f)
+  fires.observe(key, items)
   streetSound('swish', 0.7, 0, f)
   say('Fire! Throw a full jug or smother the flames.')
 }
@@ -162,13 +177,15 @@ function updateFire(dt) {
   elapsed += dt
   if (elapsed >= 0.1) {
     fuel.length = 0
+    nearbyRooms.clear()
+    for (const p of sources) nearbyRooms.add(p.room)
     for (const f of items)
-      if (
-        abs(f.x - G.p.x) < 28 &&
-        abs(f.z - G.p.z) < 28 &&
-        (sources.length || f.age != null || f.heat || f.wet > 0 || lit.length)
-      )
-        fuel.push(f)
+      if (abs(f.x-G.p.x) < 28 && abs(f.z-G.p.z) < 28 &&
+          (f.age != null || f.heat || f.wet > 0)) nearbyRooms.add(f.room)
+    // Advance a whole room together, even with Will at the edge of
+    // the active radius. Never freeze one half of a burning house.
+    if (nearbyRooms.size)
+      for (const f of items) if (nearbyRooms.has(f.room)) fuel.push(f)
     stepFire(fuel, sources, 0.1, lit)
     // Share the nearest fire with the room's occupants and the sound mix.
     let nearest = 14
@@ -182,7 +199,7 @@ function updateFire(dt) {
       }
     }
     for (const f of fuel) {
-      if (f.age != null || f.spent) scorch(f, f.spent ? 3 : f.age > 5 ? 2 : f.age > 1.2 ? 1 : 0)
+      if (f.age != null || f.spent) scorch(f, stageOf(f))
       track(f)
     }
     // A hot wall or ladder can kindle the boards above. Build that floor
@@ -195,6 +212,7 @@ function updateFire(dt) {
       const n = lot.storeys.findIndex((r, i) => i && !r.roof && lot.viewAt([0, r.y, 0])[1] > f.y + 0.64)
       if (n > 0) G.place.entries.warmFloor(lot, n)
     }
+    fires.advance(0.1, key, fires.observe(key, fuel))
     elapsed -= 0.1
   }
   showFire(scene, G.t, G.p, sources, lit)

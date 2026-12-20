@@ -38,6 +38,14 @@ The game saves itself as you play. Under Saved games, **Keep this game** stores 
 
 One clock runs the whole game. It starts at half past nine on 1 October 1593, Old Style. Time passes as Will walks, and work at the desk and the other actions of the writing game spend it. A day lasts an hour of play unless you change **Length of a day** under Settings → Light & weather. The evening light comes on at four and the night at eight. Walking never carries the day past midnight: the next day begins when Will sleeps. **T** holds the morning, sundown or moonlight for a look, and a fourth press gives the hour back to the clock.
 
+## Map and fast travel
+
+Click the compass or press **G** and choose **Map of London**. The street and clock pause while you read. Drag to pan, scroll or pinch to zoom, and press **W** to find Will. Zoom in and select a house with a registered door to see its details. Use **Note** to write on the map. Notes, visits and directions stay with the current layout.
+
+Choose one of 26 places on the map or in the list. **Follow on foot** points to the next turn as you walk. **Fast travel** spends the time shown for the journey. Compare London Bridge with a wherry when crossing the Thames. **Full map** includes the country road and the separate Windsor inset. The older local shortcuts in Travel still take you straight to a stop.
+
+The [London plan](src/world/README.md) describes how the map, streets, houses and river fit together.
+
 ## On foot from Cheapside to Stoke Newington
 
 Walk east along Cheapside, away from St Paul’s. The lanes behind the shops rejoin the market at Poultry and Cornhill. Turn north at the covered market and follow the signs through St Helen’s and Spital Fields. Follow the country road through Shacklewell, keeping left of the pond, to reach Stoke Newington. Walk through the arches and over the timber crossings in either direction. **G** still opens Travel.
@@ -296,7 +304,7 @@ Both the original game and the Cheapside start include all the walks. Press **G*
 | T | Daylight, sundown, moonlight |
 | B | Clear weather, mist, rain |
 
-**Vary the streets** varies the scenery in the five locations outside the original Bankside walk. To revisit a layout, type its number and choose **Use layout**. **Original** restores 1593. A layout number controls the parcel widths, building designs, stock and planting where the plan allows them to vary. It leaves the historical landmarks, routes to the doors and the original Bankside walk in place. The places are separate scenes. The streets do not connect at their outer limits. Use Travel to move between them. Only the named rooms are open.
+**Vary the streets** varies the scenery in the five locations outside the original Bankside walk. To revisit a layout, type its number and choose **Use layout**. **Original** restores 1593. A layout number controls the parcel widths, building designs, stock and planting where the plan allows them to vary. It leaves the historical landmarks, routes to the doors and the original Bankside walk in place. Follow the streets between districts. Many shops and houses have working doors, and some have a second entrance from a yard. Opening hours and locks vary.
 
 ## The Rose
 
@@ -416,7 +424,7 @@ On a touch screen use the left stick and drag elsewhere to look. Tap the prompt 
 
 ## Evidence and invention
 
-The London skyline is an interpretation. The river is narrow, the buildings on the far bank are scenery and the bridge is compressed. The Crow, its neighborhood, the people and the dialogue are fictional. Will’s appearance and his presence in London this autumn are conjectural.
+The London skyline is an interpretation. Both shores are playable. The river bends and changes width, the bridge is shortened and the furthest rooftops are scenery. The Crow, its neighborhood, the people and the dialogue are fictional. Will’s appearance and his presence in London this autumn are conjectural.
 
 - [Norden’s London, 1593](https://collections.soane.org/ARC15852) gives the period setting.
 - [Henslowe to Alleyn, 28 September 1593](https://henslowe-alleyn.org.uk/catalogue/mss-1/article-014/) is the source for the report about Pembroke’s Men pawning their clothes. Ned’s proposed scene is invented.

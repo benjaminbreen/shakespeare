@@ -12,7 +12,7 @@ import { foods, wares, signFor } from './things/catalogue.js'
 
 // Our local carpenter faces out along v. u runs across a shopfront.
 // Faces are batched by finish, including the dressed stone and window leads.
-export function makeLane(scene, block, register, cargo) {
+export function makeLane(scene, block, register, cargo, fronts) {
   // Says what a thing is, for the pointer. pt is a placed point.
   const label = (pt, r, thing, tall) => mark({ root: scene }, pt.x ?? pt[0], pt.y ?? pt[1], pt.z ?? pt[2], r, thing, tall)
   // Keep the street layout independent of the joinery inside each door.
@@ -1101,7 +1101,7 @@ export function makeLane(scene, block, register, cargo) {
     shininess: 39,
     specular: 0x90765b,
   })
-  const groundGeo = new T.PlaneGeometry(register ? 340 : 226, register ? 156 : 76).rotateX(-PI / 2)
+  const groundGeo = new T.PlaneGeometry(register ? 340 : 226, register ? 156 : 76, 90, 40).rotateX(-PI / 2)
   groundGeo.translate(register ? 57 : 0, -0.005, register ? 78 : 38)
   const field = register && roadField()
   ground.onBeforeCompile = (shader) => {
@@ -1289,7 +1289,7 @@ export function makeLane(scene, block, register, cargo) {
       }
     }
   }
-  const yards = register && southwark(scene, block, register, loads)
+  const yards = register && southwark(scene, block, register, loads, fronts)
   return (t, dt, x, z) => {
     clothClock.value = t
     yards?.(t, x, z)

@@ -118,6 +118,8 @@ try {
     assert.equal((await state()).city.stage, 'chase')
     await key('x')
     await steps(28)
+    assert(await page.evaluate(() => window.debugGame().city.dog.route.points.every(
+      p => Number.isFinite(p.x) && Number.isFinite(p.z) && Object.keys(p).length === 2)))
     await shot('seek')
     if (!process.argv.includes('fast')) {
       await approach('Ned')
