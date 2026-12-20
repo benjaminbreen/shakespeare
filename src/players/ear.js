@@ -25,15 +25,17 @@ const sections = [
   [ 0.53,-29, 37,  0,19,12,11,15,11, 6,10,17,10, 8,21, 0],
   [ 0.64,-26, 36,  0,20,13, 9,11, 9, 7,11,15,10,12,21, 0],
   [ 0.74,-22, 34,  0,19,16, 9, 7, 8, 9,11,13,11,16,21, 0],
-  [ 0.83,-17, 31,  0,18,18,15,11, 8, 8, 9,11,15,18,19, 0],
-  [ 0.91,-11, 26,  0,16,19,19,18,17,17,17,18,19,20,16, 0],
-  [ 0.97, -4, 20,  0,10,13,15,16,17,17,17,16,15,13,10, 0],
-  [ 1.00,  8,  8,  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [ 0.83,-17, 32,  0,18,18,15,11, 8, 8, 9,11,15,18,19, 0],
+  [ 0.91,-12, 29,  0,16,19,19,18,17,17,17,18,19,20,16, 0],
+  [ 0.97, -6, 25,  0,10,13,15,16,17,17,17,16,15,13,10, 0],
+  [ 1.00,  9, 10,  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
 ]
 
-const street = sections.filter((_, i) => ![1, 4, 6, 9, 11, 15, 17, 19].includes(i))
+const street = sections.filter((_, i) => ![1, 4, 6, 9, 11, 14, 16, 18].includes(i))
 
-export function pinna(panel, side, fine, cross, warm, height) {
+// `out` runs from 0, an ear laid close against the head, to 1, one that
+// stands a little proud of it.
+export function pinna(panel, side, fine, cross, warm, height, out = 0.5) {
   const front = 12
   const back = 4
   const rows = fine ? sections : street
@@ -62,8 +64,11 @@ export function pinna(panel, side, fine, cross, warm, height) {
         depth = -(row[2] - row[1]) * 0.48 * Math.sin(Math.PI * t) * (1.48 - t)
         shade = 0.67
       }
-      const rise = Math.min(1, Math.max(0, h + 0.25))
-      const x = side * (cross(level)[0] + 0.012 + 0.006 * rise + (0.34 * across + 0.77 * depth) / 1000)
+      // The rim leans out from the head at the back and curves in again
+      // over the top, so the crown of the ear is round, not a point.
+      const top = Math.min(1, Math.max(0, (h - 0.45) / 0.55)) ** 2
+      const lean = (0.2 + 0.12 * out) * (1 - 0.4 * top)
+      const x = side * (cross(level)[0] + 0.0105 + 0.003 * out - 0.0012 * top + (lean * across + 0.7 * depth) / 1000)
       const z = 0.009 + (0.14 * depth - 1.03 * across) / 1000
       if (h === -0.69 && i === front / 2) stud = [x, y, z]
       return [x, y, z, warm, shade]

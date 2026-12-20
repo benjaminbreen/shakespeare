@@ -12,7 +12,7 @@ import { gesture, mouthing } from './players/speech.js'
 import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
 import { palm, fingers } from './players/hands.js'
-import { kinds, addLook, lookUniforms } from './players/surface.js'
+import { kinds, addLook, lookUniforms, clothPatterns, fitWear } from './players/surface.js'
 
 const { sin, cos, PI, abs, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -60,19 +60,22 @@ import { cloak, gown as longGown, gownSleeve, sword } from './players/layers.js'
 import { forGame } from './people.js'
 
 // One material dresses the whole figure. Each vertex carries what it is
-// made of and how deep it sits in a fold. Velvet catches light at its edges,
-// leather and metal take a highlight, linen and wool show their weave.
+// made of, how deep it sits in a fold, and where it lies on the body. Each
+// kind of cloth shows its own weave up close, gathers at the joints and
+// soils at the hems in proportion to the wear of the outfit.
+dressMaterial.onBeforeRender = (renderer, scene, camera, geometry, object) => fitWear(object)
 dressMaterial.onBeforeCompile = (s) => {
   addLook(s)
   s.vertexShader =
-    'attribute vec2 surface;\nvarying vec2 vSurface;\nvarying vec3 fabric;\n' +
+    'attribute vec2 surface;\nattribute vec4 worn;\nvarying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\n' +
     s.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nfabric=position;vSurface=surface;',
+      '#include <begin_vertex>\nfabric=position;vSurface=surface;vWorn=worn;vRest=normal;',
     )
   s.fragmentShader =
-    'varying vec2 vSurface;\nvarying vec3 fabric;\n' +
+    'varying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\n' +
     lookUniforms +
+    clothPatterns +
     s.fragmentShader
       .replace(
         '#include <color_fragment>',
@@ -82,16 +85,58 @@ dressMaterial.onBeforeCompile = (s) => {
    float isVelvet=float(kind==1.), isLinen=float(kind==2.), isLeather=float(kind==3.);
    float isMetal=float(kind==4.), isSkin=float(kind==5.), isKnit=float(kind==6.);
    float woven=1.-isLeather-isMetal-isSkin;
-   vec2 stitch=vec2(fabric.x+fabric.z*.72,fabric.y)*mix(930.,1500.,isVelvet);
-   float thread=sin(stitch.x)*cos(stitch.y)+sin(stitch.y*.51)*.75;
-   float aa=1.-smoothstep(.42,2.7,length(fwidth(stitch)));
-   float grain=sin(dot(floor(stitch*.175),vec2(93.7,29.3)));
-   diffuseColor.rgb*=1.+woven*lookWeave*(1.+.7*isLinen-.45*isVelvet)*(.041*thread*aa+.043*grain*(1.-smoothstep(1.,7.,length(fwidth(stitch)))));
-   // Fine pores of hide, coarser than cloth and without a thread direction.
-   float hide=sin(fabric.x*410.+sin(fabric.y*370.))*sin(fabric.z*390.+fabric.y*210.);
-   diffuseColor.rgb*=1.+.05*isLeather*hide*(1.-smoothstep(.5,3.,length(fwidth(fabric*400.))));
+   float textile=1.-isMetal-isSkin;
+   // Metres of cloth under one pixel.
+   float footprint=length(fwidth(fabric));
+   float fine=(1.-smoothstep(.18,.4,footprint*380.))*lookWeave;
+   float mid=(1.-smoothstep(.18,.4,footprint*240.))*lookWeave;
+   float coarse=1.-smoothstep(.18,.4,footprint*45.);
+   // Threads run up and down a hanging garment. Project the weave on the
+   // planes the cloth faced in its binding pose and blend at the turns.
+   vec3 rest=normalize(vRest);
+   vec3 share=rest*rest;
+   share*=share;
+   share/=share.x+share.y+share.z;
+   vec2 weave=vec2(0.);
+   if(textile>.5&&mid+coarse>.001){
+     if(share.x>.01) weave+=share.x*clothWeave(fabric.zy,kind,fine,mid,coarse);
+     if(share.z>.01) weave+=share.z*clothWeave(fabric.xy,kind,fine,mid,coarse);
+     if(share.y>.01) weave+=share.y*clothWeave(fabric.xz,kind,fine,mid,coarse);
+   }
+   // Soft folds where the cloth bunches at the elbow, knee, waist and cuff.
+   float bunch=1.-smoothstep(.16,.4,footprint*42.);
+   // Short, broken wrinkles running round the limb, not a regular stripe.
+   vec2 across=vec2((fabric.x+fabric.z)*11.+.6*sin(fabric.y*40.),fabric.y*95.);
+   float wrinkle=smoothstep(.42,.9,clothNoise(across))*(.6+.4*clothNoise(across*vec2(3.,.5)+5.));
+   float fold=vWorn.z*textile*lookCreases*bunch*wrinkle;
+   float relief=.0003*weave.x-.0026*fold;
+   diffuseColor.rgb*=(1.+weave.y)*(1.-.2*fold);
+   // Grime at the hems, cuffs and knees and splashed up from the street.
+   // Sun and washing pale the shoulders. All of it in proportion to wear.
+   float wear=vWorn.x;
+   float ground=1.-smoothstep(.04,.5,fabric.y);
+   float blot=smoothstep(.25,.8,clothNoise(fabric.xz*34.+fabric.y*vec2(22.,47.)))*(.7+.3*clothNoise(fabric.xy*160.));
+   float soil=wear*textile*clamp(vWorn.y+.6*ground,0.,1.)*blot;
+   // Dust and mud: a little lighter than dark cloth, darker than pale.
+   vec3 dirt=mix(diffuseColor.rgb*.62,vec3(.27,.22,.16),.55);
+   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,.75*soil);
+   float tone=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+   float sun=wear*woven*(.12+.5*smoothstep(.35,.95,rest.y)*smoothstep(1.05,1.3,fabric.y));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone)*1.08+.015,.42*sun);
+   // Worn leather goes pale where it is scuffed.
+   diffuseColor.rgb*=1.+isLeather*wear*.5*smoothstep(.55,.9,clothNoise(fabric.xy*vec2(90.,40.)+fabric.z*50.));
+   // Hands: redder over the knuckles, and never one flat colour.
+   diffuseColor.rgb*=mix(vec3(1.),vec3(1.06,.86,.84),isSkin*vWorn.w*.7);
+   diffuseColor.rgb*=1.+isSkin*.06*(clothNoise(fabric.xy*120.+fabric.z*80.)-.5)*coarse;
    diffuseColor.rgb=mix(diffuseColor.rgb,skinTone(diffuseColor.rgb),isSkin);
    diffuseColor.rgb*=1.-clamp((1.-vSurface.y)*lookCreases,0.,.85);
+ `,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `
+   #include <normal_fragment_maps>
+   normal=clothBump(-vViewPosition,normal,relief,faceDirection);
  `,
       )
       .replace(
@@ -99,7 +144,7 @@ dressMaterial.onBeforeCompile = (s) => {
         `
    #include <roughnessmap_fragment>
    roughnessFactor=mix(roughnessFactor,.96,isVelvet);
-   roughnessFactor=mix(roughnessFactor,mix(.86,.4,min(1.,lookLeather)),isLeather);
+   roughnessFactor=mix(roughnessFactor,mix(.86,.4,min(1.,lookLeather)),isLeather*(1.-.4*wear));
    roughnessFactor=mix(roughnessFactor,mix(.8,.3,min(1.,lookMetal)),isMetal);
    roughnessFactor=mix(roughnessFactor,mix(.86,.5,lookSkinGlow),isSkin);
  `,
@@ -119,9 +164,10 @@ dressMaterial.onBeforeCompile = (s) => {
       // The share of direct light that reaches this point, shadows included.
       float lit=clamp(dot(reflectedLight.directDiffuse,vec3(.4))/max(.03,dot(diffuseColor.rgb,vec3(.33))),0.,1.);
       // Velvet pile is dark face on and pale where it turns from the eye.
-      float pile=isVelvet*lookVelvet;
+      // Where it has been crushed it catches the light at another angle.
+      float pile=isVelvet*lookVelvet*(.75+3.*weave.y);
       outgoingLight*=1.-clamp(pile,0.,1.)*.3*facing*facing;
-      float sheen=.86*(1.+1.7*pile-.35*isLinen-.6*isLeather-.8*isMetal-.5*isSkin);
+      float sheen=.86*(1.+1.7*pile-.35*isLinen-.6*isLeather-.8*isMetal-.5*isSkin)*(1.-.4*wear*woven);
       outgoingLight+=sheen*grazing*tint*(vec3(.035,.053,.096)*topEdge+directionalLights[0].color*gloss*.21);
       outgoingLight+=pile*tint*directionalLights[0].color*pow(1.-facing,1.6)*(.05+.2*lit);
       // A plain highlight on hide, a tighter one and a share of sky on metal.
