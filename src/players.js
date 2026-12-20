@@ -199,6 +199,13 @@ function carryArm({ d, shoulder, elbow, wrist }, hold) {
     shoulder.rotation.x = base + (sx - base) * 0.3 - 0.02
     shoulder.rotation.z += d * 0.07
     elbow.rotation.x = -0.12
+  } else if (hold === 'forward') {
+    shoulder.rotation.x = -0.12 + (sx - base) * 0.3
+    elbow.rotation.x = -0.95
+  } else if (hold === 'front') {
+    shoulder.rotation.x = -0.2 + (sx - base) * 0.1
+    shoulder.rotation.z = d * 0.02
+    elbow.rotation.x = -1.2
   } else if (hold === 'offer') {
     shoulder.rotation.x = -0.3 + (sx - base) * 0.15
     elbow.rotation.x = -1.15
@@ -957,12 +964,18 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     uprights.push({ bone: grip(armOn(-1), 'Oar', (b) => aid(b, 'oar', d)), tilt: 0.05 })
     holds[-1] = 'stick'
   } else if (carry !== 'none') {
-    grip(armOn(-1), 'Held', (b) => held(b, carry, d))
+    // What hangs from the hand hangs plumb, whatever the arm is doing.
+    uprights.push({ bone: grip(armOn(-1), 'Held', (b) => held(b, carry, d)) })
     holds[-1] = carryHolds[carry]
+    // Under a long cloak the forearm comes forward through the parted front
+    // and the load hangs in front of the cloth.
+    if (d.outer === 'longcloak' && holds[-1] === 'hang') holds[-1] = 'front'
   }
   if (aidItem !== 'none') {
     const bone = grip(armOn(1), 'Aid', (b) => aid(b, aidItem, d))
     holds[1] = carryHolds[aidItem]
+    // Under a long cloak the stick is held forward, out through the front.
+    if (d.outer === 'longcloak' && holds[1] === 'stick') holds[1] = 'forward'
     // A bill rides sloped back over the shoulder; the rest stand upright.
     uprights.push({ bone, tilt: aidItem === 'bill' ? -0.55 : aidItem === 'crutch' ? 0.02 : 0.08, roll: aidItem === 'bill' ? -0.08 : 0 })
   }
