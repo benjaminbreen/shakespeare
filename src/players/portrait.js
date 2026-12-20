@@ -242,16 +242,26 @@ export function portrait(parent, mats, traits, kit, fine) {
   const width = traits.faceBreadth || 0,
     crownWidth = traits.crownWidth || 0,
     youth = traits.youth || 0
+  // A child's face below the brows is small against a cranium that is
+  // nearly grown: shrink it evenly toward the brow, a fifth at four years
+  // and less each year after, and a little more from the nose down. The
+  // face also stands less far forward and is a little narrower.
+  const shrink = 0.2 * youth,
+    lower = 0.06 * youth
+  const ramp = (d, w) => (d <= 0 ? 0 : d < w ? (d * d) / (2 * w) : d - w / 2)
+  const slope = (d, w) => (d <= 0 ? 0 : d < w ? d / w : 1)
+  const faceBand = (y) => ss((0.19 - y) / 0.07)
   function warp(x, y, z) {
     // A broad face goes with a somewhat broad skull, not a pear.
     const breadth = width * (1 - 0.75 * ss((y - 0.1) / 0.17)) + crownWidth * ss((y - 0.08) / 0.14)
     // A long or short chin moves only what lies below the mouth.
-    // A child's face below the eyes is short against the cranium: a short
-    // nose and a small jaw, with the mouth between them left its shape.
     const length = (traits.faceLength || 0) * min(0, y - 0.169) - chinHeight * ss((0.004 - y) / 0.07) +
-      youth * (0.3 * min(0.06, max(0, 0.11 - y)) + 0.1 * max(0, -0.02 - y))
+      shrink * ramp(0.172 - y, 0.03) + lower * ramp(0.07 - y, 0.03)
     const shift = (traits.asymmetry || 0) * 0.0044 * gauss((y - 0.063) / 0.069) * ss(z / 0.14)
-    return [x * (1 + breadth) + shift, y + length, z]
+    const band = faceBand(y)
+    const narrow = 1 - 0.15 * shrink * band
+    const flat = z > 0.1 ? 0.3 * shrink * band * (z - 0.1) : 0
+    return [x * (1 + breadth) * narrow + shift, y + length, z - flat]
   }
   function shape(bin) {
     const verts = bin.pos
@@ -260,12 +270,14 @@ export function portrait(parent, mats, traits, kit, fine) {
         y = verts[i + 1],
         z = verts[i + 2]
       const p = warp(x, y, z)
-      const w = 1 + width * (1 - 0.75 * ss((y - 0.1) / 0.17)) + crownWidth * ss((y - 0.08) / 0.14)
+      const band = faceBand(y)
+      const w = (1 + width * (1 - 0.75 * ss((y - 0.1) / 0.17)) + crownWidth * ss((y - 0.08) / 0.14)) *
+        (1 - 0.15 * shrink * band)
       const a = bin.norm[i] / w,
         b = bin.norm[i + 1] /
           ((y < 0.169 ? 1 + (traits.faceLength || 0) : 1) *
-            (1 - youth * (y < 0.11 && y > 0.05 ? 0.3 : y < -0.02 ? 0.1 : 0))),
-        c = bin.norm[i + 2]
+            (1 - shrink * slope(0.172 - y, 0.03) - lower * slope(0.07 - y, 0.03))),
+        c = bin.norm[i + 2] / (z > 0.1 ? 1 - 0.3 * shrink * band : 1)
       const l = Math.hypot(a, b, c) || 1
       bin.norm[i] = a / l
       bin.norm[i + 1] = b / l
@@ -276,6 +288,24 @@ export function portrait(parent, mats, traits, kit, fine) {
     }
   }
   const cache = new Map()
+  // How much wider than the plain skull the face is at each height. Below
+  // the cheekbones it may not grow faster than at them, so the face is
+  // widest at the cheekbones or temples; only age and a heavy build, set
+  // by jawRoom, let the jaw spread past them.
+  const spread = (y) =>
+    chin * ss((0.112 - y) / 0.167) +
+    traits.cheekWidth * gauss((y - 0.085) / 0.055) +
+    (traits.jawAngle || 0) * gauss((y + 0.016) / 0.045) +
+    (traits.chinWidth || 0) * gauss((y + 0.062) / 0.03)
+  const atCheeks = spread(0.085)
+  function jawline(y) {
+    const f = spread(y)
+    if (y >= 0.085 || traits.will) return f
+    // The jaw's section sits further forward than the cheekbones', so it
+    // fills the front view: keep it a little narrower than them, women more so.
+    const limit = atCheeks + (traits.jawRoom || 0) - (0.07 + (traits.woman ? 0.03 : 0)) * ss((0.085 - y) / 0.07)
+    return f > limit ? limit + 0.2 * (f - limit) : f
+  }
   function cross(y) {
     if (cache.has(y)) return cache.get(y)
     let i = 0
@@ -287,15 +317,11 @@ export function portrait(parent, mats, traits, kit, fine) {
     // A square jaw is broad at its angle below the ears, not at the chin.
     // The cranium behind the ears may be long or short.
     const row = [
-      p[1] *
-        (1 +
-          chin * ss((0.112 - y) / 0.167) +
-          traits.cheekWidth * gauss((y - 0.085) / 0.055) +
-          (traits.jawAngle || 0) * gauss((y + 0.016) / 0.045) +
-          (traits.chinWidth || 0) * gauss((y + 0.062) / 0.03) +
-          (traits.jowls || 0) * gauss((y + 0.008) / 0.042)),
-      p[2] + traits.chinDepth * gauss((y + 0.047) / 0.034),
-      p[3] * (1 + skullBack * ss((y + 0.02) / 0.12)),
+      p[1] * (1 + jawline(y) + (traits.jowls || 0) * gauss((y + 0.008) / 0.042)),
+      // A child's forehead is tall and rounded and stands forward of the
+      // brow, and the back of the skull is round rather than long.
+      p[2] + traits.chinDepth * gauss((y + 0.047) / 0.034) + 0.016 * youth * gauss((y - 0.23) / 0.075),
+      p[3] * (1 + skullBack * ss((y + 0.02) / 0.12) - 0.14 * youth * gauss((y - 0.24) / 0.1)),
     ]
     cache.set(y, row)
     return row
@@ -365,7 +391,7 @@ export function portrait(parent, mats, traits, kit, fine) {
   // varies from person to person, from a straight profile to a soft one.
   let chinPoint = -1
   for (let y = -0.065; y < -0.02; y += 0.0025) chinPoint = max(chinPoint, surface(0, y))
-  mandible = min(0.04, max(-0.006, surface(0, line(0) + 0.0046) - (0.008 + 0.006 * chinSet) - chinPoint))
+  mandible = min(0.04, max(-0.006, surface(0, line(0) + 0.0046) - (0.008 * (1 - 0.4 * youth) + 0.006 * chinSet) - chinPoint))
   function tone(x, y, c) {
     const g = gauss,
       u = abs(x),
@@ -571,7 +597,7 @@ export function portrait(parent, mats, traits, kit, fine) {
           const y = line(x) + d * v * height
           // The lips are fullest a little way from where they meet, so a
           // closed mouth shows a soft line, not a ridge.
-          const projection = (0.0007 * (1 - v) + (upper ? 0.0036 : 0.0044) * sin(PI * v) ** 0.8) * (0.48 + 0.52 * taper) * (1 - 0.4 * youth)
+          const projection = (0.0007 * (1 - v) + (upper ? 0.0036 : 0.0044) * sin(PI * v) ** 0.8) * (0.48 + 0.52 * taper) * (1 - 0.15 * youth)
           const color = (upper ? lipUpper : lipLower).clone().lerp(skin, 0.94 * ss((v - 0.61) / 0.39))
           const light = (upper ? 0.13 : 0.26) * taper * sin(PI * v)
           return [

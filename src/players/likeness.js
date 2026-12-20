@@ -76,6 +76,18 @@ export function likeness(face, variation, seed, family, style = {}) {
   }
 }
 
+// The size of the head at an age, as a fraction of a grown head, in the
+// same units as the figure: about 0.9 at four, 0.95 at ten, full at
+// eighteen. The cranium is close to grown in early childhood; the face is
+// what stays small, and makeTraits already draws it small from `age`, so
+// this scales the whole head evenly. A body scaled by `s` for its age
+// should multiply the head's own scale by headScale(age) / s, so the head
+// keeps this size while the body around it is smaller.
+export function headScale(age) {
+  const youth = Math.min(1, Math.max(0, (18 - (Number(age) || 30)) / 14))
+  return 1 - 0.1 * youth ** 1.3
+}
+
 // One seed supplies small differences a sitter keeps across changes of dress,
 // expression, age and lighting. The sliders edit the same underlying face.
 export function makeTraits(d) {
@@ -183,36 +195,40 @@ export function makeTraits(d) {
   const old = spread * age
   const young = youth
   const extra = {
-    faceBreadth: 0.05 * outline.round - 0.04 * outline.long + 0.02 * him - 0.02 * young,
-    faceLength: 0.075 * outline.long - 0.03 * outline.round - 0.02 * her,
-    chin: 0.08 * outline.jaw - 0.05 * outline.heart + 0.03 * him - 0.08 * her - 0.12 * young,
-    jawAngle: 0.035 * outline.jaw - 0.03 * outline.heart + 0.02 * outline.round + 0.02 * him - 0.04 * her - 0.06 * young,
-    chinWidth: 0.06 * outline.jaw - 0.07 * outline.heart + 0.04 * him - 0.04 * her - 0.04 * young,
+    faceBreadth: 0.05 * outline.round - 0.04 * outline.long + 0.02 * him - 0.02 * her,
+    faceLength: 0.075 * outline.long - 0.03 * outline.round - 0.03 * her,
+    chin: 0.08 * outline.jaw - 0.05 * outline.heart + 0.04 * him - 0.1 * her - 0.1 * young,
+    jawAngle: 0.035 * outline.jaw - 0.03 * outline.heart + 0.02 * outline.round + 0.025 * him - 0.06 * her - 0.1 * young,
+    chinWidth: 0.06 * outline.jaw - 0.07 * outline.heart + 0.04 * him - 0.07 * her - 0.06 * young,
     cheekWidth: 0.045 * outline.heart + 0.035 * outline.round + 0.05 * young,
-    fullness: 0.006 * outline.round + 0.004 * look.cheeks + 0.012 * young - 0.006 * old,
-    cheek: 0.004 * look.cheeks + 0.006 * young,
-    eye: 0.0045 * look.eyeSpace + 0.003 * young,
-    eyeWidth: 0.0036 * look.eyeSize + 0.002 * her + 0.008 * young - 0.0015 * old,
-    lid: 0.12 * look.lids + 0.06 * her + 0.14 * young - 0.1 * old,
+    fullness: 0.006 * outline.round + 0.004 * look.cheeks + 0.02 * young - 0.006 * old,
+    cheek: 0.004 * look.cheeks + 0.012 * young,
+    eye: 0.0045 * look.eyeSpace,
+    eyeWidth: 0.0036 * look.eyeSize + 0.002 * her + 0.0045 * young - 0.0015 * old,
+    lid: 0.12 * look.lids + 0.06 * her + 0.06 * young - 0.1 * old,
     // How far the upper lid sits over the iris at rest.
     lidRest: Math.max(0, 0.13 - 0.11 * look.lids - 0.05 * her - 0.12 * young + 0.16 * old),
     tilt: 0.0022 * look.tilt + 0.001 * her - 0.0015 * old,
     brow: 0.0035 * look.browHigh + 0.003 * her + 0.002 * young - 0.002 * him * old,
-    browWeight: 0.3 * look.browThick - 0.55 * her - 0.35 * young + 0.12 * him,
-    browDepth: 0.003 * look.browThick * him + 0.003 * him - 0.005 * her - 0.006 * young,
-    noseDrop: 0.006 * look.noseLong + 0.003 * him - 0.002 * her - 0.012 * young + 0.004 * old,
-    noseSize: 0.1 * look.noseLong + 0.07 * look.noseHigh + 0.06 * him - 0.12 * her - 0.45 * young,
-    noseWidth: 0.12 * look.noseWide + 0.05 * him - 0.06 * her - 0.08 * young,
-    bridge: 0.008 * look.noseHigh + 0.003 * him - 0.002 * her - 0.02 * young,
-    mouth: 0.0055 * look.mouthWide + 0.002 * him - 0.009 * young,
+    browWeight: 0.3 * look.browThick - 0.55 * her - 0.5 * young + 0.12 * him,
+    browDepth: 0.003 * look.browThick * him + 0.004 * him - 0.007 * her - 0.007 * young,
+    noseDrop: 0.006 * look.noseLong + 0.003 * him - 0.002 * her - 0.006 * young + 0.004 * old,
+    noseSize: 0.1 * look.noseLong + 0.07 * look.noseHigh + 0.06 * him - 0.14 * her - 0.2 * young,
+    noseWidth: 0.12 * look.noseWide + 0.05 * him - 0.06 * her - 0.04 * young,
+    bridge: 0.008 * look.noseHigh + 0.003 * him - 0.003 * her - 0.014 * young,
+    mouth: 0.0055 * look.mouthWide + 0.002 * him - 0.006 * young,
     snout: -0.008 * young,
-    lipFullness: 0.18 * look.lips + 0.2 * her - 0.2 * young - 0.22 * old,
-    bossing: 0.004 * look.crown + 0.004 * her + 0.014 * young,
-    skull: 0.02 * look.crown + 0.02 * young,
+    lipFullness: 0.18 * look.lips + 0.2 * her - 0.05 * young - 0.22 * old,
+    bossing: 0.004 * look.crown + 0.004 * her + 0.015 * young,
+    skull: 0.02 * look.crown - 0.03 * young,
     chinDepth: 0.004 * outline.jaw + 0.003 * him - 0.004 * her - 0.004 * young,
     chinSet: 0.7 * look.chinSet * (1 - young),
     crownWidth: 0.015 * look.crown + 0.02 * young,
     youth: young,
+    // Upturned at the tip when young.
+    tipLift: 0.004 * young,
+    // How far the jaw may spread past the cheekbones: with age and weight.
+    jawRoom: 0.08 * Math.max(0, control('weight')) + 0.06 * old * (1 - 0.5 * soft),
   }
   const traits = {
     id,
@@ -283,6 +299,10 @@ export function makeTraits(d) {
   traits.faceBreadth = clamp(traits.faceBreadth, -0.17, 0.2)
   traits.chin = clamp(traits.chin, -0.22, 0.2)
   traits.chinWidth = clamp(traits.chinWidth, -0.15, 0.15)
+  // Cheekbones pinched in below a broad jaw read as a deformity.
+  traits.cheekWidth = clamp(traits.cheekWidth, -0.03, 0.14)
+  // A bridge below the face between the eyes reads as a crease, not a nose.
+  traits.bridge = Math.max(0.012, traits.bridge)
   // A jaw angle much wider than the face above it reads as a swelling.
   traits.jawAngle = clamp(traits.jawAngle, -0.1, 0.08)
   if (youth > 0) {
