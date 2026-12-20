@@ -3,6 +3,7 @@
 // The fitted mesh, borders and stitches all sample this same displacement.
 import { Vector3 } from 'three'
 import { S } from '../settings.js'
+import { outerMark } from './layers.js'
 
 const { sin, cos, atan2, min, max, abs, PI, hypot, floor } = Math
 const sides = 20,
@@ -23,17 +24,26 @@ function makeCloth(actor) {
   const { position, normal, skinIndex, uv } = mesh.geometry.attributes
   const parts = mesh.skeleton.bones
   const bag = satchel && satchel.position.clone()
-  const long = profile.female,
+  // A long cloak or gown on a man falls like a skirt; a short cloak hangs
+  // from the shoulders and swings as one piece.
+  const outer = profile.outer || 'none'
+  const long = profile.female || outer === 'gown' || outer === 'longcloak',
     cover = profile.apron !== 'none'
+  const cape = outer === 'cloak'
   const apron = profile.apron === 'leather'
   const first = parts.indexOf(gown)
-  const list = []
+  const list = [],
+    swing = []
   let hem = 0,
     apronHem = 0
   if (gown)
     for (let i = 0; i < skinIndex.count; i++) {
       if (skinIndex.getX(i) !== first) continue
       const depth = hip - position.getY(i)
+      if (cape && uv.getY(i) > outerMark - 0.5) {
+        swing.push(i)
+        continue
+      }
       const loose = uv.getX(i) > 1.5
       if (depth <= 0 && (!loose || depth <= -0.055)) continue
       if (loose) apronHem = max(apronHem, depth)
@@ -143,7 +153,30 @@ function makeCloth(actor) {
       if (verts.length) folds.push({ arm, verts, side: limb.d, limb })
     }
   }
+  // The short cloak turns about the shoulders: the further below them,
+  // the more a vertex moves with the swing.
+  let capeTop = -Infinity,
+    capeHem = Infinity
+  for (const i of swing) {
+    capeTop = max(capeTop, position.getY(i))
+    capeHem = min(capeHem, position.getY(i))
+  }
+  const cloak = swing.map((i) => {
+    const y = position.getY(i)
+    return {
+      k: i * 3,
+      x: position.getX(i),
+      y,
+      z: position.getZ(i),
+      w: ramp((capeTop - 0.03 - y) / max(0.05, capeTop - capeHem)) ** 1.2,
+    }
+  })
+  const capeFrom = swing.length ? swing[0] * 3 : 0,
+    capeSize = swing.length ? (swing.at(-1) - swing[0] + 1) * 3 : 0
   return {
+    cloak,
+    capeFrom,
+    capeSize,
     folds,
     bag,
     hem,
@@ -167,6 +200,7 @@ function upload(c) {
   for (const a of [c.position, c.normal]) {
     a.clearUpdateRanges()
     if (c.size) a.addUpdateRange(c.from, c.size)
+    if (c.capeSize && a === c.position) a.addUpdateRange(c.capeFrom, c.capeSize)
     if (a === c.position)
       for (const { verts } of c.folds) {
         const k = verts[0].k
@@ -186,6 +220,7 @@ export function undrape(actor) {
     c.position.setXYZ(v.k / 3, v.x, v.y, v.z)
     c.normal.setXYZ(v.k / 3, v.nx, v.ny, v.nz)
   }
+  for (const v of c.cloak) c.position.setXYZ(v.k / 3, v.x, v.y, v.z)
   upload(c)
 }
 
@@ -227,6 +262,9 @@ function init(actor, state) {
     pressures: Array.from({ length: sides }, spring),
     kneeDrive: Array(sides * rows).fill(0),
     sleeves: [spring(), spring()],
+    capeX: spring(),
+    capeZ: spring(),
+    cape: { x: 0, y: 0, z: 0 },
     breeches: [spring(), spring()],
   }
 }
@@ -255,6 +293,14 @@ function draw(c) {
       pos[v.k] = v.x + v.dx * fold
       pos[v.k + 1] = v.y + v.dy * fold
       pos[v.k + 2] = v.z + v.dz * fold + v.w * ripple
+    }
+  }
+  if (c.cloak.length) {
+    const { x: dx, y: dy, z: dz } = p.cape
+    for (const v of c.cloak) {
+      pos[v.k] = v.x + v.w * dx
+      pos[v.k + 1] = v.y + v.w * dy
+      pos[v.k + 2] = v.z + v.w * dz
     }
   }
   if (c.hem) apply(c, p)
@@ -495,6 +541,17 @@ export function drape(actor, state, dt) {
     bag.rotation.z += 0.29 * side
     bag.rotation.y += 0.16 * side + 0.14 * spin
     bag.rotation.x += 0.32 * back
+  }
+  if (c.cloak.length) {
+    // The cape lags a change of pace or direction and streams back a
+    // little as the wearer walks, lifting at the hem as it swings.
+    const back = -velocity * (0.05 + 0.05 * run)
+    const x = pull(p.capeX, -0.04 * across - 0.03 * turn * 0.1, -0.35 * ax, 7.5, 0.16, dt)
+    const z = pull(p.capeZ, back, -0.35 * az, 7.5, 0.2, dt)
+    const flap = 0.008 * min(speed, 2) * sin((state.clock || 0) * 7.3 + actor.profile.slot)
+    p.cape.x = x + 0.5 * flap
+    p.cape.z = z + flap
+    p.cape.y = 0.6 * (x * x + z * z) / 0.3
   }
   pleats(c, p, dt, ax, az, hit)
   c.pending = p

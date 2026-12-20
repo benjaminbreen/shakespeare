@@ -1119,11 +1119,13 @@ export function skirt(b, d) {
   b.kind = gown ? K.velvet : K.cloth
   if (!d.female) {
     if (coat) {
+      // The skirts stand clear of full breeches, which would push through.
+      const full = { loose: 1.2, trunk: 1.12, canions: 1.08 }[d.breeches] || 1
       const edge = pattern(
         [
-          [-0.286, 0.26, 0.211, 0, 0.79],
-          [-0.089, 0.225, 0.17],
-          [0.023, 0.224, 0.156],
+          [-0.286, 0.26 * full, 0.211 * full, 0, 0.79],
+          [-0.089, 0.225 * full, 0.17 * full],
+          [0.023, 0.224 * mix(1, full, 0.6), 0.156 * mix(1, full, 0.6)],
           [0.088, 0.163, 0.116, 0, 0.68],
         ],
         14,

@@ -56,7 +56,8 @@ dressMaterial.side = T.DoubleSide
 
 import { headwear } from './players/caps.js'
 import { top, sleeve, hose, skirt, petticoat } from './players/wardrobe.js'
-import { cloak, gown as longGown, gownSleeve, sword } from './players/layers.js'
+import { held, aid, load, holds as carryHolds } from './players/carried.js'
+import { beneath, outerMark, cloak, gown as longGown, gownSleeve, sword } from './players/layers.js'
 import { forGame } from './people.js'
 
 // One material dresses the whole figure. Each vertex carries what it is
@@ -189,6 +190,44 @@ dressMaterial.onBeforeCompile = (s) => {
     #include <opaque_fragment>`,
       )
 }
+// An arm that carries something: the swing is damped or the arm is set
+// in the pose its load needs, after the walk has posed it.
+function carryArm({ d, shoulder, elbow, wrist }, hold) {
+  const sx = shoulder.rotation.x,
+    base = 0.103
+  if (hold === 'hang') {
+    shoulder.rotation.x = base + (sx - base) * 0.3 - 0.02
+    shoulder.rotation.z += d * 0.07
+    elbow.rotation.x = -0.12
+  } else if (hold === 'offer') {
+    shoulder.rotation.x = -0.3 + (sx - base) * 0.15
+    elbow.rotation.x = -1.15
+    wrist.rotation.y = -d * 1.2
+  } else if (hold === 'shoulder') {
+    shoulder.rotation.x = -0.32
+    shoulder.rotation.z = d * 0.3
+    elbow.rotation.x = -2.2
+  } else if (hold === 'stick') {
+    shoulder.rotation.x = base + (sx - base) * 0.75 - 0.1
+    elbow.rotation.x = Math.min(elbow.rotation.x, -0.3)
+  } else if (hold === 'crutch') {
+    shoulder.rotation.x = base + (sx - base) * 0.25
+    shoulder.rotation.z = d * 0.14
+    elbow.rotation.x = -0.15
+  }
+}
+// Keep a stick, staff or oar upright whatever the arm is doing, leaning
+// by `tilt` (forward positive) and `roll` (to the side).
+const upright = new T.Quaternion(),
+  lean = new T.Quaternion(),
+  turnX = new T.Euler()
+function standUp({ bone, tilt = 0, roll = 0 }, chain) {
+  upright.identity()
+  for (const b of chain) upright.multiply(b.quaternion)
+  lean.setFromEuler(turnX.set(tilt, 0, roll))
+  bone.quaternion.copy(upright.invert()).multiply(lean)
+}
+
 function band(b, y, x, z, h, c, offset = 0) {
   rings(
     b,
@@ -682,6 +721,14 @@ function tailor(d, shape) {
           const skirtBottom = T.MathUtils.smoothstep(-y, 0, 0.79)
           xScale = lerp(xScale, 1 + 0.095 * d.hips + 0.036 * d.weight, skirtBottom)
           zScale = lerp(zScale, 1 + 0.096 * d.hips + 0.044 * d.weight, skirtBottom)
+          // A cloak or gown hangs from the shoulders and does not follow
+          // the waist and belly beneath, so below the chest it takes the
+          // figure's widest measure instead.
+          if (y < 0.36 && g.uv[(2 * k) / 3 + 1] > outerMark - 0.5) {
+            const t = T.MathUtils.smoothstep(y, 0.36, 0.2)
+            xScale = lerp(xScale, max(1, breadth, hipSpan), t)
+            zScale = lerp(zScale, max(1, bulk, hipSpan), t)
+          }
         }
       } else if (name === 'Head') {
         xScale = yScale = zScale = hatSize
@@ -751,15 +798,26 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   // Shorter adults have substantial heads, wrists and ribcages at the
   // smaller scale. Grade them separately from the length of the bones.
   const height = profile.height / 177.5
-  const compact = 1 - height
-  const breadth = 0.905 + 0.148 * d.shoulders + 0.054 * d.weight + 0.315 * compact
-  const waist = min(1.47, 1 + 0.207 * d.waist + 0.225 * d.weight + 0.45 * compact)
+  // A child is not a small adult: the head is large for the body, the legs
+  // short, the shoulders narrow and the limbs slender. `youth` runs from 1
+  // at four years old to nothing at eighteen. Shortness in a child comes
+  // from age, so it does not thicken the body as it does in a short adult.
+  const youth = T.MathUtils.clamp((18 - (profile.age ?? 30)) / 14, 0, 1)
+  const compact = (1 - height) * (1 - T.MathUtils.smoothstep(youth, 0, 0.35))
+  const breadth = (0.905 + 0.148 * d.shoulders + 0.054 * d.weight + 0.315 * compact) * (1 - 0.1 * youth)
+  const waist = min(1.47, 1 + 0.207 * d.waist + 0.225 * d.weight + 0.45 * compact + 0.05 * youth)
   const bulk = 0.994 + 0.17 * d.weight + 0.045 * d.shoulders + 0.42 * compact
-  const hipSpan = 0.958 + 0.175 * d.hips + 0.105 * d.weight + 0.37 * compact
+  const hipSpan = (0.958 + 0.175 * d.hips + 0.105 * d.weight + 0.37 * compact) * (1 - 0.06 * youth)
   const arm = 0.941 + 0.126 * d.limbs + 0.084 * d.weight + 0.395 * compact
   const calfScale = 1.01 + 0.105 * d.limbs + 0.074 * d.weight + 0.375 * compact
-  const headSize = 1.055 + 0.56 * compact
-  const leg = 0.96 + 0.053 * d.legs - 0.114 * compact,
+  // A four-year-old's head is some 80 per cent of an adult's, on a body
+  // little more than half the height.
+  const headSize = T.MathUtils.lerp(
+    1.055 + 0.56 * (1 - height),
+    (1.055 * (1 - 0.2 * youth)) / height,
+    T.MathUtils.smoothstep(youth, 0, 0.3),
+  )
+  const leg = (0.96 + 0.053 * d.legs - 0.114 * compact) * (1 - 0.09 * youth),
     L = 0.438 * leg,
     hip = 2 * L + 0.079
   const torso = 1 - (hip - 0.936 + 0.177 * (headSize - 1)) / 0.639
@@ -791,7 +849,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     (female || d.outfit === 'coat' || d.apron !== 'none' || outer !== 'none') &&
     part(hips, 0, 0, 0, 'Skirt', (b) => {
       skirt(b, d)
-      if (outer === 'cloak' || outer === 'longcloak') cloak(b, d, jacket, outer === 'longcloak', money)
+      if (outer === 'cloak' || outer === 'longcloak')
+        cloak(b, d, jacket, outer === 'longcloak', money, beneath(d, female ? petticoat(d) : null))
       if (outer === 'gown') longGown(b, d, jacket, female ? petticoat(d) : null, money)
     })
   if (d.gear === 'sword' && !female && !workshop) part(hips, 0, 0, 0, 'Sword', (b) => sword(b, hipSpan))
@@ -812,8 +871,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     {
       bare: d.hat === 'none' && (d.under || 'none') === 'none',
       collar: d.collar,
-      hat: ['flat', 'felt', 'bonnet', 'copotain'].includes(d.hat),
-      veil: d.hat === 'coif' || d.hat === 'hood' || (d.under || 'none') !== 'none',
+      hat: ['flat', 'felt', 'bonnet', 'copotain', 'square', 'broad'].includes(d.hat),
+      veil: ['coif', 'hood', 'rail', 'mantle', 'kerchief'].includes(d.hat) || (d.under || 'none') !== 'none',
       cut: profile.seed % 3,
       hairMat: lockMaterial(materials, false),
       figure: root instanceof Figure ? root : null,
@@ -823,7 +882,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   const shoulderX = 0.197 * breadth
   const allowance =
     (d.outfit === 'gown' ? 0.095 : d.outfit === 'waistcoat' ? 0.038 : 0) +
-    (outer === 'gown' ? (female ? 0.07 : 0.05) : outer === 'none' ? 0 : 0.02)
+    (outer === 'gown' ? (female ? 0.07 : 0.05) : outer === 'cloak' ? 0.02 : 0)
   // The least angle that clears the hips, and the margin over it. The
   // margin is a setting, so the arms can hang nearer the body.
   const armClear = (max(0.165 * waist, 0.194 * hipSpan) + arm * 0.042 - shoulderX) / 0.41
@@ -881,6 +940,32 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       toeOut: restingHeading(d, side),
     }
   })
+  // What the person carries: an item in the left hand, a stick, staff or
+  // bill in the right, a load on the back. Sticks, staves and oars are kept
+  // upright by the update; the arms are held to suit (see carried.js).
+  const carry = workshop || will ? 'none' : d.carry || 'none',
+    aidItem = workshop || will ? 'none' : d.aid || 'none'
+  const armOn = (side) => limbs.find((l) => l.d === side)
+  const holds = {},
+    uprights = []
+  const grip = (limb, name, draw) => part(limb.wrist, 0, -0.085, 0.012, name, draw)
+  if (carry === 'knot' || carry === 'tankard') {
+    part(spine, 0, 0, 0, 'Load', (b) => load(b, carry, d, -1))
+    holds[-1] = carryHolds[carry]
+    if (carry === 'knot') holds[1] = 'hang'
+  } else if (carry === 'oar') {
+    uprights.push({ bone: grip(armOn(-1), 'Oar', (b) => aid(b, 'oar', d)), tilt: 0.05 })
+    holds[-1] = 'stick'
+  } else if (carry !== 'none') {
+    grip(armOn(-1), 'Held', (b) => held(b, carry, d))
+    holds[-1] = carryHolds[carry]
+  }
+  if (aidItem !== 'none') {
+    const bone = grip(armOn(1), 'Aid', (b) => aid(b, aidItem, d))
+    holds[1] = carryHolds[aidItem]
+    // A bill rides sloped back over the shoulder; the rest stand upright.
+    uprights.push({ bone, tilt: aidItem === 'bill' ? -0.55 : aidItem === 'crutch' ? 0.02 : 0.08, roll: aidItem === 'bill' ? -0.08 : 0 })
+  }
   finish()
   root.scale.setScalar(height)
   let phase = will ? 0 : rng() * tau,
@@ -934,7 +1019,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     speakingSince,
     lastYaw,
     turn = 0
-  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, limbs, hip, say: null }
+  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, limbs, hip, holds, uprights, say: null }
   // Each person's own way of walking. Both solvers read it every frame.
   self.bearing = bearing(profile)
   const joint = new T.Vector3()
@@ -1263,11 +1348,16 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
         d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
         'XYZ',
       )
+      if (holds[d] && !bench && !acting?.planted) carryArm(limb, holds[d])
       if (bench) {
         const table = acting.table && d === tableHand
         restHand(limb, spine, hips, height, table, table ? beatHand : 0)
         grasp?.(S.figures.fingerCurl * (table ? 0.18 + 0.12 * beatHand : 0.36), table ? 0.42 : 0.14)
       }
+    }
+    for (const u of uprights) {
+      const limb = u.bone.parent === limbs[0].wrist ? limbs[0] : limbs[1]
+      standUp(u, [hips, spine, limb.shoulder, limb.elbow, limb.wrist])
     }
     // Raise the front of the work apron with the leading thigh.
     if (!acting?.planted && gown && !female && profile.apron !== 'none' && gait > 0)

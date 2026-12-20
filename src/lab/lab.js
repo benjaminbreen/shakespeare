@@ -48,6 +48,8 @@ const names = {
   outer: 'Outer layer',
   outerColor: 'Outer layer',
   gear: 'At the belt',
+  carry: 'Carrying',
+  aid: 'In the other hand',
   badge: 'Livery badge',
   shoes: 'Footwear',
   wear: 'Wear',
@@ -67,6 +69,14 @@ const terms = {
   forehead: 'Coif and forehead cloth',
   longcloak: 'Long cloak',
   copotain: 'Copotain',
+  square: 'Square cap',
+  broad: 'Broad-brimmed hat',
+  kerchief: 'Head kerchief',
+  rail: 'Linen rail',
+  mantle: 'Cloak over the head',
+  knot: 'Porter’s knot',
+  tankard: 'Water tankard',
+  bill: 'Watchman’s bill',
   startups: 'Startups',
   penner: 'Penner and inkhorn',
   sword: 'Rapier and dagger',
@@ -504,6 +514,8 @@ function editor() {
       (d.female ? '' : dropdown('breeches')) +
       dropdown('shoes') +
       dropdown('gear') +
+      dropdown('carry') +
+      dropdown('aid') +
       dropdown('badge') +
       range('wear') +
       section('Cloth & dyes') +

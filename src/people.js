@@ -2,6 +2,7 @@
 // A slot identifies a person in the playtest. Rerolling keeps that slot.
 import { random, pick } from './players/random.js'
 import { dressFor, ranks, rankFor, tradeOf } from './players/outfitter.js'
+import { ageFor, calling, callingFor, normal } from './players/callings.js'
 
 export const colors = {
   skin: ['#f3c9a9', '#edb887', '#da9b77', '#c3805d', '#a86647', '#925637', '#73412c', '#522e22'],
@@ -104,17 +105,19 @@ export const keys = {
     'gear',
     'sleeves',
     'badge',
+    'carry',
+    'aid',
   ],
 }
 // Layers added after the first saved recipes. A recipe or link without
 // them takes them from the cast row it belongs to.
-const later = ['rank', 'under', 'outer', 'outerColor', 'gear', 'sleeves', 'badge']
+const later = ['rank', 'under', 'outer', 'outerColor', 'gear', 'sleeves', 'badge', 'carry', 'aid']
 export const outfits = (f) =>
   f ? ['kirtle', 'waistcoat', 'gown'] : ['shirt', 'jerkin', 'coat', 'doublet', 'velvet']
 export const options = {
   hairStyle: ['wave', 'curl', 'straight', 'coil', 'recede', 'braid'],
   beard: ['clean', 'shadow', 'short', 'full', 'pointed', 'moustache'],
-  hat: ['none', 'flat', 'felt', 'coif', 'bonnet', 'hood', 'copotain'],
+  hat: ['none', 'flat', 'felt', 'coif', 'bonnet', 'hood', 'copotain', 'square', 'broad', 'kerchief', 'rail', 'mantle'],
   under: ['none', 'coif', 'forehead'],
   collar: ['open', 'band', 'ruff', 'small', 'kerchief', 'partlet'],
   outer: ['none', 'cloak', 'longcloak', 'gown'],
@@ -124,6 +127,8 @@ export const options = {
   gear: ['none', 'purse', 'knife', 'keys', 'penner', 'sword', 'tools'],
   sleeves: ['full', 'rolled'],
   badge: ['none', 'badge'],
+  carry: ['none', 'basket', 'pail', 'tankard', 'lantern', 'bowl', 'book', 'bundle', 'oar', 'knot'],
+  aid: ['none', 'stick', 'staff', 'crutch', 'bill'],
   rank: ranks,
 }
 export const schemes = (outfit) => paints[outfit].map((p) => p.split(' ').map((x) => '#' + x))
@@ -667,7 +672,7 @@ export const roll = cast.map(
 )
 export const clone = (d) => JSON.parse(JSON.stringify(d))
 export const limits = (key) =>
-  key === 'age' ? [18, 79] : key === 'height' ? [134, 193] : key === 'wear' ? [0, 1] : [-1, 1]
+  key === 'age' ? [4, 79] : key === 'height' ? [95, 193] : key === 'wear' ? [0, 1] : [-1, 1]
 export function redraw(person, section, seed, cut, where = {}) {
   const d = clone(person),
     rnd = random(seed),
@@ -743,53 +748,149 @@ export function forGame(kind, seed, where = {}) {
   return londoner(seed, { kind, ...where })
 }
 
-const callings = {
-  poor: 'Labourer',
-  artisan: 'Craftsman',
-  apprentice: 'Apprentice',
-  citizen: 'Householder',
-  merchant: 'Merchant',
-  gentry: 'Gentleman',
-  clergy: 'Minister',
-  servant: 'Serving man',
+const callingByRank = {
+  poor: ['Labourer', 'Huckster'],
+  artisan: ['Craftsman', 'Craftsman’s wife'],
+  apprentice: ['Apprentice', 'Maidservant'],
+  citizen: ['Householder', 'Housewife'],
+  merchant: ['Merchant', 'Merchant’s wife'],
+  gentry: ['Gentleman', 'Gentlewoman'],
+  clergy: ['Minister', 'Minister’s wife'],
+  servant: ['Serving man', 'Maidservant'],
+  vagrant: ['Beggar', 'Beggar woman'],
 }
-const womenCallings = {
-  poor: 'Huckster',
-  artisan: 'Craftsman’s wife',
-  apprentice: 'Apprentice',
-  citizen: 'Householder',
-  merchant: 'Merchant’s wife',
-  gentry: 'Gentlewoman',
-  clergy: 'Minister’s wife',
-  servant: 'Maidservant',
+
+// Skin tone. Most Londoners were of the lighter tones, darker for those who
+// worked out of doors. A small number of Africans lived in London and
+// Southwark, recorded as servants, mariners, musicians and craftsmen, more
+// of them by the river and in merchant and gentry households; and merchants
+// and mariners from southern Europe were about the Exchange and the river.
+// The basis is in People.md. Returns the tone and an origin for the hair.
+function complexion(rnd, rank, title, place, outdoors) {
+  const river = place === 'bank' || /water|mariner|sailor/i.test(title)
+  const household = (rank === 'servant' && (place === 'helens' || place === 'court')) || /retainer/i.test(title)
+  const african = 0.012 * (river ? 2.5 : 1) * (household ? 2 : 1) * (/player/i.test(title) ? 2 : 1)
+  const southern = /stranger/i.test(title) ? 0.3 : river || place === 'helens' ? 0.03 : 0.012
+  const u = rnd()
+  const tone = (weights) => {
+    let v = rnd() * weights.reduce((a, b) => a + b, 0)
+    return weights.findIndex((x) => (v -= x) < 0)
+  }
+  if (u < african) return { skin: 4 + tone([1, 3, 3, 2]), origin: 'african' }
+  if (u < african + southern) return { skin: 2 + tone([3, 4, 2]), origin: 'southern' }
+  return { skin: tone(outdoors ? [15, 30, 35, 20] : [38, 36, 21, 5]), origin: 'english' }
 }
+
+// Height while growing, as a share of the height the child will reach.
+// Children in the 1590s were probably shorter for their age and grew for
+// longer than children now; these shares are rough and on the low side.
+const growth = {
+  boy: [[4, 0.57], [6, 0.64], [8, 0.7], [10, 0.76], [12, 0.81], [14, 0.86], [16, 0.93], [18, 0.99]],
+  girl: [[4, 0.6], [6, 0.68], [8, 0.74], [10, 0.8], [12, 0.87], [14, 0.94], [16, 0.98], [18, 1]],
+}
+function growing(age, female, grown) {
+  const table = growth[female ? 'girl' : 'boy']
+  const i = Math.max(0, table.findIndex(([a]) => a > age) - 1)
+  const [a0, f0] = table[i],
+    [a1, f1] = table[Math.min(i + 1, table.length - 1)]
+  return grown * (a1 > a0 ? f0 + ((f1 - f0) * (age - a0)) / (a1 - a0) : f0)
+}
+
 // A random Londoner of October 1593 from a seed and a context. The context
 // may give kind ('porter', 'waterman', 'player', 'woman'), female, rank (one
-// of options.rank), trade (a title such as 'Bookbinder'), age, place ('bank',
-// 'city', 'east' or 'court'), weather ('clear', 'mist', 'rain') and indoors.
-// The same seed and context always give the same person.
+// of options.rank), trade (a title such as 'Bookbinder' or a calling from
+// callings.js), age, place ('bank', 'city', 'east', 'helens', 'village' or
+// 'court'), hour ('morning', 'noon', 'evening', 'night' or 0–24), weather
+// ('clear', 'mist', 'rain'), livery (a house colour) and indoors. Without a
+// trade or rank the person's calling is drawn for the place and hour. The
+// same seed and context always give the same person.
 export function londoner(seed, where = {}) {
-  const rule = tradeOf(where.trade) || {}
-  const female = where.female ?? (where.kind ? where.kind === 'woman' : rule.female ?? random(seed ^ 0x51ed)() < 0.46)
+  const pickFrom = random(seed ^ 0x51ed)
+  const place = where.place || 'city'
+  const fixedSex = where.female ?? (where.kind ? where.kind === 'woman' : undefined)
+  let title = where.trade
+  if (!title && where.rank) {
+    const female = fixedSex ?? (where.rank === 'apprentice' ? pickFrom() < 0.1 : pickFrom() < 0.42)
+    title = callingByRank[where.rank][female ? 1 : 0]
+  }
+  if (!title) title = callingFor(pickFrom, place, where.hour, fixedSex)[0]
+  const known = calling(title)
+  const rule = tradeOf(title) || {}
+  const female = fixedSex ?? (known ? known[1] === 'f' : rule.female ?? pickFrom() < 0.42)
+  const rank = where.rank || rule.rank || rankFor(random(seed ^ 0x2b1), place)
   const kind =
     where.kind ||
-    (female ? 'woman' : /water|wherry|boat/i.test(where.trade || '') ? 'waterman' : ['poor', 'apprentice', 'servant'].includes(where.rank || rule.rank) ? 'porter' : 'player')
+    (female ? 'woman' : rule.kind || (['poor', 'apprentice', 'servant', 'vagrant'].includes(rank) ? 'porter' : 'player'))
   const template = roll.find((d) => d.kind === kind && d.female === female) || roll.find((d) => d.female === female)
   // Face and build come from the same stream as before, so a seed keeps its face.
   const d = redraw({ ...template, kind, female }, 'all', seed)
-  const rank = where.rank || rule.rank || rankFor(random(seed ^ 0x2b1), where.place)
-  if (where.age) d.age = where.age
-  else if (rank === 'apprentice') d.age = 18 + (seed % 6)
-  else if (rank === 'servant' && female) d.age = 18 + (seed % 14)
+  const rnd = random(seed ^ 0x7a3)
+  // Age follows the calling: apprentices and maids young, masters and
+  // ministers older, beggars of any age.
+  const [youngest, oldest] = limits('age')
+  const span = known ? known[4] : { apprentice: [18, 20, 24], servant: [18, 24, 45], vagrant: [18, 40, 79] }[rank] || [18, 32, 70]
+  d.age = where.age ?? Math.max(youngest, Math.min(oldest, ageFor(rnd, span)))
+  // Stature: men and women from separate spreads, a little taller with
+  // means, a little shorter with great age.
+  const lift = { gentry: 2, merchant: 1.5, citizen: 0.8, clergy: 1, vagrant: -1.5, poor: -1 }[rank] || 0
+  const shrink = Math.max(0, d.age - 60) * 0.12
+  const [short, tall] = limits('height')
+  const grown = (female ? 158 : 170) + (female ? 5.5 : 6.3) * normal(rnd) + lift - shrink
+  d.height = Math.round(Math.max(short, Math.min(tall, d.age < 18 ? growing(d.age, female, grown) : grown)))
+  if (d.age < 18) {
+    // Children: slight, unlined, beardless, and never grey.
+    d.weight = Math.round(100 * Math.min(d.weight, 0.1) * 0.6) / 100
+    d.stoop = 0
+    d.beard = d.age >= 16 && !female && seed % 3 === 0 ? 'shadow' : 'clean'
+  }
+  // The old stoop and stiffen; the young stand straight.
+  if (d.age >= 55) d.stoop = Math.round(100 * Math.min(1, Math.max(d.stoop, (d.age - 55) / 28 + 0.2 * rnd()))) / 100
+  else if (d.age < 35) d.stoop = Math.round(100 * Math.min(d.stoop, 0.4)) / 100
+  // Hair greys from the forties.
+  const grey = d.age < 40 ? 0 : Math.min(0.95, (d.age - 40) / 30)
+  if (rnd() < grey) d.hair = colors.hair[d.age > 62 && rnd() < 0.6 ? 7 : 6]
+  else if (['#877867', '#d2c7ae'].includes(d.hair)) d.hair = colors.hair[2 + (seed % 4)]
   if (d.age < 30 && d.hairStyle === 'recede') d.hairStyle = female ? 'braid' : 'wave'
-  if (d.age < 40 && ['#877867', '#d2c7ae'].includes(d.hair)) d.hair = colors.hair[2 + (seed % 4)]
-  if (rank === 'apprentice') d.beard = seed % 3 ? 'clean' : 'shadow'
-  d.job = where.trade || (female ? womenCallings : callings)[rank]
-  Object.assign(d, dressFor(d, random(seed + 2), { place: 'city', ...where, rank }))
-  d.skin = colors.skin[Math.abs(seed * 31) % 4]
+  if (rank === 'apprentice' && d.age >= 16) d.beard = seed % 3 ? 'clean' : 'shadow'
+  d.job = title
+  Object.assign(d, dressFor(d, random(seed + 2), { place, ...where, trade: title, rank }))
+  const outdoors = !!rule.work || ['poor', 'vagrant'].includes(rank)
+  const { skin, origin } = complexion(rnd, rank, title, place, outdoors)
+  d.skin = colors.skin[skin]
+  if (origin === 'african') {
+    d.hair = d.age > 55 && rnd() < 0.5 ? colors.hair[6] : colors.hair[0]
+    d.hairStyle = female ? (rnd() < 0.5 ? 'braid' : 'coil') : rnd() < 0.8 ? 'coil' : 'curl'
+    d.iris = colors.iris[rnd() < 0.6 ? 0 : 1]
+  } else {
+    if (origin === 'southern') {
+      if (!grey || d.hair !== colors.hair[6]) d.hair = colors.hair[Math.floor(rnd() * 3)]
+      d.iris = colors.iris[Math.floor(rnd() * 3)]
+    }
+    // Tight coils go with African hair.
+    if (d.hairStyle === 'coil') d.hairStyle = female ? 'braid' : 'curl'
+  }
+  // Wind and sun weather the faces of those who work out of doors.
+  if (outdoors) d.weather = Math.round(100 * Math.max(d.weather, 0.2 + 0.6 * rnd())) / 100
+  // The poorest go bare-legged.
+  if (rule.ragged && !female && rnd() < 0.4) d.colors[4] = d.skin
   d.seed = seed
   d.slot = template.slot
   return d
+}
+
+// A master with servants in his livery walking behind, from one seed. The
+// servants share the house colour; the master is a gentleman, merchant or
+// gentlewoman of the place.
+export function retinue(seed, where = {}) {
+  const rnd = random(seed ^ 0x3c1)
+  const lady = rnd() < 0.3
+  const master = londoner(seed, { ...where, trade: lady ? 'Gentlewoman' : rnd() < 0.7 ? 'Gentleman' : 'Merchant stranger' })
+  const livery = ['#2f4862', '#2f4862', '#4c6784', '#875a30', '#57262f', '#2c3d33', '#7c90a0'][Math.floor(rnd() * 7)]
+  const count = 2 + (rnd() < 0.4 ? 1 : 0)
+  const servants = Array.from({ length: count }, (_, i) =>
+    londoner((seed + 7919 * (i + 1)) & 0x7fffffff, { ...where, trade: lady && i === 0 ? 'Maidservant' : 'Retainer', livery }),
+  )
+  return [master, ...servants]
 }
 export function unpack(hash) {
   if (!hash.startsWith('#fit=')) return null

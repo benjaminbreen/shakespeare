@@ -45,7 +45,8 @@ export function census(rows) {
   const key = (...f) => (r) => f.map((k) => (Array.isArray(r[k]) ? r[k].join('') : r[k])).join(' · ')
   const exact = tally(rows, key('outfit', 'hat', 'collar', 'colors'))
   const near = tally(rows, key('outfit', 'hat'))
-  const shape = tally(rows, (r) => [r.outfit, r.hat, r.collar, r.apron !== 'none' && r.apron ? 'apron ' + r.apron : r.breeches].join(' · '))
+  const layered = tally(rows, key('outfit', 'hat', 'collar', 'outer'))
+  const shape = tally(rows, (r) => [r.outfit, r.hat, r.collar, r.outer || 'none', r.apron !== 'none' && r.apron ? 'apron ' + r.apron : r.breeches].join(' · '))
   const c = {
     n,
     women: rows.filter((r) => r.female).length,
@@ -55,10 +56,19 @@ export function census(rows) {
     breeches: tally(rows, (r) => r.breeches),
     shoes: tally(rows, (r) => r.shoes),
     apron: tally(rows, (r) => r.apron),
+    outer: tally(rows, (r) => r.outer || 'none'),
+    rank: tally(rows, (r) => r.rank || '?'),
     skin: tally(rows, (r) => r.skin),
     hair: tally(rows, (r) => r.hair),
-    age: bands(rows, (r) => r.age, [18, 30, 40, 50, 60]),
-    height: bands(rows, (r) => r.height, [0, 150, 160, 170, 180], ' cm'),
+    age: bands(rows, (r) => r.age, [0, 14, 18, 30, 40, 50, 60]),
+    // Grown people only; children are counted by age.
+    height: bands(rows.filter((r) => r.age >= 18), (r) => r.height, [0, 148, 155, 165, 175, 180], ' cm'),
+    stature: Object.fromEntries(
+      ['men', 'women'].map((sex) => {
+        const h = rows.filter((r) => r.age >= 18 && !!r.female === (sex === 'women')).map((r) => r.height)
+        return [sex, h.length ? Math.round((10 * h.reduce((a, b) => a + b, 0)) / h.length) / 10 : 0]
+      }),
+    ),
     exactRepeats: n - Object.keys(exact).length,
     nearRepeats: n - Object.keys(near).length,
     silhouettes: Object.keys(shape).length,
@@ -67,6 +77,7 @@ export function census(rows) {
       outfit: top(tally(rows, (r) => r.outfit), n),
       hat: top(tally(rows, (r) => r.hat), n),
       outfitHat: top(near, n),
+      layered: top(layered, n),
       silhouette: top(shape, n),
       exact: top(exact, n),
     },
@@ -84,11 +95,14 @@ export function describe(c) {
     'breeches  ' + row(c.breeches),
     'shoes     ' + row(c.shoes),
     'apron     ' + row(c.apron),
+    'outer     ' + row(c.outer),
+    'rank      ' + row(c.rank),
     'skin      ' + row(c.skin),
     'hair      ' + row(c.hair),
     'age       ' + row(c.age),
-    'height    ' + row(c.height),
+    'height    ' + row(c.height) + ` (grown) · mean men ${c.stature.men} cm, women ${c.stature.women} cm`,
     `exact repeats ${c.exactRepeats} (same outfit, hat, collar and colours) · near repeats ${c.nearRepeats} (same outfit and hat)`,
+    `commonest outfit + hat + collar + outer takes ${(100 * c.maxShare.layered).toFixed(1)}%`,
     `${c.silhouettes} distinct silhouettes among ${c.n} (outfit + hat + collar + breeches or apron) · commonest takes ${(100 * c.maxShare.silhouette).toFixed(0)}%`,
   ]
   return lines.join('\n')
@@ -454,16 +468,17 @@ export async function start({
     // contact sheets: census-bodies (full length) and census-faces. `view` is
     // front, back or side. The sheets are named for the view too when it is
     // not the front. Everything the census put in the game is taken out again.
-    async census(n = 60, seed = 1, cols = 12, view = 'front') {
+    async census(n = 60, seed = 1, cols = 12, view = 'front', where = {}) {
       const turn = { front: 0, back: Math.PI, side: Math.PI / 2 }[view]
       if (turn === undefined) throw Error('census view is front, back or side, not ' + view)
       const was = { size: page.viewportSize(), view: await game.view() }
       const geometries = (await game.state())?.geometries
       await game.time('morning')
-      await game.weather('clear')
-      const rows = await run(([n, seed]) => window.playtest.census.start(n, seed), [n, seed])
+      await game.weather(where.weather === 'rain' ? 'rain' : 'clear')
+      const rows = await run(([n, seed, where]) => window.playtest.census.start(n, seed, where), [n, seed, where])
       game.lastCensus = census(rows)
-      const suffix = view === 'front' ? '' : '-' + view
+      const context = Object.values(where).join('-').replace(/[^\w-]/g, '')
+      const suffix = (view === 'front' ? '' : '-' + view) + (context ? '-' + context : '')
       const files = []
       try {
         for (const [part, w, h] of [['body', 230, 430], ['face', 260, 300]]) {
@@ -477,7 +492,7 @@ export async function start({
             await game.shot(names.at(-1), { quiet: true, settle: 2 })
             const r = rows[i]
             captions[names.at(-1)] =
-              `<b>${r.seed}</b> ${r.kind} · ${r.age}<br><small>${r.outfit}${r.apron && r.apron !== 'none' ? ' + ' + r.apron + ' apron' : ''} · ${r.hat === 'none' ? 'bareheaded' : r.hat}</small>`
+              `<b>${r.seed}</b> ${r.job || r.kind} · ${r.age}<br><small>${r.outfit}${r.outer && r.outer !== 'none' ? ' + ' + r.outer : ''}${r.apron && r.apron !== 'none' ? ' + ' + r.apron + ' apron' : ''} · ${r.hat === 'none' ? 'bareheaded' : r.hat}</small>`
           }
           files.push(await game.sheet(`census-${part === 'body' ? 'bodies' : 'faces'}${suffix}`, names, { columns: cols, width: w, captions }))
           for (const k of names) shots.delete(k)
