@@ -476,6 +476,11 @@ function* settleIn(go) {
     G.arriving = false
   }
   yield
+  yield* arrive()
+}
+
+// What the stream would build at once where Will stands, in parts.
+function* arrive() {
   const { stream } = G.place
   if (stream?.arrive) yield* stream.arrive(G.p)
   stream?.update(G.p, true)
@@ -514,7 +519,15 @@ export function* startTravel() {
   })
   settled(bank)
   yield
-  yield* settleIn(() => reset(fitting ? 6 : 1))
+  // Will is put on Bankside whatever comes next. If he is going on from
+  // there at once, the houses round him are not built: leaving Bankside
+  // would only put them away again.
+  const leaving = params.get('place') || document.body.dataset.tour
+  G.arriving = true
+  reset(fitting ? 6 : 1)
+  G.arriving = false
+  yield
+  if (!leaving || leaving === 'bank') yield* arrive()
   // A new game begins on Bankside, in the lane below the Crow, where reset()
   // has just put Will. An address or an offline page that names a place
   // goes there, and a plain start goes where the save says Will was. A room

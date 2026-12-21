@@ -6,6 +6,8 @@ const unit = (id, make) => {
   if (!cache.has(id)) cache.set(id, make())
   return cache.get(id)
 }
+const spin = new T.Quaternion(), euler = new T.Euler(), composed = new T.Matrix4(), turn = new T.Matrix3(),
+  centre = new T.Vector3(), extent = new T.Vector3(), paint = new T.Color()
 export const tau = Math.PI * 2
 export const tau4 = Math.PI / 2
 export const vec = (...a) => new T.Vector3(...a)
@@ -34,29 +36,49 @@ export class Batch {
     this.frame = saved
   }
   add(geometry, x, y, z, w, h, d, color, rotation, skin = 'base', uv = [1, 1]) {
-    const q = new T.Quaternion()
+    // Every box of every house comes through here, so the scratch objects
+    // are kept and the vertices are turned without a Vector3 apiece.
+    const q = spin
     if (rotation instanceof T.Quaternion) q.copy(rotation)
-    else if (rotation) q.setFromEuler(new T.Euler(...rotation, 'YXZ'))
-    const mat = new T.Matrix4().compose(vec(x, y, z), q, vec(w, h, d)).premultiply(this.frame)
-    const norm = new T.Matrix3().getNormalMatrix(mat)
+    else if (rotation) q.setFromEuler(Array.isArray(rotation) ? euler.set(rotation[0], rotation[1], rotation[2], 'YXZ') : new T.Euler(...rotation, 'YXZ'))
+    else q.identity()
+    const mat = composed.compose(centre.set(x, y, z), q, extent.set(w, h, d)).premultiply(this.frame)
+    const norm = turn.getNormalMatrix(mat)
     if (!this.bins.has(skin))
       this.bins.set(skin, { pos: [], norm: [], color: [], uv: [], index: [], kind: [], shade: [] })
     const b = this.bins.get(skin),
       a = geometry.attributes,
       offset = b.pos.length / 3
-    const v = vec(),
-      c = new T.Color(color)
-    for (let i = 0; i < a.position.count; i++) {
-      v.fromBufferAttribute(a.position, i).applyMatrix4(mat)
-      b.pos.push(v.x, v.y, v.z)
-      v.fromBufferAttribute(a.normal, i).applyMatrix3(norm).normalize()
-      b.norm.push(v.x, v.y, v.z)
-      const ao = 0.86 + 0.14 * Math.min(1, Math.max(0, a.position.getY(i) + 0.55))
-      b.color.push(c.r * ao, c.g * ao, c.b * ao)
-      b.uv.push(a.uv.getX(i) * uv[0], a.uv.getY(i) * uv[1])
+    const c = paint.set(color),
+      m = mat.elements,
+      nm = norm.elements,
+      P = a.position.array,
+      N = a.normal.array,
+      U = a.uv.array,
+      su = uv[0],
+      sv = uv[1],
       // Scenery makes its own bins without these two lists.
-      b.kind?.push(this.kind)
-      b.shade?.push(1)
+      kinds = b.kind,
+      shades = b.shade
+    for (let i = 0, j = 0, k = 0; i < a.position.count; i++, j += 3, k += 2) {
+      const px = P[j], py = P[j + 1], pz = P[j + 2]
+      const iw = 1 / (m[3] * px + m[7] * py + m[11] * pz + m[15])
+      b.pos.push(
+        (m[0] * px + m[4] * py + m[8] * pz + m[12]) * iw,
+        (m[1] * px + m[5] * py + m[9] * pz + m[13]) * iw,
+        (m[2] * px + m[6] * py + m[10] * pz + m[14]) * iw,
+      )
+      const nx = N[j], ny = N[j + 1], nz = N[j + 2]
+      const tx = nm[0] * nx + nm[3] * ny + nm[6] * nz,
+        ty = nm[1] * nx + nm[4] * ny + nm[7] * nz,
+        tz = nm[2] * nx + nm[5] * ny + nm[8] * nz
+      const unit = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1)
+      b.norm.push(tx * unit, ty * unit, tz * unit)
+      const ao = 0.86 + 0.14 * Math.min(1, Math.max(0, py + 0.55))
+      b.color.push(c.r * ao, c.g * ao, c.b * ao)
+      b.uv.push(U[k] * su, U[k + 1] * sv)
+      kinds?.push(this.kind)
+      shades?.push(1)
     }
     if (geometry.index) for (let i of geometry.index.array) b.index.push(i + offset)
     else for (let i = 0; i < a.position.count; i++) b.index.push(i + offset)
