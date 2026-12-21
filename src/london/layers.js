@@ -9,6 +9,8 @@
 //   detach()            when that town goes; the layer keeps its plan
 //   things(out)         push pointer targets, as a place's scene does
 //   blocked(x, z, r)    true where something solid of the layer stands
+//   fixed               true if what blocked() reports is built to stay; the
+//                       other layers then meet it through context.solid
 //   screens(x, y, z)    true where the layer would hide Will from an eye there
 //   dispose()           the quarter is being put away
 //
@@ -21,7 +23,8 @@
 //                       a cell is { x, z, lots } and a lot has y and model
 //   height(x, z)        ground height in the quarter's axes
 //   paved(road)         whether a road is cobbled
-//   solid(x, z, r)      houses, monuments and fences
+//   solid(x, z, r)      houses, monuments and fences, and the fixed things of
+//                       every layer once the layers are made
 //   walled(x, z)        whether a point is inside the City wall
 //   spots               places of note that a layer has made, for the layers
 //                       after it: { kind, x, z, a?, r?, ... } in quarter axes.
@@ -81,6 +84,7 @@ export function layers(context) {
       for (const l of list) l.things?.(out)
     },
     blocked: (x, z, r) => list.some((l) => l.blocked?.(x, z, r)),
+    fixed: (x, z, r) => list.some((l) => l.fixed && l.blocked(x, z, r)),
     screens: (x, y, z) => list.some((l) => l.screens?.(x, y, z)),
     dispose() {
       for (const l of list) l.dispose?.()

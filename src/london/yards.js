@@ -601,6 +601,7 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
         else if (c.node && c.sway) c.sway(wind.value)
       }
     },
+    fixed: true,
     blocked(x, z, r = 0.28) {
       const i = floor(x / side), j = floor(z / side), reach = r + 1
       const u0 = x - i * side < reach ? -1 : 0, u1 = (i + 1) * side - x < reach ? 1 : 0
@@ -610,6 +611,8 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
           const c = squares.get((i + u) * 4096 + j + v)
           if (!c?.solids) continue
           for (const [a, b, A, B, t] of c.solids) {
+            const m = t + r
+            if (x < min(a, A) - m || x > max(a, A) + m || z < min(b, B) - m || z > max(b, B) + m) continue
             const dx = A - a, dz = B - b, l = dx * dx + dz * dz
             const k = l ? max(0, min(1, ((x - a) * dx + (z - b) * dz) / l)) : 0
             if (hypot(x - a - dx * k, z - b - dz * k) < t + r) return true

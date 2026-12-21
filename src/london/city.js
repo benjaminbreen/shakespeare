@@ -249,8 +249,11 @@ export function buildQuarter(root,id) {
 
   const garden=bank?null:plant(district)
   // People, animals, loose things and special grounds (layers.js).
-  const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
-  const lively=layers({
+  // Houses, monuments and fences, and what the layers have built to stay:
+  // garden walls, stalls, churchyard walls. Not what moves.
+  let lively=null
+  const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r) || !!lively?.fixed(x,z,r)
+  lively=layers({
     id,bank,district,plan,cells,size,height,solid,spots:[],
     walled:bank?()=>false:walled,
     paved:r=>bank||paved(r),
