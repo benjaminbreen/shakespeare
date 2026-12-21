@@ -110,7 +110,8 @@ function* ground(group, cuts) {
     group.add(mesh)
     return mesh
   }
-  sheet(m.earth).name = 'Hillside'
+  // The same trodden ground as the streets beyond the hill (craft.js).
+  sheet(m.ground).name = 'Hillside'
   yield
   // The paving, strip by strip.
   pos.length = uv.length = colour.length = index.length = 0

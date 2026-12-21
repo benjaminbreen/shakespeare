@@ -28,8 +28,34 @@ const channelSurface=new T.MeshPhongMaterial({color:0x4f5a45,specular:0x918463,s
 const mire=['West Smithfield','Turnmill Street']
 const inside=({points})=>points.filter(([x,z])=>walled(x,z)).length*2>=points.length
 const paved=r=>!mire.includes(r.name) && r.width>3.2 && (r.width>=6 || inside(r))
-function surfaces(group,roads) {
+function surfaces(group,roads,plots) {
   const paint=stocks()
+  // Ground within a few paces of a street or a house is trodden bare.
+  // Beyond that it is grass: closes, gardens and the fields. Mark the
+  // trodden squares on a coarse grid, then blur it for a soft edge.
+  const grain=6, west=-950, south=wharfEdge-12, wide=ceil(1670/grain), deep=ceil(780/grain)
+  const trodden=new Uint8Array(wide*deep)
+  const mark=(x,z,r)=>{
+    const a=max(0,floor((x-r-south)/grain)), A=min(deep-1,floor((x+r-south)/grain))
+    const b=max(0,floor((z-r-west)/grain)), B=min(wide-1,floor((z+r-west)/grain))
+    for(let i=a;i<=A;i++)for(let j=b;j<=B;j++)trodden[i*wide+j]=1
+  }
+  for(const p of plots)mark(p.x,p.z,max(p.width,p.depth)/2+3)
+  for(const r of roads)for(let i=1;i<r.points.length;i++){
+    const [x,z]=r.points[i-1],[X,Z]=r.points[i]
+    const n=ceil(hypot(X-x,Z-z)/grain)
+    for(let j=0;j<=n;j++)mark(x+(X-x)*j/n,z+(Z-z)*j/n,r.width/2+2)
+  }
+  const bare=new T.Color(0xc7ae8b), sward=new T.Color(0x7f8a3c), shade=new T.Color()
+  function cover(x,z){
+    const i=floor((x-south)/grain), j=floor((z-west)/grain)
+    let n=0
+    for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+      const a=i+u,b=j+v
+      if(a>=0&&a<deep&&b>=0&&b<wide)n+=trodden[a*wide+b]
+    }
+    return shade.copy(sward).lerp(bare,min(1,n/5)).getHex()
+  }
   function sheet(name,material,draw) {
     const pos=[],uv=[],color=[],indices=[],tint=new T.Color()
     function vertex(x,z,y,hex) {
@@ -57,8 +83,7 @@ function surfaces(group,roads) {
       for(let i=0;i<=rows;i++)for(let j=0;j<=columns;j++){
         const a=x+i*(X-x)/rows,b=z+j*(Z-z)/columns
         const k=pos.length/3,u=k-columns-1
-        const meadow=a>260 || (a>171 && b>70) || b>440 || b< -640
-        vertex(a,b,-.072,meadow?0x998f5c:0xc7ae8b)
+        vertex(a,b,-.072,cover(a,b))
         if(i&&j)indices.push(u-1,u,k-1,k-1,u,k)
       }
     }
@@ -154,7 +179,7 @@ export function buildQuarter(root,id) {
     district.rotation.y=Math.PI/2
     district.position.set(-frame.z,-frame.y,frame.x)
   } else {
-    surfaces(district,plan.roads)
+    surfaces(district,plan.roads,plan.plots)
     masonry(district,plan)
     fences=smithfield(district,fall,channelSurface)
   }
@@ -227,6 +252,7 @@ export function buildQuarter(root,id) {
   const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
   const lively=layers({
     id,bank,district,plan,cells,size,height,solid,spots:[],
+    walled:bank?()=>false:walled,
     paved:r=>bank||paved(r),
     toPlace:bank?(x,z)=>[z-frame.z,frame.x-x]:(x,z)=>[x,z],
     fromPlace:bank?(x,z)=>[frame.x-z,frame.z+x]:(x,z)=>[x,z],

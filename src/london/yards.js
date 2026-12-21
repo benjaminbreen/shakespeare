@@ -1,0 +1,591 @@
+// What closed a street between its houses, and what lay behind them.
+//
+// A London street was a corridor. Where no house stood on the line there
+// was a garden wall, a pale or, out in the suburbs, a quickset hedge, with
+// a door or a cart gate in it. Behind the houses were yards and gardens:
+// beds of pot-herbs, a privy at the bottom, the wood stack, washing, hens,
+// bees, a well and fruit trees. This layer builds both, a square of 64 m at
+// a time as Will comes near. See notes/yards.md.
+//
+// A layer of layers.js. Walls, pales, hedges and the small buildings are
+// solid; an open gate is a way through.
+import * as T from 'three'
+import { Frame, stocks } from '../places/craft.js'
+import { grove } from '../places/grove.js'
+import { rng } from '../world/random.js'
+import { wind } from '../world/air.js'
+import { frame } from '../world/thames.js'
+import { mark } from '../things/labels.js'
+
+const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, PI } = Math
+const side = 64, near = 100, far = 132
+const note = (kind, name, text) => ({ kind, name, also: '', note: text })
+const notes = {
+  wall: note('Wall', 'A garden wall', 'Brick walls with a tiled or brick coping shut the gardens and yards of the better houses from the street.'),
+  pale: note('Fence', 'A pale', 'Cleft oak pales nailed to two rails. Stow often marks a suburb street as built “with gardens and pales”.'),
+  privy: note('Yard', 'A house of office', 'The privy stood at the bottom of the yard over a vault. Gong farmers emptied the vaults by night and carted the soil out of the City.'),
+  skeps: note('Yard', 'Bee skeps', 'Hives of coiled straw set on a bench under a pentice to keep off the rain. Honey sweetened food and drink, and wax made the best candles.'),
+  wash: note('Yard', 'Washing', 'Linen was bucked in lye made from wood ash, beaten, rinsed and hung or laid out to dry and whiten.'),
+  beds: note('Garden', 'A kitchen garden', 'Narrow beds that could be weeded from the paths: coleworts, leeks, onions, parsnips and pot-herbs. By October the beans are over and the pompions are ripe.'),
+  wood: note('Yard', 'The wood stack', 'Billets and faggots for the winter, bought by the load at the wharves and stacked under cover in the yard.'),
+  well: note('Yard', 'A well', 'Many houses had a well in the yard, shared with the neighbours. Its water served for washing; drinking water came from the conduits.'),
+  coop: note('Yard', 'A hen coop', 'Hens were shut in at night against the foxes and kites, and against thieves.'),
+  muck: note('Yard', 'A dunghill', 'Stable litter, ashes and kitchen waste, heaped until the raker’s cart or a gardener took it away.'),
+}
+// Tints over the brick swatch: weathered red, soot-darkened and limewashed.
+const brick = [0xd9c3b2, 0xc9b3a2, 0xe2cebd, 0xb9a596, 0xd0b9a4]
+const oak = [0x8a8071, 0x7d735f, 0x93866f, 0x6f6657]
+const linen = [0xd8cfb8, 0xc9bfa6, 0xbfb59c, 0xd2c9b0, 0xcdbf9f]
+
+export function yards({ id, bank, district, plan, height, spots, walled }) {
+  const squares = new Map()
+  // Where no wall or yard is made: the hand-built heart of each bank (the
+  // same ground plots.js keeps clear of surveyed lots), the quays, and the
+  // open grounds that have a character of their own.
+  const core = bank
+    ? (x, z) => x > frame.x - 126 && x < frame.x + 4 && z > frame.z - 89 && z < frame.z + 194
+    : (x, z) => !(x >= 41 || z <= -260 || z >= 157 || (x < -116 && z > 32)) || x < -236
+  const open = bank
+    ? []
+    : [
+        [184, 268, -338, -300], // Smithfield
+        [-186, -104, 246, 344], // Tower Hill
+        [185, 500, 56, 210], // Moorfields and Finsbury
+      ]
+  const reserved = (x, z) =>
+    core(x, z) ||
+    open.some(([a, A, b, B]) => x > a && x < A && z > b && z < B) ||
+    spots.some((s) => hypot(s.x - x, s.z - z) < (s.r || 6) + 2)
+  const inside = (x, z) => (bank ? false : !!walled?.(x, z))
+  const lanes = plan.roads
+    .filter((r) => r.points.length > 1)
+    .map((r) => {
+      let x = Infinity, X = -Infinity, z = Infinity, Z = -Infinity
+      for (const [a, b] of r.points) {
+        x = min(x, a)
+        X = max(X, a)
+        z = min(z, b)
+        Z = max(Z, b)
+      }
+      return { r, x, X, z, Z }
+    })
+  const ground = (x, z) => height(x, z) + (bank ? 0.02 : 0.045)
+  const hash = (x, z, k = 0) => {
+    const n = Math.imul(round(x * 3) + 7919 * k, 73856093) ^ Math.imul(round(z * 3), 19349663)
+    return ((Math.imul(n ^ (n >>> 13), 1274126177) >>> 0) % 100000) / 100000
+  }
+
+  function* build(c) {
+    const group = new T.Group()
+    group.name = 'Yards and garden walls'
+    const b = new Frame(group)
+    const plants = grove(group, 1593 + c.k)
+    let planted = false
+    const solids = []
+    const r = rng((c.k * 2654435761) >>> 0)
+    const pick = (list) => list[floor(r() * list.length)]
+    const inSquare = (x, z) => abs(x - c.x) <= side / 2 && abs(z - c.z) <= side / 2
+    const seen = new Set()
+
+    // A length of wall, pale or hedge from p to q, stepped with the ground.
+    function run(kind, [x, z], [X, Z], gates) {
+      const len = hypot(X - x, Z - z)
+      if (len < 0.9) return
+      const dx = (X - x) / len, dz = (Z - z) / len, turn = atan2(-dz, dx)
+      if (kind === 'hedge') {
+        // A gap every forty paces or so, for a field gate or a stile.
+        let from = 0
+        for (const g of [...gates, len + 9]) {
+          const to = min(len, g - 1.3)
+          if (to - from > 1.6) {
+            plants.hedge(x + dx * from, z + dz * from, x + dx * to, z + dz * to, 1.5 + 0.5 * r())
+            planted = true
+            solids.push([x + dx * from, z + dz * from, x + dx * to, z + dz * to, 0.42])
+          }
+          from = g + 1.3
+          if (g < len) fieldGate(x + dx * g, z + dz * g, turn)
+        }
+        return
+      }
+      const high = kind === 'brick' ? 2.05 + 0.5 * r() : 1.55 + 0.25 * r()
+      const colour = pick(kind === 'brick' ? brick : oak)
+      const wide = gates.map((g) => (len > 9 && hash(x + g, z, 3) < 0.4 ? 1.35 : 0.68))
+      let from = 0
+      for (let i = 0; i <= gates.length; i++) {
+        const g = gates[i], to = g === undefined ? len : g - wide[i]
+        for (let u = from, k = 0; u < to - 0.05; k++) {
+          const l = min(3.1, to - u)
+          const mx = x + dx * (u + l / 2), mz = z + dz * (u + l / 2)
+          b.local(mx, ground(mx, mz), mz, turn, () => (kind === 'brick' ? brickPanel(l, high, colour) : palePanel(l, high, colour)))
+          if (kind === 'brick' && k % 2 === 1) {
+            const px = x + dx * u, pz = z + dz * u
+            b.local(px, ground(px, pz), pz, turn, () => pier(high, colour))
+          }
+          u += l
+        }
+        if (to - from > 0.3) solids.push([x + dx * from, z + dz * from, x + dx * to, z + dz * to, kind === 'brick' ? 0.2 : 0.08])
+        if (g === undefined) break
+        const gx = x + dx * g, gz = z + dz * g
+        const ajar = len > 9 || hash(gx, gz, 5) < 0.45
+        b.local(gx, ground(gx, gz), gz, turn, () => gate(kind, wide[i], high, colour, ajar))
+        if (!ajar) solids.push([gx - dx * wide[i], gz - dz * wide[i], gx + dx * wide[i], gz + dz * wide[i], 0.08])
+        from = g + wide[i]
+      }
+      mark(b, x + dx * len / 2, ground(x, z) + 1, z + dz * len / 2, min(1.6, len / 2), kind === 'brick' ? notes.wall : notes.pale)
+    }
+    // A boarded face of upright planks, w wide and h high, centred on x, z
+    // and facing along local z (or x when across is set).
+    function boards(x, y, z, w, h, colour, across = false) {
+      const n = max(2, round(w / 0.19)), each = w / n
+      for (let i = 0; i < n; i++) {
+        const u = -w / 2 + (i + 0.5) * each, tone = i % 3 ? colour : oak[(i * 5 + 1) % oak.length]
+        if (across) b.box(x, y + h / 2, z + u, 0.03, h, each - 0.012, tone, null, 'wood')
+        else b.box(x + u, y + h / 2, z, each - 0.012, h, 0.03, tone, null, 'wood')
+      }
+    }
+    function brickPanel(l, h, colour) {
+      b.box(0, h / 2 - 0.1, 0, l, h + 0.2, 0.34, colour, null, 'brick')
+      // A plinth course, and a brick-on-edge coping under a ridge.
+      b.box(0, 0.12, 0, l, 0.44, 0.42, 0xb5a08f, null, 'brick')
+      b.box(0, h + 0.05, 0, l + 0.01, 0.1, 0.44, 0xa58f80, null, 'brick')
+      b.box(0, h + 0.14, 0, l + 0.01, 0.07, 0.24, 0x8f7b6e, null, 'brick')
+    }
+    // A pier where two lengths of wall meet.
+    function pier(h, colour) {
+      b.box(0, (h + 0.25) / 2 - 0.1, 0, 0.46, h + 0.45, 0.5, colour, null, 'brick')
+      b.box(0, h + 0.39, 0, 0.52, 0.07, 0.56, 0xa58f80, null, 'brick')
+      b.box(0, h + 0.46, 0, 0.36, 0.08, 0.4, 0x8f7b6e, null, 'brick')
+    }
+    function palePanel(l, h, colour) {
+      for (const s of [-1, 1]) b.box((s * l) / 2, h / 2 - 0.1, -0.07, 0.13, h + 0.1, 0.13, 0x6d6251, null, 'wood')
+      for (const y of [0.42, h - 0.32]) b.box(0, y, -0.04, l, 0.09, 0.06, 0x75695a, null, 'wood')
+      const n = max(1, round(l / 0.17)), w = l / n
+      for (let i = 0; i < n; i++) {
+        const top = h - 0.12 * r() - (r() < 0.06 ? 0.3 : 0)
+        b.box(-l / 2 + (i + 0.5) * w, top / 2 - 0.05, 0.01, w - 0.02, top + 0.1, 0.03, i % 3 ? colour : oak[(i * 7) % oak.length], [0, 0, (r() - 0.5) * 0.03], 'wood')
+      }
+    }
+    function gate(kind, half, h, colour, ajar) {
+      const w = half * 2
+      if (kind === 'brick') {
+        for (const s of [-1, 1]) b.box(s * (half + 0.2), (h + 0.3) / 2 - 0.1, 0, 0.42, h + 0.5, 0.46, colour, null, 'brick')
+        if (half < 1) b.box(0, 2.25, 0, w + 0.84, max(0.2, h - 2.05 + 0.3), 0.36, colour, null, 'brick')
+      } else for (const s of [-1, 1]) b.box(s * (half + 0.08), 1.05, -0.05, 0.17, 2.3, 0.17, 0x64594a, null, 'wood')
+      const tall = min(1.98, h - 0.05)
+      const leaves = half < 1 ? [[-half, w]] : [[-half, half], [half, -half]]
+      for (const [hinge, span] of leaves) {
+        // The leaf swings into the yard on its hinge post.
+        const a = ajar ? (span > 0 ? 1.25 : -1.25) * (0.8 + 0.3 * r()) : 0
+        const mx = hinge + (cos(a) * span) / 2, mz = (-sin(a) * span) / 2
+        b.box(mx, tall / 2, mz, abs(span) - 0.04, tall, 0.06, 0x5c4a3a, [0, a, 0], 'wood')
+        for (const y of [0.3, tall - 0.3]) b.box(mx, y, mz, abs(span) - 0.1, 0.07, 0.075, 0x2f2622, [0, a, 0], 'base')
+      }
+    }
+    function fieldGate(x, z, turn) {
+      b.local(x, ground(x, z), z, turn, () => {
+        for (const s of [-1, 1]) b.box(s * 1.25, 0.65, 0, 0.16, 1.5, 0.16, 0x6d6251, null, 'wood')
+        for (let i = 0; i < 4; i++) b.box(0, 0.3 + i * 0.3, 0, 2.4, 0.08, 0.04, oak[i], null, 'wood')
+        b.beam([-1.15, 0.3, 0.03], [1.15, 1.2, 0.03], 0.07, 0.04, 0x7d735f)
+      })
+      solids.push([x - 1.2 * cos(turn), z + 1.2 * sin(turn), x + 1.2 * cos(turn), z - 1.2 * sin(turn), 0.06])
+    }
+
+    // 1. Close the street line between houses.
+    const pad = 3
+    for (const lane of lanes) {
+      if (lane.X < c.x - side / 2 - pad || lane.x > c.x + side / 2 + pad || lane.Z < c.z - side / 2 - pad || lane.z > c.z + side / 2 + pad) continue
+      const { r: road } = lane
+      if (road.width < 2.2) continue
+      for (let i = 1; i < road.points.length; i++) {
+        const [x, z] = road.points[i - 1], [X, Z] = road.points[i]
+        const len = hypot(X - x, Z - z)
+        if (len < 1) continue
+        const dx = (X - x) / len, dz = (Z - z) / len
+        for (const s of [-1, 1]) {
+          const nx = -dz * s, nz = dx * s, off = road.width / 2 + 0.55
+          const at = (d, back = 0) => [x + dx * d + nx * (off + back), z + dz * d + nz * (off + back)]
+          const gap = (d) => {
+            const [fx, fz] = at(d), [qx, qz] = at(d, 1.7)
+            if (!inSquare(fx, fz) || reserved(fx, fz)) return false
+            if (plan.obstruction(fx, fz, 0.4) || plan.obstruction(qx, qz, 0.95)) return false
+            return !plan.street(fx, fz, 0.25) && !plan.street(qx, qz, 0.7)
+          }
+          const housed = (d) => {
+            const [qx, qz] = at(d, 1.7)
+            return !!plan.obstruction(qx, qz, 1.6)
+          }
+          let start = -1
+          for (let d = 0; d <= len + 1; d++) {
+            const free = d <= len && gap(d)
+            if (free && start < 0) start = d
+            if (free || start < 0) continue
+            const end = d - 1, length = end - start
+            const [sx, sz] = at(start), key = round(sx) * 4096 + round(sz)
+            const from = start
+            start = -1
+            if (length < 1 || seen.has(key)) continue
+            seen.add(key)
+            const within = inside(sx, sz)
+            const [mx, mz] = at((from + end) / 2, 6)
+            const town = within || housed(from - 2.2) || housed(end + 2.2) || !!plan.obstruction(mx, mz, 9)
+            let kind
+            if (within || (length <= 30 && town)) {
+              const h = hash(sx, sz, 1)
+              kind = within ? (h < 0.8 ? 'brick' : 'pale') : h < 0.5 ? 'pale' : h < 0.8 ? 'brick' : 'hedge'
+            } else if (!bank && length > 6) kind = 'hedge'
+            if (!kind) continue
+            const gates = []
+            if (kind === 'hedge') for (let g = 14 + 20 * hash(sx, sz, 2); g < length - 4; g += 34) gates.push(g)
+            else if (length > 3.4) for (let g = length > 24 ? 8 + 6 * hash(sx, sz, 2) : length * (0.3 + 0.4 * hash(sx, sz, 2)); g < length - 1.5; g += 22) gates.push(g)
+            // Stand a hand's breadth clear of the house at either end.
+            run(kind, at(from - 0.45), at(end + 0.45), gates.map((g) => g + 0.45))
+          }
+        }
+        yield
+      }
+    }
+
+    // 2. Behind the houses. Work on a grid one step wider than the square,
+    // so the turf can fade out at its edge wherever that falls.
+    const n = 14, step = side / n
+    const yard = new Uint8Array((n + 2) * (n + 2)), lean = new Float32Array(2 * (n + 2) * (n + 2))
+    for (let i = 0; i < n + 2; i++) {
+      for (let j = 0; j < n + 2; j++) {
+        const gx = c.x - side / 2 + (i - 0.5) * step, gz = c.z - side / 2 + (j - 0.5) * step
+        if (reserved(gx, gz) || plan.obstruction(gx, gz, 1.5) || plan.street(gx, gz, 2.6)) continue
+        // Count the walls within a dozen paces: a yard, not open country.
+        let walls = 0, wx = 0, wz = 0
+        for (let k = 0; k < 8; k++) {
+          const a = (k * PI) / 4
+          for (const d of [5.5, 11])
+            if (plan.obstruction(gx + cos(a) * d, gz + sin(a) * d, 0.3)) {
+              walls++
+              wx += cos(a) / d
+              wz += sin(a) / d
+              break
+            }
+        }
+        const k = i * (n + 2) + j
+        yard[k] = walls ? 2 : 1
+        lean[2 * k] = wx
+        lean[2 * k + 1] = wz
+      }
+      yield
+    }
+    // Rough October turf, worn bare towards the houses and the street.
+    const pos = [], tint = [], index = []
+    const bare = new T.Color(0xc7b08f), shade = new T.Color()
+    const sward = [0x7f8a3c, 0x8c8a48, 0x858a40, 0x968c4f].map((h) => new T.Color(h))
+    const corner = (i, j) => {
+      // A corner is green only where all four squares round it are yard.
+      const x = c.x - side / 2 + (i - 1) * step, z = c.z - side / 2 + (j - 1) * step
+      const full = i > 0 && j > 0 && i < n + 2 && j < n + 2 &&
+        yard[(i - 1) * (n + 2) + j - 1] > 1 && yard[i * (n + 2) + j - 1] > 1 && yard[(i - 1) * (n + 2) + j] > 1 && yard[i * (n + 2) + j] > 1
+      shade.copy(full ? sward[floor(hash(x, z, 4) * sward.length)] : bare)
+      pos.push(x, ground(x, z) - 0.02, z)
+      tint.push(shade.r, shade.g, shade.b)
+    }
+    for (let i = 1; i <= n; i++)
+      for (let j = 1; j <= n; j++) {
+        if (yard[i * (n + 2) + j] < 2) continue
+        const k = pos.length / 3
+        corner(i, j)
+        corner(i, j + 1)
+        corner(i + 1, j + 1)
+        corner(i + 1, j)
+        index.push(k, k + 1, k + 2, k, k + 2, k + 3)
+      }
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= n; j++) {
+        const k = i * (n + 2) + j
+        const gx = c.x - side / 2 + (i - 0.5) * step, gz = c.z - side / 2 + (j - 0.5) * step
+        const wx = lean[2 * k], wz = lean[2 * k + 1]
+        if (!yard[k]) continue
+        if (yard[k] === 1) {
+          // Open closes and pasture: a tree here and there.
+          if (!bank && !inside(gx, gz) && hash(gx, gz, 9) < 0.035) {
+            plants.tree(gx, 0, gz, 5 + 6 * hash(gx, gz, 10), pick(['elm', 'oak', 'ash', 'hawthorn']), true)
+            planted = true
+          }
+          continue
+        }
+        if (plan.obstruction(gx, gz, 2.1)) continue
+        const x = gx + (hash(gx, gz, 6) - 0.5) * 1.2, z = gz + (hash(gx, gz, 7) - 0.5) * 1.2
+        // Face away from the nearest wall, into the yard.
+        const turn = atan2(-wx, -wz) + (hash(gx, gz, 8) - 0.5) * 0.3
+        const y = ground(x, z)
+        const suburb = !inside(x, z)
+        const h = hash(gx, gz, 11)
+        const table = suburb
+          ? [[0.24, beds], [0.36, fruit], [0.44, woodpile], [0.5, privy], [0.57, washing], [0.62, coop], [0.66, skeps], [0.7, well], [0.75, muck]]
+          : [[0.14, beds], [0.24, fruit], [0.36, woodpile], [0.46, privy], [0.58, washing], [0.62, coop], [0.65, skeps], [0.71, well], [0.76, muck]]
+        const made = table.find(([limit]) => h < limit)?.[1]
+        if (made) made(x, y, z, turn)
+      }
+      yield
+    }
+    if (index.length) {
+      const geo = new T.BufferGeometry()
+      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+      geo.setAttribute('color', new T.Float32BufferAttribute(tint, 3))
+      geo.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2))
+      geo.setIndex(index)
+      geo.computeVertexNormals()
+      const turf = new T.Mesh(geo, stocks().ground)
+      turf.receiveShadow = true
+      turf.name = 'Yard turf'
+      group.add(turf)
+    }
+    function fruit(x, y, z) {
+      plants.tree(x, 0, z, 3.4 + 2.2 * r(), r() < 0.8 ? 'apple' : 'hawthorn', true)
+      planted = true
+      solids.push([x, z, x, z, 0.16])
+    }
+    function beds(x, y, z, turn) {
+      b.local(x, y, z, turn, () => {
+        mark(b, 0, 0.3, 0, 1.6, notes.beds)
+        for (let i = -1; i <= 1; i++) {
+          // A low ridge of dug soil, rounded at the edges.
+          b.ball(i * 1.12, 0.0, 0, 0.92, 0.2, 3.4, 0x6a5540, null, 8)
+          const crop = floor(r() * 5)
+          for (let k = 0; k < 9; k++) {
+            const zz = -1.45 + k * 0.36, xx = i * 1.12 + (r() - 0.5) * 0.34
+            if (crop === 0) {
+              // Coleworts: a loose head of blue-green leaves.
+              b.ball(xx, 0.2, zz, 0.3, 0.24, 0.3, 0x6f8f5a, [0, r() * 3, 0], 8)
+              b.ball(xx, 0.14, zz, 0.42, 0.1, 0.42, 0x5c7a4c, [0, r() * 3, 0], 8)
+            } else if (crop === 1) {
+              // Leeks.
+              for (const d of [-0.1, 0, 0.1]) b.box(xx + d, 0.3, zz, 0.03, 0.44, 0.012, 0x6e8b45, [0.25 * (r() - 0.5), r() * 3, 0.5 * d], 'base')
+            } else if (crop === 2) b.ball(xx, 0.15, zz, 0.26 + 0.1 * r(), 0.16, 0.26, r() < 0.5 ? 0x5d7a35 : 0x7a8a5a, [0, r() * 3, 0], 7)
+            else if (crop === 3 && k % 4 === 1) {
+              // Bean poles, the dry bine still clinging to them.
+              const top = [xx, 1.85, zz]
+              for (const [dx, dz] of [[-0.26, -0.15], [0.26, -0.15], [0, 0.3]]) {
+                b.rod([xx + dx, 0.05, zz + dz], top, 0.013, 0x8c7854, 4)
+                for (const f of [0.3, 0.5, 0.72]) b.ball(xx + dx * (1 - f), 0.05 + 1.8 * f, zz + dz * (1 - f), 0.15, 0.2, 0.15, f > 0.6 ? 0x8a7a4a : 0x7d7a48, [0, r() * 3, 0], 6)
+              }
+            } else if (crop === 4 && k % 3 === 1) {
+              // Pompions, ripe on the trailing vine.
+              b.ball(xx, 0.2, zz, 0.3, 0.24, 0.3, r() < 0.6 ? 0xc98a3a : 0xb9a24a, [0, r() * 3, 0], 9)
+              for (const d of [-0.3, 0.3]) b.ball(xx + d, 0.12, zz + d * 0.4, 0.34, 0.07, 0.3, 0x5f7a3a, [0, r() * 3, 0], 7)
+            }
+          }
+        }
+      })
+    }
+    function privy(x, y, z, turn) {
+      b.local(x, y, z, turn, () => {
+        mark(b, 0, 1.1, 0, 0.9, notes.privy, 1.1)
+        const c = pick(oak)
+        b.box(0, 1.0, 0, 1.0, 2.0, 1.0, 0x2a241d, null, 'base')
+        boards(0, -0.05, -0.55, 1.14, 2.0, c)
+        boards(-0.55, -0.05, 0, 1.14, 2.12, c, true)
+        boards(0.55, -0.05, 0, 1.14, 2.12, c, true)
+        // The door, with a lozenge cut in it for light, hung between posts.
+        for (const u of [-0.47, 0.47]) b.box(u, 1.1, 0.55, 0.1, 2.3, 0.1, 0x64594a, null, 'wood')
+        boards(0, 0.02, 0.56, 0.82, 1.86, 0x6a5c4b)
+        b.box(0, 1.5, 0.58, 0.12, 0.12, 0.012, 0x16130f, [0, 0, PI / 4], 'base')
+        for (const y of [0.35, 1.6]) b.box(0, y, 0.585, 0.8, 0.07, 0.02, 0x4d4338, null, 'wood')
+        // A pent roof of lapped boards, falling to the back.
+        for (let i = 0; i < 5; i++) b.box(0, 2.27 - i * 0.065, 0.62 - i * 0.31, 1.44, 0.03, 0.37, i % 2 ? 0x5a4f44 : 0x665a4c, [0.21, 0, 0], 'wood')
+      })
+      solids.push([x, z, x, z, 0.7])
+    }
+    function woodpile(x, y, z, turn) {
+      b.local(x, y, z, turn, () => {
+        mark(b, 0, 0.5, 0, 0.9, notes.wood)
+        const l = 1.6 + r() * 0.8, hgt = 0.7 + r() * 0.5
+        b.box(0, hgt / 2 - 0.03, 0, l, hgt, 0.5, 0x6e5640, null, 'wood')
+        for (let row = 0; row < 5; row++)
+          for (let i = 0; i < 8; i++) {
+            const xx = -l / 2 + 0.1 + (i * (l - 0.2)) / 7 + (row % 2) * 0.05
+            b.cyl(xx, 0.07 + (row * hgt) / 5.2, 0.25, 0.06 + r() * 0.02, 0.06, 0.04, 0xb0875a, 6, [PI / 2, 0, 0])
+          }
+        // A pentice of boards over it on two posts.
+        for (const s of [-1, 1]) b.box((s * l) / 2, 0.75, -0.3, 0.09, 1.6, 0.09, 0x6d6251, null, 'wood')
+        b.box(0, 1.5, -0.05, l + 0.3, 0.04, 0.9, 0x75695a, [0.3, 0, 0], 'wood')
+      })
+      solids.push([x, z, x, z, 0.6])
+    }
+    function washing(x, y, z, turn) {
+      b.local(x, y, z, turn, () => {
+        mark(b, 0, 1.3, 0, 1.5, notes.wash)
+        const l = 3.2 + r() * 1.2
+        for (const s of [-1, 1]) b.box((s * l) / 2, 0.98, 0, 0.08, 2.05, 0.08, 0x7d735f, [0, 0, s * 0.04], 'wood')
+        b.rod([-l / 2, 1.96, 0], [0, 1.86, 0], 0.008, 0x8a7f66, 4)
+        b.rod([0, 1.86, 0], [l / 2, 1.96, 0], 0.008, 0x8a7f66, 4)
+        for (let u = -l / 2 + 0.4; u < l / 2 - 0.5; ) {
+          const w = 0.34 + r() * 0.5, d = 0.45 + r() * 0.65
+          const top = 1.87 + 0.09 * abs(u + w / 2) / (l / 2)
+          // Each piece hangs doubled over the line, the back fall shorter.
+          const tone = pick(linen), back = d * (0.35 + 0.5 * r())
+          b.box(u + w / 2, top - d / 2, 0.012, w, d, 0.012, tone, [0.05 * r(), 0, 0.03 * (r() - 0.5)], 'base')
+          b.box(u + w / 2, top - back / 2, -0.012, w, back, 0.012, tone, [-0.05 * r(), 0, 0], 'base')
+          u += w + 0.08 + r() * 0.25
+        }
+      })
+      for (const s of [-1, 1]) {
+        const l = 1.9
+        solids.push([x + s * l * cos(turn), z - s * l * sin(turn), x + s * l * cos(turn), z - s * l * sin(turn), 0.1])
+      }
+    }
+    function coop(x, y, z, turn) {
+      b.local(x, y, z, turn, () => {
+        mark(b, 0, 0.4, 0, 0.8, notes.coop)
+        const tone = pick(oak)
+        b.box(0, 0.42, 0, 1.1, 0.58, 0.62, 0x2a241d, null, 'base')
+        boards(0, 0.12, -0.34, 1.2, 0.6, tone)
+        boards(-0.59, 0.12, 0, 0.7, 0.6, tone, true)
+        boards(0.59, 0.12, 0, 0.7, 0.6, tone, true)
+        b.box(0, 0.78, 0.02, 1.36, 0.04, 0.9, 0x5a4f44, [0.25, 0, 0], 'wood')
+        for (const s of [-1, 1]) for (const d of [-1, 1]) b.box(s * 0.55, 0.06, d * 0.3, 0.06, 0.14, 0.06, 0x64594a, null, 'wood')
+        for (let i = 0; i < 6; i++) b.box(-0.5 + i * 0.2, 0.42, 0.36, 0.03, 0.5, 0.02, 0x8a8071, null, 'wood')
+        b.box(0.75, 0.13, 0.2, 0.22, 0.03, 0.6, 0x7d735f, [-0.42, 0, 0], 'wood')
+      })
+      solids.push([x, z, x, z, 0.6])
+    }
+    function skeps(x, y, z, turn) {
+      b.local(x, y, z, turn, () => {
+        mark(b, 0, 0.7, 0, 0.9, notes.skeps)
+        b.box(0, 0.45, 0, 1.7, 0.06, 0.42, 0x7d735f, null, 'wood')
+        for (const s of [-1, 1]) b.box(s * 0.7, 0.21, 0, 0.07, 0.44, 0.36, 0x6d6251, null, 'wood')
+        for (let i = -1; i <= 1; i++) {
+          b.ball(i * 0.52, 0.66, 0, 0.4, 0.4, 0.4, i ? 0xc9aa5e : 0xb99a52, null, 7)
+          b.box(i * 0.52, 0.52, 0.19, 0.07, 0.04, 0.03, 0x2a2118, null, 'base')
+        }
+        for (const s of [-1, 1]) b.box(s * 0.85, 0.7, -0.28, 0.07, 1.45, 0.07, 0x6d6251, null, 'wood')
+        b.box(0, 1.38, -0.02, 2.0, 0.04, 0.85, 0x75695a, [0.3, 0, 0], 'wood')
+      })
+      solids.push([x, z, x, z, 0.75])
+    }
+    function well(x, y, z, turn) {
+      b.local(x, y, z, turn, () => {
+        mark(b, 0, 0.8, 0, 0.9, notes.well)
+        b.cyl(0, 0.4, 0, 0.66, 0.7, 0.86, 0xa59a86, 12, null, 'brick')
+        b.cyl(0, 0.82, 0, 0.5, 0.5, 0.03, 0x1e2320, 12)
+        for (const s of [-1, 1]) b.box(s * 0.74, 0.95, 0, 0.11, 1.9, 0.11, 0x6d6251, null, 'wood')
+        b.cyl(0, 1.7, 0, 0.07, 0.07, 1.4, 0x75695a, 7, [0, 0, PI / 2], 'wood')
+        b.rod([0.72, 1.7, 0], [0.95, 1.7, 0], 0.018, 0x2f2622, 4)
+        b.rod([0.95, 1.7, 0], [0.95, 1.45, 0], 0.018, 0x2f2622, 4)
+        b.rod([0.1, 1.66, 0], [0.1, 1.05, 0], 0.012, 0x8a7f66, 4)
+        b.cyl(0.1, 0.95, 0, 0.15, 0.12, 0.26, 0x6e5640, 8, null, 'wood')
+      })
+      solids.push([x, z, x, z, 0.85])
+    }
+    function muck(x, y, z) {
+      mark(b, x, y + 0.3, z, 0.9, notes.muck)
+      for (let i = 0; i < 6; i++) {
+        const a = i * 2.3, d = r() * 0.5
+        b.ball(x + d * cos(a), y - 0.03, z + d * sin(a), 0.9 + r() * 0.6, 0.4 + r() * 0.3, 0.8 + r() * 0.5, i % 2 ? 0x4d3f2e : 0x66573f, [0, r() * 3, 0], 5)
+      }
+      for (let i = 0; i < 7; i++) b.box(x + (r() - 0.5) * 1.1, y + 0.2 + r() * 0.15, z + (r() - 0.5) * 1.1, 0.35, 0.02, 0.05, 0xb39a5c, [r(), r() * 3, 0], 'base')
+    }
+
+    yield
+    b.complete({}, true)
+    // The builder's own meshes come first; the grove's follow.
+    const own = group.children.length
+    if (planted) {
+      plants.finish()
+      seat(group, own)
+    }
+    c.solids = solids
+    c.sway = planted ? plants.update : null
+    c.node = group
+    district.add(group)
+  }
+
+  // The grove plants at height nought. Raise its meshes onto the ground.
+  function seat(group, first) {
+    for (const mesh of group.children.slice(first)) {
+      const pos = mesh.geometry?.attributes.position
+      if (!pos) continue
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + height(pos.getX(i), pos.getZ(i)) + (bank ? 0.02 : 0.04))
+      pos.needsUpdate = true
+      mesh.geometry.computeBoundingSphere()
+      mesh.geometry.computeBoundingBox()
+    }
+  }
+  function retire(c) {
+    c.job = null
+    if (!c.node) return
+    c.node.removeFromParent()
+    for (const mesh of c.node.children) {
+      mesh.geometry?.dispose()
+      if (mesh.geometry?.attributes.flex) {
+        mesh.customDepthMaterial?.dispose()
+        mesh.material.dispose()
+      }
+    }
+    c.node = c.sway = c.solids = null
+  }
+  function square(i, j) {
+    const k = i * 4096 + j
+    if (!squares.has(k)) squares.set(k, { k, x: (i + 0.5) * side, z: (j + 0.5) * side, node: null, job: null, solids: null })
+    return squares.get(k)
+  }
+  let working = null
+  function start(c) {
+    const job = build(c)
+    c.job = {
+      next() {
+        const { done } = job.next()
+        if (done) c.job = null
+        return done
+      },
+    }
+  }
+
+  return {
+    update(p, instant) {
+      const i = floor(p.x / side), j = floor(p.z / side)
+      for (let u = -2; u <= 2; u++)
+        for (let v = -2; v <= 2; v++) {
+          const c = square(i + u, j + v)
+          if (c.node || c.job || hypot(c.x - p.x, c.z - p.z) > near) continue
+          start(c)
+          if (instant) while (c.job && !c.job.next()) continue
+        }
+      // One square is in hand at a time; give it a millisecond or two.
+      if (!working || !working.job) {
+        working = null
+        let best = Infinity
+        for (const c of squares.values())
+          if (c.job) {
+            const d = hypot(c.x - p.x, c.z - p.z)
+            if (d < best) {
+              best = d
+              working = c
+            }
+          }
+      }
+      if (working?.job) {
+        const until = performance.now() + 1.5
+        while (working.job && performance.now() < until) if (working.job.next()) break
+      }
+      for (const c of squares.values()) {
+        if ((c.node || c.job) && hypot(c.x - p.x, c.z - p.z) > far) retire(c)
+        else if (c.node && c.sway) c.sway(wind.value)
+      }
+    },
+    blocked(x, z, r = 0.28) {
+      const i = floor(x / side), j = floor(z / side)
+      for (let u = -1; u <= 1; u++)
+        for (let v = -1; v <= 1; v++) {
+          const c = squares.get((i + u) * 4096 + j + v)
+          if (!c?.solids) continue
+          for (const [a, b, A, B, t] of c.solids) {
+            const dx = A - a, dz = B - b, l = dx * dx + dz * dz
+            const k = l ? max(0, min(1, ((x - a) * dx + (z - b) * dz) / l)) : 0
+            if (hypot(x - a - dx * k, z - b - dz * k) < t + r) return true
+          }
+        }
+      return false
+    },
+    dispose() {
+      for (const c of squares.values()) retire(c)
+      working = null
+    },
+  }
+}

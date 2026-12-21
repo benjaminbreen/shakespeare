@@ -21,6 +21,7 @@
 //   height(x, z)        ground height in the quarter's axes
 //   paved(road)         whether a road is cobbled
 //   solid(x, z, r)      houses, monuments and fences
+//   walled(x, z)        whether a point is inside the City wall
 //   spots               places of note that a layer has made, for the layers
 //                       after it: { kind, x, z, a?, r?, ... } in quarter axes.
 //                       Push them when the layer is made, before any geometry.
@@ -49,11 +50,12 @@
 // Layers do not import each other. What one does that another should
 // notice goes through stir.js.
 import { grounds } from './grounds.js'
+import { yards } from './yards.js'
 import { loose } from './loose.js'
 import { animals } from './animals.js'
 import { townsfolk } from './townsfolk.js'
 
-const makers = [grounds, loose, animals, townsfolk]
+const makers = [grounds, yards, loose, animals, townsfolk]
 
 export function layers(context) {
   const list = makers.map((make) => make(context)).filter(Boolean)

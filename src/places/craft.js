@@ -736,7 +736,7 @@ export function stocks() {
   // damp hollows, straw and dung; a green sheet colour brings up rough
   // grass. Keyed to the world, so no patch repeats.
   const ground = mats.earth.clone()
-  ground.customProgramCacheKey = () => 'trodden-ground-2'
+  ground.customProgramCacheKey = () => 'trodden-ground-4'
   ground.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet })
     s.vertexShader =
@@ -749,11 +749,15 @@ export function stocks() {
         .replace(
           '#include <map_fragment>',
           `float turf=smoothstep(.58,.46,vColor.b/max(vColor.g,.001));
-       #include <map_fragment>
+       // The swatch is laid twice, turned and at two sizes that share no
+       // multiple, so its repeat never shows as squares from a height.
+       vec2 yard=mortar.xz;
+       vec4 lay=texture2D(map,vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)*.37);
+       vec4 relay=texture2D(map,vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)*.231+.37);
+       diffuseColor*=mix(lay,relay,.5);
        // The broad samples read a coarse level of the swatch, so its
        // grain does not show as blocks underfoot. The fine ones are
        // turned and pushed about so their repeat does not line up.
-       vec2 yard=mortar.xz;
        float broad=(textureLod(powder,yard*.031+.2,4.).r-.557)*3.6;
        float blot=(textureLod(powder,yard*.13+.6,2.).r-.557)*3.6;
        vec2 skew=vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)+.7*vec2(broad,blot);
@@ -768,7 +772,7 @@ export function stocks() {
        soil=mix(soil,vec3(.07,.045,.02),dung*.6);
        // Rough October grass, yellowing, with bare trodden patches.
        float blade=smoothstep(-.6,.5,fleck+.6*fine-.5*broad);
-       vec3 grass=mix(vec3(.2,.19,.07),vec3(.105,.15,.045),smoothstep(-.4,.5,blot+.5*broad+.3*fine))*(.92+.2*fleck);
+       vec3 grass=mix(vec3(.24,.215,.085),vec3(.135,.165,.055),smoothstep(-.4,.5,blot+.5*broad+.3*fine))*(.92+.2*fleck);
        soil=mix(soil,grass,turf*(.45+.45*blade));
        diffuseColor.rgb=soil*(1.-.2*waterFilm);
        float relief=(.016*fine+.011*fleck)*(1.-.5*turf)-.02*damp;`,

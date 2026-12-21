@@ -41,7 +41,7 @@ function grow(parent,c) {
         const p=x-width/2+width*i/4, q=p+width/4
         const y=fall(p)-.017, Y=fall(q)-.017
         b.face([p,y,z0],[p,y,z1],[q,Y,z1],[q,Y,z0],
-          i===0||i===3 ? 0x827444 : colour,'earth')
+          i===0||i===3 ? 0x827444 : colour,'ground')
       }
     }
     b.complete({},false)
