@@ -15,34 +15,57 @@ import { startFront } from './game/front.js'
 import { startHud } from './game/hud.js'
 import { startMap } from './game/map.js'
 import { openBankside, buildBankside, buildWherry, finishBankside } from './places/bankside.js'
+import { prepareAtlas } from './london/undergrowth-atlas.js'
+import { prepareStocks } from './places/craft.js'
+import { drive, atOnce } from './game/slices.js'
+import { warmUp } from './game/warm.js'
 
-// The canvas, scene, camera and renderer. Bankside's group goes into the
-// scene before the sky and its buildings after, so that everything is
-// made in the same order as before.
-startStage()
-openBankside()
-startSky()
-buildBankside()
-// Will, the wherry and its ferryman, Will's shadow, then the people of Bankside.
-startWill()
-buildWherry()
-shadeWill()
-finishBankside()
-startHearing()
-// The first place: Bankside, a fitting, or the walk the address names.
-// A room shortcut starts at its door even if there is a saved City walk.
-const room = document.body.dataset.room
-if (room && !params.has('place') && !params.has('room')) params.set('room', room)
-startTravel()
-startInput()
-drawHud()
-startHud()
-startMap()
-startPointer()
-startHooks()
-startLoop()
-startSettings()
-resume()
-startWriting()
-// The title screen, over the street already drawn behind it.
-startFront()
+// Built in order, in slices (game/slices.js). Each `yield` is a place where
+// the page may draw and answer before the next part.
+function* boot() {
+  // The canvas, scene, camera and renderer. Bankside's group goes into the
+  // scene before the sky and its buildings after, so that everything is
+  // made in the same order as before.
+  startStage()
+  openBankside()
+  yield
+  // Every builder draws with these.
+  yield* prepareStocks()
+  yield
+  yield* prepareAtlas()
+  yield
+  startSky()
+  yield
+  yield* buildBankside()
+  // Will, the wherry and its ferryman, Will's shadow, then the people of Bankside.
+  yield* startWill()
+  yield
+  buildWherry()
+  yield
+  shadeWill()
+  yield
+  finishBankside()
+  startHearing()
+  yield
+  // The first place: Bankside, a fitting, or the walk the address names.
+  // A room shortcut starts at its door even if there is a saved City walk.
+  const room = document.body.dataset.room
+  if (room && !params.has('place') && !params.has('room')) params.set('room', room)
+  yield* startTravel()
+  yield
+  startInput()
+  drawHud()
+  startHud()
+  startMap()
+  startPointer()
+  startHooks()
+  yield
+  if (!atOnce) yield* warmUp()
+  startLoop()
+  startSettings()
+  resume()
+  startWriting()
+  // The title screen, over the street already drawn behind it.
+  startFront()
+}
+drive(boot())

@@ -746,6 +746,10 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       scenery?.update(p, instant)
       fronts.update(p, instant)
     },
+    *arrive(p) {
+      if (scenery?.arrive) yield* scenery.arrive(p)
+      yield* fronts.arrive(p)
+    },
     open: scenery?.open || (() => false),
     stats: () => ({ ...fronts.stats(), ...entries.stats() }),
   }

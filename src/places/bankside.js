@@ -4,7 +4,7 @@ import { strand } from '../bankside/strand.js'
 import { shelfHeight, wharves } from '../world/strand.js'
 import { bounds, core, banksideName, roseDoor, towpath } from '../bankside/plan.js'
 import { pier, swimmable, reachOpen, southHeight, westWater, eastWater } from '../world/riverways.js'
-import { buildQuarter } from '../london/city.js'
+import { prepareQuarter } from '../london/city.js'
 import { bridgeDeck, bridgeScreen } from '../bridge/plan.js'
 // Bankside: the lane, the Crow, the quay and the river reach, the wherry
 // and its ferryman. The people who live here and their day are
@@ -18,8 +18,8 @@ import * as T from 'three'
 import { placeCargo } from './street-cargo.js'
 import { footrest, pull } from '../rowing.js'
 import { floatHull, berths, swing, wherryCourse, rowingAt } from '../thames-water.js'
-import { makeReach, makeWherry } from '../reach.js'
-import { makeLane } from '../lane.js'
+import { prepareReach, makeWherry } from '../reach.js'
+import { prepareLane } from '../lane.js'
 import { quay, inn } from '../inn.js'
 import { G, PI, sin, hypot, abs, min, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
@@ -238,20 +238,30 @@ export function openBankside() {
   G.place = bank
 }
 
-export function buildBankside() {
+export function* buildBankside() {
   // The City fills the north bank from the far end of its western river
   // front to the far end of its eastern one (src/south/walk.js).
-  reach = makeReach(bankside, true)
-  extension = buildQuarter(bankside, 'bank')
+  reach = yield* prepareReach(bankside, true)
+  yield
+  extension = yield* prepareQuarter(bankside, 'bank')
+  yield
   bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
+  yield
   const loads = []
   const fronts = frontages(bankside, 'bank', 185)
-  lane = makeLane(bankside, block, bank.entries.register, loads, fronts)
+  yield
+  lane = yield* prepareLane(bankside, block, bank.entries.register, loads, fronts)
+  yield
   bank.stream = {
     stats: () => ({ ...fronts.stats(), ...bank.entries.stats() }),
     sleep() {
       fronts.sleep()
       extension.dispose()
+    },
+    *arrive(p) {
+      const [x, z] = toLocal(p.x, p.z)
+      yield* fronts.arrive({ x, z })
+      yield* extension.arrive({ x, z })
     },
     update(p, instant) {
       const [x, z] = toLocal(p.x, p.z)
@@ -260,13 +270,19 @@ export function buildBankside() {
       extension.update(at, instant)
     },
   }
+  yield
   bank.entries.below.push(undercroft(bankside, block))
   bank.entries.finish()
   bank.course = { decks: bank.entries.decks, get scale() { return G.will.height }, clear: (x, z) => bank.free(x, z, 0.29) }
+  yield
   room = inn(bankside, block)
+  yield
   quay(bankside, loads)
+  yield
   strand(bankside, block, loads)
+  yield
   fitCargo(loads)
+  yield
   nearby = neighbourhood(quayBlocks)
 }
 

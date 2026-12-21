@@ -14,6 +14,7 @@ import { channels, circuit } from './plan.js'
 import { smithfield } from './smithfield.js'
 import { dressing } from './dressing.js'
 import { tiled } from '../world/chunks.js'
+import { finishBuild } from '../world/build.js'
 
 const {ceil,floor,hypot,abs,min,max}=Math
 // The quarters that stand now, so a place's town can find its streets.
@@ -204,6 +205,11 @@ function walled(x,z) {
 // The survey holds no plots there, so without it the layers leave that
 // ground alone (heart.js).
 export function buildQuarter(root,id,site=null) {
+  return finishBuild(prepareQuarter(root,id,site))
+}
+
+// The same, a part at a time.
+export function* prepareQuarter(root,id,site=null) {
   const bank=id==='bank', plan=quarter(id)
   const core=site&&!bank?heart({plan,blocks:site.blocks,seed:site.seed,surface:site.surface}):null
   const height=bank?()=>frame.y:fall
@@ -215,11 +221,15 @@ export function buildQuarter(root,id,site=null) {
     district.position.set(-frame.z,-frame.y,frame.x)
   } else {
     surfaces(district,plan.roads,plan.plots)
+    yield
     masonry(district,plan)
+    yield
     fences=smithfield(district,fall,channelSurface)
+    yield
   }
   // The wall's batch runs the whole circuit.
   tiled(district)
+  yield
   // The long streets use the same houses, near and far, as Cheapside
   // (places/fronts.js). A lot here is centred on its footprint; the
   // builder's origin is the middle of the street wall.
@@ -230,7 +240,9 @@ export function buildQuarter(root,id,site=null) {
   // What stands in the street (dressing.js) is made a 40 m cell at a
   // time as Will comes near, and dropped behind him.
   const cells=new Map(), dressed=new Set()
+  let laid=0
   for(const lot of plan.plots) {
+    if(++laid%60===0)yield
     const s=Math.sin(lot.angle), c=Math.cos(lot.angle)
     const x=lot.x+s*lot.depth/2, z=lot.z+c*lot.depth/2
     const y=height(x)
@@ -265,6 +277,7 @@ export function buildQuarter(root,id,site=null) {
       design:{...model,open:[clear(-1),clear(1)]},
     },false,water?riverside:null)
   }
+  yield
   chimneySmoke(district,smoking)
   const sights=plan.buildings.map(p=>({p}))
   function show(s) {
@@ -285,12 +298,14 @@ export function buildQuarter(root,id,site=null) {
   }
 
   const garden=bank?null:plant(district)
+  yield
   // People, animals, loose things and special grounds (layers.js).
   // Houses, monuments and fences, and what the layers have built to stay:
   // garden walls, stalls, churchyard walls. Not what moves.
   let lively=null
   const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r) || !!lively?.fixed(x,z,r)
-  lively=layers({
+  yield
+  lively=yield* layers({
     id,bank,district,plan,cells,size,height,solid,spots:[],
     heart:core,
     walled:bank?()=>false:walled,
@@ -324,6 +339,17 @@ export function buildQuarter(root,id,site=null) {
     houses.update({x,z},instant)
     furnish(x,z,instant)
   }
+  // What arriving at a point builds at once, in parts.
+  function* arrive(p) {
+    if(!district.parent)root.add(district)
+    const x=bank?frame.x-p.z:p.x, z=bank?frame.z+p.x:p.z
+    yield* lively.arrive({x,z})
+    garden?.update(x,z,true)
+    yield
+    for(const s of sights)if(!s.node && hypot(s.p.x-x,s.p.z-z)<(s.p.kind==='tower'?305:174)){show(s);yield}
+    yield* houses.arrive({x,z})
+    while(furnish(x,z,false))yield
+  }
   // One cell is built per call unless everything is wanted at once.
   function furnish(x,z,instant) {
     for(const c of dressed)if(hypot(c.x-x,c.z-z)>96){
@@ -338,11 +364,12 @@ export function buildQuarter(root,id,site=null) {
       c.node=dressing({x:c.x,z:c.z,size,lots:c.lots,roads:plan.roads,height,bank,unpaved:r=>!bank&&!paved(r)})
       if(c.node)district.add(c.node)
       dressed.add(c)
-      if(!instant)return
+      if(!instant)return true
     }
   }
   const made={
     update,
+    arrive,
     attach:host=>lively.attach(host),
     // The place's rule for where a body may stand, for the heart (heart.js).
     ways:rule=>core?.ways(rule),

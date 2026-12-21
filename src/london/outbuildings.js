@@ -21,6 +21,7 @@ import { mark, unmark } from '../things/labels.js'
 import { marginsNow } from './margins.js'
 import { whole } from './heart.js'
 import { Slab } from './slab.js'
+import { finishBuild } from '../world/build.js'
 
 const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt, PI } = Math
 const side = 64, near = 96, far = 128
@@ -102,7 +103,7 @@ const inside = (q, x, z, r) => {
   return abs(u * c - v * s) < q.w / 2 + r && abs(u * s + v * c) < q.d / 2 + r
 }
 
-export function outbuildings(given) {
+export function* outbuildings(given) {
   // The survey and the hand-built heart of the City as one plan (heart.js).
   const context = whole(given)
   const { bank, district, plan, height, solid, walled, spots, heart } = context
@@ -142,13 +143,22 @@ export function outbuildings(given) {
   const live = new Set()
   // Plans the back premises of some lots and adds them to what stands.
   function settle(lots) {
+    finishBuild(settleSteps(lots))
+  }
+  function* settleSteps(lots) {
     const proposed = []
-    for (const lot of lots) proposed.push(...propose(lot))
+    let n = 0
+    for (const lot of lots) {
+      proposed.push(...propose(lot))
+      if (++n % 40 === 0) yield
+    }
     // Where two houses would build on the same ground, the house with the
     // higher draw keeps it: attached ranges first, then the rest. The order
     // depends on the plan alone.
     proposed.sort((p, q) => p.rank - q.rank)
+    yield
     for (const it of proposed) {
+      if (++n % 40 === 0) yield
       const clash = nearby(it, 2, (o) => {
         if (o.lot === it.lot) return false
         const m = o.attached && it.attached ? 0.12 : 1.1
@@ -183,7 +193,7 @@ export function outbuildings(given) {
       }
     }
   }
-  settle(plan.plots.filter((lot) => !lot.heart))
+  yield* settleSteps(plan.plots.filter((lot) => !lot.heart))
   // The heart of the City is planned when the place has said where its
   // streets are (heart.js), which it cannot until it is built.
   let waiting = heart ? plan.plots.filter((lot) => lot.heart) : null

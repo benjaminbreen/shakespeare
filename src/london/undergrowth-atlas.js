@@ -5,6 +5,7 @@
 // ellipses twice as tall as wide) so they look right laid flat on a square.
 // Everything is seeded, so the atlas is the same on every run.
 import * as T from 'three'
+import { finishBuild } from '../world/build.js'
 
 export const columns = 8
 export const rows = 4
@@ -1339,7 +1340,7 @@ const painters = [tussock, deadgrass, fieldgrass, nettle, dock, thistle, teasel,
 
 // Copy colour into transparent pixels from their nearest opaque neighbour so
 // mipmapping does not pull in black fringes. Alpha stays 0.
-function bleed(ctx) {
+function* bleed(ctx) {
   const img = ctx.getImageData(0, 0, SIZE, SIZE)
   const d = img.data
   const filled = new Uint8Array(SIZE * SIZE)
@@ -1351,6 +1352,7 @@ function bleed(ctx) {
     filled[i] = 1
   }
   for (let pass = 0; pass < 6; pass++) {
+    yield
     for (let y = 0; y < SIZE; y++) {
       const row = y * SIZE
       for (let x = 0; x < SIZE; x++) {
@@ -1376,6 +1378,11 @@ function bleed(ctx) {
 let atlas = null
 
 export function plantAtlas() {
+  return atlas || finishBuild(prepareAtlas())
+}
+
+// The same, a plant at a time, for the game as it opens.
+export function* prepareAtlas() {
   if (atlas) return atlas
   const canvas = document.createElement('canvas')
   canvas.width = SIZE
@@ -1383,8 +1390,13 @@ export function plantAtlas() {
   g = canvas.getContext('2d')
   g.lineJoin = 'round'
   g.lineCap = 'round'
-  painters.forEach((fn, i) => paintTile(i, fn))
-  bleed(g)
+  const ctx = g
+  for (let i = 0; i < painters.length; i++) {
+    g = ctx
+    paintTile(i, painters[i])
+    yield
+  }
+  yield* bleed(ctx)
   atlas = new T.CanvasTexture(canvas)
   atlas.colorSpace = T.SRGBColorSpace
   atlas.anisotropy = 4

@@ -354,9 +354,9 @@ const recesses = [
   { x: 8.26 * bay, side: 1, what: 'cage' },
 ]
 
-function shops(b, near) {
+function* shops(b, near) {
   const signs = new Set([3, 12, 25])
-  lots.forEach((lot, index) => {
+  for (const [index, lot] of lots.entries()) {
     const { x0, x1, side, row, i } = lot
     const width = x1 - x0,
       x = (x0 + x1) / 2
@@ -396,7 +396,8 @@ function shops(b, near) {
         b.box(0, 2.5, 1.03, width * 0.74, 0.16, 0.035, cloth, null, 'cloth')
       }
     })
-  })
+    yield
+  }
 }
 
 // The back range of one house, in the house's own frame: front at z = 0
@@ -1131,11 +1132,13 @@ function wheels(root) {
 
 // ---------------------------------------------------------------- whole
 
-function structure(b, near) {
+function* structure(b, near) {
   for (let i = 0; i < spans; i++) {
     if (i) pier(b, i * bay, near)
     arch(b, i, near)
+    yield
   }
+  yield
   abutments(b, near)
   const gates = [stoneGate, nonsuch]
   const seams = [0, spans, leaf[0], ...stoneGate, ...nonsuch, ...shopRows.flatMap(([a, c]) => [a, c])]
@@ -1148,22 +1151,29 @@ function structure(b, near) {
     const built = [...gates, ...shopRows].some(([u, v]) => t > u && t < v)
     pavement(b, a * bay, c * bay, !built)
   }
+  yield
   stoneGateHouse(b, near)
+  yield
   nonsuchHouse(b, near)
+  yield
   chapel(b, near)
   for (const r of recesses) recess(b, r, near)
+  yield
   waterworks(b, near)
+  yield
   mills(b, near)
+  yield
   for (const lot of lots) if (lot.over && lot.side < 0) overpass(b, lot.x0, lot.x1, near)
 }
 
-export function londonBridge(scene) {
+export function* londonBridge(scene) {
   const root = new T.Group()
   root.name = 'London Bridge'
   root.position.set(bridgeZ - frame.z, -frame.y, 0)
   root.rotation.y = -frame.turn
   scene.add(root)
   wheels(root)
+  yield
   // From across a neighbourhood the whole bridge is one Skyline draw;
   // nearer, one mesh per material.
   const street = new T.LOD()
@@ -1173,9 +1183,10 @@ export function londonBridge(scene) {
     const group = new T.Group()
     group.position.copy(street.position).negate()
     const b = near ? new Frame(group) : new Skyline(group)
-    structure(b, near)
-    shops(b, near)
+    yield* structure(b, near)
+    yield* shops(b, near)
     b.complete(near ? {} : { skyline: skylineMaterial() }, near)
+    yield
     street.addLevel(group, near ? 0 : 92, 0.08)
   }
 }

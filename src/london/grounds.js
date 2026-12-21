@@ -17,12 +17,18 @@ import { rng } from '../world/random.js'
 import { Group } from 'three'
 import { Frame } from '../places/craft.js'
 import { castAsOne } from '../world/chunks.js'
+import { finishBuild } from '../world/build.js'
 
 const { abs, cos, sin, hypot, max, floor } = Math
 
 // Sites are planned once per quarter; the plan never changes.
 const planned = new Map()
 export function sitesFor(context) {
+  return planned.get(context.id) || finishBuild(prepareSites(context))
+}
+
+// The same, one kind of ground at a time.
+export function* prepareSites(context) {
   if (planned.has(context.id)) return planned.get(context.id)
   const g = ground(context), list = []
   const add = (s) => {
@@ -41,17 +47,28 @@ export function sitesFor(context) {
     list.push(s)
   }
   if (context.bank) {
+    yield
     inns(g, add, context)
+    yield
     marketPlan(g, add, context, markets.bank)
+    yield
     churchyards(g, add, context)
+    yield
     edges(g, add, context)
+    yield
     curiosities(g, add, context)
   } else {
+    yield
     inns(g, add, context)
+    yield
     churchyards(g, add, context)
+    yield
     fields(g, add, context)
+    yield
     marketPlan(g, add, context, markets.city)
+    yield
     edges(g, add, context)
+    yield
     curiosities(g, add, context)
   }
   planned.set(context.id, list)

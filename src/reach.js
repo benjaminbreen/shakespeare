@@ -5,6 +5,7 @@ import { floatHull, level as water, wakes, registerHull, hulls } from './thames-
 import { moorings, wildfowl } from './london/river-life.js'
 import { gustGLSL } from './world/air.js'
 import { londonBridge } from './bridge/span.js'
+import { finishBuild } from './world/build.js'
 
 // One flat-shaded batch per moving hull or stretch of town. Dimensions are
 // compressed across the river, especially the number of bridge bays.
@@ -1482,9 +1483,14 @@ export function ship({ ensign = 'george', coal: coals = false } = {}) {
 }
 
 export function makeReach(scene, real = false) {
+  return finishBuild(prepareReach(scene, real))
+}
+
+// The same, a part at a time, for the game as it opens.
+export function* prepareReach(scene, real = false) {
   let seed = 1593
   const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  if (real) londonBridge(scene)
+  if (real) yield* londonBridge(scene)
   else {
     labBackdrop(scene, r)
     distantBridge(scene, r)

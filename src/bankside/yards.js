@@ -240,10 +240,11 @@ function stableHorse(scene, block) {
   }
 }
 
-export function yards(scene, block, cargo) {
+export function* yards(scene, block, cargo) {
   const b = new Frame(scene),
     r = rng(12203)
   const green = grove(scene, 41211)
+  yield
   fringe(b, block)
   const drain = (z, crossings) =>
     watercourse(
@@ -257,15 +258,20 @@ export function yards(scene, block, cargo) {
       crossings.map((x) => [71 + x, x === -2 ? 5.3 : 2.93]),
       false, u => maidenAt(u - 71) - 71,
     )
+  yield
   drain(67, [-50, -33, -16, -2, 14, 30, 47, 64])
+  yield
   drain(75, [-50, -33, -2, 14, 31, 47, 64])
   // Branch drains bend around the orchard. The cross path runs over
   // plank bridges at the two points shared with the garden track.
   const creeks = rng(474)
+  yield
   watercourse(b, block, green, creeks, -17, 80, 39, [[17,3.2],[30,1.8]], true,
     u => 1.8 * Math.sin((u-17) * .19))
+  yield
   watercourse(b, block, green, creeks, 38, 78, 41, [[20,3.2],[34,1.75]], true,
     u => .16 * (u - 20) + Math.sin((u - 20) * .2))
+  yield
   watercourse(
     b,
     block,
@@ -282,12 +288,19 @@ export function yards(scene, block, cargo) {
     true,
   )
   const horse = stableHorse(scene, block)
+  yield
   sheds(b, block, 171, 72, 4, 3, 5, true)
+  yield
   sheds(b, block, -59, 37, 3, 3.4, 4.8)
+  yield
   sheds(b, block, 32, 46, 3, 3.11, 4.71)
+  yield
   sheds(b, block, 28, 90, 4, 3.23, 5)
+  yield
   sheds(b, block, -36, 60, 2, 3.6, 4.2)
+  yield
   sheds(b, block, 115, 110, 3, 3.33, 5.1)
+  yield
   sheds(b, block, 177, 35, 2, 2.81, 4.9)
 
   // Two long fishponds to the west of the Bear Garden.
@@ -452,6 +465,7 @@ export function yards(scene, block, cargo) {
     green.patch(x, z, 1.31, 24)
     block(x - 0.26, z - 0.26, x + 0.26, z + 0.26).top = 5
   }
+  yield
   outskirts(scene, block, green)
   for (let i = 0; i < 13; i++)
     green.tree(-91 + r() * 5, 0, 42 + i * 6 + r() * 3, 5 + r() * 10, i % 3 ? 'poplar' : 'oak', true)

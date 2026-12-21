@@ -66,7 +66,7 @@
 //
 // Layers do not import each other. What one does that another should
 // notice goes through stir.js.
-import { grounds } from './grounds.js'
+import { grounds, prepareSites } from './grounds.js'
 import { outbuildings } from './outbuildings.js'
 import { yards } from './yards.js'
 import { undergrowth } from './undergrowth.js'
@@ -79,7 +79,7 @@ import { townsfolk } from './townsfolk.js'
 // their walls.
 const makers = [grounds, outbuildings, yards, undergrowth, loose, animals, townsfolk]
 
-export function layers(context) {
+export function* layers(context) {
   // While the layers are being made the quarter cannot yet ask them what
   // they have built, so each layer sees the fixed things of the layers
   // made before it through its own context.solid. Once all are made the
@@ -89,14 +89,26 @@ export function layers(context) {
   for (const make of makers) {
     const made = list.slice()
     const solid = (x, z, r = 0.28) => context.solid(x, z, r) || (making && made.some((l) => l.fixed && l.blocked(x, z, r)))
-    const l = make({ ...context, solid })
+    const given = { ...context, solid }
+    if (make === grounds) yield* prepareSites(given)
+    let l = make(given)
+    // A layer that takes long to plan is written as a generator.
+    if (l?.next) l = yield* l
     if (l) list.push(l)
+    yield
   }
   making = false
   let host = null
   return {
     update(p, instant) {
       for (const l of list) l.update?.(p, instant)
+    },
+    // The first view, a layer at a time.
+    *arrive(p) {
+      for (const l of list) {
+        l.update?.(p, true)
+        yield
+      }
     },
     attach(next) {
       if (host) this.detach()

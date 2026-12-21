@@ -98,9 +98,24 @@ export function road(solids, plan = {}) {
   if (!plan) return { nearby, clear, line, outside }
   const { area = () => true, posts: extra = [], junctions = {} } = plan
   const posts = []
+  // Posts within .16 m of one another are one post. They are looked up in
+  // squares of that size: testing each against every other was a tenth of a
+  // second in a large zone.
+  const near = new Map(), square = (x, z) => x * 1048576 + z
+  function taken(x, z) {
+    const i = Math.floor(x / 0.16), j = Math.floor(z / 0.16)
+    for (let u = i - 1; u <= i + 1; u++)
+      for (let v = j - 1; v <= j + 1; v++)
+        if (near.get(square(u, v))?.some((a) => distance(a, { x, z }) < 0.16)) return true
+    return false
+  }
   function node(x, z, junction = false) {
-    if (clear({ x, z }) && (junction || area(x, z)) && !posts.some((a) => distance(a, { x, z }) < 0.16))
-      posts.push({ x, z })
+    if (clear({ x, z }) && (junction || area(x, z)) && !taken(x, z)) {
+      const post = { x, z }, k = square(Math.floor(x / 0.16), Math.floor(z / 0.16))
+      posts.push(post)
+      if (!near.has(k)) near.set(k, [])
+      near.get(k).push(post)
+    }
   }
   for (const b of blocks)
     for (const x of [b.x - 0.55, b.X + 0.55]) for (const z of [b.z - 0.55, b.Z + 0.55]) node(x, z)

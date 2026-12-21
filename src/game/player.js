@@ -2,7 +2,7 @@ import { vitality } from '../world/vitality.js'
 // Will: his figure, where he is put down, and how the keys steer him.
 // The town of the place he is in (src/town/) walks, climbs and poses him,
 // the same in every place. A ride takes him out of it and seats him.
-import { makePerson } from '../players.js'
+import { makePerson, personSteps } from '../players.js'
 import { unpack, castFromLink } from '../people.js'
 import { contact } from '../inn.js'
 import { G, PI, sin, cos, hypot, min, max, clamp, vec } from './session.js'
@@ -22,10 +22,12 @@ export function townsperson(kind, slot) {
   )
 }
 
-export function startWill() {
+export function* startWill() {
   fitting = unpack(location.hash)
   wardrobe = castFromLink(location.hash)
-  G.will = fitting ? makePerson(fitting.kind, fitting.slot, fitting, true) : townsperson('will', 36)
+  G.will = fitting
+    ? yield* personSteps(fitting.kind, fitting.slot, fitting, true)
+    : yield* personSteps('will', 36, wardrobe?.find((d) => d.slot === 36))
   G.p = G.will.root.position
 }
 
@@ -55,7 +57,8 @@ export function place(x, z, a, tilt, level, onFoot = false) {
   G.yaw = a
   G.pitch = tilt
   G.will.root.rotation.y = PI - a
-  if (!onFoot) G.place.stream?.update(G.p, true)
+  // A game still opening builds the view in parts afterwards (travel.js).
+  if (!onFoot && !G.arriving) G.place.stream?.update(G.p, true)
   G.moving = 0
   if (!onFoot) G.boom = G.zoom
 }

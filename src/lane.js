@@ -9,10 +9,16 @@ import { Frame, stocks, wet, glow, wind, timber as frameOf, muck } from './place
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
+import { finishBuild } from './world/build.js'
 
 // Our local carpenter faces out along v. u runs across a shopfront.
 // Faces are batched by finish, including the dressed stone and window leads.
 export function makeLane(scene, block, register, cargo, fronts) {
+  return finishBuild(prepareLane(scene, block, register, cargo, fronts))
+}
+
+// The same, a part at a time, for the game as it opens.
+export function* prepareLane(scene, block, register, cargo, fronts) {
   // Says what a thing is, for the pointer. pt is a placed point.
   const label = (pt, r, thing, tall) => mark({ root: scene }, pt.x ?? pt[0], pt.y ?? pt[1], pt.z ?? pt[2], r, thing, tall)
   // Keep the street layout independent of the joinery inside each door.
@@ -119,6 +125,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
   const frame =
     (x, z, sx = 0, sz = 1) =>
     (u, y, v = 0) => [x + u * sz + v * sx, y, z - u * sx + v * sz]
+  yield
   const W = frame(0, 0)
   function box(P, x, y, z, w, h, d, col, mat = 'oak', shade = 1) {
     const a = x - w * 0.5,
@@ -401,8 +408,11 @@ export function makeLane(scene, block, register, cargo, fronts) {
       noise(c, n, 0.47)
     })
   }
+  yield
   guild('crow', 0)
+  yield
   guild('pike', 1)
+  yield
   guild('sun', 2)
   function hanging(P, x, y, which) {
     const w = which === 'crow' ? 1.33 : 0.92,
@@ -1006,17 +1016,27 @@ export function makeLane(scene, block, register, cargo, fronts) {
     }
   }
 
+  yield
   house(-4, 12, 1, 0, 8, 9, 3, { inn: true, lime: 0xfbd492 })
+  yield
   house(-4.24, 19.49, 1, 0, 6.8, 8.33, 2, { brick: true, shop: 0x9d4333, paint: 0x4a5a44 })
+  yield
   house(-3.88, 26.45, 1, 0, 6.94, 8.65, 3, { lime: 0xf3c39f, paint: 0x54402e, sign: 'sun' })
+  yield
   house(-4.16, 33.31, 1, 0, 6.59, 9, 2, { lime: 0xfdf2cd })
+  yield
   house(4.72, 10.13, -1, 0, 7.29, 8.52, 2, { lime: 0xffefd1, corner: -1, shop: 0xb23a22, paint: 0x7d3a27 })
+  yield
   house(4.06, 17.37, -1, 0, 7.08, 8.9, 3, { lime: 0xf8d0a0, brick: true, sign: 'pike' })
+  yield
   house(4.39, 24.04, -1, 0, 6.11, 8.45, 2, { lime: 0xe8c8a0, shop: 0x3a7260 })
+  yield
   house(3.95, 30.61, -1, 0, 6.91, 9.2, 3, { paint: 0xb05a32 })
+  yield
   house(4.25, 37.14, -1, 0, 6.02, 8.8, 2, { quality: 1 })
   // The old end stop now looks out on a side yard. Keep the street lab's
   // short version and skyline, and preserve the addresses on both quays.
+  yield
   house(register ? 23 : -0.36, register ? 26 : 36.99, 0, -1, 8.97, 10, 2,
     { brick: true, lime: 0xffeac4, paint: 0x8a3526, sign: 'sun', previousId: 'bank.69003108.-36.3699' })
   for (const s of [-1, 1]) {
@@ -1048,6 +1068,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
   }
 
   // Casks, stacked boxes, a few long planks and coils beside the water.
+  yield
   for (const [x, z] of [
     [-5.89, 1.23],
     [8.68, 1.21],
@@ -1074,6 +1095,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
       )
     solid(W, x + 0.57, z - 0.693, 2.64, 0.365)
   }
+  yield
   cask(W, -11.74, 7.24, 0.42, 1.133)
   crate(W, -12.58, 7.37, 0, 0.73)
   crate(W, 6.15, 5.91, 0, 0.82)
@@ -1092,7 +1114,9 @@ export function makeLane(scene, block, register, cargo, fronts) {
       t += w + R(0.019, 0.06)
     }
   }
+  yield
   wash(17.68, 6.192, 19.48, [0xffffec, 0xffe3b4, 0xb23d21, 0xcedecc])
+  yield
   wash(31.48, 5.659, 29.72, [0x913c27, 0xe3ccac, 0x46716b, 0xffedc7])
   // The wet ground is mixed in world space. Ripples and grit break up the cart tracks.
   const ground = new T.MeshPhongMaterial({
@@ -1202,6 +1226,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
   pavement.receiveShadow = true
   scene.add(pavement)
   // A little straw, fallen autumn foliage, shells and grit collect by the walls.
+  yield
   for (let i = 0; i < 2661; i++) {
     let x = R(-34, 34),
       z = R(0.14, 6.27)
@@ -1239,6 +1264,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
   }
   waresFrame.complete()
   if (!cargo) placeCargo(scene, loads)
+  yield
   for (const [key, B] of Object.entries(batches)) {
     const geo = new T.BufferGeometry()
     for (const [src, name, n] of [
@@ -1299,7 +1325,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
       }
     }
   }
-  const yards = register && southwark(scene, block, register, loads, fronts)
+  const yards = register && (yield* southwark(scene, block, register, loads, fronts))
   return (t, dt, x, z) => {
     clothClock.value = t
     yards?.(t, x, z)

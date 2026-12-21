@@ -165,6 +165,30 @@ export function frontages(root, district, horizon = 148) {
       }
     }
   }
+  // What an arrival builds at once (`scan` with `instant`), a house at a
+  // time, for a game still opening. The update that follows finds it built.
+  function* arrive({ x, z }) {
+    const rows = new Set(longViews)
+    for (const tile of query(...plotPoint(district, x, z), horizon + 24))
+      for (const row of tile.items) rows.add(row)
+    for (const row of rows) {
+      let d2 = Infinity
+      for (const l of row.lots) d2 = Math.min(d2, (l.x-x)**2 + (l.z-z)**2)
+      const d = Math.sqrt(d2)
+      if (d > row.range + 12) continue
+      if (!row.proxy) {
+        proxy(row)
+        yield
+      }
+      if (row.far || row.detail || d >= 49) continue
+      row.dist = d
+      row.next = 0
+      while (!row.detail) {
+        advance(row, false)
+        yield
+      }
+    }
+  }
   function scan(x, z, instant) {
     frame++
     pending.length = 0
@@ -250,5 +274,5 @@ export function frontages(root, district, horizon = 148) {
       active: [...live].filter(row => row.detail).map(row => row.id),
     }
   }
-  return { add, plot, prepare, update, sleep, stats }
+  return { add, plot, prepare, arrive, update, sleep, stats }
 }

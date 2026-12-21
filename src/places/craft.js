@@ -7,6 +7,7 @@ import { oakMaterial, cutBoards, finishVessels } from './oak.js'
 import { mountFittings } from '../things/fittings.js'
 import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
+import { finishBuild } from '../world/build.js'
 export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
 
@@ -47,15 +48,22 @@ function wave(r, n, sizes) {
   const v = sizes.map(([a, p]) => ({ a, p, mesh: Float32Array.from({ length: a * a }, () => r() - 0.5) }))
   const ease = (t) => t * t * (3 - 2 * t)
   const mix = (a, b, t) => a + (b - a) * t
+  // A swatch is read once at every whole x and y, so each octave's place in
+  // its grid is worked out once for a column and once for a row.
+  for (const octave of v) {
+    const { a } = octave
+    octave.at = Int32Array.from({ length: n }, (_, x) => floor((a * x) / n))
+    octave.ease = Float64Array.from({ length: n }, (_, x) => ease((a * x) / n - floor((a * x) / n)))
+  }
   return (x, y) => {
     let sum = 0
-    for (const { a, p, mesh } of v) {
-      const u = (a * x) / n,
-        k = (a * y) / n,
-        i = floor(u),
-        j = floor(k),
-        s = ease(u - i),
-        t = ease(k - j),
+    for (let o = 0; o < v.length; o++) {
+      const octave = v[o],
+        { a, p, mesh } = octave,
+        i = octave.at[x],
+        j = octave.at[y],
+        s = octave.ease[x],
+        t = octave.ease[y],
         b = (i + 1) % a,
         c = j * a,
         d = ((j + 1) % a) * a
@@ -554,6 +562,12 @@ export const candle = `
        vec3 flame=vec3(2.3,.98,.29)*(.02+hours*(.34+.62*wick)*(.62+.85*near))*(1.+.45*hours);`
 let shelf
 export function stocks() {
+  return shelf || finishBuild(prepareStocks())
+}
+
+// Drawing the swatches takes a third of a second, so the game asks for them
+// a few at a time as it opens (game/slices.js).
+export function* prepareStocks() {
   if (shelf) return shelf
   const relief = pavingRelief(384)
   const mats = { relief: relief.map }
@@ -590,6 +604,7 @@ export function stocks() {
       m.bumpScale = wood ? 0.012 : key === 'brick' || key === 'tiles' ? 0.041 : 0.018
     }
     mats[key] = m
+    yield
   }
   mats.glaze = new T.MeshPhongMaterial({
     vertexColors: true, side: T.DoubleSide, specular: 0x9b8969, shininess: 58,
@@ -604,6 +619,7 @@ export function stocks() {
   finishVessels(mats.metal, noise, glow, false)
   finishVessels(mats.glaze, noise, glow, true)
   mats.contactShade = shadeMaterial()
+  yield
   mats.oak = oakMaterial()
   // Limewash inside a dwelling picks up its shade from the joists and
   // fittings. Keep the rain and mud shader on the walls facing the street.
