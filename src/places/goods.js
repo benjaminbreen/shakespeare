@@ -1,7 +1,7 @@
 // Street furniture in metres. The cart handles and counter face local +Z.
 // Everything bakes into the surrounding street's ordinary Frame materials.
 import { turned, pitcher, beaker } from './turnery.js'
-import { orchard } from './produce.js'
+import { orchard, cole } from './produce.js'
 export { fish } from './produce.js'
 import { fabric } from './line-cloth.js'
 import { rng } from '../motion.js'
@@ -233,31 +233,27 @@ function awning(b, dye, r) {
   }
 }
 
-// The cut root stands out from the leaves. Turn the two edges of each
-// cabbage leaf up around its pale rib.
-function roots(b, x, y, z, size, c, cabbage, turn) {
-  const leaf = cabbage ? 0x7c9941 : 0x688942
-  b.ball(x, y, z, size, size * 0.91, size, c, [0, turn, 0], 7)
-  if (!cabbage) b.oval(x, y + 0.022, z, 0.094, 0.062, 0.091, 0xba7763)
-  const n = cabbage ? 8 : 5
-  for (let k = 0; k < n; k++) {
+// The cut root stands out from its tuft of leaves.
+function roots(b, x, y, z, size, c, turn) {
+  b.ball(x, y, z, size, size * 0.91, size, c, [0, turn, 0], 9)
+  b.oval(x, y + 0.022, z, 0.094, 0.062, 0.091, 0xba7763)
+  for (let k = 0; k < 5; k++) {
     const a = turn + k * 2.4, u = cos(a), v = sin(a)
     const p = (d, w, h) => [x + size * (u * d - v * w), y + size * h, z + size * (v * d + u * w)]
-    const spread = cabbage ? 0.61 - 0.046 * k : 0.32 + 0.16 * sin(a)
-    const drop = 0.06 * cos(6 * a)
-    const base = cabbage ? p(0.34, 0, -0.26) : p(0, 0, 0.35)
-    const mid = cabbage ? p(spread, 0, 0.18) : p(spread * 0.6, 0, 0.657)
-    const tip = cabbage ? p(spread * 0.36, 0, 0.462 + drop) : p(spread, 0, 0.99 + drop)
-    for (const s of sides) {
-      const edge = cabbage ? p(spread - 0.123, s * 0.242, 0.373 + drop) : p(spread * 0.68, s * 0.149, 0.719)
-      b.face(base, edge, tip, mid, tint(leaf, 0.76 + 0.34 * cos(a)), 'base', null, [0.33, 0.65, 1.67, 1.14])
-    }
+    const spread = 0.32 + 0.16 * sin(a), drop = 0.06 * cos(6 * a)
+    const base = p(0, 0, 0.35), mid = p(spread * 0.6, 0, 0.657), tip = p(spread, 0, 0.99 + drop)
+    for (const s of sides)
+      b.face(base, p(spread * 0.68, s * 0.149, 0.719), tip, mid, tint(0x688942, 0.76 + 0.34 * cos(a)), 'base', null, [0.33, 0.65, 1.67, 1.14])
   }
 }
 
+// Costards, pippins, a red streaked apple and russets, one kind to a crate.
+const orchards = [[0xb5a53f, 0xc4933a], [0xc9a640, 0xbd6a33], [0xb2452e, 0xbf7a35], [0xa37a41, 0x9a7a3a]]
+
 function greengrocer(b, r) {
-  const crates = [0xd35426, 0xd1ab52, 0xf4deb3, 0x93ae59]
+  const crates = [0, 0xc4a64c, 0xf0dcb6, 0x7d9a4c]
   const start = floor(4 * r())
+  const kind = pick(r, orchards)
   for (let j = 0; j < 4; j++) {
     const x = (j - 1.5) * 0.654, type = (j + start) % 4
     b.box(x, 0.958, 0.347, 0.595, 0.118, 0.495, 0x604329)
@@ -276,10 +272,11 @@ function greengrocer(b, r) {
         const Z = 0.108 + ((v + 0.47 + 0.1 * (u % 2) + 0.088 * sin(u * 23 + v * 4)) * 0.48) / (n - 1)
         const Y = 1.102 + 0.043 * r() - 0.18 * Math.hypot(X - x, Z - 0.347)
         const size = (0.52 + 0.104 * r()) / n
-        const col = tint(crates[type], 0.64 + r() * 0.65)
-        const turn = r() * PI * 2
+        const shade = r(), turn = r() * PI * 2
+        const col = tint(type ? crates[type] : kind[shade * 7 % 1 < 0.6 ? 0 : 1], 0.72 + shade * 0.5)
         if (type < 2) orchard(b, X, Y, Z, size, col, type === 1, turn, r() < 0.31)
-        else roots(b, X, Y, Z, size, col, type === 3, turn)
+        else if (type === 3) cole(b, X, Y, Z, size * 1.02, col, turn, 0.3 * sin(turn * 3))
+        else roots(b, X, Y, Z, size, col, turn)
       }
   }
 }
