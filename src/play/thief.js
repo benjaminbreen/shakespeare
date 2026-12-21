@@ -11,6 +11,19 @@ import { staging } from './scaffold.js'
 import { lot, prize, belongings, tables, onBoards, attention, clearLine } from './fortunes.js'
 import { keepsake, filch, filchLook, listenIn } from './filch.js'
 import { asides } from './aside.js'
+import { measure } from '../players/measure.js'
+
+// Where a purse or other prize hangs from its owner, measured from the
+// hips: out, up and forward. Skirts and gowns stand well out from the
+// body, and the purse lies on them. A man in doublet and hose is narrow
+// below the belt, and hung at the same place the purse stood a hand's
+// breadth off his thigh with nothing to hold it there. His hangs close
+// under the belt, against the skirts of the doublet.
+function hangs(actor) {
+  const d = actor.profile
+  if (!d || d.female || d.gown || d.outer === 'gown' || d.outfit === 'coat') return [0.233, -0.084, -0.114]
+  return [0.172 * measure(d).hipSpan + 0.052, -0.028, -0.085]
+}
 
 const { abs, min, max, hypot, sin, cos, atan2, PI, exp } = Math
 const { smoothstep } = T.MathUtils
@@ -248,7 +261,7 @@ export function lightFingers(g, scene) {
       if (actor.hips && !pockets.has(id)) {
         const n = lot(seed, id)
         const item = belongings(n, name, trade, here.name)
-        pockets.set(id, item && { id, point: vec(), side: n % 2 ? 1 : -1, item })
+        pockets.set(id, item && { id, point: vec(), side: n % 2 ? 1 : -1, item, hang: hangs(actor) })
       }
       const spot = pockets.get(id)
       const a = actor.root.rotation.y
@@ -286,7 +299,7 @@ export function lightFingers(g, scene) {
         spot.actor = actor
         spot.live = true
         spot.facing = !!w.seen && !!here.household && id.startsWith('belt-house-')
-        actor.hips.localToWorld(spot.point.set(spot.side * 0.233, -0.084, -0.114))
+        actor.hips.localToWorld(spot.point.set(spot.side * spot.hang[0], spot.hang[1], spot.hang[2]))
       }
     }
     if (viewers.length !== witnesses.size) {

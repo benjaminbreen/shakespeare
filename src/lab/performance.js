@@ -506,7 +506,9 @@ export function pose(f, s, marks = false) {
         .applyEuler(books.rotation)
         .add(books.position)
       const palm = new T.Quaternion().setFromEuler(new T.Euler(-1.46, -sign * 0.75, -sign * PI / 2, 'YZX'))
-      grip(l, p, 1, palm.premultiply(books.quaternion))
+      // Elbows in by the ribs. Standing out, the forearms came back in
+      // under the stack like a pair of handles.
+      grip(l, p, 1, palm.premultiply(books.quaternion), undefined, 1)
       l.grasp?.(0.24, 0.54)
     } else if (kind === 'protest' || kind === 'guard') {
       const w = pulse(t, 0.083, kind === 'protest' ? 0.48 : 0.25, kind === 'protest' ? 1.43 : 0.94)

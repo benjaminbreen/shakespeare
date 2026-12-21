@@ -148,6 +148,13 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     const alarm = startle * (0.707 + 0.293 * exp(-alarmPhase * 1.87))
     const sign = side < 0 ? -1 : 1
     const air = loaded && single ? hand : sign
+    // Someone at work with nothing in hand (a seller minding a stall, a
+    // woman at a door) wipes her hands on her apron for a spell, then
+    // stands with them folded before her and looks about. Held out in
+    // front, as for goods, the empty hands worked at the air.
+    const empty = !cargo || (!loaded && grip < 0.001)
+    const spell = smooth(sin(age * 0.47 + 1.7 * slot), 0.15, 0.7)
+    const rub = spell * sin(age * 7.6)
     // Move the parcel out to the recipient before opening the hands.
     // An actor returning to view already has the goods for that stop.
     if (handing < 1) {
@@ -158,7 +165,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     const pass = handing < 1 ? sin(PI * handing) ** 2 : 0
 
     spine.rotation.x +=
-      work * (sweep ? 0.22 - 0.076 * sweepArc : 0.084 + offer * 0.103) +
+      work * (sweep ? 0.22 - 0.076 * sweepArc : empty ? 0.02 + 0.045 * spell : 0.084 + offer * 0.103) +
       0.17 * emphasis -
       0.136 * alarm +
       0.081 * listen +
@@ -168,7 +175,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       0.04 * talk * beat +
       0.218 * pass - (drag ? 0.057 * w * grip : 0)
     spine.rotation.y +=
-      work * (sweep ? 0.31 * sweepArc : 0.147 * sway) +
+      work * (sweep ? 0.31 * sweepArc : empty ? 0.05 * sway : 0.147 * sway) +
       air * (0.095 * talk * beat - 0.159 * point + 0.15 * listen + 0.122 * alarm) +
       (loaded && single ? 0.078 * hand * w : 0)
     spine.rotation.z +=
@@ -180,7 +187,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       0.049 * call * sway +
       (sings ? 0.047 * chant * sin(age * 3.8) : 0)
     head.rotation.x +=
-      work * (sweep ? 0.204 : 0.248) +
+      work * (sweep ? 0.204 : empty ? 0.03 + 0.2 * spell : 0.248) +
       0.075 * listen * nod +
       0.061 * emphasis -
       0.156 * alarm -
@@ -197,6 +204,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       0.238 * point * air +
       0.106 * listen * air -
       0.081 * work * sway +
+      (empty ? 0.36 * work * (1 - spell) * sin(age * 0.83 + slot) : 0) +
       (0.091 + 0.043 * sin(t * 1.9)) * sin(t * 0.81 + slot) * still * amt('idle')
     head.rotation.z +=
       0.124 * listen * air + 0.083 * laugh * beat - 0.086 * air * emphasis - 0.035 * bow * air
@@ -210,15 +218,26 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       const h = strong ? 1 : 0.47
       const pose = (mix, x, y, z, lift, yaw = 0, roll = 0) =>
         grasp(l, target.set(x * d, y, z), lift, yaw * d, roll * d, mix)
-      pose(
-        work,
-        0.17 + 0.17 * sway,
-        0.135 + 0.116 * offer,
-        0.411 + 0.081 * (strong ? offer : 1 - offer),
-        1.09,
-        -0.22,
-        -1.12,
-      )
+      if (empty)
+        pose(
+          work,
+          0.05 + 0.012 * rub,
+          0.055 + 0.03 * spell + (strong ? 0.03 : -0.03) * rub,
+          0.2 + reach + (strong ? 0.036 : 0.012),
+          1.46,
+          -0.91,
+          0.42,
+        )
+      else
+        pose(
+          work,
+          0.17 + 0.17 * sway,
+          0.135 + 0.116 * offer,
+          0.411 + 0.081 * (strong ? offer : 1 - offer),
+          1.09,
+          -0.22,
+          -1.12,
+        )
       pose(
         talk * h,
         0.229 + 0.081 * sway,

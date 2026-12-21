@@ -282,7 +282,11 @@ export function reachable(limb, point) {
   if (aim.lengthSq() > span * span) point.copy(aim.setLength(span)).add(shoulder.position).add(offset)
   return point
 }
-export function hold(limb, point, amount, grip, socket) {
+// `tuck` (0 to 1) brings the elbow in: at nought it stands out from the
+// side, as an arm reaching for a cup or a rail does; at one it hangs by
+// the ribs and a little behind them, as when the hands carry a load
+// against the body.
+export function hold(limb, point, amount, grip, socket, tuck = 0) {
   if (amount <= 0) return
   const { shoulder, elbow, wrist, d } = limb
   // A cup, shaft or sheet supplies the orientation and the point
@@ -296,7 +300,7 @@ export function hold(limb, point, amount, grip, socket) {
     r = T.MathUtils.clamp(aim.length(), Math.abs(a - b) + 0.003, a + b - 0.002)
   if (aim.lengthSq() < 1e-10) aim.set(0, -1, 0)
   aim.normalize()
-  axis.crossVectors(aim, bend.set(0.93 * d, -0.86, -0.37))
+  axis.crossVectors(aim, bend.set((0.93 - 0.75 * tuck) * d, -0.86 + 0.2 * tuck, -0.37 - 0.48 * tuck))
   if (axis.lengthSq() < 1e-8) axis.crossVectors(aim, across)
   axis.normalize()
   bend.crossVectors(axis, aim)
