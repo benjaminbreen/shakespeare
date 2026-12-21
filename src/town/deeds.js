@@ -54,11 +54,19 @@ function draw(a, b) {
 
 export const hasMet = (person) => !!(person?.memory?.visits || person?.memory?.favour)
 
-// 'in Cheapside', 'on London Bridge', 'at Paul's Wharf'.
-export const inStreet = (name) =>
-  !name ? 'in the street'
-  : (/^(London Bridge|Bankside)/.test(name) ? 'on ' : /(Wharf|Stairs|Gate|Hill|Cross)$/i.test(name) || /gate$/.test(name) ? 'at ' : 'in ') +
-    (/^(Poultry|Stocks|Strand|Minories|Magpie)$/.test(name) ? 'the ' : '') + name
+// 'in Cheapside', 'on London Bridge', 'at Paul’s Wharf'. The names are those
+// of the walking lines in world/streets.js.
+const common = /^(The|Stable|Market|Palace|Water|South|Churchyard)\b(?! of)/
+export function inStreet(name) {
+  if (!name) return 'in the street'
+  const low = name[0].toLowerCase() + name.slice(1)
+  if (/^(North|South) of |^Behind /.test(name)) return low
+  if (/bookshops$/.test(name)) return 'among ' + name
+  if (name === 'The Wall') return 'by the wall'
+  const where = /^London Bridge|^Bankside| Hill$|^The quays?$/.test(name) ? 'on ' : /(Wharf|Stairs|Gate|Cross|Conduit|gate)$/i.test(name) ? 'at ' : 'in '
+  if (common.test(name)) return where + (/^The [A-Z]/.test(name) ? 'the ' + name.slice(4) : /^The /.test(name) ? low : 'the ' + low)
+  return where + (/^(Poultry|Old Bailey|Barbican|Stocks Market|Little Conduit|Inner Temple)$/.test(name) ? 'the ' : '') + name
+}
 
 const sex = (d) => (d.her ? 'woman' : 'man')
 // What happened, said by one neighbour to another.

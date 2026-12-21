@@ -273,7 +273,10 @@ export function rules(api) {
         if (random() < 0.4) say(p, pick(book.shout.laugh), 'laugh', 3)
       } else act(p, 'gawp', t + 2.5, { target: at, action: 'startle' })
     }
-    if (who && who !== world.will) who.street.fell = t
+    if (who && who !== world.will) {
+      who.street.fell = t
+      who.street.pushed = e.by === 'will'
+    }
     heard('fall', at.x, at.z, 12, t)
   }
   function fight(e, t) {
@@ -578,11 +581,12 @@ export function rules(api) {
           say(p, 'My purse! Where is my purse? I’ve been robbed!', 'startle', 5)
           heard('chase', p.x, p.z, 10, t)
         }
-        // Will stood by someone who fell: they are grateful.
-        if (p.street.fell && t - p.street.fell < 6 && hypot(p.x - world.will.x, p.z - world.will.z) < 1.6) {
+        // Will stood by someone who fell: they are grateful. If it was he
+        // who knocked them down, it only makes that good.
+        if (p.street.fell && t - p.street.fell > 1.2 && t - p.street.fell < 6 && world.will.speed < 1.5 && hypot(p.x - world.will.x, p.z - world.will.z) < 1.6) {
           p.street.fell = 0
           p.memory.favour++
-          world.deed?.({ what: 'helped', who: p })
+          world.deed?.({ what: p.street.pushed ? 'amends' : 'helped', who: p })
           keep()
           say(p, 'Thank you, sir. You are kind.', 'bow', 5, world.will)
         }

@@ -311,6 +311,12 @@ export function trouble(g) {
   // What other parts of the game report (world.deed, stir.js).
   function happened(e) {
     const s = e.who
+    // He stayed to help up the one he had knocked down.
+    if (e.what === 'amends') {
+      const d = known.list.findLast((d) => d.what === 'blow' && d.of === s.name)
+      if (d) known.settle(d)
+      return fresh()
+    }
     const row = { what: e.what, at: e.at || (s && { x: s.x, z: s.z }), of: s?.name || '', her: !!s?.d.female, thing: e.thing }
     if (e.what === 'blow') {
       // A second knock within half a minute is no accident.
