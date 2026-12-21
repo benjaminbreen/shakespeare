@@ -980,14 +980,16 @@ export class Frame extends Timber {
     }
     for (const k of this.bins.keys()) if (!mats[k]) throw Error('Unknown building material ' + k)
     // Fittings that open and things that can be picked up are rewritten
-    // later, so their batches keep their floats.
-    const rewritten = this.fittings || this.looseItems || this.looseWood
+    // later, so the batches they are part of keep their copy in memory.
+    const held = new Set()
+    for (const f of this.looseItems?.rows || []) for (const part of f.parts) held.add(mats[part.key])
+    if (this.looseWood) held.add(mats.wood)
     const n = this.g.children.length
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {
       if (this.boards && o.material === shared.oak) cutBoards(o.geometry, this.boards)
       // Packed here, before anything keeps hold of its attributes.
-      pack(o.geometry, o.material, !!rewritten)
+      pack(o.geometry, o.material, !!this.fittings || held.has(o.material))
       // Fill the depth buffer with the room first. The GPU can then
       // reject street fragments hidden behind its walls and floor.
       if (this.boards && !o.material.transparent) o.renderOrder = -1

@@ -52,9 +52,16 @@ export function roads(scene, finish) {
     cleanup.cancel = district.dispose
     yield
     const ready = yield* finish(district)
+    // What stands round the far side of the gate, so that stepping through
+    // does not build it all in one frame.
+    const way = district.gates.find(q => q.id === cleanup.entry)
+    if (way && district.stream?.arrive) {
+      yield
+      yield* district.stream.arrive({ x: way.x, z: way.z })
+    }
     return { district, ...ready }
   }
-  function approach(gate, seed, urgent) {
+  function approach(gate, seed, urgent, range) {
     let row = waiting.get(gate.next)
     if (!row) {
       // Labels belong to their district throughout construction. Keep
@@ -71,7 +78,9 @@ export function roads(scene, finish) {
       waiting.set(gate.next, row)
     }
     if (!row.job) return row
-    const stop = performance.now() + 2
+    // A few milliseconds a frame, more as the gate gets near: the City is a
+    // second's work, and whatever is left at the gate is one long frame.
+    const stop = performance.now() + (range < 20 ? 8 : range < 40 ? 5 : 3)
     do {
       const step = row.job.next()
       if (step.done) {
@@ -96,7 +105,7 @@ export function roads(scene, finish) {
         const reach = gate.lane ? 37 : district.id === 'city' ? 90 : gate.next === 'city' ? 69 : 49
         if (range > reach) continue
         if (d > 5 || (side > 24 && district.id !== 'city') || (gate.lane && side>12)) continue
-        const row = approach(gate, g.seed, d > -.5 && side < 5)
+        const row = approach(gate, g.seed, d > -.5 && side < 5, range)
         if (!row || range > (gate.lane ? 23 : district.id === 'city' ? 55 : gate.rural ? 44 : 37) || side > 17) continue
         view = row
         district.seam.set(...gate.plane)
