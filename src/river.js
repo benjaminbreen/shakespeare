@@ -4,6 +4,7 @@ import { glow, wet, wind, indoors, breeze } from './places/craft.js'
 import { S } from './settings.js'
 import { rain } from './places/effects.js'
 import { dust } from './places/dust.js'
+import { casting } from './world/chunks.js'
 import { skyFragment } from './sky.js'
 import { seabirds, ripples } from './motion.js'
 import { level as surface, bands, strokes, wakes, drops } from './thames-water.js'
@@ -206,6 +207,13 @@ export function day(scene, renderer) {
   // this frame is one that draws it.
   const shadowAt = vec(), shadowEye = vec()
   let shadowTurn = false
+  // The meshes that only cast (world/chunks.js) are hidden while the view
+  // is gathered and shown again as the shadow map begins.
+  const fit = light.shadow.updateMatrices
+  light.shadow.updateMatrices = function (l) {
+    casting(true)
+    return fit.call(this, l)
+  }
   // Whether any of the water came through to the picture. Houses hide the
   // river from most City streets, and its mirror is a second drawing of
   // the whole town. The graphics card counts the water's pixels as it
@@ -541,6 +549,7 @@ export function day(scene, renderer) {
       // The mirror leaves the shadow map to the view, unless there is none.
       renderer.shadowMap.autoUpdate = !light.shadow.map
       renderer.setRenderTarget(reflected)
+      casting(false)
       renderer.render(scene, mirror)
       renderer.setRenderTarget(null)
       sea.visible = inView
@@ -556,6 +565,7 @@ export function day(scene, renderer) {
     if (refresh) scene.matrixWorldAutoUpdate = false
     renderer.shadowMap.autoUpdate = false
     renderer.shadowMap.needsUpdate = shadowDue
+    casting(false)
     try {
       finish(scene, cam, room ? 1.05 : 0.94, air * (1 - 0.8 * high), lightMode, paved && !room,
         (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t,
@@ -564,6 +574,7 @@ export function day(scene, renderer) {
       scene.matrixWorldAutoUpdate = update
       // Other views on this renderer keep their own shadows up to date.
       renderer.shadowMap.autoUpdate = true
+      casting(true)
     }
   }
 }

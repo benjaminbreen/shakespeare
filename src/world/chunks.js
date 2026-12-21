@@ -105,6 +105,13 @@ function caster(side) {
   }
   return casters.get(side)
 }
+// A view that draws its own shadow map can leave the casters out of the
+// picture altogether: hide them before the view is gathered and show them
+// as the shadow map begins (river.js). Left alone they are drawn in the
+// view too, writing nothing, and every other view's shadows still work.
+export function casting(on) {
+  for (const m of casters.values()) m.visible = on
+}
 const inverse = new T.Matrix4(), local = new T.Matrix4()
 export function castAsOne(group, least = 2) {
   const sides = new Map()
