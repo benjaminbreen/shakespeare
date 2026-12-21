@@ -1,5 +1,5 @@
 // The people of the surveyed streets (src/london/townsfolk.js) on a town
-// with no drawing. Will walks from Ludgate to Holborn and back: people
+// with no drawing, with the grounds layer's places marked. Will walks from Ludgate to Holborn and back: people
 // come and go with him, keep off the houses and stay within the budget;
 // the same people stand at the same doors when he returns; a cutpurse is
 // chased and two hawkers quarrel over a pitch.
@@ -9,6 +9,7 @@ import { roll } from '../../src/people.js'
 import { quarter } from '../../src/london/plots.js'
 import { townsfolk, budget } from '../../src/london/townsfolk.js'
 import { stir } from '../../src/london/stir.js'
+import { grounds } from '../../src/london/grounds.js'
 
 const plan = quarter('city')
 // The street lots in 40 m cells, as city.js bins them.
@@ -25,8 +26,11 @@ for (const lot of plan.plots) {
 const solid = (x, z, r = 0.28) => !!plan.obstruction(x, z, r)
 const context = {
   id: 'city', bank: false, plan, cells, size, spots: [],
-  height: () => 0, solid, toPlace: (x, z) => [x, z], fromPlace: (x, z) => [x, z], turn: 0, lift: 0,
+  height: () => 0, solid, toPlace: (x, z) => [x, z], fromPlace: (x, z) => [x, z], turn: 0, lift: 0, paved: () => true,
 }
+// The grounds layer runs first and marks its markets, fields and yards.
+const sites = grounds(context, { make: () => null })
+const fenced = (x, z, r) => sites.blocked(x, z, r)
 
 const world = population({
   seed: 1593, player: roll[0], cast: [],
@@ -40,11 +44,12 @@ const host = {
   sim: world.sim, town, world, effect: () => {}, layout: () => world.layout, root: null,
   will: world.will, hour: () => world.period, seed: 1593, weather: () => weather,
 }
-const layer = townsfolk(context)
+const layer = townsfolk(context, { fenced })
 layer.attach(host)
 const live = () => layer.debug().live
 
 const stuck = []
+const inside = []
 let most = 0,
   stepCost = 0,
   steps = 0
@@ -58,12 +63,16 @@ function run(seconds, check = () => {}) {
     most = Math.max(most, live().length)
     for (const p of live()) {
       assert(!solid(p.x, p.z, 0.02), p.name + ' (' + p.title + ') stood in a house at ' + p.x.toFixed(1) + ', ' + p.z.toFixed(1))
+      if (fenced(p.x, p.z, 0.02) && !p.inside) {
+        p.inside = true
+        inside.push(p.title + ' at ' + p.x.toFixed(1) + ', ' + p.z.toFixed(1))
+      }
       // Someone trying to walk who has not moved for ten seconds is stuck.
       const busy = p.action === 'walk' && p.speed < 0.08 && !p.order && !(p.speech?.until > world.sim.clock)
       p.stillFor = busy ? (p.stillFor || 0) + 1 / 60 : 0
       if (p.stillFor > 10 && !p.reported) {
         p.reported = true
-        if (process.env.STUCK) console.log('STUCK', p.title, p.x.toFixed(2), p.z.toFixed(2), 'goal', p.street.goal?.x?.toFixed(2), p.street.goal?.z?.toFixed(2), 'u', p.street.u?.toFixed(1), '/', p.street.path?.length.toFixed(1), 'avoid', JSON.stringify(p.avoid), 'order', !!p.order, 'pitch', p.street.pitch, 'home', JSON.stringify(p.street.home), 'stay', p.stay, 'nb', (p.neighbours||[]).length, 'vx', p.vx.toFixed(2), p.vz.toFixed(2), 'react', !!p.react)
+        if (process.env.STUCK) console.log('STUCK', p.title, p.street.kind, p.x.toFixed(2), p.z.toFixed(2), p.street.buy?.phase, JSON.stringify(p.street.buy?.goal), JSON.stringify(p.street.act?.kind), p.street.path ? 'path' : '', JSON.stringify(p.street.home))
         stuck.push(p.title + ' at ' + p.x.toFixed(1) + ', ' + p.z.toFixed(1) + (p.street.act ? ' (' + p.street.act.kind + ')' : ''))
       }
     }
@@ -126,7 +135,7 @@ run(90, () => {
   if (!now && stages.has('chase')) stages.add('over')
   // The victim always feels it here.
   if (now) now.sure = 1
-  if (process.env.TRACE && now && Math.round(world.sim.clock * 60) % 60 === 0) console.log(now.stage, now.thief.x.toFixed(1), now.thief.z.toFixed(1), now.victim.x.toFixed(1), now.victim.z.toFixed(1), now.thief.action, now.thief.speed.toFixed(2), now.victim.away, now.thief.street.act?.kind)
+  if (process.env.TRACE && now && Math.round(world.sim.clock * 60) % 60 === 0) console.log(now.stage, now.thief.x.toFixed(1), now.thief.z.toFixed(1), now.victim.x.toFixed(1), now.victim.z.toFixed(1), now.thief.action, now.thief.speed.toFixed(2), now.victim.away, now.thief.street.act?.kind, JSON.stringify(now.thief.goal), JSON.stringify(now.thief.street.act?.way), JSON.stringify(now.thief.avoid))
   if (now) stages.add(now.stage)
   if (now?.stage === 'chase') chased = Math.max(chased, now.chasers.length)
 })
@@ -156,6 +165,64 @@ run(30, () => {
 assert(quarrelled, 'the hawkers never spoke')
 assert(b.away || Math.hypot(b.x - from.x, b.z - from.z) > 4, 'the loser kept the pitch')
 console.log('Hawkers: quarrelled, and', b.away ? 'the loser has gone' : 'the loser moved on ' + Math.hypot(b.x - from.x, b.z - from.z).toFixed(1) + ' m')
+
+// Eastcheap market: keepers at the stalls, buyers who haggle and go.
+at(-158, 48, Math.PI / 2)
+run(30)
+const keepers = live().filter((p) => p.street.post?.type === 'stall')
+const buyers = live().filter((p) => p.street.buy)
+assert(keepers.length >= 6, 'only ' + keepers.length + ' stallholders at Eastcheap')
+assert(keepers.some((p) => p.title === 'Butcher'), 'no butcher at Eastcheap')
+for (const p of keepers) assert(Math.hypot(p.x - p.street.post.x, p.z - p.street.post.z) < 3, p.title + ' has wandered from the stall')
+assert(buyers.length >= 3, 'only ' + buyers.length + ' buyers at Eastcheap')
+const before = layer.debug().tally.bought
+run(50)
+const bought = layer.debug().tally.bought - before
+assert(bought >= 2, 'nobody bought anything at Eastcheap')
+console.log('Eastcheap:', keepers.length, 'at the stalls (' + [...new Set(keepers.map((p) => p.title))].join(', ') + '),', buyers.length, 'buyers,', bought, 'bargains in 50 s')
+
+// A hawker who cries by a kept stall is driven off.
+{
+  const keeper = live().find((p) => p.street.post?.type === 'stall' && !p.street.act)
+  const h = put('hawker', keeper.street.post.buyer.x, keeper.street.post.buyer.z, { pitches: 2 })
+  assert(h, 'could not place a hawker at the market')
+  const was = layer.debug().tally.driven
+  run(12)
+  assert(layer.debug().tally.driven > was, 'the stallholders let a hawker cry beside them')
+  console.log('Market: a hawker was driven off')
+}
+
+// The butts in Finsbury Field: archers take turns and stop for Will.
+const butt = layer.debug().made.ground.butts.find((b) => !b.guns)
+// Will stands off to the side of the shooting line.
+at(butt.line.x - butt.dz * 9, butt.line.z + butt.dx * 9, 0)
+run(15)
+const archers = live().filter((p) => p.title === 'Archer')
+assert(archers.length >= 2, 'only ' + archers.length + ' archers at the butts')
+const shot = new Set()
+run(15, () => {
+  for (const p of archers) if (p.action === 'point') shot.add(p.id)
+})
+assert(shot.size >= 2, 'the archers did not take turns')
+const warned = layer.debug().tally.warned
+at(butt.line.x + butt.dx * 12, butt.line.z + butt.dz * 12, 0)
+run(3)
+assert(layer.debug().tally.warned > warned, 'the archers shot on with Will on the range')
+console.log('Butts:', archers.length, 'archers,', shot.size, 'took turns, and they stopped for Will on the range')
+
+// Other grounds: someone at work at each near Will.
+for (const [name, x, z, test] of [
+  ['Moorfields', 199, 80, (p) => p.title === 'Whitster'],
+  ['the Cross Keys', -125, 51, (p) => /Ostler|Tapster|Traveller|Carrier/.test(p.title)],
+  ['Tower Hill', -150, 318, (p) => p.title === 'Idler'],
+]) {
+  at(x, z, 0)
+  run(10)
+  const n = live().filter(test).length
+  assert(n >= 1, 'nobody at work at ' + name)
+  console.log(name + ':', n, 'at work')
+}
+console.log('Inside the grounds’ solids:', inside.length ? inside.join('; ') : 'nobody')
 
 // Dusk empties the shops and brings out the watch; night leaves few.
 world.day(1)

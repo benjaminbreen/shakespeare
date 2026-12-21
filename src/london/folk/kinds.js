@@ -136,6 +136,40 @@ export const kinds = {
   tapster: { title: 'Tapster', dress: 'Ostler', rank: 'poor', cry: 'tapster', talk: 'tapster', until: 2 },
   ostler: { title: 'Ostler', dress: 'Ostler', rank: 'poor', kind: 'porter', talk: 'porter', until: 1 },
   drover: { title: 'Drover', dress: 'Drover', rank: 'poor', kind: 'porter', talk: 'porter', until: 0 },
+  // At the grounds (src/london/grounds.js): the markets, fields, yards.
+  seller: { title: 'Stallholder', dress: 'Craftsman', rank: 'artisan', talk: 'stall', until: 1 },
+  sellerwife: { title: 'Market woman', dress: 'Countrywoman', rank: 'poor', kind: 'woman', talk: 'stall', until: 1 },
+  customer: { title: 'Housewife', dress: 'Housewife', rank: 'citizen', kind: 'woman', talk: 'customer', until: 1, pace: 0.95 },
+  cookmaid: { title: 'Maidservant', dress: 'Maidservant', rank: 'servant', kind: 'woman', talk: 'customer', until: 1, pace: 1.05 },
+  whitster: { title: 'Whitster', dress: 'Labourer’s wife', rank: 'poor', kind: 'woman', talk: 'whitster', until: 0 },
+  clothworker: { title: 'Clothworker', dress: 'Journeyman', rank: 'artisan', talk: 'cloth', until: 0 },
+  archer: { title: 'Archer', dress: 'Yeoman', rank: 'citizen', talk: 'archer', until: 0 },
+  gunner: { title: 'Gunner of the Tower', dress: 'Retainer', rank: 'artisan', talk: 'gunner', until: 0 },
+  looker: { title: 'Looker-on', dress: 'Householder', rank: 'citizen', talk: 'looker', until: 0 },
+  sexton: { title: 'Sexton', dress: 'Labourer', rank: 'poor', talk: 'sexton', until: 1 },
+  mourner: { title: 'Mourner', dress: 'Widow', rank: 'citizen', kind: 'woman', talk: 'mourner', until: 0 },
+  raker: { title: 'Raker', dress: 'Labourer', rank: 'poor', kind: 'porter', job: 'sweep', talk: 'raker', until: 1 },
+  traveller: { title: 'Traveller', dress: 'Yeoman', rank: 'citizen', talk: 'traveller', until: 1 },
+  carrier: { title: 'Carrier', dress: 'Carter', rank: 'poor', kind: 'porter', talk: 'traveller', until: 1 },
+  idler: { title: 'Idler', dress: 'Labourer', rank: 'poor', talk: 'idler', until: 0 },
+}
+
+// Who keeps a market stall, by the goods on it (grounds/markets.js).
+export const stalls = {
+  flesh: { title: 'Butcher', dress: 'Craftsman', cry: 'butcher', talk: 'flesh' },
+  cook: { title: 'Cook', dress: 'Craftsman', cry: 'cook', talk: 'cook' },
+  herbs: { title: 'Herb-wife', dress: 'Huckster', woman: true, cry: 'herbs', talk: 'herbs' },
+  meal: { title: 'Mealman', dress: 'Husbandman', cry: 'meal', talk: 'meal' },
+  poultry: { title: 'Poulterer', dress: 'Yeoman', cry: 'poultry', talk: 'poultry' },
+  dairy: { title: 'Country wife', dress: 'Countrywoman', woman: true, cry: 'dairy', talk: 'dairy' },
+  wool: { title: 'Woolman', dress: 'Yeoman', cry: 'wool', talk: 'wool' },
+  leather: { title: 'Leather-seller', dress: 'Craftsman', cry: 'leather', talk: 'leather' },
+  fish: { title: 'Fishwife', dress: 'Fishwife', woman: true, cry: 'fish', talk: 'fish' },
+  onions: { title: 'Onion-wife', dress: 'Huckster', woman: true, cry: 'onions', talk: 'onions' },
+  salt: { title: 'Salt-man', dress: 'Labourer', cry: 'salt', talk: 'salt' },
+  oranges: { title: 'Orange-wife', dress: 'Huckster', woman: true, cry: 'oranges', talk: 'oranges' },
+  farrier: { title: 'Farrier', dress: 'Craftsman', talk: 'farrier', action: 'work' },
+  hay: { title: 'Hay-seller', dress: 'Husbandman', cry: 'hay', talk: 'hay' },
 }
 
 // Who gives way to whom: the higher stands, the lower steps aside and

@@ -43,14 +43,17 @@ export function rules(api) {
 
   // The cutpurse, the victim and the chase.
   let theft = null
+  // Those who stand about in a press: a ballad ring, the Exchange, buyers
+  // at a market.
+  const crowded = new Set(['listener', 'merchant', 'customer', 'cookmaid', 'idler'])
   function crowd() {
     const will = world.will
     let best = null
     for (const p of live.values()) {
       const k = p.street.kind
-      if (k !== 'listener' && k !== 'merchant' && k !== 'ballad') continue
+      if (!crowded.has(k) && k !== 'ballad' && k !== 'seller' && k !== 'sellerwife') continue
       if (hypot(p.x - will.x, p.z - will.z) > 50) continue
-      const around = near(p.x, p.z, 5, (q) => q.street.kind === 'listener' || q.street.kind === 'merchant')
+      const around = near(p.x, p.z, 5, (q) => crowded.has(q.street.kind))
       if (around.length >= 3 && (!best || around.length > best.length)) best = around
     }
     return best
@@ -104,6 +107,12 @@ export function rules(api) {
     for (const p of near(victim.x, victim.z, 30, (q) => q !== thief && q !== victim && !q.street.follow)) {
       const d = hypot(p.x - victim.x, p.z - victim.z)
       const k = p.street.kind
+      // A stallholder who sees it cries it too, and keeps the stall.
+      if ((k === 'seller' || k === 'sellerwife') && d < 12) {
+        say(p, pick(book.shout.stallThief), 'scold', 5)
+        act(p, 'gawp', t + 4, { target: thief, action: 'point' })
+        continue
+      }
       const keen = watch(p) ? 1 : d > 15 || rank(p) >= 6 || p.d.female || k === 'boy' || k === 'girl' ? 0 : p.humour === 'bold' || p.humour === 'quick' ? 0.75 : 0.3
       if (random() < keen) {
         theft.chasers.push(p)
@@ -143,10 +152,10 @@ export function rules(api) {
       }
       // Close enough to reach, or as close as the crowd allows.
       const d = hypot(thief.x - victim.x, thief.z - victim.z)
-      if (d < 1.5 || (d < 3.2 && t - theft.t > 15)) {
+      if (d < 1.5 || (d < 3.2 && t - theft.t > 15) || (d < 4.5 && t - theft.t > 30)) {
         theft.stage = 'lift'
         theft.t = t
-      } else if (t - theft.t > 50) theft.stage = 'gone'
+      } else if (t - theft.t > 70) theft.stage = 'gone'
       return
     }
     if (theft.stage === 'lift') {

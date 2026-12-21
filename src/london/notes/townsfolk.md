@@ -18,12 +18,15 @@ device with no claim behind it.
   else from a short list for the district.
 - Fixed posts are added at the gates, church doors, water stairs, conduits,
   the Exchange, a few ballad pitches and a few shut-up plague houses.
-- Around Will, up to 40 people are live at once. About two thirds are at
+- The markets, fields, yards and other places of the grounds layer
+  (`src/london/grounds.js`) have their own posts; see "At the grounds"
+  below. Those within 70 m of Will are filled before any door.
+- Around Will, up to 48 people are live at once. About two thirds are at
   posts (a master in his door, an apprentice calling, a housewife at her
   step), the rest walk errands from door to door along the street graph.
   Those Will can see are filled first. People come and go only where Will
   cannot see them, except when he first arrives or is moved.
-- The five nearest walkers within 21 m are drawn in full; the rest are the
+- The six nearest people within 21 m are drawn in full; the rest are the
   town's cheap distant figures.
 - The day has three parts. Morning is busiest. At dusk shops shut ("Shut up
   shop"), the watch comes out and lanterns hang at some doors. At night
@@ -110,6 +113,44 @@ works well or is still rough.
 - **Rain.** Hawkers go home, people at doors stand under the jetty,
   walkers hurry. Works.
 
+## At the grounds
+
+The grounds layer marks its places as spots. People work there only when
+Will is within about 70 m. They may stand off the street only inside a
+circle round each place and along a short way in from the nearest street,
+and never on what the place has built (the quarter's `fenced`).
+
+| Place | Who | Rests on | How sure |
+|---|---|---|---|
+| Market stalls | A keeper behind most trestles, dressed and crying for the goods: butchers, cooks, herb-wives, mealmen, poulterers, country wives with butter, eggs and cheese, woolmen, leather-sellers, fishwives, onion-wives, salt-men, orange-wives, farriers and hay-sellers | Stow on what each market sold; Hugh Alley's drawings (1598) | sure for the goods; who stands where is invented |
+| Market buyers | Housewives and maids walk to a kept stall, stand and haggle, sometimes go on to a second stall, then leave | | sure |
+| Bleaching grounds | Three whitsters laying and turning linen | the Copperplate and Agas maps | sure |
+| Tenter grounds | Two clothworkers at the rails | the same maps | sure |
+| Finsbury butts | Three archers taking turns, two lookers-on | archery in Finsbury Fields; the statute that men should keep and use bows | sure |
+| The Artillery Yard | Two gunners of the Tower and lookers-on, with the same turns (no gun pose; they point) | Stow | sure for the gunners; the pose is a stand-in |
+| Plague churchyards | A sexton at work and a mourner | the 1593 burials | sure |
+| Inn yards | An ostler at the wagons, a tapster calling, two travellers or a carrier | the inns as carriers' and travellers' lodgings | sure |
+| Laystalls | A raker with a broom | the City's rakers and laystalls | sure |
+| Pumps | Three water-bearers in a queue; the one at the pump works, then goes round to the back | | likely |
+| Tower Hill | Idlers on the street side of the scaffold and a ballad-seller | executions on Tower Hill; ballads of them | sure |
+
+Cries and talk for all of these are in `src/places/commons.js`, in our
+own words. "Fast!" was the archer's call to hold the shot.
+
+### What happens there
+
+- **Haggling.** A buyer at a kept stall asks the price, the keeper names
+  one, the buyer agrees. Works. There is no change of goods in hand.
+- **Hawkers driven off.** A hawker who stops to cry within 9 m of a kept
+  stall is told to move off, answers back and walks on. Works.
+- **The butts.** One archer at a time draws (a pointing pose) every four
+  to six seconds. Anyone on the range stops the shooting; Will on the
+  range is shouted at and the archer thinks the worse of him. Works.
+- **Thief in the market.** Buyers and idlers count as a crowd for the
+  cutpurse. A stallholder within 12 m of the victim cries thief too and
+  points, and stays at the stall. Works, but a market crowd seldom packs
+  tightly enough for the cutpurse to choose it.
+
 ## Events
 
 Sent through `src/london/stir.js`: `chase` and `noise` (a theft),
@@ -120,11 +161,10 @@ send events themselves.
 
 ## Southwark
 
-Southwark's survey and Bankside's town both work in the City's numbers.
-The hook's `toPlace` for the bank turns points into Bankside's own
-numbers, which would put everyone some 400 m from Will, so this layer
-passes points unchanged there. If the hook is changed to match, nothing
-here needs to change.
+Southwark's survey and Bankside's town both work in the City's numbers,
+and the hook in `city.js` now passes points unchanged for both quarters.
+This layer also passes them unchanged for the bank on its own account, so
+it does not depend on the hook for that.
 
 ## Limits
 
@@ -132,5 +172,8 @@ here needs to change.
   falls into two main parts east and west; walkers keep to one part.
 - People at posts do not go indoors; at dusk they are sent to their door
   and then removed when unseen.
+- Buyers who meet a dead end in the corner of a market give up after
+  twelve seconds and go; a few stand stuck for that long first.
+- Smithfield's horse fair has keepers (farrier, hay) but no buyers.
 - Lanterns are small glowing boxes, not lights. The plague cross is a red
   cross painted on the door, without the words "Lord have mercy upon us".

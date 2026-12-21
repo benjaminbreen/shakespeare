@@ -139,9 +139,9 @@ export function posts(context, graph) {
     }
   }
   // Conduits: the place, and one or two water-bearers waiting their turn.
-  const wells = []
-  for (const s of context.spots || []) if (s.kind === 'conduit') wells.push([s.name || 'Conduit', s.x, s.z])
-  if (!wells.length) wells.push(...conduits[id])
+  // The pumps the grounds layer marks have their own queue (folk/grounds.js).
+  const wells = [...(conduits[id] || [])]
+  for (const s of context.spots || []) if (s.kind === 'conduit' && !s.pump) wells.push([s.name || 'Conduit', s.x, s.z])
   for (const [name, cx, cz] of wells) {
     const n = onStreet(cx, cz, 30)
     if (!n) continue

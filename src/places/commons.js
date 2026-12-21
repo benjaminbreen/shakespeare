@@ -314,3 +314,60 @@ export const street = {
     shut: ['Put up the shutters, boy.'],
   },
 }
+
+// The markets, fields and yards of the grounds layer (src/london/grounds.js),
+// added to the street book above. The goods follow Stow's account of what
+// each market sold; the cries and talk are our own wording in the manner of
+// the Cries of London. "Fast!" was the archer's call to hold the shot.
+Object.assign(street.cries, {
+  herbs: ['Rosemary and bays! Thyme, sweet thyme!', 'Parsley, sage, good herbs for your pot!', 'Fresh sallets, fresh!'],
+  meal: ['Good meal, good wheaten meal!', 'Fine flour, mistress, ground this week.'],
+  poultry: ['Fat capons! Good hens!', 'A goose, mistress, a fat goose for Sunday!', 'Pigeons, young pigeons!'],
+  dairy: ['New butter! New laid eggs!', 'Good Essex cheese! Butter, sweet butter!', 'Eggs, mistress, twelve a penny?'],
+  wool: ['Good fleece, good Cotswold wool!'],
+  leather: ['Good neat’s leather! Calf, fine calf!'],
+  onions: ['Onions, good onions!', 'Ropes of onions! Good garlic!'],
+  salt: ['White salt! Bay salt!'],
+  oranges: ['Fine oranges, sweet oranges!', 'Oranges and lemons, fine oranges!'],
+  hay: ['Good hay, sweet hay!'],
+  water: ['Water! Fresh Thames water!', 'Who’ll have water?'],
+})
+Object.assign(street.talk, {
+  stall: ['Look you, all fresh this morning.', 'Feel the weight of it, sir.', 'The market bell has not rung yet; I sell at my own price.'],
+  flesh: ['A shoulder of mutton, sir? Killed yesterday at the shambles.', 'No flesh on Friday, sir, but Thursday’s a good day for beef.', 'The clerk of the market weighed it himself.'],
+  cook: ['Hot pies and roast meat, sir! A penny the piece.', 'The best goose in Eastcheap, and the dearest.'],
+  herbs: ['Rosemary keeps the plague off, so they say. Buy a sprig.', 'Rue and wormwood for the sickness, sir.'],
+  meal: ['Corn is dear this year. Blame the rain, not me.', 'Ground at Stratford mill, sir, good and dry.'],
+  poultry: ['Up from Essex before dawn, these hens.', 'Feel that breast, mistress. Fat as an alderman.'],
+  dairy: ['I walked in from Islington with these eggs, and not one broke.', 'Butter, sir, from my own cow.'],
+  wool: ['Spun or raw, sir? I have both.'],
+  leather: ['Tanned in Bermondsey, sir. It will outlast your shoes.'],
+  fish: ['Fresh off the boat this tide, sir.', 'Herrings for Friday, sir? A fish day, mind.'],
+  onions: ['Onions from Flanders, sir, the sweetest.'],
+  salt: ['Bay salt from France, for your fish and your flesh.'],
+  oranges: ['Oranges, come up the river this week, sweet as honey.'],
+  farrier: ['Hold his head, will you? He kicks.', 'Shoe him? Tuppence, and he’ll go to York.'],
+  hay: ['Good meadow hay, for your nag or your bed.'],
+  customer: ['Too dear, too dear.', 'I came for a capon, not a lecture.', 'My mistress sent me for eggs.'],
+  whitster: ['Mind the cloth, sir! Don’t tread on it.', 'Three days in the sun and it comes up white.', 'Fetch the water, Nan, it’s drying in streaks.'],
+  cloth: ['Keep off the tenters, sir. That cloth is wet.', 'Stretch it straight and the searchers pass it.'],
+  archer: ['Every man under sixty should shoot, the statute says.', 'A fair shot, that one. Two bows’ length short.', 'The bowyers would have us all buy new.'],
+  gunner: ['The Tower gunners practise here, sir. Keep well back.', 'Powder is dear, so we fire seldom.'],
+  looker: ['He’ll not hit the clout today.', 'My money’s on the tall one.'],
+  sexton: ['Another three today. The ground won’t take many more.', 'Lime, then earth, then lime. That is the order.', 'Stand off, sir. They died of the sickness.'],
+  mourner: ['He was well on Monday.', 'Pray for him, sir.'],
+  raker: ['The raker’s cart comes Saturday. Till then it lies.', 'Mind your feet, sir.'],
+  traveller: ['We came up from Norwich in four days.', 'Is the carrier for Oxford in this yard?', 'Have they a bed, think you, or must I lie in the hay?'],
+  idler: ['There was a hanging here last month. Did you see it?', 'They say a lord will lose his head here before Christmas.'],
+})
+Object.assign(street.shout, {
+  haggle: ['How much? For that?', 'I’ll give you threepence and no more.', 'Is it fresh? Let me smell it.', 'You had it cheaper last week.'],
+  ask: ['Fourpence, and cheap at that.', 'Fivepence to you, mistress.', 'Take it for threepence, then, and go.', 'Fresh as the morning, I swear it.'],
+  sold: ['Done, then.', 'God be with you, mistress.'],
+  stall: ['Off with you! This is my pitch!', 'Away! Go cry your wares in Thames Street!', 'Move off or I call the clerk of the market!'],
+  pitch: ['I’ll stand where I please.', 'Hard words for a poor woman.', 'Keep your stall, then.'],
+  fast: ['Fast! Fast there!', 'Hold! Someone in the range!'],
+  range: ['Are you mad, sir? Out of the shot!', 'Fast, I say! Get off the range, man!', 'Do you want an arrow in you?'],
+  shoot: ['Loose!', 'Now then.', 'Well shot!', 'Short. Again.'],
+  stallThief: ['Thief! He has her purse!', 'Stop him! Cutpurse in the market!'],
+})
