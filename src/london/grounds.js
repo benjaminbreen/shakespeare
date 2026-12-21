@@ -11,10 +11,12 @@ import { plan as marketPlan, markets } from './grounds/markets.js'
 import { plan as churchyards } from './grounds/churchyard.js'
 import { plan as inns } from './grounds/inns.js'
 import { plan as edges } from './grounds/edges.js'
+import { plan as curiosities } from './grounds/curiosities.js'
 import { site } from './grounds/kit.js'
 import { rng } from '../world/random.js'
 import { Group } from 'three'
 import { Frame } from '../places/craft.js'
+import { castAsOne } from '../world/chunks.js'
 
 const { abs, cos, sin, hypot, max, floor } = Math
 
@@ -25,10 +27,14 @@ export function sitesFor(context) {
   const g = ground(context), list = []
   const add = (s) => {
     s.range ??= 140
-    s.solid = (s.solid || []).map((q) => {
+    const place = (q) => {
       const [x, z] = q.off ? at(q, q.off[0], q.off[1]) : [q.x, q.z]
-      return { x, z, a: q.a, w: q.w, d: q.d }
-    })
+      return { x, z, a: q.a, w: q.w, d: q.d, top: q.top ?? 1.9 }
+    }
+    s.solid = (s.solid || []).map(place)
+    // Volumes under a roof or cloth that Will may walk into but the camera
+    // should not pass: stalls, galleries. top is metres above the ground.
+    s.cover = (s.cover || []).map(place)
     // Keep the footprint from later sites, unless already taken.
     if (!s.spread) g.take({ x: s.x, z: s.z, a: s.a, w: s.w, d: s.d }, 0.6)
     s.reach = hypot(s.w, s.d) / 2
@@ -39,23 +45,25 @@ export function sitesFor(context) {
     marketPlan(g, add, context, markets.bank)
     churchyards(g, add, context)
     edges(g, add, context)
+    curiosities(g, add, context)
   } else {
     inns(g, add, context)
     churchyards(g, add, context)
     fields(g, add, context)
     marketPlan(g, add, context, markets.city)
     edges(g, add, context)
+    curiosities(g, add, context)
   }
   planned.set(context.id, list)
   return list
 }
 
-// Rectangles in 16 m bins for blocked().
-function index(list) {
+// Rectangles in 16 m bins for blocked() and screens(). The query takes a
+// height over the ground: a rectangle counts only below its top.
+function index(rects) {
   const bins = new Map()
   const key = (i, j) => i * 4096 + j
-  for (const s of list)
-    for (const q of s.solid) {
+  for (const q of rects) {
       q.c = cos(q.a); q.s = sin(q.a)
       const rx = abs(q.c) * q.w / 2 + abs(q.s) * q.d / 2, rz = abs(q.s) * q.w / 2 + abs(q.c) * q.d / 2
       for (let i = floor((q.x - rx - 1) / 16); i <= floor((q.x + rx + 1) / 16); i++)
@@ -65,10 +73,11 @@ function index(list) {
           bins.get(k).push(q)
         }
     }
-  return (x, z, r = 0.28) => {
+  return (x, z, r = 0.28, y = -Infinity) => {
     const row = bins.get(key(floor(x / 16), floor(z / 16)))
     if (!row) return false
     for (const q of row) {
+      if (y >= q.top) continue
       const u = x - q.x, v = z - q.z
       if (abs(u * q.c - v * q.s) < q.w / 2 + r && abs(u * q.s + v * q.c) < q.d / 2 + r) return true
     }
@@ -81,7 +90,9 @@ function index(list) {
 export function grounds(context, { make = null, now = () => performance.now() } = {}) {
   const list = sitesFor(context)
   for (const s of list) for (const p of s.spots || []) context.spots.push({ ...p, site: s.id })
-  const blocked = index(list)
+  const solids = index(list.flatMap((s) => s.solid))
+  const blocked = (x, z, r = 0.28) => solids(x, z, r)
+  const covered = index(list.flatMap((s) => [...s.solid, ...s.cover]))
   const live = new Map()
   let job = null
 
@@ -102,6 +113,8 @@ export function grounds(context, { make = null, now = () => performance.now() } 
     if (make) return
     j.b.complete()
     j.flat.complete({}, false)
+    // One caster for the site in place of one for each material.
+    castAsOne(j.node)
     j.accents = [...Object.values(j.b.accents), ...Object.values(j.flat.accents)]
     // Turning sails, one small mesh each.
     j.spin = []
@@ -178,9 +191,9 @@ export function grounds(context, { make = null, now = () => performance.now() } 
     },
     blocked,
     fixed: true,
-    // A camera low inside a wall, stall or range would lose sight of Will.
-    // The pieces carry no heights, so take a wall's height for all of them.
-    screens: (x, y, z) => y < context.height(x, z) + 1.9 && blocked(x, z, 0.15),
+    // A camera inside a wall, a range, or under a stall's cloth or an inn
+    // gallery would lose sight of Will. Pieces without a top count to 1.9 m.
+    screens: (x, y, z) => covered(x, z, 0.15, y - context.height(x, z)),
     // For tests: which sites stand now.
     standing: () => [...live.values()].filter((j) => j.done).map((j) => j.s.id),
     sites: list,

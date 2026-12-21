@@ -25,14 +25,14 @@ export function plan(g, add, context) {
   const lay = bank
     ? [['laystall-kent', 'Kent Street'], ['laystall-bermondsey', 'Bermondsey Street']]
     : [['laystall-aldersgate', 158, -48], ['laystall-cripplegate', 228, 40], ['laystall-aldgate', 32, 432],
-        ['laystall-holborn', 190, -440], ['laystall-eastsmithfield', -160, 420], ['laystall-billingsgate', -252, 100], ['laystall-tower', -248, 205]]
+        ['laystall-holborn', 190, -440], ['laystall-eastsmithfield', -160, 420], ['laystall-billingsgate', -258, 67], ['laystall-tower', -248, 205]]
   for (const [id, x, z] of lay) {
     let f
     if (typeof x === 'string') {
       const road = context.plan.roads.find((r) => r.name === x)
       const p = road?.points[road.points.length - 2]
       f = p && g.seek({ x: p[0], z: p[1], a: 0, w: 5.5, d: 4.5 }, { reach: 30, shrink: [1, 0.8] })
-    } else f = g.seek({ x, z, a: 0.3, w: 5.5, d: 4.5 }, { reach: 18, shrink: [1, 0.8] })
+    } else f = g.seek({ x, z, a: 0.3, w: 5.5, d: 4.5 }, { reach: 18, shrink: [1, 0.8, 0.65] })
     if (!f) continue
     g.take(f, 0.8)
     add({
@@ -82,7 +82,7 @@ export function plan(g, add, context) {
     if (f) {
       g.take(f, 0.8)
       add({ ...f, id: 'tower-hill', name: 'Tower Hill, the scaffold', kind: 'scaffold', range: 160, build: scaffold,
-        solid: [{ x: f.x, z: f.z, a: f.a, w: 4.6, d: 4.6, off: [-f.w / 2 + 2.6, 0] }, { x: f.x, z: f.z, a: f.a, w: 0.4, d: 0.4, off: [f.w / 2 - 1.2, -1.5] }, { x: f.x, z: f.z, a: f.a, w: 0.4, d: 0.4, off: [f.w / 2 - 1.2, 1.5] }],
+        solid: [{ x: f.x, z: f.z, a: f.a, w: 4.6, d: 4.6, off: [-f.w / 2 + 2.6, 0], top: 3.4 }, { x: f.x, z: f.z, a: f.a, w: 0.4, d: 0.4, off: [f.w / 2 - 1.2, -1.5] }, { x: f.x, z: f.z, a: f.a, w: 0.4, d: 0.4, off: [f.w / 2 - 1.2, 1.5] }],
         spots: [{ kind: 'scaffold', x: f.x, z: f.z, a: f.a, r: 5 }] })
     }
   }

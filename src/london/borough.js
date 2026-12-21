@@ -41,6 +41,11 @@ export const borough = [
   street('George Yard', 3.9, [[138,151], [150,151], [163,154], [174,156]]),
   street('Tabard Yard', 4.2, [[128,166], [140,168], [145,171], [155,175], [166,175]]),
   street('Queen’s Head Yard', 3, [[118,179], [128,183], [140,188], [152,190]]),
+  // Three galleried inn yards behind their gates, kept open for the
+  // galleries and stables (london/grounds/inns.js).
+  street('White Hart Yard', 12, [[160,135], [184,138]]),
+  street('George Yard', 12, [[150,151], [174,156]]),
+  street('Tabard Yard', 12, [[140,168], [166,175]]),
   street('Spur Yard', 2.7, [[110,187], [116,194], [132,201]]),
   street('Marshalsea yard', 3.5, [[99,198], [108,208], [118,214]]),
   street('King’s Bench yard', 3, [[85,211], [94,214], [102,220]]),

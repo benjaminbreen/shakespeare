@@ -39,7 +39,7 @@ export function plan(g, add) {
   if (bleach) add({ ...bleach, id: 'moor-bleach', name: 'Moorfields, the bleaching ground', kind: 'linen', range: 150, build: bleachGround, spots: [{ kind: 'linen', x: bleach.x, z: bleach.z, a: bleach.a, r: Math.max(bleach.w, bleach.d) / 2 }] })
   // The New Churchyard by Bethlem.
   const yard = g.seek({ x: 202, z: 104, a: 0.4, w: 12, d: 11 }, { reach: 12, shrink: [1, 0.8, 0.65] })
-  if (yard) add({ ...yard, id: 'new-churchyard', name: 'The New Churchyard', kind: 'churchyard', range: 130, build: newChurchyard, solid: walls(yard, 2), spots: [{ kind: 'churchyard', x: yard.x, z: yard.z, a: yard.a, r: Math.max(yard.w, yard.d) / 2, plague: true }] })
+  if (yard) add({ ...yard, id: 'new-churchyard', name: 'The New Churchyard', kind: 'churchyard', range: 130, build: newChurchyard, solid: walls(yard, 2), door: true, spots: [{ kind: 'churchyard', x: yard.x, z: yard.z, a: yard.a, r: Math.max(yard.w, yard.d) / 2, plague: true }] })
   // A second bleaching ground and the drying hedge, in the north field.
   const north = g.seek({ x: 330, z: 90, a: 0, w: 20, d: 26 }, { reach: 26, shrink: [1, 0.8, 0.65] })
   if (north) add({ ...north, id: 'finsbury-bleach', name: 'Finsbury, the drying ground', kind: 'linen', range: 150, build: bleachGround, spots: [{ kind: 'linen', x: north.x, z: north.z, a: north.a, r: Math.max(north.w, north.d) / 2 }] })
@@ -56,7 +56,7 @@ export function plan(g, add) {
   if (mill) add({ ...mill, id: 'finsbury-mills', name: 'Finsbury, the windmills', kind: 'mills', range: 420, build: millMound, solid: [-1, 0, 1].map((k) => ({ x: mill.x, z: mill.z, a: mill.a, w: 5, d: 5, off: [k * (mill.w / 2 - 6), 0] })), turning: true })
   // The Common Hunt's kennel.
   const dogs = g.seek({ x: 340, z: 20, a: 0, w: 16, d: 12 }, { reach: 36, shrink: [1, 0.85] })
-  if (dogs) add({ ...dogs, id: 'dog-house', name: 'The Dog House', kind: 'kennel', range: 140, build: dogHouse, solid: [{ x: dogs.x, z: dogs.z, a: dogs.a, w: dogs.w, d: dogs.d }], spots: [{ kind: 'kennel', x: dogs.x, z: dogs.z, a: dogs.a, r: Math.max(dogs.w, dogs.d) / 2, hounds: true }] })
+  if (dogs) add({ ...dogs, id: 'dog-house', name: 'The Dog House', kind: 'kennel', range: 140, build: dogHouse, solid: [{ x: dogs.x, z: dogs.z, a: dogs.a, w: dogs.w, d: dogs.d, top: 4.5 }], spots: [{ kind: 'kennel', x: dogs.x, z: dogs.z, a: dogs.a, r: Math.max(dogs.w, dogs.d) / 2, hounds: true }] })
   // Standing marks across the north field.
   const marks = []
   for (const [x, z] of [[372, 44], [408, 30], [425, 86], [358, 106], [415, 112], [400, -48], [425, -12]]) {

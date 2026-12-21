@@ -25,7 +25,7 @@ export function site(b, flat, s, height) {
   const c = cos(s.a), n = sin(s.a)
   const world = (u, v) => [s.x + u * c + v * n, s.z - u * n + v * c]
   const y = (u, v) => height(...world(u, v))
-  return { b, flat, s, y, world, mark: (x, h, z, r, thing, tall) => mark(b, x, h, z, r, thing, tall) }
+  return { b, flat, s, y, world, height, mark: (x, h, z, r, thing, tall) => mark(b, x, h, z, r, thing, tall) }
 }
 
 // A sheet of ground following the fall, lifted a little above the field.
@@ -138,23 +138,28 @@ export function trestle(S, u, v, a, w = 2.4, d = 0.9, h = 0.82, tint = colour.as
   return y + h + 0.025
 }
 
-// A penthouse cloth on four poles, falling towards the front (+z).
-export function penthouse(S, u, v, a, w, d, tint, hi = 2.35, lo = 2.0) {
+// A penthouse on four poles, falling towards the front (+z). `sag` is how
+// far the middle of the cloth drops, `lean` tips the poles sideways, `skin`
+// is 'cloth' or 'wood' (a board roof), and `patch` a second colour for one
+// panel, as for a mended cloth.
+export function penthouse(S, u, v, a, w, d, tint, hi = 2.35, lo = 2.0, { sag = 0.08, lean = 0, skin = 'cloth', patch = null, valance = true } = {}) {
   const y = S.y(u, v)
   S.b.local(u, y, v, a, () => {
+    const L = (x, h) => x + lean * h
     for (const x of [-w / 2, w / 2])
-      for (const [z, h] of [[-d / 2, hi], [d / 2, lo]]) S.b.box(x, h / 2, z, 0.07, h, 0.07, colour.oakGrey, null, 'wood')
-    S.b.beam([-w / 2, hi, -d / 2], [w / 2, hi, -d / 2], 0.06, 0.06, colour.oakGrey)
-    S.b.beam([-w / 2, lo, d / 2], [w / 2, lo, d / 2], 0.06, 0.06, colour.oakGrey)
-    const sag = 0.08
+      for (const [z, h] of [[-d / 2, hi], [d / 2, lo]]) S.b.beam([x, 0, z], [L(x, h), h, z], 0.07, 0.07, colour.oakGrey)
+    S.b.beam([L(-w / 2, hi), hi, -d / 2], [L(w / 2, hi), hi, -d / 2], 0.06, 0.06, colour.oakGrey)
+    S.b.beam([L(-w / 2, lo), lo, d / 2], [L(w / 2, lo), lo, d / 2], 0.06, 0.06, colour.oakGrey)
     const n = 4
+    const board = skin === 'wood'
     for (let i = 0; i < n; i++) {
       const x0 = -w / 2 + (w * i) / n, x1 = x0 + w / n
-      const m0 = sin((PI * i) / n) * sag, m1 = sin((PI * (i + 1)) / n) * sag
-      S.b.face([x0, hi + 0.04 - m0 * 0.3, -d / 2 - 0.05], [x0, lo + 0.04 - m0, d / 2 + 0.08], [x1, lo + 0.04 - m1, d / 2 + 0.08], [x1, hi + 0.04 - m1 * 0.3, -d / 2 - 0.05], shade(tint, 0.92 + 0.08 * (i % 2)), 'cloth', [w / n / 0.54, d / 0.45])
+      const m0 = board ? 0 : sin((PI * i) / n) * sag, m1 = board ? 0 : sin((PI * (i + 1)) / n) * sag
+      const t = patch != null && i === 2 ? patch : shade(tint, 0.92 + 0.08 * (i % 2))
+      S.b.face([L(x0, hi), hi + 0.04 - m0 * 0.3, -d / 2 - 0.05], [L(x0, lo), lo + 0.04 - m0, d / 2 + 0.08], [L(x1, lo), lo + 0.04 - m1, d / 2 + 0.08], [L(x1, hi), hi + 0.04 - m1 * 0.3, -d / 2 - 0.05], t, skin, board ? [w / n / 0.6, d / 0.9] : [w / n / 0.54, d / 0.45])
     }
     // A valance along the low edge.
-    S.b.face([-w / 2, lo + 0.04, d / 2 + 0.08], [w / 2, lo + 0.04, d / 2 + 0.08], [w / 2, lo - 0.2, d / 2 + 0.09], [-w / 2, lo - 0.2, d / 2 + 0.09], shade(tint, 0.8), 'cloth', [w / 0.54, 0.5])
+    if (valance && !board) S.b.face([L(-w / 2, lo), lo + 0.04, d / 2 + 0.08], [L(w / 2, lo), lo + 0.04, d / 2 + 0.08], [L(w / 2, lo), lo - 0.2, d / 2 + 0.09], [L(-w / 2, lo), lo - 0.2, d / 2 + 0.09], shade(tint, 0.8), 'cloth', [w / 0.54, 0.5])
   })
 }
 
@@ -165,7 +170,7 @@ export function basket(S, x, y, z, r0, h, tint, fill, rnd, n = 9, size = 0.08) {
   if (fill == null) return
   for (let i = 0; i < n; i++) {
     const t = i * 2.4, d = r0 * 0.75 * Math.sqrt(i / n)
-    S.b.ball(x + cos(t) * d, y + h + size * 0.4 + (1 - d / r0) * size, z + sin(t) * d, size, size * 0.9, size, shade(fill, 0.85 + 0.3 * rnd()), null, 6)
+    S.b.oval(x + cos(t) * d, y + h + size * 0.4 + (1 - d / r0) * size, z + sin(t) * d, size, size * 0.9, size, shade(fill, 0.85 + 0.3 * rnd()), [0, t, 0])
   }
 }
 

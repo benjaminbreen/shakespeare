@@ -20,8 +20,8 @@ sites use the Borough quarter's own axes.
   It is dropped when he leaves.
 - Each site is two merged meshes per material: one casts shadows and one
   does not. Its pieces that block walking go to `blocked()`.
-- The heaviest site, Billingsgate, comes to about 36,000 triangles. Most
-  sites are under 10,000.
+- A market stall stays under about 1,200 triangles. The heaviest market,
+  Leadenhall with its cage, stocks and pillory, comes to about 14,000.
 
 ## Sources
 
@@ -118,8 +118,22 @@ market. Every stall pushes a `market` spot with its `goods`.
 - Not sure: where the stocks, pillory and cage stood. Alley draws them at
   several markets; putting them at Leadenhall is our choice.
 
+**Goods:** Things on the stalls are meant to read at arm's length:
+- birds hung by the feet with neck and head hanging, some plucked
+- sacks tied at the mouth, or rolled down and open on meal or salt
+- round and long loaves, a butter keg, eggs bedded in straw
+- fish laid head to tail across the board
+- a butcher's block with a cleaver standing in it
+- a beam scale with a set of weights
+
+Canopies differ from stall to stall: new and old canvas, slack or tight,
+some mended with a patch of another colour, some of boards. A few stalls
+have no canopy at all.
+
 **Not built:** Stocks Market, Queenhithe, Old Fish Street and Bread Street.
 They lie in hand-built districts or had no open ground beside them.
+Queenhithe was tried in this round, and the plan leaves no open ground near
+it.
 
 ## Churchyards
 
@@ -173,30 +187,45 @@ Both yards have a players' stage. It is shown struck, with trestles, a few
 boards, a stack of planks and a rolled curtain. Playing was stopped for most
 of 1593 because of the plague.
 
-In the Borough, the yards of the White Hart and the Tabard (lanes already in
-`borough.js`) get a mounting block, trough, dung and hay.
+In Long Southwark, the White Hart, the George and the Tabard have the same
+galleried yards. They have no stage and no stable across the end, because
+their lanes run on through the yard. Chamber ranges with gable ends fill
+the gaps between the houses down the sides. Each inn has its own sign:
+- a white hart
+- St George's cross
+- a herald's tabard
 
 **Evidence:**
 - Players are recorded at the Bel Savage in the 1570s and 1580s.
 - Players are recorded at the Cross Keys up to 1594, when the Lord
   Chamberlain asked leave for his company to play there that winter.
 - The inns' galleried yards are known from later plans and descriptions.
+- Stow lists the fair inns of Long Southwark, among them the Tabard, the
+  George and the Hart.
+- The Tabard is where Chaucer's pilgrims gather.
+- Jack Cade lodged at the White Hart in 1450.
 
 **How sure we are:**
 - Sure: the inns, their places and their use by players.
 - Conjectural: the yard sizes, the gallery details and the stage. No plan
   of either yard in 1593 survives.
 
-**Compromise:** To make room, `plan.js` reserves each yard as a short
+**Compromise:** To make room, `plan.js` reserves each City yard as a short
 lane: a narrow passage, then a wide yard (four `way(...)` lines after Hog
-Lane). The house plots line these lanes as they would a street.
+Lane). `borough.js` widens the inner part of White Hart Yard, George Yard
+and Tabard Yard to 12 m (three `street(...)` lines before Spur Yard). The
+house plots line these lanes as they would a street.
+
+**Conjectural:** The Southwark yard sizes and galleries. The George that
+survives today was rebuilt after the Southwark fire of 1676.
 
 **Not built:** The Bell (Gracechurch Street) and the Bull (Bishopsgate).
 
 ## Edges
 
 **Laystalls:** Dung and refuse heaps outside Aldersgate, Cripplegate and
-Aldgate, by Holborn, in East Smithfield and near the Tower. Two more stand
+Aldgate, by Holborn, in East Smithfield, near the Tower and by
+Billingsgate. Two more stand
 in the Borough. The City kept laystalls beyond the gates, and Stow mentions
 several. The positions are conjectural.
 
@@ -215,10 +244,63 @@ describes their practice there.
 spot. The places are conjectural. Wells and pumps were common, and the
 street furniture layer has more.
 
+## Other places a Londoner would know
+
+**Bethlem** (`curiosities.js`, about (234, 98)):
+- What is shown: a brick-walled yard with a gatehouse and a room over the
+  arch, a poor box by the gate, a low range of cells with barred lights,
+  and a well.
+- Evidence: Stow describes the hospital of St Mary of Bethlehem outside
+  Bishopsgate as a house for the distracted. The City took over its
+  government under Henry VIII, and the New Churchyard of 1569 was laid out
+  on part of its ground.
+- How sure we are: sure of the hospital and that it stood beside the New
+  Churchyard. Its buildings are conjectural, and like the New Churchyard it
+  stands west of its true place, at the edge of the open land the plan
+  leaves.
+
+**A beer brewhouse and horse mill at St Katharine's** (about (-209, 421)):
+- What is shown: a timber brewhouse with a louvre and a chimney from the
+  copper, a horse mill under a conical roof with its sweep over a trodden
+  ring, stacked barrels, malt in sacks and a heap.
+- Evidence: Stow says the beer brewers kept their brewhouses by the river
+  east of the Tower, about St Katharine's. Horse mills for grinding malt
+  were common in brewhouses.
+- How sure we are: sure of the trade and the district. The layout and the
+  mill are typical, not this brewhouse's.
+- Spots: `brewhouse`, and `horsemill` with `walk`, the radius of the ring a
+  mill horse walks.
+
+**Ale-stakes:** One on Holborn and four in Southwark, on Kent Street,
+Blackman Street and the roads near them. Each stands before a house.
+- What is shown: a pole leaning out over the street with a bush tied at its
+  end, an ale bench, a board with pots and a jug, and a cask on a stand.
+- Evidence: London's medieval ordinances already regulated how far an
+  ale-stake might reach over the street. A bush on a pole was the usual
+  sign of ale or wine for sale, and the proverb about the bush is older
+  than 1593.
+- How sure we are: sure of the custom. The places are conjectural.
+- Spot: `alehouse`.
+
+**The Lock, Kent Street** (Borough, about (-662, 23)):
+- What is shown: a walled close with a small hall, an open bell-cote on its
+  gable, herb beds, and a box on a post at the gate.
+- Evidence: the Lock was a lazar house at the far end of Kent Street,
+  outside the borough. By the late sixteenth century it was run with
+  St Bartholomew's Hospital and took in the poor with the foul disease.
+  The begging box by the road for passing travellers is typical of such
+  houses.
+- How sure we are: sure of the house and its place on the road out to
+  Kent. Its buildings are conjectural.
+- Spot: `hospital`, with `lazar: true`. Bethlem has `bethlem: true`.
+
 ## Not done
 
-- The Bell and the Bull inn yards.
-- The curiosities: a bonfire site, a horse mill, a tennis court, a cockpit,
-  a cherry garden, and a tavern bush with benches.
+- The Bell and the Bull inn yards. The Bull stood on Bishopsgate Street,
+  which is outside the surveyed streets. The Bell would sit among the
+  Gracechurch Street stalls.
+- Queenhithe market: no open ground.
+- A tennis court, a cockpit, a bonfire site and a cherry garden.
+- St Thomas a Watering: the plan does not reach it.
+- Pike Garden and Paris Garden belong to the hand-built Bankside.
 - Back-yard gardens. These belong to the separate `yards` layer.
-- Bankside gardens and ponds.

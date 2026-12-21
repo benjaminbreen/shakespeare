@@ -1,7 +1,7 @@
 // Inn yards: the Cross Keys in Gracechurch Street and the Bel Savage on
 // Ludgate Hill, whose yards plan.js keeps open, and the carriers' yards of
 // Long Southwark. See notes/grounds.md.
-import { colour, note, patch, mound, shade, sides, tub, cord } from './kit.js'
+import { colour, note, patch, mound, shade, sides, tub, cord, site } from './kit.js'
 import { pump } from './markets.js'
 
 const { sin, cos, PI, floor, hypot, atan2, abs, max, min, ceil } = Math
@@ -17,31 +17,56 @@ const notes = {
   stable: note('Inn', 'The stables', 'Carriers from the country lodged at set inns on set days, with their wagons and packhorses. The stables ran along the back of the yard.'),
   trough: note('Water', 'A horse trough', 'A hollowed elm trunk on blocks.'),
   sign: note('Sign', 'The inn sign', 'The sign hung over the gateway from the street.'),
+  whitehart: note('Inn', 'The White Hart', 'A great inn of Long Southwark. Jack Cade made it his lodging in the rising of 1450. Carriers from Kent and Sussex put up here.'),
+  george: note('Inn', 'The George', 'One of the galleried inns on the east side of Long Southwark, named in Stow’s list of the fair inns of the borough.'),
+  tabard: note('Inn', 'The Tabard', 'The inn where Chaucer’s pilgrims gathered before riding to Canterbury. Stow names it among the fair inns of Long Southwark; its sign is a tabard, a herald’s short coat.'),
   carriers: note('Inn', 'A carriers’ inn', 'The great inns of Long Southwark took the carriers and travellers from Kent, Surrey and Sussex.'),
 }
 
 export function plan(g, add, context) {
   const plan = context.plan
-  if (context.bank) return borough(g, add, context)
-  for (const [name, id, title, stage] of [
-    ['Cross Keys yard', 'crosskeys', 'The Cross Keys', true],
-    ['Bel Savage yard', 'belsavage', 'The Bel Savage', true],
-  ]) {
+  const list = context.bank
+    ? [
+        ['White Hart Yard', 'whitehart', 'The White Hart', false],
+        ['George Yard', 'george', 'The George', false],
+        ['Tabard Yard', 'tabard', 'The Tabard', false],
+      ]
+    : [
+        ['Cross Keys yard', 'crosskeys', 'The Cross Keys', true],
+        ['Bel Savage yard', 'belsavage', 'The Bel Savage', true],
+      ]
+  const out = []
+  for (const [name, id, title, stage] of list) {
     const segs = plan.roads.filter((r) => r.name === name)
     const yard = segs.find((r) => r.width >= 10), gate = segs.find((r) => r.width < 10)
     if (!yard) continue
+    // A lane of the same name may run on through the yard (Southwark): keep
+    // every piece clear of its line.
+    const lanes = segs.filter((r) => r.width < 10)
+    const onLane = (x, z, r = 0.45) => lanes.some((q) => q.points.some((p, i) => {
+      if (!i) return false
+      const [ax, az] = q.points[i - 1], dx = p[0] - ax, dz = p[1] - az, l2 = dx * dx + dz * dz || 1
+      const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / l2))
+      return hypot(x - ax - dx * t, z - az - dz * t) < q.width / 2 + r
+    }))
     const [[x0, z0], [x1, z1]] = yard.points
     const len = hypot(x1 - x0, z1 - z0)
     // The site's +z runs from the gate into the yard; x across it.
     const a = atan2(x1 - x0, z1 - z0)
     const f = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, a, w: yard.width, d: len, id, title, stage }
+    const local = (u, v) => [f.x + u * cos(a) + v * sin(a), f.z - u * sin(a) + v * cos(a)]
     // The back range closes the far end of the yard.
     const solid = [
       // The gallery posts down each side.
-      ...sides.flatMap((s) => posts(f).map((v) => ({ x: f.x, z: f.z, a, w: 0.3, d: 0.3, off: [s * (f.w / 2 - 1.35), v] }))),
+      ...sides.flatMap((s) => posts(f).filter((v) => !onLane(...local(s * (f.w / 2 - 1.35), v), 0.3)).map((v) => ({ x: f.x, z: f.z, a, w: 0.3, d: 0.3, off: [s * (f.w / 2 - 1.35), v] }))),
     ]
     const items = []
+    const rectOnLane = (u, v, w, d) => {
+      for (const du of [-w / 2, 0, w / 2]) for (const dv of [-d / 2, 0, d / 2]) if (onLane(...local(u + du, v + dv))) return true
+      return false
+    }
     const put = (kind, u, v, w, d) => {
+      if (rectOnLane(u, v, w, d)) return
       items.push({ kind, u, v, w, d })
       solid.push({ x: f.x, z: f.z, a, w, d, off: [u, v] })
     }
@@ -57,30 +82,64 @@ export function plan(g, add, context) {
       const name = plan.street(x, z, 0)
       return !plan.obstruction(x, z, 0.3) && (!name || name === yard.name || name === gate?.name)
     }
-    const local = (u, v) => [f.x + u * cos(a) + v * sin(a), f.z - u * sin(a) + v * cos(a)]
     const clear = (u0, u1, v0, v1) => {
-      for (let u = u0; u <= u1; u += 1) for (let v = v0; v <= v1; v += 1) if (!own(...local(u, v))) return false
+      for (let u = u0; u <= u1; u += 1) for (let v = v0; v <= v1; v += 1) if (!own(...local(u, v)) || onLane(...local(u, v))) return false
       return true
     }
     const stable = clear(-f.w / 2 - 0.5, f.w / 2 + 0.5, len / 2 + 0.4, len / 2 + 4.6) ? { v: len / 2 + 2.5 } : null
-    if (stable) solid.push({ x: f.x, z: f.z, a, w: f.w + 1, d: 4, off: [0, stable.v] })
+    if (stable) solid.push({ x: f.x, z: f.z, a, w: f.w + 1, d: 4, off: [0, stable.v], top: 6 })
     const ranges = []
     for (const sd of sides)
       for (let v = -len / 2; v < len / 2 - 1; v += 3) {
         if (!clear(sd > 0 ? f.w / 2 + 0.4 : -f.w / 2 - 4.6, sd > 0 ? f.w / 2 + 4.6 : -f.w / 2 - 0.4, v, v + 3)) continue
-        ranges.push({ sd, v0: v, v1: v + 3 })
-        solid.push({ x: f.x, z: f.z, a, w: 4.4, d: 3, off: [sd * (f.w / 2 + 2.5), v + 1.5] })
+        const last = ranges[ranges.length - 1]
+        if (last && last.sd === sd && abs(last.v1 - v) < 0.01) last.v1 = v + 3
+        else ranges.push({ sd, v0: v, v1: v + 3 })
+        solid.push({ x: f.x, z: f.z, a, w: 4.4, d: 3, off: [sd * (f.w / 2 + 2.5), v + 1.5], top: 9.5 })
       }
-    add({
+    out.push({
       ...f, name: title, kind: 'innyard', range: 140, items, stable, ranges, gateRoad: gate,
       build: innYard, solid,
+      // The two tiers of gallery and their pentice roof down each side.
+      cover: sides.map((sd) => ({ x: f.x, z: f.z, a, w: 1.8, d: len, off: [sd * (f.w / 2 - 0.8), 0], top: 8.6 })),
       spots: [
         { kind: 'innyard', inn: title, x: f.x, z: f.z, a, r: max(f.w, f.d) / 2, playing: stage,
           wagons: [[f.x + cos(a) * 2 - sin(a) * 0, f.z - sin(a) * 2]], gate: gate ? gate.points[0] : null },
       ],
     })
   }
+  if (!context.bank || out.length < 2) return out.forEach(add)
+  // The Southwark inns stand side by side: build them as one site, so
+  // their timber, plaster and tiles share a draw each.
+  const x = out.reduce((t, y) => t + y.x, 0) / out.length, z = out.reduce((t, y) => t + y.z, 0) / out.length
+  let spread = 0
+  for (const y of out) spread = max(spread, hypot(y.x - x, y.z - z) + hypot(y.w, y.d) / 2 + 5)
+  add({
+    x, z, a: 0, w: 2 * spread, d: 2 * spread, id: 'inns-southwark', name: 'The inns of Long Southwark', kind: 'innyard',
+    range: 150, spread: true, yards: out, build: innYards,
+    solid: out.flatMap((y) => y.solid), cover: out.flatMap((y) => y.cover), spots: out.flatMap((y) => y.spots),
+  })
 }
+
+// Several yards in one site: each is built in its own axes inside the
+// site's frames, and its pointer notes are carried back to the site's.
+function* innYards(S, r) {
+  const { s } = S
+  const c = cos(s.a), n = sin(s.a)
+  const back = (wx, wz) => [(wx - s.x) * c - (wz - s.z) * n, (wx - s.x) * n + (wz - s.z) * c]
+  for (const y of s.yards) {
+    const [u0, v0] = back(y.x, y.z), da = y.a - s.a
+    const sub = site(S.b, S.flat, y, S.height)
+    const yc = cos(y.a), yn = sin(y.a)
+    sub.mark = (x, h, zz, rr, thing, tall) => S.mark(...flip(back(y.x + x * yc + zz * yn, y.z - x * yn + zz * yc), h), rr, thing, tall)
+    S.b.local(u0, 0, v0, da, () => S.flat.local(u0, 0, v0, da, () => {
+      const it = innYard(sub, r)
+      while (!it.next().done);
+    }))
+    yield
+  }
+}
+const flip = ([u, v], h) => [u, h, v]
 const posts = (f) => {
   const n = max(2, Math.round(f.d / 3))
   return Array.from({ length: n + 1 }, (_, i) => -f.d / 2 + 0.6 + ((f.d - 1.2) * i) / n)
@@ -146,6 +205,23 @@ function* innYard(S, r) {
           S.b.box(0.6, 3.25, 0.04, 0.08, 0.8, 0.02, 0xd9b14a, [0, 0, q], 'base')
           S.b.box(0.6 + 0.28 * sin(q), 3.25 - 0.28 * cos(q), 0.05, 0.18, 0.12, 0.02, 0xd9b14a, [0, 0, q], 'base')
         }
+      } else if (s.id === 'whitehart') {
+        // A white hart: body, legs, neck and antlers.
+        const w = 0xeeeae0
+        S.b.box(0.6, 3.2, 0.05, 0.42, 0.16, 0.02, w, null, 'base')
+        for (const x of [0.43, 0.77]) S.b.box(x, 2.98, 0.05, 0.04, 0.3, 0.02, w, null, 'base')
+        S.b.box(0.85, 3.4, 0.05, 0.06, 0.3, 0.02, w, [0, 0, -0.4], 'base')
+        for (const q of [0.5, -0.2]) S.b.box(0.95, 3.62, 0.05, 0.03, 0.22, 0.02, 0xd9b14a, [0, 0, q], 'base')
+      } else if (s.id === 'tabard') {
+        // A herald's tabard: a short coat with wide sleeves.
+        S.b.box(0.6, 3.2, 0.05, 0.4, 0.55, 0.02, 0xa8322a, null, 'base')
+        S.b.box(0.6, 3.38, 0.05, 0.74, 0.18, 0.02, 0xa8322a, null, 'base')
+        S.b.box(0.6, 3.2, 0.06, 0.1, 0.55, 0.02, 0xd9b14a, null, 'base')
+      } else if (s.id === 'george') {
+        // St George's cross on a shield.
+        S.b.box(0.6, 3.25, 0.05, 0.5, 0.62, 0.02, 0xeeeae0, null, 'base')
+        S.b.box(0.6, 3.25, 0.06, 0.1, 0.62, 0.02, 0xa8322a, null, 'base')
+        S.b.box(0.6, 3.3, 0.06, 0.5, 0.1, 0.02, 0xa8322a, null, 'base')
       } else {
         S.b.cyl(0.6, 3.3, 0.04, 0.15, 0.3, 0.42, 0xd9b14a, 10)
         S.b.ball(0.6, 3.05, 0.04, 0.08, 0.08, 0.08, 0xd9b14a, null, 6)
@@ -179,7 +255,8 @@ function gallery(S, sd, W, L, r) {
     b.box(edge - sd * 0.05, y0 + (h0 + h1) / 2, 0, 0.1, h1 - h0, 2 * L, 0xe9dcc0, null, 'plaster')
     for (let v = -L + 1.5; v < L - 1; v += 3) {
       b.box(edge - sd * 0.12, y0 + h0 + 0.95, v, 0.05, 1.9, 0.8, 0x3a2c20, null, 'wood')
-      b.box(edge - sd * 0.12, y0 + h0 + 1.4, v + 1.2, 0.05, 0.6, 0.7, 0x2b3236, null, 'base')
+      b.box(edge - sd * 0.12, y0 + h0 + 1.45, v + 1.3, 0.05, 0.75, 1.0, 0x3d4644, null, 'base')
+      b.box(edge - sd * 0.14, y0 + h0 + 1.03, v + 1.3, 0.08, 0.06, 1.1, 0x5e4632, null, 'wood')
     }
     for (let v = -L; v <= L; v += 1.5) b.box(edge - sd * 0.13, y0 + (h0 + h1) / 2, v, 0.04, h1 - h0, 0.12, brown, null, 'wood')
     // The same framing on the back, where it shows over lower roofs.
@@ -189,6 +266,10 @@ function gallery(S, sd, W, L, r) {
   // The ground-floor rooms: a plastered wall with doors, under the gallery.
   b.box(edge - sd * 0.05, y0 + 1.45, 0, 0.1, 2.9, 2 * L, 0xe0d2b4, null, 'plaster')
   for (let v = -L + 2; v < L - 1; v += 4) b.box(edge - sd * 0.12, y0 + 1.0, v, 0.05, 2.0, 0.9, 0x3a2c20, null, 'wood')
+  // Studs, a sill rail and windows on the yard side of the ground floor.
+  for (let v = -L; v <= L; v += 1.2) b.box(edge - sd * 0.13, y0 + 1.45, v, 0.04, 2.9, 0.12, brown, null, 'wood')
+  b.box(edge - sd * 0.14, y0 + 0.25, 0, 0.06, 0.18, 2 * L, brown, null, 'wood')
+  for (let v = -L + 4; v < L - 1; v += 4) b.box(edge - sd * 0.12, y0 + 1.5, v, 0.05, 0.7, 1.1, 0x3d4644, null, 'base')
   for (let v = -L; v <= L; v += 0.75) b.box(edge + sd * 0.02, y0 + 1.45, v, 0.04, 2.9, 0.14, brown, null, 'wood')
   for (let v = -L + 1.8; v < L - 1; v += 3.6) b.box(edge + sd * 0.03, y0 + 1.7, v, 0.04, 0.6, 0.9, 0x2b3236, null, 'base')
   // A stair up at the gate end.
@@ -209,6 +290,15 @@ function range(S, g, W, r) {
     for (let t = -len / 2; t <= len / 2 + 0.01; t += 0.75) b.box(o + sd * 0.07, 4.1, t, 0.05, 8.2, 0.16, 0x5e4632, null, 'wood')
     for (const h of [0.3, 3.0, 5.6, 8.1]) b.box(o + sd * 0.08, h, 0, 0.06, 0.2, len + 0.04, 0x5e4632, null, 'wood')
     for (const h of [1.6, 4.3, 6.9]) for (let t = -len / 2 + 1.5; t < len / 2 - 1; t += 2.6) b.box(o + sd * 0.1, h, t + (h > 4 ? 0.6 : 0), 0.04, 0.6, 0.9, 0x2b3236, null, 'base')
+    // Gable ends, framed like the long wall.
+    for (const e of sides) {
+      const t = e * (len / 2 + 0.005)
+      b.box(0, 4.1, t, 4.5, 8.2, 0.1, 0xdcd0b4, null, 'plaster')
+      b.face([-2.25, 8.15, t], [2.25, 8.15, t], [0, 10.15, t], [0, 10.15, t], 0xdcd0b4, 'plaster')
+      b.face([2.25, 8.15, t], [-2.25, 8.15, t], [0, 10.15, t], [0, 10.15, t], 0xdcd0b4, 'plaster')
+      for (const x of [-2.2, -0.75, 0.75, 2.2]) b.box(x, 4.1, t + e * 0.05, 0.16, 8.2, 0.05, 0x5e4632, null, 'wood')
+      for (const h of [3.0, 5.6, 8.1]) b.box(0, h, t + e * 0.06, 4.5, 0.2, 0.05, 0x5e4632, null, 'wood')
+    }
     // A pitched roof, the ridge along the range.
     for (const k of sides) b.face([k * 2.6, 8.15, -len / 2 - 0.01], [k * 2.6, 8.15, len / 2 + 0.01], [0, 10.2, len / 2 + 0.01], [0, 10.2, -len / 2 - 0.01], colour.tile, 'tiles', [len / 2.33, 1.4])
   })
@@ -257,59 +347,4 @@ function stage(S, it, r) {
     b.rod([-W / 2 + 0.1, 2.75, -D / 2 + 0.3], [-W / 2 + 0.1, 2.75, D / 2 - 0.3], 0.16, 0x6b3a3a, 8)
   })
   S.mark(it.u, y + 1.4, it.v, 2, notes.stage)
-}
-
-// The great inns of Long Southwark keep their yards as lanes in the plan
-// (borough.js). Dress the open ground beside each yard lane.
-function borough(g, add, context) {
-  for (const [name, title] of [['White Hart Yard', 'The White Hart'], ['George Yard', 'The George'], ['Tabard Yard', 'The Tabard']]) {
-    const spots = g.beside(name, { w: 2.6, d: 2.4, gap: 0.5, step: 2, r: 0.2, street: 0.3 })
-    const items = []
-    for (const kind of ['block', 'trough', 'dung', 'hay', 'pump']) {
-      const f = spots.find((p) => g.fits(p, 0.2, 0.3))
-      if (!f) break
-      g.take(f, 0.6)
-      items.push({ ...f, kind })
-    }
-    if (!items.length) continue
-    const cx = items.reduce((s, p) => s + p.x, 0) / items.length, cz = items.reduce((s, p) => s + p.z, 0) / items.length
-    let spread = 0
-    for (const p of items) spread = max(spread, hypot(p.x - cx, p.z - cz) + 2)
-    const road = context.plan.roads.find((r) => r.name === name)
-    add({
-      x: cx, z: cz, a: 0, w: 2 * spread, d: 2 * spread, id: 'inn-' + name.split(' ')[0].toLowerCase(), name: title, kind: 'innyard',
-      range: 120, spread: true, loose: items, build: yardThings,
-      solid: items.map((p) => ({ x: p.x, z: p.z, a: p.a, w: 1.6, d: 1.6 })),
-      spots: [{ kind: 'innyard', inn: title, x: road.points[1][0], z: road.points[1][1], a: 0, r: 8, playing: false,
-        wagons: [road.points[road.points.length - 1]], gate: road.points[0] }],
-    })
-  }
-}
-
-function* yardThings(S, r) {
-  const { s } = S
-  for (const it of s.loose) {
-    const u = it.x - s.x, v = it.z - s.z, y = S.y(u, v)
-    if (it.kind === 'pump') pump(S, u, v, it.a, r)
-    if (it.kind === 'block') {
-      S.b.local(u, y, v, it.a, () => { for (let k = 0; k < 3; k++) S.b.box(0, 0.15 + k * 0.25, -k * 0.3, 1.0, 0.3, 1.2 - k * 0.3, shade(colour.stone, 0.9 + 0.05 * k), null, 'stone') })
-      S.mark(u, y + 0.5, v, 0.7, notes.block)
-    }
-    if (it.kind === 'trough') {
-      S.b.local(u, y, v, it.a + PI / 2, () => {
-        S.b.box(0, 0.35, 0, 0.7, 0.5, 2.2, 0x5e4c3a, null, 'wood')
-        S.b.box(0, 0.58, 0, 0.5, 0.03, 2.0, 0x39413a, null, 'base')
-      })
-      S.mark(u, y + 0.5, v, 1, notes.trough)
-    }
-    if (it.kind === 'dung') {
-      mound(S, u, v, 2.2, 0.8, 2.0, colour.dung, r(), 'ground')
-      S.mark(u, y + 0.5, v, 1.1, notes.dung)
-    }
-    if (it.kind === 'hay') {
-      mound(S, u, v, 2.2, 1.3, 1.8, colour.hay, r(), 'straw')
-      S.mark(u, y + 0.8, v, 1.1, notes.hay)
-    }
-  }
-  yield
 }

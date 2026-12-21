@@ -71,7 +71,7 @@ export function plan(g, add, context) {
     if (toward === PI / 2 || toward === -PI / 2) [f.w, f.d] = [f.d, f.w]
     add({
       ...f, id: 'yard-' + p.kind.split(':')[1], name: p.name + ' churchyard', kind: 'churchyard', church: p.kind,
-      range: 140, opts: k, build: churchyard, solid: walls(f, 2.2),
+      range: 140, opts: k, build: churchyard, solid: walls(f, 2.2), door: true,
       spots: [{ kind: 'churchyard', church: p.name, x: f.x, z: f.z, a: f.a, r: max(f.w, f.d) / 2, plague: !!k.plague }],
     })
   }
