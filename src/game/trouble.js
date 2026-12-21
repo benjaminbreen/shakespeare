@@ -85,6 +85,8 @@ export function trouble(g) {
     regards.set(s.id, { r, until: g.t + 2.5, look })
     return r
   }
+  // Someone who owes him a kindness, and holds it above what they have heard.
+  const friend = (s) => s.memory.favour > s.memory.wrong && 0.25 * (s.memory.favour - s.memory.wrong) + regard(s).sum > 0
   // The single number the older parts of the game read.
   function level() {
     const n = known.list.length ? known.heat(look, word()) : 0
@@ -323,9 +325,16 @@ export function trouble(g) {
     if (row.what === 'fight') {
       tell(seenLine(d), true, 3.6)
       cry(d, s)
-    } else if (!d.good) tell(seenLine(d), false, 3)
-    else tell(count(d) + ' saw you ' + { returned: 'give it back', chase: 'catch him', helped: 'help ' + (row.her ? 'her' : 'him') + ' up' }[row.what], false, 3)
+    } else {
+      const who = row.her ? 'her' : 'him'
+      const did = { returned: 'give it back', chase: 'catch him', helped: 'help ' + who + ' up', blow: 'knock ' + who + ' down', spill: 'spill it', break: 'break it' }
+      tell(count(d) + ' saw you ' + (did[row.what] || 'do it'), false, 3)
+    }
   }
+
+  // What a constable is fetched for, and what people will not deal with him
+  // for. The rest makes them look and step aside.
+  const grave = (d) => ['theft', 'attempt', 'fight'].includes(d.what)
 
   // ---- What people do about it --------------------------------------------
   const face = (s) => cos(atan2(g.p.x - s.x, g.p.z - s.z) - s.angle) > 0.1
@@ -362,7 +371,7 @@ export function trouble(g) {
   }
   function shun(s, q, now, speaks, d) {
     const t = world.sim.clock
-    const serious = !q.deed.paid && ['theft', 'attempt', 'fight'].includes(q.deed.what)
+    const serious = !q.deed.paid && grave(q.deed)
     const nerve = { bold: 0.7, quick: 0.55, proud: 0.4, wry: 0.25, merry: 0.15 }[s.humour] ?? 0.3
     if (serious && speaks && now?.officer && now.stage !== 'after' && world.random() < nerve) {
       nextWord = g.t + 3
@@ -395,17 +404,22 @@ export function trouble(g) {
     if (!known.list.length) return false
     if (shelter(s)) return true
     const r = regard(s)
-    if (!r.bad || r.sum > -0.1) return false
+    if (!r.bad || r.sum > -0.1 || !grave(r.bad.deed)) return false
     world.speak(s, r.bad.deed.what === 'theft' || r.bad.deed.what === 'attempt' ? 'I’ll have no dealings with you.' : 'I’ve nothing to say to you.', 'street', 'scold', 2.8, 6, world.will)
     if (g.t > nextNews) tell('They have heard of ' + (r.bad.deed.thing || 'the blow') + ' ' + inStreet(r.bad.deed.street))
     return true
+  }
+  // At their own door, or against a house front if they are of this place.
+  function housed(s) {
+    if (s.street) return ['shop', 'house'].includes(s.street.post?.type)
+    for (let a = 0; a < 6.2; a += 0.785) if (!here.free(s.x + 2.6 * Math.sin(a), s.z + 2.6 * cos(a), 0.1)) return true
+    return false
   }
   // While he is looked for, a friend at a door lets him in.
   function shelter(s) {
     const now = hunt.now
     if (!now?.officer || now.stage === 'after' || now.stage === 'held' || now.sees) return false
-    const post = s.street?.post
-    if (!(post ? ['shop', 'house'].includes(post.type) : s.house || s.stops?.length && !s.street) || regard(s).sum <= 0 && !(s.memory.favour > s.memory.wrong)) return false
+    if (!(friend(s) || regard(s).sum > 0.1) || !housed(s)) return false
     converse(s, 'The ' + now.title + ' is asking for you. Step in here a while.', [
       ['Go in', () => {
         close()
@@ -499,7 +513,7 @@ export function trouble(g) {
   function speaksFor(by) {
     let best = null, d = 11
     for (const s of people()) {
-      if (s === by || s.journey || !(s.memory.favour > s.memory.wrong) || regard(s).bad) continue
+      if (s === by || s.journey || !friend(s)) continue
       if (far(s, g.p) < d) {
         d = far(s, g.p)
         best = s
@@ -650,9 +664,14 @@ export function trouble(g) {
     tell,
     refuses: (s) => !!(s && world?.snub?.(s)),
     // Whether this person keeps a hand on their purse.
-    wary: (id) => {
-      const q = regards.get(id)
-      return !!(q && q.until > g.t - 8 && q.r.bad && q.r.sum < 0 && ['theft', 'attempt'].includes(q.r.bad.deed.what))
+    wary(id) {
+      if (!known.list.length || !world) return false
+      for (const s of people())
+        if (id.startsWith('belt-' + s.id + '-')) {
+          const r = regard(s)
+          return !!r.bad && r.sum < 0 && ['theft', 'attempt'].includes(r.bad.deed.what)
+        }
+      return false
     },
     get line() {
       return lines[0] || null

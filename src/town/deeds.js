@@ -17,7 +17,7 @@ const { max, min, round } = Math
 const most = 24 // deeds kept, and names kept on each
 
 // How much there is to tell of a deed that has no price.
-const worth = { blow: 0.3, fight: 0.5, spill: 0.2, break: 0.3, returned: 0.6, helped: 0.3, caught: 0.3, chase: 0.7 }
+const worth = { blow: 0.2, fight: 0.5, spill: 0.2, break: 0.3, returned: 0.6, helped: 0.3, caught: 0.3, chase: 0.7 }
 const kindly = new Set(['returned', 'helped', 'caught', 'chase'])
 // A theft tells by what was taken: an apple 0.2, a purse about 0.5, a ring
 // with a good stone 0.8. A hand caught in the purse tells a little less.

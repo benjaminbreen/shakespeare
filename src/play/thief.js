@@ -651,9 +651,9 @@ export function lightFingers(g, scene) {
         danger: !!gaze,
         meter: exposure || min(1, safe / (cried ? 1.2 : 2.65)),
       }
-    if (aside.hint) return aside.hint
     if (quiet() && target?.actor && g.trouble?.wary(target.id))
       return { text: target.item.owner + ' keeps a hand on ' + (target.item.kind === 'purse' ? 'the purse' : 'it') }
+    if (aside.hint) return aside.hint
     if (quiet() && target?.facing)
       return { text: 'Get behind ' + target.item.owner + ' or draw their eye away' }
     if (quiet() && target && (target.item.entry || target.actor))
