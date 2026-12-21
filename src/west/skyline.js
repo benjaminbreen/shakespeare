@@ -38,7 +38,7 @@ export function skylineMaterial() {
   const surface = new MeshLambertMaterial({
     vertexColors: true, side: DoubleSide, map: stock.glass.map,
   })
-  surface.customProgramCacheKey = () => 'skyline-swatches'
+  surface.customProgramCacheKey = () => 'skyline-swatches-2'
   surface.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       hours: glow, waterFilm: wet, lie, powder: { value: stock.noise },
@@ -92,7 +92,7 @@ export function skylineMaterial() {
             float foot = 1. - smoothstep(-.06, .92 + patchy * 1.45, mortar.y - ground);
             diffuseColor.rgb *= vec3(1. + .17 * patchy) * (1. - vec3(.5, .43, .52) * foot) * (1. - waterFilm * .098);
             if (band > 4.5 && band < 5.5) diffuseColor.rgb *= 1. + age * vec3(.20, .26, .30);
-            if ((band > 1.5 && band < 2.5) || band > 5.5) diffuseColor.rgb = weatherRoof(diffuseColor.rgb, mortar, powder);
+            if ((band > 1.5 && band < 2.5) || band > 5.5) diffuseColor.rgb = weatherRoof(diffuseColor.rgb, mortar, powder, ROOF_TINT);
           }
         }
       `)

@@ -508,18 +508,33 @@ vec3 weatherWall(vec3 colour,vec3 p,float ground,sampler2D n,float rain,bool pla
 // Old tile and thatch: uneven firing and soot in broad patches, moss in
 // the damp and a yellow-grey lichen where the sun dries it. Keyed to the
 // building, like the wall stains, and shared with the far houses.
+// The roof's own tint (the vertex colour the house design gives it) says how
+// old it is. A light tint is a new roof and keeps the swatch's colour. A
+// dark tint is an old one: soot and weather have taken its red to a dull
+// brown. A tint with more green than red is a roof the moss has taken.
+// The tint itself is multiplied in afterwards, as for every other surface.
 export const roofWeather = `
-vec3 weatherRoof(vec3 colour,vec3 p,sampler2D n){
+vec3 weatherRoof(vec3 colour,vec3 p,sampler2D n,vec3 tint){
   vec2 uv=p.xz+vec2(.37*p.y,-.21*p.y);
   float broad=texture2D(n,uv*.071).r-.557;
   float blot=texture2D(n,uv*.31+.4).r-.557;
   float speck=texture2D(n,uv*1.9).r-.557;
-  float moss=smoothstep(.05,.2,blot+.6*broad+.3*speck);
-  float lichen=smoothstep(.07,.16,speck-.5*blot);
+  float worn=clamp((.93-dot(tint,vec3(.3333)))*2.9,0.,1.);
+  float green=clamp((tint.g-tint.r)*9.,0.,1.);
+  vec3 dull=vec3(dot(colour,vec3(.4,.42,.18)))*vec3(1.16,1.,.86);
+  colour=mix(colour,dull,worn*.72);
+  float moss=smoothstep(.05,.2,blot+.6*broad+.3*speck+.16*green);
+  float lichen=smoothstep(.07,.16,speck-.5*blot+.05*green);
   colour*=1.+.55*broad+.2*blot;
-  colour=mix(colour,vec3(.105,.13,.055)*(1.+speck),moss*.34);
-  return mix(colour,vec3(.47,.44,.3),lichen*.16);
+  colour=mix(colour,vec3(.105,.13,.055)*(1.+speck),moss*(.34+.3*green));
+  return mix(colour,vec3(.47,.44,.3),lichen*(.16+.2*green));
 }
+// The tint of the surface being drawn, white where it has none.
+#if defined(USE_COLOR_ALPHA) || defined(USE_COLOR)
+#define ROOF_TINT vColor.rgb
+#else
+#define ROOF_TINT vec3(1.)
+#endif
 `
 
 // The light of a candle or rush in a room behind the window. Every lit
@@ -619,7 +634,7 @@ export function stocks() {
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
     const wall = key === 'stone' || key === 'brick' || key === 'plaster'
-    mat.customProgramCacheKey = () => key + '-october-3'
+    mat.customProgramCacheKey = () => key + '-october-4'
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
       s.vertexShader =
@@ -652,7 +667,7 @@ export function stocks() {
           `float grain=texture2D(powder,vMapUv*vec2(7.5,.43)+.22*age).r-.5;
            diffuseColor.rgb*=1.+grain*.23+age*vec3(.20,.26,.30)+fleck*.09;` : ''
        }
-       ${key === 'tiles' || key === 'straw' ? 'diffuseColor.rgb=weatherRoof(diffuseColor.rgb,mortar,powder);' : ''}
+       ${key === 'tiles' || key === 'straw' ? 'diffuseColor.rgb=weatherRoof(diffuseColor.rgb,mortar,powder,ROOF_TINT);' : ''}
      `,
         )
       if (key === 'glass' || key === 'glow' || key === 'lattice')

@@ -37,7 +37,21 @@ const dyes = [0x196363, 0x38745a, 0x9c4030, 0x9e4528, 0xaf382c, 0x36624c, 0x2865
 // Every other frame takes the shared palette in craft.js (timber).
 const oaks = [0x68422c, 0x81583b, 0x634735, 0x705342, 0x594030, 0x976545, 0x694732]
 const ivories = [0xffeec6, 0xeec484, 0xe4b47c, 0xe5c48d, 0xeacd98]
-const tile = [0xeec1a1, 0xf6dcc6, 0xf2c9b2, 0xe9cfbe, 0xc9b6a4, 0xc3a49c, 0xf3e2cf, 0xd8b39c]
+// Tints over the tile swatch. A London roof of plain clay tiles was laid
+// and patched over generations. The roof shader (craft.js, weatherRoof)
+// reads the tint as the roof's age: the two lightest are new and orange,
+// the next ten have weathered to red-brown, four are black with sea-coal
+// smoke, two are the purple-brown of over-burnt tiles, and the three with
+// more green than red have gone to moss and lichen. One draw picks a tint,
+// so the length of the list changes no other choice a house makes.
+const tile = [
+  0xfff2e6, 0xffeedd,
+  0xf0dccb, 0xead6c6, 0xe6d2c0, 0xf2d9c4,
+  0xd2c0b0, 0xccb9aa, 0xc6b5a8, 0xd0bcae, 0xc9b8a6, 0xbfae9f,
+  0xb3a79c, 0xab9f95, 0xaea297, 0xa59a90,
+  0xbba9a8, 0xb09f9f,
+  0xb0b89a, 0xa3ad8c, 0x9aa684,
+]
 const glass = [0xdde2d4, 0xc8cfc3, 0xd5dacb, 0xe2e3d3, 0xc2c9bd]
 const pitch = (r, low, high) => low + r() * (high - low)
 const span = (a, b, t) => a + (b - a) * t
