@@ -14,7 +14,7 @@ import { gesture, mouthing } from './players/speech.js'
 import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
 import { palm, fingers } from './players/hands.js'
-import { kinds, addLook, lookUniforms, clothPatterns, fitWear } from './players/surface.js'
+import { kinds, addLook, lookUniforms, clothPatterns, skinPatterns, fitWear } from './players/surface.js'
 
 const { sin, cos, PI, abs, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -60,6 +60,7 @@ dressMaterial.side = T.DoubleSide
 import { headwear } from './players/caps.js'
 import { top, sleeve, hose, skirt, petticoat } from './players/wardrobe.js'
 import { held, aid, load, holds as carryHolds } from './players/carried.js'
+import { posture } from './players/posture.js'
 import { beneath, outerMark, cloak, gown as longGown, gownSleeve, sword } from './players/layers.js'
 import { forGame } from './people.js'
 
@@ -81,6 +82,7 @@ dressMaterial.onBeforeCompile = (s) => {
     lookUniforms +
     clothPatterns +
     s.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + skinPatterns)
       .replace(
         '#include <color_fragment>',
         `
@@ -113,13 +115,22 @@ dressMaterial.onBeforeCompile = (s) => {
    // folds keep a sleeve or a leg from reading as a smooth tube. Both fade
    // once a fold is narrower than a few pixels.
    float bunch=1.-smoothstep(.2,.45,footprint*14.);
-   vec2 across=vec2((fabric.x+fabric.z)*5.+.5*sin(fabric.y*17.),fabric.y*38.);
-   float ridge=clothNoise(across)+.45*clothNoise(across*vec2(1.7,2.1)+3.)-.72;
-   float gather=vWorn.z*textile*lookCreases*bunch;
-   vec2 along=vec2((fabric.x-fabric.z)*26.+.8*sin(fabric.y*6.),fabric.y*3.5);
-   float drape=(clothNoise(along)-.5)*woven*lookCreases*bunch*(1.-.6*vWorn.z);
-   float relief=.0003*weave.x+.045*gather*ridge+.012*drape;
-   diffuseColor.rgb*=(1.+weave.y)*(1.+.5*gather*ridge-.45*gather*max(0.,-ridge))*(1.+.35*drape);
+   // The rolls slant round the limb, meet and part, and no two are the
+   // same depth.
+   float girth=(fabric.x+fabric.z)*7.;
+   float slip=clothNoise(vec2(girth*.8,fabric.y*9.)+11.);
+   vec2 across=vec2(girth*.6,fabric.y*30.+3.*slip+1.2*sin(girth*.9+fabric.y*8.));
+   float roll=clothNoise(across), small=clothNoise(across*vec2(1.7,2.2)+vec2(5.,1.7*slip));
+   float deep=.5+clothNoise(vec2(girth*.7,fabric.y*6.)+31.);
+   float gather=vWorn.z*textile*lookCreases*bunch*deep;
+   // Long, shallow folds hang down the cloth between the joints. A hat is
+   // stiffened felt and has none.
+   vec2 along=vec2((fabric.x-fabric.z)*24.+.6*sin(fabric.y*3.7+slip),fabric.y*1.9);
+   float hang=clothNoise(along)+.4*clothNoise(along*vec2(2.1,1.6)+17.)-.7;
+   float drape=hang*woven*lookCreases*bunch*(1.-.55*vWorn.z)*(1.-smoothstep(1.4,1.46,fabric.y));
+   float valley=gather*(smoothstep(.5,.12,roll)+.35*smoothstep(.45,.1,small));
+   float relief=.0002*weave.x+gather*(.036*roll+.011*small)+.014*drape;
+   diffuseColor.rgb*=(1.+.8*weave.y)*(1.-.4*min(1.3,valley))*(1.+.3*drape);
    // Grime at the hems, cuffs and knees and splashed up from the street.
    // Sun and washing pale the shoulders. All of it in proportion to wear.
    float wear=vWorn.x;
@@ -155,7 +166,7 @@ dressMaterial.onBeforeCompile = (s) => {
         `
    #include <roughnessmap_fragment>
    roughnessFactor=mix(roughnessFactor,.96,isVelvet);
-   roughnessFactor=mix(roughnessFactor,mix(.86,.4,min(1.,lookLeather)),isLeather*(1.-.4*wear));
+   roughnessFactor=mix(roughnessFactor,mix(.86,.6,min(1.,lookLeather)),isLeather*(1.-.4*wear));
    roughnessFactor=mix(roughnessFactor,mix(.8,.3,min(1.,lookMetal)),isMetal);
    roughnessFactor=mix(roughnessFactor,mix(.86,.5,lookSkinGlow),isSkin);
  `,
@@ -166,6 +177,9 @@ dressMaterial.onBeforeCompile = (s) => {
     #if NUM_DIR_LIGHTS > 0
       vec3 towardEye=normalize(vViewPosition);
       vec3 keyLight=directionalLights[0].direction;
+      // The sun where it falls. A figure in the shade of a house has no
+      // bright edge on the sunny side.
+      vec3 keyed=mix(directionalLights[0].color*airSunny(airAt)*.35,airDirect,.75);
       float facing=clamp(dot(normal,towardEye),0.,1.);
       float grazing=pow(1.-facing,3.);
       float topEdge=smoothstep(-.32,.87,dot(normal,viewMatrix[1].xyz));
@@ -179,16 +193,18 @@ dressMaterial.onBeforeCompile = (s) => {
       float pile=isVelvet*lookVelvet*(.75+3.*weave.y);
       outgoingLight*=1.-clamp(pile,0.,1.)*.3*facing*facing;
       float sheen=.86*(1.+1.7*pile-.35*isLinen-.6*isLeather-.8*isMetal-.5*isSkin)*(1.-.4*wear*woven);
-      outgoingLight+=sheen*grazing*tint*(vec3(.035,.053,.096)*topEdge+directionalLights[0].color*gloss*.21);
-      outgoingLight+=pile*tint*directionalLights[0].color*pow(1.-facing,1.6)*(.05+.2*lit);
+      outgoingLight+=sheen*grazing*tint*(vec3(.035,.053,.096)*topEdge+keyed*gloss*.21);
+      outgoingLight+=pile*tint*keyed*pow(1.-facing,1.6)*(.05+.2*lit);
       // A plain highlight on hide, a tighter one and a share of sky on metal.
       float shine=max(0.,dot(normal,normalize(keyLight+towardEye)));
-      outgoingLight+=isLeather*lookLeather*directionalLights[0].color*lit*(.1*pow(shine,26.)+.035*grazing);
+      outgoingLight+=isLeather*lookLeather*airDirect*lit*(.045*pow(shine,30.)+.02*grazing);
       float sky=smoothstep(-.3,.9,reflect(-towardEye,normal).y);
       outgoingLight+=isMetal*lookMetal*(diffuseColor.rgb*(.35*sky+.25*grazing)+directionalLights[0].color*lit*diffuseColor.rgb*1.6*pow(shine,60.));
       // Warm bounce over fingers and forearms matches the light on the face.
       outgoingLight+=isSkin*(diffuseColor.rgb*vec3(.14,.066,.04)*grazing+
         reflectedLight.indirectDiffuse*vec3(.19,.115,.084)*(1.+grazing));
+      if(isSkin>.5) outgoingLight+=skinLight(diffuseColor.rgb,normal,towardEye,keyLight,airDirect,
+        directionalLights[0].color*airSunny(airAt),reflectedLight.indirectDiffuse,lookSkinGlow*.7);
     #endif
     #include <opaque_fragment>`,
       )
@@ -198,6 +214,7 @@ dressMaterial.onBeforeCompile = (s) => {
 function carryArm({ d, shoulder, elbow, wrist }, hold) {
   const sx = shoulder.rotation.x,
     base = 0.103
+  elbow.rotation.z = 0
   if (hold === 'hang') {
     shoulder.rotation.x = base + (sx - base) * 0.3 - 0.02
     shoulder.rotation.z += d * 0.07
@@ -1038,6 +1055,8 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     blinks: 0,
   }
   const preferredHand = chance(8.7) < 0.72 ? -1 : 1
+  // Will has habits of his own (players/manner.js).
+  const stand = root instanceof Figure ? posture(d, chance, measurements) : null
   const tableHand = sin(id * 5.21) < 0 ? -1 : 1
   const weight = {
     side: poise < 0 ? -1 : 1,
@@ -1059,6 +1078,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   self.eyeHeight = height * (hip + head.position.y + 0.134 * face.scale.y)
   self.bearing = bearing(profile)
   const joint = new T.Vector3()
+  const settleHand = (limb, curl, amount) => limb.grasp?.(lerp(limb.curl, curl, amount), 0)
   if (face.userData.lip) self.lip = new T.Vector3().fromArray(face.userData.lip).multiply(face.scale)
   function update(t, dt, speed = 0, action = 'idle', previewPhase, acting) {
     if (!acting?.planted) hideContacts(root)
@@ -1123,6 +1143,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     const talk = beat.nod * speech
     const smile = (actor ? 0.25 : will ? 0.16 : 0.07) + 0.21 * speaking
     const still = (1 - gait) * (1 - seated)
+    const handSay = (d) => (d === lead ? 1 : 0.12 + 0.17 * (1 - traits.reserve))
     const rest = S.figures.armRest,
       armOut = armOutAt(rest),
       tuck = max(0, 1 - rest) * (1 - seated) * (1 - rowing)
@@ -1358,7 +1379,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
         bendLeg(hips, thigh, knee, limb.dx, hips.position.y + limb.jy - limb.footY, limb.dz, L)
         aimShoe(thigh, knee, ankle, limb.pitch, limb.toe, 0, hips)
       }
-      const hand = d === lead ? 1 : 0.12 + 0.17 * (1 - traits.reserve)
+      const hand = handSay(d)
       const say = speaking * hand
       const open = beat.open * speech * hand * (1 - 0.84 * gait)
       // Keep the swing broad at the shoulder. On the forward arc the
@@ -1422,7 +1443,8 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
           0.032 * rock -
           0.46 * rowing * (1 - cos(stroke)),
         0,
-        0,
+        // The forearm falls in towards the thigh.
+        workshop || acting?.reacting ? 0 : -d * (will ? 0.09 : 0.12) * still * (1 - say),
       )
       const trail = d * cos(phaseArm - 0.46 - run * 0.23 + 0.052 * poise)
       // A walking hand hangs loose with the fingers curled.
@@ -1436,13 +1458,16 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
         d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
         'XYZ',
       )
-      if (holds[d] && !bench) carryArm(limb, holds[d])
+      limb.curl = curl
       if (bench) {
         const table = acting.table && d === tableHand
         restHand(limb, spine, hips, height, table, table ? beatHand : 0)
         grasp?.(S.figures.fingerCurl * (table ? 0.18 + 0.12 * beatHand : 0.36), table ? 0.42 : 0.14)
       }
     }
+    if (stand && !sit && !acting?.reacting && action !== 'row')
+      stand(t, dt, limbs, still * (1 - rowing), (d) => (holds[d] ? 1 : min(1, 1.7 * speaking * handSay(d))), settleHand)
+    if (!bench) for (const limb of limbs) if (holds[limb.d]) carryArm(limb, holds[limb.d])
     for (const u of uprights) {
       const limb = u.bone.parent === limbs[0].wrist ? limbs[0] : limbs[1]
       standUp(u, [hips, spine, limb.shoulder, limb.elbow, limb.wrist])

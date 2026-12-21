@@ -144,6 +144,7 @@ function hold(limb, point, grip) {
   const angle = -Math.acos(T.MathUtils.clamp((r * r - a * a - b * b) / (2 * a * b), -1, 1))
   shoulder.quaternion.slerp(q, grip)
   elbow.rotation.x += (angle - elbow.rotation.x) * grip
+  elbow.rotation.z *= 1 - grip
   q.multiply(new T.Quaternion().setFromAxisAngle(vec(1, 0, 0), angle))
   wrist.quaternion.slerp(hand.premultiply(q.invert()), grip)
 }

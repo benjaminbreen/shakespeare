@@ -29,6 +29,30 @@ vec3 skinTone(vec3 c){
 }
 `
 
+// Light on skin beyond the plain diffuse term, for faces and hands alike.
+// Light that enters where the sun strikes comes out a little farther round,
+// redder for the distance, so the edge of the shade is warm and soft. A
+// thin film of oil gives a second, tighter highlight, and the down on the
+// cheek catches the sky at the turn of the face.
+export const skinPatterns = `
+vec3 skinLight(vec3 albedo,vec3 n,vec3 v,vec3 l,vec3 sun,vec3 open,vec3 ambient,float oil){
+  float ndl=dot(n,l), nv=clamp(dot(n,v),0.,1.);
+  const vec3 w=vec3(.4,.15,.07);
+  vec3 wrap=clamp((ndl+w)/(1.+w),0.,1.);
+  vec3 spread=max(vec3(0.),pow(wrap,vec3(1.5))-max(ndl,0.));
+  vec3 c=albedo*RECIPROCAL_PI*mix(sun,open,.55)*spread;
+  vec3 h=normalize(l+v);
+  float f=.04+.96*pow(1.-clamp(dot(v,h),0.,1.),5.);
+  c+=sun*max(0.,ndl)*oil*f*(1.9*pow(max(0.,dot(n,h)),46.));
+  float down=pow(1.-nv,3.);
+  c+=ambient*down*vec3(.62,.55,.52);
+  // The sky lies on the brow, the bridge of the nose and the cheekbones.
+  float sky=max(0.,dot(reflect(-v,n),viewMatrix[1].xyz));
+  c+=ambient*oil*(.12+.8*down)*smoothstep(.25,.95,sky)*.5;
+  return c;
+}
+`
+
 // Where on the body each vertex of a costume lies, for the cloth shader:
 // x the wear of the whole outfit, y soil at hems, cuffs, collars and knees,
 // z cloth gathered at a joint, w the knuckles of a bare hand. Measured once
@@ -160,11 +184,14 @@ float clothNoise(vec2 p){
 vec2 clothWeave(vec2 p,float kind,float fine,float mid,float coarse){
   vec2 r=vec2(0.);
   if(kind<.5){
-    // Wool: a twill under a soft nap, with heathered yarn.
+    // Wool: a twill all but lost under a soft, uneven nap, with heathered
+    // yarn. Fulled broadcloth and felt show no regular thread.
     float twill=.65*sin((p.x+p.y)*900.+.8*sin(p.y*1800.))+.35*sin(p.x*1800.)*sin(p.y*1800.);
-    float nap=clothNoise(p*vec2(700.,500.))-.5;
-    r.x=mid*twill*(1.-.5*fine)+fine*nap;
-    r.y=mid*.055*twill*(1.-.4*fine)+fine*.07*nap+coarse*.07*(clothNoise(p*vec2(60.,35.))-.5);
+    float bare=smoothstep(.35,.8,clothNoise(p*vec2(31.,23.)));
+    float nap=clothNoise(p*vec2(520.,330.))+.6*clothNoise(p*vec2(1100.,900.)+4.)-.8;
+    float heather=clothNoise(p*vec2(210.,60.)+8.)-.5;
+    r.x=mid*(.1+.28*bare)*twill+(.7*mid+.5*fine)*nap;
+    r.y=mid*.025*bare*twill+mid*.1*nap+(.6*mid+.4*coarse)*.13*heather;
   } else if(kind<1.5){
     // Velvet: a short pile, crushed in patches that take the light.
     float pile=clothNoise(p*1200.)-.5;

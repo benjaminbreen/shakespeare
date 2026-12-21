@@ -314,6 +314,10 @@ export function hold(limb, point, amount, grip, socket, tuck = 0) {
   const angle = -Math.acos(T.MathUtils.clamp((r * r - a * a - b * b) / (2 * a * b), -1, 1))
   shoulder.quaternion.slerp(arm, amount)
   elbow.rotation.x += (angle - elbow.rotation.x) * amount
+  // At rest the forearm falls in a little towards the thigh. A grip is
+  // worked out for a plain hinge.
+  elbow.rotation.y *= 1 - amount
+  elbow.rotation.z *= 1 - amount
   arm.multiply(hinge.setFromAxisAngle(across, angle))
   wrist.quaternion.slerp(arm.invert().multiply(hand), amount)
 }

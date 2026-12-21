@@ -57,6 +57,28 @@ Merchants and mariners from southern Europe and the Levant are more common by th
 - *Old people*: a share of those past sixty walk with a stick.
 - *Beggars*: a wooden dish, a staff or a crutch.
 
+## Standing about
+
+`posture.js` gives an idle person something to do with their hands. Each has two of these ways of standing, chosen from their seed, and changes between them every ten to thirty-five seconds, sometimes letting the arms hang in between:
+
+- hands folded at the waist, or one hand holding the other wrist
+- one hand on the hip, or both
+- one or both thumbs in the belt
+- arms crossed
+- hands clasped behind the back
+- a hand at the chin
+- the left hand on the sword hilt
+
+Women of any means fold their hands. Working women also stand with a hand on the hip or crossed arms. Men of rank stand with a hand on the hip or the hilt. Labourers cross their arms or hook their thumbs in their belts, and children hold their hands behind them. Under a long cloak or gown the elbows stay in.
+
+The hand on the hip, the hand on the hilt and the folded hands are all common in English portraits of the time. How the rest are shared out among trades and ages is our guess.
+
+A hand leaves its place to make a point in talk and goes back afterwards. A hand that carries something never takes part. Set `stance` on a profile to give someone one way of standing (`stance: 'cross'`).
+
+## Skin, cloth and hair
+
+The shaders are in `surface.js`, `likeness.js` and `players.js`. On skin, sunlight goes a little way past the edge of the shade and reddens there. Folds gather at the joints and hang down the cloth between them. Wool shows its nap before its weave, because most broadcloth was fulled and shorn. Hair shines in bands across the strands. The bright edge on the sunny side of a figure goes out in the shade of a house (see "Light between the houses" in `src/world/README.md`).
+
 ## Carried things and trade poses
 
 Two systems can put something in a person's hands, so a caller placing people in the street has to choose one for each person.

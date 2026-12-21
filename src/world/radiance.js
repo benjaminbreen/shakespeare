@@ -80,6 +80,14 @@ float airShadow(float near,vec4 at,vec3 p,vec3 n){
     texture(farSun,vec3(q.xy+b*.55,q.z))+texture(farSun,vec3(q.xy-b*.55,q.z)));
   return mix(near,mix(1.,s,rim*farGrain.x),past);
 }
+// Whether the houses leave a point in the sun, without the shadow a figure
+// casts on itself.
+float airSunny(vec3 p){
+  if(farGrain.x<=0.) return 1.;
+  vec3 q=(farMatrix*vec4(p,1.)).xyz;
+  vec2 f=abs(q.xy-.5);
+  return mix(1.,texture(farSun,q),farGrain.x*(1.-smoothstep(.46,.496,max(f.x,f.y))));
+}
 `
 
 // Alter three's lighting code. The loops keep their marks, which three
@@ -101,6 +109,9 @@ vec3 airNormal=normalize(airFace+geometryNormal*mat3(viewMatrix));
 float airFelt=airBox.w>0. ? airShare(airAt) : 0.;
 vec4 airOpen=vec4(0.,.25,0.,.5);
 vec3 airBounce=vec3(0.);
+// The sun as it reaches this point, whichever way the surface faces. Skin,
+// hair and the nap of cloth need it for light that wraps or glances.
+vec3 airDirect=vec3(0.);
 if(airFelt>0.){
   vec3 q=airCell(airAt+airFace*${(CELL * 0.62).toFixed(3)});
   airOpen=texture(airSky,q);
@@ -113,14 +124,16 @@ if(airFelt>0.){
   swap(
     'lights_fragment_begin',
     'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
-    'directLight.color *= ( directLight.visible && receiveShadow ) ? airShadow( getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), vDirectionalShadowCoord[ i ], airAt, airFace ) : 1.0;',
+    'directLight.color *= ( directLight.visible && receiveShadow ) ? airShadow( getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), vDirectionalShadowCoord[ i ], airAt, airFace ) : 1.0;\n\t\tairDirect=directLight.color;',
   )
   // The two directional lights without shadows stand for parts of the sky.
   swap(
     'lights_fragment_begin',
     'getDirectionalLightInfo( directionalLight, directLight );',
     `getDirectionalLightInfo( directionalLight, directLight );
-		#if ( UNROLLED_LOOP_INDEX > 0 )
+		#if ( UNROLLED_LOOP_INDEX == 0 )
+		airDirect=directLight.color;
+		#else
 		if(airFelt>0.) directLight.color*=mix(1.,.8*clamp(airOpen.w+3.*dot(airOpen.xyz,directLight.direction*mat3(viewMatrix)),0.,1.),airFelt);
 		#endif`,
   )

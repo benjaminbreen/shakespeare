@@ -2,7 +2,7 @@
 import { Color, DoubleSide } from 'three'
 import { features } from './features.js'
 import { random, pick } from './random.js'
-import { addLook, lookUniforms } from './surface.js'
+import { addLook, lookUniforms, clothPatterns, skinPatterns } from './surface.js'
 
 // Kin share a bone structure and colouring. Individual variation never consumes a
 // draw from the simulation or depends on which clothes or mesh resolution we use.
@@ -190,11 +190,15 @@ export function complexion(mats) {
     shader.fragmentShader =
       'varying vec2 vPortrait;\nvarying vec4 vEyeRest;\n' +
       lookUniforms +
+      clothPatterns +
       shader.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + skinPatterns)
         .replace(
           '#include <color_fragment>',
           `
       #include <color_fragment>
+      // Oil gathers on the brow, the nose and the chin.
+      float oil=0., pores=0.;
       float onEye=step(4.,vPortrait.x);
       float moisture=0.;
       if(onEye>.5){
@@ -275,6 +279,10 @@ export function complexion(mats) {
           float fleck=fract((cell.x+cell.y)*cell.z)-.5;
           diffuseColor.rgb*=1.+vec3(.005,.012,.016)*cloud*(1.-smoothstep(.003,.012,footprint))
             +.032*fleck*(1.-smoothstep(.0004,.0016,footprint));
+          float near=1.-smoothstep(.0012,.0034,footprint);
+          float grain=clothNoise(local*vec2(410.,330.))+.6*clothNoise(local*vec2(930.,760.)+9.);
+          pores=near*.00016*(grain-.8);
+          oil=(.62+.5*clothNoise(local*vec2(38.,30.)))*(1.-.35*near*smoothstep(.75,1.25,grain));
         } else if(vPortrait.x<-.5){
           float u=vPortrait.x+2., v=abs(vPortrait.y);
           moisture=(1.-smoothstep(.38,.87,v))*smoothstep(0.,.31,min(u,1.-u));
@@ -286,6 +294,12 @@ export function complexion(mats) {
           diffuseColor.rgb+=vec3(.086,.047,.039)*sheen*moisture*(1.+.42*ridges);
         }
       }`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      normal=clothBump(-vViewPosition,normal,pores,faceDirection);`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -307,10 +321,12 @@ export function complexion(mats) {
       #if NUM_DIR_LIGHTS > 0
         // Let the sun warm the edges of the ears and jaw from behind.
         vec3 keyLight=directionalLights[0].direction;
+        vec3 openSun=directionalLights[0].color*airSunny(airAt);
         float back=smoothstep(-.15,.76,-dot(towardEye,keyLight));
         float edge=back*grazing*smoothstep(-.51,.23,dot(normal,keyLight));
-        outgoingLight+=(1.-onEye)*sqrt(diffuseColor.rgb)*directionalLights[0].color*
-          vec3(.21,.096,.068)*edge;
+        outgoingLight+=(1.-onEye)*sqrt(diffuseColor.rgb)*openSun*vec3(.21,.096,.068)*edge;
+        if(onEye<.5) outgoingLight+=skinLight(diffuseColor.rgb,normal,towardEye,keyLight,airDirect,openSun,
+          reflectedLight.indirectDiffuse,lookSkinGlow*max(oil,.8*moisture));
       #endif
       #include <opaque_fragment>`,
         )
@@ -332,11 +348,42 @@ export function fibres(shader, gain) {
       float back=.24+.76*max(0.,-dot(towardEye,keyLight));
       float gloss=back*smoothstep(-.6,.83,dot(normal,keyLight));
       vec3 tint=mix(vec3(.18),sqrt(max(diffuseColor.rgb,vec3(0.))),.64);
-      outgoingLight+=${gain.toFixed(3)}*grazing*tint*(vec3(.035,.053,.096)*topEdge+directionalLights[0].color*gloss*.21);
+      vec3 keyed=mix(directionalLights[0].color*airSunny(airAt)*.35,airDirect,.75);
+      outgoingLight+=${gain.toFixed(3)}*grazing*tint*(vec3(.035,.053,.096)*topEdge+keyed*gloss*.21);
     #endif
     #include <opaque_fragment>`,
   )
 }
+
+// A bundle of hairs shines in bands across the strands. The first band is
+// the colour of the light, thrown back off the outside of each hair. The
+// second lies nearer the root and takes the colour of the hair, having gone
+// through it.
+const strands = `
+    #if NUM_DIR_LIGHTS > 0
+    {
+      // The way the hair falls over the head, laid along its surface.
+      vec3 run=-viewMatrix[1].xyz+.2*viewMatrix[0].xyz;
+      run-=normal*dot(run,normal);
+      float size=length(run);
+      if(size>.02){
+        run/=size;
+        vec3 v=normalize(vViewPosition), l=directionalLights[0].direction;
+        float jag=.11*fibre+.05*sin(w*3.+v.x);
+        vec3 a=normalize(run+normal*(.12+jag)), b=normalize(run-normal*(.16-jag));
+        vec3 hs=normalize(l+v), hu=normalize(viewMatrix[1].xyz+v);
+        float s1=dot(a,hs), s2=dot(b,hs), k1=dot(a,hu), k2=dot(b,hu);
+        float faced=smoothstep(-.25,.55,dot(normal,l))*min(1.,size*2.);
+        vec3 through=sqrt(max(diffuseColor.rgb,vec3(0.)));
+        vec3 sunny=airDirect*faced*(.05*pow(max(0.,1.-s1*s1),70.)+.16*through*pow(max(0.,1.-s2*s2),16.));
+        // The sky does the same, softly, in the shade.
+        vec3 dome=reflectedLight.indirectDiffuse/max(vec3(.02),diffuseColor.rgb);
+        vec3 cool=dome*smoothstep(-.1,.8,dot(normal,viewMatrix[1].xyz))*
+          (.05*pow(max(0.,1.-k1*k1),34.)+.12*through*pow(max(0.,1.-k2*k2),9.));
+        outgoingLight+=lookHairGloss*(sunny+cool);
+      }
+    }
+    #endif`
 
 // Fine strands follow the direction of a whole lock in UV space. Filter
 // them away when they are narrower than a pixel, especially in motion.
@@ -345,7 +392,7 @@ export function lockMaterial(mats, player) {
   if (!player && mats.locks) return mats.locks
   const m = mats.base.clone()
   if (!player) mats.locks = m
-  m.roughness = 0.63
+  m.roughness = 0.86
   m.side = DoubleSide
   m.onBeforeCompile = (shader) => {
     addLook(shader)
@@ -367,9 +414,9 @@ export function lockMaterial(mats, player) {
      float fibre=coarse*(.18*sin(w*8.-bend)+.14*cos(w*4.+v-.5));
      fibre+=fine*(.21*sin(w*24.+bend)+.14*cos(w*33.+v*2.)+.10*sin(w*51.-4.*bend));
      float sheen=pow(max(0.,sin(8.*v+1.12*sin(w*2.)-.7+bend)),8.);
-     diffuseColor.rgb*=1.+fibre*mix(.62,1.,min(1.,lookHairGloss))+.3*coarse*sheen*lookHairGloss;
+     diffuseColor.rgb*=1.+fibre*mix(.62,1.,min(1.,lookHairGloss))+.08*coarse*sheen*lookHairGloss;
    `,
-      )
+      ).replace('#include <opaque_fragment>', strands + '\n#include <opaque_fragment>')
     fibres(shader, 1.12)
   }
   return m
