@@ -26,6 +26,9 @@ export const paces = { fetch: 3.2, come: 3.1, seek: 2.45, chase: 5.15, tired: 4.
 // How far from the deed he will go, in metres, and for how long, in seconds.
 export const ward = 170
 const patience = 130
+// How far apart two people can be who saw Will pass, before the way between
+// them is a guess.
+const gap = 22
 
 // `kit` is what the search may use:
 //   world       the town's population
@@ -175,6 +178,12 @@ export function search(kit) {
     return -1
   }
 
+  // The next of them after a point, if it is near enough to be shown.
+  function further(i) {
+    const n = onward(i + 1, 0)
+    return n >= 0 && far(trail[i], trail[n]) < gap ? n : -1
+  }
+
   // One who saw Will change his clothes says so.
   function hear(p) {
     const marks = p && !gone(p) && kit.account?.(p, hunt)
@@ -186,7 +195,7 @@ export function search(kit) {
   const stages = {
     called(t) {
       const r = hunt.runner
-      const gap = far(hunt.at, hunt.from)
+      const run = far(hunt.at, hunt.from)
       if (r && !gone(r) && t - hunt.since > 1.2) {
         if (!hunt.said) {
           hunt.said = true
@@ -196,7 +205,7 @@ export function search(kit) {
         if (far(r, hunt.from) > 3) send(r, hunt.from, paces.fetch)
       }
       // As long as it takes to run there and find him.
-      if (t - hunt.since < min(10, 2 + gap / 5)) return
+      if (t - hunt.since < min(10, 2 + run / 5)) return
       if (!ways.unseen(hunt.from.x, hunt.from.z) && t - hunt.since < 24) {
         hunt.from = ways.from(hunt.at) || hunt.from
         if (!ways.unseen(hunt.from.x, hunt.from.z)) return
@@ -240,7 +249,7 @@ export function search(kit) {
       let c = trail[hunt.next]
       // On to the next point somebody saw. Cut across where he can see it.
       for (let k = 0; k < 4; k++) {
-        const i = onward(hunt.next + 1, 0)
+        const i = further(hunt.next)
         if (i < 0) break
         const n = trail[i]
         if (far(s, c) > 1.7 && !(far(s, n) < 12 && ways.sight(s, n))) break
@@ -252,7 +261,7 @@ export function search(kit) {
         hear(hunt.teller)
         hunt.ask = 0
       }
-      if (far(s, c) < 1.7 && onward(hunt.next + 1, 0) < 0) return stage('looking')
+      if (far(s, c) < 1.7 && further(hunt.next) < 0) return stage('looking')
       hunt.walked = (hunt.walked || 0) + s.speed * 0.1
       // Every so often he stops someone. They have seen the man go by.
       if (hunt.walked > 17) {
@@ -270,8 +279,10 @@ export function search(kit) {
     },
     looking(t) {
       const s = hunt.officer
-      const i = onward(hunt.next + 1, 0)
-      if (i >= 0 && far(s, trail[i]) < 45) {
+      // Somebody hereabouts has seen him since.
+      let i = onward(hunt.next + 1, 0)
+      while (i >= 0 && far(s, trail[i]) > gap) i = onward(i + 1, 0)
+      if (i >= 0) {
         hunt.next = i
         hunt.corners = null
         return stage('seeking')

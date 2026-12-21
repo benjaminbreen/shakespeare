@@ -57,6 +57,8 @@ Small things such as a blow or a spill make people step aside. They do not end t
 
 A theft from a person or a fight sends somebody for the constable, or for the watch at night. He starts out of sight about 40 m off by street, walks to the spot, asks, and follows the points where somebody saw a man in those clothes go by. He never reads Will's position. He has to see Will, and what he sees has to fit the account.
 
+A man who runs is noticed from as far as anyone can see him. One who walks is noticed at about half that. Where 22 m go by with nobody to point the way, the trail is broken and the constable can only look round the nearest corners.
+
 Will gets away by any of these:
 
 - changing his hat or coat where nobody sees it

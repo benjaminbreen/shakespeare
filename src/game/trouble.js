@@ -573,10 +573,12 @@ export function trouble(g) {
     if (g.ride || w.away) return
     const point = { x: w.x, z: w.z, t: world.sim.clock, look, seen: false, named: false }
     if (!indoors() && w.y < 2.2) {
-      const hid = company() >= 3
+      // A man who runs is looked at. One who walks is noticed close by, and
+      // among others hardly at all.
+      const reach = company() >= 3 ? 2.4 : w.speed > 3.4 ? eyes[world.period] : 0.55 * eyes[world.period]
       for (const s of people()) {
         const d = far(s, w)
-        if (d > (hid ? 2.4 : eyes[world.period]) || (hasMet(s) && s.memory.favour > s.memory.wrong)) continue
+        if (d > reach || (hasMet(s) && s.memory.favour > s.memory.wrong)) continue
         if (d > 2 && cos(atan2(w.x - s.x, w.z - s.z) - s.angle) < 0) continue
         if (!sight(s, w)) continue
         point.seen = true
