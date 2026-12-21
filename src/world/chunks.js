@@ -178,3 +178,40 @@ export function inReach(pieces, x, z, reach) {
   for (const m of pieces)
     if (m.centre) m.visible = Math.hypot(m.centre.x - x, m.centre.z - z) < m.radius + reach
 }
+
+// A shader program is built the first time a material is drawn in a given
+// way: plain, instanced, instanced with a colour for each instance. That
+// takes from fifteen to three hundred milliseconds, and it used to happen
+// in the middle of a walk, the first time a basket or a stool's shadow
+// came into view. `warm` draws one hidden triangle of the material in the
+// way it will later be drawn, so the program is built at once, while the
+// place is still opening. The triangle takes itself away after it has
+// been drawn in the view, and in the shadow map too if it casts.
+export function warm(parent, material, { colours = false, cast = false } = {}) {
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(9, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(9, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(6, 2))
+  g.setAttribute('color', new T.Float32BufferAttribute(9, 3))
+  const mesh = new T.InstancedMesh(g, material, 1)
+  if (colours) mesh.setColorAt(0, new T.Color(0xffffff))
+  mesh.name = 'Shader warm-up'
+  mesh.frustumCulled = false
+  mesh.castShadow = cast
+  mesh.receiveShadow = true
+  let seen = 0, cast_ = !cast, frames = 0
+  mesh.onAfterRender = (renderer, scene, camera, geometry, drawn) => {
+    if (drawn === material) seen++
+    else cast_ = true
+    // A shadow map that is not drawn this frame must not hold it for ever.
+    if (!seen || (!cast_ && ++frames < 12) || !mesh.parent) return
+    mesh.onAfterRender = () => {}
+    queueMicrotask(() => {
+      mesh.removeFromParent()
+      g.dispose()
+    })
+  }
+  parent.add(mesh)
+  return mesh
+}
+

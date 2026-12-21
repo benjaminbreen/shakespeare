@@ -72,7 +72,9 @@ const replacement = await ev(() => {
   const team = traffic.teams[i]
   traffic.pose(i, 4, -25, 0)
   if (team.build || !team.mesh.visible || team.dirty) return false
-  for (let n = 1; n <= 110; n++) advance(n)
+  // One step of one team at each update. The carter is made in steps too
+  // (leaderSteps), about twenty of them, so that none holds a frame.
+  for (let n = 1; n <= 300; n++) advance(n)
   return traffic.teams.every(t => !t.build && t.mesh && !t.dirty)
 })
 assert.ok(replacement, 'retired teams finish making their new horses and gear')

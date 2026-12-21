@@ -2,6 +2,7 @@
 // of a quarter. A kind costs one draw while any of it is in view and none
 // otherwise. Models are built once in unit size: round things have radius
 // 1 and height 1 from the base, and are scaled to the size of each piece.
+import { warm } from '../../world/chunks.js'
 import * as T from 'three'
 import { Frame, stocks, mul } from '../../places/craft.js'
 import { caskModel, crateModel } from '../../places/street-cargo.js'
@@ -220,6 +221,12 @@ export function pools(parent, capacity = 48) {
   shade.name = 'Shadows under loose things'
   shade.count = 0
   shade.renderOrder = 1
+  // The programs these batches need are built now, not when the first
+  // basket comes into view (world/chunks.js `warm`): each stock drawn in
+  // instances with their own colours, and the shadow blob in instances.
+  for (const skin of new Set(Object.values(kinds).map((k) => k.skin)))
+    warm(parent, stocks()[skin], { colours: true, cast: true })
+  warm(parent, shade.material)
   const shades = []
   function pool(kind) {
     if (made.has(kind)) return made.get(kind)

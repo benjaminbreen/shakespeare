@@ -5,7 +5,7 @@
 // people engine can walk a person beside a moving thing, it can take the
 // leader over and this file can go.
 import * as T from 'three'
-import { makePerson } from '../players.js'
+import { personSteps } from '../players.js'
 import { forGame } from '../people.js'
 import { contact } from '../inn.js'
 import { bendLeg, hipJoint, aimShoe } from '../players/footing.js'
@@ -128,10 +128,20 @@ export function astride(person) {
 // camera comes close, so a carter seen at two metres has a face.
 // `where` is handed to the census (a rank, a trade) for who this is.
 export function leader(root, seed, kind = 'porter', where = {}) {
+  const steps = leaderSteps(root, seed, kind, where)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+// The same leader made in steps of a millisecond or two (see personSteps
+// in players.js). Nothing is put under `root` before the last step, so a
+// build given up part way leaves nothing behind.
+export function* leaderSteps(root, seed, kind = 'porter', where = {}) {
   const slot = 7000 + (seed % 2000)
   const profile = { ...forGame(kind, slot, where), streetDetail: true, slot }
   const fine = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
-  const person = makePerson(kind, profile.slot, profile, fine)
+  const person = yield* personSteps(kind, profile.slot, profile, fine)
   const shadow = contact(root, 0.95, 0.65, 0.012)
   root.add(person.root)
   const { reach, ride } = astride(person)

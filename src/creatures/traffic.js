@@ -8,7 +8,7 @@ import { horseSteps, horseKind, rider, bridle } from './horse.js'
 import { finishBuild } from '../world/build.js'
 import { cart as buildCart, loads } from './cart.js'
 import { cartHarness, packHarness, ridingHarness } from './harness.js'
-import { leader } from './carter.js'
+import { leaderSteps } from './carter.js'
 import { distant } from '../town/distant.js'
 import { rng } from '../motion.js'
 import { blocked } from '../places/place.js'
@@ -174,7 +174,7 @@ export function* prepareTraffic(root, plan) {
     // Finish the leader before attaching either drawing. A street can
     // be abandoned at any yield, or a waiting team called into service.
     const who = kind === 'rider' ? pick(tr, riders) : { who: kind === 'pack' ? 'packman' : 'carter', kind: kind === 'pack' ? pick(tr, ['porter', 'player']) : 'porter', where: { rank: pick(tr, ['poor', 'servant', 'artisan']) } }
-    const man = leader(group, seed, who.kind, who.where)
+    const man = yield* leaderSteps(group, seed, who.kind, who.where)
     const mesh = rig.bake(5)
     // The mesh's bounds follow the team, so a team out of view is not drawn.
     mesh.frustumCulled = true

@@ -7,7 +7,7 @@
 import * as T from 'three'
 import { herd } from './rig.js'
 import { cow, sheep, walk } from './beasts.js'
-import { leader } from './carter.js'
+import { leader, leaderSteps } from './carter.js'
 import { course } from './traffic.js'
 import { rng } from '../motion.js'
 
@@ -37,6 +37,36 @@ export function droves(root, plan) {
     uses = 0,
     emit = null,
     period = 0
+  // The next drover is made ahead of time, a step at each update, so that
+  // a drove setting out does not hold a frame for his twenty milliseconds.
+  // He waits hidden. The seed of the next drove is known beforehand.
+  let spare = null
+  function prepare() {
+    const seed = plan.seed * 37 + 4241 * (uses + 1)
+    if (spare && spare.seed !== seed) {
+      spare.man?.dispose()
+      spare = null
+    }
+    spare ??= { seed, steps: leaderSteps(group, seed, 'porter', { rank: 'poor' }), man: null }
+    if (spare.man) return
+    const step = spare.steps.next()
+    if (!step.done) return
+    spare.man = step.value
+    spare.man.visible = false
+  }
+  // The drover for this seed: the one made ahead, finished now if he is
+  // not ready, or a new one.
+  function drover(seed) {
+    if (spare?.seed !== seed) return leader(group, seed, 'porter', { rank: 'poor' })
+    let man = spare.man
+    while (!man) {
+      const step = spare.steps.next()
+      if (step.done) man = step.value
+    }
+    spare = null
+    man.visible = true
+    return man
+  }
   function setOut(route, at = 0, beasts_ = null) {
     end()
     const seed = plan.seed * 37 + 4241 * ++uses
@@ -57,7 +87,7 @@ export function droves(root, plan) {
     }
     const mesh = rig.bake(6)
     mesh.frustumCulled = true
-    const man = leader(group, seed, 'porter', { rank: 'poor' })
+    const man = drover(seed)
     out = { route, kind, beasts, mesh, man, s: at, v: 0, wait: 0, spread: 1, seed }
     // Lay the drove out along the road ahead of the drover.
     for (const b of beasts) {
@@ -210,6 +240,7 @@ export function droves(root, plan) {
         period = hour
         end()
       }
+      prepare()
       if (!out)
         for (const route of routes) {
           const rate = route.rate?.[period] ?? [1, 0.3, 0][period]
@@ -237,6 +268,8 @@ export function droves(root, plan) {
     },
     dispose() {
       end()
+      spare?.man?.dispose()
+      spare = null
       group.removeFromParent()
     },
   }

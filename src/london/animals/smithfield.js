@@ -9,7 +9,7 @@ import { herd } from '../../creatures/rig.js'
 import { sheep, cow, walk } from '../../creatures/beasts.js'
 import { horseKind, horseSteps, rider, bridle } from '../../creatures/horse.js'
 import { halter } from '../../creatures/harness.js'
-import { leader } from '../../creatures/carter.js'
+import { leaderSteps } from '../../creatures/carter.js'
 import { rng } from '../../motion.js'
 
 const { sin, cos, PI, abs, max, min, hypot, atan2, floor } = Math
@@ -101,11 +101,11 @@ export function* prepareSmithfield(root, { seed, ground }) {
   horseMesh.boundingSphere.radius = 18
   yield
   // A dealer at the rail and the man showing the horse.
-  const dealer = leader(group, seed * 3 + 11, 'player', { rank: 'artisan' })
+  const dealer = yield* leaderSteps(group, seed * 3 + 11, 'player', { rank: 'artisan' })
   yield
-  const groom = leader(group, seed * 3 + 17, 'porter', { rank: 'servant' })
+  const groom = yield* leaderSteps(group, seed * 3 + 17, 'porter', { rank: 'servant' })
   yield
-  const drover = leader(group, seed * 3 + 23, 'porter', { rank: 'poor', place: 'country' })
+  const drover = yield* leaderSteps(group, seed * 3 + 23, 'porter', { rank: 'poor', place: 'country' })
   const hand = new T.Vector3()
   const movers = []
   const lineLength = hypot(showLine[1][0] - showLine[0][0], showLine[1][1] - showLine[0][1])
