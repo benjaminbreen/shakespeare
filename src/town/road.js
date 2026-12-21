@@ -128,51 +128,126 @@ export function nearest(clear) {
 // sight of each other. `line(a, b, r)` says whether a body of radius r can
 // pass straight from a to b.
 export function routes(posts, line) {
-  // An actor usually walks straight to the next stop. Build a row of
-  // the visibility graph only when a detour actually visits that post.
-  const graph = new Array(posts.length)
-  const links = (i) => graph[i] ??= posts.map(q => line(posts[i], q) ? distance(posts[i], q) : Infinity)
-  function path(start, end) {
-    if (line(start, end)) return [end]
-    const visits = posts.map((p) => (line(start, p, 0.24) ? distance(start, p) : Infinity))
-    const prev = [],
-      closed = new Set()
-    while (closed.size < posts.length) {
-      let i = -1,
-        nearest = Infinity
-      for (let k = 0; k < posts.length; k++) {
-        if (closed.has(k)) continue
-        const cost = visits[k] + distance(posts[k], end)
-        if (cost < nearest) {
-          nearest = cost
-          i = k
+  // A town has a post at every corner of every box: two or three thousand
+  // on Bankside. Sight between two posts is tested only within `reach`
+  // metres, a longer way being made of shorter legs, and a search gives up
+  // once the way round would be several times the straight walk. Without
+  // these a goal that cannot be reached tested every post against every
+  // other, which held the game for seconds. A search also gives up after
+  // trying `tries` posts, nearest the straight walk first. And one search
+  // builds no more than `fresh` new rows of the graph: a search stopped
+  // for that is taken up again shortly, with those rows already made.
+  const n = posts.length, reach = 30, size = 15, fresh = 20, tries = 400
+  const bins = new Map()
+  const cell = (v) => Math.floor(v / size)
+  for (let i = 0; i < n; i++) {
+    const k = cell(posts[i].x) * 65536 + cell(posts[i].z)
+    if (!bins.has(k)) bins.set(k, [])
+    bins.get(k).push(i)
+  }
+  // The posts within `reach` of p that a body can walk straight to.
+  const found = []
+  function seen(p, r, skip = -1) {
+    found.length = 0
+    for (let i = cell(p.x - reach); i <= cell(p.x + reach); i++)
+      for (let j = cell(p.z - reach); j <= cell(p.z + reach); j++) {
+        const list = bins.get(i * 65536 + j)
+        if (!list) continue
+        for (const k of list) {
+          if (k === skip) continue
+          const d = distance(p, posts[k])
+          if (d < reach && line(p, posts[k], r)) found.push(k, d)
         }
       }
-      if (i === -1) break
+    return found
+  }
+  // An actor usually walks straight to the next stop. Build a row of
+  // the visibility graph only when a detour actually visits that post.
+  const graph = new Array(n)
+  const links = (i) => graph[i] ??= Float32Array.from(seen(posts[i], undefined, i))
+  const visits = new Float32Array(n), prev = new Int32Array(n), state = new Uint8Array(n)
+  // The points to walk through, or null when no way round is found.
+  // `unfinished` says the search stopped for want of rows.
+  let unfinished = false
+  function search(start, end) {
+    let built = 0,
+      tried = 0
+    unfinished = false
+    visits.fill(Infinity)
+    state.fill(0)
+    const open = []
+    const first = seen(start, 0.24)
+    for (let j = 0; j < first.length; j += 2) {
+      const k = first[j]
+      visits[k] = first[j + 1]
+      prev[k] = -1
+      state[k] = 1
+      open.push(k)
+    }
+    const most = Math.max(60, 3 * distance(start, end) + 30)
+    while (open.length) {
+      let at = 0,
+        nearest = Infinity
+      for (let j = 0; j < open.length; j++) {
+        const cost = visits[open[j]] + distance(posts[open[j]], end)
+        if (cost < nearest) {
+          nearest = cost
+          at = j
+        }
+      }
+      if (nearest > most || ++tried > tries) return null
+      let i = open[at]
+      open[at] = open[open.length - 1]
+      open.pop()
       if (line(posts[i], end)) {
         const route = [end]
-        while (i !== undefined) {
+        while (i !== -1) {
           route.unshift(posts[i])
           i = prev[i]
         }
         return route
       }
-      closed.add(i)
+      state[i] = 2
+      if (!graph[i] && ++built > fresh) {
+        unfinished = true
+        return null
+      }
       const row = links(i)
-      for (let k = 0; k < posts.length; k++) {
-        const d = visits[i] + row[k]
+      for (let j = 0; j < row.length; j += 2) {
+        const k = row[j]
+        if (state[k] === 2) continue
+        const d = visits[i] + row[j + 1]
         if (d < visits[k]) {
           visits[k] = d
           prev[k] = i
+          if (!state[k]) {
+            state[k] = 1
+            open.push(k)
+          }
         }
       }
     }
-    return [end]
+    return null
   }
+  // The whole search at once, however many rows it must build.
+  function path(start, end) {
+    if (line(start, end)) return [end]
+    let way
+    do way = search(start, end)
+    while (!way && unfinished)
+    return way || [end]
+  }
+  // The next point to walk to. A search that ran out of new rows is taken
+  // up again a tenth of a second on, and the walker stands until then.
+  // With no way round at all the walker goes at the goal as before, and
+  // looks again less often than a route that was found is renewed.
   function next(s, end, t) {
     if (!s.route || distance(end, s.route.end) > 0.66 || s.route.expires < t) {
-      s.route = { points: path(s, end), end: point(end.x, end.z), expires: t + 1.55 }
+      const way = line(s, end) ? [end] : search(s, end)
+      const wait = !way && unfinished
+      s.route = { points: way || [end], end: point(end.x, end.z), expires: t + (way ? 1.55 : wait ? 0.1 : 4.5), wait }
     }
+    if (s.route.wait) return s
     const points = s.route.points
     while (points.length > 1 && (distance(s, points[0]) < 0.26 || line(s, points[1], 0.399))) points.shift()
     return points.length === 1 ? end : points[0]

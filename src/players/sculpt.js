@@ -35,19 +35,27 @@ export function sheetNormals(geometry) {
 
 // A shaped sheet, optionally joined around a seam. Keep two UVs at the join
 // but average the normals so light passes over the seam without a crease.
-export function sheet(
+export function sheet(b, columns, rows, point, color, options) {
+  const steps = sheetSteps(b, columns, rows, point, color, options)
+  while (!steps.next().done);
+}
+// The same sheet made in steps: the caller is given the turn back after
+// each `pace` points, so a large sheet (a face) can be spread over several
+// frames. The result is the same as `sheet` makes in one go.
+export function* sheetSteps(
   b,
   columns,
   rows,
   point,
   color,
-  { wrap = false, reverse = false, material = 'base', uv = [1, 1] } = {},
+  { wrap = false, reverse = false, material = 'base', uv = [1, 1], pace = Infinity } = {},
 ) {
   const pos = [],
     tex = [],
     index = [],
     light = []
-  for (let j = 0; j <= rows; j++)
+  let done = 0
+  for (let j = 0; j <= rows; j++) {
     for (let i = 0; i <= columns; i++) {
       const u = i / columns,
         v = j / rows
@@ -58,6 +66,12 @@ export function sheet(
       const k = j * (columns + 1) + i
       if (i && j) index.push(k - columns - 2, k - columns - 1, k, k - columns - 2, k, k - 1)
     }
+    done += columns + 1
+    if (done >= pace && j < rows) {
+      done = 0
+      yield
+    }
+  }
   if (reverse) index.reverse()
   const shape = new BufferGeometry()
   shape.setAttribute('position', new Float32BufferAttribute(pos, 3))

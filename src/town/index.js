@@ -3,7 +3,7 @@
 // talks to (src/game/player.js, travel.js, hooks.js). src/town/README.md
 // describes what goes in and what comes out.
 import * as T from 'three'
-import { performer, pose } from '../lab/performance.js'
+import { performer, performerSteps, pose } from '../lab/performance.js'
 import { DT, delta, clamp } from '../lab/encounter.js'
 import { agility, actionPose } from '../play/agility.js'
 import { swimming } from '../play/swimming.js'
@@ -106,16 +106,70 @@ export function town(spec) {
   const detailOf = (s) => s.detail ?? detail
   // Faces near enough to read are built at the same detail as Will's.
   const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
-  function fetchActor(s) {
-    if (figures[s.index]) return figures[s.index]
-    // An imported Character Lab outfit stays intact on the record. On
-    // duty it yields the hands to the job's tools.
-    const f = performer(crowd, streetProfile(s.d, s.job, s.carry), s.carry, fineFaces)
+  // A figure takes about twenty milliseconds to build, more than a frame.
+  // So a walker coming into range is built in steps of a millisecond or
+  // two, a few in each step of the street (`townsfolk`), one figure at a
+  // time: `making`. A figure that goes out of range is kept for a while in
+  // case the same person comes back: `parked`, ten at most.
+  const parked = new Map()
+  let making = null
+  // An imported Character Lab outfit stays intact on the record. On
+  // duty it yields the hands to the job's tools.
+  const begin = (s) => performerSteps(crowd, streetProfile(s.d, s.job, s.carry), s.carry, fineFaces)
+  function built(f, s) {
     f.task = trade?.(f.actor, s) || null
     f.hide()
+    s.waiting = false
     return (figures[s.index] = f)
   }
+  // This person's figure, now: the one put by, the one being made brought
+  // to its end, or a new one made in one go.
+  function fetchActor(s) {
+    if (figures[s.index]) return figures[s.index]
+    s.waiting = false
+    const kept = parked.get(s.index)
+    if (kept) {
+      parked.delete(s.index)
+      kept.body = {}
+      return (figures[s.index] = kept)
+    }
+    let steps
+    if (making?.s === s) {
+      steps = making.steps
+      making = null
+    } else steps = begin(s)
+    for (;;) {
+      const step = steps.next()
+      if (step.done) return built(step.value, s)
+    }
+  }
+  function discard(f) {
+    f.task?.dispose()
+    f.dispose()
+  }
+  // Out of range: the figure is put by, and the oldest put by is let go.
+  function park(s) {
+    const f = figures[s.index]
+    if (!f) return
+    scene.released?.(s, f)
+    f.hide()
+    figures[s.index] = null
+    s.feet = null
+    parked.set(s.index, f)
+    if (parked.size > 10) {
+      const [oldest, old] = parked.entries().next().value
+      parked.delete(oldest)
+      discard(old)
+    }
+  }
   function release(s) {
+    s.waiting = false
+    if (making?.s === s) making = null
+    const kept = parked.get(s.index)
+    if (kept) {
+      parked.delete(s.index)
+      discard(kept)
+    }
     const f = figures[s.index]
     if (!f) return
     scene.released?.(s, f)
@@ -360,14 +414,29 @@ export function town(spec) {
   // One step of the people, drawn by how far each is from `eye`: Will,
   // or the boat he is watching from.
   function townsfolk(eye) {
+    // The nearest person in range with no figure yet, or about to come
+    // into range. Until theirs is built they are drawn as the far walkers
+    // are (`waiting`, read by distant.js).
+    let next = null,
+      nextAt = Infinity
     for (const s of onStreet) {
       const d = distance(s, eye)
+      const has = figures[s.index]
+      if (!has && d < detailOf(s) + 5 && d < nextAt) {
+        next = s
+        nextAt = d
+      }
       if (d >= detailOf(s)) {
-        if (d > 38) release(s)
-        else figures[s.index]?.hide()
+        s.waiting = false
+        if (d > 38) park(s)
+        else has?.hide()
         continue
       }
-      const f = fetchActor(s)
+      if (!has) {
+        s.waiting = true
+        continue
+      }
+      const f = has
       // Keep passing figures and their shadows moving every tick even
       // where the more expensive bone solve runs at a lower frequency.
       const root = f.actor.root
@@ -380,14 +449,35 @@ export function town(spec) {
       const elapsed = s.clock - f.body.clock
       dress(f, s, s.action, sim.clock, elapsed > 0 ? Math.min(0.083, elapsed) : DT)
     }
+    // A figure put by costs nothing to bring back. Otherwise the nearest
+    // is begun once the one in hand is done, and the one in hand gets two
+    // steps of its making, or six when its person is close enough for the
+    // far shape to show as one.
+    if (next && parked.has(next.index)) show(fetchActor(next), next, nextAt)
+    else if (next && !making) making = { s: next, steps: begin(next) }
+    if (!making) return
+    const s = making.s,
+      d = distance(s, eye)
+    if (s.away || figures[s.index] || d > detailOf(s) + 14) {
+      making = null
+      return
+    }
+    for (let i = d < 9 ? 6 : 2; i > 0; i--) {
+      const step = making.steps.next()
+      if (!step.done) continue
+      making = null
+      show(built(step.value, s), s, d)
+      break
+    }
+  }
+  function show(f, s, d) {
+    if (d < detailOf(s)) dress(f, s, s.action, sim.clock, DT)
   }
   // What follows a frame's steps: the walkers too far to model, one more
   // figure made ready, then the place's own things.
   function around(steps, eye, away) {
     farWalkers(regulars, eye, sim.clock, detail)
     if (farGuests) farGuests(guests, eye, sim.clock, detail)
-    const next = onStreet.find((s) => !figures[s.index] && distance(s, eye) < detailOf(s) + 5)
-    if (next) fetchActor(next)
     scene.frame?.(steps, eye, away)
   }
   // Will goes elsewhere (`on`), or comes back. While he is away the

@@ -1,7 +1,7 @@
 // Adapted from the Plague Simulator V2 portrait renderer.
 import * as T from 'three'
 import { group, Batch, tint, tau } from './geometry.js'
-import { sheet, sweep } from './sculpt.js'
+import { sheet, sheetSteps, sweep } from './sculpt.js'
 import { random } from './random.js'
 import { complexion } from './likeness.js'
 import { coiffure } from './coiffure.js'
@@ -76,6 +76,16 @@ export const chinDepthBelowPivot = (traits) => -fittedHeight(skull[0][0], traits
 export const faceGrid = (fine) => fine ? { columns: 90, rows: 72 } : { columns: 54, rows: 48 }
 
 export function portrait(parent, mats, traits, kit, fine) {
+  const steps = portraitSteps(parent, mats, traits, kit, fine)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+// The same face made in steps, for a figure built over several frames
+// (see `personSteps` in players.js). The large sheet of the face gives
+// the turn back every few hundred points.
+export function* portraitSteps(parent, mats, traits, kit, fine) {
   const { age, eye, chin, skew, mouth, noseWidth, bridge, iris, id, grey } = traits
   const ageLines = traits.weather ?? age / 3
   const exposure = traits.exposure ?? 0.5
@@ -169,9 +179,13 @@ export function portrait(parent, mats, traits, kit, fine) {
     }
   }
   function panel(n, m, fn, material = 'base', reverse = false, wrap = false) {
+    const steps = panelSteps(n, m, fn, material, reverse, wrap)
+    while (!steps.next().done);
+  }
+  function* panelSteps(n, m, fn, material = 'base', reverse = false, wrap = false, pace = Infinity) {
     const start = b.bins.get(material)?.color.length || 0
     const hues = []
-    sheet(
+    yield* sheetSteps(
       b,
       n,
       m,
@@ -256,7 +270,7 @@ export function portrait(parent, mats, traits, kit, fine) {
         return [x, y, z, 1, tu, tv]
       },
       0xffffff,
-      { material, reverse, wrap },
+      { material, reverse, wrap, pace },
     )
     const bin = b.bins.get(material)
     if (part === 'lid') softenLid(bin, start, n, m)
@@ -550,7 +564,7 @@ export function portrait(parent, mats, traits, kit, fine) {
       )
     }
   }
-  function head() {
+  function* head() {
     const { columns, rows: resolution } = faceGrid(fine)
     const cuts = [
       [0, -0.085], [0.065, -0.065], [0.16, -0.015], [0.25, 0.019],
@@ -559,7 +573,7 @@ export function portrait(parent, mats, traits, kit, fine) {
       [0.96, 0.354], [1, 0.361],
     ]
     const rows = Array.from({ length: resolution + 1 }, (_, i) => section(cuts, i / resolution, 1))
-    panel(
+    yield* panelSteps(
       columns,
       resolution,
       (u, v) => {
@@ -584,7 +598,9 @@ export function portrait(parent, mats, traits, kit, fine) {
       'base',
       false,
       true,
+      1300,
     )
+    yield
     // Separate upper and lower lip surfaces keep a clear bow and a soft
     // highlight as the lips part. Both follow the animated mouth corners.
     for (const d of [-1, 1]) {
@@ -712,8 +728,10 @@ export function portrait(parent, mats, traits, kit, fine) {
         }
       }
       marks(d)
+      yield
       eyes(d)
       part = 'cheek'
+      yield
     }
   }
   // Smallpox scars and a mole, each a small disc laid on the skin.
@@ -1120,7 +1138,8 @@ export function portrait(parent, mats, traits, kit, fine) {
       pos[k + 2] += 0.55 * bend
     }
   }
-  head()
+  yield* head()
+  yield
   furrows()
   beard()
   shape(b.bins.get('base'))
@@ -1139,6 +1158,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     weights[row + 3] = fitted[k + 2]
   }
   moving.length = 0
+  yield
   b.finish(base, { base: complexion(mats) })
   const geometry = base.children[0].geometry
   const { position, uv, color } = geometry.attributes
@@ -1161,12 +1181,14 @@ export function portrait(parent, mats, traits, kit, fine) {
   base.children[0].geometry.setAttribute('eyeRest', new T.BufferAttribute(rest, 4))
   cache.clear()
   lines.clear()
+  yield
   const hairMotion = coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape)
   if (figure) {
     figure.patterns.push(streetPattern(parent.getObjectByName('Hair').children[0].geometry, b.panels))
     b.panels = null
     figure.drawFace = drawFace
   }
+  yield
   const wear = group(parent)
   wear.name = 'Headwear'
 

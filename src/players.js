@@ -4,7 +4,7 @@ import * as T from 'three'
 import { Batch, group, tau, tint, raw } from './players/geometry.js'
 import { rings, sweep, sheet } from './players/sculpt.js'
 import { makeTraits, lockMaterial } from './players/likeness.js'
-import { chinDepthBelowPivot, portrait } from './players/portrait.js'
+import { chinDepthBelowPivot, portraitSteps } from './players/portrait.js'
 import { measure } from './players/measure.js'
 import { Figure, streetPattern } from './players/detail.js'
 import { random } from './players/random.js'
@@ -793,6 +793,18 @@ function tailor(d, shape) {
   }
 }
 export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine = false, workshop = false) {
+  const steps = personSteps(kind, seed, profile, fine, workshop)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+// The same figure built in steps of a few milliseconds each, for the
+// street, where a figure made in one go takes longer than a frame
+// (src/town/index.js). Each `yield` gives the turn back to the caller.
+// The figure is the same as `makePerson` makes, and nothing of it is in
+// the scene until the caller puts it there.
+export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine = false, workshop = false) {
   const root = profile.streetDetail && !workshop && kind !== 'will' ? new Figure() : new T.Group()
   root.name = kind
   const will = kind === 'will',
@@ -857,6 +869,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   if (d.gear === 'sword' && !female && !workshop) part(hips, 0, 0, 0, 'Sword', (b) => sword(b, hipSpan))
   // Keep the waist of a long garment on the torso as its hem swings.
   if (gown) blend(gown, spine, (y) => T.MathUtils.smoothstep(y, -0.1, 0.055))
+  yield
   const head = part(spine, 0, 0.639 * torso - drop, 0.023, 'Head', (b) => headwear(b, d))
   // The tendons follow a turn of the head. The collar stays on the
   // doublet, as does the skin where it meets the shirt.
@@ -865,7 +878,8 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
   )
   const face = group(head)
   face.scale.set(0.513 * headSize, 0.54 * headSize, 0.527 * headSize)
-  const express = portrait(
+  yield
+  const express = yield* portraitSteps(
     face,
     materials,
     traits,
@@ -880,6 +894,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     },
     d.fine,
   )
+  yield
   const shoulderX = 0.197 * breadth
   const allowance =
     (d.outfit === 'gown' ? 0.095 : d.outfit === 'waistcoat' ? 0.038 : 0) +
@@ -948,6 +963,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
       toeOut: restingHeading(d, side),
     }
   })
+  yield
   // What the person carries: an item in the left hand, a stick, staff or
   // bill in the right, a load on the back. Sticks, staves and oars are kept
   // upright by the update; the arms are held to suit (see carried.js).
@@ -981,6 +997,7 @@ export function makePerson(kind, seed = 1, profile = forGame(kind, seed), fine =
     // A bill rides sloped back over the shoulder; the rest stand upright.
     uprights.push({ bone, tilt: aidItem === 'bill' ? -0.55 : aidItem === 'crutch' ? 0.02 : 0.08, roll: aidItem === 'bill' ? -0.08 : 0 })
   }
+  yield
   finish()
   root.scale.setScalar(height)
   let phase = will ? 0 : rng() * tau,

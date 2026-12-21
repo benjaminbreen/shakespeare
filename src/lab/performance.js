@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { makePerson } from '../players.js'
+import { personSteps } from '../players.js'
 import { plantFeet } from '../players/footing.js'
 import { showContacts } from '../players/contacts.js'
 import { drape } from '../players/drape.js'
@@ -54,7 +54,16 @@ function soleMarker(color) {
   return g
 }
 export function performer(scene, d, carry = false, fine = true) {
-  const actor = makePerson(d.kind, d.slot, d, fine)
+  const steps = performerSteps(scene, d, carry, fine)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+// The same performer made in steps (see `personSteps`). Nothing is put in
+// the scene before the last step.
+export function* performerSteps(scene, d, carry = false, fine = true) {
+  const actor = yield* personSteps(d.kind, d.slot, d, fine)
   const shadow = contact(scene, 1.04, 0.7, 0.012)
   scene.add(actor.root)
   const soles = [soleMarker(0xffe299), soleMarker(0x7fe4d2)]

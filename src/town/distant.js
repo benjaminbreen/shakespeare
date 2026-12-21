@@ -223,7 +223,8 @@ export function distant(group, capacity, ground = null) {
     round.count = flared.count = 0
     for (const p of people) {
       const d = Math.hypot(will.x - p.x, will.z - p.z)
-      if (d >= (p.detail ?? threshold) && d < 93 && !p.away) draw(p, t)
+      // `waiting`: in range of a full figure that is not built yet.
+      if ((p.waiting || d >= (p.detail ?? threshold)) && d < 93 && !p.away) draw(p, t)
     }
     for (const mesh of [round, flared]) {
       mesh.visible = mesh.count > 0
