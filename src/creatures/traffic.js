@@ -87,6 +87,14 @@ const riders = [
 // A route is { kind: 'cart' | 'pack' | 'rider' | 'any', path: [[x, z], …],
 // every: [lo, hi] seconds between departures, stands: [{ at: metres along,
 // wait: [lo, hi], chance }], rate: [morning, dusk, night] }.
+//
+// For a place whose roads come and go as Will walks (the surveyed streets),
+// all optional: a route may bring its own `line` (from course()); setRoutes
+// and stand replace the routes and the standing places; retire(i) takes a
+// team off; shy(i) startles a horse; coarse above 1 gives lighter horses; a
+// narrow may be a lane, { path: [[x, z], …], w }, which one team at a time
+// may use in either direction; sidestep (seconds) lets a team held up by
+// another team or a beast step aside too, as it does for people.
 export function traffic(root, plan) {
   return finishBuild(prepareTraffic(root, plan))
 }
@@ -118,7 +126,8 @@ export function* prepareTraffic(root, plan) {
   }
   const far = distant(group, teams.length, ground)
   const leaders = []
-  const routes = plan.routes.map((d) => ({ ...d, line: course(d.path), next: d.first ?? 5 + r() * 10 }))
+  const make = (d) => ({ ...d, line: d.line || course(d.path), next: d.first ?? 5 + r() * 10 })
+  const routes = plan.routes.map(make)
   function makeTeam(kind, i) {
     const t = {
       kind,
@@ -151,6 +160,7 @@ export function* prepareTraffic(root, plan) {
     tr()
     const rig = herd(group, 'Traffic • ' + kind + ' ' + t.n)
     const spec = horseKind(seed, kind === 'rider' ? 'riding' : kind)
+    if (plan.coarse) spec.coarse = plan.coarse
     const model = yield* horseSteps(rig, rig.top, spec)
     yield
     const load = kind === 'cart' ? loads[floor(tr() * loads.length)] : kind === 'pack' ? (tr() < 0.6 ? 'panniers' : 'sacks') : null
@@ -283,8 +293,8 @@ export function* prepareTraffic(root, plan) {
         for (const b of o.boxes) {
           // The nearest point of the other's box, roughly: test its ends and middle.
           for (const k of [-1, 0, 1]) test(b.x + sin(b.a) * b.l * k, b.z + cos(b.a) * b.l * k, b.w, 0, 'team')
-    for (const b of extra) test(b.x, b.z, max(b.w, b.l), 0, 'beast')
         }
+    for (const b of extra) test(b.x, b.z, max(b.w, b.l), 0, 'beast')
     return clear
   }
   // Would the team, set `off` to the side of its route, touch anything solid
@@ -302,8 +312,31 @@ export function* prepareTraffic(root, plan) {
     return false
   }
   // Wait outside a narrow place while a team coming the other way is in it.
+  // How far (x, z) lies from a lane's middle line.
+  function offLane(q, x, z) {
+    let best = Infinity
+    const P = q.path
+    for (let i = 1; i < P.length; i++) {
+      const [ax, az] = P[i - 1],
+        [bx, bz] = P[i]
+      const dx = bx - ax,
+        dz = bz - az
+      const k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))
+      best = min(best, hypot(x - ax - dx * k, z - az - dz * k))
+    }
+    return best
+  }
   function held(t) {
     for (const q of plan.narrows || []) {
+      if (q.path) {
+        // A lane: wait at its mouth while a team coming the other way is in it.
+        const reach = q.w / 2 + 0.6
+        const ahead = [t.x + sin(t.a) * 4, t.z + cos(t.a) * 4]
+        if (offLane(q, t.x, t.z) < reach || offLane(q, ...ahead) > reach) continue
+        for (const o of teams)
+          if (o !== t && !o.hide && o.state !== 'off' && cos(o.a - t.a) < 0.3 && offLane(q, o.x, o.z) < reach) return true
+        continue
+      }
       const ahead = [t.x + sin(t.a) * 5, t.z + cos(t.a) * 5]
       const inside = hypot(t.x - q.x, t.z - q.z) < q.r
       if (inside || hypot(ahead[0] - q.x, ahead[1] - q.z) > q.r) continue
@@ -343,8 +376,11 @@ export function* prepareTraffic(root, plan) {
     // clear, and back to the line of the route afterwards.
     t.off ??= 0
     // Will in the way is waited on longer: he may mean to stop the cart.
-    t.wait = clear < 2.5 && t.why.startsWith('person') ? (t.wait || 0) + dt : 0
-    const patience = t.why === 'person 0' ? 10 : 2.5
+    // With plan.sidestep (seconds), a team held by another team or a beast
+    // also steps aside after that long, so two cannot hold each other for ever.
+    const other = plan.sidestep && (t.why === 'team' || t.why === 'beast')
+    t.wait = clear < 2.5 && (t.why.startsWith('person') || other) ? (t.wait || 0) + dt : 0
+    const patience = t.why === 'person 0' ? 10 : other ? plan.sidestep : 2.5
     let aim = 0
     if (t.wait > patience || (t.off && clear < 4)) {
       aim = t.off
@@ -359,10 +395,16 @@ export function* prepareTraffic(root, plan) {
       }
       clear = clearAhead(t, people, dog)
     }
-    t.off += clamp(aim - t.off, -0.5 * dt, 0.5 * dt)
+    if (!(t.shy && clock < t.shy.until)) t.off += clamp(aim - t.off, -0.5 * dt, 0.5 * dt)
     // Stop short of anyone in front, never closer than 0.6 m.
     target = min(target, sqrt(max(0, 2 * 1.1 * (clear - 0.6))))
     if (held(t)) target = 0
+    // Startled: stop, step a little to one side, then go on.
+    if (t.shy && clock < t.shy.until) {
+      target = 0
+      const step = t.shy.side * 0.6 * dt
+      if (abs(t.off + step) < 0.7 && !walled(t, t.off + step)) t.off += step
+    }
     t.blocked = clear < 1.4 || target < 0.05
     t.v += clamp(target - t.v, -2.2 * dt, 0.55 * dt)
     if (t.v < 0.02 && target < 0.02) t.v = 0
@@ -491,7 +533,7 @@ export function* prepareTraffic(root, plan) {
           route.next = t + 3
           continue
         }
-        const free = teams.filter((q) => q.state === 'off' && (route.kind === 'any' || q.kind === route.kind))
+        const free = teams.filter((q) => q.state === 'off' && (route.kind === 'any' || q.kind === route.kind || route.kinds?.includes(q.kind)))
         if (free.length) launch(free[floor(r() * free.length)], route)
         const [lo, hi] = route.every || [30, 70]
         route.next = t + (lo + r() * (hi - lo)) / rate
@@ -573,6 +615,47 @@ export function* prepareTraffic(root, plan) {
     },
     debug() {
       return teams.map((t) => ({ kind: t.kind, who: t.who, uses: t.uses, coat: t.spec.coat, size: t.spec.kind, load: t.load, state: t.state, x: +t.x.toFixed(2), z: +t.z.toFixed(2), a: +t.a.toFixed(2), v: +t.v.toFixed(2), s: +t.s.toFixed(1), route: t.route?.id, blocked: !!t.blocked, why: t.why }))
+    },
+    setRoutes(list) {
+      const old = new Map(routes.map((q) => [q.id, q]))
+      routes.length = 0
+      for (const d of list) {
+        const q = old.get(d.id)
+        if (q && q.line === d.line) {
+          q.rate = d.rate
+          q.every = d.every
+          routes.push(q)
+        } else {
+          const n = make(d)
+          n.next = clock + (d.first ?? 2 + r() * 10)
+          routes.push(n)
+        }
+      }
+    },
+    // Replace the standing places. A team at a place no longer listed goes;
+    // a free team takes each listed place that stands empty at this hour.
+    stand(list) {
+      plan.standing = list
+      for (const t of teams) if (t.state === 'parked' && !list.includes(t.spot)) retire(t)
+      if (period < 0) return
+      for (const spot of list) {
+        if (!(spot.hours || [0, 1, 2]).includes(period)) continue
+        if (teams.some((q) => q.state === 'parked' && q.spot === spot)) continue
+        const team = teams.find((q) => q.state === 'off' && !q.build && q.kind === (spot.kind || 'cart'))
+        if (team) park(team, spot)
+      }
+    },
+    retire(i) {
+      retire(teams[i])
+    },
+    // Startle a horse: it stops, tosses its head and steps aside, `side` -1
+    // or 1, for `time` seconds.
+    shy(i, side = 1, time = 1.6) {
+      const t = teams[i]
+      if (t.hide || t.state === 'off') return
+      t.shy = { until: clock + time, side }
+      t.gait.toss?.(clock)
+      if (emit) emit('snort', { x: t.x + sin(t.a) * t.model.nose * t.size, z: t.z + cos(t.a) * t.model.nose * t.size })
     },
     // For the checks and the review stills: put a team somewhere and hold it.
     pose(i, x, z, a, v = 0) {

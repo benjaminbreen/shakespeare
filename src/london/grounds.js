@@ -177,6 +177,9 @@ export function grounds(context, { make = null, now = () => performance.now() } 
       for (const j of live.values()) if (j.spin) for (const w of j.spin) w.rotation.z -= 0.006
     },
     blocked,
+    // A camera low inside a wall, stall or range would lose sight of Will.
+    // The pieces carry no heights, so take a wall's height for all of them.
+    screens: (x, y, z) => y < context.height(x, z) + 1.9 && blocked(x, z, 0.15),
     // For tests: which sites stand now.
     standing: () => [...live.values()].filter((j) => j.done).map((j) => j.s.id),
     sites: list,

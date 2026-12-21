@@ -300,3 +300,10 @@ export function ridingHarness(rig, model, seed) {
 }
 void max
 void min
+
+// A plain halter and lead, for a horse tied up or led out for sale.
+export function halter(rig, model, seed) {
+  const r = rng(seed * 29 + 7)
+  r()
+  bridle(rig, model, true, r, false)
+}

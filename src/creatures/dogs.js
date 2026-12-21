@@ -15,6 +15,10 @@ const angle = (a) => atan2(sin(a), cos(a))
 
 // plan: { seed, ground, dogs: [{ at: [x, z], r, n, kind }], cats: [{ at:
 // [x, y, z], a }] }. Followers are added with follow(owner) before bake().
+// Optional: coarse (above 1 for lighter bodies) and free(x, z) to judge open
+// ground instead of the place's boxes. A place may give a dog a task:
+// d.task = { goal: [x, z], pace, mode, until } overrides its own choices
+// until the clock passes `until`; d.off hides a dog and stops it.
 export function pets(root, plan) {
   return finishBuild(preparePets(root, plan))
 }
@@ -27,7 +31,7 @@ export function* preparePets(root, plan) {
     cats = []
   let n = 0
   function* addDog(spot, owner = null) {
-    const m = yield* dogSteps(rig, rig.top, plan.seed * 17 + ++n * 101, spot?.kind || null)
+    const m = yield* dogSteps(rig, rig.top, plan.seed * 17 + ++n * 101, spot?.kind || null, plan.coarse || 1)
     const [x, z] = spot ? spot.at : [owner.x, owner.z]
     const d = {
       m,
@@ -47,7 +51,7 @@ export function* preparePets(root, plan) {
   }
   for (const spot of plan.dogs || []) for (let i = 0; i < (spot.n || 1); i++) yield* addDog(spot)
   for (const spot of plan.cats || []) {
-    const m = yield* catSteps(rig, rig.top, plan.seed * 23 + ++n * 97)
+    const m = yield* catSteps(rig, rig.top, plan.seed * 23 + ++n * 97, plan.coarse || 1)
     m.root.position.set(...spot.at)
     m.root.rotation.y = spot.a || 0
     cats.push({ m, spot, look: 0, flick: 0 })
@@ -58,6 +62,7 @@ export function* preparePets(root, plan) {
   let emit = null,
     solids = () => []
   const free = (x, z) => {
+    if (plan.free) return plan.free(x, z)
     const b = solids() || []
     return !b.length || !blocked(b, x, z, 0.25)
   }
@@ -74,6 +79,17 @@ export function* preparePets(root, plan) {
     return [cx, cz]
   }
   function think(d, t, threats) {
+    // A task the place has set: chase, fetch, go to food.
+    if (d.task) {
+      if (t < d.task.until) {
+        d.goal = d.task.goal
+        d.mode = d.task.mode || 'task'
+        return
+      }
+      d.task = null
+      d.mode = 'nose'
+      d.until = 0
+    }
     // Out of the way of whatever comes too close.
     let worst = null,
       most = 0
@@ -127,13 +143,13 @@ export function* preparePets(root, plan) {
       const dx = d.goal[0] - d.x,
         dz = d.goal[1] - d.z
       const dist = hypot(dx, dz)
-      if (dist < 0.2) {
+      if (dist < (d.task?.near || 0.2)) {
         d.goal = null
         if (d.mode === 'nose' || d.mode === 'shy') d.until = 0
       } else {
         const turn = angle(atan2(dx, dz) - d.a)
         d.a += clamp(turn, -dt * 4, dt * 4)
-        const pace = d.mode === 'shy' ? 2.2 : d.mode === 'follow' ? max(1.1, (d.owner?.speed || 0) * 1.4) : 0.7
+        const pace = d.task?.pace || (d.mode === 'shy' ? 2.2 : d.mode === 'follow' ? max(1.1, (d.owner?.speed || 0) * 1.4) : 0.7)
         want = pace * clamp(1 - abs(turn) / 2) * clamp(dist / 0.5, 0.3, 1)
       }
     }
@@ -171,12 +187,16 @@ export function* preparePets(root, plan) {
     update(t, dt, will, threats) {
       if (!mesh) return
       let near = 1e9
-      for (const d of dogs) near = min(near, hypot(will.x - d.x, will.z - d.z))
+      for (const d of dogs) if (!d.off) near = min(near, hypot(will.x - d.x, will.z - d.z))
       for (const c of cats) near = min(near, hypot(will.x - c.spot.at[0], will.z - c.spot.at[2]))
       mesh.visible = near < 90
       if (!mesh.visible) return
       dt = min(dt, 0.1)
       for (const d of dogs) {
+        if (d.off) {
+          d.m.root.scale.setScalar(1e-5)
+          continue
+        }
         // A follower is out of sight with its owner, and comes back at his heel.
         if (d.owner?.away) {
           d.m.root.scale.setScalar(1e-5)
@@ -205,7 +225,7 @@ export function* preparePets(root, plan) {
     things(cards) {
       if (!mesh?.visible) return []
       return [
-        ...dogs.filter((d) => !d.owner?.away).map((d) => ({ x: d.x, y: 0.45 * d.m.size, z: d.z, r: 0.35, thing: cards.cur })),
+        ...dogs.filter((d) => !d.owner?.away && !d.off).map((d) => ({ x: d.x, y: 0.45 * d.m.size, z: d.z, r: 0.35, thing: cards[d.card] || cards.cur })),
         ...cats.map((c) => ({ x: c.spot.at[0], y: c.spot.at[1] + 0.15, z: c.spot.at[2], r: 0.2, thing: cards.cat })),
       ]
     },

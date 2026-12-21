@@ -17,13 +17,19 @@ const angle = (a) => atan2(sin(a), cos(a))
 
 // plan: { seed, ground, routes: [{ id, path, every, first, beasts: 'cattle' |
 // 'sheep', n: [lo, hi], rate }] }. One drove is out at a time.
+// Optional, for a place whose roads change as Will walks: setRoutes(list)
+// replaces the routes (a route may bring its own `line`); coarse above 1
+// gives lighter bodies. A place may set out.spread (1 usual, under 1 bunched,
+// over 1 strung out) and send one beast off with b.away = [x, z]. With
+// pass, a standing team does not stop the drove; the beasts go round it.
 export function droves(root, plan) {
   const r = rng(plan.seed * 613 + 19)
   r()
   const group = new T.Group()
   group.name = 'Droves'
   root.add(group)
-  const routes = plan.routes.map((d) => ({ ...d, line: course(d.path), next: d.first ?? 20 + r() * 30 }))
+  const make = (d) => ({ ...d, line: d.line || course(d.path), next: d.first ?? 20 + r() * 30 })
+  const routes = plan.routes.map(make)
   // The drover as others see him: his dog follows this.
   const owner = { x: 0, z: 0, a: 0, speed: 0, away: true }
   const movers = []
@@ -42,7 +48,7 @@ export function droves(root, plan) {
     const rig = herd(group, 'Drove • ' + kind)
     const beasts = []
     for (let i = 0; i < count; i++) {
-      const m = kind === 'cattle' ? cow(rig, rig.top, seed + i * 13) : sheep(rig, rig.top, seed + i * 13)
+      const m = kind === 'cattle' ? cow(rig, rig.top, seed + i * 13, plan.coarse || 1) : sheep(rig, rig.top, seed + i * 13, plan.coarse || 1)
       // Each beast keeps a place in the drove: so far ahead of the drover and
       // so far across the road.
       const ahead = (kind === 'cattle' ? 2.6 : 1.8) + (i / count) * (kind === 'cattle' ? 1.7 : 0.75) * count + tr() * 0.6
@@ -52,7 +58,7 @@ export function droves(root, plan) {
     const mesh = rig.bake(6)
     mesh.frustumCulled = true
     const man = leader(group, seed, 'porter', { rank: 'poor' })
-    out = { route, kind, beasts, mesh, man, s: at, v: 0, wait: 0 }
+    out = { route, kind, beasts, mesh, man, s: at, v: 0, wait: 0, spread: 1, seed }
     // Lay the drove out along the road ahead of the drover.
     for (const b of beasts) {
       const p = route.line.at(at + b.ahead)
@@ -87,10 +93,16 @@ export function droves(root, plan) {
         dz = z - lead.z
       return hypot(dx, dz) < rad + 1.6
     }
-    for (const p of people) if (!p.away && ahead(p.x, p.z, 0.3)) blocked = true
-    for (const b of others) if (ahead(b.x, b.z, b.l)) blocked = true
+    let byPeople = false
+    for (const p of people) if (!p.away && ahead(p.x, p.z, 0.3)) byPeople = true
+    // With plan.pass, a team that has stopped does not hold the drove up:
+    // the beasts go round it (below). Nor does someone standing in the way
+    // for long: the drove edges on and people give way to beasts.
+    for (const b of others) if (ahead(b.x, b.z, b.l) && !(plan.pass && b.speed < 0.05)) blocked = true
+    out.held = byPeople && !blocked ? (out.held || 0) + dt : 0
+    out.why = blocked ? 'team' : byPeople ? 'person' : ''
     const pace = cattle ? 0.8 : 0.7
-    const target = blocked ? 0 : out.s + front > line.length ? pace * 0.8 : pace
+    const target = blocked ? 0 : byPeople ? (plan.pass && out.held > 4 ? pace * 0.4 : 0) : out.s + front > line.length ? pace * 0.8 : pace
     out.v += clamp(target - out.v, -1.2 * dt, 0.4 * dt)
     out.s = min(line.length + front + 4, out.s + out.v * dt)
     const me = line.at(out.s)
@@ -99,10 +111,16 @@ export function droves(root, plan) {
     owner.a = me.a
     owner.speed = out.v
     // Each beast to its place, apart from its neighbours and from Will.
+    const k = out.spread ?? 1
+    const first = cattle ? 2.6 : 1.8
     for (const b of beasts) {
-      const p = line.at(out.s + b.ahead)
-      let gx = p.x + cos(p.a) * b.across,
-        gz = p.z - sin(p.a) * b.across
+      const p = line.at(out.s + first + (b.ahead - first) * (0.55 + 0.45 * k))
+      let gx = p.x + cos(p.a) * b.across * k,
+        gz = p.z - sin(p.a) * b.across * k
+      if (b.away) {
+        gx = b.away[0]
+        gz = b.away[1]
+      }
       for (const o of beasts) {
         if (o === b) continue
         const dx = b.x - o.x,
@@ -114,6 +132,20 @@ export function droves(root, plan) {
           gz += (dz / d) * (room - d) * 1.5
         }
       }
+      if (plan.pass)
+        for (const o of others) {
+          // Round a standing cart or horse: away from its middle line.
+          const dx = gx - o.x,
+            dz = gz - o.z
+          const u = dx * cos(o.a) - dz * sin(o.a),
+            v = dx * sin(o.a) + dz * cos(o.a)
+          const room = o.w + (cattle ? 0.5 : 0.35)
+          if (abs(v) < o.l + 0.6 && abs(u) < room) {
+            const push = (u >= 0 ? 1 : -1) * (room - abs(u))
+            gx += cos(o.a) * push
+            gz -= sin(o.a) * push
+          }
+        }
       const wd = hypot(b.x - will.x, b.z - will.z)
       if (wd < 2) {
         gx += ((b.x - will.x) / max(0.2, wd)) * (2 - wd)
@@ -123,7 +155,7 @@ export function droves(root, plan) {
         dz = gz - b.z
       const d = hypot(dx, dz)
       const turn = angle(atan2(dx, dz) - b.a)
-      const want = d < 0.25 ? 0 : clamp(d * 0.9, 0, pace * 1.6) * clamp(1 - abs(turn) / 2.2)
+      const want = d < 0.25 ? 0 : clamp(d * 0.9, 0, pace * (b.hurry || 1.6)) * clamp(1 - abs(turn) / 2.2)
       if (d > 0.25) b.a += clamp(turn, -dt * 2, dt * 2)
       b.v += (want - b.v) * clamp(dt * 2)
       b.x += sin(b.a) * b.v * dt
@@ -151,7 +183,7 @@ export function droves(root, plan) {
     // Gone once the last beast is past the end of the road and Will is not by.
     if (out.s > line.length + 2) {
       const last = line.at(line.length)
-      if (hypot(will.x - last.x, will.z - last.z) > 15) end()
+      if (hypot(will.x - last.x, will.z - last.z) > (plan.leave || 15)) end()
     }
   }
   return {
@@ -164,6 +196,15 @@ export function droves(root, plan) {
     attach(effect) {
       emit = effect
     },
+    setRoutes(list) {
+      const old = new Map(routes.map((q) => [q.id, q]))
+      routes.length = 0
+      for (const d of list) {
+        const q = old.get(d.id)
+        routes.push(q && q.line === d.line ? q : make(d))
+      }
+    },
+    end,
     update(t, dt, will, people = [], others = [], hour = 0) {
       if (hour !== period) {
         period = hour

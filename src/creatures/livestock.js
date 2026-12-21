@@ -152,8 +152,11 @@ function goose(rig, r) {
 
 const makers = { pig, hen, goose }
 
-// plan: { seed, ground(x, z), flocks: [{ kind, n, area: [x0, x1, z0, z1] }] }
+// plan: { seed, ground(x, z), flocks: [{ kind, n, area: [x0, x1, z0, z1] }],
+//   free(x, z) optional: false where an animal may not step }
 // A flock may give a spot instead of an area: at: [x, z] and r, its reach.
+// A place may move an animal to another area (set a.area, a.x, a.z), hide
+// it with a.off, or draw it to food with a.lure = { x, z, until }.
 export function livestock(root, plan) {
   const r = rng(plan.seed ^ 913)
   const rig = herd(root, 'Livestock')
@@ -190,6 +193,7 @@ export function livestock(root, plan) {
     a.goal = [x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)]
   }
   function think(a, t, threats) {
+    if (a.lure && t > a.lure.until) a.lure = null
     // Scatter from the nearest threat close enough to matter.
     let near = null,
       worst = 0
@@ -207,6 +211,22 @@ export function livestock(root, plan) {
       a.until = t + 0.8 + r() * 0.8
       const away = atan2(a.x - near.x, a.z - near.z) + (r() - 0.5) * 0.8
       a.goal = [a.x + sin(away) * 2.5, a.z + cos(away) * 2.5]
+      return
+    }
+    // Drawn to food on the ground: go to it and feed there.
+    if (a.lure) {
+      const d = hypot(a.lure.x - a.x, a.lure.z - a.z)
+      if (d > 0.5) {
+        if (a.mode !== 'walk' || t > a.until) {
+          a.mode = 'walk'
+          const k = (0.25 + r() * 0.3) / d
+          a.goal = [a.lure.x + (a.x - a.lure.x) * k, a.lure.z + (a.z - a.lure.z) * k]
+          a.until = t + 4
+        }
+      } else if (a.mode !== 'feed') {
+        a.mode = 'feed'
+        a.until = t + 2
+      }
       return
     }
     if (t < a.until) return
@@ -239,12 +259,23 @@ export function livestock(root, plan) {
       }
     }
     a.v += (want - a.v) * clamp(dt * (a.mode === 'flee' ? 8 : 3))
+    const wasX = a.x,
+      wasZ = a.z
     a.x += sin(a.a) * a.v * dt
     a.z += cos(a.a) * a.v * dt
-    // Stay in the patch.
+    // Stay in the patch, unless drawn out of it to food or put to flight.
     const [x0, x1, z0, z1] = a.area
-    a.x = clamp(a.x, x0, x1)
-    a.z = clamp(a.z, z0, z1)
+    const slack = a.lure || a.mode === 'flee' ? a.slack || 0 : 0
+    a.x = clamp(a.x, x0 - slack, x1 + slack)
+    a.z = clamp(a.z, z0 - slack, z1 + slack)
+    // With plan.free(x, z), never into a wall: stop and choose again.
+    if (plan.free && (a.x !== wasX || a.z !== wasZ) && !plan.free(a.x, a.z)) {
+      a.x = wasX
+      a.z = wasZ
+      a.v = 0
+      a.goal = null
+      a.until = 0
+    }
     const fly = a.bird && a.mode === 'flee' && a.v > 1
     a.flap += ((fly ? 1 : 0) - a.flap) * clamp(dt * 10)
     a.phase += (a.v * dt) / (a.bird ? 0.09 : 0.32) / a.size
@@ -284,10 +315,11 @@ export function livestock(root, plan) {
       emit = effect
     },
     // people: the street's sim people; teams: the boxes of carts and horses.
-    update(t, dt, will, people = [], boxes = []) {
+    // more: further threats a place adds, { x, z, reach }, such as dogs.
+    update(t, dt, will, people = [], boxes = [], more = null) {
       // Hidden when Will is far from every flock.
       let near = 1e9
-      for (const a of animals) near = min(near, hypot(will.x - a.x, will.z - a.z))
+      for (const a of animals) if (!a.off) near = min(near, hypot(will.x - a.x, will.z - a.z))
       mesh.visible = near < 100
       movers.length = 0
       if (!mesh.visible) return
@@ -295,7 +327,13 @@ export function livestock(root, plan) {
       const threats = [{ x: will.x, z: will.z, reach: 0.9 + 0.6 * clamp((will.speed || 0) / 2) }]
       for (const p of people) if (p.index && !p.away && (p.speed || 0) > 1.8) threats.push({ x: p.x, z: p.z, reach: 1 })
       for (const b of boxes) if (b.l > 0.5 && b.speed > 0.2) threats.push({ x: b.x, z: b.z, reach: b.l + 1 })
+      if (more) threats.push(...more)
       for (const a of animals) {
+        if (a.off) {
+          a.root.scale.setScalar(1e-5)
+          continue
+        }
+        if (a.root.scale.x !== a.size) a.root.scale.setScalar(a.size)
         think(a, t, threats)
         step(a, t, dt)
         pose(a, t)
@@ -307,7 +345,7 @@ export function livestock(root, plan) {
     },
     things(cards) {
       if (!mesh.visible) return []
-      return animals.map((a) => ({ x: a.x, y: a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, thing: cards[a.kind] }))
+      return animals.filter((a) => !a.off).map((a) => ({ x: a.x, y: a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, thing: cards[a.kind] }))
     },
     dispose() {
       mesh.skeleton.dispose()

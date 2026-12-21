@@ -239,8 +239,10 @@ function relative(node, root) {
 // ---- The body, built once for each build and kept.
 
 const made = new Map()
-function* template(kind) {
-  if (made.has(kind)) return made.get(kind)
+// `coarse` above 1 meshes the body on a wider grid, for far or many horses.
+function* template(kind, coarse = 1) {
+  const key = coarse === 1 ? kind : kind + '@' + coarse
+  if (made.has(key)) return made.get(key)
   const P = builds[kind]
   const root = new T.Object3D()
   const sk = skeleton(root, () => new T.Object3D(), P)
@@ -337,9 +339,9 @@ function* template(kind) {
   })
   const f = field(shapes, 0.024)
   yield
-  const body = yield* surfaceSteps(f, 0.019)
+  const body = yield* surfaceSteps(f, 0.019 * coarse)
   const result = { kind, P, f, body, headRest, marks: sk.marks }
-  made.set(kind, result)
+  made.set(key, result)
   yield
   return result
 }
@@ -513,7 +515,7 @@ export function horse(rig, parent, spec) {
 // The road builder can pause between the shared body, this horse's
 // markings and the final binding. A cached body skips the sculpting.
 export function* horseSteps(rig, parent, spec) {
-  const t = yield* template(spec.kind)
+  const t = yield* template(spec.kind, spec.coarse || 1)
   const P = t.P
   const c = coatTable[spec.coat] || coatTable.bay
   const heavy = spec.kind === 'heavy',
@@ -1044,6 +1046,15 @@ export function rider(model) {
     // Snap the hooves under a horse that has been moved by more than a step.
     reset() {
       first = true
+    },
+    // Toss the head now, as a horse does when startled.
+    toss(t) {
+      tossAt = t
+    },
+    // Hold the head down (to drink or graze) until released with false.
+    lower(on) {
+      want.lower = on ? 1 : 0
+      timers.lower = on ? Infinity : 0
     },
     root,
     head,

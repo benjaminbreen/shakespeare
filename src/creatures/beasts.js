@@ -25,14 +25,24 @@ const wave = (x, y, z, k) => (sin(x * k + sin(z * k * 0.7)) + sin(y * k * 1.3 + 
 const made = new Map()
 // A kind's skeleton and skin. `def` gives bones as { name: [parent, x, y, z] }
 // in the order they are made, and shapes as for sculpt.js.
-function* template(key, make) {
-  if (made.has(key)) return made.get(key)
+// `coarse` above 1 meshes on a wider grid: fewer triangles for animals seen
+// in numbers or from afar.
+function* template(key, make, coarse = 1) {
+  const id = coarse === 1 ? key : key + '@' + coarse
+  if (made.has(id)) return made.get(id)
   const def = make()
   const f = field(def.shapes, def.k)
-  const body = yield* surfaceSteps(f, def.h)
+  const body = yield* surfaceSteps(f, def.h * coarse)
   const t = { ...def, f, body }
-  made.set(key, t)
+  made.set(id, t)
   return t
+}
+// Sculpt a kind's body ahead of need, a strip at a time, so the first
+// animal of that kind does not stall a frame. kind: 'cow', 'sheep', 'cat',
+// 'prowler' or 'dog-' and a breed.
+export function* warm(kind, coarse = 1) {
+  const shapes = { cow: cowShape, sheep: sheepShape, cat: catShape, prowler: prowlerShape }
+  yield* template(kind, shapes[kind] || (() => dogShape(kind.slice(4))), coarse)
 }
 // Bones under a new root for one animal, each bound at its rest place.
 function bones(rig, parent, t) {
@@ -215,8 +225,8 @@ function cowShape() {
   }
   return { bones: b, shapes, k: 0.03, h: 0.026, gait: { stride: 1.3, leg: 0.85, flex: 0.9, carry: 0.05, reach: 0.95, tail: 0.25 } }
 }
-export function cow(rig, parent, seed) {
-  const t = finishBuild(template('cow', cowShape))
+export function cow(rig, parent, seed, coarse = 1) {
+  const t = finishBuild(template('cow', cowShape, coarse))
   const r = rng(seed * 53 + 11)
   r()
   const c = pick(r, cattleCoats)
@@ -320,8 +330,8 @@ function sheepShape() {
   }
   return { bones: b, shapes, k: 0.018, h: 0.017, gait: { stride: 0.55, leg: 0.38, flex: 0.9, carry: 0.1, reach: 0.95, tail: 0.1 } }
 }
-export function sheep(rig, parent, seed) {
-  const t = finishBuild(template('sheep', sheepShape))
+export function sheep(rig, parent, seed, coarse = 1) {
+  const t = finishBuild(template('sheep', sheepShape, coarse))
   const r = rng(seed * 61 + 3)
   r()
   const wool = new T.Color(pick(r, fleeces))
@@ -441,15 +451,15 @@ function dogShape(kind) {
   }
   return { bones: b, shapes, k: 0.016, h: 0.0125, P, gait: { stride: 0.5 * L, leg: 0.4 * L, flex: 1, carry: 0, reach: 0.9, tail: -0.6 } }
 }
-export function dog(rig, parent, seed, kind = null) {
-  return finishBuild(dogSteps(rig, parent, seed, kind))
+export function dog(rig, parent, seed, kind = null, coarse = 1) {
+  return finishBuild(dogSteps(rig, parent, seed, kind, coarse))
 }
 
-export function* dogSteps(rig, parent, seed, kind = null) {
+export function* dogSteps(rig, parent, seed, kind = null, coarse = 1) {
   const r = rng(seed * 71 + 13)
   r()
   kind ??= r() < 0.6 ? 'cur' : r() < 0.55 ? 'mastiff' : r() < 0.6 ? 'spaniel' : 'hound'
-  const t = yield* template('dog-' + kind, () => dogShape(kind))
+  const t = yield* template('dog-' + kind, () => dogShape(kind), coarse)
   const P = t.P
   const c = pick(r, dogCoats[kind])
   const size = P.size[0] + r() * (P.size[1] - P.size[0])
@@ -534,12 +544,12 @@ function catShape() {
   for (const s of sides) ell([s * 0.022, 0.212, 0.088], [0.017, 0.014, 0.012], 'head', 'cheek')
   return { bones: b, shapes, k: 0.01, h: 0.0085 }
 }
-export function cat(rig, parent, seed) {
-  return finishBuild(catSteps(rig, parent, seed))
+export function cat(rig, parent, seed, coarse = 1) {
+  return finishBuild(catSteps(rig, parent, seed, coarse))
 }
 
-export function* catSteps(rig, parent, seed) {
-  const t = yield* template('cat', catShape)
+export function* catSteps(rig, parent, seed, coarse = 1) {
+  const t = yield* template('cat', catShape, coarse)
   const r = rng(seed * 83 + 29)
   r()
   const c = pick(r, catCoats)
@@ -577,6 +587,87 @@ export function* catSteps(rig, parent, seed) {
     tube(b, pts, 0.014, 0.01, c.stripe && r() < 0.5 ? c.stripe : c.body, 5)
   })
   return { kind: 'cat', root, named, at, size, seed: r(), look: 0 }
+}
+
+// A cat on its feet: walking, trotting or running, with its tail carried
+// up behind. The same coats as the sitting cat. Drawn as a separate model
+// so a cat can sit on a sill and also cross a street.
+function prowlerShape() {
+  const shapes = []
+  const ell = ellipse(shapes),
+    cone = capsule(shapes)
+  const b = {
+    trunk: [null, 0, 0.2, 0],
+    neck: ['trunk', 0, 0.22, 0.12],
+    head: ['neck', 0, 0.27, 0.17],
+    tail: ['trunk', 0, 0.22, -0.14],
+  }
+  legBones(b, [
+    ['F', [0.035, 0.19, 0.1], [0.035, 0.09, 0.11]],
+    ['H', [0.04, 0.2, -0.11], [0.04, 0.08, -0.16]],
+  ])
+  // A long supple body, the loin a little higher than the shoulder.
+  ell([0, 0.19, 0.07], [0.05, 0.062, 0.075], 'trunk', 'chest')
+  ell([0, 0.2, -0.04], [0.048, 0.055, 0.1], 'trunk', 'body')
+  ell([0, 0.205, -0.11], [0.05, 0.055, 0.055], 'trunk', 'body')
+  cone([0, 0.2, 0.09], [0, 0.25, 0.16], 0.034, 0.028, 'neck', 'neck', 0.9)
+  ell([0, 0.27, 0.18], [0.038, 0.034, 0.036], 'head', 'head')
+  ell([0, 0.258, 0.214], [0.019, 0.015, 0.014], 'head', 'muzzle')
+  for (const s of sides) ell([s * 0.02, 0.258, 0.205], [0.016, 0.013, 0.012], 'head', 'cheek')
+  for (const [s, side] of [
+    [1, 'L'],
+    [-1, 'R'],
+  ]) {
+    const F = side + 'F',
+      H = side + 'H'
+    cone([s * 0.037, 0.2, 0.1], [s * 0.035, 0.09, 0.11], 0.024, 0.013, F + 'u', 'leg', 0.8)
+    cone([s * 0.035, 0.09, 0.11], [s * 0.035, 0.012, 0.115], 0.011, 0.01, F + 'l', 'leg')
+    ell([s * 0.035, 0.01, 0.125], [0.013, 0.01, 0.018], F + 'l', 'paw')
+    cone([s * 0.042, 0.21, -0.11], [s * 0.04, 0.085, -0.16], 0.03, 0.014, H + 'u', 'haunch', 0.75)
+    cone([s * 0.04, 0.085, -0.16], [s * 0.04, 0.012, -0.135], 0.011, 0.01, H + 'l', 'leg')
+    ell([s * 0.04, 0.01, -0.125], [0.013, 0.01, 0.02], H + 'l', 'paw')
+  }
+  return { bones: b, shapes, k: 0.01, h: 0.009, gait: { stride: 0.32, leg: 0.19, flex: 1.1, carry: -0.1, reach: 0.9, tail: 0 } }
+}
+export function* prowlerSteps(rig, parent, seed, coarse = 1) {
+  const t = yield* template('prowler', prowlerShape, coarse)
+  // The same draws as catSteps, so a sitting cat and its prowler match.
+  const r = rng(seed * 83 + 29)
+  r()
+  const c = pick(r, catCoats)
+  const size = 0.9 + r() * 0.2
+  const { root, named, at } = bones(rig, parent, t)
+  root.scale.setScalar(size)
+  const body = new T.Color(c.body),
+    col = new T.Color()
+  const off = r() * 9
+  clothe(rig, t, named, (x, y, z, tag) => {
+    col.copy(body)
+    if (c.stripe) col.lerp(new T.Color(c.stripe), 0.7 * smooth(0.3, 0.7, sin(z * 140 + sin(y * 40 + x * 30) * 1.5)))
+    if (c.tortie) col.lerp(new T.Color(c.tortie), smooth(0.1, 0.3, wave(x + off, y, z, 40)))
+    if (c.white && (tag === 'chest' || tag === 'paw' || tag === 'muzzle' || (tag === 'leg' && y < 0.06) || (tag === 'body' && y < 0.16))) col.set(0xe8e2d6)
+    if (tag === 'muzzle' && !c.white) col.lerp(new T.Color(0xd8ccb8), 0.3)
+    return col
+  })
+  const eyes = new T.Color(pick(r, [0x9aa83a, 0xc89a2a, 0x7aa05a]))
+  attach(rig, named.head, (b) => {
+    for (const s of sides) {
+      b.rod([s * 0.022, 0.295, 0.175], [s * 0.03, 0.33, 0.172], 0.016, c.body, 4, 0.001)
+      b.ball(s * 0.017, 0.278, 0.208, 0.018, 0.014, 0.009, eyes, null, 6)
+      b.ball(s * 0.017, 0.278, 0.212, 0.005, 0.012, 0.004, 0x0e0a08, null, 4)
+    }
+    b.ball(0, 0.262, 0.227, 0.009, 0.006, 0.005, 0xb07a6a, null, 4)
+  })
+  attach(rig, named.tail, (b) => {
+    // Carried up and curving forward at the tip.
+    const pts = []
+    for (let i = 0; i <= 8; i++) {
+      const f = i / 8
+      pts.push([0, 0.22 + 0.2 * f, -0.15 - 0.06 * sin(f * 2.2) + 0.03 * f * f])
+    }
+    tube(b, pts, 0.013, 0.009, c.stripe && r() < 0.5 ? c.stripe : c.body, 5)
+  })
+  return finish({ kind: 'cat', root, named, at, size, gait: t.gait })
 }
 
 function finish(m) {
