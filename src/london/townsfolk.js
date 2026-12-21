@@ -23,7 +23,6 @@ import { posts as survey, hash, unit } from './folk/posts.js'
 import { kinds, shops, stalls, standing, walkersFor } from './folk/kinds.js'
 import { groundAreas, groundPosts, inBox, onRange } from './folk/grounds.js'
 import { rules } from './folk/rules.js'
-import { seat, holds, dressOf, recordNote, invented } from './folk/recorded.js'
 import { rng } from '../motion.js'
 
 const { sin, cos, hypot, atan2, floor, min, max, PI } = Math
@@ -159,7 +158,6 @@ export function townsfolk(given, options = {}) {
       return out
     }
     made = { graph, posts: list, near, ground, doors: list.filter((p) => p.type === 'shop' || p.type === 'house') }
-    made.recorded = seat(made.doors, bank ? 'bank' : 'city')
     return made
   }
 
@@ -299,9 +297,6 @@ export function townsfolk(given, options = {}) {
 
   // A guest's name, unique among the guests of this place now.
   function nameFor(seed, female) {
-    // Names as the will registers of these years have them (folk/recorded.js).
-    const name = invented(seed, female, (n) => !!zone.named[n])
-    if (name) return name
     const first = female ? names.female : names.male
     for (let k = 0; k < 8; k++) {
       const name = pick(first, unit(seed, 51 + k)) + ' ' + pick(book.surnames, unit(seed, 61 + k))
@@ -316,26 +311,20 @@ export function townsfolk(given, options = {}) {
     const plain = !trade || shop === 'shop'
     // A market stall's keeper is dressed and speaks for the goods.
     const stall = extra.post?.type === 'stall' ? stalls[extra.post.goods] : null
-    let title =
+    const title =
       stall ? stall.title
       : trade && kind === 'master' ? trade.title
       : kind === 'apprentice' && !plain ? trade.boy || 'Apprentice to a ' + trade.title.toLowerCase()
       : kind === 'journeyman' && !plain ? trade.man || 'Journeyman ' + trade.title.toLowerCase()
       : k.title
-    // A recorded householder keeps this door (folk/recorded.js): the name
-    // and style are the record's, and all else is made as for anyone.
-    const holder = holds(extra.post, kind)
-    const held = holder && !zone.named[holder.name] ? holder : null
-    const own = held ? dressOf(held) : null
-    const dress = own?.dress || (stall ? stall.dress : trade && kind === 'master' ? trade.dress : k.dress)
+    const dress = stall ? stall.dress : trade && kind === 'master' ? trade.dress : k.dress
     const job = kind === 'master' || kind === 'journeyman' ? (trade?.job ?? 'local') : k.job || 'local'
     const female = k.kind === 'woman'
     const look = resident({
       seed, place: wardrobe || (extra.district === 'edge' ? 'east' : 'city'), kind: k.kind || (female ? 'woman' : undefined),
-      trade: dress, rank: own?.rank || k.rank,
+      trade: dress, rank: k.rank,
     })
-    const name = held ? held.name : nameFor(seed, female)
-    if (held?.style) title = held.style
+    const name = nameFor(seed, female)
     const profile = forWork({ ...look, name, job: title, streetDetail: true }, job)
     const humour = pick(['proud', 'quick', 'merry', 'bold', 'wry'], unit(seed, 71))
     const r = {
@@ -353,7 +342,7 @@ export function townsfolk(given, options = {}) {
       pace: k.pace ? k.pace * (0.92 + 0.16 * unit(seed, 72)) : undefined,
       detail: 0,
       own: personal,
-      street: { kind, shop, recorded: held, rank: own?.rank || k.rank, talk: stall?.talk || k.talk, cry: stall ? stall.cry : trade && kind !== 'journeyman' ? trade.cry : k.cry, seed, ...extra },
+      street: { kind, shop, rank: k.rank, talk: stall?.talk || k.talk, cry: stall ? stall.cry : trade && kind !== 'journeyman' ? trade.cry : k.cry, seed, ...extra },
     }
     remember('street-' + id, 1593, [r])
     return r
@@ -395,15 +384,11 @@ export function townsfolk(given, options = {}) {
       // Who keeps the door: the apprentice cries, the master watches,
       // or a journeyman works at the stall board.
       const w = unit(post.seed, 111)
-      // A recorded master is at his own door more than most.
-      if (post.holder) return w < (hour ? 0.75 : 0.5) ? 'master' : 'apprentice'
       if (hour === 1) return w < 0.6 ? 'master' : 'apprentice'
       return w < 0.45 ? 'apprentice' : w < 0.75 ? 'journeyman' : 'master'
     }
     if (t === 'house') {
       if (hour === 2 || rain) return null
-      // One recorded householder in three is at the door at a given hour.
-      if (post.holder) return u < 0.34 ? (post.holder.female ? 'goodwife' : 'master') : null
       if (u > (hour ? 0.04 : 0.09)) return null
       const w = unit(post.seed, 112)
       return hour ? 'master' : w < 0.5 ? 'goodwife' : w < 0.8 ? 'boy' : 'girl'
@@ -923,7 +908,6 @@ export function townsfolk(given, options = {}) {
       const note = [
         m.street && (m.post ? 'At ' + m.street : 'In ' + m.street),
         mem.favour ? 'Thinks well of you' : mem.wrong ? 'Bears you a grudge' : mem.visits ? 'Has spoken with you' : '',
-        m.recorded && recordNote(m.recorded),
       ].filter(Boolean).join('. ')
       return { kind: s.title.charAt(0).toUpperCase() + s.title.slice(1), name: s.name, note: note && note + '.' }
     },
