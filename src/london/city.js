@@ -352,6 +352,7 @@ export function buildQuarter(root,id) {
     // whatever the layers have put up. In the quarter's own axes.
     fenced:(x,z,r=.28)=>fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r) || lively.blocked(x,z,r),
     screens:(x,y,z)=>lively.screens(x,y,z),
+    layer:name=>lively.named(name),
     name:(x,z)=>bank?plan.street(...toWorld(x,z)):plan.street(x,z),
     open(x,z,r=.28) {
       if(bank)return x>=-85+r && x<=435-r && z>=0 && z<=324-r

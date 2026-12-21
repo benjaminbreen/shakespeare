@@ -189,6 +189,7 @@ export function grounds(context, { make = null, now = () => performance.now() } 
       }
       for (const j of live.values()) if (j.spin) for (const w of j.spin) w.rotation.z -= 0.006
     },
+    name: 'grounds',
     blocked,
     fixed: true,
     // A camera inside a wall, a range, or under a stall's cloth or an inn

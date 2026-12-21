@@ -14,7 +14,7 @@ import { Frame, stocks } from '../places/craft.js'
 import { grove } from '../places/grove.js'
 import { rng } from '../world/random.js'
 import { wind } from '../world/air.js'
-import { frame } from '../world/thames.js'
+import { margins } from './margins.js'
 import { mark } from '../things/labels.js'
 import { castAsOne } from '../world/chunks.js'
 
@@ -52,28 +52,10 @@ function fadingTurf() {
   return fading
 }
 
-export function yards({ id, bank, district, plan, height, spots, walled }) {
+export function yards({ id, bank, district, plan, height, spots, walled, solid }) {
   const squares = new Map()
-  // Where no wall or yard is made: the hand-built heart of each bank (the
-  // same ground plots.js keeps clear of surveyed lots), the quays, and the
-  // open grounds that have a character of their own.
-  // Also the river and its quays, and everything past the edge of the survey.
-  const core = bank
-    ? (x, z) =>
-        (x > frame.x - 126 && x < frame.x + 4 && z > frame.z - 89 && z < frame.z + 194) ||
-        x > frame.x - 36 || x < frame.x - 322 || z < frame.z - 83 || z > frame.z + 433
-    : (x, z) => !(x >= 41 || z <= -260 || z >= 157 || (x < -116 && z > 32)) || x < -236 || x > 428 || z < -838 || z > 618
-  const open = bank
-    ? []
-    : [
-        [184, 268, -338, -300], // Smithfield
-        [-186, -104, 246, 344], // Tower Hill
-        [185, 500, 56, 210], // Moorfields and Finsbury
-      ]
-  const reserved = (x, z) =>
-    core(x, z) ||
-    open.some(([a, A, b, B]) => x > a && x < A && z > b && z < B) ||
-    spots.some((s) => hypot(s.x - x, s.z - z) < (s.r || 6) + 2)
+  // Where no wall or yard is made (margins.js).
+  const reserved = margins({ bank, spots })
   const inside = (x, z) => (bank ? false : !!walled?.(x, z))
   const lanes = plan.roads
     .filter((r) => r.points.length > 1)
@@ -371,13 +353,15 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
         if (yard[k] === 1) {
           // Open closes and pasture: a tree here and there.
           const garden = inside(gx, gz)
-          if (!bank && hash(gx, gz, 9) < (garden ? 0.05 : 0.035)) {
+          if (!bank && hash(gx, gz, 9) < (garden ? 0.05 : 0.035) && !solid(gx, gz, 1.5)) {
             plants.tree(gx, 0, gz, (garden ? 4 : 5) + 6 * hash(gx, gz, 10), pick(garden ? ['apple', 'elm', 'ash', 'apple'] : ['elm', 'oak', 'ash', 'hawthorn']), true)
             planted = true
           }
           continue
         }
-        if (plan.obstruction(gx, gz, 2.1)) continue
+        // Keep clear of the houses and of what other layers have built to
+        // stay, such as the back premises of outbuildings.js.
+        if (plan.obstruction(gx, gz, 2.1) || solid(gx, gz, 1.9)) continue
         const x = gx + (hash(gx, gz, 6) - 0.5) * 1.2, z = gz + (hash(gx, gz, 7) - 0.5) * 1.2
         // Face away from the nearest wall, into the yard.
         const turn = atan2(-wx, -wz) + (hash(gx, gz, 8) - 0.5) * 0.3

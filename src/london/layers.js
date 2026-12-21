@@ -13,6 +13,7 @@
 //                       other layers then meet it through context.solid
 //   screens(x, y, z)    true where the layer would hide Will from an eye there
 //   dispose()           the quarter is being put away
+//   name                what tests may ask for it by (layers.named)
 //
 // The context:
 //
@@ -62,17 +63,32 @@
 // Layers do not import each other. What one does that another should
 // notice goes through stir.js.
 import { grounds } from './grounds.js'
+import { outbuildings } from './outbuildings.js'
 import { yards } from './yards.js'
 import { undergrowth } from './undergrowth.js'
 import { loose } from './loose.js'
 import { animals } from './animals.js'
 import { townsfolk } from './townsfolk.js'
 
-// The undergrowth comes after the yards, whose walls it grows against.
-const makers = [grounds, yards, undergrowth, loose, animals, townsfolk]
+// The back premises come before the yards, which keep their furniture and
+// trees off them. The undergrowth comes after both, and grows against
+// their walls.
+const makers = [grounds, outbuildings, yards, undergrowth, loose, animals, townsfolk]
 
 export function layers(context) {
-  const list = makers.map((make) => make(context)).filter(Boolean)
+  // While the layers are being made the quarter cannot yet ask them what
+  // they have built, so each layer sees the fixed things of the layers
+  // made before it through its own context.solid. Once all are made the
+  // quarter's own solid() covers them.
+  const list = []
+  let making = true
+  for (const make of makers) {
+    const made = list.slice()
+    const solid = (x, z, r = 0.28) => context.solid(x, z, r) || (making && made.some((l) => l.fixed && l.blocked(x, z, r)))
+    const l = make({ ...context, solid })
+    if (l) list.push(l)
+  }
+  making = false
   let host = null
   return {
     update(p, instant) {
@@ -94,6 +110,8 @@ export function layers(context) {
     blocked: (x, z, r) => list.some((l) => l.blocked?.(x, z, r)),
     fixed: (x, z, r) => list.some((l) => l.fixed && l.blocked(x, z, r)),
     screens: (x, y, z) => list.some((l) => l.screens?.(x, y, z)),
+    // A layer by the name it gives itself, for tests.
+    named: (name) => list.find((l) => l.name === name),
     dispose() {
       for (const l of list) l.dispose?.()
     },
