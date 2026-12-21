@@ -542,7 +542,8 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
           kind: [kind],
         })
       const i = at(-1, -1), j = at(1, -1), l2 = at(1, 1), m = at(-1, 1)
-      mark.data.index.push(i, j, l2, i, l2, m)
+      // Wound to face up.
+      mark.data.index.push(i, l2, j, i, m, l2)
     }
     // A tapering stem of wood, five-sided, from p to q.
     function stick(p, q, r0, r1, hex) {
@@ -664,7 +665,11 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
           const wetness = patchy(cx, cz, 9)
           for (const s of [-1, 1]) {
             const rx = cx - dz * s * gauge, rz = cz + dx * s * gauge
-            blot(rx, y, rz, 1.5, 0.42, a, 0x3a2c1e, 0.5 + 0.25 * wetness, 1)
+            // The ruts come and go: deep in the soft places, hardly there
+            // where the ground is firm.
+            const depth = patchy(rx + 5 * s, rz, 4.5)
+            if (depth + 0.6 * wetness < 0.45) continue
+            blot(rx, y, rz, rnd(1.2, 1.9), rnd(0.28, 0.5), a + rnd(-0.08, 0.08), r() < 0.5 ? 0x45331f : 0x3a2c1e, (0.12 + 0.3 * wetness) * (0.5 + depth), 1)
             if (wetness > 0.66 && r() < 0.5) blot(rx, y + 0.003, rz, rnd(0.9, 2.2), rnd(0.35, 0.6), a, 0x2c2a22, 0.92, 2)
           }
           // A broad puddle across the track in the lowest places.
