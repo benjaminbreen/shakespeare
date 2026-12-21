@@ -32,6 +32,10 @@ A rim about six metres wide round the edge of the hand-built ground, where the q
 
 `tests/world/heart-layers.mjs` takes Will to four spots in the heart and checks that back premises, turf and undergrowth are there, that no plant is rooted on paving or in a house, and that neither the back premises nor the yards put anything solid on a square metre where a body may stand.
 
+## The wall along the river
+
+While doing this it turned out that `walled()` in `city.js` closed the City wall's ring with a straight line between its two ends, at Blackfriars and the Tower. That line runs about 75 m inland, so Thames Street and the wharves counted as outside the wall: 234 surveyed houses there were built as suburban ones, and some had barns, cow-houses and sties behind them. The strip between the ring's ends and the bank now counts as within the wall.
+
 ## Confidence
 
 That the ground behind City houses was closely built and gardened is well attested (Stow; the Agas map shows hardly an empty block within the wall). What stands behind each house is generated, by the same rules as on the surveyed streets. The ground north of the nave comes out as garden with trees, because it is open ground that nobody can reach. That happens to suit it: Stow records that the cloister of Pardon churchyard there was pulled down in 1549 and the plot made a garden for the petty canons. This is from memory of the Survey and was not checked against the text, and nothing here is drawn from a plan of the precinct.

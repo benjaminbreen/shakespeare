@@ -186,6 +186,9 @@ function retire(group) {
 const ring=circuit.flat()
 function walled(x,z) {
   if(x< -259)return false
+  // The ring's two ends stand back from the bank, at Blackfriars and the
+  // Tower. Thames Street and the wharves between them are within the wall.
+  if(x< -180 && z> -311 && z<331)return true
   let inside=false
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
     const [a,b]=ring[i],[c,d]=ring[j]
