@@ -6,6 +6,14 @@ Explore London and Middlesex in October 1593. Walk from the Little Conduit to St
 
 ![The Little Conduit and St Paul’s from Cheapside](<release/Street life.jpg>)
 
+## Development
+
+Use [`codex/londoners`](https://github.com/benjaminbreen/shakespeare/tree/codex/londoners) for the current game. `main` remains the production branch. Start parallel work from the latest development commit in a separate worktree. Merge reviewed changes back into `codex/londoners` before sharing a playable build.
+
+From a clean checkout, run `npm ci` and `npx playwright install chromium` once. Commit the changes you want to test, then run `npm run checkpoint`. It runs the world and face tests, builds the web and standalone games and checks the camera controls in both. GitHub runs the same checks on pushes and pull requests to the development branch.
+
+Open `release/Shakespeare in Trouble.html` and press **P** to see the version, short commit ID and build time. **+ edits** means the build included local changes. Run `npm run build:verify` to compare the generated pages with the current revision and source files. After changing source or switching branches, rebuild with `npm run build` and reload any open tab.
+
 ## Run the game
 
 Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repository root run `npm ci` and `npm run dev`. Open the URL Vite prints. To check the production build, run `npm run build:web` followed by `npm run preview`. With the Playwright Chromium browser installed, `npm run test:web` checks that build on a local server.
@@ -29,6 +37,10 @@ Use Node.js 22.12 or later in the 22.x series, or Node.js 24. From the repositor
 | `/lab.html?workshop` | Workshop |
 
 An address that names a place goes straight there without the title screen.
+
+## Camera
+
+Press **O** and choose **Camera → Camera style**. **Behind Will** follows at street level. **From above** lets you zoom out over the rooftops. **Walks with you** turns as Will changes direction. Press **,** or **.** to cycle through these views. Press **V** or click the eye to toggle first person.
 
 ## Title, saved games and the clock
 

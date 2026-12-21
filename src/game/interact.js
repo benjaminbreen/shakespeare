@@ -122,10 +122,7 @@ export function action(key) {
     const at = Math.max(0, all.indexOf(S.camera.style))
     // From first person, come back out to the style already chosen.
     const style = G.first ? all[at] : all[(at + (key === 'Period' ? 1 : all.length - 1)) % all.length]
-    if (G.first) {
-      G.first = false
-      $('view').title = 'First person (V)'
-    }
+    G.first = false
     settings.set('camera.style', style)
     say(styles[style].label)
   }
@@ -133,7 +130,6 @@ export function action(key) {
   if (key === 'Equal') zoomBy(-0.5)
   if (key === 'KeyV') {
     G.first = !G.first
-    $('view').title = G.first ? 'Third person (V)' : 'First person (V)'
     if (G.first && G.pitch > 0.48) G.pitch = 0.1
     say(G.first ? 'First person' : 'Third person')
   }

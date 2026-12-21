@@ -116,6 +116,7 @@ function run(name, [command, ...args]) {
     child.on('close', async (code) => {
       await writeFile('review/checks/' + name + '.log', text)
       const failed = code !== 0 || /^! |FAILED|AssertionError/m.test(text)
+      if (failed && process.env.CI) console.error(text)
       resolve({ name, failed, seconds: Math.round((Date.now() - started) / 1000) })
     })
   })

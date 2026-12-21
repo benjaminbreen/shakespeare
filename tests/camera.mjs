@@ -75,7 +75,7 @@ try {
 
   // Clear the elm, then reverse. It can obstruct the sightline even
   // though there is plenty of space on both sides of the trunk.
-  await g.at(3.65, 3.04, -90, 0.07)
+  await g.at(3.65, 1.58, -90, 0.07)
   const tree = await frames(10)
   await snap('elm')
   const clear = [...await frames(32, 'd'), ...await frames(32)]

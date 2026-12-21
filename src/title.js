@@ -20,6 +20,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export function title(host) {
   const { save } = host
+  const build = document.querySelector('meta[name="game-build"]')?.content || 'Development version'
   // The game's own prompts are hidden while it is open.
   const hide = document.createElement('style')
   hide.textContent = 'body[data-title] :is(#hud,#wash,#thingNote){visibility:hidden}'
@@ -63,7 +64,7 @@ export function title(host) {
       ) +
       choice('saves', 'Saved games', save.kept().length ? String(save.kept().length) : '') +
       choice('settings', 'Settings') +
-      `</nav>`
+      `</nav><p class="build">${esc(build)}</p>`
     )
   }
 

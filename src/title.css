@@ -55,6 +55,14 @@ h1 i {
   font-size: clamp(15px, 1.25vw, 19px);
   letter-spacing: 0.04em;
 }
+.build {
+  margin: 2em 0 0;
+  color: #e9dec5db;
+  font: 13px/1.5 Georgia, serif;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.025em;
+  user-select: text;
+}
 nav {
   display: grid;
   justify-items: start;

@@ -32,7 +32,7 @@ export const groups = [
     items: [
       choice(
         'camera.style',
-        'Camera',
+        'Camera style',
         'behind',
         [
           ['behind', 'Behind Will'],

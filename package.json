@@ -5,7 +5,9 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "vite",
-    "build": "npm run build:web && node portable.mjs",
+    "build": "npm run build:web && node portable.mjs && npm run build:verify",
+    "build:verify": "node scripts/verify-build.mjs",
+    "checkpoint": "npm run check -- world && node tests/faces.mjs && npm run build && node tests/checkpoint.mjs",
     "build:web": "vite build",
     "preview": "vite preview",
     "test:web": "node tests/web.mjs",

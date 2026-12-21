@@ -269,6 +269,10 @@ export function menu(tab) {
     tab,
     apply: applySettings,
     preview,
+    follow(label) {
+      G.first = false
+      say(label)
+    },
     scene: {
       now: () => ({ period: G.period, held: clock.held !== null, weather: G.weather }),
       set(o) {

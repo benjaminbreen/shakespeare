@@ -154,7 +154,7 @@ export function clearing() {
 // display and say are the game's own panel functions. apply reloads when
 // figures must be rebuilt. preview points the camera at Will. scene reads
 // and sets the hour and the weather.
-export function openSettings({ display, say, panel, apply, preview, scene, tab: first }) {
+export function openSettings({ display, say, panel, apply, preview, follow, scene, tab: first }) {
   const ids = settings.groups.map((g) => g.id)
   if (first && ids.includes(first)) tab = first
   let looking = '', chosenView
@@ -593,6 +593,9 @@ gameSettings.apply()           // rebuild the figures now</pre>
       showTab()
     } else if (d.setting) {
       const item = settings.item(d.setting)
+      // Selecting the current style should also leave first person, even
+      // when the stored preference does not change.
+      if (d.setting === 'camera.style') follow?.(shown(item, d.value))
       settings.set(d.setting, item.type === 'toggle' ? d.value === 'true' : d.value)
     } else if (d.reset) settings.reset(d.reset)
     else if (d.preset) {

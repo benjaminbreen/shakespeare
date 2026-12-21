@@ -1,8 +1,18 @@
 import { defineConfig } from 'vite'
-export default defineConfig({
-  build: {
-    chunkSizeWarningLimit: 1500,
-    license: { fileName: 'third-party-licenses.txt' },
-    rollupOptions: { input: ['index.html', 'lab.html', 'rose.html'] },
-  },
+import { buildInfo, stamp } from './scripts/build-info.mjs'
+
+export default defineConfig(({ command }) => {
+  const info = command === 'build' && buildInfo()
+  const time = new Date().toISOString()
+  return {
+    plugins: [{
+      name: 'game-build',
+      transformIndexHtml: (html) => info ? stamp(html, info, time) : html,
+    }],
+    build: {
+      chunkSizeWarningLimit: 1500,
+      license: { fileName: 'third-party-licenses.txt' },
+      rollupOptions: { input: ['index.html', 'lab.html', 'rose.html'] },
+    },
+  }
 })
