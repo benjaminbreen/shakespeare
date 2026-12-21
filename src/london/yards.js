@@ -42,9 +42,12 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
   // Where no wall or yard is made: the hand-built heart of each bank (the
   // same ground plots.js keeps clear of surveyed lots), the quays, and the
   // open grounds that have a character of their own.
+  // Also the river and its quays, and everything past the edge of the survey.
   const core = bank
-    ? (x, z) => x > frame.x - 126 && x < frame.x + 4 && z > frame.z - 89 && z < frame.z + 194
-    : (x, z) => !(x >= 41 || z <= -260 || z >= 157 || (x < -116 && z > 32)) || x < -236
+    ? (x, z) =>
+        (x > frame.x - 126 && x < frame.x + 4 && z > frame.z - 89 && z < frame.z + 194) ||
+        x > frame.x - 36 || x < frame.x - 322 || z < frame.z - 83 || z > frame.z + 433
+    : (x, z) => !(x >= 41 || z <= -260 || z >= 157 || (x < -116 && z > 32)) || x < -236 || x > 428 || z < -838 || z > 618
   const open = bank
     ? []
     : [
@@ -381,23 +384,23 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
             const zz = -1.45 + k * 0.36, xx = i * 1.12 + (r() - 0.5) * 0.34
             if (crop === 0) {
               // Coleworts: a loose head of blue-green leaves.
-              b.ball(xx, 0.2, zz, 0.3, 0.24, 0.3, 0x6f8f5a, [0, r() * 3, 0], 8)
-              b.ball(xx, 0.14, zz, 0.42, 0.1, 0.42, 0x5c7a4c, [0, r() * 3, 0], 8)
+              b.ball(xx, 0.2, zz, 0.3, 0.24, 0.3, 0x6f8f5a, [0, r() * 3, 0], 6)
+              b.ball(xx, 0.14, zz, 0.42, 0.1, 0.42, 0x5c7a4c, [0, r() * 3, 0], 6)
             } else if (crop === 1) {
               // Leeks.
               for (const d of [-0.1, 0, 0.1]) b.box(xx + d, 0.3, zz, 0.03, 0.44, 0.012, 0x6e8b45, [0.25 * (r() - 0.5), r() * 3, 0.5 * d], 'base')
-            } else if (crop === 2) b.ball(xx, 0.15, zz, 0.26 + 0.1 * r(), 0.16, 0.26, r() < 0.5 ? 0x5d7a35 : 0x7a8a5a, [0, r() * 3, 0], 7)
+            } else if (crop === 2) b.ball(xx, 0.15, zz, 0.26 + 0.1 * r(), 0.16, 0.26, r() < 0.5 ? 0x5d7a35 : 0x7a8a5a, [0, r() * 3, 0], 5)
             else if (crop === 3 && k % 4 === 1) {
               // Bean poles, the dry bine still clinging to them.
               const top = [xx, 1.85, zz]
               for (const [dx, dz] of [[-0.26, -0.15], [0.26, -0.15], [0, 0.3]]) {
                 b.rod([xx + dx, 0.05, zz + dz], top, 0.013, 0x8c7854, 4)
-                for (const f of [0.3, 0.5, 0.72]) b.ball(xx + dx * (1 - f), 0.05 + 1.8 * f, zz + dz * (1 - f), 0.15, 0.2, 0.15, f > 0.6 ? 0x8a7a4a : 0x7d7a48, [0, r() * 3, 0], 6)
+                for (const f of [0.3, 0.5, 0.72]) b.ball(xx + dx * (1 - f), 0.05 + 1.8 * f, zz + dz * (1 - f), 0.15, 0.2, 0.15, f > 0.6 ? 0x8a7a4a : 0x7d7a48, [0, r() * 3, 0], 5)
               }
             } else if (crop === 4 && k % 3 === 1) {
               // Pompions, ripe on the trailing vine.
-              b.ball(xx, 0.2, zz, 0.3, 0.24, 0.3, r() < 0.6 ? 0xc98a3a : 0xb9a24a, [0, r() * 3, 0], 9)
-              for (const d of [-0.3, 0.3]) b.ball(xx + d, 0.12, zz + d * 0.4, 0.34, 0.07, 0.3, 0x5f7a3a, [0, r() * 3, 0], 7)
+              b.ball(xx, 0.2, zz, 0.3, 0.24, 0.3, r() < 0.6 ? 0xc98a3a : 0xb9a24a, [0, r() * 3, 0], 8)
+              for (const d of [-0.3, 0.3]) b.ball(xx + d, 0.12, zz + d * 0.4, 0.34, 0.07, 0.3, 0x5f7a3a, [0, r() * 3, 0], 5)
             }
           }
         }

@@ -2,6 +2,7 @@
 // of the cathedral, through the South Chain and down Paul's Wharf Hill to
 // the river. Part of the City district: westWalk calls southWalk, and the
 // district reaches it through `open`, `haze`, `update` and `dispose`.
+import { chunked, inReach } from '../world/chunks.js'
 import * as T from 'three'
 import { Frame, stocks, lie } from '../places/craft.js'
 import { lay, lift } from '../world/ground.js'
@@ -284,6 +285,9 @@ export function* southWalk(site) {
   M.cart(b, solid, -237.5, -176.2, 0)
 
   b.complete()
+  // The river front runs the whole length of the City. In one piece it was
+  // drawn entire from anywhere south of Cheapside.
+  const lengths = b.g.children.filter((o) => o.isMesh).flatMap((o) => chunked(o))
   yield
   // The hillside goes with the churchyard, so the cut in the City's ground never shows from there.
   yield* ground(near, cuts)
@@ -309,6 +313,8 @@ export function* southWalk(site) {
       near.visible = p.x < -40 || (p.x < -14 && p.z < -38)
       market.visible = p.x > -212 && p.z > -72
       far.visible = p.x < -40 || (p.z > 35 && p.x < 20)
+      // Beyond this the haze has taken them.
+      if (far.visible) inReach(lengths, p.x, p.z, 340)
     },
     dispose,
   }
