@@ -163,10 +163,13 @@ export function sign(b, x, device) {
     for (const u of [-1, 1]) hung.post([u * 0.314, 0], 0.5 + drop, 0, 0.027, iron, skin)
     hung.box(0, drop, 0, 0.97, 1.08, 0.117, oak, null, skin)
     hung.bins.get(skin).uv.fill(bare)
+    // The painted faces stand 7 mm proud of the oak. Half a millimetre,
+    // as it was, is less than the depth buffer can tell apart from twenty
+    // metres off, and the paint flickered against the board.
     for (const s of [-1, 1])
       hung.wall(
-        [-0.445 * s, s * 0.059],
-        [0.445 * s, s * 0.059],
+        [-0.445 * s, s * 0.0655],
+        [0.445 * s, s * 0.0655],
         -0.504 + drop,
         0.504 + drop,
         0xffffff,

@@ -6,7 +6,7 @@ The game compresses distances between landmarks and invents many of the connecti
 
 [atlas.js](atlas.js) locates each district in survey metres, measured north and east from Cheap. Convert local X and Z with `toAtlas` and change back with `fromAtlas`. Use [thames.js](thames.js) once for plots drawn in Bankside’s own axes. The bridge, Will and the boats already use City axes in play.
 
-[geography.js](geography.js) bends the survey around the river and adjusts street bearings inland. The full map and compass use this projection. [projection.js](../game/projection.js) samples the same offsets for the 3D view. It keeps geometry within six metres of the camera rigid and blends in the wider view over the next 34 metres. Walking distances, collisions, saves and shadows use survey metres. A ruler on the paper map gives an approximate distance.
+[geography.js](geography.js) bends the survey around the river and adjusts street bearings inland. The full map and compass use this projection. The 3D view is drawn in survey metres as built, so a house stands in one place whatever the camera does. An earlier version bent the far view around the camera, which made houses slide over the ground as Will walked. Walking distances, collisions, saves and shadows use survey metres too. A ruler on the paper map gives an approximate distance.
 
 London and the road to Stoke Newington have playable connections. The Magpie yard opens at the green gate. Windsor occupies a separate inset and takes four game hours by road. The streets outside the City gates reach Holborn, Clerkenwell, Spital Fields and Whitechapel. The Tower stop takes Will to Tower Hill. The fortress is closed. The road out on the Strand ends before Westminster.
 
