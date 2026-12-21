@@ -2,10 +2,12 @@
 // Huntington House and Scrope's Inn either side of the wharf, the river wall
 // and the common stair, and Baynard's Castle. Each keeps the plan and the
 // solid of the blockout's mass. See "How the buildings look" in Route.md.
-import { fall, stair, wharfEdge, axis, fronts } from './plan.js'
+import { fall, stair, wharfEdge, axis, fronts, water } from './plan.js'
 import { tone, hall, facade, hole, opening, pierced, buttress, course, plinth, parapet, quad, plane, kentish, oriel, framing, chimney, both } from './kit.js'
 import { landings, landingHalf, bridgeZ, bridgeHalf, shoreHeight } from '../bridge/plan.js'
 import { tint } from '../players/geometry.js'
+import { rng } from '../motion.js'
+import { wall, foreshore, dressing, mix } from './riverwall.js'
 const { PI, max, min, floor, sin, cos } = Math
 
 // St Benet's at the corner of the hill and Thames Street (Stow). Its form
@@ -228,90 +230,104 @@ export function scropes(b, solid) {
   solid(plan)
 }
 
-// The river wall along the whole front, and the common stair (Stow: "a
-// large landing place, with a common staire vpon the Riuer of Thames").
-// The wall is dressed stone with a coping, timber fenders and iron rings.
-// The flight is worn hollow in the middle of each tread and green at the foot.
+// The river front: a patchwork of private frontages and the foreshore
+// below them (riverwall.js), and the common stair (Stow: "a large landing
+// place, with a common staire vpon the Riuer of Thames"). The other public
+// stairs are dressed each in its own way: worn stone, a timber stair and
+// landing stage, or a water gate at the lane end.
 export function wharf(b, solid) {
   const top = fall(wharfEdge),
-    low = -15.5,
-    face = wharfEdge - 1.2
-  // Build from one stair to the next, all the way to the ends of the
-  // northern ground. Leave the bridge and every water landing open.
-  const gaps = [
-    [stair.z, stair.Z],
-    [bridgeZ - bridgeHalf, bridgeZ + bridgeHalf],
-    ...landings.map(({ z }) => [z - landingHalf, z + landingHalf]),
-  ].sort(([a], [b]) => a-b)
-  const spans = []
-  let start = -944
-  for (const [a,b] of gaps) {
-    spans.push([start,a])
-    start = b
-  }
-  spans.push([start,706])
-  for (const [z0, z1] of spans) {
-    const wall = 0xe9dfc8
-    // Short lengths follow the projected bank. A single face bridging
-    // the stairs would cut across the paving at the bend.
-    for (let z = z0; z < z1; z += 4.96) {
-      facade(b, [face, z], [face, min(z + 4.96, z1)], (len) => {
-        const piles = z < -405 || z > 369 || (z > 60 && z < 220 && sin(.09*z) > .3)
-        plane(b, 0, low, len, top, 0, piles ? tone.greyOak : wall, piles ? 'wood' : 'stone')
-        // A dark band of weed and wet at the foot, where the tide reaches.
-        plane(b, 0, low, len, -12.6, 0.01, 0x4e5a3e, 'stone')
-        b.box(len / 2, top + 0.12, -0.55, len, 0.24, 1.3, tone.ashlar, null, 'stone')
-        if ((z < -340 || z > 60) && len > 2) {
-          // Oak fenders and a horizontal rubbing strip above the tide mark.
-          b.box(len*.5, top-1.02, .081, len, .205, .155, tone.oak, null, 'wood')
-          b.box(len*.5, top-1.21, .21, .275, 3.22, .245, tone.greyOak, null, 'wood')
-          b.box(len*.5, top-.1, .21, .29, .12, .254, tone.iron, null, 'wood')
-        }
-      })
-    }
-    // The wall's end at the stair, and its top behind the coping.
-    for (const zEnd of [z0, z1]) b.box(wharfEdge - 0.6, (top + low) / 2, zEnd, 1.2, top - low, 0.05, wall, null, 'stone')
-  }
-  // Fenders and rings near the landing, where boats lie against the wall.
-  for (let z = -232; z < -150; z += 3.4) {
-    if (z > stair.z - 1.5 && z < stair.Z + 1.5) continue
-    b.box(face - 0.12, (top + low) / 2 + 0.6, z, 0.22, top - low - 1.6, 0.26, tone.greyOak, null, 'wood')
-    if (floor(z) % 2) b.cyl(face - 0.05, top - 1.2, z + 1.7, 0.16, 0.16, 0.04, tone.iron, 10, [0, 0, PI / 2], 'metal')
-  }
-  flight(b, solid, stair, axis, top, low)
-  for (const { z } of landings) {
-    flight(b, solid, { ...stair, low: shoreHeight(stair.foot, z), z: z - landingHalf, Z: z + landingHalf }, z, top, low)
+    low = -15.5
+  const segs = wall(b)
+  foreshore(b, segs)
+  dressing(b, segs)
+  flight(b, solid, stair, axis, top, low, 'stone')
+  const style = { 'Old Swan stairs': 'timber', 'Temple Stairs': 'timber', 'Blackfriars Stairs': 'gate', 'Tower Stairs': 'gate' }
+  for (const { z, name } of landings) {
+    flight(b, solid, { ...stair, low: shoreHeight(stair.foot, z), z: z - landingHalf, Z: z + landingHalf }, z, top, low, style[name] || 'stone')
   }
   // Mooring posts along the wharf edge, worn by ropes.
   for (const z of [-202, -198, -189, -186]) bollard(b, wharfEdge + 0.4, top, z, 0.9)
 }
 
-function flight(b, solid, stair, axis, top, low) {
+function flight(b, solid, stair, axis, top, low, style) {
   // Ten steps down to a landing at the water, worn in the middle.
   const steps = 10,
-    run = (stair.x - stair.X) / steps
+    run = (stair.x - stair.X) / steps,
+    width = stair.Z - stair.z,
+    half = width / 2
+  const timber = style === 'timber'
+  const r = rng(Math.round(axis * 17) + 3)
   for (let i = 0; i < steps; i++) {
     const x = stair.x - run * (i + 0.5),
       y = top + ((stair.low - top) * (i + 1)) / steps
-    b.box(x, (y + low) / 2, axis, run + 0.02, y - low, stair.Z - stair.z, i > 6 ? 0xb9b29a : 0xd8ccb2, null, 'stone')
-    b.box(x + 0.02, y + 0.004, axis, run * 0.7, 0.01, (stair.Z - stair.z) * 0.5, 0xa79d88, null, 'stone')
-    b.box(x + run / 2 - 0.04, y - 0.03, axis, 0.08, 0.08, stair.Z - stair.z, tint(0xd8ccb2, 0.9), null, 'stone')
+    const wet = i > 6
+    if (timber) {
+      // Oak treads on raking bearers, the lowest green and slimy.
+      const c = wet ? mix(0x6b5a45, 0x3c4630, (i - 6) / 4) : mix(0x8c7660, 0x6f5d4a, r())
+      b.box(x, y - 0.05, axis, run + 0.04, 0.1, width, c, null, 'wood')
+      b.box(x + run / 2 - 0.02, y - 0.2, axis, 0.05, 0.3, width - 0.1, shade(c, 0.7), null, 'wood')
+      b.box(x + 0.02, y + 0.002, axis, run * 0.6, 0.006, width * 0.4, shade(c, 0.82), null, 'wood')
+    } else {
+      const c = wet ? mix(0xb9b29a, 0x5f6a48, (i - 6) / 5) : mix(0xd8ccb2, 0xc2b69c, r())
+      b.box(x, (y + low) / 2, axis, run + 0.02, y - low, width, c, null, 'stone')
+      // Hollowed by feet in the middle; the nosing chipped.
+      b.box(x + 0.02, y + 0.004, axis + (r() - 0.5) * 0.3, run * 0.7, 0.01, width * 0.45, mix(0xa79d88, 0x6d6a52, wet ? 0.6 : 0.1), null, 'stone')
+      b.box(x + run / 2 - 0.04, y - 0.03, axis, 0.08, 0.08, width, shade(c, 0.9), null, 'stone')
+    }
   }
   const fx = (stair.X + stair.foot) / 2
-  b.box(fx, (stair.low + low) / 2, axis, stair.X - stair.foot + 0.6, stair.low - low, stair.Z - stair.z + 1.2, 0xa9a48c, null, 'stone')
-  b.box(fx, stair.low + 0.005, axis, stair.X - stair.foot, 0.01, stair.Z - stair.z, 0x55603e, null, 'stone')
+  if (timber) {
+    // The landing stage: planks across, on piles, with a stringer each side.
+    for (let k = 0; k < 7; k++) {
+      const x = stair.X - ((stair.X - stair.foot + 0.5) * (k + 0.5)) / 7
+      b.box(x, stair.low - 0.05, axis, (stair.X - stair.foot + 0.5) / 7 - 0.02, 0.1, width + 0.4, mix(0x5f5242, 0x3f4a32, r() * 0.6), null, 'wood')
+    }
+    for (const s of both) {
+      const z = axis + s * (half + 0.12)
+      b.beam([stair.x, top - 0.25, z], [stair.foot - 0.2, stair.low - 0.25, z], 0.32, 0.12, 0x4a3e32, 'wood')
+      for (const x of [stair.x - 1.6, stair.x - 3.4, stair.X, stair.foot - 0.1]) {
+        const y = x > stair.X ? top + ((stair.low - top) * (stair.x - x)) / (stair.x - stair.X) : stair.low
+        b.box(x, (y + 1.0 + low) / 2, z, 0.2, y + 1.0 - low, 0.2, mix(0x5a4c3d, 0x323b28, 0.3), null, 'wood')
+      }
+      // A rail to hold on the way down.
+      b.beam([stair.x + 0.1, top + 1.0, z], [stair.X, stair.low + 1.0, z], 0.08, 0.08, 0x7a6650, 'wood')
+      solid([stair.foot - 0.6, stair.x, z - 0.18 - 0.12 * s, z + 0.18 - 0.12 * s])
+      bollard(b, stair.foot - 0.2, stair.low, axis + s * (half + 0.4), 1.5)
+    }
+    return
+  }
+  b.box(fx, (stair.low + low) / 2, axis, stair.X - stair.foot + 0.6, stair.low - low, width + 1.2, 0xa9a48c, null, 'stone')
+  b.box(fx, stair.low + 0.005, axis, stair.X - stair.foot, 0.01, width, 0x55603e, null, 'stone')
   // Low walls either side of the flight, and posts to tie a boat.
   for (const s of both) {
-    const half = (stair.Z - stair.z) / 2
     const z = axis + s * (half + 0.3)
     for (let i = 0; i < steps; i++) {
       const x = stair.x - run * (i + 0.5),
         y = top + ((stair.low - top) * (i + 1)) / steps
-      b.box(x, (y + 0.55 + low) / 2, z, run + 0.02, y + 0.55 - low, 0.6, tone.ashlar, null, 'stone')
-      b.box(x, y + 0.6, z, run + 0.04, 0.1, 0.68, tone.dressing, null, 'stone')
+      b.box(x, (y + 0.55 + low) / 2, z, run + 0.02, y + 0.55 - low, 0.6, mix(tone.ashlar, 0xb8ad94, 0.3 + 0.2 * r()), null, 'stone')
+      b.box(x, y + 0.6, z, run + 0.04, 0.1, 0.68, mix(tone.dressing, 0xa9a08a, (i / steps) * 0.6), null, 'stone')
     }
+    // The weed line along the side walls.
+    b.box((stair.x + stair.foot) / 2, water + 0.15, z + s * 0.31, stair.x - stair.foot, 0.5, 0.02, 0x3f4a33, null, 'stone')
     solid([stair.foot - 0.6, stair.x, z - 0.3, z + 0.3])
     bollard(b, stair.foot - 0.2, stair.low, axis + s * (half + 0.4), 1.0)
+  }
+  if (style === 'gate') {
+    // A water gate across the head of the stair at the lane end.
+    const x = stair.x + 0.35
+    facade(b, [x, stair.z - 0.95], [x, stair.Z + 0.95], (len) => {
+      const hl = hole({ u: len / 2, y: top + 0.02, w: width, h: 3.0, head: 'four', fill: 'none', sill: false, depth: 0.6, dress: tone.dressing, label: true })
+      pierced(b, len, top + 4.2, [hl], mix(tone.ashlar, 0xc2b69c, 0.4), 'stone', () => top + 0.4)
+      opening(b, hl)
+      parapet(b, -0.1, len + 0.1, top + 4.2, 0.5)
+      b.box(len / 2, top + 4.0, -0.3, len, 0.12, 0.72, tone.dressing, null, 'stone')
+    })
+    facade(b, [x + 0.6, stair.Z + 0.95], [x + 0.6, stair.z - 0.95], (len) => {
+      const hl = hole({ u: len / 2, y: top + 0.02, w: width, h: 3.0, head: 'four', fill: 'none', sill: false, depth: 0.01 })
+      pierced(b, len, top + 4.2, [hl], mix(tone.ashlar, 0xc2b69c, 0.4), 'stone', () => top + 0.4)
+    })
+    for (const s of both) b.box(x + 0.3, top + 2.1, axis + s * (half + 0.48), 0.6, 4.2, 0.95, mix(tone.ashlar, 0xc2b69c, 0.4), null, 'stone')
   }
 }
 function bollard(b, x, y, z, h) {
@@ -320,6 +336,7 @@ function bollard(b, x, y, z, h) {
   b.cyl(x, y + h * 0.62, z, 0.15, 0.15, 0.12, tint(tone.greyOak, 0.6), 8, null, 'wood')
   b.cyl(x, y + h * 0.62 + 0.02, z, 0.24, 0.24, 0.04, 0x7a6a4c, 8, null, 'base')
 }
+const shade = (c, k) => tint(c, k).getHex()
 
 // Baynard's Castle, west of the wharf, its river front rising from the
 // water. Henry VII rebuilt it from 1501, "not imbattoled" (Stow); the front

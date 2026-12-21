@@ -8,7 +8,7 @@ import { flats, wharves, walkout, silt, tread } from '../world/strand.js'
 import { water } from '../south/plan.js'
 
 const { ceil, min, PI } = Math
-const wet = 0x534738, oak = 0x75553c, cap = 0xb69065
+const wet = 0x534738, oak = 0x6b5a48, cap = 0x9a8870
 const tide = water - frame.y
 
 const coil = new TorusGeometry(.23,.024,4,16).rotateX(PI/2)
@@ -28,7 +28,7 @@ function wharf(b, q, r, block, cargo) {
     const h = walkout(q, at)-frame.y
     for (let j=0; j<planks; j++) {
       const x = w*((j+.5)/planks-.5)
-      const c = mul(i < rows ? 0xb58d65 : 0x8c7754, .71+.4*r())
+      const c = mul(i < rows ? 0x9c8a74 : 0x7e735f, .74+.34*r())
       board(x,h-.07,-at,w/planks-.02+r()*.023,.14,run-.012,c)
       if (i >= rows) board(x,h-.153,-at,w/planks-.02,.066,run-.04,wet)
     }
