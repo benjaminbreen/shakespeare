@@ -48,14 +48,26 @@ function surfaces(group,roads,plots) {
     for(let j=0;j<=n;j++)mark(x+(X-x)*j/n,z+(Z-z)*j/n,r.width/2+2)
   }
   const bare=new T.Color(0xc7ae8b), sward=new T.Color(0x7f8a3c), shade=new T.Color()
-  function cover(x,z){
-    const i=floor((x-south)/grain), j=floor((z-west)/grain)
+  // The share of trodden squares round each square, then read between the
+  // squares' centres, so the worn ground fades into the grass. Read square
+  // by square with a hard threshold, the edge of the grass came out as a
+  // saw's teeth five metres long beside every field road.
+  const worn=new Float32Array(wide*deep)
+  for(let i=0;i<deep;i++)for(let j=0;j<wide;j++){
     let n=0
     for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
       const a=i+u,b=j+v
       if(a>=0&&a<deep&&b>=0&&b<wide)n+=trodden[a*wide+b]
     }
-    return shade.copy(sward).lerp(bare,min(1,n/5)).getHex()
+    worn[i*wide+j]=n/9
+  }
+  const wornAt=(i,j)=>worn[min(deep-1,max(0,i))*wide+min(wide-1,max(0,j))]
+  function cover(x,z){
+    const fi=(x-south)/grain-.5, fj=(z-west)/grain-.5
+    const i=floor(fi), j=floor(fj), u=fi-i, v=fj-j
+    const n=(wornAt(i,j)*(1-u)+wornAt(i+1,j)*u)*(1-v)+(wornAt(i,j+1)*(1-u)+wornAt(i+1,j+1)*u)*v
+    const k=min(1,max(0,(n-.1)/.5))
+    return shade.copy(sward).lerp(bare,k*k*(3-2*k)).getHex()
   }
   function sheet(name,material,draw) {
     const pos=[],uv=[],color=[],indices=[],tint=new T.Color()
@@ -85,7 +97,8 @@ function surfaces(group,roads,plots) {
         const a=x+i*(X-x)/rows,b=z+j*(Z-z)/columns
         const k=pos.length/3,u=k-columns-1
         vertex(a,b,-.072,cover(a,b))
-        if(i&&j)indices.push(u-1,u,k-1,k-1,u,k)
+        // The diagonals alternate, so a slanting edge does not step.
+        if(i&&j)(i+j)&1?indices.push(u-1,u,k-1,k-1,u,k):indices.push(u-1,u,k,u-1,k,k-1)
       }
     }
     // A round patch closes the notch on the outside of a bend or a corner.

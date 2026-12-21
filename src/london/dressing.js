@@ -957,8 +957,11 @@ function kennels(b, segs, houses, ground, inCell, bank, R) {
 }
 function strip(b, p, q, nx, nz, half, ground, bank, w) {
   // Two halves, light at the lip and dark and wet in the bottom.
-  const lip = bank ? 0x7a6a58 : w < 3.4 ? 0x7d6c58 : 0x9a8c7c
-  const bed = bank ? 0x3f362c : w < 3.4 ? 0x43392d : 0x4a443d
+  // The cobble stock is a dark sheet, so the colour laid over it is light:
+  // these give a channel of small stones a little darker than the paving
+  // beside it and darker again in the bed. (The first colours, mid browns,
+  // came out as a black band painted down the street.)
+  const lip = bank ? 0xd9cdb8 : 0xe8dfd0
   const y = (x, z) => ground(x, z) + 0.017
   const u0 = p.t / 1.1, u1 = q.t / 1.1
   for (const s of sides) {
@@ -968,7 +971,7 @@ function strip(b, p, q, nx, nz, half, ground, bank, w) {
     for (const v of [a, c, m0, m1]) v[1] = y(v[0], v[2])
     // Order the corners so the face looks up.
     const quad = s > 0 ? [m0, a, c, m1] : [a, m0, m1, c]
-    const cols = s > 0 ? [0.55, 1, 1, 0.55] : [1, 0.55, 0.55, 1]
+    const cols = s > 0 ? [0.62, 1, 1, 0.62] : [1, 0.62, 0.62, 1]
     b.face(...quad, lip, 'cobble', [half / 1.1, (q.t - p.t) / 1.1, u0], cols)
     void u1
   }

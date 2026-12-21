@@ -38,6 +38,20 @@ const brick = [0xd9c3b2, 0xc9b3a2, 0xe2cebd, 0xb9a596, 0xd0b9a4]
 const oak = [0xb3a892, 0xa3987f, 0xbdb098, 0x968b76]
 const linen = [0xd8cfb8, 0xc9bfa6, 0xbfb59c, 0xd2c9b0, 0xcdbf9f]
 
+// The trodden-ground stock, with the fourth part of a vertex's colour as how
+// much of it shows. One for every square; never disposed, like the stocks.
+let fading = null
+function fadingTurf() {
+  if (fading) return fading
+  const base = stocks().ground
+  fading = base.clone()
+  fading.onBeforeCompile = base.onBeforeCompile
+  fading.customProgramCacheKey = () => base.customProgramCacheKey() + '-fading'
+  fading.transparent = true
+  fading.depthWrite = false
+  return fading
+}
+
 export function yards({ id, bank, district, plan, height, spots, walled }) {
   const squares = new Map()
   // Where no wall or yard is made: the hand-built heart of each bank (the
@@ -241,6 +255,10 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
             const beside = plan.street(qx, qz, 2.1)
             return !beside || beside === road.name
           }
+          const meets = (d) => {
+            const [fx, fz] = at(d, 0.3)
+            return !!plan.obstruction(fx, fz, 0.9)
+          }
           const housed = (d) => {
             const [qx, qz] = at(d, 1.7)
             return !!plan.obstruction(qx, qz, 1.6)
@@ -265,6 +283,11 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
               kind = within ? (h < 0.8 ? 'brick' : 'pale') : h < 0.5 ? 'pale' : h < 0.8 ? 'brick' : 'hedge'
             } else if (!bank && length > 6) kind = 'hedge'
             if (!kind) continue
+            // A short wall or pale closes the gap between two houses. Where
+            // streets meet and the fronts stand back, a gap on the street
+            // line has a house at one end or at neither, and a wall there
+            // was a slab standing alone in the open paving.
+            if (kind !== 'hedge' && length < 9 && !(meets(from - 1) && meets(end + 1))) continue
             const gates = []
             if (kind === 'hedge') for (let g = 14 + 20 * hash(sx, sz, 2); g < length - 4; g += 34) gates.push(g)
             else if (length > 3.4) for (let g = length > 24 ? 8 + 6 * hash(sx, sz, 2) : length * (0.3 + 0.4 * hash(sx, sz, 2)); g < length - 1.5; g += 22) gates.push(g)
@@ -303,29 +326,41 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
       }
       yield
     }
-    // Rough October turf, worn bare towards the houses and the street.
+    // Rough October turf. It thins out towards the houses and the street,
+    // and whatever ground lies under it shows there: trodden earth in the
+    // City, the fields' own grass on the Bankside. (It used to end in a
+    // margin of bare earth of its own, which stood out over the Bankside's
+    // green as a row of pale teeth along every field road.)
     const pos = [], tint = [], index = []
-    const bare = new T.Color(0xc7b08f), shade = new T.Color()
     const sward = [0x7f8a3c, 0x8c8a48, 0x858a40, 0x968c4f].map((h) => new T.Color(h))
-    const corner = (i, j) => {
-      // A corner is green only where all four squares round it are yard or
-      // open ground: the gardens and void plots inside a block as well.
+    // How green a corner is: wholly where all four squares round it are
+    // yard or open ground (the gardens and void plots inside a block as
+    // well), half where three are, bare otherwise.
+    const green = (i, j) => {
+      if (i <= 0 || j <= 0 || i >= n + 2 || j >= n + 2) return 0
+      const count = (yard[(i - 1) * (n + 2) + j - 1] ? 1 : 0) + (yard[i * (n + 2) + j - 1] ? 1 : 0) + (yard[(i - 1) * (n + 2) + j] ? 1 : 0) + (yard[i * (n + 2) + j] ? 1 : 0)
+      return count === 4 ? 1 : count === 3 ? 0.5 : 0
+    }
+    const corner = (i, j, g) => {
       const x = c.x - side / 2 + (i - 1) * step, z = c.z - side / 2 + (j - 1) * step
-      const full = i > 0 && j > 0 && i < n + 2 && j < n + 2 &&
-        yard[(i - 1) * (n + 2) + j - 1] && yard[i * (n + 2) + j - 1] && yard[(i - 1) * (n + 2) + j] && yard[i * (n + 2) + j]
-      shade.copy(full ? sward[floor(hash(x, z, 4) * sward.length)] : bare)
+      const shade = sward[floor(hash(x, z, 4) * sward.length)]
       pos.push(x, ground(x, z) - 0.02, z)
-      tint.push(shade.r, shade.g, shade.b)
+      tint.push(shade.r, shade.g, shade.b, g)
     }
     for (let i = 1; i <= n; i++)
       for (let j = 1; j <= n; j++) {
         if (!yard[i * (n + 2) + j]) continue
         const k = pos.length / 3
-        corner(i, j)
-        corner(i, j + 1)
-        corner(i + 1, j + 1)
-        corner(i + 1, j)
-        index.push(k, k + 1, k + 2, k, k + 2, k + 3)
+        const g = [green(i, j), green(i, j + 1), green(i + 1, j + 1), green(i + 1, j)]
+        corner(i, j, g[0])
+        corner(i, j + 1, g[1])
+        corner(i + 1, j + 1, g[2])
+        corner(i + 1, j, g[3])
+        // Split the square between the two corners most alike. Split one
+        // way throughout, the edge of the turf along a street that runs
+        // askew to the grid came out as a saw's teeth.
+        if (abs(g[0] - g[2]) <= abs(g[1] - g[3])) index.push(k, k + 1, k + 2, k, k + 2, k + 3)
+        else index.push(k, k + 1, k + 3, k + 1, k + 2, k + 3)
       }
     for (let i = 1; i <= n; i++) {
       for (let j = 1; j <= n; j++) {
@@ -360,12 +395,14 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
     if (index.length) {
       const geo = new T.BufferGeometry()
       geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-      geo.setAttribute('color', new T.Float32BufferAttribute(tint, 3))
+      geo.setAttribute('color', new T.Float32BufferAttribute(tint, 4))
       geo.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2))
       geo.setIndex(index)
       geo.computeVertexNormals()
-      const turf = new T.Mesh(geo, stocks().ground)
+      const turf = new T.Mesh(geo, fadingTurf())
       turf.receiveShadow = true
+      // Before the shadows under people and beasts, which lie over it.
+      turf.renderOrder = -1
       turf.name = 'Yard turf'
       group.add(turf)
     }

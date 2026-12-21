@@ -264,11 +264,22 @@ function* millMound(S, r) {
       for (const q of [0, PI / 2]) S.b.box(0, 0.15, 0, 4.2, 0.3, 0.3, colour.elm, [0, q, 0], 'wood')
       for (const q of [0, PI / 2, PI, 1.5 * PI]) S.b.beam([cos(q) * 1.9, 0.3, sin(q) * 1.9], [0, 2.4, 0], 0.22, 0.22, colour.elm)
       S.b.box(0, 1.8, 0, 0.55, 3.6, 0.55, colour.elm, null, 'wood')
-      // The buck, boarded and tarred.
-      S.b.box(0, 5.2, 0, 3.2, 3.6, 4.4, 0x5e5144, null, 'wood')
-      for (const sd of sides) S.b.face([sd * 1.62, 7.0, -2.25], [sd * 1.62, 7.0, 2.25], [0, 8.4, 2.25], [0, 8.4, -2.25], 0x4d4338, 'wood', [4, 1])
-      S.b.face([-1.62, 7.0, 2.22], [1.62, 7.0, 2.22], [0, 8.4, 2.22], [0, 8.4, 2.22], 0x5e5144, 'wood', [2, 1])
-      S.b.face([1.62, 7.0, -2.22], [-1.62, 7.0, -2.22], [0, 8.4, -2.22], [0, 8.4, -2.22], 0x5e5144, 'wood', [2, 1])
+      // The buck: weatherboarded in courses, the oak gone grey, under a
+      // boarded roof with a gable at the breast and at the tail.
+      for (let k = 0; k < 12; k++)
+        S.b.box(0, 3.55 + k * 0.3, 0, 3.2 + (k % 2) * 0.04, 0.3, 4.4 + (k % 2) * 0.04, shade(0x7b6d5c, 0.9 + 0.16 * ((k * 0.618) % 1)), null, 'wood')
+      for (const sd of sides) {
+        S.b.box(sd * 0.84, 7.78, 0, 2.34, 0.08, 4.9, 0x574b3f, [0, 0, -sd * 0.713], 'wood')
+        S.b.box(sd * 1.63, 5.2, 0, 0.1, 3.6, 0.16, 0x5e5246, null, 'wood')
+      }
+      for (const z of [-2.21, 2.21]) {
+        S.b.face([-1.62, 7.0, z], [1.62, 7.0, z], [0, 8.4, z], [0, 8.4, z], 0x6f6253, 'wood', [2, 1])
+        S.b.face([1.62, 7.0, z], [-1.62, 7.0, z], [0, 8.4, z], [0, 8.4, z], 0x6f6253, 'wood', [2, 1])
+      }
+      S.b.box(0, 8.42, 0, 0.14, 0.12, 4.95, 0x4d4338, null, 'wood')
+      // The door at the head of the ladder, and a shuttered light above it.
+      S.b.box(0, 4.45, -2.22, 0.85, 1.7, 0.06, 0x3d3229, null, 'wood')
+      S.b.box(0, 6.3, -2.22, 0.5, 0.5, 0.06, 0x3d3229, null, 'wood')
       // The ladder and tail pole at the back.
       S.b.beam([0, 3.6, -2.2], [0, 0.1, -5.6], 0.3, 0.08, colour.oakGrey)
       for (let k = 1; k < 9; k++) S.b.box(0, 3.6 - k * 0.4, -2.2 - k * 0.38, 0.9, 0.05, 0.12, colour.oakGrey, null, 'wood')
