@@ -10,7 +10,7 @@
 const { ceil, floor, hypot, min } = Math
 const side = 32, tileSize = side / 2
 export const square = 8
-const lasting = 9
+const lasting = 4
 
 // Offsets of a metre grid by distance, for measuring the room at a point.
 const rings = []

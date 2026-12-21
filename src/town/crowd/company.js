@@ -4,6 +4,7 @@
 // src/london/folk/kinds.js, and walkersFor there says who is met in which
 // street at which hour.
 import { walkersFor } from '../../london/folk/kinds.js'
+import { stanceOf } from './stance.js'
 
 const { floor } = Math
 
@@ -35,7 +36,12 @@ export function company(make, { district = () => 'city', near = () => ({}) } = {
     const part = district(where)
     const rural = part === 'country'
     const seeds = floor(random() * 0x3fffffff)
-    const rows = (kinds) => kinds.map((kind, i) => make(kind, seeds + 7919 * i, { serial: ++serial, ...where, district: part })).filter(Boolean)
+    const one = (kind, i) => {
+      const row = make(kind, seeds + 7919 * i, { serial: ++serial, ...where, district: part })
+      row.profile.stance = stanceOf(row.profile, random())
+      return row
+    }
+    const rows = (kinds) => kinds.map(one)
     const of = (kind, kinds, more) => ({ kind, rows: rows(kinds), ...more })
     const walker = () => {
       const list = rural ? country.walk : walkersFor({ name, district: part, hour, rain, near: near(where) })

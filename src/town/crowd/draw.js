@@ -130,6 +130,7 @@ void crowdStand(){
   if(zone>13.5&&zone<14.5) p.y=joint.y+(p.y-joint.y)*wide.x;
   if(home==1&&p.y>hipHeight) p.y=hipHeight+(p.y-hipHeight)*build.y;
   bearing.z=mix(bearing.z,bearing.w,lean.x);
+  armsOut*=1.-lean.w;
   vec3 op,on;
   crowdPose(p,n,crowdStance(2),build,bearing,armsOut,turn.z,lean.y,op,on);
   if(turn.w>.002){
@@ -329,7 +330,7 @@ export function drawing(group, capacity) {
     },
     // Set one person down. `now` and `was` are rows of the table for legs,
     // trunk, left arm and right arm, and `blend` the share of `was`.
-    place(slot, x, y, z, angle, now, was, blend, yaw, nod, stride, breadth = 1) {
+    place(slot, x, y, z, angle, now, was, blend, yaw, nod, stride, breadth = 1, resting = 0) {
       const a = owner.stances.image.data
       let k = 4 * stanceTexels * slot
       a[k++] = x
@@ -345,6 +346,7 @@ export function drawing(group, capacity) {
       a[k++] = stride
       a[k++] = nod
       a[k++] = breadth
+      a[k++] = resting
       present[count++] = slot
     },
     end() {

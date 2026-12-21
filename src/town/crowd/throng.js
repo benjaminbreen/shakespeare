@@ -14,8 +14,9 @@
 //
 // `host` is what a place gives (src/london/folk/crowds.js, settle.js):
 //   streets             how many people go where (streets.js)
-//   open(x, z)          may a body stand here
-//   hides(x, z)         does a building stand here
+//   open(x, z)          may a body pass here, with room to spare
+//   fits(x, z)          may a body stand at this very point
+//   hides(x, z)         does something stand here too tall to see over
 //   spots(x, z, r)      shop windows and stalls: { x, z, a }, facing the goods
 //   party(where, make)  who comes: { kind, rows }, rows as the town's cast
 //   admit(row), dismiss(p)   the town's guests
@@ -47,12 +48,20 @@ export function throng(host, seed = 1593) {
   const eye = { x: 0, z: 0, dx: 0, dz: 1 }
 
   // ---- What Will can see.
+  // Where a house stands, by the metre. Houses stay where they are.
+  const houses = new Map()
+  function hides(x, z) {
+    const i = floor(x), j = floor(z), key = i * 65536 + j
+    let is = houses.get(key)
+    if (is === undefined) houses.set(key, (is = host.hides(i + 0.5, j + 0.5)))
+    return is
+  }
   function sight(x, z) {
-    const dx = x - eye.x, dz = z - eye.z, n = floor(hypot(dx, dz) / 2)
+    const dx = x - eye.x, dz = z - eye.z, n = floor(hypot(dx, dz))
     let behind = 0
     for (let i = 1; i < n; i++) {
-      behind = host.hides(eye.x + (dx * i) / n, eye.z + (dz * i) / n) ? behind + 1 : 0
-      if (behind > 1) return false
+      behind = hides(eye.x + (dx * i) / n, eye.z + (dz * i) / n) ? behind + 1 : 0
+      if (behind > 2) return false
     }
     return true
   }
@@ -125,11 +134,12 @@ export function throng(host, seed = 1593) {
     for (const s of sim.people) if (!s.away && !s.motion?.swim && !(s.y > 1)) street.push(s)
     if (links.length < street.length) links = new Int32Array(2 * street.length)
     heads.fill(-1)
-    for (let k = 0; k < street.length; k++) {
-      const q = street[k], b = bin(floor(q.x / 2), floor(q.z / 2))
-      links[k] = heads[b]
-      heads[b] = k
-    }
+    for (let k = 0; k < street.length; k++) enter(k)
+  }
+  function enter(k) {
+    const q = street[k], b = bin(floor(q.x / 2), floor(q.z / 2))
+    links[k] = heads[b]
+    heads[b] = k
   }
   function beside(x, z, r, visit) {
     for (let i = floor((x - r) / 2); i <= floor((x + r) / 2); i++)
@@ -154,7 +164,8 @@ export function throng(host, seed = 1593) {
     for (const l of ways.links(node)) {
       if (l.to === p.from) continue
       const c = l.x * p.hx + l.z * p.hz
-      const w = (0.2 + l.to.busy) * (0.25 + min(l.to.room, 2.5)) * exp(3.4 * (c - 1)) * (l.to.links?.length === 1 ? 0.1 : 1)
+      let w = (0.2 + l.to.busy) * (0.25 + min(l.to.room, 2.5)) * exp(3.4 * (c - 1)) * (l.to.links?.length === 1 ? 0.1 : 1)
+      if (p.home) w *= exp((3 * (l.x * (node.x - eye.x) + l.z * (node.z - eye.z))) / (hypot(node.x - eye.x, node.z - eye.z) + 1))
       total += w
       if (random() * total < w) best = l
     }
@@ -214,7 +225,7 @@ export function throng(host, seed = 1593) {
   }
 
   // ---- Standing: where each of a party stands, or null if there is no room.
-  const free = (p, spots) => (spots.every((s) => vacant(s.x, s.z, 0.6, p)) ? spots : null)
+  const free = (p, spots) => (spots.every((s) => vacant(s.x, s.z, 0.6, p) && host.fits(s.x, s.z)) ? spots : null)
   function circle(p, x, z, n, r, turn) {
     const out = []
     for (let i = 0; i < n; i++) {
@@ -286,12 +297,14 @@ export function throng(host, seed = 1593) {
   function person(row, x, z, angle) {
     const a = {
       row, d: row.profile, job: row.job, carry: row.carry, loaded: row.loaded, x, z, angle, face: angle,
-      vx: 0, vz: 0, tx: 0, tz: 0, speed: 0, r: 0.25, action: 'idle', gaze: 0, nod: 0, close: false, away: false,
+      vx: 0, vz: 0, tx: 0, tz: 0, px: 0, pz: 0, speed: 0, r: 0.25, action: 'idle', gaze: 0, nod: 0, close: false, away: false,
       index: 4096 + serial++, next: 0, guest: null, spot: null, fade: 1, pace: row.pace || between(0.95, 1.4), goal: { x, z }, facing: { x, z },
     }
     a.phase = a.index * 2.4
     all.push(a)
     light.push(a)
+    // Whoever comes next in this frame must find them there.
+    if (street.length < links.length) enter(street.push(a) - 1)
     return a
   }
   function drop(p) {
@@ -395,14 +408,44 @@ export function throng(host, seed = 1593) {
       if (performance.now() > until) return
     }
   }
-  function thin() {
-    for (const p of parties) {
+  // Too many for the hour, or for where Will has come to. Those he cannot
+  // see are gone; the others set off home, away from him, and are gone when
+  // he loses sight of them. `now` is for when he has only just come.
+  function thin(now) {
+    let over = present - 1.12 * wanted - 2
+    for (const p of [...parties]) {
       const a = p.list[0], d = hypot(a.x - eye.x, a.z - eye.z)
-      if (d < span.fill + 8 && present < 1.12 * wanted + 2) continue
-      if (d < span.fill + 8 && (p.list.some((q) => q.guest) || !p.list.every((q) => unseen(q.x, q.z)))) continue
-      present -= p.list.length
-      drop(p)
+      const far = d > span.fill + 8
+      if (!far && over <= 0 && !p.home) continue
+      const held = p.list.some((q) => q.guest)
+      if (far || (now ? !p.list.some((q) => q.guest && engaged(q.guest)) : !held && p.list.every((q) => unseen(q.x, q.z)))) {
+        present -= p.list.length
+        over -= p.list.length
+        drop(p)
+      } else if (!p.home) {
+        over -= p.list.length
+        leave(p)
+      }
     }
+  }
+  function leave(p) {
+    if (p.kind === 'ring') {
+      // The singer has done, and the listeners go their own ways.
+      for (const a of p.list.splice(1)) {
+        const own = { ...p, kind: 'one', list: [a], goal: { x: a.x, z: a.z }, side: between(-1, 1), pace: a.pace, site: null }
+        a.party = own
+        parties.add(own)
+        own.home = true
+        own.until = t + between(0, 9)
+      }
+      p.kind = 'one'
+    }
+    if (p.mode === 'play') {
+      p.mode = 'stand'
+      for (const a of p.list) a.spot = { x: a.x, z: a.z, a: a.angle }
+    }
+    p.home = true
+    if (p.mode === 'stand') p.until = min(p.until, t + between(0, 14))
   }
 
   // ---- What someone does next, some times a second.
@@ -460,7 +503,7 @@ export function throng(host, seed = 1593) {
         a.act = doing(a, p)
       }
       if (t > p.until && a === lead) {
-        if (p.kind === 'one' || p.kind === 'two' || p.kind === 'three' || p.kind === 'train' || p.kind === 'parent') {
+        if (p.home || p.kind === 'one' || p.kind === 'two' || p.kind === 'three' || p.kind === 'train' || p.kind === 'parent') {
           const node = ways.at(floor(me.x / square), floor(me.z / square)) || p.to
           if (!setOff(p, node)) p.until = t + 20
         } else p.until = t + 60
@@ -510,7 +553,7 @@ export function throng(host, seed = 1593) {
       const node = ways.at(floor(me.x / square), floor(me.z / square)) || p.to
       setOff(p, node, random() < 0.6 ? p.hx : -p.hx, random() < 0.6 ? p.hz : -p.hz)
     }
-    if (t > p.until && p.passed > 1) pause(p)
+    if (t > p.until && p.passed > 1 && !p.home) pause(p)
   }
   // Children: one runs, the others after, and now and then they stop.
   function romp(a, p, me) {
@@ -653,9 +696,11 @@ export function throng(host, seed = 1593) {
     out[1] = z
     return out
   }
-  // Two bodies too close: this one gives half the ground.
+  // Two bodies too close: this one gives half the ground, a step at a time
+  // (`move`).
   function part(a) {
     let dx = 0, dz = 0
+    a.px = a.pz = 0
     beside(a.x, a.z, 0.5, (q) => {
       if (q === a) return
       const rx = a.x - q.x, rz = a.z - q.z, d = hypot(rx, rz)
@@ -664,11 +709,17 @@ export function throng(host, seed = 1593) {
       if (d > 0.01) {
         dx += (rx / d) * k
         dz += (rz / d) * k
+        // Nor may they go on walking into one another.
+        const into = -(a.tx * rx + a.tz * rz) / d
+        if (into > 0) {
+          a.tx += (rx / d) * into
+          a.tz += (rz / d) * into
+        }
       } else dx += 0.1 * (a.index % 2 ? 1 : -1)
     })
     if ((dx || dz) && ways.clear(a.x + dx, a.z + dz)) {
-      a.x += dx
-      a.z += dz
+      a.px = dx
+      a.pz = dz
     }
   }
   // Off the open ground, by a stall set up or a cart drawn in: back to it.
@@ -701,6 +752,15 @@ export function throng(host, seed = 1593) {
         a.vx = 0
       } else a.vx = a.vz = 0
       a.speed += (hypot(a.x - x, a.z - z) / max(dt, 1e-4) - a.speed) * min(1, 12 * dt)
+    }
+    if (a.px || a.pz) {
+      const d = hypot(a.px, a.pz), step = min(1, (0.9 * dt) / d), x = a.x + a.px * step, z = a.z + a.pz * step
+      if (ways.clear(x, z)) {
+        a.x = x
+        a.z = z
+      }
+      a.px *= 1 - step
+      a.pz *= 1 - step
     }
     const to = hypot(a.vx, a.vz) > 0.25 ? atan2(a.vx, a.vz) : a.face
     const off = turnOf(to - a.angle), most = 3.8 * dt
@@ -774,6 +834,7 @@ export function throng(host, seed = 1593) {
     if (host.hour() !== hour) {
       hour = host.hour()
       ways.forget()
+      houses.clear()
       centre = ''
       nextCount = 0
       if (settled < 0) settled = t
@@ -791,7 +852,7 @@ export function throng(host, seed = 1593) {
     if (t >= nextCount) {
       nextCount = t + (arriving ? 0.05 : 0.7)
       count()
-      if (!arriving) thin()
+      thin(arriving)
     }
     gather()
     for (const a of light) {
@@ -799,7 +860,11 @@ export function throng(host, seed = 1593) {
       if (t < a.next) continue
       const d = hypot(a.x - at.x, a.z - at.z)
       a.next = t + (d < 30 ? 0.09 : d < 70 ? 0.15 : 0.26) * (0.9 + 0.2 * ((a.index * 0.618) % 1))
-      if (!ways.clear(a.x, a.z)) recover(a)
+      if (!ways.clear(a.x, a.z) || (a.still && t > (a.asked || 0) && ((a.asked = t + 2), !host.fits(a.x, a.z)))) {
+        recover(a)
+        a.still = false
+        if (a.spot) Object.assign(a.spot, { x: a.x + a.tx, z: a.z + a.tz })
+      }
       else think(a)
       part(a)
     }
@@ -834,7 +899,7 @@ export function throng(host, seed = 1593) {
     get everyone() {
       return all
     },
-    parties, ways, unseen, sight,
+    parties, ways, unseen, sight, hides,
     // Put everyone away: the place is being left.
     clear() {
       for (const p of [...parties]) drop(p)

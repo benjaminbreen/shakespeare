@@ -78,8 +78,8 @@ export function figureOf(draw, slot, tier = 0) {
   const stance = crowd.textures.stances.image.data.subarray(4 * stanceTexels * slot, 4 * stanceTexels * (slot + 1))
   const look = (i) => looks.subarray(4 * i, 4 * i + 4)
   const [x, y, z, height, sn, cs, yaw, blend] = stance, now = stance.subarray(8, 12), was = stance.subarray(12, 16)
-  const [stride, nod, breadth] = stance.subarray(16, 19)
-  const build = look(19), armsOut = look(21)[0], bearing = [...look(20)]
+  const [stride, nod, breadth, resting] = stance.subarray(16, 20)
+  const build = look(19), armsOut = look(21)[0] * (1 - resting), bearing = [...look(20)]
   bearing[2] += (bearing[3] - bearing[2]) * stride
   const { joints, man } = stock
   return crowd.worn(slot).map((number) => {

@@ -10,6 +10,7 @@
 import { forWork } from './folk.js'
 import { look, wardrobe } from './crowd/dress.js'
 import { drawing } from './crowd/draw.js'
+import { stanceOf } from './crowd/stance.js'
 import { stock } from './crowd/store.js'
 
 const { abs, exp, hypot, max, min, PI } = Math
@@ -17,7 +18,7 @@ const tau = 2 * PI
 export const furthest = 150
 // What a standing person's trunk and arms do for each action of the round.
 const actions = new Set(['talk', 'listen', 'call', 'work', 'laugh', 'bow', 'point', 'scold', 'startle', 'browse', 'sit'])
-const change = 0.28
+const change = 0.34
 
 // The rows of the movement table for one way of moving at one moment.
 function rows(out, w, how, t) {
@@ -38,7 +39,7 @@ function rows(out, w, how, t) {
     const does = walking ? 'walk' : how.action === 'work' || how.action === 'call' ? how.action : 'stand'
     upper = goods + '.' + does
     if (!clips[sex + '.' + upper]) upper = goods + '.stand'
-  } else if (!walking && actions.has(how.action)) upper = how.action === 'talk' ? 'talk' + (index % 2) : how.action
+  } else if (!walking) upper = !actions.has(how.action) ? 'rest.' + w.stance : how.action === 'talk' ? 'talk' + (index % 2) : how.action
   out[0] = at(legs)
   out[1] = out[2] = out[3] = at(upper)
   if (goods) return
@@ -83,6 +84,7 @@ export function distant(group, capacity, ground = null) {
     ]
     const cut = look(d)
     w.sex = cut.sex
+    w.stance = stanceOf(d, (w.index * 0.618) % 1)
     w.stride = cut.stride
     w.height = cut.height
     crowd.dress(w.slot, wardrobe(d, s.job, inHand), cut)
@@ -135,8 +137,11 @@ export function distant(group, capacity, ground = null) {
     const turn = 1 - exp(-7 * min(0.1, max(0, dt)))
     w.yaw += ((s.gaze ?? 0.48 * (s.look || 0)) - w.yaw) * turn
     w.nod += ((s.nod || 0) - w.nod) * turn
+    // Hands that rest on one another are not held off by a wide gown.
+    const rests = (how) => (how && how.gait < 0 && !w.goods && !actions.has(how.action) ? 1 : 0)
+    const resting = rests(w.how) * (1 - ease) + rests(w.old) * ease
     w.time = t
-    crowd.place(w.slot, s.x, (ground ? ground(s.x, s.z) : 0) + (s.lift || 0), s.z, s.angle, now, was, ease, w.yaw, w.nod, gait >= 0 ? 1 - ease : w.old?.gait >= 0 ? ease : 0, s.fade ?? 1)
+    crowd.place(w.slot, s.x, (ground ? ground(s.x, s.z) : 0) + (s.lift || 0), s.z, s.angle, now, was, ease, w.yaw, w.nod, gait >= 0 ? 1 - ease : w.old?.gait >= 0 ? ease : 0, s.fade ?? 1, resting)
   }
   // `eye` is Will, or whatever the full figures are measured from. `view` is
   // where the picture is taken from and which way, so that nobody behind it

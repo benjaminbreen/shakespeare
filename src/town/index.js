@@ -740,9 +740,12 @@ export function town(spec) {
     // The checks ask the ground too.
     return filled && Object.assign(filled, { stands, built: builtAt })
   }
-  // Where a body may stand out of doors, and where a building is.
+  // Where a body may stand out of doors, and where a building or anything
+  // else too tall to see over is.
   const stands = (x, z, r) => (!ground.free || ground.free(x, z, r, 0)) && world.road.clear({ x, z }, r) && !indoors(x, z) && !site?.swimmable?.(x, z)
-  const builtAt = (x, z) => indoors(x, z) || !world.road.clear({ x, z }, 0)
+  const builtAt = (x, z) => indoors(x, z) || tall(world.layout, x, z)
+  const tall = (blocks, x, z) => blocks.some((b) => b.high === true && !(b.top < 2.9) &&
+    x > b.x && x < b.X && z > b.z && z < b.Z && (!b.parts || blocked(b.parts, x, z, 0, 2)))
   function dispose() {
     filled?.clear()
     farPeople.crowd.dispose()

@@ -15,6 +15,7 @@ import { makePerson } from '../../players.js'
 import { waterBearer } from '../../west/water.js'
 import { business } from '../trade.js'
 import { boneCount, clothBone, knee, reference, rest } from './cut.js'
+import { stances } from './stance.js'
 
 const { abs, atan2, floor, max, min, PI, round, sin } = Math
 const tau = 2 * PI
@@ -42,20 +43,22 @@ const burdens = ['books', 'water', 'dry']
 export const goodsAs = { bread: 'apple', apothecary: 'goldsmith' }
 for (const job of [...goods, ...burdens]) goodsAs[job] = job
 
-// name: { action, seconds, fps, ... }. The first ones have empty hands.
+// name: { action, seconds, fps, ... }, all with empty hands. `stance` is what
+// the hands do when the action does not want them (src/players/posture.js).
+// Besides these there is one of each way of resting (stance.js).
 const standing = {
-  idle0: { seconds: 9, fps: 5, slot: 4 },
-  idle1: { seconds: 9, fps: 5, slot: 11 },
-  idle2: { seconds: 9, fps: 5, slot: 23 },
-  talk0: { action: 'talk', seconds: 6, fps: 8, slot: 4 },
-  talk1: { action: 'talk', seconds: 6, fps: 8, slot: 11 },
-  listen: { action: 'listen', seconds: 6, fps: 6, slot: 11 },
-  call: { action: 'call', seconds: 6, fps: 7, slot: 4 },
-  work: { action: 'work', seconds: 9, fps: 7, slot: 4 },
-  laugh: { action: 'laugh', seconds: 4, fps: 10, slot: 11 },
+  idle0: { seconds: 6, fps: 4, slot: 4, stance: 'clasp' },
+  idle1: { seconds: 6, fps: 4, slot: 11, stance: 'hip' },
+  idle2: { seconds: 6, fps: 4, slot: 23, stance: 'clasp' },
+  talk0: { action: 'talk', seconds: 6, fps: 6, slot: 4, stance: 'clasp' },
+  talk1: { action: 'talk', seconds: 6, fps: 6, slot: 11, stance: 'hip' },
+  listen: { action: 'listen', seconds: 6, fps: 6, slot: 11, stance: 'clasp' },
+  call: { action: 'call', seconds: 6, fps: 6, slot: 4, stance: 'hip' },
+  work: { action: 'work', seconds: 8, fps: 5, slot: 4 },
+  laugh: { action: 'laugh', seconds: 4, fps: 9, slot: 11, stance: 'hip' },
   bow: { action: 'bow', seconds: 2.4, fps: 9, slot: 4 },
   point: { action: 'point', seconds: 5, fps: 6, slot: 4 },
-  scold: { action: 'scold', seconds: 5, fps: 9, slot: 11 },
+  scold: { action: 'scold', seconds: 5, fps: 7, slot: 11, stance: 'hip' },
   startle: { action: 'startle', seconds: 3, fps: 9, slot: 4 },
   browse: { seconds: 8, fps: 6, slot: 11, after: browse },
   sit: { seconds: 6, fps: 4, slot: 4, sit: true },
@@ -84,6 +87,7 @@ function room(name, frames, more = {}) {
 for (const sex of ['man', 'woman']) {
   paces.forEach((v, i) => room(sex + '.walk' + i, strideFrames, { pace: v, stride: 1 }))
   for (const name in standing) room(sex + '.' + name, round(standing[name].seconds * standing[name].fps), { seconds: standing[name].seconds })
+  for (const name of stances[sex]) room(sex + '.rest.' + name, 24, { seconds: 6 })
   for (const name in holding) {
     room(sex + '.' + name + '.walk', strideFrames)
     room(sex + '.' + name + '.stand', 20, { seconds: 6 })
@@ -337,12 +341,18 @@ export function* study() {
     const bare = yield* of({}, 'bare')
     for (let i = 0; i < paces.length; i++) yield* stride(bare, sex + '.walk' + i, paces[i], { gown, cloth: true })
     for (const [name, how] of Object.entries(standing)) {
-      const who = yield* of({ slot: how.slot, personalSeed: how.slot }, how.slot)
+      const who = yield* of({ slot: how.slot, personalSeed: how.slot, stance: how.stance }, how.slot + (how.stance || ''))
       const task = how.sit || how.after ? null : business(who.actor, 'local', how.slot)
       // The legs and skirts of everyone who stands come from the idle ones.
       const cloth = how.sit || !how.action && !how.after
       yield* loop(who, sex + '.' + name, how, cloth ? { task, gown, cloth } : { task })
       task?.dispose()
+    }
+    for (const stance of stances[sex]) {
+      const who = yield* of({ slot: 23, personalSeed: 23, stance }, stance)
+      yield* loop(who, sex + '.rest.' + stance, {})
+      dispose(who)
+      studies.delete(stance)
     }
     for (const [name, more] of Object.entries(holding)) {
       const who = yield* of(more, name)

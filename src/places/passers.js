@@ -52,7 +52,8 @@ export function passers(place, raining) {
   }
   return {
     streets: streetsOf(id), spots, sim,
-    open: (x, z) => town.stands(x, z, 0.4),
+    open: (x, z) => town.stands(x, z, 0.46),
+    fits: (x, z) => town.stands(x, z, 0.24),
     hides: town.built,
     party: company(make, { district: () => part }),
     admit(row) {

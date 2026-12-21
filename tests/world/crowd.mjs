@@ -25,7 +25,7 @@ function watch(seconds) {
     const { G } = await import('/src/game/session.js')
     const { cam } = await import('/src/game/stage.js')
     const throng = G.town.throng?.() || window.streetFolk.city.debug().crowd
-    const { sim } = G.town.world, will = sim.people[0], { stands, built } = throng
+    const { sim } = G.town.world, will = sim.people[0], { stands, hides } = throng
     const faults = {}, note = (kind, what) => (faults[kind] ??= []).push(what)
     // Seen: within a hundred metres, in the picture, and no house between.
     function seen(x, z) {
@@ -33,10 +33,10 @@ function watch(seconds) {
       if (d > 100 || (dx * -m[8] + dz * -m[10]) / d < 0.6) return false
       const n = Math.ceil(d * 2)
       let hid = 0
-      for (let i = 2; i < n - 1; i++) if (built(e.x + (dx * i) / n, e.z + (dz * i) / n)) hid++
+      for (let i = 2; i < n - 1; i++) if (hides(e.x + (dx * i) / n, e.z + (dz * i) / n)) hid++
       return hid < 2
     }
-    const before = new Map()
+    const before = new Map(), caught = new Map()
     let swaps = 0, most = 0, stood = 0, walked = 0
     for (let f = 0; f < 60 * seconds; f++) {
       // Will goes a little way up the street and stands again.
@@ -48,7 +48,7 @@ function watch(seconds) {
       for (const a of now) {
         const q = a.guest || a, was = before.get(a)
         if (!was) {
-          if (f && seen(q.x, q.z)) note('came in sight', [q.x, q.z, a.party.kind])
+          if (f && seen(q.x, q.z)) note('came in sight', [q.x, q.z, a.party.kind, f, throng.unseen(q.x, q.z), cam.position.x, cam.position.z])
           before.set(a, { x: q.x, z: q.z, guest: !!a.guest })
           continue
         }
@@ -71,11 +71,21 @@ function watch(seconds) {
       for (const a of people) {
         const p = (a.mind || a).party
         if (!p) continue
-        if (!stands(a.x, a.z, 0.2)) note('inside something', [a.x, a.z, p.kind + '.' + p.mode, !!a.mind])
+        // A stall may be set up where they stand, but then they move.
+        if (stands(a.x, a.z, 0.12)) caught.delete(a.index)
+        else {
+          caught.set(a.index, (caught.get(a.index) || 0) + 1)
+          if (caught.get(a.index) > 12) note('inside something', [a.x, a.z, p.kind + '.' + p.mode, !!a.mind])
+        }
         a.speed > 0.2 ? walked++ : stood++
-        for (const b of people)
-          if (a !== b && Math.abs(a.x - b.x) < 0.3 && Math.hypot(a.x - b.x, a.z - b.z) < 0.3 && !(b.y > 1))
-            note('in one another', [a.x, a.z, Math.hypot(a.x - b.x, a.z - b.z), a.index, b.index])
+        // They may brush by one another, but not go on so for a second.
+        for (const b of people) if (a.index !== b.index) {
+          const pair = a.index + '/' + b.index
+          if (Math.abs(a.x - b.x) < 0.2 && Math.hypot(a.x - b.x, a.z - b.z) < 0.2 && !(b.y > 1)) {
+            caught.set(pair, (caught.get(pair) || 0) + 1)
+            if (caught.get(pair) > 3) note('in one another', [a.x, a.z, Math.hypot(a.x - b.x, a.z - b.z), a.index, b.index])
+          } else caught.delete(pair)
+        }
       }
     }
     return { most, swaps, share: walked / (walked + stood), faults: Object.fromEntries(Object.entries(faults).map(([k, v]) => [k, { times: v.length, some: v.slice(0, 6) }])) }

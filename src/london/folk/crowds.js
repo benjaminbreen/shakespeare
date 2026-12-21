@@ -56,11 +56,17 @@ export function crowds({ id, host, streets, plan, heart, posts, row, admit, dism
   })
   const make = (kind, seed, { x, z, serial, name, district }) =>
     row({ key: 'crowd/' + serial, seed, kind, x, z, a: 0, stops: [{ x, z, a: 0, seconds: 1, action: 'idle' }], extra: { crowd: true, district, street: name } })
+  const inside = (p, x, z) => Math.abs((x - p.x) * p.c - (z - p.z) * p.s) < p.a && Math.abs((x - p.x) * p.s + (z - p.z) * p.c) < p.b
+  const house = (x, z) => (heart?.plan || plan).obstruction(x, z, 0)?.b !== undefined
+  const ditch = (x, z) => (plan.ditches || []).some((p) => inside(p, x, z))
   return {
     streets, spots, admit, dismiss, engaged,
     sim: host.sim,
-    open: (x, z) => host.town.stands(x, z, 0.4),
-    hides: (x, z) => !!(heart?.plan || plan).obstruction(x, z, 0) || host.town.built(x, z),
+    open: (x, z) => host.town.stands(x, z, 0.46),
+    fits: (x, z) => host.town.stands(x, z, 0.24),
+    // The hand-built heart gives its own blocks back here as well as its
+    // lots. The town knows which of those are tall.
+    hides: (x, z) => (house(x, z) && !ditch(x, z)) || host.town.built(x, z),
     party: company(make, { district, near }),
     hour: host.hour,
     rain: raining,
