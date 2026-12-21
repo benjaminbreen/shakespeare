@@ -2,6 +2,7 @@ import { frontage } from '../places/building.js'
 import { occupancy } from '../places/thresholds.js'
 import { divideRow } from '../world/parcels.js'
 import { heightAt } from '../world/ground.js'
+import { quarter } from '../london/plots.js'
 
 export function streets({ root, land, plots, seed, chimneys, register, fronts, sight }) {
   function furnish({ id, i, previousId, key, detail, X, Z, a, s, c, w, d, h, far, accessible }) {
@@ -54,9 +55,23 @@ export function streets({ root, land, plots, seed, chimneys, register, fronts, s
     }
     return lot
   }
+  // A far row was the backdrop behind these streets when they were all of
+  // London there was. The survey (london/plots.js) has since built the
+  // ground round them with houses, streets and markets of its own. A
+  // backdrop house left standing there is a pale shell inside a surveyed
+  // house, or alone in Leadenhall market. So a far house stands only on
+  // the hand-built ground (the same bounds as yards.js), and there only
+  // where the survey has put nothing.
+  const survey = quarter('city')
+  const heart = (x, z) => x < 41 && z > -260 && z < 157 && !(x < -116 && z > 32)
+  const stands = ({ X, Z, s, c, w, d, far }) => {
+    if (!far) return true
+    const fx = X - (s * d) / 2, fz = Z - (c * d) / 2
+    return heart(fx, fz) && !survey.obstruction(fx, fz, Math.min(w, d) / 2 - 0.3)
+  }
   function row(id, ...args) {
     const strips = divideRow(seed, id, ...args)
-    for (const q of strips) q.lots = q.lots.map(furnish)
+    for (const q of strips) q.lots = q.lots.filter(stands).map(furnish)
     for (const q of strips)
       fronts.add(q.id, q.lots, q.far && !q.close, root, sight?.(id))
   }
