@@ -18,7 +18,8 @@ for (const d of fixed) {
 for (let seed = 1; seed <= 10000; seed++) {
   const t = makeTraits(londoner(seed))
   assert(t.eye - 1.045 * t.eyeWidth >= 0.01799, 'No room for the inner eyelid on ' + seed)
-  assert(t.bridge > 0 && t.tip > 0, 'Inverted nose on ' + seed)
+  assert(t.bridge >= 0.012 && t.tip > 0, 'Collapsed nose on ' + seed)
+  assert(t.cheekWidth >= -0.03, 'Pinched cheeks on ' + seed)
   assert(t.lid > 0.6 && t.lipFullness > 0.4, 'Collapsed feature on ' + seed)
 }
 
@@ -102,6 +103,12 @@ const cast = [
   ...fixed, ...roll,
   ...[2237, 3634, 5766, 6193].map(seed => londoner(seed)),
   ...[4, 8, 12, 16].flatMap(age => [fixed[0], fixed[3]].map(d => ({ ...d, age }))),
+  // Hand-set extremes bypass the blended heads. Check the upturned tip
+  // on a young child and a broad jaw under narrow cheeks in old age.
+  ...[4, 79].map(age => ({
+    ...fixed[3], seed: 6, slot: 6, age, personalSeed: null, beard: 'clean',
+    faceWidth: -1, cheeks: -1, jaw: 1, chin: 1, length: -1, bridge: -1, nose: -1,
+  })),
 ]
 const projections = cast.map(d => {
   const normal = measure(d, false), fine = measure(d, true)

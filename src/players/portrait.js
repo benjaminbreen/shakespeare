@@ -323,6 +323,9 @@ export function portrait(parent, mats, traits, kit, fine) {
   const span = traits.tipWidth
   const lift = traits.tipLift || 0
   const noseY = 0.082 + lift - noseDrop
+  // Keep the full offset at the retained tip row, even on an upturned
+  // child's nose. Fade it to zero where the bridge meets the brow.
+  const taper = 0.15 - max(0.091, noseY)
   const slope = min(0.91 * tip, max(0.22 * tip, bridge + traits.ridge))
   const nasal = [
     [0.042, 0, 0.013],
@@ -341,7 +344,7 @@ export function portrait(parent, mats, traits, kit, fine) {
     if (y < 0.025 || y > 0.21) return 0
     let row = lines.get(y)
     if (!row) {
-      const level = y + noseDrop * ss((0.15 - y) / 0.059)
+      const level = y + noseDrop * ss((0.15 - y) / taper)
       row = [section(nasal, level, 1), section(nasal, level, 2), level]
       lines.set(y, row)
     }

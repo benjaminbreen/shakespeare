@@ -60,7 +60,8 @@ export function features(d, id, age, youth, wear) {
     jowls: wear * (0.02 + 0.013 * jitter()),
     snout: 0.005 * jitter() + 0.004 * lips - 0.004 * youth,
     cheekbone: 0.085 + 0.009 * cheeks + 0.004 * jitter() - 0.005 * age,
-    cheekWidth: 0.04 * mass + 0.017 * youth,
+    // Leave room above a square jaw even with both width controls at minimum.
+    cheekWidth: Math.max(-0.03, 0.04 * mass + 0.017 * youth),
     cheek: 0.011 + 0.009 * cheeks + 0.004 * youth,
     fullness: 0.009 * mass + 0.014 * youth - 0.006 * wear,
     eye, eyeWidth,
@@ -73,7 +74,8 @@ export function features(d, id, age, youth, wear) {
     browTilt: 0.004 * jitter() + 0.005 * brow,
     browDepth: 0.008 - 0.003 * brow + 0.0025 * strength - 0.003 * youth,
     noseWidth: 1 + 0.247 * nose + 0.044 * strength - 0.065 * youth,
-    bridge: 0.025 + 0.012 * arch + 0.003 * strength + 0.003 * jitter() - 0.009 * youth,
+    // A low bridge still has to clear the hollows of the eye sockets.
+    bridge: Math.max(0.012, 0.025 + 0.012 * arch + 0.003 * strength + 0.003 * jitter() - 0.009 * youth),
     ridge: 0.006 * bridge + 0.0045 * jitter(),
     noseDrop: 0.008 * arch + 0.004 * jitter() + 0.003 * age - 0.005 * youth,
     tip: 0.049 + (0.014 * arch + 0.005 * nose) * (1 - 0.54 * youth) +
