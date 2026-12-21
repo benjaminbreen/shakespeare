@@ -493,11 +493,32 @@ vec3 weatherWall(vec3 colour,vec3 p,float ground,sampler2D n,float rain,bool pla
     float worn=smoothstep(.16,.32,-.37*run-.6*stain-.53*wash);
     colour=mix(colour,vec3(.64,.41,.22)*(.75+stain),worn*.48);
     colour*=1.-.21*smoothstep(.52,.98,fract((p.y-.12)*.36));
+    // Newer limewash over a repair shows paler than the old coat.
+    float mend=smoothstep(.1,.15,texture2D(n,uv*.093+.71).r-.557+.3*stain);
+    colour=mix(colour,colour*1.1+.035,mend*.55);
+    colour*=1.-drip*vec3(.1,.09,.075);
   }
   colour*=1.035+vec3(.44,.37,.26)*wash+.31*stain+.21*fleck;
   colour*=1.-drip*vec3(.22,.187,.15)*(1.+.44*rain);
   colour*=1.-foot*vec3(.46,.41,.39)-green*vec3(.175,.11,.197);
   return colour*(1.-rain*.098);
+}
+`
+
+// Old tile and thatch: uneven firing and soot in broad patches, moss in
+// the damp and a yellow-grey lichen where the sun dries it. Keyed to the
+// building, like the wall stains, and shared with the far houses.
+export const roofWeather = `
+vec3 weatherRoof(vec3 colour,vec3 p,sampler2D n){
+  vec2 uv=p.xz+vec2(.37*p.y,-.21*p.y);
+  float broad=texture2D(n,uv*.071).r-.557;
+  float blot=texture2D(n,uv*.31+.4).r-.557;
+  float speck=texture2D(n,uv*1.9).r-.557;
+  float moss=smoothstep(.05,.2,blot+.6*broad+.3*speck);
+  float lichen=smoothstep(.07,.16,speck-.5*blot);
+  colour*=1.+.55*broad+.2*blot;
+  colour=mix(colour,vec3(.105,.13,.055)*(1.+speck),moss*.34);
+  return mix(colour,vec3(.47,.44,.3),lichen*.16);
 }
 `
 
@@ -598,7 +619,7 @@ export function stocks() {
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
     const wall = key === 'stone' || key === 'brick' || key === 'plaster'
-    mat.customProgramCacheKey = () => key + '-october'
+    mat.customProgramCacheKey = () => key + '-october-3'
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
       s.vertexShader =
@@ -609,7 +630,7 @@ export function stocks() {
         )
       s.fragmentShader =
         'uniform sampler2D powder,lie; uniform float hours,waterFilm; varying vec3 mortar;\n' +
-        (wall ? wallWeather : '') +
+        (wall ? wallWeather : key === 'tiles' || key === 'straw' ? roofWeather : '') +
         s.fragmentShader.replace(
           '#include <map_fragment>',
           wall ? `#include <map_fragment>
@@ -631,6 +652,7 @@ export function stocks() {
           `float grain=texture2D(powder,vMapUv*vec2(7.5,.43)+.22*age).r-.5;
            diffuseColor.rgb*=1.+grain*.23+age*vec3(.20,.26,.30)+fleck*.09;` : ''
        }
+       ${key === 'tiles' || key === 'straw' ? 'diffuseColor.rgb=weatherRoof(diffuseColor.rgb,mortar,powder);' : ''}
      `,
         )
       if (key === 'glass' || key === 'glow' || key === 'lattice')
@@ -709,6 +731,64 @@ export function stocks() {
        gl_FragColor.a=1.-min(1.,pool+.1*waterFilm);`,
         )
   }
+  // Trodden ground out of doors: unpaved lanes, market fields and waste.
+  // The swatch is the beaten earth of a floor. Weather and traffic add
+  // damp hollows, straw and dung; a green sheet colour brings up rough
+  // grass. Keyed to the world, so no patch repeats.
+  const ground = mats.earth.clone()
+  ground.customProgramCacheKey = () => 'trodden-ground-2'
+  ground.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet })
+    s.vertexShader =
+      'varying vec3 mortar;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
+    s.fragmentShader =
+      'uniform sampler2D powder; uniform float waterFilm; varying vec3 mortar;\n' +
+      muck +
+      s.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `float turf=smoothstep(.58,.46,vColor.b/max(vColor.g,.001));
+       #include <map_fragment>
+       // The broad samples read a coarse level of the swatch, so its
+       // grain does not show as blocks underfoot. The fine ones are
+       // turned and pushed about so their repeat does not line up.
+       vec2 yard=mortar.xz;
+       float broad=(textureLod(powder,yard*.031+.2,4.).r-.557)*3.6;
+       float blot=(textureLod(powder,yard*.13+.6,2.).r-.557)*3.6;
+       vec2 skew=vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)+.7*vec2(broad,blot);
+       vec2 turn=vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)+.5*vec2(blot,-broad);
+       float fine=hum(powder,skew*.41),fleck=hum(powder,turn*1.7+.3);
+       float damp=smoothstep(.0,.7,broad+.7*blot)*(1.-.6*turf);
+       vec3 soil=diffuseColor.rgb*(1.+.2*broad+.12*fine);
+       soil=mix(soil,soil*vec3(.5,.43,.35),damp*(.7+.3*waterFilm));
+       float litter=smoothstep(.3,.5,fleck)*smoothstep(-.3,.3,blot)*(1.-turf);
+       soil=mix(soil,vec3(.5,.38,.16)*(.8+.3*fine),litter*.55);
+       float dung=smoothstep(.4,.56,-fleck+.2*fine)*smoothstep(-.1,.4,blot)*(1.-turf);
+       soil=mix(soil,vec3(.07,.045,.02),dung*.6);
+       // Rough October grass, yellowing, with bare trodden patches.
+       float blade=smoothstep(-.6,.5,fleck+.6*fine-.5*broad);
+       vec3 grass=mix(vec3(.2,.19,.07),vec3(.105,.15,.045),smoothstep(-.4,.5,blot+.5*broad+.3*fine))*(.92+.2*fleck);
+       soil=mix(soil,grass,turf*(.45+.45*blade));
+       diffuseColor.rgb=soil*(1.-.2*waterFilm);
+       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)-.02*damp;`,
+        )
+        .replace(
+          '#include <specularmap_fragment>',
+          `#include <specularmap_fragment>
+       float pool=damp*smoothstep(.15,.6,blot)*(1.-turf);
+       specularStrength=.03+waterFilm*(.12+.9*pool);`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+       // Hoof and heel marks; standing water lies flat.
+       normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(relief),dFdy(relief))*(1.-waterFilm*pool),faceDirection);`,
+        )
+  }
+  ground.specular.set(0x8a8272)
+  ground.shininess = 30
+  mats.ground = ground
   mats.noise = noise
   shelf = mats
   return mats

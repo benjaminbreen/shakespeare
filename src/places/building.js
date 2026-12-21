@@ -21,15 +21,23 @@ const choose = (r, a) => a[floor(r() * a.length)]
 const soot = 0x211e1b,
   iron = 0x3d3834,
   brass = 0xd9a04d
-const lime = [0xffedc5, 0xf8dfbb, 0xe6c28e, 0xf5e5cf, 0xf7ddb0, 0xd7b992, 0xe7c59f]
-const washes = [0xd77850, 0xefaa48, 0xcf7556, 0xe8b45b, 0xffe3a4, 0x81aaa1]
+// Wall finishes, as tints over the plaster swatch. Limewash runs from new
+// white to an old cream; a wash coloured with yellow or red ochre is the
+// commoner alternative, and a few fronts are grey with soot. See
+// Surfaces.md for the basis.
+const lime = [0xfff0d0, 0xf8e2c0, 0xeed6ae, 0xf6e8d2, 0xf7e0b8, 0xe2ccaa, 0xeed8b6, 0xfbf3e0]
+const washes = [0xe9c98c, 0xdfb878, 0xe3c79a, 0xd9b39c, 0xcfa48c, 0xd6cdba, 0xc4baa6, 0xf0dcae]
 const ochres = [0x95562e, 0xb17538, 0xbc874b, 0xbc5945, 0x9e4332]
-const colours = [0x196363, 0x38745a, 0x9c4030, 0x9e4528, 0xaf382c, 0x36624c, 0x286581]
+// Paint for doors, shutters and stall boards: red ochre and Spanish brown
+// first, bare or tarred oak, and now and then a dull green. Dyed cloth on
+// a counter keeps the dyers' wider range.
+const colours = [0x8c3b28, 0x7a3a26, 0x9a4630, 0x6b5136, 0x54402e, 0x80603c, 0x45503c, 0x3f342b, 0x8f4a33]
+const dyes = [0x196363, 0x38745a, 0x9c4030, 0x9e4528, 0xaf382c, 0x36624c, 0x286581]
 // Oiled or painted brown for the rich fronts, which keep their colour.
 // Every other frame takes the shared palette in craft.js (timber).
 const oaks = [0x68422c, 0x81583b, 0x634735, 0x705342, 0x594030, 0x976545, 0x694732]
 const ivories = [0xffeec6, 0xeec484, 0xe4b47c, 0xe5c48d, 0xeacd98]
-const tile = [0xeec1a1, 0xffead5, 0xffd1bd, 0xf5d8c9, 0xbfc2be, 0xc3a49c, 0xfff7ea]
+const tile = [0xeec1a1, 0xf6dcc6, 0xf2c9b2, 0xe9cfbe, 0xc9b6a4, 0xc3a49c, 0xf3e2cf, 0xd8b39c]
 const glass = [0xdde2d4, 0xc8cfc3, 0xd5dacb, 0xe2e3d3, 0xc2c9bd]
 const pitch = (r, low, high) => low + r() * (high - low)
 const span = (a, b, t) => a + (b - a) * t
@@ -55,7 +63,7 @@ export function design(o) {
   const twins = frontGable && w > 6.8 && r() < (city ? 0.62 : 0.27)
   const thatch = farm && r() < 0.57 && n <= 2
   const jet = n > 1 && (!farm || r() < 0.22) ? pitch(r, 0.254, 0.53) : 0
-  const wash = choose(r, r() < (city ? 0.58 : 0.43) ? washes : lime)
+  const wash = choose(r, r() < (city ? 0.34 : 0.26) ? washes : lime)
   // One draw each for the timber and its shade, as before, so the rest of
   // the design keeps its sequence. Waterside houses are tarred more often.
   const place = o.waterside ? 'water' : city ? 'city' : 'country'
@@ -147,6 +155,9 @@ export function design(o) {
     room: o.room,
     entry: o.entry,
     trade: o.trade || '',
+    shopFront: o.shopFront,
+    // Which flanks stand clear of a neighbour: [left, right], or undefined.
+    open: o.open,
     windows: [],
   }
 }
@@ -534,10 +545,10 @@ function counter(b, m, r, x, w) {
           (w / count) * 0.82,
           0.098,
           0.3,
-          choose(r, [...ochres, ...colours, ...ivories]),
+          choose(r, [...ochres, ...dyes, ...ivories]),
         )
       if (i % 2 === 1) {
-        const tint = choose(r, [...colours, ...ivories]),
+        const tint = choose(r, [...dyes, ...ivories]),
           width = 0.29
         const u = X - width,
           v = X + width
@@ -664,6 +675,22 @@ export function frontage(o) {
   }
 }
 
+// Where the ground front of a house with no registered entry puts its
+// door, and whether it keeps a shop: the same draws as groundFront below.
+// Street dressing uses it to stand things clear of doors and stalls.
+export function doorway(o) {
+  const m = design(o), r = rng(m.seed ^ 23761), w = m.w
+  const doorW = min(1.27, w * 0.215)
+  const x = (r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551))
+  const shop = m.shopFront ?? (
+    !m.farm &&
+    m.trade !== 'house' &&
+    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387)))
+  const start = x > 0 ? -w / 2 + 0.363 : x + doorW * 0.5 + 0.327
+  const end = x > 0 ? x - doorW * 0.5 - 0.327 : w / 2 - 0.363
+  return { x, w: doorW, shop, start, end }
+}
+
 // The visible frames in an open room have jambs, returns and interior faces.
 // The joints need to be closed against sky light even with the door open.
 function groundFront(b, m) {
@@ -724,8 +751,7 @@ function groundFront(b, m) {
   }
   const doorW = m.entry?.doorWidth ?? min(1.27, w * 0.215)
   const doorX = m.entry?.doorX ?? ((r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551)))
-  const shop = m.entry?.shop ?? (
-    m.near &&
+  const shop = m.entry?.shop ?? m.shopFront ?? (
     !farm &&
     m.trade !== 'house' &&
     (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387)))
@@ -751,7 +777,16 @@ function groundFront(b, m) {
     panel(l, start, 1.015, 2.3)
     panel(end, h, 1.015, 2.3)
     panel(l, h, 2.3, 3.05)
-    counter(b, m, r, X, W)
+    if (m.near) counter(b, m, r, X, W)
+    else {
+      // The dark of the shop, the stall board let down and the shutter
+      // propped up over it.
+      plane(start, end, 1.015, 2.3, -0.02, 0x2a1d15, 'base')
+      rect(X, 1.0, 0.27, W + 0.09, 0.07, 0.55, m.frame)
+      b.face([start - 0.04, 2.3, 0.02], [end + 0.04, 2.3, 0.02], [end + 0.04, 2.18, 0.72], [start - 0.04, 2.18, 0.72], m.stain)
+      line(start, 1.0, end, 1.0, 0.03, 0.14, m.oak)
+      line(start, 2.36, end, 2.36, 0.03, 0.14, m.oak)
+    }
     if (m.entry) {
       rect(X, 1.644, -0.439, W + 0.062, 1.31, 0.047, m.oak)
       for (const y of [1.012, 2.31]) rect(X, y, -0.448, W + 0.192, 0.109, 0.143, m.frame)
@@ -899,7 +934,7 @@ function upperFront(b, m, f, j) {
       lit = r() < 0.349 ? 'glow' : 'glass'
     const kind = oriel !== k && bare(m, 10 * j + k, 0.5) ? 'lattice' : lit
     light(b, m, x, bottom, z, W, height, panes, pane, project, kind)
-    if (!m.near) continue
+    // The far house keeps every member that is drawn as a flat strip.
     const half = bay / 2
     const low = bottom - 0.036,
       high = bottom + height + 0.067
@@ -915,8 +950,10 @@ function upperFront(b, m, f, j) {
         line(side, y + 0.162, a, low, z + 0.018, 0.119, m.oak)
         if (braced) line(side, y + h - 0.206, a, high, z + 0.018, 0.095, m.frame)
       }
-      if (half - W / 2 > 0.57)
-        rect(x + d * (W / 2 + 0.214), y + h * 0.49, z + 0.031, 0.094, h - 0.292, 0.109, m.oak)
+      if (half - W / 2 > 0.57) {
+        if (m.near) rect(x + d * (W / 2 + 0.214), y + h * 0.49, z + 0.031, 0.094, h - 0.292, 0.109, m.oak)
+        else line(x + d * (W / 2 + 0.214), y + 0.15, x + d * (W / 2 + 0.214), y + h - 0.15, z + 0.031, 0.108, m.oak)
+      }
     }
     if (m.studs === 'close') {
       const n = Math.max(5, round(bay / 0.309))
@@ -974,28 +1011,66 @@ function wallFrame(b, m, len, f, j, side) {
   }
   const yCap = y + h - 0.104
   line(l, yCap, r, yCap, 0.019, 0.198, m.oak)
-  if (m.near && j === 0) line(l, low, r, low, 0.042, 0.107, m.oak)
-  const visible = !m.city || !side
+  // A flank known to stand against the next house shows nothing more. One
+  // known to stand open, at a corner or a gap, is framed and lit like a
+  // front. Rows that have not said (open is undefined) keep the old rule:
+  // City flanks are party walls, and their studs go at a distance.
+  const known = side && m.open
+  const exposed = side ? m.open?.[side < 0 ? 0 : 1] : true
+  if (known && !exposed) return
+  const far = !m.near
+  if (far && !known && side) {
+    for (let i = 0; i <= bays; i++) {
+      const x = span(l + 0.049, r - 0.049, i / bays)
+      if (!backing) line(x, low, x, y + h, 0.029, 0.102, m.oak)
+    }
+    return
+  }
+  // Strips wide enough to be kept by the far house (west/skyline.js).
+  const wide = (v) => (far ? max(v, 0.112) : v)
+  if (j === 0) line(l, low, r, low, 0.042, wide(0.107), m.oak)
+  const visible = !m.city || !side || exposed
+  const close = m.studs === 'close' && !backing
   for (let i = 0; i <= bays; i++) {
     const x = span(l + 0.049, r - 0.049, i / bays)
-    if (!backing) line(x, low, x, y + h, 0.029, 0.102, m.oak)
-    if (!m.near || i >= bays) continue
+    if (!backing) line(x, low, x, y + h, 0.029, wide(0.102), m.oak)
+    if (i >= bays) continue
     const next = span(l + 0.049, r - 0.049, (i + 1) / bays)
-    if (!inner && visible && (i + j) % 2 === 1) {
+    const mid = low + (yCap - low) * 0.56
+    // An open flank is lit in every bay but one in three; a back wall
+    // in every other bay, as before.
+    const lit = known && side ? (i + 2 * j) % 3 !== 2 : (i + j) % 2 === 1
+    if (!inner && visible && lit) {
       const w = min(1.45, (next - x) * 0.58),
         X = (x + next) / 2
       plane(X - w * 0.5 - 0.058, X + w * 0.5 + 0.058, y + 0.95, y + 2.109, 0.034, m.oak)
       // Side and back lights of a poorer house are often left unglazed.
       const open = bare(m, 40 + 7 * j + i + (side ? len : 0), 0.6)
-      plane(X - w * 0.5, X + w * 0.5, y + 1.007, y + 2.058, 0.048, open ? 0xd3cab8 : 0xd9dccf,
+      plane(X - w * 0.5, X + w * 0.5, y + 1.007, y + 2.058, 0.048, open ? 0xa89c88 : 0xd9dccf,
         open ? 'lattice' : (j + i) % 3 === 0 ? 'glow' : 'glass', open ? [w / 0.62, 1.05 / 0.62] : paneUV(m.glazing, w, 1.05))
+      if (far) {
+        line(X, y + 1.007, X, y + 2.058, 0.06, 0.07, m.frame)
+        continue
+      }
       rect(X, y + 1.521, 0.057, 0.068, 1.125, 0.065, m.frame)
       rect(X, y + 0.977, 0.052, w + 0.16, 0.087, 0.146, m.frame)
+      if (close || m.studs === 'square')
+        for (const t of [0.3, 0.7]) line(span(x, next, t), low + 0.05, span(x, next, t), y + 0.93, 0.027, 0.085, m.frame)
     } else if (backing) {
-      for (let k = 1; k < 10; k++) line(x, y + (k * h) / 10, next, y + (k * h) / 10, 0.027, 0.014, m.oak)
+      if (!far) for (let k = 1; k < 10; k++) line(x, y + (k * h) / 10, next, y + (k * h) / 10, 0.027, 0.014, m.oak)
     } else {
-      line(x, low + (yCap - low) * 0.56, next, low + (yCap - low) * 0.56, 0.027, 0.099, m.oak)
-      line(i % 2 ? next : x, yCap - 0.026, i % 2 ? x : next, low + (yCap - low) * 0.56, 0.035, 0.123, m.frame)
+      line(x, mid, next, mid, 0.027, wide(0.099), m.oak)
+      if (close) {
+        // Close studs between the posts, a hand apart and never quite even.
+        const n = max(3, round((next - x) / 0.42))
+        for (let k = 1; k < n; k++) {
+          const X = span(x, next, k / n) + 0.04 * (hash(m.seed, 300 + 17 * j + 5 * i + k + (side ? 50 : 0)) - 0.5)
+          line(X, low + 0.05, X, yCap - 0.1, 0.024, 0.082, m.frame)
+        }
+      } else {
+        line(i % 2 ? next : x, yCap - 0.026, i % 2 ? x : next, mid, 0.035, wide(0.123), m.frame)
+        if (m.studs === 'square') line((x + next) / 2, low + 0.05, (x + next) / 2, mid, 0.026, wide(0.1), m.oak)
+      }
     }
   }
 }
@@ -1005,7 +1080,7 @@ function encase(b, m) {
   for (const [j, f] of m.per.entries()) {
     const { z } = f
     for (const s of sides)
-      b.local((s * w) / 2, 0, (z - d) / 2, (s * PI) / 2, () => wallFrame(b, m, d + z, f, j, true))
+      b.local((s * w) / 2, 0, (z - d) / 2, (s * PI) / 2, () => wallFrame(b, m, d + z, f, j, s))
     b.local(0, 0, -d, PI, () => wallFrame(b, m, w, f, j, false))
     if (!j) groundFront(b, m)
     timberFloor(b, m, f, j)
@@ -1052,7 +1127,19 @@ function gable(b, m, w, y, z, rise, front, offset, trim) {
     [0.76, 0.9, 0.66, 0.57],
   )
   if (!m.near) {
-    if (front) line(u, y, u, Y, z + 0.027, 0.125, m.oak)
+    line(L, y + 0.03, H, y + 0.03, z + 0.024, 0.16, m.oak)
+    if (!front) return
+    line(u, y, u, Y, z + 0.027, 0.125, m.oak)
+    for (const s of sides) {
+      const x = (s * w) / 2
+      line(x, y + 0.02, u, Y + 0.02, z + 0.05, 0.17, m.frame)
+      if (rise > 1.62) line(span(x, u, 0.36), y + 0.08, span(x, u, 0.36), y + rise * 0.6, z + 0.026, 0.108, m.oak)
+    }
+    if (rise > 1.62) {
+      const winW = min(w * 0.349, 1.674), winH = min(rise * 0.353, 1.007), winY = y + 0.288
+      plane(u - winW / 2 - 0.06, u + winW / 2 + 0.06, winY - 0.06, winY + winH + 0.06, z + 0.03, m.oak)
+      plane(u - winW / 2, u + winW / 2, winY, winY + winH, z + 0.045, 0xd9dccf, 'glass', paneUV(m.glazing, winW, winH))
+    }
     return
   }
   b.bar([L, z + 0.033], [H, z + 0.033], y + 0.024, 0.157, 0.149, m.oak)
@@ -1120,7 +1207,11 @@ function roofRun(b, m, w, z0, z1, eave, rise, r, trim) {
       A = [offset, top, B],
       C = [offset, top, F]
     b.face(X, Q, A, C, roofTint, roof, undefined, [0.86, 0.75, 0.92, 1.099])
-    if (!near) continue
+    if (!near) {
+      // The verge closes the tile edge against the sky.
+      b.face([a, fall - drop, F], [a, fall, F], [offset, top, F], [offset, top - drop, F], thatch ? 0x916634 : oak)
+      continue
+    }
     // Fascia and ridge are solid from below, even on the back lane.
     b.face(
       [a, fall - drop, F],
@@ -1171,6 +1262,13 @@ function roofRun(b, m, w, z0, z1, eave, rise, r, trim) {
         )
       }
     }
+  }
+  if (!near) {
+    // Ridge tiles, a darker line along the top.
+    const cap = thatch ? 0xaa793c : tint(roofTint, 0.72)
+    for (const side of sides)
+      b.face([offset, Y + drop * 0.53 + 0.05, B], [offset, Y + drop * 0.53 + 0.05, F],
+        [offset + side * 0.16, Y + drop * 0.53 - 0.045, F], [offset + side * 0.16, Y + drop * 0.53 - 0.045, B], cap, roof)
   }
   if (near) {
     b.rod(

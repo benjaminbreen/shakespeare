@@ -3,7 +3,7 @@ import { Group } from 'three'
 import { Frame } from '../../src/places/craft.js'
 import { building, frontage } from '../../src/places/building.js'
 import { casement } from '../../src/places/glazing.js'
-import { Skyline } from '../../src/west/skyline.js'
+import { Skyline, swatches } from '../../src/west/skyline.js'
 
 // The lit and unlit faces, skyline and light on the floor should all use
 // the same leadwork even when a house changes detail during a walk.
@@ -23,7 +23,8 @@ for (let i = 0; i < 36; i++) {
     for (const [skin, { uv }] of frame.bins) {
       if (!['glass', 'glow', 'skyline'].includes(skin)) continue
       for (let j = 0; j < uv.length; j += 2) {
-        if (skin === 'skyline' && uv[j] === -1) continue
+        // Flat colour, or a wall or roof swatch in the same mesh.
+        if (skin === 'skyline' && (uv[j] === -1 || uv[j] >= swatches)) continue
         assert.ok(uv[j + 1] >= tag && uv[j + 1] < tag + 2, `${o.seed} ${quality} ${skin}`)
         panes++
       }

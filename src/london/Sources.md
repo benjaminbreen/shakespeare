@@ -41,3 +41,14 @@ The [Borough plan](borough.js) continues the streets in [Bankside](../bankside/R
 [John Stow’s 1598 account of Southwark](https://mapoflondon.uvic.ca/stow_1598_BRID4.htm) gives the circuit beyond the edge of Norden’s engraving. Pages 329–330 describe the roads. Pages 335–339 place Suffolk Lane opposite St George’s, with gaols and inn yards along the east side of Long Southwark. The route back to the bridge passes the Tabard, the George and the Hart in that order. Stow also places Bridge House east of St Olave’s and the entrance to the Maze opposite the gardens of the former Battle property. The parish church of St Mary Magdalen still stood beside the site of Bermondsey Abbey.
 
 St Olave’s Street continues the game’s Tooley Street. Long Southwark follows the route now called Borough High Street. The bends in the southern roads take account of the gazetteer lines for [Bermondsey Street](https://mapoflondon.uvic.ca/BERM1.htm) and [Long Lane](https://mapoflondon.uvic.ca/LONG20.htm). The game shortens the approach to Bermondsey and keeps the older bridge head and stable yard in place. Individual alleys, shortcuts through gardens, yard dimensions and building designs are interpretations. The three inn halls represent separate properties, with their order also attested by the [Archaeology South-East survey of the George](https://nationaltrusthbsmr.esdm.co.uk/LLWS/LLFiles/188766/original_188766.pdf#page=16).
+
+## Notes by subject
+
+Each note says what the game draws, what it rests on and how sure we are.
+
+- [What stood in the street](notes/street-furniture.md): kennels, posts, signs, lanterns, conduits, stocks and the marks of the plague.
+- [The City's river front](notes/waterfront.md): revetments, stairs, docks, cranes, quay goods and warehouses.
+- [Craft on the river](notes/river-craft.md): wherries, barges, lighters, the Pool and the swans.
+- [London Bridge](../bridge/README.md): arches, starlings, houses, Nonsuch House, the drawbridge and the waterworks.
+- [Buildings](Buildings.md): the named buildings, the houses on the surveyed streets, Smithfield, kites and ravens.
+- [Surfaces](../places/Surfaces.md): timber, walls, roofs, glass, paving and open ground.

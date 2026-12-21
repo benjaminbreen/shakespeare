@@ -256,7 +256,7 @@ void main(){
 }
 // The same six puffs rise from each chimney. Use one draw for the whole
 // district and a fixed set of seeds, even when the player can see the skyline.
-function chimneySmoke(root, smoking) {
+export function chimneySmoke(root, smoking) {
   if (!smoking.length) return
   const r = rng(501)
   const g = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())

@@ -14,7 +14,7 @@ London and the road to Stoke Newington have playable connections. The Magpie yar
 
 The [City](../london/plan.js) and [Southwark](../london/borough.js) plans supply the road graph, pavement, labels, and [oriented plots](../london/plots.js). Streets with source IDs in [traces.js](../london/traces.js) follow selected Agas paths. See [the survey notes](../london/Sources.md) for the projection and licence. Keep measured paths and added connections distinct. When changing the line of a street, check its relationship to both its neighbours and the water.
 
-The [street builder](../london/city.js) loads the new frontages in 40 m cells. Most houses on these streets are exteriors. Their footprints and the public ways remain available when the models unload. The older shops, houses and interiors use the address system below.
+The [street builder](../london/city.js) hands every surveyed lot to the same [house builder and streamer](../places/fronts.js) as Cheapside, so a house on Holborn is as detailed as one in the core. Behind the street houses [plots.js](../london/plots.js) adds back ranges across a yard. [dressing.js](../london/dressing.js) furnishes the street in 40 m cells. Most houses on these streets are exteriors. Their footprints and the public ways remain available when the models unload. The older shops, houses and interiors use the address system below.
 
 ## Adding a street
 

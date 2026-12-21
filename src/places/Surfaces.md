@@ -1,6 +1,6 @@
-# Surfaces: timber, glass and paving
+# Surfaces: timber, walls, roofs, glass and ground
 
-This note covers the colour and finish of house timber, window glass and street paving in every district. It says what each choice rests on and how sure we are. The code is shared: `timber`, `candle` and `muck` in `craft.js` are used by the City's houses (`building.js`), their far versions (`west/skyline.js`), Bankside's lane (`lane.js`), the far bank (`reach.js`), the City's ground (`land.js`) and the plain paving sheets (the `cobble` stock, used on Paul's hill and in courtyards).
+This note covers the colour and finish of house timber, walls, roofs, window glass, street paving and open ground in every district. It says what each choice rests on and how sure we are. The code is shared: `timber`, `candle` and `muck` in `craft.js` are used by the City's houses (`building.js`), their far versions (`west/skyline.js`), Bankside's lane (`lane.js`), the far bank (`reach.js`), the City's ground (`land.js`) and the plain paving sheets (the `cobble` stock, used on Paul's hill and in courtyards).
 
 ## Timber
 
@@ -25,6 +25,37 @@ Basis.
 Age. Panels below the windows are sometimes patched with fresher or older plaster (`timberFloor`); close studs stand a little unevenly; the feet of all walls carry splash and a slight green. These are design choices to show wear, not sourced details. Smoke staining under the eaves already came from the darker upper corners of each plaster panel and was left as it was.
 
 Not done. Will's lodging in St Helen's (`helens/lodging.js`) has its own hand-set dark brown frame and was outside this change. It still reads dark-framed and should be brought onto the shared palette.
+
+## Walls and roofs
+
+What the game does.
+- Three houses in four are plain limewash, in a range of chalk whites and creams. The rest carry a colour wash: yellow and buff ochres, a dull red-ochre pink, or a grey lime. The list is `lime` and `washes` in `building.js`. Bankside's own fronts (`lane.js`) use the same range.
+- Painted woodwork (doors, shutters, stall boards) is red ochre or brown first, then bare or tarred oak, with a dull green now and then. Bright dyes are kept for the cloth and goods on the stalls.
+- Roofs are clay peg tile in orange-red, brown and soot-darkened tones. Old roofs carry broad darker patches, moss in the damp and a yellow-grey lichen (`roofWeather` in `craft.js`).
+- Plaster carries rain marks below sills and eaves, splash and a little green at the foot, patches where the daub shows through, and paler patches of newer limewash over repairs (`wallWeather`).
+- A flank that stands clear of its neighbours, at a street corner or beside a yard, is framed and glazed like a front. A flank against the next house is left plain. `fronts.js` works this out from the footprints, for every row in every district.
+
+Basis.
+- Limewash over lath and daub was the ordinary finish. Confident.
+- Ochre and red-ochre washes were cheap earth pigments and are recorded on English buildings of the period. How common they were in London streets is uncertain; one house in four is our estimate.
+- Blue and green paints needed costly pigments (azurite, verdigris, smalt). An earlier version of the game painted many walls teal and orange; we removed those. Fairly confident that such walls would have been rare.
+- Thatch was forbidden in London by the building assize of 1212 and roofs were tiled from then on. Confident. Thatch stays in the villages.
+- Moss, lichen and soot on old tile are ordinary weathering. The amounts are a judgement.
+
+## Houses seen far off
+
+A house beyond about 40 m is drawn by `west/skyline.js` as one simple mesh for a whole row. It used to be flat colour. It now samples the same plaster, tile, brick, stone and wood swatches as the near house, with the same wall and roof weathering, and keeps the rails, braces, close studs, barge boards, ridge tiles, shop openings and side windows. The swap between the two as Will walks up is hard to see. A far house costs about 280 triangles, twice what it did.
+
+## Ground out of doors
+
+What the game does.
+- The great streets and the lanes inside the wall are cobbled (see Paving below). Suburb lanes narrower than 6 m, Turnmill Street and West Smithfield are earth.
+- Earth uses the `ground` stock in `craft.js`: beaten soil with damp hollows that darken and shine in rain, trodden straw and dung, and rough yellowing grass where the sheet is coloured green (fields and the edges of the suburbs).
+- Paved ways are laid a little under the house fronts and rounded at corners, so no bare strip shows between the cobbles and a wall.
+
+Basis.
+- Statutes of the 1530s and 1540s ordered the main streets of the suburbs paved at the cost of the householders. Lesser lanes outside the wall stayed gravel or mud. Fairly confident of the general picture; which of our lanes were paved in 1593 is a judgement from their width.
+- West Smithfield was paved in 1614-15. Before that it was a trampled field, notorious for mire. Confident.
 
 ## Glass
 

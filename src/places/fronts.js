@@ -18,10 +18,35 @@ export function frontages(root, district, horizon = 148) {
   let visits = 0, frame = 0, u = Infinity, v = 0
   const longViews = [], pending = []
 
+  // Which flanks of a house stand clear of its neighbours: [left, right]
+  // as seen from inside looking out at the street. A clear flank, at a
+  // corner or beside a yard, is framed and glazed like a front. A caller
+  // that knows more (walls, churches) may set design.open itself.
+  const footprints = new Map()
+  const bin = (x, z) => Math.floor(x / 16) * 4096 + Math.floor(z / 16)
+  function stands(x, z, self) {
+    for (let i = -16; i <= 16; i += 16)
+      for (let j = -16; j <= 16; j += 16)
+        for (const q of footprints.get(bin(x + i, z + j)) || []) {
+          if (q === self) continue
+          const u = (x - q.x) * q.c - (z - q.z) * q.s, v = (x - q.x) * q.s + (z - q.z) * q.c
+          if (Math.abs(u) < q.w / 2 && v < 0 && v > -q.d) return true
+        }
+    return false
+  }
+  function exposure(lot) {
+    const q = lot.print
+    return [-1, 1].map(side => [-1.5, -q.d / 2].every(v => {
+      const u = side * (q.w / 2 + 0.75)
+      return !stands(q.x + q.c * u + q.s * v, q.z - q.s * u + q.c * v, q)
+    }))
+  }
+
   // Group a few houses per draw. The long side of a block can span
   // several cells, so index the batch at every occupied doorway.
   function add(id, lots, far = false, parent = root, sight = null) {
     if (!lots.length) return
+    for (const lot of lots) record(lot)
     // Keep both sides of a changing sightline ready. Approaching land
     // by boat can reveal the entire hillside in the same frame.
     const range = Math.max(horizon, sight?.range || 0)
@@ -36,12 +61,20 @@ export function frontages(root, district, horizon = 148) {
 
   // Isolated plots use short runs inside one cell. Keep scenery behind
   // the street separate, since those houses have no detailed model.
-  function plot(lot, far = false) {
+  function record(lot) {
+    if (lot.print) return
+    const q = lot.print = { x: lot.x, z: lot.z, s: Math.sin(lot.a || 0), c: Math.cos(lot.a || 0), w: lot.design.width, d: lot.design.depth }
+    const k = bin(q.x - q.s * q.d / 2, q.z - q.c * q.d / 2)
+    if (!footprints.has(k)) footprints.set(k, [])
+    footprints.get(k).push(q)
+  }
+  function plot(lot, far = false, sight = null) {
+    record(lot)
     const tile = cells.at(...plotPoint(district, lot.x, lot.z))
-    const key = far ? 'distant' : 'street'
+    const key = (far ? 'distant' : 'street') + (sight ? '.long' : '')
     if (!tile[key] || tile[key].length === 4) {
       tile[key] = [lot]
-      add(key + '.' + tile.i + '.' + tile.j + '.' + total, tile[key], far)
+      add(key + '.' + tile.i + '.' + tile.j + '.' + total, tile[key], far, root, sight)
     } else tile[key].push(lot)
   }
 
@@ -52,9 +85,11 @@ export function frontages(root, district, horizon = 148) {
     row.parent.add(group)
     return near ? new Frame(group) : new Skyline(group)
   }
-  function draw(b, { x, y = 0, z, a, device, design, footing, signX }, near) {
+  function draw(b, lot, near) {
+    const { x, y = 0, z, a, device, design, footing, signX } = lot
+    if (lot.print) design.open ??= exposure(lot)
     b.local(x, y, z, a, () => {
-      building(b, { ...design, entry: near && design.entry, quality: near ? 'near' : 'far' })
+      building(b, { ...design, entry: near && design.entry, shopFront: design.entry?.shop, quality: near ? 'near' : 'far' })
       if (footing > 0.03)
         b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
       if (!near || device == null) return

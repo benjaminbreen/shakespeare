@@ -147,6 +147,32 @@ function plan(bank) {
       }
     }
   }
+  // Behind the street houses stand back ranges, workshops and tenements
+  // across a yard. The Agas map shows hardly a block left empty within
+  // the wall. Each lot draws from a sequence of its own, after the street
+  // is laid out, so every street house stays as it was.
+  for (const front of plots.slice()) {
+    const random=rng(front.seed^0x5bd1e995)
+    const sparse=bank ? front.x< -595 || front.z>188
+      : front.x>309 || front.z>440 || (front.x>187 && front.z>62) || front.z< -663
+    let from=front
+    for (let rank=0;rank<2;rank++) {
+      if(random()>(sparse?.2:rank?.5:.8))break
+      const gap=1.4+random()*3.2, depth=3.6+random()*3
+      const width=Math.max(3.2,from.width*(.7+.3*random()))
+      const shift=(from.width-width)*(random()-.5), back=from.b+gap+depth/2
+      const q=rect(from.x-from.s*back+from.c*shift,from.z-from.c*back-from.s*shift,width,depth,from.angle)
+      if (bank ? q.x+q.rx>frame.x-.65 || q.x-q.rx<frame.x-324 || q.z-q.rz<frame.z-85 || q.z+q.rz>frame.z+435 :
+          q.x-q.rx < -258 || q.x+q.rx>430)break
+      if(reserve.overlaps(q))break
+      q.seed=Math.floor(random()*2147483647)
+      q.levels=1+(random()<.55?1:0)
+      q.back=true
+      plots.push(q)
+      block(q)
+      from=q
+    }
+  }
   return {plots,walls,buildings,roads,ditches,
     obstruction:(x,z,r=.28)=>solids.at(x,z,r)||(water.at(x,z,r)&&!routes.at(x,z,-r)),
     street:(x,z,r=2)=>routes.at(x,z,r)?.name,

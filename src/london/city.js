@@ -3,17 +3,28 @@ import { streetLife } from './life.js'
 import { plant } from './greenery.js'
 import { quarter } from './plots.js'
 import { landmark } from './landmarks.js'
-import { frontages, roofs } from './frontages.js'
+import { frontages } from '../places/fronts.js'
+import { design } from '../places/building.js'
+import { chimneySmoke } from '../places/effects.js'
 import { frame, toWorld } from '../world/thames.js'
 import { wharfEdge, fall } from '../south/plan.js'
 import { Frame, stocks } from '../places/craft.js'
-import { channels } from './plan.js'
+import { channels, circuit } from './plan.js'
+import { smithfield } from './smithfield.js'
+import { dressing } from './dressing.js'
 
 const {ceil,floor,hypot,abs,min,max}=Math
 const size=40
-const channelSurface=new T.MeshPhongMaterial({color:0x566e6b,specular:0x918463,shininess:32})
+const channelSurface=new T.MeshPhongMaterial({color:0x4f5a45,specular:0x918463,shininess:32})
 // North of the river the survey shares the fall, road material and texture
 // scale of Paul's Wharf. The old slope ends on either side of the quays.
+// The great streets were paved with cobble and ragstone at the
+// householders' charge, and so were the lanes within the wall. The
+// suburb lanes were gravel and mud. Smithfield was not paved until
+// 1614-15: a trampled field, deep in mire on market days.
+const mire=['West Smithfield','Turnmill Street']
+const inside=({points})=>points.filter(([x,z])=>walled(x,z)).length*2>=points.length
+const paved=r=>!mire.includes(r.name) && r.width>3.2 && (r.width>=6 || inside(r))
 function surfaces(group,roads) {
   const paint=stocks()
   function sheet(name,material,draw) {
@@ -48,7 +59,19 @@ function surfaces(group,roads) {
         if(i&&j)indices.push(u-1,u,k-1,k-1,u,k)
       }
     }
-    draw(strip,field)
+    // A round patch closes the notch on the outside of a bend or a corner.
+    function disc(x,z,r,y,colour) {
+      const k=pos.length/3
+      vertex(x,z,y,colour)
+      for(let i=0;i<12;i++)vertex(x+Math.cos(i*Math.PI/6)*r,z+Math.sin(i*Math.PI/6)*r,y,colour)
+      for(let i=0;i<12;i++)indices.push(k,k+1+(i+1)%12,k+1+i)
+    }
+    // A way is laid a little under the house fronts on either side.
+    function way(points,width,y,colour) {
+      strip(points,width+.9,y,colour)
+      for(const [x,z] of points)disc(x,z,width/2+.45,y,colour)
+    }
+    draw(strip,field,way)
     const geo=new T.BufferGeometry()
     for(const [attr,array,n] of [['position',pos,3],['uv',uv,2],['color',color,3]])
       geo.setAttribute(attr,new T.Float32BufferAttribute(array,n))
@@ -59,17 +82,18 @@ function surfaces(group,roads) {
     mesh.name=name
     group.add(mesh)
   }
-  sheet('Earth beyond the precincts',paint.earth,(strip,field)=>{
+  sheet('Earth beyond the precincts',paint.ground,(strip,field,way)=>{
     field(wharfEdge,500,-944,-207)
     field(wharfEdge,500,207,706)
     field(200,500,-207,207)
-    for(const {width,points} of roads)if(width<=3.2)strip(points,width,.039,0xd4b792)
+    strip([[188,-319],[263,-319]],29,.02,0xa48d6c)
+    for(const r of roads)if(!paved(r))way(r.points,r.width,.039,r.name==='West Smithfield'?0xa48d6c:r.width>3.2?0xb39a78:0xc4a985)
   })
   sheet('Fleet and Tower ditch',channelSurface,strip=>{
     for(const {points,width} of channels)strip(points,width,.008,0xffffff)
   })
-  sheet('Public ways',paint.cobble,strip=>{
-    for(const {width,points} of roads)if(width>3.2)strip(points,width,.05,0xe2d4c2)
+  sheet('Public ways',paint.cobble,(strip,field,way)=>{
+    for(const r of roads)if(paved(r))way(r.points,r.width,.05,0xe2d4c2)
   })
 }
 
@@ -105,16 +129,23 @@ function retire(group) {
   group.removeFromParent()
   group.traverse(o=>o.geometry?.dispose())
 }
+// Whether a point lies within the wall, by the wall's own line closed
+// along the river. The suburbs and the Borough build lower and poorer.
+const ring=circuit.flat()
+function walled(x,z) {
+  if(x< -259)return false
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [a,b]=ring[i],[c,d]=ring[j]
+    if((b>z)!==(d>z) && x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+  }
+  return inside
+}
 export function buildQuarter(root,id) {
   const bank=id==='bank', plan=quarter(id)
   const height=bank?()=>frame.y:fall
-  const cells=new Map()
-  for(const lot of plan.plots) {
-    const i=floor(lot.x/size), j=floor(lot.z/size), k=i*1024+j
-    if(!cells.has(k))cells.set(k,{x:(i+.5)*size,z:(j+.5)*size,lots:[],level:0})
-    cells.get(k).lots.push({...lot,y:height(lot.x)})
-  }
   const district=new T.Group()
+  let fences=[]
   district.name=bank?'Borough and liberties':'City and suburbs'
   if(bank) {
     district.rotation.y=Math.PI/2
@@ -122,8 +153,54 @@ export function buildQuarter(root,id) {
   } else {
     surfaces(district,plan.roads)
     masonry(district,plan)
+    fences=smithfield(district,fall,channelSurface)
   }
-
+  // The long streets use the same houses, near and far, as Cheapside
+  // (places/fronts.js). A lot here is centred on its footprint; the
+  // builder's origin is the middle of the street wall.
+  const houses=frontages(district,'city',172)
+  // From the water a whole bank is in view at once.
+  const riverside={range:262,from:()=>262}
+  const smoking=[]
+  // What stands in the street (dressing.js) is made a 40 m cell at a
+  // time as Will comes near, and dropped behind him.
+  const cells=new Map(), dressed=new Set()
+  for(const lot of plan.plots) {
+    const s=Math.sin(lot.angle), c=Math.cos(lot.angle)
+    const x=lot.x+s*lot.depth/2, z=lot.z+c*lot.depth/2
+    const y=height(x)
+    const back=height(lot.x-s*lot.depth/2)
+    const water=bank ? lot.x>frame.x-34 : lot.x< -226
+    const model={
+      seed:lot.seed,width:lot.width,depth:lot.depth,levels:lot.back?lot.levels:Math.max(2,lot.levels),
+      district:bank?'bank':walled(lot.x,lot.z)&&!lot.back?'city':'edge',waterside:water,
+    }
+    // A back range faces its yard and keeps no shop.
+    if(lot.back)model.shopFront=false
+    else {
+      const i=floor(lot.x/size), j=floor(lot.z/size), k=i*1024+j
+      if(!cells.has(k))cells.set(k,{x:(i+.5)*size,z:(j+.5)*size,lots:[]})
+      cells.get(k).lots.push({...lot,y,model})
+    }
+    // Two hearths in five are alight on an October day. Wood and
+    // charcoal in the better houses, sea-coal in the poorer.
+    if(lot.seed%5<2){
+      const stack=design(model).chimney
+      if(stack)smoking.push([x+c*stack[0]+s*stack[2],y+stack[1],z-s*stack[0]+c*stack[2]])
+    }
+    // A flank is open where nothing stands within a pace of it, at a
+    // street corner or beside a yard. Open flanks get windows and framing.
+    const clear=side=>[lot.b-1.5,0].every(v=>{
+      const u=side*(lot.a+.75)
+      return !plan.obstruction(lot.x+c*u+s*v,lot.z-s*u+c*v,0)
+    })
+    houses.plot({
+      x,y,z,a:lot.angle,
+      footing:Math.max(.25,y-back+.25),
+      design:{...model,open:[clear(-1),clear(1)]},
+    },false,water?riverside:null)
+  }
+  chimneySmoke(district,smoking)
   const sights=plan.buildings.map(p=>({p}))
   function show(s) {
     const p=s.p
@@ -144,14 +221,18 @@ export function buildQuarter(root,id) {
 
   const garden=bank?null:plant(district)
   let life
-  let lastX=Infinity,lastZ=Infinity,pending=false
+  let lastX=Infinity,lastZ=Infinity
   function update(p,instant=false) {
     if(!district.parent)root.add(district)
     const x=bank?frame.x-p.z:p.x, z=bank?frame.z+p.x:p.z
     life ??= streetLife(district,id,plan.roads)
     life.update({x,z},instant)
     garden?.update(x,z,instant)
-    if(!instant&&!pending&&abs(lastX-x)+abs(lastZ-z)<2)return
+    if(!instant&&abs(lastX-x)+abs(lastZ-z)<2){
+      houses.update({x,z})
+      furnish(x,z)
+      return
+    }
     lastX=x
     lastZ=z
     for(const s of sights){
@@ -160,31 +241,32 @@ export function buildQuarter(root,id) {
       if(!s.node && distance<range)show(s)
       if(s.node)s.node.visible=distance<range+10
     }
-    // Change a single cell per frame once settled. Keep a small hysteresis
-    // band so a turn at a boundary doesn't keep rebuilding the same roofs.
-    const jobs=[]
-    for(const c of cells.values()) {
-      const d=hypot(x-c.x,z-c.z)
-      const level=d<(c.level===2?78:68)?2:d<(c.level?171:151)?1:0
-      if(!level) {
-        if(c.level){retire(c.node);c.node=null;c.level=0}
-      } else if(level!==c.level)jobs.push({c,d,level})
-    }
-    jobs.sort((a,b)=>a.d-b.d)
-    const count=instant?jobs.length:Math.min(1,jobs.length)
-    for(let i=0;i<count;i++){
-      const {c,level}=jobs[i]
+    houses.update({x,z},instant)
+    furnish(x,z,instant)
+  }
+  // One cell is built per call unless everything is wanted at once.
+  function furnish(x,z,instant) {
+    for(const c of dressed)if(hypot(c.x-x,c.z-z)>96){
       retire(c.node)
-      c.node=level===2?frontages(c.lots):roofs(c.lots)
-      district.add(c.node)
-      c.level=level
+      c.node=null
+      dressed.delete(c)
     }
-    pending=jobs.length>count
+    const i=floor(x/size), j=floor(z/size)
+    for(let u=-2;u<=2;u++)for(let v=-2;v<=2;v++){
+      const c=cells.get((i+u)*1024+j+v)
+      if(!c || dressed.has(c) || hypot(c.x-x,c.z-z)>74)continue
+      c.node=dressing({x:c.x,z:c.z,size,lots:c.lots,roads:plan.roads,height,bank,unpaved:r=>!bank&&!paved(r)})
+      if(c.node)district.add(c.node)
+      dressed.add(c)
+      if(!instant)return
+    }
   }
   return {
     update,
     dispose(){
-      for(const c of cells.values())if(c.node){retire(c.node);c.node=null;c.level=0}
+      houses.sleep()
+      for(const c of dressed){retire(c.node);c.node=null}
+      dressed.clear()
       for(const s of sights)if(s.node){retire(s.node);s.node=null}
       garden?.dispose()
       life?.dispose()
@@ -193,7 +275,8 @@ export function buildQuarter(root,id) {
       if(!bank)retire(district)
       lastX=Infinity
     },
-    blocked:(x,z,r)=>!!(bank?plan.obstruction(...toWorld(x,z),r):plan.obstruction(x,z,r)),
+    blocked:(x,z,r=.28)=>!!(bank?plan.obstruction(...toWorld(x,z),r):plan.obstruction(x,z,r)) ||
+      fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r),
     name:(x,z)=>bank?plan.street(...toWorld(x,z)):plan.street(x,z),
     open(x,z,r=.28) {
       if(bank)return x>=-85+r && x<=435-r && z>=0 && z<=324-r

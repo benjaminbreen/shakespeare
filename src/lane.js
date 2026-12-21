@@ -606,7 +606,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
     if (fixed && !y) solid(P, x, z, w, w)
     for (let i = 0; i < 15 * 6 * 2 + 10 + 2 * 4 * 2; i++) R()
   }
-  const lime = [0xffe9c0, 0xffffe9, 0xe8d4aa, 0xe2a576, 0xe9cda6, 0xd6cab2, 0xffeacb, 0xf5ddac]
+  const lime = [0xffe9c0, 0xfffbe6, 0xe8d4aa, 0xe4c59a, 0xe9cda6, 0xd6cab2, 0xffeacb, 0xf5ddac]
   const slate = [0xe1b898, 0xf6dccc, 0xf3e2da, 0xe1d5c1, 0xaaacb3, 0xfff1cf]
   function house(x, z, sx, sz, w, d, levels, opt = {}) {
     const architecture = { floors: [], along: true }
@@ -620,7 +620,7 @@ export function makeLane(scene, block, register, cargo, fronts) {
     // Houses without a sign, a shop or a brick front are the poorer ones.
     const poor = !inn && !sign && !brick ? 1 : 0
     P.glazing = glazing(address, inn || brick || !!sign, poor)
-    const paint = opt.paint || pick([0x9d4228, 0x334a47, 0x866734, 0x5e4435, 0x527067, 0x873d2b])
+    const paint = opt.paint || pick([0x9d4228, 0x3f4a3a, 0x866734, 0x5e4435, 0x5a6248, 0x873d2b])
     const roof = pick(slate),
       jet = R(0.24, 0.53)
     const gableHeight = R(0.33, 0.51) * w,
@@ -1007,12 +1007,12 @@ export function makeLane(scene, block, register, cargo, fronts) {
   }
 
   house(-4, 12, 1, 0, 8, 9, 3, { inn: true, lime: 0xfbd492 })
-  house(-4.24, 19.49, 1, 0, 6.8, 8.33, 2, { brick: true, shop: 0x9d4333, paint: 0x417775 })
-  house(-3.88, 26.45, 1, 0, 6.94, 8.65, 3, { lime: 0xf3c39f, paint: 0x3a675d, sign: 'sun' })
+  house(-4.24, 19.49, 1, 0, 6.8, 8.33, 2, { brick: true, shop: 0x9d4333, paint: 0x4a5a44 })
+  house(-3.88, 26.45, 1, 0, 6.94, 8.65, 3, { lime: 0xf3c39f, paint: 0x54402e, sign: 'sun' })
   house(-4.16, 33.31, 1, 0, 6.59, 9, 2, { lime: 0xfdf2cd })
-  house(4.72, 10.13, -1, 0, 7.29, 8.52, 2, { lime: 0xffefd1, corner: -1, shop: 0xb23a22, paint: 0x287268 })
+  house(4.72, 10.13, -1, 0, 7.29, 8.52, 2, { lime: 0xffefd1, corner: -1, shop: 0xb23a22, paint: 0x7d3a27 })
   house(4.06, 17.37, -1, 0, 7.08, 8.9, 3, { lime: 0xf8d0a0, brick: true, sign: 'pike' })
-  house(4.39, 24.04, -1, 0, 6.11, 8.45, 2, { lime: 0xeab188, shop: 0x3a7260 })
+  house(4.39, 24.04, -1, 0, 6.11, 8.45, 2, { lime: 0xe8c8a0, shop: 0x3a7260 })
   house(3.95, 30.61, -1, 0, 6.91, 9.2, 3, { paint: 0xb05a32 })
   house(4.25, 37.14, -1, 0, 6.02, 8.8, 2, { quality: 1 })
   // The old end stop now looks out on a side yard. Keep the street lab's

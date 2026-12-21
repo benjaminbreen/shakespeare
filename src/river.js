@@ -10,11 +10,12 @@ import { seabirds, ripples } from './motion.js'
 import { level as surface, bands, strokes, wakes, drops } from './thames-water.js'
 import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
+import { birds } from './world/birds.js'
 import { vantage } from './world/vantage.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
 import { westWater, eastWater } from './world/riverways.js'
 import { water as thames, wharfEdge } from './south/plan.js'
-import { bridgeZ, bay, spans, siding } from './bridge/plan.js'
+import { bridgeZ, bay, spans, siding, starlingHalf, starlingReach } from './bridge/plan.js'
 
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 // The height of the river in Bankside's own numbers, in which the reach
@@ -119,10 +120,10 @@ void main(){
   if(downstream > -12. && downstream < 25.){
     float bay=${bay.toFixed(4)};
     float pierZ=abs(pos.y+bay*clamp(floor(.5-pos.y/bay),1.,${(spans - 1).toFixed(1)}));
-    float end=abs(downstream)-8.4;
-    float distPier=max(end,pierZ-clamp(-.45*end,0.,1.35));
+    float end=abs(downstream)-${starlingReach.toFixed(1)};
+    float distPier=max(end,pierZ-clamp(-.45*end,0.,${starlingHalf.toFixed(2)}));
     float rapids=exp(-1.73*abs(distPier+.28*n1.z));
-    rapids+=exp(-2.*abs(pierZ-1.62+.32*n2.z))*smoothstep(-3.,4.,downstream)*(1.-smoothstep(10.,24.,downstream));
+    rapids+=exp(-2.*abs(pierZ-${(starlingHalf + 0.27).toFixed(2)}+.32*n2.z))*smoothstep(-3.,4.,downstream)*(1.-smoothstep(10.,24.,downstream));
     rs+=rapids*n2.xy*.39;
     foam+=.88*rapids;
     shade+=1.-smoothstep(${siding.toFixed(2)},7.6,abs(downstream));
@@ -260,6 +261,7 @@ export function day(scene, renderer) {
   reach.updateMatrixWorld()
   u.turn.value.setFromMatrix4(reach.matrixWorld).transpose()
   scene.add(sky, reach)
+  const fowl = birds(scene)
   const flock = seabirds(reach, true)
   const spray = drops(reach, u.time, u.darkness)
   const finish = finishingPass(renderer, light),
@@ -420,6 +422,7 @@ export function day(scene, renderer) {
     u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))
     u.speed.value = speed
     sky.position.copy(cam.position)
+    fowl.update(cam)
     if (river) flock(t, moon, wet.value)
     spray.visible = river && (speed > 0.01 || strokes.some((mark) => t >= mark.z && t - mark.z < 0.6))
     // getWorldDirection above has already updated the camera matrices.
