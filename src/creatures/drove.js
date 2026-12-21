@@ -6,8 +6,8 @@
 // drover. People in the street's sim walk round the beasts.
 import * as T from 'three'
 import { herd } from './rig.js'
-import { cow, sheep, walk } from './beasts.js'
-import { leader, leaderSteps } from './carter.js'
+import { cow, sheep, walk, warm } from './beasts.js'
+import { leaderSteps } from './carter.js'
 import { course } from './traffic.js'
 import { rng } from '../motion.js'
 
@@ -37,44 +37,25 @@ export function droves(root, plan) {
     uses = 0,
     emit = null,
     period = 0
-  // The next drover is made ahead of time, a step at each update, so that
-  // a drove setting out does not hold a frame for his twenty milliseconds.
-  // He waits hidden. The seed of the next drove is known beforehand.
-  let spare = null
-  function prepare() {
-    const seed = plan.seed * 37 + 4241 * (uses + 1)
-    if (spare && spare.seed !== seed) {
-      spare.man?.dispose()
-      spare = null
-    }
-    spare ??= { seed, steps: leaderSteps(group, seed, 'porter', { rank: 'poor' }), man: null }
-    if (spare.man) return
-    const step = spare.steps.next()
-    if (!step.done) return
-    spare.man = step.value
-    spare.man.visible = false
-  }
-  // The drover for this seed: the one made ahead, finished now if he is
-  // not ready, or a new one.
-  function drover(seed) {
-    if (spare?.seed !== seed) return leader(group, seed, 'porter', { rank: 'poor' })
-    let man = spare.man
-    while (!man) {
-      const step = spare.steps.next()
-      if (step.done) man = step.value
-    }
-    spare = null
-    man.visible = true
-    return man
-  }
+  // A drove is made in steps: the kind's body a strip at a time if it has
+  // not been made yet, then a beast at each step, then the drover in his
+  // own steps (see leaderSteps in carter.js). Made in one go, a drove held
+  // the frame for about 140 ms. Nothing is put in the scene before the
+  // last step, so a build that is dropped part way leaves nothing behind.
+  let coming = null
   function setOut(route, at = 0, beasts_ = null) {
-    end()
+    coming = null
+    const steps = setOutSteps(route, at, beasts_)
+    while (!steps.next().done);
+  }
+  function* setOutSteps(route, at = 0, beasts_ = null) {
     const seed = plan.seed * 37 + 4241 * ++uses
     const tr = rng(seed)
     tr()
     const kind = beasts_ || route.beasts || (tr() < 0.5 ? 'cattle' : 'sheep')
     const [lo, hi] = route.n || (kind === 'cattle' ? [3, 6] : [8, 14])
     const count = lo + floor(tr() * (hi - lo + 1))
+    yield* warm(kind === 'cattle' ? 'cow' : 'sheep', plan.coarse || 1)
     const rig = herd(group, 'Drove • ' + kind)
     const beasts = []
     for (let i = 0; i < count; i++) {
@@ -84,10 +65,12 @@ export function droves(root, plan) {
       const ahead = (kind === 'cattle' ? 2.6 : 1.8) + (i / count) * (kind === 'cattle' ? 1.7 : 0.75) * count + tr() * 0.6
       const across = (tr() - 0.5) * (kind === 'cattle' ? 1.6 : 2.0)
       beasts.push({ m, ahead, across, x: 0, z: 0, a: 0, v: 0, graze: 0, kick: tr() * 10, box: { x: 0, z: 0, a: 0, w: 0, l: 0, room: 0.1, speed: 0, top: 1.3 } })
+      yield
     }
+    const man = yield* leaderSteps(group, seed, 'porter', { rank: 'poor' })
+    end()
     const mesh = rig.bake(6)
     mesh.frustumCulled = true
-    const man = drover(seed)
     out = { route, kind, beasts, mesh, man, s: at, v: 0, wait: 0, spread: 1, seed }
     // Lay the drove out along the road ahead of the drover.
     for (const b of beasts) {
@@ -239,9 +222,9 @@ export function droves(root, plan) {
       if (hour !== period) {
         period = hour
         end()
+        coming = null
       }
-      prepare()
-      if (!out)
+      if (!out && !coming)
         for (const route of routes) {
           const rate = route.rate?.[period] ?? [1, 0.3, 0][period]
           if (!rate || t < route.next) continue
@@ -249,9 +232,10 @@ export function droves(root, plan) {
           route.next = t + (lo + r() * (hi - lo)) / rate
           const start = route.line.at(0)
           if (hypot(will.x - start.x, will.z - start.z) < 20) continue
-          setOut(route)
+          coming = setOutSteps(route)
           break
         }
+      if (coming && coming.next().done) coming = null
       movers.length = 0
       if (out) drive(t, min(dt, 0.1), will, people, others)
     },
@@ -266,10 +250,18 @@ export function droves(root, plan) {
     send(i = 0, s = 0, kind = null) {
       setOut(routes[i], s, kind)
     },
+    // The same, made over the next updates (see setOutSteps). Gives the
+    // road, so the caller can place what goes with the drove.
+    start(i = 0, s = 0, kind = null) {
+      coming = setOutSteps(routes[i], s, kind)
+      return routes[i]
+    },
+    get coming() {
+      return !!coming
+    },
     dispose() {
       end()
-      spare?.man?.dispose()
-      spare = null
+      coming = null
       group.removeFromParent()
     },
   }

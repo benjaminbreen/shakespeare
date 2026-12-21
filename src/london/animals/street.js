@@ -381,7 +381,7 @@ export function streetAnimals(ctx, map, host) {
     // The drovers' dogs go with their droves.
     for (const [k, drove] of [droveOut, droveBack].entries()) {
       const dog = pets.dogs[4 + k]
-      if (!drove.out && !dog.off && (gone(dog.x, dog.z) || out(dog.x, dog.z))) dog.off = true
+      if (!drove.out && !drove.coming && !dog.off && (gone(dog.x, dog.z) || out(dog.x, dog.z))) dog.off = true
     }
     // Walls, heaps and stalls built since an animal was put down: it steps
     // out beside them.
@@ -485,7 +485,7 @@ export function streetAnimals(ctx, map, host) {
         if (nearest > far) drove.end()
         continue
       }
-      if (hour === 2 || t < droveNext[k]) continue
+      if (hour === 2 || t < droveNext[k] || drove.coming) continue
       droveNext[k] = t + (hour === 0 ? 50 : 180) + r() * 120
       const ways = map.droves
         .map((w, i) => ({ w, i }))
@@ -513,10 +513,11 @@ export function streetAnimals(ctx, map, host) {
       if (!options.length) continue
       const o = options[floor(r() * options.length)]
       const kind = r() < 0.75 ? o.w.beasts : o.w.beasts === 'sheep' ? 'cattle' : 'sheep'
-      drove.send(o.i, o.start, kind)
+      // Made over the next steps, so the frame is not held (see drove.js).
+      const way = drove.start(o.i, o.start, kind)
       // The drover's dog starts at his heel, not where it was last.
       const dog = pets.dogs[4 + k]
-      const p = drove.out.route.line.at(o.start)
+      const p = way.line.at(o.start)
       dog.x = p.x - sin(p.a) * 1.5
       dog.z = p.z - cos(p.a) * 1.5
       dog.task = null
