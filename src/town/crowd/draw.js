@@ -16,7 +16,7 @@ import { begin, stock, work } from './store.js'
 const { ceil } = Math
 export const stanceTexels = 5
 // The distance, in metres, at which each lighter weight of mesh takes over.
-export const reach = [13, 34]
+export const reach = [10, 27]
 const listWide = 64
 
 const f = (x) => (Number.isInteger(x) ? x + '.' : String(+x.toFixed(5)))
@@ -139,6 +139,8 @@ void crowdStand(){
     on=mix(on,bn,turn.w);
   }
   op*=place.w;
+  // Someone who comes into being far down the street does so from a line.
+  op.xz*=lean.z;
   crowdP=vec3(turn.y*op.x+turn.x*op.z,op.y,turn.y*op.z-turn.x*op.x)+place.xyz;
   crowdN=normalize(vec3(turn.y*on.x+turn.x*on.z,on.y,turn.y*on.z-turn.x*on.x));
   int region=int(mod(paint.w,16.)+.5);
@@ -248,7 +250,7 @@ export function drawing(group, capacity) {
     if (!count) return
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth)
     const { data: stances } = owner.stances.image, e = eye.matrixWorld.elements
-    const near = reach[0] ** 2, mid = reach[1] ** 2, forced = globalThis.crowdTier
+    const near = reach[0] ** 2, mid = reach[1] ** 2
     counts.fill(0)
     let seen = 0
     for (let i = 0; i < count; i++) {
@@ -256,7 +258,7 @@ export function drawing(group, capacity) {
       sphere.center.set(stances[k], stances[k + 1] + 0.9, stances[k + 2])
       if (!frustum.intersectsSphere(sphere)) continue
       const d = (stances[k] - e[12]) ** 2 + (stances[k + 2] - e[14]) ** 2 + (stances[k + 1] + 1 - e[13]) ** 2
-      const tier = forced >= 0 ? forced : lighter ? (d < near ? 1 : 2) : d < near ? 0 : d < mid ? 1 : 2
+      const tier = lighter ? (d < near ? 1 : 2) : d < near ? 0 : d < mid ? 1 : 2
       order[seen] = who
       weight[seen++] = tier
       for (const piece of wears[who]) counts[piece * stock.tiers + tier]++
@@ -304,6 +306,10 @@ export function drawing(group, capacity) {
     },
     capacity,
     lists: owner.lists,
+    // For the checks: who is down this frame, and what each wears.
+    textures: owner,
+    present: () => present.subarray(0, count),
+    worn: (slot) => [...wears[slot]],
     // Begin a frame. False until the stock is made.
     start() {
       if (!all) {
@@ -323,7 +329,7 @@ export function drawing(group, capacity) {
     },
     // Set one person down. `now` and `was` are rows of the table for legs,
     // trunk, left arm and right arm, and `blend` the share of `was`.
-    place(slot, x, y, z, angle, now, was, blend, yaw, nod, stride) {
+    place(slot, x, y, z, angle, now, was, blend, yaw, nod, stride, breadth = 1) {
       const a = owner.stances.image.data
       let k = 4 * stanceTexels * slot
       a[k++] = x
@@ -338,6 +344,7 @@ export function drawing(group, capacity) {
       for (let i = 0; i < 4; i++) a[k++] = was[i]
       a[k++] = stride
       a[k++] = nod
+      a[k++] = breadth
       present[count++] = slot
     },
     end() {

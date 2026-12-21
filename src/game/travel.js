@@ -24,6 +24,7 @@ import { cross } from './crossing.js'
 import { midstream, riverInSight } from '../world/thames.js'
 import { quarterOf } from '../london/city.js'
 import { clock } from '../world/clock.js'
+import { passers } from '../places/passers.js'
 import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
@@ -58,6 +59,8 @@ function settled(here, district) {
     quarterOf('bank')?.attach({ sim: t.world.sim, town: t, world: t.world, effect: t.effect, layout: () => t.world.layout, root: t.groups.things, will: t.world.will, hour: () => t.world.period, seed: G.seed, converse })
   }
   if (here !== bank) {
+    // The rest have their passers-by from src/places/passers.js.
+    here.town.fill(passers(here, () => G.weather === 2))
     const dispose = here.dispose
     here.dispose = () => {
       here.town.dispose()

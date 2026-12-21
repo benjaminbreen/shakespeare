@@ -389,4 +389,3 @@ function dispose({ actor }) {
     o.skeleton?.dispose()
   })
 }
-void floor

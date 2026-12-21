@@ -152,6 +152,7 @@ export const kinds = {
   traveller: { title: 'Traveller', dress: 'Yeoman', rank: 'citizen', talk: 'traveller', until: 1 },
   carrier: { title: 'Carrier', dress: 'Carter', rank: 'poor', kind: 'porter', talk: 'traveller', until: 1 },
   idler: { title: 'Idler', dress: 'Labourer', rank: 'poor', talk: 'idler', until: 0 },
+  labourer: { title: 'Labourer', dress: 'Labourer', rank: 'poor', kind: 'porter', talk: 'porter', until: 1 },
 }
 
 // Who keeps a market stall, by the goods on it (grounds/markets.js).

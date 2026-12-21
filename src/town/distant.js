@@ -5,13 +5,14 @@
 //
 // `distant(group, capacity, ground)` returns the update the town calls once
 // a frame. `ground(x, z)` is the height they stand at, where the street is
-// not level.
+// not level. A person who becomes another record, a passer-by made a guest
+// of the town, keeps their place in the drawing through `update.hand`.
 import { forWork } from './folk.js'
 import { look, wardrobe } from './crowd/dress.js'
 import { drawing } from './crowd/draw.js'
 import { stock } from './crowd/store.js'
 
-const { abs, atan2, cos, exp, floor, hypot, max, min, PI, sin } = Math
+const { abs, exp, hypot, max, min, PI } = Math
 const tau = 2 * PI
 export const furthest = 150
 // What a standing person's trunk and arms do for each action of the round.
@@ -135,18 +136,33 @@ export function distant(group, capacity, ground = null) {
     w.yaw += ((s.gaze ?? 0.48 * (s.look || 0)) - w.yaw) * turn
     w.nod += ((s.nod || 0) - w.nod) * turn
     w.time = t
-    crowd.place(w.slot, s.x, (ground ? ground(s.x, s.z) : 0) + (s.lift || 0), s.z, s.angle, now, was, ease, w.yaw, w.nod, gait >= 0 ? 1 - ease : w.old?.gait >= 0 ? ease : 0)
+    crowd.place(w.slot, s.x, (ground ? ground(s.x, s.z) : 0) + (s.lift || 0), s.z, s.angle, now, was, ease, w.yaw, w.nod, gait >= 0 ? 1 - ease : w.old?.gait >= 0 ? ease : 0, s.fade ?? 1)
   }
-  // `eye` is Will, or whatever the full figures are measured from.
-  function update(people, eye, t, threshold) {
+  // `eye` is Will, or whatever the full figures are measured from. `view` is
+  // where the picture is taken from and which way, so that nobody behind it
+  // is worked on; those close by may still throw a shadow into it. `also`
+  // is a second list of people.
+  function update(people, eye, t, threshold, { view = null, also = null } = {}) {
     if (!crowd.start()) return
+    show(people, eye, t, threshold, view)
+    if (also) show(also, eye, t, threshold, view)
+    crowd.end()
+  }
+  function show(people, eye, t, threshold, view) {
     for (const p of people) {
       if (p.away) continue
+      // Those with a figure of their own on show are `close`, where the place
+      // keeps count of that; elsewhere they are all within the threshold.
       const d = hypot(eye.x - p.x, eye.z - p.z)
-      // `waiting`: in range of a full figure that is not built yet.
-      if ((d < furthest || globalThis.crowdTest) && (p.waiting || d >= (p.detail ?? threshold))) draw(p, t)
+      if (d >= furthest || (p.close ?? d < threshold)) continue
+      if (view?.known) {
+        const x = p.x - view.x, z = p.z - view.z, away = hypot(x, z)
+        // Nor anyone the eye is all but touching.
+        if (away < 0.75 && abs(view.y - 1.2) < 1.2) continue
+        if (away > 24 && x * view.dx + z * view.dz < 0.3 * away) continue
+      }
+      draw(p, t)
     }
-    crowd.end()
   }
   update.crowd = crowd
   update.forget = (s) => {
@@ -155,9 +171,12 @@ export function distant(group, capacity, ground = null) {
     walkers.delete(s)
     free.push(w.slot)
   }
+  update.hand = (from, to) => {
+    const w = walkers.get(from)
+    if (!w) return
+    update.forget(to)
+    walkers.delete(from)
+    walkers.set(to, w)
+  }
   return update
 }
-void atan2
-void cos
-void sin
-void floor

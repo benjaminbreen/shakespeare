@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { Color, Group, Matrix4, Object3D, Vector3 } from 'three'
+import { Group, Object3D, Vector3 } from 'three'
 import { roll } from '../../src/people.js'
 import { makePerson } from '../../src/players.js'
 import { figure, DT } from '../../src/lab/encounter.js'
 import { pose } from '../../src/lab/performance.js'
 import { actionPose, agility } from '../../src/play/agility.js'
 import { distant } from '../../src/town/distant.js'
+import { finish } from '../../src/town/crowd/store.js'
+import { figureOf } from './crowd-pose.mjs'
 
 const will = roll.find(d => d.kind === 'will')
 const actor = makePerson(will.kind, will.slot, will)
@@ -87,35 +89,35 @@ for (let warm = 40; warm < 60; warm++) {
   assert(s.vz < -4)
 }
 
-// Walk through the old cutoff at 2.2 m/s. World time should have no
-// effect on which foot is moving forward, even late in a long session.
+// The crowd's drawing of the same walker (src/town/distant.js). The table of
+// movements holds a few paces, and between them the step is kept to the
+// ground covered. Nothing here depends on how late it is in a session.
+await finish()
 const crowd = new Group(), draw = distant(crowd, 1)
-const round = crowd.children[0], mat = new Matrix4(), tint = new Color()
 const person = { d: will, x: 25, z: 0, index: 1, angle: 0, speed: 1.5 }
-let last, plants = 0
+let last = null, plants = 0, worst = 0
 for (let i = 0; i < 240; i++) {
   person.speed = i < 120 ? 1.5 : i < 180 ? Math.min(2.19, 1.5 + 0.026 * (i - 120)) : 2.21
   person.z += person.speed * DT
   draw([person], { x: 0, z: 0 }, 917.4 + DT * i, 20)
-  assert.equal(crowd.children.length, 2)
-  const soles = []
-  for (let j = 0; j < round.count; j++) {
-    round.getColorAt(j, tint)
-    if (tint.getHex() !== 0x3c2318) continue
-    round.getMatrixAt(j, mat)
-    const foot = new Vector3().setFromMatrixPosition(mat)
-    const prev = last?.[soles.length]
-    if (prev) {
-      assert(foot.distanceTo(prev) < 0.107, 'distant walker changed feet')
-      if (i < 120 && Math.max(foot.y, prev.y) < 0.066001 * actor.height) {
-        assert(Math.abs(foot.z - prev.z) < 0.001, 'sliding in support')
-        plants++
-      }
+  const feet = figureOf(draw, 0, 1).find((p) => p.name.startsWith('feet')).vertices.filter((v) => v.bone === 11 || v.bone === 14)
+  assert(feet.length > 10)
+  if (last) {
+    // The part of the soles that moves least, of what is on the ground.
+    let still = Infinity
+    feet.forEach((v, k) => {
+      const w = last[k]
+      assert(Math.hypot(v.x - w.x, v.y - w.y, v.z - w.z) < 0.16, 'a walker in the crowd changed feet')
+      if (Math.max(v.y, w.y) < 0.012) still = Math.min(still, Math.abs(v.z - w.z))
+    })
+    assert(Math.min(...feet.map((v) => v.y)) > -0.002, 'a foot in the crowd goes into the ground')
+    if (i < 120) {
+      worst = Math.max(worst, still)
+      plants++
     }
-    soles.push(foot)
   }
-  assert.equal(soles.length, 2)
-  last = soles
+  last = feet
 }
 assert(plants > 100)
+assert(worst < 0.005, 'a planted foot in the crowd slides ' + worst.toFixed(4) + ' m in a step')
 console.log('Stride, landing and distant foot contact passed.')

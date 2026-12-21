@@ -401,7 +401,7 @@ export function pose(f, s, marks = false) {
     vz: s.dz,
     speed: s.speed,
     skid: s.motion?.skid,
-    landing: s.motion?.land && s.motion.leap !== 'land' ? s.motion.side : 0,
+    landing: s.motion?.land && s.motion.leap !== 'land' ? s.motion.side : s.landing || 0,
     clock: s.clock,
     run: s.run,
     hit,

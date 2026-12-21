@@ -24,6 +24,7 @@ import { streetProfile } from './folk.js'
 import { distance } from './road.js'
 import { travellers, greetTraveller, approachTraveller, departTraveller, recall } from './journeys.js'
 import { distant } from './distant.js'
+import { throng, span } from './crowd/throng.js'
 export { population } from './population.js'
 const { sin, cos, hypot, max, atan2 } = Math
 
@@ -42,7 +43,8 @@ export function town(spec) {
     card,
     talk,
     scene = {},
-    detail = 21,
+    detail = 8.5,
+    full = 9,
   } = spec
   const heightAt = ground.height || (() => 0),
     roomAt = ground.room || (() => null)
@@ -139,13 +141,17 @@ export function town(spec) {
     heading: ui.heading,
     clear: climb.course?.clear || ((x, z) => !blocked(world.layout, x, z, 0.31, Infinity)),
   })
-  const farWalkers = distant(crowd, folk.length + passing.length, heightAt)
-  // Guests (population.js) have their own pair of instanced shapes, made
-  // when the first comes. A guest's `detail` is how near they must be to
-  // be drawn in full; the place sets it to keep the full figures few.
-  let farGuests = null
-  const guestRoom = 48
-  const detailOf = (s) => s.detail ?? detail
+  // Everyone not near enough to Will for a figure of their own is drawn
+  // together: the town's people, its guests (population.js) and the crowd
+  // that fills the street (crowd/throng.js), if the place has one. Within
+  // `detail` metres of him the nearest `full` people have their own.
+  const guestRoom = 48 + span.guests
+  let filled = null
+  const farPeople = distant(crowd, folk.length + passing.length + guestRoom + span.most + 40, heightAt)
+  const view = { x: 0, y: 0, z: 0, dx: 0, dz: 0, known: false }
+  // `within` is that distance as it stands, and `s.close` says who has a
+  // figure of their own on show.
+  let within = detail
   // Faces near enough to read are built at the same detail as Will's.
   const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
   // A figure takes about twenty milliseconds to build, more than a frame.
@@ -160,19 +166,23 @@ export function town(spec) {
   const begin = (s) => performerSteps(crowd, streetProfile(s.d, s.job, s.carry), s.carry, fineFaces)
   function built(f, s) {
     f.task = trade?.(f.actor, s) || null
-    f.hide()
-    s.waiting = false
+    tuck(f)
     return (figures[s.index] = f)
+  }
+  // A figure not on show is taken out of the scene, where every bone of
+  // it would be placed again each frame.
+  function tuck(f) {
+    f.hide()
+    f.actor.root.removeFromParent()
+    f.body = {}
   }
   // This person's figure, now: the one put by, the one being made brought
   // to its end, or a new one made in one go.
   function fetchActor(s) {
     if (figures[s.index]) return figures[s.index]
-    s.waiting = false
     const kept = parked.get(s.index)
     if (kept) {
       parked.delete(s.index)
-      kept.body = {}
       return (figures[s.index] = kept)
     }
     let steps
@@ -194,8 +204,9 @@ export function town(spec) {
     const f = figures[s.index]
     if (!f) return
     scene.released?.(s, f)
-    f.hide()
+    tuck(f)
     figures[s.index] = null
+    s.close = false
     s.feet = null
     parked.set(s.index, f)
     if (parked.size > 10) {
@@ -205,7 +216,7 @@ export function town(spec) {
     }
   }
   function release(s) {
-    s.waiting = false
+    s.close = false
     if (making?.s === s) making = null
     const kept = parked.get(s.index)
     if (kept) {
@@ -221,11 +232,10 @@ export function town(spec) {
     s.feet = null
   }
   const visibleFolk = () => [...folk, ...passing, ...guests].filter((s) => !s.away)
-  let onStreet = visibleFolk(),
-    regulars = onStreet
+  let onStreet = visibleFolk()
+  const ranks = []
   function crowdChanged() {
     onStreet = visibleFolk()
-    regulars = guests.length ? onStreet.filter((s) => !s.guest) : onStreet
   }
   function roadCompany(leaving = false) {
     let change = false
@@ -251,7 +261,6 @@ export function town(spec) {
   function admit(row, zone) {
     const s = world.admit(row, zone)
     if (figures[s.index]) release(s)
-    farGuests ??= distant(crowd, guestRoom, heightAt)
     crowdChanged()
     return s
   }
@@ -259,6 +268,7 @@ export function town(spec) {
     if (!s?.guest || s.gone) return
     if (focus === s) focus = null
     release(s)
+    farPeople.forget(s)
     world.dismiss(s)
     crowdChanged()
   }
@@ -348,6 +358,7 @@ export function town(spec) {
   }
   // Pose a figure from its person: feet, body, trade, height and shadow.
   function dress(f, s, act, clock, elapsed, level = 1) {
+    if (s.index && !f.actor.root.parent) crowd.add(f.actor.root)
     let phase = clock - (s.since || 0)
     s.face = f.task?.face(clock, act, phase)
     // Each shoe is set on the ground under it, so feet meet a slope.
@@ -427,6 +438,11 @@ export function town(spec) {
           prep: 0,
         }
         dress(figures[s.index], q, 'talk', uiTime, dt)
+        if (!s.close) {
+          // Their figure was made for this talk: take them from the crowd.
+          s.close = true
+          farPeople(onStreet, will, sim.clock + acc, within, { view, also: filled?.people })
+        }
       }
       return
     }
@@ -468,38 +484,48 @@ export function town(spec) {
       drawn.to.copy(actor.root.position)
       drawn.live = true
     }
+    drawFar(dt, will)
     between(dt)
   }
   // One step of the people, drawn by how far each is from `eye`: Will,
   // or the boat he is watching from.
   function townsfolk(eye) {
+    // Where the street is full, the range is drawn in to hold no more than
+    // the nearest `full`.
+    ranks.length = 0
+    for (const s of onStreet) {
+      const d = distance(s, eye)
+      s.off = d > 3 && d < detail + 4 && behind(s)
+      if (d < detail && !s.off) ranks.push(d)
+    }
+    if (ranks.length > full) ranks.sort((a, b) => a - b)
+    const room = ranks.length > full ? max(4.5, ranks[full]) : detail
+    within += clamp(room - within, -0.06, 0.03)
     // The nearest person in range with no figure yet, or about to come
-    // into range. Until theirs is built they are drawn as the far walkers
-    // are (`waiting`, read by distant.js).
+    // into range. Until theirs is built they are drawn with the crowd.
     let next = null,
       nextAt = Infinity
     for (const s of onStreet) {
       const d = distance(s, eye)
-      const has = figures[s.index]
-      if (!has && d < detailOf(s) + 5 && d < nextAt) {
+      const f = figures[s.index]
+      if (!f && !s.off && d < within + 3 && d < nextAt) {
         next = s
         nextAt = d
       }
-      if (d >= detailOf(s)) {
-        s.waiting = false
-        if (d > 38) park(s)
-        else has?.hide()
+      if (!f || s.off || d >= within + (s.close ? 1.2 : 0)) {
+        if (s.close && f) tuck(f)
+        s.close = false
+        if (d > 20) park(s)
         continue
       }
-      if (!has) {
-        s.waiting = true
-        continue
+      if (!s.close) {
+        if (!s.unseen && !inStep(s)) continue
+        s.close = true
       }
-      const f = has
       // Keep passing figures and their shadows moving every tick even
       // where the more expensive bone solve runs at a lower frequency.
       const root = f.actor.root
-      if (d > 16 && root.visible && f.body.feet && Math.round(sim.clock / DT) % 3 !== s.index % 3) {
+      if (d > 7 && root.visible && f.body.feet && Math.round(sim.clock / DT) % 2 !== s.index % 2) {
         root.position.x = f.shadow.position.x = s.x
         root.position.z = f.shadow.position.z = s.z
         root.rotation.y = f.shadow.rotation.y = s.angle
@@ -507,37 +533,63 @@ export function town(spec) {
       }
       const elapsed = s.clock - f.body.clock
       dress(f, s, s.action, sim.clock, elapsed > 0 ? Math.min(0.083, elapsed) : DT)
+      s.landing = 0
     }
     // A figure put by costs nothing to bring back. Otherwise the nearest
-    // is begun once the one in hand is done, and the one in hand gets two
-    // steps of its making, or six when its person is close enough for the
-    // far shape to show as one.
-    if (next && parked.has(next.index)) show(fetchActor(next), next, nextAt)
+    // is begun once the one in hand is done, and the one in hand gets a
+    // step of its making, or two when its person is at arm's length.
+    if (next && parked.has(next.index)) fetchActor(next)
     else if (next && !making) making = { s: next, steps: begin(next) }
     if (!making) return
     const s = making.s,
       d = distance(s, eye)
-    if (s.away || figures[s.index] || d > detailOf(s) + 14) {
+    if (s.away || figures[s.index] || d > within + 8) {
       making = null
       return
     }
-    for (let i = d < 9 ? 6 : 2; i > 0; i--) {
+    for (let i = d < 3.5 ? 2 : 1; i > 0; i--) {
       const step = making.steps.next()
       if (!step.done) continue
       making = null
-      show(built(step.value, s), s, d)
+      built(step.value, s)
       break
     }
   }
-  function show(f, s, d) {
-    if (d < detailOf(s)) dress(f, s, s.action, sim.clock, DT)
+  // Out of the picture, where the crowd's drawing does for a shadow. `unseen`
+  // is kept, for they may change to a figure of their own before they are
+  // seen again without waiting for a step.
+  function behind(s) {
+    if (!view.known) return false
+    const x = s.x - view.x, z = s.z - view.z
+    const ahead = (x * view.dx + z * view.dz) / (hypot(x, z) || 1)
+    s.unseen = ahead < 0.62
+    return ahead < (s.close ? 0.4 : 0.52)
+  }
+  // Someone walking changes from the crowd's drawing to a figure of their
+  // own as a foot comes down, so that the stride goes on: footing.js starts
+  // a walker on that beat when told which foot has landed (`landing`).
+  function inStep(s) {
+    s.landing = 0
+    if (s.speed < 0.4 || !Number.isFinite(s.phase)) return true
+    const beat = sin(s.phase - 1.005)
+    s.held = (s.held || 0) + 1
+    if (Math.abs(beat) < 0.965 && s.held < 45) return false
+    s.held = 0
+    s.landing = Math.sign(beat)
+    return true
   }
   // What follows a frame's steps: the walkers too far to model, one more
   // figure made ready, then the place's own things.
   function around(steps, eye, away) {
-    farWalkers(regulars, eye, sim.clock, detail)
-    if (farGuests) farGuests(guests, eye, sim.clock, detail)
     scene.frame?.(steps, eye, away)
+  }
+  // The crowd moves on every frame, whether or not a step fell in it.
+  function drawFar(dt, eye) {
+    if (filled) {
+      const near = view.known && hypot(view.x - eye.x, view.z - eye.z) < 14
+      filled.update(dt, near ? view : eye, near ? view : null)
+    }
+    farPeople(onStreet, eye, sim.clock + acc, within, { view, also: filled?.people })
   }
   // Will goes elsewhere (`on`), or comes back. While he is away the
   // people keep their day, no one gives way to him, and the place is
@@ -546,8 +598,7 @@ export function town(spec) {
     will.away = on
     if (!on) return
     roadCompany(true)
-    farWalkers(regulars, will, sim.clock, detail)
-    if (farGuests) farGuests(guests, will, sim.clock, detail)
+    farPeople(onStreet, will, sim.clock, within, { also: filled?.people })
     releaseAttention()
     aim(false)
     if (focus) figures[focus.index].body = {}
@@ -575,9 +626,10 @@ export function town(spec) {
       townsfolk(eye)
     }
     if (steps) around(steps, eye, true)
+    drawFar(dt, eye)
     for (const a of onStreet) {
       const f = figures[a.index]
-      if (f) f.actor.root.visible = distance(a, eye) < detailOf(a) && !!f.body.feet && (!scene.shown || scene.shown(a, eye))
+      if (f) f.actor.root.visible = a.close && !!f.body.feet && (!scene.shown || scene.shown(a, eye))
     }
   }
   // What Will can act on now: a ladder, a thing to pick up, the place's
@@ -615,6 +667,8 @@ export function town(spec) {
   // Once per drawn frame: whether the place's guides show, the line Will
   // hears best (returned for the place to show), and which figures show.
   function update(cam, mode, hidden) {
+    const e = cam.matrixWorld.elements, flat = hypot(e[8], e[10]) || 1
+    Object.assign(view, { x: cam.position.x, y: cam.position.y - (heightAt?.(cam.position.x, cam.position.z) || 0), z: cam.position.z, dx: -e[8] / flat, dz: -e[10] / flat, known: true })
     const shown = !mode && !hidden
     aim(shown)
     if (mode) return null
@@ -624,7 +678,7 @@ export function town(spec) {
       if (!figures[a.index]) continue
       const root = figures[a.index].actor.root
       root.visible =
-        distance(a, will) < detailOf(a) &&
+        !!a.close &&
         !!figures[a.index].body.feet &&
         hypot(a.x - cam.position.x, a.z - cam.position.z) > 0.59 &&
         (!scene.shown || scene.shown(a, will))
@@ -660,7 +714,7 @@ export function town(spec) {
   }
   // The detailed figures now in view, for playtest cameras.
   const portraits = () =>
-    onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job, s.id])
+    onStreet.filter((s) => s.close).map((s) => [figures[s.index].actor, s.name, s.job, s.id])
   // What the pointer can name here that moves: the people, the place's
   // own creatures (`scene.things`) and the things Will can pick up.
   const cards = new WeakMap()
@@ -679,7 +733,18 @@ export function town(spec) {
     props.pointed(out)
     return out
   }
+  // Fill the street with people (crowd/throng.js), or empty it.
+  function fill(host) {
+    filled?.clear()
+    filled = host && throng({ ...host, hand: farPeople.hand, forget: farPeople.forget }, spec.seed)
+    return filled
+  }
+  // Where a body may stand out of doors, and where a building is.
+  const stands = (x, z, r) => (!ground.free || ground.free(x, z, r, 0)) && world.road.clear({ x, z }, r) && !indoors(x, z) && !site?.swimmable?.(x, z)
+  const builtAt = (x, z) => indoors(x, z) || !world.road.clear({ x, z }, 0)
   function dispose() {
+    filled?.clear()
+    farPeople.crowd.dispose()
     props.remember()
     props.dispose()
     for (const s of folk) release(s)
@@ -702,12 +767,17 @@ export function town(spec) {
     aboard,
     admit,
     dismiss,
+    fill,
+    stands,
+    built: builtAt,
+    // The crowd as it is now, for tests.
+    throng: () => filled,
     stride,
     near,
     update,
     // Trade and conversation can follow the same person through a crowd.
     // Never fetch a new actor for a person who is out of range or at home.
-    actorFor: (s) => (!s.away && distance(s, will) < detailOf(s) ? figures[s.index]?.actor : null),
+    actorFor: (s) => (!s.away && s.close ? figures[s.index]?.actor : null),
     talkTo(s) {
       if (talk && onStreet.includes(s) && distance(s, will) <= 2.56 && world.road.line(s, will, 0.018)) greet(s)
     },
