@@ -9,6 +9,9 @@
 //   kind  'noise'  a crash, bark or shout        loud: 0 to 1
 //         'spill'  food on the ground            food: 'apples', 'offal', 'grain', …; until: time it is gone
 //         'ball'   a ball or bowl in play        vx, vz
+//         'kick'   a foot put to a ball          vx, vz: the way it is sent. Whoever
+//                                                keeps the ball moves it and says so
+//                                                with a 'ball' event
 //         'chase'  a hue and cry                 target: who or what is pursued
 //         'fight'  dogs, or people, at odds
 //         'fall'   somebody knocked down

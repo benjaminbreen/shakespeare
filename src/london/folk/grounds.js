@@ -40,6 +40,10 @@ export function groundAreas(spots, graph) {
     } else if (k === 'scaffold') {
       out.push({ x: s.x, z: s.z, r: s.r + 12 })
       way(s, 2)
+    } else if (k === 'pitch') {
+      // The loose layer's football ground: players follow the ball over it.
+      out.push({ x: s.x, z: s.z, r: s.r })
+      way(s, 2)
     }
   }
   return out

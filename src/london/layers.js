@@ -31,7 +31,9 @@
 //                       Push them when the layer is made, before any geometry.
 //                       Kinds so far: 'market' (with goods: 'flesh', 'fish', …),
 //                       'linen', 'tenters', 'butts', 'innyard', 'churchyard',
-//                       'laystall', 'alley' (bowling), 'conduit'
+//                       'laystall', 'conduit', 'bridge', 'ditch', 'scaffold',
+//                       'alley' (bowling), 'skittles', 'stall' (apples),
+//                       'pitch' (the ground round a football)
 //   toPlace(x, z)       a point in the numbers of the place's town and sim
 //   fromPlace(x, z)     and back
 //   turn                add to a heading in quarter axes for a place heading

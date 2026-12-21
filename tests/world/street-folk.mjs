@@ -224,6 +224,44 @@ for (const [name, x, z, test] of [
 }
 console.log('Inside the grounds’ solids:', inside.length ? inside.join('; ') : 'nobody')
 
+// A ball kicked in Fleet Street: apprentices run to it and kick it on. The
+// test keeps the ball here, as the loose layer does in the town.
+{
+  at(-27, -520, Math.PI)
+  run(8)
+  const { put } = layer.debug()
+  for (let i = 0; i < 4; i++) put('apprentice', -27 + i, -516 - i * 1.5).humour = 'merry'
+  const ball = { x: -27, z: -512, vx: 0, vz: 0 }
+  let kicks = 0
+  const kickers = new Set()
+  const off = stir.on((e) => {
+    if (e.kind !== 'kick' || Math.hypot(e.x - ball.x, e.z - ball.z) > 1.3) return
+    kicks++
+    kickers.add(e.by)
+    ball.vx = e.vx
+    ball.vz = e.vz
+    ball.told = 0
+  })
+  let players = 0
+  stir.emit({ kind: 'ball', x: ball.x, z: ball.z, t: world.sim.clock, vx: 0, vz: 0, r: 14, by: 'will' })
+  run(26, () => {
+    // The ball rolls and slows, stays in the street, and says where it is.
+    const k = Math.max(0, 1 - 1.4 / 60)
+    const nx = ball.x + ball.vx / 60, nz = ball.z + ball.vz / 60
+    if (plan.street(nx, nz, 0) && !solid(nx, nz, 0.2)) ball.x = nx, ball.z = nz
+    else ball.vx = -ball.vx * 0.5, ball.vz = -ball.vz * 0.5
+    ball.vx *= k
+    ball.vz *= k
+    if ((ball.told = (ball.told ?? 0) + 1) % 30 === 1)
+      stir.emit({ kind: 'ball', x: ball.x, z: ball.z, t: world.sim.clock, vx: ball.vx, vz: ball.vz, r: 14, by: 'ball' })
+    players = Math.max(players, live().filter((q) => q.street.act?.kind === 'kick').length)
+  })
+  off()
+  assert(players >= 1, 'nobody joined the football in Fleet Street')
+  assert(kicks >= 2, 'the players kicked the ball only ' + kicks + ' times')
+  console.log('Football in Fleet Street:', players, 'players,', kicks, 'kicks by', kickers.size)
+}
+
 // Dusk empties the shops and brings out the watch; night leaves few.
 world.day(1)
 at(-32, -290, Math.PI)

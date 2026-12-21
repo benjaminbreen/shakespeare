@@ -207,7 +207,8 @@ export function rules(api) {
   }
 
   // Ball, spill, noise, fall and fight from any layer.
-  let ball = null
+  let ball = null,
+    ballRest = 0
   function heardStir(e) {
     const t = sim.clock
     if (e.kind === 'noise') {
@@ -225,8 +226,12 @@ export function rules(api) {
     else if (e.kind === 'fall') pending.push(() => fall(e, t))
     else if (e.kind === 'fight') pending.push(() => fight(e, t))
     else if (e.kind === 'ball') {
-      ball = { x: e.x, z: e.z, vx: e.vx || 0, vz: e.vz || 0, t, by: e.by }
-      if (!ball.play) pending.push(() => kickabout(t))
+      // A game in play only learns where the ball now is.
+      if (ball?.play) Object.assign(ball, { x: e.x, z: e.z, vx: e.vx || 0, vz: e.vz || 0, t, by: e.by })
+      else if (t >= ballRest) {
+        ball = { x: e.x, z: e.z, vx: e.vx || 0, vz: e.vz || 0, t, by: e.by }
+        pending.push(() => kickabout(t))
+      }
     } else if (e.kind === 'chase' && !live.has(e.by) && !live.has(e.target)) {
       // A dog after a cat, a boy after a pig: those near stop and point.
       pending.push(() => {
@@ -283,9 +288,10 @@ export function rules(api) {
     heard('fight', e.x, e.z, 16, t)
   }
   function kickabout(t) {
-    if (!ball || world.period !== 0) return
+    if (!ball || ball.play || world.period !== 0) return
     ball.play = true
     ball.from = t
+    ball.next = t + 0.6
     let n = 0
     for (const p of near(ball.x, ball.z, 20, (q) => free(q) && (young(q) || q.street.kind === 'journeyman'))) {
       if (n >= 4) break
@@ -311,6 +317,25 @@ export function rules(api) {
         say(p, pick(book.shout.ball), 'laugh', 2)
       }
     }
+    // Whoever reaches the ball kicks it on: to another player, to Will if
+    // he stands near, or up the street. The ball's keeper moves it.
+    if (t >= ball.next && age > 0.35) {
+      const at = players.find((p) => hypot(p.x - bx, p.z - bz) < 0.9)
+      if (at) {
+        const will = world.will
+        const to = players.filter((p) => p !== at && hypot(p.x - bx, p.z - bz) > 3.5)
+        const dw = will && !will.away ? hypot(will.x - bx, will.z - bz) : 99
+        if (dw > 3.5 && dw < 16) to.push(will, will)
+        const aim = to.length && random() < 0.75 ? to[floor(random() * to.length)] : null
+        const tx = aim ? aim.x : bx + (bx - at.x) * 9 + (random() - 0.5) * 4,
+          tz = aim ? aim.z : bz + (bz - at.z) * 9 + (random() - 0.5) * 4
+        const far = hypot(tx - bx, tz - bz)
+        const way = Math.atan2(tx - bx, tz - bz) + (random() - 0.5) * 0.45
+        const v = min(8, max(3.6, 2.6 + far * 0.45))
+        stir.emit({ kind: 'kick', x: bx, z: bz, vx: sin(way) * v, vz: cos(way) * v, t, r: 2, by: at.id })
+        ball.next = t + 0.9
+      }
+    }
     // A householder or the watch drives them off after a while.
     const cop = near(bx, bz, 20, watch)[0]
     const elder = cop || (t - ball.from > 14 ? near(bx, bz, 15, (q) => !young(q) && q.street.kind !== 'journeyman' && free(q) && q.street.post)[0] : null)
@@ -322,6 +347,7 @@ export function rules(api) {
       for (const p of players) act(p, 'scatter', t + 3, { goal: { x: p.x + (p.x - bx) * 2, z: p.z + (p.z - bz) * 2 } })
       ball.play = false
       ball = null
+      ballRest = t + 20
     }
   }
 

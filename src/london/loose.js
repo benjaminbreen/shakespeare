@@ -181,6 +181,8 @@ export function loose(context) {
   for (const p of places)
     if (p.kind === 'pins') spots.push({ kind: 'skittles', x: p.x, z: p.z, a: p.angle, r: p.length / 2 })
     else if (p.kind === 'stall') spots.push({ kind: 'stall', x: p.x, z: p.z, a: p.angle, r: 1.5, goods: 'apples' })
+    // The open ground round a football, where a game may run.
+    else if (p.kind === 'ball') spots.push({ kind: 'pitch', x: p.x, z: p.z, a: 0, r: 24 })
   const solids = places.flatMap((p) => p.plan.solids)
   const greens = []
   for (const p of places)
@@ -788,11 +790,48 @@ export function loose(context) {
     }
   }
 
+  // A foot put to the ball by somebody other than Will (stir 'kick'). The
+  // football within reach takes the blow on the next step; one that has
+  // rolled out of the kicker's reach says where it is instead.
+  const kicks = []
+  const unkick = stir.on((e) => {
+    if (e.kind === 'kick' && kicks.length < 8) kicks.push(e)
+  })
+  function kicked() {
+    const t = host.sim.clock
+    for (const e of kicks.splice(0)) {
+      let ball = null, least = 14
+      for (const { p } of entries.values()) {
+        if (!p || p.kind !== 'ball' || p.held || p.gone || p.mode === 'float' || p.mode === 'sink') continue
+        const d = hypot(p.x - e.x, p.z - e.z)
+        if (d < least) ball = p, least = d
+      }
+      if (!ball) continue
+      if (least < 1.3 && (ball.lift ?? 0) < 0.6) {
+        const v = hypot(e.vx, e.vz)
+        ball.vx = ball.pvx = e.vx
+        ball.vz = ball.pvz = e.vz
+        ball.vy = 0.5 + v * 0.14
+        ball.mode = 'air'
+        ball.byWill = false
+        ball.kicker = e.by
+        field.update(ball)
+        field.wake(ball)
+        host.effect('thud', ball, min(0.6, 0.2 + v * 0.05))
+      }
+      stir.emit({ kind: 'ball', x: ball.x, z: ball.z, t, vx: ball.vx, vz: ball.vz, r: 14, by: ball.kicker ?? e.by })
+    }
+  }
+
   const layer = {
     update(p, instant) {
       wx = p.x
       wz = p.z
-      if (!host) return
+      if (!host) {
+        kicks.length = 0
+        return
+      }
+      if (kicks.length) kicked()
       const dt = 1 / 60
       clock += dt
       if (instant || clock - lastCheck > 0.25) {
@@ -876,6 +915,7 @@ export function loose(context) {
     },
     dispose() {
       this.detach()
+      unkick()
     },
     // For tests and the debug hook.
     debug: () => ({
