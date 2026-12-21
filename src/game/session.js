@@ -83,6 +83,8 @@ export const G = {
   p: null,
   moving: 0,
   ride: null,
+  // A hired horse while Will sits it (src/game/riding.js), else null.
+  mount: null,
   dock: 0,
   stroke: 0,
   inspecting: false,

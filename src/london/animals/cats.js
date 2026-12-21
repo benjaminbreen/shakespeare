@@ -184,7 +184,8 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
           const want = dw < 9 && abs(turn) < 1.8 ? clamp(turn, -1.1, 1.1) : 0.6 * sin(t * 0.13 + c.sit.seed * 9) ** 5
           c.look += (want - c.look) * clamp(dt * 2.5)
           // A cat on a low sill gets down when Will comes running at it.
-          if (!c.ledge.high && dw < 1.6 && (will.speed || 0) > 2.2) {
+          // Or is shooed: Will walking right up to it.
+          if (!c.ledge.high && ((dw < 1.6 && (will.speed || 0) > 2.2) || dw < 0.9)) {
             const l = refuge(c, ledges(c), will)
             if (l) goTo(c, l, true, t)
           } else if (t > c.next && dw > 5 && !c.ledge.high) {

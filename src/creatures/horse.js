@@ -77,15 +77,21 @@ const hind = { S: [-0.62, 0.08], upper: 0.375, lower: 0.416, cannon: 0.343, x: 0
 const pastern = { len: 0.256, slope: 0.56 }
 const trunkY = 1.12
 // Footfalls in a four-beat walk: left hind, left fore, right hind, right fore.
+// In a trot the legs move in diagonal pairs: left hind with right fore,
+// right hind with left fore (`trot`, the same phase counted in strides).
 const order = [
-  { side: -1, fore: false, at: 0 },
-  { side: -1, fore: true, at: 0.25 },
-  { side: 1, fore: false, at: 0.5 },
-  { side: 1, fore: true, at: 0.75 },
+  { side: -1, fore: false, at: 0, trot: 0 },
+  { side: -1, fore: true, at: 0.25, trot: 0.5 },
+  { side: 1, fore: false, at: 0.5, trot: 0.5 },
+  { side: 1, fore: true, at: 0.75, trot: 1 },
 ]
 // A walk's stride is about 1.1 times the height at the withers, and each foot
 // is on the ground for 62 percent of it.
 export const walk = { stride: 1.72, duty: 0.62 }
+// A working trot: a longer stride, each foot down for about 40 percent of it.
+// A horse goes over into it above about 2.2 m/s (for its size); the street
+// teams never go so fast, so only a ridden horse trots.
+export const trot = { stride: 2.5, duty: 0.4, from: 2.2, to: 2.9 }
 // The neck from its root to the poll, and the slope of the face below.
 const neckLine = [
   [0, 1.27, 0.62],
@@ -211,6 +217,7 @@ function skeleton(root, make, P) {
   const tail3 = at(tail2, 0, -0.24, 0, -0.06)
   const legs = order.map((o) => ({
     ...o,
+    walkAt: o.at,
     L: o.fore ? fore : hind,
     upper: at(root, 0, 0, 0),
     lower: at(root, 0, 0, 0),
@@ -822,6 +829,7 @@ export function rider(model) {
   r()
   let cycle = 0,
     moving = 0,
+    trotting = 0,
     stood = 0,
     first = true,
     sway = 0
@@ -853,8 +861,12 @@ export function rider(model) {
     bodyGround = body.ground
     place(body)
     const speed = body.speed / size
-    const { stride, duty } = walk
     moving = first ? unit(speed / 0.5) : lerp(moving, unit(speed / 0.5), 1 - exp(-dt * 6))
+    const goTrot = unit((speed - trot.from) / (trot.to - trot.from))
+    trotting = first ? goTrot : lerp(trotting, goTrot, 1 - exp(-dt * 3))
+    const stride = walk.stride + (trot.stride - walk.stride) * trotting,
+      duty = walk.duty + (trot.duty - walk.duty) * trotting
+    for (const l of legs) l.at = l.walkAt + (l.trot - l.walkAt) * trotting
     if (first) {
       for (const l of legs) {
         const [hx, hz] = home(l)
@@ -879,8 +891,8 @@ export function rider(model) {
     const gait = tau * cycle
     const lean = sin(gait) * moving
     trunk.position.set(
-      0.014 * sin(gait + 0.6) * moving + act.shift * 0.02,
-      trunkY + 0.018 * cos(2 * gait) * moving - 0.035 * act.rest - 0.01 * act.lower,
+      0.014 * sin(gait + 0.6) * moving * (1 - trotting) + act.shift * 0.02,
+      trunkY + (0.018 + 0.03 * trotting) * cos(2 * gait) * moving - 0.035 * act.rest - 0.01 * act.lower,
       0,
     )
     trunk.rotation.set(0.012 * sin(2 * gait + 1.2) * moving, 0.03 * sin(gait + 0.4) * moving, 0.028 * lean - 0.045 * act.rest * act.restSide + 0.012 * act.shift)

@@ -178,7 +178,7 @@ export function droves(root, plan) {
       const look = hypot(will.x - me.x, will.z - me.z) < 6 && abs(turn) < 1.4 ? { yaw: clamp(turn, -1, 1), pitch: 0 } : null
       out.man.update(t, dt, me.x, plan.ground(me.x, me.z), me.z, me.a, out.v, null, look)
     }
-    out.mesh.boundingSphere.center.set(lead.x * 0.5 + me.x * 0.5, 0.8, lead.z * 0.5 + me.z * 0.5)
+    out.mesh.boundingSphere.center.set(lead.x * 0.5 + me.x * 0.5, plan.ground(me.x, me.z) + 0.8, lead.z * 0.5 + me.z * 0.5)
     out.mesh.boundingSphere.radius = front / 2 + 3
     // Gone once the last beast is past the end of the road and Will is not by.
     if (out.s > line.length + 2) {

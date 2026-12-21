@@ -15,6 +15,7 @@ import { say, record, close, help, atlas, menu, toRose, skies } from './panels.j
 import { visit, reset } from './travel.js'
 import { clock, periodAt, reading } from '../world/clock.js'
 import { pause } from './front.js'
+import { rides } from './riding.js'
 
 export function nearby() {
   const { city, ride } = G
@@ -25,12 +26,15 @@ export function nearby() {
     choice = f
   }
   const sm = G.walker.motion
-  if (!sm.swim) {
+  // In the saddle the only offer is to get down (src/game/riding.js).
+  const mounted = !!G.mount
+  if (!sm.swim && !mounted) {
     G.place.offers(G, offer)
     if (!tableware.held && !G.rest) G.thief.offers(offer,label)
   }
-  const windowEntry = !sm.swim && !ride && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
-  roomOffers(offer,label,sm.swim || windowEntry || sm?.air || sm?.climb || sm?.grip)
+  const windowEntry = !sm.swim && !ride && !mounted && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
+  if (!mounted) roomOffers(offer,label,sm.swim || windowEntry || sm?.air || sm?.climb || sm?.grip)
+  if (!windowEntry) rides(offer, !!choice)
   G.target = vitality.down || (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
   if (document.body.classList.contains('swimming') !== !!sm.swim)
     document.body.classList.toggle('swimming', !!sm.swim)
@@ -83,6 +87,7 @@ export function action(key) {
     return
   }
   if (G.walker.motion.swim && ['KeyQ','KeyX','KeyE','KeyC'].includes(key)) return
+  if (G.mount && ['Space','KeyQ','KeyC','KeyY'].includes(key)) return
   if (G.thief.busy && ['Space','KeyQ','KeyX','KeyE','KeyC'].includes(key)) return
   if (roomKey(key)) return
   if (!G.ride && G.props?.held && key === 'KeyQ') return G.props.act()

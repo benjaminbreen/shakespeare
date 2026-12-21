@@ -22,7 +22,7 @@ const pen = 3.4,
   z0 = -326
 const penAt = (i, row, k) => [x0 + i * pen, z0 + row * (2 * pen + 3) + k * pen]
 // The horse rail, the trough and the line horses are shown along.
-const rail = [196, -309, 210, -307]
+export const rail = [196, -309, 210, -307]
 const trough = { x: 203.5, z: -316.5, a: 0.3 }
 const showLine = [
   [189, -304.3],

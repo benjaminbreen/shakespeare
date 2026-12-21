@@ -21,17 +21,10 @@ const A = new T.Vector3(),
   Z = new T.Vector3(),
   m = new T.Matrix4()
 
-// The figure is the same detailed street figure the town's people use: a
-// level-of-detail object that swaps to its near face and clothes when the
-// camera comes close, so a carter seen at two metres has a face.
-// `where` is handed to the census (a rank, a trade) for who this is.
-export function leader(root, seed, kind = 'porter', where = {}) {
-  const slot = 7000 + (seed % 2000)
-  const profile = { ...forGame(kind, slot, where), streetDetail: true, slot }
-  const fine = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
-  const person = makePerson(kind, profile.slot, profile, fine)
-  const shadow = contact(root, 0.95, 0.65, 0.012)
-  root.add(person.root)
+// Seat any street figure astride a horse: Will on a hired hackney uses the
+// same pose as a rider in the traffic. Returns reach (an arm to a point)
+// and ride (the whole seat; see leader().ride below).
+export function astride(person) {
   // The right arm, which is the one nearer a horse led from its near side.
   const right = person.limbs.find((l) => l.d < 0),
     left = person.limbs.find((l) => l.d > 0)
@@ -100,6 +93,48 @@ export function leader(root, seed, kind = 'porter', where = {}) {
     thigh.quaternion.multiply(Q)
     knee.rotation.set(Math.acos(min(1, max(-1, -Y.dot(D)))), 0, 0)
   }
+  function ride(t, dt, seat, a, feet, hands, knees = null, extra) {
+    person.root.position.copy(seat)
+    person.root.rotation.y = a
+    person.update(t, dt, 0, 'sit', undefined, extra)
+    // Settle the seat bones on the saddle.
+    person.root.updateMatrixWorld(true)
+    person.hips.getWorldPosition(P)
+    person.root.position.y += seat.y - P.y + 0.03
+    person.root.updateMatrixWorld(true)
+    for (const [i, limb] of [right, left].entries()) {
+      const { thigh, knee, ankle } = limb
+      if (knees) straddle(limb, knees[i], feet[i])
+      else {
+        hipJoint(person.hips, thigh, A)
+        D.copy(feet[i])
+        person.root.worldToLocal(D)
+        bendLeg(person.hips, thigh, knee, D.x - A.x, A.y - D.y, D.z - A.z, person.L)
+      }
+      aimShoe(thigh, knee, ankle, 0.15, limb.d * -0.2, 0, person.hips)
+    }
+    // A rider sits up: undo the seated slump a little.
+    person.spine.rotation.x *= 0.4
+    if (hands) {
+      reach(hands[0], right)
+      reach(hands[1], left)
+    }
+  }
+  return { reach, ride }
+}
+
+// The figure is the same detailed street figure the town's people use: a
+// level-of-detail object that swaps to its near face and clothes when the
+// camera comes close, so a carter seen at two metres has a face.
+// `where` is handed to the census (a rank, a trade) for who this is.
+export function leader(root, seed, kind = 'porter', where = {}) {
+  const slot = 7000 + (seed % 2000)
+  const profile = { ...forGame(kind, slot, where), streetDetail: true, slot }
+  const fine = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
+  const person = makePerson(kind, profile.slot, profile, fine)
+  const shadow = contact(root, 0.95, 0.65, 0.012)
+  root.add(person.root)
+  const { reach, ride } = astride(person)
   return {
     person,
     profile,
@@ -114,31 +149,7 @@ export function leader(root, seed, kind = 'porter', where = {}) {
     // points, right then left) and the hands at `hands` (the same).
     ride(t, dt, seat, a, feet, hands, knees = null) {
       shadow.visible = false
-      person.root.position.copy(seat)
-      person.root.rotation.y = a
-      person.update(t, dt, 0, 'sit')
-      // Settle the seat bones on the saddle.
-      person.root.updateMatrixWorld(true)
-      person.hips.getWorldPosition(P)
-      person.root.position.y += seat.y - P.y + 0.03
-      person.root.updateMatrixWorld(true)
-      for (const [i, limb] of [right, left].entries()) {
-        const { thigh, knee, ankle } = limb
-        if (knees) straddle(limb, knees[i], feet[i])
-        else {
-          hipJoint(person.hips, thigh, A)
-          D.copy(feet[i])
-          person.root.worldToLocal(D)
-          bendLeg(person.hips, thigh, knee, D.x - A.x, A.y - D.y, D.z - A.z, person.L)
-        }
-        aimShoe(thigh, knee, ankle, 0.15, limb.d * -0.2, 0, person.hips)
-      }
-      // A rider sits up: undo the seated slump a little.
-      person.spine.rotation.x *= 0.4
-      if (hands) {
-        reach(hands[0], right)
-        reach(hands[1], left)
-      }
+      ride(t, dt, seat, a, feet, hands, knees)
     },
     // Walk to (x, y, z) facing a, at `speed`, with the hand at `hand`.
     update(t, dt, x, y, z, a, speed, hand, look) {

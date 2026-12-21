@@ -18,6 +18,8 @@ export const cards = {
   butcherDog: entry('Dog', 'A butcher’s cur', '', 'Butchers kept dogs, and offal brought others. In this plague year the City ordered loose dogs kept in or killed, so the dogs left in the streets belong to someone.'),
   stray: entry('Dog', 'A cur', '', 'A mongrel nosing at a dung heap outside the walls. In plague years the City paid men to kill dogs found loose in the streets.'),
   droverDog: entry('Dog', 'A drover’s cur', '', 'Working dogs kept a drove together on the road and brought back any beast that strayed.'),
+  follower: entry('Dog', 'A cur that has taken to you', '', 'A stray will follow anyone who stands still by it long enough, in hope of scraps, and bark at those who push past.'),
+  hackney: entry('Horse', 'A hackney for hire', '', 'A saddle horse let out by the day or the journey. Inns and hackney men let them to travellers. “Hackneyed”, for something worn by common use, comes from these horses.'),
   innHorse: entry('Horse', 'A saddle horse at an inn', '', 'Left at the inn gate while its rider is within. Inns kept stables and ostlers for travellers’ horses.'),
   carrier: entry('Horse', 'A carrier’s horse', '', 'Carriers came to particular London inns on fixed days from the country towns, with goods and letters, and went back loaded.'),
   conduitHorse: entry('Horse', 'A pack horse at the conduit', '', 'Standing while its man fills his tankards or casks at the conduit.'),

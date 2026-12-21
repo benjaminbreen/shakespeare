@@ -185,6 +185,8 @@ export function startHooks() {
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
       ride: !!G.ride,
+      // A hired horse under Will (src/game/riding.js).
+      mount: G.mount ? { x: G.mount.steed.x, z: G.mount.steed.z, a: G.mount.a, v: G.mount.v, stop: G.mount.stop } : null,
       cam: cam.position.toArray(),
       first: G.first,
       mode: G.mode,

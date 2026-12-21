@@ -60,7 +60,7 @@ try {
 
   // Smithfield.
   await game.at(230, -300, 300)
-  await game.seconds(12)
+  await game.seconds(15)
   const smith = await look('Smithfield')
   check(smith)
   assert.ok(smith.debug.smith, 'Smithfield was not built with Will standing in it')
@@ -81,10 +81,90 @@ try {
   await game.seconds(4)
   await game.at(-110, 330, 90)
   await game.seconds(6)
-  const away = await look('far away')
-  assert.equal(away.debug.smith, null, 'Smithfield was kept after Will left')
-  const left = away.shown.filter((a) => Math.hypot(a.x - 230, a.z + 300) < 120)
-  assert.equal(left.length, 0, `Kept around Smithfield after Will left: ${JSON.stringify(left)}`)
+  const gone = await look('far away')
+  assert.equal(gone.debug.smith, null, 'Smithfield was kept after Will left')
+  const kept = gone.shown.filter((a) => Math.hypot(a.x - 230, a.z + 300) < 120)
+  assert.equal(kept.length, 0, `Kept around Smithfield after Will left: ${JSON.stringify(kept)}`)
+
+  // Riding: hire a hackney on Fleet Street, ride it east along the street,
+  // run it at a house front, get down and walk on.
+  await game.at(-27, -470, 180)
+  await game.seconds(6)
+  const foot = async (keys, secs) => {
+    const a = (await game.state()).p
+    await game.hold(keys, secs)
+    const b = (await game.state()).p
+    return Math.hypot(b[0] - a[0], b[2] - a[2])
+  }
+  const walked = (await foot(['w'], 3)) / 3
+  await game.at(-27, -515, 0)
+  await game.seconds(4)
+  const horse = await game.page.evaluate(() => {
+    const tr = window.streetAnimals.city.parts.traffic
+    const t = tr.teams.find((q) => q.kind === 'rider' && q.state === 'parked' && !q.spot?.mounted)
+    if (!t) return { none: tr.teams.map((q) => [q.kind, q.state, q.spot?.inn?.name, q.hide]) }
+    // Into the middle of the street, facing east along it, with the other
+    // teams taken off so that the way is clear (it stops for them; see below).
+    Object.assign(t, { x: -27, z: -512, a: 0, fresh: true })
+    for (const [i, q] of tr.teams.entries()) if (q !== t) tr.retire(i)
+    return { x: t.x, z: t.z, a: t.a }
+  })
+  assert.ok(horse && !horse.none, 'No hackney stood for hire near Fleet Street: ' + JSON.stringify(horse))
+  await game.at(horse.x + 0.95, horse.z, -90)
+  await game.steps(4)
+  const offer = await game.page.evaluate(() => document.getElementById('use').textContent)
+  assert.match(offer, /Hire the horse/, 'Standing by the hackney offers ' + offer)
+  await game.key('e', 4)
+  let q = await game.state()
+  assert.ok(q.mount, 'E by the hackney did not put Will in the saddle')
+  const from = [q.mount.x, q.mount.z]
+  // At a trot until 30 m along, slowing among people as it must.
+  await game.page.keyboard.down('Shift')
+  await game.page.keyboard.down('w')
+  let rode = 0,
+    took = 0,
+    fastest = 0
+  while (rode < 30 && took < 25) {
+    await game.seconds(1)
+    took++
+    q = await game.state()
+    rode = Math.hypot(q.mount.x - from[0], q.mount.z - from[1])
+    fastest = Math.max(fastest, q.mount.v)
+  }
+  await game.page.keyboard.up('w')
+  await game.page.keyboard.up('Shift')
+  await game.seconds(2)
+  q = await game.state()
+  assert.ok(rode >= 30, `The horse went ${rode.toFixed(1)} m along Fleet Street in ${took} s, not 30`)
+  assert.ok(fastest > walked * 1.5, `Riding (at most ${fastest.toFixed(2)} m/s) is no faster than walking (${walked.toFixed(2)} m/s)`)
+  assert.ok(Math.hypot(q.p[0] - q.mount.x, q.p[2] - q.mount.z) < 0.6, 'Will did not move with the horse')
+  // Turn left, towards the houses on the north side, and keep on.
+  await game.hold(['a'], 1.8)
+  await game.hold(['w'], 8)
+  const before = await game.state()
+  await game.hold(['w'], 2)
+  q = await game.state()
+  const crept = Math.hypot(q.mount.x - before.mount.x, q.mount.z - before.mount.z)
+  assert.ok(crept < 0.3, `The horse went on ${crept.toFixed(2)} m into the houses`)
+  const inWall = await game.page.evaluate((m) => window.streetAnimals.city.map.solid(m.x, m.z, 0.1), q.mount)
+  assert.ok(!inWall, 'The horse stands inside a house')
+  // Get down: Will stands free beside the horse and walks off.
+  await game.key('e', 4)
+  q = await game.state()
+  assert.equal(q.mount, null, 'E in the saddle did not put Will down')
+  // Only where it stands: the team itself holds the horse's whole model.
+  const left = await game.page.evaluate(() => {
+    const t = window.streetAnimals.city.parts.traffic.teams.find((t) => t.state === 'left')
+    return t ? { x: t.x, z: t.z } : null
+  })
+  assert.ok(left, 'The horse was not left standing')
+  const gap = Math.hypot(q.p[0] - left.x, q.p[2] - left.z)
+  assert.ok(gap > 0.6 && gap < 2.5, `Will got down ${gap.toFixed(2)} m from the horse`)
+  const solid = await game.page.evaluate((p) => window.streetAnimals.city.map.solid(p[0], p[2], 0.25), q.p)
+  assert.ok(!solid, 'Will got down into a wall')
+  const away = (await foot(['s'], 1.5)) + (await foot(['d'], 1.5))
+  assert.ok(away > 1, `Will could not walk after getting down (${away.toFixed(2)} m)`)
+  game.log(`walked ${walked.toFixed(2)} m/s, rode 30 m in ${took} s, at most ${fastest.toFixed(2)} m/s`)
 
   assert.deepEqual(problems, [], problems.slice(0, 12).join('\n'))
   game.log(`seen near Will at most: ${JSON.stringify(seen)}`)

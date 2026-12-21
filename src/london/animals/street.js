@@ -19,11 +19,12 @@ import { warm } from '../../creatures/beasts.js'
 import { blocked } from '../../places/place.js'
 import { rng } from '../../motion.js'
 import { prepareCats } from './cats.js'
-import { prepareSmithfield, centre as smithCentre } from './smithfield.js'
+import { prepareSmithfield, centre as smithCentre, rail } from './smithfield.js'
+import { stables } from '../../creatures/mounts.js'
 import { behaviour } from './behave.js'
 import { cards } from './cards.js'
 
-const { hypot, min, max, floor, sin, cos, PI } = Math
+const { hypot, min, max, floor, sin, cos, atan2, abs, PI } = Math
 
 // How far around Will the streets are alive, and how far he must go before
 // the roads are worked out again.
@@ -44,6 +45,20 @@ export function streetAnimals(ctx, map, host) {
   const layout = () => host.layout?.() || []
   const free = (x, z) => !map.solid(x, z, 0.25) && !blocked(layout(), x, z, 0.25)
   const open = (x, z) => free(x, z)
+  // The nearest open ground to (x, z): beside a dung heap or a pump rather
+  // than on it. The street layers build their walls, heaps and stalls a
+  // square at a time, so a spot is checked when an animal is sent to it.
+  function clearOf(x, z, rad = 0.3) {
+    if (!map.solid(x, z, rad)) return [x, z]
+    for (let ring = 0.6; ring < 4; ring += 0.6)
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * PI * 2 + ring
+        const px = x + sin(a) * ring,
+          pz = z + cos(a) * ring
+        if (!map.solid(px, pz, rad)) return [px, pz]
+      }
+    return null
+  }
   // Sounds go to the town; barks and the like also go to stir (behave.js).
   let behave = null
   const effect = (name, s) => {
@@ -142,7 +157,7 @@ export function streetAnimals(ctx, map, host) {
     droveBack.attach(effect)
     pets.attach(effect, layout)
     stock.attach(effect)
-    behave = behaviour({ map, traffic, droves: [droveOut, droveBack], pets, cats, stock, smith: () => smith, emit: effect, ground, open, clock: () => host.sim?.clock || 0 })
+    behave = behaviour({ map, traffic, droves: [droveOut, droveBack], pets, cats, stock, smith: () => smith, emit: effect, ground, open, clock: () => host.sim?.clock || 0, people: () => host.sim?.people || [] })
   }
   const job = build()
   let ready = false
@@ -224,6 +239,14 @@ export function streetAnimals(ctx, map, host) {
       if ((floor(inn.x * 7 + inn.z * 3) & 1) === 0)
         list.push(standAt(key + ':cart', () => ({ kind: 'cart', at: [inn.x + sin(inn.a) * 6, inn.z + cos(inn.a) * 6], a: inn.a, hours: [0], carrier: true })))
     }
+    // A hackney for hire at Smithfield's horse rail, between the two tied.
+    if (map.id === 'city' && hypot(smithCentre[0] - x, smithCentre[1] - z) < reach) {
+      const [rx, rz, RX, RZ] = rail
+      // It stands along the rail, saddled and ready to go.
+      const along = atan2(RX - rx, RZ - rz),
+        across = along - PI / 2
+      list.push(standAt('smith:hire', () => ({ kind: 'rider', at: [rx + (RX - rx) * 0.52 - sin(across) * 3.6, rz + (RZ - rz) * 0.52 - cos(across) * 3.6], a: along, hours: [0, 1], mounted: false, inn: true, hire: 'Smithfield' })))
+    }
     for (const c of [...map.conduits, ...map.spotsOf('conduit')]) {
       if (hypot(c.x - x, c.z - z) > reach) continue
       const key = 'conduit:' + c.x.toFixed(1) + ':' + c.z.toFixed(1)
@@ -233,9 +256,33 @@ export function streetAnimals(ctx, map, host) {
     // No more than two stand at once, the nearest, so most of the pool
     // keeps moving; the horse at an inn gate comes first.
     const keep = list
-      .filter((s) => free(s.at[0], s.at[1]))
+      .filter((s) => {
+        // A stall or heap may have been built on the spot since: stand
+        // beside it, or not at all.
+        if (free(s.at[0], s.at[1])) return true
+        const at = clearOf(s.at[0], s.at[1], 0.6)
+        if (at && free(...at)) s.at = at
+        return !!at
+      })
       .sort((a, b) => hypot(a.at[0] - x, a.at[1] - z) + (a.inn ? 0 : 40) - hypot(b.at[0] - x, b.at[1] - z) - (b.inn ? 0 : 40))
       .slice(0, 2)
+    // A saddle horse waits at the inn gate even when every team is out:
+    // the farthest rider out of Will's sight is taken off for it.
+    for (const spot of keep) {
+      if (spot.kind !== 'rider' || traffic.teams.some((q) => q.spot === spot && q.state !== 'off')) continue
+      if (traffic.teams.some((q) => q.kind === 'rider' && q.state === 'off' && !q.build)) continue
+      let far = -1,
+        most = 45
+      for (const [i, q] of traffic.teams.entries()) {
+        if (q.kind !== 'rider' || q.state !== 'go') continue
+        const d = hypot(q.x - x, q.z - z)
+        if (d > most) {
+          most = d
+          far = i
+        }
+      }
+      if (far >= 0) traffic.retire(far)
+    }
     traffic.stand(keep)
     if (jump) pending = { x, z, routes }
   }
@@ -318,7 +365,13 @@ export function streetAnimals(ctx, map, host) {
       d.card = i === 2 ? 'mastiff' : i === 3 ? 'spaniel' : spot.road && flesh.includes(spot) ? 'butcherDog' : 'stray'
       // A chained mastiff keeps to its chain's length by the gate.
       const back = i === 2 ? 1.2 : 0
-      const at = [spot.x - sin(spot.a + PI / 2) * back, spot.z - cos(spot.a + PI / 2) * back]
+      const at = clearOf(spot.x - sin(spot.a + PI / 2) * back, spot.z - cos(spot.a + PI / 2) * back)
+      if (!at) {
+        d.home = null
+        d.off = true
+        used.delete(spot)
+        continue
+      }
       d.spot = { at, r: i === 2 ? 1.3 : i === 3 ? 2 : 5, kind: dogKinds[i] }
       d.x = at[0]
       d.z = at[1]
@@ -329,6 +382,22 @@ export function streetAnimals(ctx, map, host) {
     for (const [k, drove] of [droveOut, droveBack].entries()) {
       const dog = pets.dogs[4 + k]
       if (!drove.out && !dog.off && (gone(dog.x, dog.z) || out(dog.x, dog.z))) dog.off = true
+    }
+    // Walls, heaps and stalls built since an animal was put down: it steps
+    // out beside them.
+    for (const d of pets.dogs) {
+      if (d.off || !map.solid(d.x, d.z, 0.1)) continue
+      const at = clearOf(d.x, d.z, 0.25)
+      if (at) [d.x, d.z] = at
+      else d.off = true
+      d.goal = null
+    }
+    for (const a of stock.animals) {
+      if (a.off || !map.solid(a.x, a.z, 0.1)) continue
+      const at = clearOf(a.x, a.z, 0.2)
+      if (at) [a.x, a.z] = at
+      else a.off = true
+      a.goal = null
     }
     // Cats: on sills within sight, apart from each other.
     for (const c of cats.cats) {
@@ -393,11 +462,12 @@ export function streetAnimals(ctx, map, host) {
         a.off = !yard
         if (!yard) continue
         a.area = yard.area
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < 8; k++) {
           a.x = yard.area[0] + r() * (yard.area[1] - yard.area[0])
           a.z = yard.area[2] + r() * (yard.area[3] - yard.area[2])
           if (!map.solid(a.x, a.z, 0.2)) break
         }
+        if (map.solid(a.x, a.z, 0.2)) a.off = true
         a.goal = null
         a.mode = 'feed'
       }
@@ -454,6 +524,106 @@ export function streetAnimals(ctx, map, host) {
     }
   }
 
+  // ---- Horses Will may hire (src/creatures/mounts.js): the saddle horses
+  // standing at inn gates and Smithfield's rail, and any he has left.
+  const hired = new Set()
+  const hireable = (q) => q.kind === 'rider' && q.saddle && !q.hide && ((q.state === 'parked' && !q.spot?.mounted) || q.state === 'left')
+  // Distance from a point to a horse's body, nose to tail.
+  function toBody(q, x, z) {
+    const dx = x - q.x,
+      dz = z - q.z
+    const along = dx * sin(q.a) + dz * cos(q.a),
+      across = dx * cos(q.a) - dz * sin(q.a)
+    const front = q.model.nose * q.size,
+      back = 1.0 * q.size
+    const over = along > front ? along - front : along < -back ? -back - along : 0
+    return hypot(over, max(0, abs(across) - 0.3 * q.size))
+  }
+  function steedOf(i, q) {
+    const own = q.boxes
+    const h = {
+      gone: false,
+      get alive() {
+        return !h.gone && q.state === 'ridden'
+      },
+      get x() {
+        return q.x
+      },
+      get z() {
+        return q.z
+      },
+      get a() {
+        return q.a
+      },
+      size: q.size,
+      nose: q.model.nose * q.size,
+      tail: 1.0 * q.size,
+      width: 0.32 * q.size,
+      ride: (x, z, a, v) => traffic.ride(i, x, z, a, v),
+      seat: (out) => traffic.seat(i, out),
+      get startled() {
+        return !!q.shy && (host.sim?.clock ?? 0) < q.shy.until
+      },
+      shy() {
+        traffic.shy(i, r() < 0.5 ? -1 : 1, 1.2)
+      },
+      ahead(d, side, people = true) {
+        const nx = q.x + sin(q.a) * h.nose,
+          nz = q.z + cos(q.a) * h.nose
+        let best = Infinity
+        const test = (x, z, w) => {
+          const dx = x - nx,
+            dz = z - nz
+          const along = dx * sin(q.a) + dz * cos(q.a)
+          if (along < -0.3 || along > d) return
+          const across = dx * cos(q.a) - dz * sin(q.a)
+          if (abs(across) > side + w) return
+          best = min(best, max(0, along - w))
+        }
+        if (people) {
+          for (const p of host.sim?.people || []) if (!p.away) test(p.x, p.z, 0.25)
+        } else for (const m of mine) if (!own.includes(m)) test(m.x, m.z, min(m.w, m.l))
+        return best
+      },
+      leave() {
+        if (h.gone || q.state !== 'ridden') return
+        traffic.leave(i)
+        hired.delete(h)
+      },
+    }
+    return h
+  }
+  const stable = {
+    near(x, z, within) {
+      if (!ready) return null
+      let best = null
+      for (const [i, q] of traffic.teams.entries()) {
+        if (!hireable(q)) continue
+        const d = toBody(q, x, z)
+        if (d > within || (best && d >= best.d)) continue
+        const label = q.state === 'left' ? 'Mount the horse' : 'Hire the horse'
+        const name = q.spot?.inn?.name || ''
+        const where = q.spot?.hire || (/^the /i.test(name) ? name : 'an inn gate')
+        best = {
+          x: q.x,
+          z: q.z,
+          a: q.a,
+          d,
+          label,
+          where,
+          hire() {
+            traffic.hire(i)
+            const h = steedOf(i, q)
+            hired.add(h)
+            return h
+          },
+        }
+      }
+      return best
+    },
+  }
+  stables.add(stable)
+
   let last = 0,
     cost = 0
   const mine = []
@@ -474,6 +644,9 @@ export function streetAnimals(ctx, map, host) {
       for (const c of cats.cats) if (cats.onGround(c)) add('cat', c.x, c.z)
       for (const a of stock.animals) if (!a.off) add(a.kind, a.x, a.z)
       return shown
+    },
+    get map() {
+      return map
     },
     get parts() {
       return { traffic, droveOut, droveBack, pets, cats, stock, smith }
@@ -519,8 +692,13 @@ export function streetAnimals(ctx, map, host) {
       // Teams far behind Will are taken off the street, and so is one held
       // fast for long where Will is not watching.
       for (const [i, q] of traffic.teams.entries()) {
-        if (q.state === 'off') continue
+        if (q.state === 'off' || q.state === 'ridden') continue
         const dw = hypot(q.x - will.x, q.z - will.z)
+        // A hired horse left far behind is led back to its inn.
+        if (q.state === 'left' && dw > 70) {
+          traffic.retire(i)
+          continue
+        }
         q.stuck = q.state === 'go' && q.v < 0.02 && q.why ? (q.stuck || 0) + dt : 0
         if (dw > far || (q.stuck > 25 && dw > 35)) {
           q.stuck = 0
@@ -594,16 +772,17 @@ export function streetAnimals(ctx, map, host) {
       // The horses standing at inns and conduits have their own cards.
       for (const q of traffic.teams) {
         if (q.state !== 'parked' || q.hide) continue
-        const card = q.spot?.inn ? cards.innHorse : q.spot?.carrier ? cards.carrier : q.spot?.conduit ? cards.conduitHorse : null
+        const card = q.spot?.hire || (q.spot?.inn && !q.spot.mounted) ? cards.hackney : q.spot?.inn ? cards.innHorse : q.spot?.carrier ? cards.carrier : q.spot?.conduit ? cards.conduitHorse : null
         if (!card) continue
         const item = out.findLast((o) => o.x === q.x + sin(q.a) * 0.2 * q.size && o.z === q.z + cos(q.a) * 0.2 * q.size)
         if (item) item.thing = card
       }
     },
-    // Whether a large animal stands at (x, z), in the place's axes.
+    // Whether a large animal stands at (x, z), in the place's axes. The
+    // horse Will is riding does not count: he and it are one body.
     blocked(x, z, rad) {
       for (const m of mine) {
-        if (m.l < 0.5) continue
+        if (m.l < 0.5 || m.ridden) continue
         const dx = x - m.x,
           dz = z - m.z
         const u = dx * cos(m.a) - dz * sin(m.a),
@@ -633,6 +812,8 @@ export function streetAnimals(ctx, map, host) {
       }
     },
     dispose() {
+      stables.delete(stable)
+      for (const h of hired) h.gone = true
       job.return?.()
       smithBuild?.return()
       if (host.sim && host.sim.movers === mine) host.sim.movers = prev || []

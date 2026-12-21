@@ -23,7 +23,7 @@ const { hypot, sin, cos, atan2, min, max, floor, PI, abs } = Math
 const meaty = /offal|meat|flesh|fish|bone|tripe|pie|bread|cheese|bacon|sausage|pudding/
 const drink = /ale|beer|wine|water|milk/
 
-export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit, open, clock }) {
+export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit, open, clock, people = () => [] }) {
   const r = rng(977)
   r()
   const queue = []
@@ -142,6 +142,55 @@ export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit
     }
   }
 
+  // A stray that Will stands still by for a few seconds takes to him: it
+  // follows him for a couple of minutes, keeps up when he rides, and barks
+  // at anyone who pushes past him close.
+  const master = { x: 0, z: 0, a: 0, speed: 0, away: false }
+  let jostled = 0
+  function strays(t, dt, will) {
+    master.x = will.x
+    master.z = will.z
+    master.speed = will.speed || 0
+    if (master.speed > 0.2 && will.vx !== undefined) master.a = atan2(will.vx, will.vz)
+    for (const d of dogs.slice(0, 2)) {
+      if (d.off) continue
+      const dw = hypot(d.x - will.x, d.z - will.z)
+      if (d.owner === master) {
+        if (t > d.leaveAt || dw > 45) {
+          d.owner = null
+          d.card = d.wasCard || d.card
+          d.goal = null
+          note('dog leaves Will')
+        }
+        continue
+      }
+      const still = master.speed < 0.15 && dw < 3 && !d.owner && !(d.task && t < d.task.until)
+      d.trust = still ? (d.trust || 0) + dt : max(0, (d.trust || 0) - dt * 0.5)
+      if (d.trust > 4) {
+        d.trust = 0
+        d.owner = master
+        d.wasCard = d.card
+        d.card = 'follower'
+        d.leaveAt = t + 120
+        d.task = null
+        bark(d, 0.2)
+        note('dog follows Will')
+      }
+    }
+    // Someone brushing past Will while a dog is with him.
+    const own = dogs.find((d, i) => i < 2 && d.owner === master && !d.off)
+    if (!own || t < jostled) return
+    for (const s of people()) {
+      if (s.away || (s.speed || 0) < 0.4 || hypot(s.x - will.x, s.z - will.z) > 0.75) continue
+      jostled = t + 6
+      task(own, [s.x, s.z], 2.6, 1.6, 'chase', { follow: s, near: 0.9 })
+      bark(own)
+      bark(own)
+      note('dog barks at jostler')
+      break
+    }
+  }
+
   function update(t, dt, will, hour) {
     for (const e of queue.splice(0)) handle(e, t)
     for (let i = noises.length - 1; i >= 0; i--) if (t > noises[i].until) noises.splice(i, 1)
@@ -229,12 +278,19 @@ export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit
         }
       }
     }
-    // The chained mastiff: up and at Will when he comes near the gate.
+    // The chained mastiff: up and at Will when he comes near the gate, and
+    // quiet again, back by its post, once he has stepped away.
     const mastiff = dogs[2]
     if (!mastiff.off && mastiff.spot) {
       const [hx, hz] = mastiff.spot.at
       const dw = hypot(will.x - hx, will.z - hz)
+      if (mastiff.roused && dw > 4.6) {
+        mastiff.roused = false
+        task(mastiff, [hx, hz], 0.8, 3, 'settle', { near: 0.3 })
+        note('mastiff quiet')
+      }
       if (dw < 3.8 && !(mastiff.task && mastiff.task.mode === 'guard' && t < mastiff.task.until)) {
+        mastiff.roused = true
         const a = atan2(will.x - hx, will.z - hz)
         task(mastiff, [hx + sin(a) * 1.2, hz + cos(a) * 1.2], 3, 1.6, 'guard', { near: 0.3 })
         if (t > (mastiff.yap || 0)) {
@@ -243,6 +299,7 @@ export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit
         }
       }
     }
+    strays(t, dt, will)
     // Barking at Will running close past.
     if ((will.speed || 0) > 2.6 && t > barkedAt + 5)
       for (const d of street)

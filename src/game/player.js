@@ -9,6 +9,7 @@ import { G, PI, sin, cos, hypot, min, max, clamp, vec } from './session.js'
 import { scene } from './stage.js'
 import { regard, steady, tiltRange } from './camera.js'
 import { roam } from './panels.js'
+import { ride as rideHorse, seat as seatRider, unseat } from './riding.js'
 
 // A figure made in the Character Lab, or a whole company, arrives in the link.
 export let fitting, wardrobe
@@ -43,6 +44,8 @@ export const inRoom = () => {
 }
 
 export function place(x, z, a, tilt, level, onFoot = false) {
+  // Any warp of Will takes him out of the saddle first.
+  unseat()
   if (G.rest) G.rest = G.will.restPose = null
   if (!onFoot) steady()
   // Setting down also tells a house which floor Will is on.
@@ -62,6 +65,12 @@ const afloat = vec()
 export function walk(dt) {
   const { town, p } = G
   if (town.world.period !== G.period) town.day(G.period)
+  // On a hired horse the horse carries him (src/game/riding.js). A talk or
+  // the wherry puts him down first.
+  if (G.mount) {
+    if (G.ride || G.mode === 'speech') unseat()
+    else return rideHorse(dt, held)
+  }
   // Aboard, Will is out of the town. It goes on as seen from the boat.
   if (G.ride) {
     town.apart(dt, G.will.root.getWorldPosition(afloat))
@@ -119,6 +128,7 @@ export function walk(dt) {
 // Will seated on a ride: in the wherry, his feet on the boards.
 export function pose(dt) {
   const { will, ride, t, avatarShade } = G
+  if (G.mount) seatRider(dt)
   if (!ride) return
   will.update(t, dt, 0, 'sit', undefined, { look: regard(), ...G.thief.face })
   ride.seat()

@@ -253,6 +253,10 @@ export function* prepareTraffic(root, plan) {
     t.state = 'off'
     show(t, false)
   }
+  // A horse Will has hired: 'ridden' while he sits it (he moves it, with
+  // ride() below), 'left' where he got down. Neither is driven, cleared at
+  // the turn of the hour or given back its own rider here.
+  const kept = (t) => t.state === 'ridden' || t.state === 'left'
   // A team left standing at a spot the place names: a cart on a wharf, a
   // horse at an inn door.
   function park(t, spot) {
@@ -423,14 +427,14 @@ export function* prepareTraffic(root, plan) {
     const c = t.size
     const w = t.kind === 'pack' ? 0.64 * c : 0.4 * c
     const middle = (t.model.nose - 0.94) / 2
-    out.push({ x: t.x + sin(t.a) * middle * c, z: t.z + cos(t.a) * middle * c, a: t.a, w, l: (t.model.nose - middle) * c, room, speed: t.v, top: 2 })
+    out.push({ x: t.x + sin(t.a) * middle * c, z: t.z + cos(t.a) * middle * c, a: t.a, w, l: (t.model.nose - middle) * c, room, speed: t.v, top: 2, ridden: t.state === 'ridden' })
     if (t.wagon) {
       const wg = t.wagon
       const mid = (wg.back + wg.nose) / 2,
         half = (wg.nose - wg.back) / 2
       out.push({ x: wg.x + sin(wg.a) * mid, z: wg.z + cos(wg.a) * mid, a: wg.a, w: wg.halfWidth, l: half, room, speed: t.v, top: 2 })
     }
-    out.push({ x: t.man_.x, z: t.man_.z, a: t.a, w: 0.2, l: 0.2, room: 0.05, speed: t.v, top: 2 })
+    if (!kept(t)) out.push({ x: t.man_.x, z: t.man_.z, a: t.a, w: 0.2, l: 0.2, room: 0.05, speed: t.v, top: 2 })
     return out
   }
   function place(t, dt, will, detail) {
@@ -450,7 +454,11 @@ export function* prepareTraffic(root, plan) {
     const d = hypot(will.x - t.x, will.z - t.z)
     // A rider sits his horse, unless it stands at a door and he has got down.
     const mounted = t.kind === 'rider' && !(t.state === 'parked' && !t.spot?.mounted)
-    if (mounted) {
+    if (kept(t)) {
+      // Will rides it, or has left it standing: its own rider is not by.
+      t.man.visible = false
+      t.far = false
+    } else if (mounted) {
       t.man_.x = t.x
       t.man_.z = t.z
       t.man_.a = t.a
@@ -516,9 +524,10 @@ export function* prepareTraffic(root, plan) {
         period = hour
         // A change of the hour clears the street, and the teams that stand
         // at this hour take their places.
-        for (const team of teams) retire(team)
+        for (const team of teams) if (!kept(team)) retire(team)
         for (const spot of plan.standing || []) {
           if (!(spot.hours || [0, 1, 2]).includes(period)) continue
+          if (teams.some((q) => kept(q) && q.spot === spot)) continue
           const team = teams.find((q) => q.state === 'off' && q.kind === (spot.kind || 'cart'))
           if (team) park(team, spot)
         }
@@ -570,7 +579,8 @@ export function* prepareTraffic(root, plan) {
         const visible = d < 140
         if (visible === team.hide) show(team, visible)
         if (!visible) continue
-        team.mesh.boundingSphere.center.set(team.x - sin(team.a) * 1.4, 1.2, team.z - cos(team.a) * 1.4)
+        // On the ground where it stands: on Bankside that is well below zero.
+        team.mesh.boundingSphere.center.set(team.x - sin(team.a) * 1.4, ground(team.x, team.z) + 1.2, team.z - cos(team.a) * 1.4)
         team.mesh.boundingSphere.radius = 3.4
         // Near teams are walked leg by leg every frame, far ones every fourth.
         team.tick = (team.tick || 0) + 1
@@ -640,7 +650,7 @@ export function* prepareTraffic(root, plan) {
       if (period < 0) return
       for (const spot of list) {
         if (!(spot.hours || [0, 1, 2]).includes(period)) continue
-        if (teams.some((q) => q.state === 'parked' && q.spot === spot)) continue
+        if (teams.some((q) => (q.state === 'parked' || kept(q)) && q.spot === spot)) continue
         const team = teams.find((q) => q.state === 'off' && !q.build && q.kind === (spot.kind || 'cart'))
         if (team) park(team, spot)
       }
@@ -669,6 +679,44 @@ export function* prepareTraffic(root, plan) {
       if (t.hide) show(t, true)
       t.fresh = true
     },
+    // Hire a standing saddle horse: from now Will moves it. `leave` stands
+    // it where it is; `ride` sets where it is and how fast it goes; `seat`
+    // gives the saddle, stirrups, knees and hands (world points) for the
+    // figure on it.
+    hire(i) {
+      const t = teams[i]
+      t.route = null
+      t.state = 'ridden'
+      t.v = 0
+      t.shy = null
+      if (t.hide) show(t, true)
+    },
+    leave(i) {
+      const t = teams[i]
+      t.state = 'left'
+      t.v = 0
+    },
+    ride(i, x, z, a, v) {
+      const t = teams[i]
+      t.x = x
+      t.z = z
+      t.a = a
+      t.v = v
+    },
+    seat(i, out) {
+      const t = teams[i]
+      if (!t.saddle) return false
+      const trunk = t.model.trunk
+      trunk.updateWorldMatrix(true, false)
+      frame.copy(trunk.matrixWorld).multiply(unrest.copy(trunk.userData.rest).invert())
+      out.seat.set(...t.saddle.seat).applyMatrix4(frame)
+      t.saddle.stirrups.forEach((p, k) => out.feet[k].set(...p).applyMatrix4(frame))
+      t.saddle.knees.forEach((p, k) => out.knees[k].set(...p).applyMatrix4(frame))
+      for (const [k, e] of [-1, 1].entries()) out.hands[k].set(e * 0.1, 1.7, 0.42).applyMatrix4(frame)
+      if (out.bit) bridle(t.model, out.bit, 1)
+      return true
+    },
+    team: (i) => teams[i],
     // For the checks: a route's number, how far along it a spot lies, the
     // point in front of a horse's nose, and whether a spot is inside a team.
     route: (id) => routes.findIndex((q) => q.id === id),

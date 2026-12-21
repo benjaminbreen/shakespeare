@@ -308,6 +308,10 @@ function frame(dt) {
       will.root.visible = false
     } else {
       anchor.y += inspecting ? 1.43 * will.root.scale.y : ride ? 1.33 : 1.32
+      // In the saddle (src/game/riding.js) the camera stands higher and
+      // farther back, to take in the horse.
+      const mounted = G.mount ? 1 : 0
+      anchor.y += 0.2 * mounted
       if (swimming) anchor.y = max(anchor.y, water + 0.26)
       // Give a low target some space beside the body. During the swing
       // move to a three-quarter view so the rope stays clear of the lens.
@@ -457,7 +461,7 @@ function frame(dt) {
           ? 5.48 * styleBack
           : roofed
             ? min(2.81 + 0.64 * duel, zoom)
-            : max(1.53, zoom * styleBack - 0.42 * overShoulder + 0.76 * rail + 0.32 * duel - 1.25 * throughWindow)
+            : max(1.53 + 1.6 * mounted, zoom * styleBack * (1 + 0.4 * mounted) - 0.42 * overShoulder + 0.76 * rail + 0.32 * duel - 1.25 * throughWindow)
       if (ride) {
         arm.reset()
         through = 0

@@ -80,6 +80,22 @@ Dogs bark at droves passing, at Will running past and at cats. A barking dog is 
 
 **How sure.** Medium. Keeping of pigs and fowl in the suburbs is well attested; the number and where they wander is a judgement.
 
+## Riding a hired horse
+
+**What is shown.** A saddled hackney waits unattended at an inn gate on the streets, and one at the Smithfield rail. Standing by it, Will gets the offer "Hire the horse" (or "Mount the horse" for one he left). E puts him in the saddle and E again gets him down. The horse walks, and trots with Shift. It takes a moment to move off and to stop, turns in an arc, backs out of a tight spot, slows to a walk among people (who step aside for it as for any horse), stops short of carts and beasts, and shies if run at one. It will not go into a doorway, up steps, into the water, through a passage narrower than about 2 m, onto the bridge, through a gate out of the district, or into the old market rectangle at Cheapside, where it says the press is too great. Will is put down at once by a change of place, a conversation, a wherry or a save; if there is no room beside the horse he is told so and stays up. A horse he leaves stands where he left it and can be ridden again; once he is far off, it goes back to the stable's keeping.
+
+**What it rests on.** Hiring a horse for a journey was ordinary: hackney men let saddle horses by the day or the stage, and inns kept stables and ostlers for them. "Hackney" meant a riding horse and, from the late fourteenth century, a horse let for hire; "hackneyed", for something worn by common use, comes from it. The trot and walk speeds (about 2 m/s and 4 m/s) are ordinary horse gaits.
+
+**Choices.** No rented horse in the market rectangle, whose people and stalls run on rules of their own. No gallop: nobody galloped through the City's streets. The horse has no owner or price in the game yet; "hiring" is a word on the prompt.
+
+**How sure.** High that horses were hired at inns. Low for leaving one unattended at a gate for a stranger to take, which is a game convenience.
+
+## Dogs and Will
+
+A stray that Will stands still beside for four seconds takes to him. It follows him for two minutes, keeping up when he rides, and barks at and runs at anyone who pushes past him close. The chained mastiff stops barking and goes back to its post once Will steps away. A cat on a low stall board gets down if he walks right up to it or runs past.
+
+There is no throwing of food: nothing Will can throw is food, and the things he throws send no event the dogs can hear.
+
 ## How the animals notice each other
 
 Each of these comes from simple rules in `animals/behave.js`, so they combine without being scripted:
@@ -98,4 +114,5 @@ The layer listens for the shared events `noise`, `spill`, `ball`, `chase`, `fall
 - Performing animals. Banks's horse Marocco was shown in London in the early 1590s, sometimes at the Bell Savage. A possible special scene.
 - Bears and baiting mastiffs at Paris Garden on Bankside. These belong with the bear garden, not the street.
 - Kites and ravens on the dung heaps, and rats.
+- Dogs chasing the football, and butchers' curs and kites at the flesh-market stalls of the grounds layer.
 - Market days and the Friday horse market.
