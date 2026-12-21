@@ -8,6 +8,7 @@ import { Frame, stocks } from './craft.js'
 import { building } from './building.js'
 import { sign } from './effects.js'
 import { Skyline, skylineMaterial } from '../west/skyline.js'
+import { castAsOne } from '../world/chunks.js'
 
 export function frontages(root, district, horizon = 148) {
   const cells = spatialCells(), query = cells.viewer()
@@ -139,6 +140,8 @@ export function frontages(root, district, horizon = 148) {
     } while (instant && row.next < row.lots.length)
     if (row.next === row.lots.length) {
       b.complete()
+      // One caster for the row in place of one for each material.
+      castAsOne(b.g)
       row.build = null
       row.detail = b.g
       row.detail.visible = row.dist < 40

@@ -12,6 +12,7 @@ import { Frame, stocks } from '../places/craft.js'
 import { channels, circuit } from './plan.js'
 import { smithfield } from './smithfield.js'
 import { dressing } from './dressing.js'
+import { tiled } from '../world/chunks.js'
 
 const {ceil,floor,hypot,abs,min,max}=Math
 // The quarters that stand now, so a place's town can find its streets.
@@ -183,6 +184,8 @@ export function buildQuarter(root,id) {
     masonry(district,plan)
     fences=smithfield(district,fall,channelSurface)
   }
+  // The wall's batch runs the whole circuit.
+  tiled(district)
   // The long streets use the same houses, near and far, as Cheapside
   // (places/fronts.js). A lot here is centred on its footprint; the
   // builder's origin is the middle of the street wall.

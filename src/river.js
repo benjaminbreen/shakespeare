@@ -202,6 +202,39 @@ export function day(scene, renderer) {
   )
   const lastEye = vec(), lastAngle = new T.Quaternion()
   let lastWater, reflectedAt = -Infinity
+  // Where the shadow box stood when its map was last drawn, and whether
+  // this frame is one that draws it.
+  const shadowAt = vec(), shadowEye = vec()
+  let shadowTurn = false
+  // Whether any of the water came through to the picture. Houses hide the
+  // river from most City streets, and its mirror is a second drawing of
+  // the whole town. The graphics card counts the water's pixels as it
+  // draws them, and the answer for a frame arrives a frame or two later.
+  const gl = renderer.getContext()
+  const sighting = { query: null, open: false, waiting: false, at: -Infinity, known: false, eye: null }
+  function watch(mesh) {
+    if (mesh.userData.sighted || !gl.createQuery) return
+    mesh.userData.sighted = true
+    // Drawn after the town, so that houses standing before the water have
+    // already hidden it, both from the count and from the water's shader.
+    if (!mesh.renderOrder) mesh.renderOrder = 1
+    const before = mesh.onBeforeRender, after = mesh.onAfterRender
+    mesh.onBeforeRender = function (r, s, camera) {
+      before.apply(this, arguments)
+      if (camera !== sighting.eye || sighting.open || sighting.waiting) return
+      sighting.query ??= gl.createQuery()
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, sighting.query)
+      sighting.open = true
+    }
+    mesh.onAfterRender = function () {
+      if (sighting.open) {
+        gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
+        sighting.open = false
+        sighting.waiting = true
+      }
+      after.apply(this, arguments)
+    }
+  }
   const u = {
     time: val(0),
     clouds: val(clouds),
@@ -368,6 +401,19 @@ export function day(scene, renderer) {
       target.addScaledVector(axis, Math.round(s / pitch) * pitch - s)
     }
     light.position.copy(light.target.position).addScaledVector(u.sunDir.value, 67)
+    // At a walk the shadow map is drawn afresh on every other frame. The
+    // town stands still and a walker moves two centimetres in a sixtieth
+    // of a second, so nothing shows, and half the casters' draw calls are
+    // saved. At a run, on horseback or in a boat the shadow at Will's feet
+    // would trail him by a hand's breadth on the held frames, so then it is
+    // drawn every frame. A frame that has carried the box far, by a journey
+    // or a door, draws it at once. The map keeps the matrix it was drawn
+    // with, so a held map and its lookups always agree.
+    shadowTurn = !shadowTurn
+    const hurried = shadowEye.distanceToSquared(cam.position) > 0.045 ** 2
+    shadowEye.copy(cam.position)
+    const shadowDue = shadowTurn || hurried || !light.shadow.map || shadowAt.distanceToSquared(target) > 9
+    if (shadowDue) shadowAt.copy(target)
     if (district) district.light(t, cam, lamps)
     else
       lamps.forEach((l, j) => {
@@ -461,7 +507,19 @@ export function day(scene, renderer) {
       Math.abs(lastAngle.dot(cam.quaternion)) < 0.9999 ||
       !cam.projectionMatrix.equals(mirror.projectionMatrix) ||
       Math.abs(dusk - previousDusk) > 0.03
-    const refresh = visible && (changed || t - reflectedAt + 0.0001 >= interval)
+    watch(surfaceMesh)
+    sighting.eye = cam
+    if (sighting.waiting && gl.getQueryParameter(sighting.query, gl.QUERY_RESULT_AVAILABLE)) {
+      if (gl.getQueryParameter(sighting.query, gl.QUERY_RESULT)) sighting.at = t
+      sighting.waiting = false
+      sighting.known = true
+    }
+    // While the water is hidden its mirror is kept only loosely up to
+    // date, twice a second, so the first glimpse round a corner is not of
+    // a view taken long ago. Once it shows, the next frame takes it afresh.
+    const shown = !sighting.known || t < sighting.at || t - sighting.at < 0.3
+    const refresh = visible && (shown ? changed || t - reflectedAt + 0.0001 >= interval
+      : lastWater !== surfaceMesh || t < reflectedAt || t - reflectedAt >= 0.5)
     if (refresh) {
       lastWater = surfaceMesh
       reflectedAt = t
@@ -480,11 +538,11 @@ export function day(scene, renderer) {
         pond.pond.visible = false
       }
       sea.visible = false
+      // The mirror leaves the shadow map to the view, unless there is none.
       renderer.shadowMap.autoUpdate = !light.shadow.map
       renderer.setRenderTarget(reflected)
       renderer.render(scene, mirror)
       renderer.setRenderTarget(null)
-      renderer.shadowMap.autoUpdate = true
       sea.visible = inView
       if (pond) pond.pond.visible = true
     }
@@ -496,12 +554,16 @@ export function day(scene, renderer) {
     // Only the camera changes between it and the player's view.
     const update = scene.matrixWorldAutoUpdate
     if (refresh) scene.matrixWorldAutoUpdate = false
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = shadowDue
     try {
       finish(scene, cam, room ? 1.05 : 0.94, air * (1 - 0.8 * high), lightMode, paved && !room,
         (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t,
         u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
     } finally {
       scene.matrixWorldAutoUpdate = update
+      // Other views on this renderer keep their own shadows up to date.
+      renderer.shadowMap.autoUpdate = true
     }
   }
 }

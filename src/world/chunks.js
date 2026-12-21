@@ -1,22 +1,26 @@
-// A long merged mesh is drawn whole whenever any of it is in view. Split
-// it into pieces along z, so the renderer can leave out the pieces behind
-// the camera, and a range test can hide those lost in the haze. The pieces
-// share the original's vertices and differ only in their triangles.
+// A long merged mesh is drawn whole whenever any of it is in view, and
+// again in the sun's shadow map whenever any of it touches the shadow box.
+// Split it into pieces, so the renderer can leave out the pieces behind the
+// camera and outside the shadow box, and a range test can hide those lost
+// in the haze. The pieces share the original's vertices and differ only in
+// their triangles.
 import * as T from 'three'
 
 const box = new T.Box3(), v = new T.Vector3()
 
-// Replace `mesh` under its parent with pieces `size` metres long. Returns
-// the pieces, each with `centre` and `radius` in the mesh's own space, or
-// the mesh itself when it is too small to be worth it.
-export function chunked(mesh, size = 110, least = 6000) {
+// Replace `mesh` under its parent with pieces `size` metres long: strips
+// along z, or squares over x and z when `square` is set. Returns the
+// pieces, each with `centre` and `radius` in the mesh's own space, or the
+// mesh itself when it is too small to be worth it.
+export function chunked(mesh, size = 110, least = 6000, square = false) {
   const g = mesh.geometry, index = g?.index, pos = g?.attributes.position
   const whole = [mesh]
   if (!index || !pos || !mesh.parent || index.count < least * 3 || g.groups.length || g.morphAttributes.position) return whole
   if (g.drawRange.start !== 0 || g.drawRange.count < index.count) return whole
   const buckets = new Map(), at = index.array
   for (let i = 0; i < at.length; i += 3) {
-    const k = Math.floor((pos.getZ(at[i]) + pos.getZ(at[i + 1]) + pos.getZ(at[i + 2])) / 3 / size)
+    const kz = Math.floor((pos.getZ(at[i]) + pos.getZ(at[i + 1]) + pos.getZ(at[i + 2])) / 3 / size)
+    const k = square ? Math.floor((pos.getX(at[i]) + pos.getX(at[i + 1]) + pos.getX(at[i + 2])) / 3 / size) * 4096 + kz : kz
     let b = buckets.get(k)
     if (!b) buckets.set(k, (b = []))
     b.push(at[i], at[i + 1], at[i + 2])
@@ -29,6 +33,9 @@ export function chunked(mesh, size = 110, least = 6000) {
     piece.setIndex(new T.BufferAttribute(new (pos.count > 65535 ? Uint32Array : Uint16Array)(tri), 1))
     box.makeEmpty()
     for (const i of tri) box.expandByPoint(v.fromBufferAttribute(pos, i))
+    // Cloth that the wind moves in the shader reaches a little past its
+    // resting place.
+    box.expandByScalar(0.6)
     piece.boundingBox = box.clone()
     piece.boundingSphere = box.getBoundingSphere(new T.Sphere())
     const m = new T.Mesh(piece, mesh.material)
@@ -54,6 +61,109 @@ export function chunked(mesh, size = 110, least = 6000) {
   // The index alone was the original's own; the vertices live on.
   g.setIndex(null)
   return out
+}
+
+// Split every large merged surface under `root` into squares `size` metres
+// across. A builder's batch for one street or one market can be two
+// hundred metres long. Whole, it is drawn in full from one end of it and
+// sent whole through the shadow map from a street away. Only the plain
+// batches the builders name 'Surface · …' are taken: nothing skinned,
+// instanced or redrawn by a hook of its own.
+const plain = T.Object3D.prototype.onBeforeRender, unshadowed = T.Object3D.prototype.onBeforeShadow
+export function tiled(root, { size = 56, least = 8000, span = 70 } = {}) {
+  const found = []
+  root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.frustumCulled || !o.name.startsWith('Surface · ')) return
+    if (o.onBeforeRender !== plain || o.onBeforeShadow !== unshadowed || Array.isArray(o.material)) return
+    const g = o.geometry
+    if (!g?.index || g.index.count < least * 3) return
+    if (!g.boundingSphere) g.computeBoundingSphere()
+    if (g.boundingSphere.radius >= span) found.push(o)
+  })
+  let pieces = 0
+  for (const o of found) pieces += chunked(o, size, least, true).length
+  return { split: found.length, pieces }
+}
+
+// A house row is a mesh for each material: plaster, timber, tiles, glass,
+// brick and more. Each is a draw call in the view and another in the sun's
+// shadow map, where the material makes no difference. Gather the triangles
+// of every plain caster under `group` into one mesh that only casts, and
+// let the rest stop casting. The shadows are the same triangles as before.
+// Left to cast for themselves: anything skinned or instanced, cloth the
+// wind moves, cut-out textures, and anything moved by a hook of its own.
+const flip = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide }
+const casters = new Map()
+function caster(side) {
+  if (!casters.has(side)) {
+    // Drawn in the view it writes nothing; in the shadow map it is a caster
+    // like any other. Shared by every group, so never thrown away.
+    const m = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side })
+    m.name = 'Shadow caster'
+    m.dispose = () => {}
+    casters.set(side, m)
+  }
+  return casters.get(side)
+}
+const inverse = new T.Matrix4(), local = new T.Matrix4()
+export function castAsOne(group, least = 2) {
+  const sides = new Map()
+  group.updateWorldMatrix(true, true)
+  group.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || !o.visible || o.isSkinnedMesh || o.isInstancedMesh || o.customDepthMaterial) return
+    if (o.onBeforeRender !== plain || o.onBeforeShadow !== unshadowed) return
+    const m = o.material, g = o.geometry
+    if (!m || Array.isArray(m) || m.alphaTest > 0 || m.transparent || !m.visible || !g?.attributes.position) return
+    if (g.morphAttributes.position || m.name === 'Shadow caster') return
+    // The side its shadow is drawn from, and the plain material that gives
+    // the same.
+    const side = flip[m.shadowSide ?? flip[m.side]]
+    if (!sides.has(side)) sides.set(side, [])
+    sides.get(side).push(o)
+  })
+  const made = []
+  inverse.copy(group.matrixWorld).invert()
+  for (const [side, list] of sides) {
+    if (list.length < least) continue
+    let points = 0, corners = 0
+    const range = (o) => {
+      const g = o.geometry, all = g.index ? g.index.count : g.attributes.position.count
+      const start = Math.min(all, g.drawRange.start)
+      return [start, Math.min(all - start, g.drawRange.count)]
+    }
+    for (const o of list) {
+      points += o.geometry.attributes.position.count
+      corners += range(o)[1]
+    }
+    const position = new Float32Array(points * 3)
+    const index = new (points > 65535 ? Uint32Array : Uint16Array)(corners)
+    let p = 0, k = 0
+    for (const o of list) {
+      const g = o.geometry, pos = g.attributes.position, [start, count] = range(o)
+      local.multiplyMatrices(inverse, o.matrixWorld)
+      const first = p / 3
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(local)
+        position[p++] = v.x
+        position[p++] = v.y
+        position[p++] = v.z
+      }
+      if (g.index) for (let i = 0; i < count; i++) index[k++] = first + g.index.array[start + i]
+      else for (let i = 0; i < count; i++) index[k++] = first + start + i
+      o.castShadow = false
+    }
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.BufferAttribute(position, 3))
+    geometry.setIndex(new T.BufferAttribute(index, 1))
+    geometry.computeBoundingSphere()
+    const mesh = new T.Mesh(geometry, caster(side))
+    mesh.name = 'Shadow of the whole'
+    mesh.castShadow = true
+    mesh.matrixAutoUpdate = false
+    group.add(mesh)
+    made.push(mesh)
+  }
+  return made
 }
 
 // Show the pieces within `reach` metres of a point on the ground.

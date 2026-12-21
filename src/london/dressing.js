@@ -13,6 +13,7 @@ import * as T from 'three'
 import { Frame, texture } from '../places/craft.js'
 import { doorway as door } from '../places/building.js'
 import { sign, devices } from '../places/effects.js'
+import { castAsOne } from '../world/chunks.js'
 import { rng } from '../world/random.js'
 import { mark } from '../things/labels.js'
 import { wares, foods } from '../things/catalogue.js'
@@ -401,6 +402,8 @@ export function dressing(cell) {
   if (!b.bins.size) return null
   if (b.bins.has('paper')) b.material('paper', paper())
   b.complete()
+  // One caster for the cell in place of one for each material.
+  castAsOne(group)
   return group
 }
 

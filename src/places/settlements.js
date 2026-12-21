@@ -23,6 +23,7 @@ import { frontages } from './fronts.js'
 import { streetEntries } from './entries.js'
 import { streetCargo } from './street-cargo.js'
 import { finishBuild } from '../world/build.js'
+import { tiled } from '../world/chunks.js'
 import { occupancy } from './thresholds.js'
 import { furnishSteps, roomTypes } from './interiors.js'
 import { parish, cross, pulpit } from './landmarks.js'
@@ -727,6 +728,10 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
   b.complete()
   yield
   land.finish()
+  yield
+  // A street's batch runs its whole length. In squares, the far end is
+  // neither drawn from here nor sent through the shadow map.
+  tiled(root)
   yield
   if (house) {
     house.light = yield* houseLight(house, lamps, id === 'windsor')

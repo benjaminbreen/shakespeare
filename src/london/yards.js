@@ -16,6 +16,7 @@ import { rng } from '../world/random.js'
 import { wind } from '../world/air.js'
 import { frame } from '../world/thames.js'
 import { mark } from '../things/labels.js'
+import { castAsOne } from '../world/chunks.js'
 
 const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, PI } = Math
 const side = 64, near = 100, far = 132
@@ -516,6 +517,9 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
 
     yield
     b.complete({}, true)
+    // One caster for the square's walls, pales and sheds in place of one
+    // for each material. The trees that follow cast for themselves.
+    castAsOne(group)
     // The builder's own meshes come first; the grove's follow.
     const own = group.children.length
     if (planted) {
