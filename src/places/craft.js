@@ -702,14 +702,14 @@ export function stocks() {
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
   cobble.shininess = 26
-  cobble.customProgramCacheKey = () => 'cobble-street'
+  cobble.customProgramCacheKey = () => 'cobble-street-2'
   cobble.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, hours: glow })
     s.vertexShader =
-      'varying vec3 mortar;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
+      'attribute vec2 verge;\nvarying vec2 vVerge;\nvarying vec3 mortar;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVerge=verge;\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
-      'uniform sampler2D powder; uniform float waterFilm,hours; varying vec3 mortar;\n' +
+      'uniform sampler2D powder; uniform float waterFilm,hours; varying vec3 mortar; varying vec2 vVerge;\n' +
       muck +
       s.fragmentShader
         .replace(
@@ -720,6 +720,10 @@ export function stocks() {
        vec2 st=vMapUv+.018*sin(yard.yx*1.47)+.012*vec2(hollow,hum(powder,yard*.24));
        vec3 crown=texture2D(normalMap,st).rgb;
        vec3 stones=texture2D(map,st).rgb;
+       // Out in the open the paving of a road has no kerb. Its last stones
+       // are lost in the earth, the joints first. Only whole pixels go, since
+       // two roads lie over each other where they meet.
+       if(vVerge.y>0.&&(vVerge.y-abs(vVerge.x))*1.1+.62*hum(powder,yard*.21)+.3*hum(powder,yard*.9+.2)+.55*(crown.b-.6)<.62) discard;
        float mire;
        float dirt=.28*smoothstep(.05,.52,hollow);
        diffuseColor.rgb*=muck(yard,stones,crown.b,dirt,powder,mire)*(1.-.28*waterFilm);`,

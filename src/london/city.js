@@ -48,7 +48,7 @@ function surfaces(group,roads,plots) {
     const n=ceil(hypot(X-x,Z-z)/grain)
     for(let j=0;j<=n;j++)mark(x+(X-x)*j/n,z+(Z-z)*j/n,r.width/2+2)
   }
-  const bare=new T.Color(0xc7ae8b), sward=new T.Color(0x7f8a3c), shade=new T.Color()
+  const bare=new T.Color(0xae9674), sward=new T.Color(0x7f8a3c), shade=new T.Color()
   // The share of trodden squares round each square, blurred twice, then
   // read between the squares' centres, so the worn ground fades into the
   // grass. Read square by square with a hard threshold, the edge of the
@@ -80,9 +80,12 @@ function surfaces(group,roads,plots) {
     return shade.copy(sward).lerp(bare,k*k*(3-2*k)).getHex()
   }
   function sheet(name,material,draw) {
-    const pos=[],uv=[],color=[],indices=[],tint=new T.Color()
-    function vertex(x,z,y,hex) {
+    const pos=[],uv=[],color=[],verge=[],indices=[],tint=new T.Color()
+    // `off` is how far a point lies from the middle of a road and `half` how
+    // far the road runs, so its paving can break up along the edge.
+    function vertex(x,z,y,hex,off=0,half=0) {
       pos.push(x,fall(x)+y,z)
+      verge.push(off,half)
       uv.push(x/2.4,z/2.4)
       tint.set(hex)
       color.push(tint.r,tint.g,tint.b)
@@ -96,7 +99,7 @@ function surfaces(group,roads,plots) {
         for(let j=0;j<=n;j++) {
           const u=j*length/n+(j===0?-.28:j===n?.28:0)
           const k=pos.length/3
-          for(const v of [-.5,.5])vertex(x+dx*u-dz*v*width,z+dz*u+dx*v*width,y,colour)
+          for(const v of [-.5,.5])vertex(x+dx*u-dz*v*width,z+dz*u+dx*v*width,y,colour,v*width,width/2)
           if(j)indices.push(k-2,k-1,k,k,k-1,k+1)
         }
       }
@@ -114,8 +117,8 @@ function surfaces(group,roads,plots) {
     // A round patch closes the notch on the outside of a bend or a corner.
     function disc(x,z,r,y,colour) {
       const k=pos.length/3
-      vertex(x,z,y,colour)
-      for(let i=0;i<12;i++)vertex(x+Math.cos(i*Math.PI/6)*r,z+Math.sin(i*Math.PI/6)*r,y,colour)
+      vertex(x,z,y,colour,0,r)
+      for(let i=0;i<12;i++)vertex(x+Math.cos(i*Math.PI/6)*r,z+Math.sin(i*Math.PI/6)*r,y,colour,r,r)
       for(let i=0;i<12;i++)indices.push(k,k+1+(i+1)%12,k+1+i)
     }
     // A way is laid a little under the house fronts on either side.
@@ -125,7 +128,7 @@ function surfaces(group,roads,plots) {
     }
     draw(strip,field,way)
     const geo=new T.BufferGeometry()
-    for(const [attr,array,n] of [['position',pos,3],['uv',uv,2],['color',color,3]])
+    for(const [attr,array,n] of [['position',pos,3],['uv',uv,2],['color',color,3],['verge',verge,2]])
       geo.setAttribute(attr,new T.Float32BufferAttribute(array,n))
     geo.setIndex(indices)
     geo.computeVertexNormals()
