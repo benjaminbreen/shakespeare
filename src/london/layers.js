@@ -9,6 +9,7 @@
 //   detach()            when that town goes; the layer keeps its plan
 //   things(out)         push pointer targets, as a place's scene does
 //   blocked(x, z, r)    true where something solid of the layer stands
+//   screens(x, y, z)    true where the layer would hide Will from an eye there
 //   dispose()           the quarter is being put away
 //
 // The context:
@@ -28,10 +29,11 @@
 //                       Kinds so far: 'market' (with goods: 'flesh', 'fish', …),
 //                       'linen', 'tenters', 'butts', 'innyard', 'churchyard',
 //                       'laystall', 'alley' (bowling), 'conduit'
-//   toPlace(x, z)       a point in the axes of the place's town and sim
+//   toPlace(x, z)       a point in the numbers of the place's town and sim
 //   fromPlace(x, z)     and back
 //   turn                add to a heading in quarter axes for a place heading
 //   lift                add to a quarter height for a place height
+//                       (these four change nothing on either bank: see below)
 //
 // The host comes from the place's town (src/town/index.js):
 //
@@ -43,9 +45,10 @@
 //   hour()              0 morning, 1 dusk, 2 night
 //   seed                the game's seed
 //
-// The City's quarter and its place share axes. Southwark's quarter is
-// turned a quarter circle from Bankside's, so a layer that hands points
-// to the sim must convert them.
+// Both towns keep their people in the survey's own numbers: the City's
+// place shares the quarter's axes, and Bankside's town works in the same
+// world numbers although its buildings hang under a turned node. A layer
+// can hand quarter points straight to the sim on either bank.
 //
 // Layers do not import each other. What one does that another should
 // notice goes through stir.js.
@@ -78,6 +81,7 @@ export function layers(context) {
       for (const l of list) l.things?.(out)
     },
     blocked: (x, z, r) => list.some((l) => l.blocked?.(x, z, r)),
+    screens: (x, y, z) => list.some((l) => l.screens?.(x, y, z)),
     dispose() {
       for (const l of list) l.dispose?.()
     },

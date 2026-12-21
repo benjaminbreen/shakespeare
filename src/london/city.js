@@ -254,10 +254,12 @@ export function buildQuarter(root,id) {
     id,bank,district,plan,cells,size,height,solid,spots:[],
     walled:bank?()=>false:walled,
     paved:r=>bank||paved(r),
-    toPlace:bank?(x,z)=>[z-frame.z,frame.x-x]:(x,z)=>[x,z],
-    fromPlace:bank?(x,z)=>[frame.x-z,frame.z+x]:(x,z)=>[x,z],
-    turn:bank?Math.PI/2:0,
-    lift:bank?-frame.y:0,
+    // Both towns keep their people in the same numbers as the survey, so
+    // these change nothing. They stay for the layers that call them.
+    toPlace:(x,z)=>[x,z],
+    fromPlace:(x,z)=>[x,z],
+    turn:0,
+    lift:0,
   })
   let lastX=Infinity,lastZ=Infinity
   function update(p,instant=false) {
@@ -318,6 +320,10 @@ export function buildQuarter(root,id) {
       const [u,v]=bank?toWorld(x,z):[x,z]
       return solid(u,v,r) || lively.blocked(u,v,r)
     },
+    // What stands on the ground beyond the plan's own houses: fences and
+    // whatever the layers have put up. In the quarter's own axes.
+    fenced:(x,z,r=.28)=>fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r) || lively.blocked(x,z,r),
+    screens:(x,y,z)=>lively.screens(x,y,z),
     name:(x,z)=>bank?plan.street(...toWorld(x,z)):plan.street(x,z),
     open(x,z,r=.28) {
       if(bank)return x>=-85+r && x<=435-r && z>=0 && z<=324-r

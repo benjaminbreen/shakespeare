@@ -17,6 +17,7 @@ import { creatures } from '../things/catalogue.js'
 import { S } from '../settings.js'
 import { town } from '../town/index.js'
 import { quarterOf } from '../london/city.js'
+import { limitsFor, inside } from '../world/limits.js'
 const { sin, cos, hypot, abs, min, max, atan2 } = Math
 const $ = (id) => document.getElementById(id)
 const esc = (s) =>
@@ -63,6 +64,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     selectTime = -99,
     bumped = ''
   const coin = purse()
+  const marketLimits = limitsFor('city')
   const people = town({
     site: place,
     inventoryInSnapshot: true,
@@ -92,6 +94,10 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     ui,
     ground: {
       height: heightAt,
+      // Beyond the market's rectangle the surveyed houses, garden walls and
+      // trees are solid to Will through the place's own test, as on every
+      // other walk. Inside it the blocks above already are.
+      free: (x, z, r, y) => inside(marketLimits, x, z) || !ui.footing || ui.footing(x, z, r, y),
       room: place.roomAt,
       // The passage under the tower at the west end counts as indoors.
       covered: (x, z) => Math.abs(x) < 6 && Math.abs(z + 73.5) < 1.5,

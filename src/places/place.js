@@ -54,6 +54,7 @@ import { commons, voice } from './commons.js'
 import { westViews, districtName, landmarks } from '../west/walk.js'
 import { readWalk } from '../cheap/save.js'
 import { quarter } from '../london/plots.js'
+import { quarterOf } from '../london/city.js'
 import { heightAt } from '../world/ground.js'
 import { limitsFor, inside } from '../world/limits.js'
 export { bounds } from '../world/limits.js'
@@ -235,7 +236,7 @@ export function generated(district, game, preparedHouse) {
     swimmable: district.swimmable,
     free(x, z, r, height = 0) {
       if (!inside(limits, x, z) && !district.open?.(x, z, r)) return false
-      if (city && (expansion.obstruction(x,z,r) || greenery().blocked(x,z,r))) return false
+      if (city && (expansion.obstruction(x,z,r) || greenery().blocked(x,z,r) || quarterOf('city')?.fenced(x,z,r))) return false
       if (heist && height < 1.25 && !heist.free(x, z, r)) return false
       return !blocked(r <= .8 ? nearby(x,z) : place.blocks, x, z, r, height) && (!house || household.free(x, z, r))
     },
@@ -257,7 +258,7 @@ export function generated(district, game, preparedHouse) {
     roomAt: district.roomAt,
     // A camera under the ground of a slope is hidden as well.
     walled: (e, p) => district.entries.wall(e) ?? (
-      (city && (bridgeScreen(e.x, e.y, e.z) || !!expansion.obstruction(e.x,e.z,.15))) || e.y < place.groundAt(e.x, e.z) + 0.14 ||
+      (city && (bridgeScreen(e.x, e.y, e.z) || !!expansion.obstruction(e.x,e.z,.15) || quarterOf('city')?.screens(e.x, e.y, e.z))) || e.y < place.groundAt(e.x, e.z) + 0.14 ||
       underRoof(place, e, heist ? e : p) ||
       house?.screens(e) ||
       screened(nearby(e.x,e.z), e.x, e.y, e.z)),

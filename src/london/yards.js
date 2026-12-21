@@ -98,9 +98,10 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
         for (const g of [...gates, len + 9]) {
           const to = min(len, g - 1.3)
           if (to - from > 1.6) {
-            plants.hedge(x + dx * from, z + dz * from, x + dx * to, z + dz * to, 1.5 + 0.5 * r())
+            const tall = 1.5 + 0.5 * r()
+            plants.hedge(x + dx * from, z + dz * from, x + dx * to, z + dz * to, tall)
             planted = true
-            solids.push([x + dx * from, z + dz * from, x + dx * to, z + dz * to, 0.42])
+            solids.push([x + dx * from, z + dz * from, x + dx * to, z + dz * to, 0.42, tall])
           }
           from = g + 1.3
           if (g < len) fieldGate(x + dx * g, z + dz * g, turn)
@@ -120,7 +121,7 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
           b.box(cx, 1.05, cz, w, 2.08, 0.05, 0x5c4a3a, [0, a, 0], 'wood')
           for (const y of [0.35, 1.75]) b.box(cx, y, cz, w - 0.06, 0.07, 0.065, 0x2f2622, [0, a, 0], 'base')
         })
-        if (!ajar) solids.push([x, z, X, Z, 0.08])
+        if (!ajar) solids.push([x, z, X, Z, 0.08, 2.3])
         return
       }
       const high = kind === 'brick' ? tall : tall - 0.55
@@ -138,12 +139,12 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
           }
           u += l
         }
-        if (to - from > 0.3) solids.push([x + dx * from, z + dz * from, x + dx * to, z + dz * to, kind === 'brick' ? 0.2 : 0.08])
+        if (to - from > 0.3) solids.push([x + dx * from, z + dz * from, x + dx * to, z + dz * to, kind === 'brick' ? 0.2 : 0.08, high + 0.2])
         if (g === undefined) break
         const gx = x + dx * g, gz = z + dz * g
         const ajar = len > 9 || hash(gx, gz, 5) < 0.45
         b.local(gx, ground(gx, gz), gz, turn, () => gate(kind, wide[i], high, colour, ajar))
-        if (!ajar) solids.push([gx - dx * wide[i], gz - dz * wide[i], gx + dx * wide[i], gz + dz * wide[i], 0.08])
+        if (!ajar) solids.push([gx - dx * wide[i], gz - dz * wide[i], gx + dx * wide[i], gz + dz * wide[i], 0.08, 1.9])
         from = g + wide[i]
       }
       mark(b, x + dx * len / 2, ground(x, z) + 1, z + dz * len / 2, min(1.6, len / 2), kind === 'brick' ? notes.wall : notes.pale)
@@ -598,9 +599,11 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
       }
     },
     blocked(x, z, r = 0.28) {
-      const i = floor(x / side), j = floor(z / side)
-      for (let u = -1; u <= 1; u++)
-        for (let v = -1; v <= 1; v++) {
+      const i = floor(x / side), j = floor(z / side), reach = r + 1
+      const u0 = x - i * side < reach ? -1 : 0, u1 = (i + 1) * side - x < reach ? 1 : 0
+      const v0 = z - j * side < reach ? -1 : 0, v1 = (j + 1) * side - z < reach ? 1 : 0
+      for (let u = u0; u <= u1; u++)
+        for (let v = v0; v <= v1; v++) {
           const c = squares.get((i + u) * 4096 + j + v)
           if (!c?.solids) continue
           for (const [a, b, A, B, t] of c.solids) {
@@ -609,6 +612,18 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
             if (hypot(x - a - dx * k, z - b - dz * k) < t + r) return true
           }
         }
+      return false
+    },
+    // Whether a wall, pale or shut gate would hide Will from an eye here.
+    screens(x, y, z) {
+      const c = squares.get(floor(x / side) * 4096 + floor(z / side))
+      if (!c?.solids) return false
+      for (const [a, b, A, B, t, top] of c.solids) {
+        if (!top) continue
+        const dx = A - a, dz = B - b, l = dx * dx + dz * dz
+        const k = l ? max(0, min(1, ((x - a) * dx + (z - b) * dz) / l)) : 0
+        if (hypot(x - a - dx * k, z - b - dz * k) < t + 0.16 && y < height(x, z) + top + 0.1) return true
+      }
       return false
     },
     dispose() {

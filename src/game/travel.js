@@ -143,6 +143,9 @@ function raiseCity(fresh, prepared, market) {
     heading: () => G.yaw,
     // The City's solid boxes change with the hour: the booths come down.
     layout: (blocks) => (here.blocks = blocks),
+    // Where Will may stand beyond the market: clear of the surveyed houses,
+    // garden walls and trees.
+    footing: (x, z, r, y) => here.free(x, z, r, y),
   }, market)
   here.town = city
   city.day(G.period)
