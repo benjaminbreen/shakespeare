@@ -151,11 +151,22 @@ if(airFelt>0.){
   chunk.fog_pars_vertex = chunk.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vFogRay;')
   chunk.fog_vertex = chunk.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvFogRay = mvPosition.xyz;')
   chunk.fog_pars_fragment = chunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vFogRay;\n\tuniform vec4 airSun;')
+  // Smoke and vapour lie low. A line of sight that climbs to a steeple leaves
+  // most of them behind, so a tower stands clear over a hazy street.
+  swap(
+    'fog_fragment',
+    'float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );',
+    `float climb = max( 0.0, dot( vFogRay, viewMatrix[ 1 ].xyz ) );
+		float layer = climb / mix( 110.0, 26.0, clamp( airSun.w, 0.0, 1.0 ) );
+		float hazePath = fogDensity * vFogDepth * ( layer > .001 ? ( 1.0 - exp( - layer ) ) / layer : 1.0 );
+		float fogFactor = 1.0 - exp( - hazePath * hazePath );`,
+  )
   swap(
     'fog_fragment',
     'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
     `float toSun = dot( normalize( vFogRay ), airSun.xyz );
 	vec3 hazeColor = fogColor * mix( vec3( 1.0 ), mix( vec3( .77, .87, 1.0 ), vec3( 1.16, 1.0, .77 ), smoothstep( -.75, .95, toSun ) ), airSun.w );
+	hazeColor *= mix( vec3( 1.0 ), vec3( .74, .88, 1.04 ), airSun.w * smoothstep( .02, .3, dot( normalize( vFogRay ), viewMatrix[ 1 ].xyz ) ) * ( 1.0 - .7 * smoothstep( .3, .95, toSun ) ) );
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeColor, fogFactor );`,
   )
   // A triangle of no area has no normal, and its light is not a number. The
