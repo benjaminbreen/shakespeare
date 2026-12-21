@@ -9,11 +9,34 @@ export const bridgeHalf = 2.9
 export const spans = 10
 export const bay = riverWidth / spans
 export const siding = 4.75
-export const pierHalf = 0.96
 export const shopRows = [[1, 2, 2], [2.5, 4.2, 3], [6, 8, 4], [8.5, 9.5, 2]]
 export const stoneGate = [0.19, 0.78]
 export const nonsuch = [4.4, 5.6]
 const gates = [stoneGate, nonsuch]
+
+// The stone piers are broad and stand on wider timber starlings, pointed
+// up and down stream, which choke the stream through each arch. A
+// waterman steered between the starlings, not the piers.
+export const pierHalf = 1.25
+export const starlingHalf = 2.05
+export const starlingReach = 8.4
+// The fifth opening from Southwark has no stone arch. A fixed timber
+// floor and the drawbridge leaf span it; the leaf runs from the pier to
+// the south face of Nonsuch House.
+export const drawbridge = 4
+export const leaf = [drawbridge + pierHalf / bay, nonsuch[0]]
+// Timber footings in the stream, in bridge metres from Southwark (x) and
+// east of the roadway (z): Peter Morice's two waterwheels in the mouths
+// of the first two arches from the City, his water house upstream of the
+// bridge foot, and the City's corn mills on the starlings at Southwark.
+// Each keeps clear of the middle of its arch.
+export const footings = [
+  { name: 'wheel', x: [bay * 9.5 + 0.62, bay * 10 - pierHalf], z: [-8.3, -4.9] },
+  { name: 'wheel', x: [bay * 8.5 + 0.45, bay * 9 - starlingHalf - 0.05], z: [-8.3, -4.9] },
+  { name: 'water house', x: [bay * 9.15, bay * 10 - 1.5], z: [-14.2, -9.45] },
+  { name: 'mills', x: [bay * 0.66, bay * 1.34], z: [-13.6, -9.6] },
+  { name: 'chapel', x: [bay * 6 - 3.05, bay * 6 + 3.2], z: [4, 7.95] },
+]
 
 const south = frame.y + 0.028
 const north = fall(wharfEdge)
@@ -59,29 +82,39 @@ export function bridgeHeight(x, z) {
   )
 }
 
-// Intrados of a stone arch. Its crown is 87 cm below the deck. The
-// first and last bays are shallower where the street meets each bank.
+// Intrados of a stone arch: pointed, struck from two centres. Its crown is
+// 87 cm below the deck. The first and last bays are shallower where the
+// street meets each bank. Under the drawbridge the timber floor is flat.
+const centres = 0.6
+export function pointed(t) {
+  const u = Math.min(1, Math.abs(t))
+  return Math.sqrt(Math.max(0, (1 + centres) ** 2 - (u + centres) ** 2)) / Math.sqrt(1 + 2 * centres)
+}
 export function bridgeCeiling(x, z) {
   if (x < frame.x || x > wharfEdge || Math.abs(z - bridgeZ) > siding) return null
   const t = ((x - frame.x) % bay - bay / 2) / (bay / 2 - pierHalf)
   if (Math.abs(t) > 1 + 1e-8) return water - 1
   const deck = bridgeHeight(x, bridgeZ)
+  if (Math.floor((x - frame.x) / bay) === drawbridge) return deck - 0.95
   const clearance = Math.max(0.18, deck - water - 1.65)
-  return deck - 0.87 - clearance * (1 - Math.sqrt(Math.max(0, 1 - t*t)))
+  return deck - 0.87 - clearance * (1 - pointed(t))
 }
 
 // An arch is navigable even where there is a shop on the deck above it.
 // The timber starlings widen at the waterline and taper at each end.
 export function waterOpen(x, z, r = 0) {
-  const dz = Math.abs(z - bridgeZ)
-  if (dz > 8.4 + r) return true
-  const i = Math.round((x - frame.x) / bay)
+  const u = x - frame.x, v = z - bridgeZ
+  for (const f of footings)
+    if (u > f.x[0] - r && u < f.x[1] + r && v > f.z[0] - r && v < f.z[1] + r) return false
+  const dz = Math.abs(v)
+  if (dz > starlingReach + r) return true
+  const i = Math.round(u / bay)
   if (i <= 0 || i >= spans) {
     if (dz >= siding + r) return true
     const ceiling = bridgeCeiling(x, bridgeZ)
     return ceiling === null || ceiling > water + 0.4
   }
-  return Math.abs(x - frame.x - i * bay) > Math.min(1.35, 0.45 * (8.4 - dz)) + r
+  return Math.abs(u - i * bay) > Math.min(starlingHalf, 0.45 * (starlingReach - dz)) + r
 }
 
 export function shoreHeight(x, z) {
