@@ -83,7 +83,7 @@ try {
   await until(stage('asking'), 60, 'He never came to ask')
   const { officer } = (await now()).hunt
   assert(Math.hypot(officer.x - t.hunt.at.x, officer.z - t.hunt.at.z) < 3.5, 'He asked in the wrong place')
-  assert.match(await attention(), /The constable is asking for a dark doublet and no hat/)
+  assert.match(await attention(), /The constable is asking/)
   // Then he walks up to the constable, and is looked at and let pass.
   await until(stage('seeking', 'looking'), 12, 'He never set off')
   let passed = false

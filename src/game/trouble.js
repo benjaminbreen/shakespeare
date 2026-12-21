@@ -9,6 +9,7 @@
 // their own guards. What is seen there is written down, and no more.
 import { deeds, lookOf, same, ofTheft, thingOf, clothes, hasMet, inStreet, spot, streetOf } from '../town/deeds.js'
 import { search } from '../town/search.js'
+import { strength } from '../town/word.js'
 import { travellers } from '../town/journeys.js'
 import { streetMemories } from '../town/memory.js'
 import { personSeed, resident, forWork } from '../town/folk.js'
@@ -37,6 +38,9 @@ export function trouble(g) {
   let nextLook = 0, nextWord = 0, nextNews = 0, nextTrail = 0, lastCall = -1e9, carried = 0, heat = -1
   let trail = [], look = lookOf(g.writing.worn()), beat = 0
   const lines = [], pending = []
+  // Deeds from an earlier day's play whose streets are still to be walked
+  // out (word.js), one a frame. Until then nobody speaks of any of them.
+  const unread = known.list.slice()
   const regards = new Map() // person's id → { r, until }
   const cooled = new Map() // person's id → when they may act on it again
 
@@ -67,6 +71,7 @@ export function trouble(g) {
   // What is being said here now. A second or two old at most.
   function word() {
     const at = where()
+    if (unread.length) return []
     if (sayAt < 0 || g.t - sayAt > 1.5 || Math.abs(now() - saidAt) > 2) {
       said = known.about(at, now())
       sayAt = g.t
@@ -612,6 +617,7 @@ export function trouble(g) {
     if (!same(next, look)) changed(next)
     while (pending.length) happened(pending.shift())
     if (guarded() && here.heist) return
+    if (unread.length) strength(unread.pop(), where(), now())
     beat += dt
     if (!known.list.length && !hunt.now) {
       if (beat > 0.25) {
@@ -689,8 +695,8 @@ export function trouble(g) {
       if (!h?.officer || h.stage === 'held') return null
       const who = 'The ' + h.title
       if (h.stage === 'after') return { text: who + ' is after you', sure: h.sees ? 1 : 0.6, hot: true }
-      if (h.notice > 0.04) return { text: who + ' is looking at you', sure: h.notice, hot: true }
-      return { text: who + (h.stage === 'coming' ? ' is coming' : ' is asking for ' + (h.marks ? clothes(h.marks) : 'you')), sure: 0, hot: false }
+      if (h.notice > 0.04) return { text: who + ' looks at you', sure: h.notice, hot: true }
+      return { text: who + (h.stage === 'coming' ? ' is coming' : h.stage === 'asking' ? ' is asking' : ' is looking for you'), sure: 0, hot: false }
     },
     sought: () => (known.list.length && here ? known.sought(lookOf(g.writing.worn()), word()) : ''),
     debug: () => ({
