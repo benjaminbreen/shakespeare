@@ -63,11 +63,13 @@
 // notice goes through stir.js.
 import { grounds } from './grounds.js'
 import { yards } from './yards.js'
+import { undergrowth } from './undergrowth.js'
 import { loose } from './loose.js'
 import { animals } from './animals.js'
 import { townsfolk } from './townsfolk.js'
 
-const makers = [grounds, yards, loose, animals, townsfolk]
+// The undergrowth comes after the yards, whose walls it grows against.
+const makers = [grounds, yards, undergrowth, loose, animals, townsfolk]
 
 export function layers(context) {
   const list = makers.map((make) => make(context)).filter(Boolean)

@@ -751,7 +751,11 @@ export function stocks() {
   // damp hollows, straw and dung; a green sheet colour brings up rough
   // grass. Keyed to the world, so no patch repeats.
   const ground = mats.earth.clone()
-  ground.customProgramCacheKey = () => 'trodden-ground-4'
+  // No bump map: it was read through the sheet's own uv, square to the
+  // world axes, and its 2.4 m repeat showed as regular bands across a field
+  // at a low angle. The relief below is keyed to the world instead.
+  ground.bumpMap = null
+  ground.customProgramCacheKey = () => 'trodden-ground-5'
   ground.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet })
     s.vertexShader =
@@ -760,24 +764,54 @@ export function stocks() {
     s.fragmentShader =
       'uniform sampler2D powder; uniform float waterFilm; varying vec3 mortar;\n' +
       muck +
+      `
+// The stock noise is value noise on a square grid, and the tile repeats.
+// Read once along the world axes, its grid and its repeat showed across a
+// field as a regular check. Each reading here takes two samples, turned
+// against each other and at sizes that share no multiple, and averages them.
+float twin(sampler2D n,vec2 p){
+  vec2 a=vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y);
+  vec2 b=vec2(.28*p.x+.96*p.y,-.96*p.x+.28*p.y)*1.37+.31;
+  return (texture2D(n,a).r+texture2D(n,b).r-1.114)*2.6;
+}
+float wide(sampler2D n,vec2 p,float lod){
+  vec2 a=vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y);
+  vec2 b=vec2(.28*p.x+.96*p.y,-.96*p.x+.28*p.y)*1.37+.31;
+  return (textureLod(n,a,lod).r+textureLod(n,b,lod+.5).r-1.114)*2.6;
+}
+// Tilt a normal by a height's slope across the screen (three's bump
+// mapping, which the shader no longer includes now there is no bump map).
+vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
+  vec3 sx=normalize(dFdx(at)),sy=normalize(dFdy(at));
+  vec3 r1=cross(sy,n),r2=cross(n,sx);
+  float det=dot(sx,r1)*face;
+  return normalize(abs(det)*n-sign(det)*(slope.x*r1+slope.y*r2));
+}
+` +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
-          `float turf=smoothstep(.58,.46,vColor.b/max(vColor.g,.001));
-       // The swatch is laid twice, turned and at two sizes that share no
+          `// The swatch is laid twice, turned and at two sizes that share no
        // multiple, so its repeat never shows as squares from a height.
        vec2 yard=mortar.xz;
        vec4 lay=texture2D(map,vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)*.37);
        vec4 relay=texture2D(map,vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)*.231+.37);
        diffuseColor*=mix(lay,relay,.5);
-       // The broad samples read a coarse level of the swatch, so its
-       // grain does not show as blocks underfoot. The fine ones are
-       // turned and pushed about so their repeat does not line up.
-       float broad=(textureLod(powder,yard*.031+.2,4.).r-.557)*3.6;
-       float blot=(textureLod(powder,yard*.13+.6,2.).r-.557)*3.6;
+       // Variation at three sizes: swells of a hundred paces and more,
+       // patches of a few paces, and tufts. The smaller are pushed about by
+       // the larger so that no edge runs straight.
+       float broad=.62*wide(powder,yard*.019+.2,4.)+.45*wide(powder,yard*.0067+.53,5.);
+       float blot=twin(powder,yard*.083+.6+.25*vec2(broad,-broad));
        vec2 skew=vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)+.7*vec2(broad,blot);
        vec2 turn=vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)+.5*vec2(blot,-broad);
-       float fine=hum(powder,skew*.41),fleck=hum(powder,turn*1.7+.3);
+       // The small ones too are each two lattices at odd angles, or their
+       // repeat of a couple of paces showed from above as a diagonal check.
+       float fine=.62*(hum(powder,skew*.41)+hum(powder,turn*.57+.4));
+       float fleck=.62*(hum(powder,turn*1.7+.3)+hum(powder,skew*2.33+.7));
+       float tuft=twin(powder,skew*.29+.17+.3*vec2(fine,blot));
+       // The sheet's colour says how worn the ground is. The edge of the
+       // grass wanders with the noise instead of following the sheet's grid.
+       float turf=smoothstep(.64,.4,vColor.b/max(vColor.g,.001)+.1*broad+.07*blot+.035*fine);
        float damp=smoothstep(.0,.7,broad+.7*blot)*(1.-.6*turf);
        vec3 soil=diffuseColor.rgb*(1.+.2*broad+.12*fine);
        soil=mix(soil,soil*vec3(.5,.43,.35),damp*(.7+.3*waterFilm));
@@ -785,12 +819,20 @@ export function stocks() {
        soil=mix(soil,vec3(.5,.38,.16)*(.8+.3*fine),litter*.55);
        float dung=smoothstep(.4,.56,-fleck+.2*fine)*smoothstep(-.1,.4,blot)*(1.-turf);
        soil=mix(soil,vec3(.07,.045,.02),dung*.6);
-       // Rough October grass, yellowing, with bare trodden patches.
+       // Rough October grass: olive in the damp hollows, yellowing on the
+       // rises, pale dead tussocks here and there, and small bald places
+       // where the earth shows through.
        float blade=smoothstep(-.6,.5,fleck+.6*fine-.5*broad);
-       vec3 grass=mix(vec3(.24,.215,.085),vec3(.135,.165,.055),smoothstep(-.4,.5,blot+.5*broad+.3*fine))*(.92+.2*fleck);
-       soil=mix(soil,grass,turf*(.45+.45*blade));
+       float hollow=smoothstep(-.1,.8,broad+.35*blot);
+       vec3 grass=mix(vec3(.2,.19,.075),vec3(.12,.15,.05),smoothstep(-.5,.6,blot+.4*broad+.3*fine));
+       grass=mix(grass,vec3(.085,.115,.04),hollow*.7)*(1.+.16*broad);
+       float straw=smoothstep(.25,.75,tuft+.25*fleck-.3*hollow);
+       grass=mix(grass,vec3(.33,.28,.13)*(.9+.2*fine),straw*.7);
+       grass*=.9+.22*fleck;
+       float bald=smoothstep(.55,.9,-tuft+.45*fleck-.2*hollow)*.8;
+       soil=mix(soil,grass,turf*(.72+.26*blade)*(1.-bald));
        diffuseColor.rgb=soil*(1.-.2*waterFilm);
-       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)-.02*damp;`,
+       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)+.012*turf*straw-.02*damp;`,
         )
         .replace(
           '#include <specularmap_fragment>',
@@ -802,7 +844,7 @@ export function stocks() {
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
        // Hoof and heel marks; standing water lies flat.
-       normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(relief),dFdy(relief))*(1.-waterFilm*pool),faceDirection);`,
+       normal=rough(-vViewPosition,normal,vec2(dFdx(relief),dFdy(relief))*(1.-waterFilm*pool),faceDirection);`,
         )
   }
   ground.specular.set(0x8a8272)

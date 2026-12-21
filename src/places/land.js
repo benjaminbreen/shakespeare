@@ -132,7 +132,11 @@ export function earth(group, style, seed) {
             '#include <map_fragment>',
             `
      vec2 p=atlasGround.xz;
-     if (dot(seam,vec3(p,1.))>0.) discard;
+     if (dot(seam,vec3(p,1.))>0.) discard;${urban ? `
+     // North of x 41, beyond the hand-built streets, the survey's own
+     // ground lies a hand's breadth lower (london/city.js). This sheet
+     // stood over it there with ploughland strips of its own.
+     if (p.x>41.5) discard;` : ''}
      vec2 f=texture2D(hummock,p*.058).rg;
      float field=texture2D(hummock,p*.01183).r;
      float grit=texture2D(hummock,p*.5).r;
@@ -158,7 +162,7 @@ export function earth(group, style, seed) {
      vec3 dirt=vec3(.38,.273,.17)*(.231+1.18*roughness);
      float strips=.5+.5*cos(floor((p.x-.18*p.y+1.73*field)/6.3)*1.77+floor(p.y/28.)*5.97);
      float furrow=sin(6.45*(p.x-.18*p.y)+field*5.);
-     sod=mix(sod,mix(vec3(.147,.111,.046),vec3(.393,.325,.087),strips+.05*furrow),smoothstep(30.,63.,length(p))*.71);
+     sod=mix(sod,mix(vec3(.147,.111,.046),vec3(.393,.325,.087),strips+.05*furrow),smoothstep(30.,63.,length(p))*${urban ? '0.' : '.71'});
      float worn=smoothstep(.25,.71,texture2D(hummock,p*.075+.04*f).r);
      vec3 setts=pebbles*mix(vec3(.76,.75,.74),vec3(.95,.86,.76),worn)*(1.-.42*gully);
      // Dirt gathers at the feet of walls and round trees and stalls (the

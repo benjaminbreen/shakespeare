@@ -28,7 +28,7 @@ const channelSurface=new T.MeshPhongMaterial({color:0x4f5a45,specular:0x918463,s
 // 1614-15: a trampled field, deep in mire on market days.
 const mire=['West Smithfield','Turnmill Street']
 const inside=({points})=>points.filter(([x,z])=>walled(x,z)).length*2>=points.length
-const paved=r=>!mire.includes(r.name) && r.width>3.2 && (r.width>=6 || inside(r))
+export const paved=r=>!mire.includes(r.name) && r.width>3.2 && (r.width>=6 || inside(r))
 function surfaces(group,roads,plots) {
   const paint=stocks()
   // Ground within a few paces of a street or a house is trodden bare.
@@ -48,25 +48,34 @@ function surfaces(group,roads,plots) {
     for(let j=0;j<=n;j++)mark(x+(X-x)*j/n,z+(Z-z)*j/n,r.width/2+2)
   }
   const bare=new T.Color(0xc7ae8b), sward=new T.Color(0x7f8a3c), shade=new T.Color()
-  // The share of trodden squares round each square, then read between the
-  // squares' centres, so the worn ground fades into the grass. Read square
-  // by square with a hard threshold, the edge of the grass came out as a
-  // saw's teeth five metres long beside every field road.
-  const worn=new Float32Array(wide*deep)
-  for(let i=0;i<deep;i++)for(let j=0;j<wide;j++){
-    let n=0
-    for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
-      const a=i+u,b=j+v
-      if(a>=0&&a<deep&&b>=0&&b<wide)n+=trodden[a*wide+b]
+  // The share of trodden squares round each square, blurred twice, then
+  // read between the squares' centres, so the worn ground fades into the
+  // grass. Read square by square with a hard threshold, the edge of the
+  // grass came out as a saw's teeth five metres long beside every field
+  // road; blurred once, the six-metre squares read at the sheet's four-metre
+  // rows left ripples that the shader turned into stripes along each road.
+  const blur=(from)=>{
+    const to=new Float32Array(wide*deep)
+    for(let i=0;i<deep;i++)for(let j=0;j<wide;j++){
+      let n=0,w=0
+      for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+        const a=i+u,b=j+v
+        if(a<0||a>=deep||b<0||b>=wide)continue
+        const k=(u?1:2)*(v?1:2)
+        n+=from[a*wide+b]*k
+        w+=k
+      }
+      to[i*wide+j]=n/w
     }
-    worn[i*wide+j]=n/9
+    return to
   }
+  const worn=blur(blur(trodden))
   const wornAt=(i,j)=>worn[min(deep-1,max(0,i))*wide+min(wide-1,max(0,j))]
   function cover(x,z){
     const fi=(x-south)/grain-.5, fj=(z-west)/grain-.5
     const i=floor(fi), j=floor(fj), u=fi-i, v=fj-j
     const n=(wornAt(i,j)*(1-u)+wornAt(i+1,j)*u)*(1-v)+(wornAt(i,j+1)*(1-u)+wornAt(i+1,j+1)*u)*v
-    const k=min(1,max(0,(n-.1)/.5))
+    const k=min(1,max(0,(n-.08)/.55))
     return shade.copy(sward).lerp(bare,k*k*(3-2*k)).getHex()
   }
   function sheet(name,material,draw) {
@@ -127,7 +136,7 @@ function surfaces(group,roads,plots) {
   sheet('Earth beyond the precincts',paint.ground,(strip,field,way)=>{
     field(wharfEdge,500,-944,-207)
     field(wharfEdge,500,207,706)
-    field(200,500,-207,207)
+    field(41,500,-207,207)
     strip([[188,-319],[263,-319]],29,.02,0xa48d6c)
     for(const r of roads)if(!paved(r))way(r.points,r.width,.039,r.name==='West Smithfield'?0xa48d6c:r.width>3.2?0xb39a78:0xc4a985)
   })
