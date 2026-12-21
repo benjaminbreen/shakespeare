@@ -3,6 +3,7 @@
 // talks to (src/game/player.js, travel.js, hooks.js). src/town/README.md
 // describes what goes in and what comes out.
 import * as T from 'three'
+import { jolt } from '../world/knock.js'
 import { performer, performerSteps, pose } from '../lab/performance.js'
 import { DT, delta, clamp } from '../lab/encounter.js'
 import { agility, actionPose } from '../play/agility.js'
@@ -51,6 +52,44 @@ export function town(spec) {
   let acc = 0,
     focus = null,
     uiTime = 0
+  // The steps come sixty to the second and the screen draws when it draws:
+  // twice to a step on a fast screen, three times to two steps when the
+  // machine is busy. Will, and the camera that follows him, would then
+  // stand still on one frame and go double on the next. So between steps
+  // he is drawn part of the way back along his last step. `lead` is the
+  // furthest into a step that recent frames have fallen: a frame that far
+  // along draws him where the step left him, and the others a little
+  // behind. At a steady sixty frames every frame falls at the same point,
+  // so nothing is moved at all.
+  const drawn = { from: new T.Vector3(), to: new T.Vector3(), at: new T.Vector3(), x: 0, z: 0, lead: 0, live: false, moved: false }
+  // Put him back where the last step left him. If something else has set
+  // him down since, that stands and the last step is forgotten.
+  function settle() {
+    if (!drawn.moved) return
+    drawn.moved = false
+    const p = actor.root.position
+    if (!p.equals(drawn.at)) return void (drawn.live = false)
+    p.copy(drawn.to)
+    shadow.position.x -= drawn.x
+    shadow.position.z -= drawn.z
+  }
+  function between(dt) {
+    const along = acc / DT
+    drawn.lead = max(along, drawn.lead - 0.5 * dt)
+    const back = drawn.lead - along
+    // A longer way than a step is a move to somewhere else.
+    if (!drawn.live || back < 0.001 || drawn.from.distanceToSquared(drawn.to) > 0.25) return
+    const p = actor.root.position
+    drawn.x = (drawn.from.x - drawn.to.x) * back
+    drawn.z = (drawn.from.z - drawn.to.z) * back
+    p.x += drawn.x
+    p.y += (drawn.from.y - drawn.to.y) * back
+    p.z += drawn.z
+    shadow.position.x += drawn.x
+    shadow.position.z += drawn.z
+    drawn.at.copy(p)
+    drawn.moved = true
+  }
   const world = population({
     ...spec, effect, visitors: travellers(site?.id),
     hit(sim, e) {
@@ -217,6 +256,9 @@ export function town(spec) {
   }
   // Sounds and marks on the ground, heard from where Will's figure stands.
   function effect(name, s, volume = 1) {
+    // Will runs into something, or comes down hard: the view feels it.
+    if (s === will && name === 'thud') jolt(0.55 * volume)
+    if (s === will && name === 'land') jolt(0.6 * ((will.motion.impact || 0) - 0.4))
     if ((name === 'launch' || name === 'scuff' || name === 'land') && !roomAt(s.x, s.z)) trail.strike(name, s)
     if (name === 'launch' || name === 'land' || name === 'scuff' || name === 'rung') {
       footfall(name, s)
@@ -252,6 +294,8 @@ export function town(spec) {
     actor.root.position.set(x, will.storey?.y ?? floorAt(x, z, 0.036), z)
     scene.warped?.()
     acc = 0
+    drawn.live = drawn.moved = false
+    drawn.lead = 0
   }
   // Will walks in from another walk mid-stride. His feet come with him,
   // turned into this walk's numbers: `move(x, z)` gives a point, `spin(x,
@@ -346,6 +390,7 @@ export function town(spec) {
   // in 'speech' the person Will is talking to turns to him and talks.
   function run(dt, input, mode) {
     uiTime += dt
+    settle()
     if (scene.cutaway?.(dt)) return
     if (mode) {
       if (mode === 'speech' && (focus || spec.household?.speaker) && !will.handsBusy && !will.freeFeet) {
@@ -387,6 +432,7 @@ export function town(spec) {
     while (acc >= DT) {
       acc -= DT
       steps++
+      drawn.from.copy(actor.root.position)
       will.handsBusy = !!props.held || !!actor.carryingWare || !!actor.restPose || !!will.motion.swim
       will.carryingBarrel = props.held === 'barrel'
       const drag = will.carryingBarrel ? 0.67 : 1
@@ -409,7 +455,12 @@ export function town(spec) {
       scene.step?.()
       townsfolk(will)
     }
-    if (steps) around(steps, will, false)
+    if (steps) {
+      around(steps, will, false)
+      drawn.to.copy(actor.root.position)
+      drawn.live = true
+    }
+    between(dt)
   }
   // One step of the people, drawn by how far each is from `eye`: Will,
   // or the boat he is watching from.

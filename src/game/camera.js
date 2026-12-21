@@ -14,6 +14,9 @@ import { cam } from './stage.js'
 import { inRoom } from './player.js'
 import { cameraArm } from './camera-arm.js'
 import * as manners from './camera-styles.js'
+import { knock, shake } from '../world/knock.js'
+
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 const eye = vec(),
   anchor = vec(),
@@ -60,6 +63,14 @@ let hands = 0,
   kept = null,
   open = 0.5
 const ahead = vec()
+// The view comes round to the way the player has turned it a moment after
+// the turn, so a held key or a quick drag does not show as steps. The keys
+// still steer by the turn itself. Null until the first frame, and after
+// Will is set down somewhere new.
+let swung = null
+// How far the camera has gone ahead of Will, the way he is going.
+const led = vec(),
+  onward = vec()
 // A raised camera can find an awning or a hanging sign between it and Will.
 // The walls it tests know nothing of these, so it looks at the picture: when
 // Will has been covered for a moment it ducks under, and it stays down until
@@ -67,8 +78,9 @@ const ahead = vec()
 // when rising again only finds him covered once more.
 const duck = { on: false, due: 0, count: 0, x: 0, z: 0, shy: 1.8, rose: -10, frame: -1 }
 const chest = vec()
-// For the checks: is the camera ducked, and how open it finds the street.
-export const cameraState = () => ({ ducked: duck.on, open })
+// For the checks: is the camera ducked, how open it finds the street, the
+// way the view has come round to, and how far the camera leads Will.
+export const cameraState = () => ({ ducked: duck.on, open, swung: swung ?? G.yaw, lead: [led.x, led.z] })
 
 // Forget the camera's easing when Will is set down somewhere new.
 export function steady() {
@@ -85,6 +97,8 @@ export function steady() {
   hands = company = 0
   Object.assign(duck, { on: false, count: 0, shy: 1.8 })
   ahead.set(0, 0, 0)
+  led.set(0, 0, 0)
+  swung = null
   street.reset()
 }
 
@@ -181,6 +195,13 @@ export function camera(dt) {
   surveyed = 0
   cam.up.set(0, 1, 0)
   frame(dt)
+  // A hard knock shakes the view he walks in, not a talk, a page or a
+  // staged scene. Anyone whose system asks for less motion gets none unless
+  // they pick the gentle setting.
+  const calm = S.camera.knocks === 'full' && lessMotion.matches
+  knock.level = calm || S.camera.knocks === 'off' ? 0 : S.camera.knocks === 'gentle' ? 0.5 : 1
+  if (G.mode || G.composition || surveyed) knock.shake = 0
+  else shake(cam, G.t, dt)
   vantage.amount = surveyed
   // High up, a nearer front to the picture keeps far roofs from shimmering.
   const near = 0.044 + 0.9 * smoothstep(surveyed, 0.3, 0.8)
@@ -292,12 +313,14 @@ function frame(dt) {
     const follow = state.motion?.climb ? 16 : 11
     cameraLift = damp(cameraLift, lift, follow, dt)
     if (!first) anchor.y += clamp(cameraLift - lift, -0.42, 0.34)
-    runView = damp(runView, ride || inRoom() ? 0 : clamp((G.moving - 2.4) / 2.65, 0, 1), 6, dt)
+    runView = damp(runView, ride || inRoom() ? 0 : clamp((G.moving - 3) / 3, 0, 1), 6, dt)
     const listening = G.thief.listening && !first ? min(1.05, cam.aspect * 0.91) : 0
     earTurn = damp(earTurn, 0.31 * listening, 4.8, dt)
     if (first) {
       arm.reset()
       overShoulder = 0
+      swung = G.yaw
+      led.set(0, 0, 0)
       through = 0
       cramped = false
       anchor.y += ride ? 1.16 : 1.64 * will.root.scale.y + (swimming ? 0 : min(1, G.moving / 1.5) * 0.023 * sin(13 * t))
@@ -307,7 +330,29 @@ function frame(dt) {
       cam.lookAt(direction.add(anchor))
       will.root.visible = false
     } else {
+      // From here on `yaw` is the way the view has come round to, which
+      // trails the turn the player has made by a twentieth of a second.
+      swung = swung === null ? G.yaw : swung + wrap(G.yaw - swung) * (1 - Math.exp(-23 * dt))
+      const yaw = swung
+      // The camera goes a little ahead of Will the way he is going, more
+      // the faster he goes. He then has the street he is running into
+      // before him, and he moves in the picture as he starts, stops and
+      // turns.
+      const afoot = !ride && !inspecting && !G.rest && !G.place.heist?.guard && !styleNow().steers && !state.motion?.grip && !state.motion?.climb
+      const going = afoot ? hypot(state.vx || 0, state.vz || 0) : 0
+      const share = going > 0.05 ? min(0.55, going * 0.095) / going : 0
+      onward.set((state.vx || 0) * share, 0, (state.vz || 0) * share)
+      led.lerp(onward, 1 - Math.exp(-dt * (state.motion?.air ? 6 : 10)))
       anchor.y += inspecting ? 1.43 * will.root.scale.y : ride ? 1.33 : 1.32
+      // What is in the way shortens the lead itself, not only this frame's
+      // use of it. When he slides along the wall that stopped him the lead
+      // then grows again from nothing and the camera does not jump.
+      const gone = led.length()
+      if (gone > 0.004) {
+        const clear = arm.reach(anchor, onward.copy(led).divideScalar(gone), gone)
+        if (clear < gone) led.multiplyScalar(clear / gone)
+        anchor.add(led)
+      }
       // In the saddle (src/game/riding.js) the camera stands higher and
       // farther back, to take in the horse.
       const mounted = G.mount ? 1 : 0
@@ -560,7 +605,7 @@ function frame(dt) {
               ? wide + 2
               : wide + 9 * inside
   if (!portrait && mode !== 'object' && !first) fov += (wide + 15 - fov) * smoothstep(through, 0, 1)
-  if (!mode && !inspecting && S.camera.runWiden) fov += runView * (first ? 3.4 : 4.8)
+  if (!mode && !inspecting && S.camera.runWiden) fov += runView * (first ? 3.4 : 5.5)
   // A longer lens over the rooftops keeps the houses at the edge of the
   // picture from leaning outward.
   if (surveyed) fov += (40 - fov) * smoothstep(surveyed, 0.25, 0.85)

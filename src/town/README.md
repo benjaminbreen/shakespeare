@@ -10,6 +10,7 @@ Will is always on the town of the place he is in (`G.town`, and his own record `
 
 - [population.js](population.js) runs the people with no drawing. Every step is 1/60 s through the shared solver in [encounter.js](../lab/encounter.js), which owns momentum, contact and recovery after a bump. Tests can run it in Node.
 - [index.js](index.js) has `town`, the entry point. It adds the figures, Will's movement and climbing, the things he can carry, and the sounds.
+  The steps come sixty to the second whatever the screen's rate. On a frame that falls part-way through a step, `between` in index.js draws Will's figure and shadow a little back along his last step, and `settle` puts him back before the next step runs. He and the camera then move evenly on a 120 Hz screen and when frames run late. At a steady sixty frames nothing is moved. Only the drawn figure is set back: the simulation's own numbers (`will.x`, `will.z`) are never changed.
 - [The object guide](../things/README.md) covers loose deliveries, furniture, portable tools and saved positions. A room and a street use the same object registry.
 - [road.js](road.js) builds a road from solid boxes: clear tests, sight lines, route posts and the steering towards a goal.
 - [workday.js](workday.js) moves a person through the day's stops.

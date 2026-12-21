@@ -175,6 +175,10 @@ export function agility(s, terrain, sound, indoors) {
     const speed = hypot(s.vx, s.vz),
       requested = hypot(ix, iz)
     const moving = requested > 0.01
+    // Something took away a good part of the way he made on the last step:
+    // a wall, a load or a person is holding him.
+    const held = m.made && hypot(m.made[0] - s.vx, m.made[1] - s.vz) > 0.3 * max(0.5, hypot(m.made[0], m.made[1]))
+    m.made = null
     const toward = moving ? atan2(ix, iz) : s.angle
     // Keep the heading the player chose. Only the part of the drive
     // going into a load is limited by the footing available to push it.
@@ -275,11 +279,16 @@ export function agility(s, terrain, sound, indoors) {
       const turn = abs(angle) > 2.84 ? m.pivot * abs(angle) : angle
       s.angle += clamp(delta(m.initial + turn * ramp(q, 0.04, 1), s.angle), -dt * 19, dt * 19)
     } else {
-      const response = age < 0.155 ? 3.7 : age < 0.39 ? 6.6 : m.air ? (moving ? 5.1 : 1.7) : moving ? 15 : 12
+      // On his feet he takes up the pace asked of him in under a tenth of
+      // a second, and stops nearly as quickly. Held against something he
+      // gathers way more slowly: at the quick rate one step would give him
+      // enough to strike the wall afresh on every step.
+      const response = age < 0.155 ? 3.7 : age < 0.39 ? 6.6 : m.air ? (moving ? 5.1 : 1.7) : moving ? (held ? 15 : 26) : 20
       const control = smooth((age - 0.082) / 0.345)
       const alpha = 1 - exp(-response * dt)
       s.vx = blend(s.vx, ix * control, alpha)
       s.vz = blend(s.vz, iz * control, alpha)
+      if (!m.air) m.made = [s.vx, s.vz]
       const turnSpeed = m.air ? 7.5 : 13.1
       if (m.turnBack) {
         const q = ramp(m.hang, 0, 0.33)

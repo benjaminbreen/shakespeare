@@ -74,6 +74,17 @@ export const groups = [
       range('camera.talkLens', 'Conversation lens', 28, 20, 45, 1, 'A narrow lens flattens the face.', { unit: '°' }),
       range('camera.talkHeight', 'Speaker’s place in the frame', 0.42, 0, 0.7, 0.01, 'Higher keeps the face clear of the text.'),
       toggle('camera.runWiden', 'Widen the view when running', true, ''),
+      choice(
+        'camera.knocks',
+        'Shake on a hard knock',
+        'full',
+        [
+          ['full', 'Full'],
+          ['gentle', 'Gentle'],
+          ['off', 'Off'],
+        ],
+        'When Will runs into a wall or lands hard. Full gives none if your system asks for reduced motion.',
+      ),
       range('camera.sensitivity', 'Look sensitivity', 1, 0.4, 2.5, 0.05, 'Drag and touch speed.', { unit: '×' }),
       toggle('camera.invertY', 'Invert vertical look', false, ''),
     ],

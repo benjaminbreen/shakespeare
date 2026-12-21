@@ -93,7 +93,7 @@ export function walk(dt) {
     actor.freeFeet = true
     Object.assign(actor.motion, { air: true, hang: 0.16, vy: -1.55, grace: 0, leap: 'drop' })
   }
-  G.yaw += dt * 1.85 * (held('ArrowRight') - held('ArrowLeft'))
+  G.yaw += dt * 2.4 * (held('ArrowRight') - held('ArrowLeft'))
   // The keys tilt the view, and the tilt is held to what the view on show allows.
   const [low, high] = tiltRange()
   G.pitch = clamp(G.pitch + dt * (held('PageDown') - held('PageUp')), max(low, -0.91), min(high, 1.07))
@@ -101,14 +101,17 @@ export function walk(dt) {
   const locked = G.place.heist?.locked || G.thief.busy || G.rest || vitality.down
   const x = locked ? 0 : held('KeyD') - held('KeyA') + stickX,
     f = locked ? 0 : held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stickY
+  // His paces, in metres a second: stooping at the desk's errands, a run,
+  // indoors, and out of doors a brisk walk that passes everyone in the
+  // street.
   const k =
     (G.writing?.field.crouching()
       ? 1.06
       : held('ShiftLeft', 'ShiftRight') || hypot(stickX, stickY) > 0.94
-        ? 5.18
+        ? 6.3
         : inRoom()
           ? 1.66
-          : 2.14) / max(1, hypot(x, f))
+          : 2.8) / max(1, hypot(x, f))
   const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k, time: G.t }
   // The town poses Will from his own record, so the look goes there.
   const view = regard(),

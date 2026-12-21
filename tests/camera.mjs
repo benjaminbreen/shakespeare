@@ -20,8 +20,11 @@ async function frames(count, key) {
       window.skipDrawing = i !== count - 1
       window.advance()
       const { p, cam, room, motion } = window.debugGame()
-      const { boom, yaw, first } = window.playtest.view()
-      const dx = p[0] - cam[0], dz = cam[2] - p[2]
+      // The camera follows a point a little ahead of Will the way he is
+      // going, and comes round to a turn a moment after it. It should sit
+      // squarely behind that point on the way the view has come round to.
+      const { boom, swung: yaw, lead, first } = window.playtest.view()
+      const dx = p[0] + lead[0] - cam[0], dz = cam[2] - p[2] - lead[1]
       const a = Math.atan2(dx, dz) - yaw
       results.push({
         z: p[2], cx: cam[0], up: cam[1] - p[1], range: Math.hypot(dx, dz), first, boom, room, action: motion.action,
