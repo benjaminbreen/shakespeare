@@ -15,7 +15,7 @@ import { S } from '../settings.js'
 const { sin, cos, abs, max, PI } = Math
 const mix = (a, b, t) => a + (b - a) * t
 const vec = (...a) => new T.Vector3(...a)
-function bookStack() {
+export function bookStack() {
   const g = new T.Group()
   const batch = new Batch()
   batch.frame.makeBasis(vec(0, 0, -1), vec(-1, 0, 0), vec(0, 1, 0))

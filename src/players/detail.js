@@ -43,7 +43,7 @@ export function streetPattern(geometry, panels, cloth = false) {
   geometry.index.array = index
   geometry.index.count = index.length
   geometry.setDrawRange(0, full.length)
-  return { geometry, first: full.length, count }
+  return { geometry, first: full.length, count, panels: panels.slice() }
 }
 
 // Three calls update with the actual camera before visiting the meshes.

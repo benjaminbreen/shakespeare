@@ -56,7 +56,7 @@ const linen = 0xffefcc,
   sole = 0x201722
 
 const materials = { base: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }) }
-const dressMaterial = materials.base.clone()
+export const dressMaterial = materials.base.clone()
 dressMaterial.side = T.DoubleSide
 
 import { headwear } from './players/caps.js'
@@ -269,7 +269,7 @@ function band(b, y, x, z, h, c, offset = 0) {
     c,
   )
 }
-function calf(b, c, style, side, bare) {
+export function calf(b, c, style, side, bare) {
   const high = style === 'boots'
   const laced = style === 'startups'
   if (high) c = 0x503223
@@ -338,7 +338,7 @@ function calf(b, c, style, side, bare) {
     else band(b, -0.072, 0.058, 0.064, 0.017, tint(c, 0.77), -0.004)
   }
 }
-function shoe(b, style) {
+export function shoe(b, style) {
   b.kind = kinds.leather
   // A turned shoe has a thin sole and a low, rounded toe. The vamp rises
   // to the ankle. The padded cut keeps the older square last.
@@ -683,7 +683,7 @@ function rig(root, fit) {
 // Shade the places light does not reach: under the jaw, the armpit, the
 // inside of the thigh, the hose under the doublet skirt. Measured in the
 // pattern's own units, before the figure is graded to its wearer.
-function creases(name, g, pos, first) {
+export function creases(name, g, pos, first) {
   const { pos: q, shade, kind } = g
   const side = Math.sign(pos.x) || 1
   const ramp = T.MathUtils.smoothstep
@@ -724,7 +724,7 @@ function creases(name, g, pos, first) {
   }
 }
 
-function tailor(d, shape) {
+export function tailor(d, shape) {
   const { breadth, bulk, waist, hipSpan, arm, leg, torso, hatSize, calfScale, compact } = shape
   const slide = (a, b, t) => lerp(a, b, T.MathUtils.smoothstep(t, 0, 1))
   return function fit(name, g, pos, first) {
