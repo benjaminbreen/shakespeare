@@ -69,7 +69,7 @@ export function town(spec) {
       failed = true
     }
   }
-  const { sim, folk, will, passing } = world
+  const { sim, folk, will, passing, guests } = world
   // Figure 0 is Will's own, made by the game. The rest are made when a
   // person comes near and released when they go far.
   const figures = [{ actor, shadow, soles: [{}, {}], body: {} }]
@@ -98,6 +98,12 @@ export function town(spec) {
     clear: climb.course?.clear || ((x, z) => !blocked(world.layout, x, z, 0.31, Infinity)),
   })
   const farWalkers = distant(crowd, folk.length + passing.length, heightAt)
+  // Guests (population.js) have their own pair of instanced shapes, made
+  // when the first comes. A guest's `detail` is how near they must be to
+  // be drawn in full; the place sets it to keep the full figures few.
+  let farGuests = null
+  const guestRoom = 48
+  const detailOf = (s) => s.detail ?? detail
   // Faces near enough to read are built at the same detail as Will's.
   const fineFaces = S.figures.streetFaces === 'fine' && S.picture.quality !== 'light'
   function fetchActor(s) {
@@ -118,8 +124,13 @@ export function town(spec) {
     figures[s.index] = null
     s.feet = null
   }
-  const visibleFolk = () => [...folk, ...passing].filter((s) => !s.away)
-  let onStreet = visibleFolk()
+  const visibleFolk = () => [...folk, ...passing, ...guests].filter((s) => !s.away)
+  let onStreet = visibleFolk(),
+    regulars = onStreet
+  function crowdChanged() {
+    onStreet = visibleFolk()
+    regulars = guests.length ? onStreet.filter((s) => !s.guest) : onStreet
+  }
   function roadCompany(leaving = false) {
     let change = false
     for (const s of passing) {
@@ -132,9 +143,24 @@ export function town(spec) {
         change = true
       }
     }
-    if (change) onStreet = visibleFolk()
+    if (change) crowdChanged()
   }
-  const greet = (s) => s.journey ? greetTraveller(world,s) : talk(s)
+  const greet = (s) => (s.own?.talk ? s.own.talk(s) : s.journey ? greetTraveller(world, s) : talk(s))
+  // A guest comes into the place (src/town/population.js `admit`) or goes.
+  function admit(row, zone) {
+    const s = world.admit(row, zone)
+    if (figures[s.index]) release(s)
+    farGuests ??= distant(crowd, guestRoom, heightAt)
+    crowdChanged()
+    return s
+  }
+  function dismiss(s) {
+    if (!s?.guest || s.gone) return
+    if (focus === s) focus = null
+    release(s)
+    world.dismiss(s)
+    crowdChanged()
+  }
   // Sounds and marks on the ground, heard from where Will's figure stands.
   function effect(name, s, volume = 1) {
     if ((name === 'launch' || name === 'scuff' || name === 'land') && !roomAt(s.x, s.z)) trail.strike(name, s)
@@ -197,7 +223,7 @@ export function town(spec) {
     if (world.period !== period) {
       world.day(period)
       props.impacts.layout()
-      onStreet = visibleFolk()
+      crowdChanged()
       for (const s of folk) {
         if (s.away) release(s)
         else if (figures[s.index]) figures[s.index].body = {}
@@ -336,7 +362,7 @@ export function town(spec) {
   function townsfolk(eye) {
     for (const s of onStreet) {
       const d = distance(s, eye)
-      if (d >= detail) {
+      if (d >= detailOf(s)) {
         if (d > 38) release(s)
         else figures[s.index]?.hide()
         continue
@@ -358,8 +384,9 @@ export function town(spec) {
   // What follows a frame's steps: the walkers too far to model, one more
   // figure made ready, then the place's own things.
   function around(steps, eye, away) {
-    farWalkers(onStreet, eye, sim.clock, detail)
-    const next = onStreet.find((s) => !figures[s.index] && distance(s, eye) < detail + 5)
+    farWalkers(regulars, eye, sim.clock, detail)
+    if (farGuests) farGuests(guests, eye, sim.clock, detail)
+    const next = onStreet.find((s) => !figures[s.index] && distance(s, eye) < detailOf(s) + 5)
     if (next) fetchActor(next)
     scene.frame?.(steps, eye, away)
   }
@@ -370,7 +397,8 @@ export function town(spec) {
     will.away = on
     if (!on) return
     roadCompany(true)
-    farWalkers(onStreet, will, sim.clock, detail)
+    farWalkers(regulars, will, sim.clock, detail)
+    if (farGuests) farGuests(guests, will, sim.clock, detail)
     releaseAttention()
     aim(false)
     if (focus) figures[focus.index].body = {}
@@ -400,7 +428,7 @@ export function town(spec) {
     if (steps) around(steps, eye, true)
     for (const a of onStreet) {
       const f = figures[a.index]
-      if (f) f.actor.root.visible = distance(a, eye) < detail && !!f.body.feet && (!scene.shown || scene.shown(a, eye))
+      if (f) f.actor.root.visible = distance(a, eye) < detailOf(a) && !!f.body.feet && (!scene.shown || scene.shown(a, eye))
     }
   }
   // What Will can act on now: a ladder, a thing to pick up, the place's
@@ -414,11 +442,12 @@ export function town(spec) {
     if (item) return item
     const other = scene.reach?.()
     if (other) return other
-    if (!talk) return null
+    if (!talk && !guests.length) return null
     let candidate = null,
       best = 2.38
     for (const s of onStreet) {
       if (s.journey && s.stay > sim.clock) continue
+      if (!talk && !s.own?.talk) continue
       let d = distance(will, s)
       if (d > 2.56 || !world.road.line(will, s, 0.018)) continue
       const angle = delta(atan2(s.x - will.x, will.z - s.z), ui.heading())
@@ -446,7 +475,7 @@ export function town(spec) {
       if (!figures[a.index]) continue
       const root = figures[a.index].actor.root
       root.visible =
-        distance(a, will) < detail &&
+        distance(a, will) < detailOf(a) &&
         !!figures[a.index].body.feet &&
         hypot(a.x - cam.position.x, a.z - cam.position.z) > 0.59 &&
         (!scene.shown || scene.shown(a, will))
@@ -485,7 +514,7 @@ export function town(spec) {
     onStreet.filter((s) => figures[s.index]).map((s) => [figures[s.index].actor, s.name, s.job, s.id])
   // What the pointer can name here that moves: the people, the place's
   // own creatures (`scene.things`) and the things Will can pick up.
-  const cards = new Map()
+  const cards = new WeakMap()
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
   function pointed() {
     const out = []
@@ -493,7 +522,7 @@ export function town(spec) {
       const actor = figures[s.index]?.actor
       if (!actor?.root.visible || s.away) continue
       if (!cards.has(s))
-        cards.set(s, card?.(s) || { kind: proper(s.title || s.job || 'passer-by'), name: s.name, note: '' })
+        cards.set(s, s.own?.card?.(s) || card?.(s) || { kind: proper(s.title || s.job || 'passer-by'), name: s.name, note: '' })
       const h = actor.height
       out.push({ x: s.x, y: actor.root.position.y + 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
     }
@@ -506,6 +535,7 @@ export function town(spec) {
     props.dispose()
     for (const s of folk) release(s)
     for (const s of passing) release(s)
+    for (const s of guests) release(s)
   }
   return {
     world,
@@ -521,12 +551,14 @@ export function town(spec) {
     apart,
     leave,
     aboard,
+    admit,
+    dismiss,
     stride,
     near,
     update,
     // Trade and conversation can follow the same person through a crowd.
     // Never fetch a new actor for a person who is out of range or at home.
-    actorFor: (s) => (!s.away && distance(s, will) < detail ? figures[s.index]?.actor : null),
+    actorFor: (s) => (!s.away && distance(s, will) < detailOf(s) ? figures[s.index]?.actor : null),
     talkTo(s) {
       if (talk && onStreet.includes(s) && distance(s, will) <= 2.56 && world.road.line(s, will, 0.018)) greet(s)
     },

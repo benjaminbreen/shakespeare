@@ -67,7 +67,7 @@ export function population({
   // Zones. The first is the ground: its people are held inside `bounds`
   // and its road is the one the solver and every sight line use. People
   // of any later zone carry `s.zone` and keep to `zone.open`.
-  const areas = plans.map((plan, k) => {
+  const area = (plan, k) => {
     // A zone with no road of its own walks among all the solid boxes,
     // with route posts at their corners.
     const { members, road = (layout) => among(layout), talk, ...rest } = plan
@@ -81,7 +81,8 @@ export function population({
       life: { chatAt: talk?.chatAt ?? 2.32, cryAt: talk?.cryAt ?? 1.63, previous: new Map() },
       members,
     }
-  })
+  }
+  const areas = plans.map(area)
   const ground = areas[0],
     zones = areas.slice(1)
   const has = (zone, s) =>
@@ -91,6 +92,16 @@ export function population({
     if (zone) s.zone = zone
     ;(zone || ground).people.push(s)
   }
+  // A zone may keep its own register of names (`named`), for people a
+  // place adds while it runs; otherwise names are the town's.
+  const named = (zone, name) => zone?.named?.[name] ?? byName[name]
+  // Guests are people a place adds and removes while the town runs
+  // (`admit`, `dismiss`): the street folk of src/london/townsfolk.js. They
+  // talk, greet and start like the rest but are never saved, and their
+  // slots are reused once they go.
+  const guests = [],
+    spare = []
+  const crowds = [folk, guests]
   // Will's own `zone`, where a place gives one, is only his footing.
   const zoneOf = (s) => (s.index && s.zone) || ground
   const roadOf = (s) => zoneOf(s).road
@@ -173,7 +184,7 @@ export function population({
     alarm = { x: place.x, z: place.z, until: sim.clock + 0.925 }
     hooks.fussed?.(place)
     effect('flurry', place)
-    for (const s of folk)
+    for (const list of crowds) for (const s of list)
       if (!s.away && !exclude.includes(s) && distance(s, alarm) < radius && road.line(s, alarm, 0.02)) {
         s.shock = {
           target: alarm,
@@ -219,8 +230,8 @@ export function population({
     life.chatAt = t + 2.3
     const options = []
     for (const [name, friend, source, ...text] of zone.pairs || []) {
-      const a = byName[name],
-        b = byName[friend]
+      const a = named(zone, name),
+        b = named(zone, friend)
       if (
         !a ||
         !b ||
@@ -277,24 +288,24 @@ export function population({
   function greet(t) {
     if (!(greeting < t)) return
     greeting = t + 1.12
-    for (const s of folk) {
+    for (const list of crowds) for (const s of list) {
       if (s.away || s.busy || s.cool > t || s.greet > t || !audible(s, 3.31)) continue
       if (s.memory.wrong || s.memory.favour || s.memory.visits) {
-        const line = voice.known?.(s)
+        const line = (s.own?.voice?.known ?? voice.known)?.(s)
         if (!line) continue
         speak(s, line, voice.source, s.memory.wrong ? 'scold' : 'bow', 2.76, 2, will)
         s.greet = t + 65
         greeting = t + 7.32
-        break
+        return
       }
-      const friend = byName[s.friend]
+      const friend = named(s.zone, s.friend)
       if (friend && !friend.away && !friend.busy && distance(s, friend) < 2.36 && s.speed > 0.4 && friend.cool < t) {
-        const line = voice.met?.(s, friend, period)
+        const line = (s.own?.voice?.met ?? voice.met)?.(s, friend, period)
         if (!line) continue
         speak(s, line, voice.source, 'bow', 2.37, 1, friend)
         friend.greet = s.greet = t + 58
         greeting = t + 6
-        break
+        return
       }
     }
   }
@@ -303,10 +314,11 @@ export function population({
   function stir(t) {
     if (!(t > eventAt)) return
     eventAt = t + 19 + random() * 11
-    const a = pick(folk.filter((s) => !s.away && !s.busy && s.cool < t && distance(will, s) < 8.3))
+    const near = (s) => !s.away && !s.busy && s.cool < t && distance(will, s) < 8.3
+    const a = pick(guests.length ? [...folk.filter(near), ...guests.filter(near)] : folk.filter(near))
     if (!a) return
-    const b = byName[a.friend],
-      cry = voice.stir?.[a.job]
+    const b = named(a.zone, a.friend),
+      cry = (a.own?.voice?.stir ?? voice.stir)?.[a.job]
     if (cry) {
       speak(a, cry, a.topic, 'call', 3.25, 2)
       fuss(a, 4.4, [a])
@@ -330,6 +342,7 @@ export function population({
     const plan = { goal, facing, pace, action, crying: false }
     if (stop && distance(plan.goal, s) > 0.42) plan.action = 'walk'
     if (!s.journey) hooks.plan?.(s, plan)
+    s.own?.plan?.(s, plan)
     // From evening on no one cries wares, unless the scenario says so.
     if (period && !plan.crying && plan.action === 'call') plan.action = 'idle'
     if (s.stay > t) {
@@ -357,12 +370,13 @@ export function population({
   function collide(e) {
     const s = people[e.source]
     hooks.bumped?.(s, e)
+    s.own?.bumped?.(s, e)
     const moving = will.speed > 0.46
     if (e.force > 0.28 && moving) {
       s.memory.wrong++
       s.greet = sim.clock + 31
     }
-    const line = voice.bump?.(s, moving)
+    const line = (s.own?.voice?.bump ?? voice.bump)?.(s, moving)
     if (line) speak(s, line, voice.source, s.humour === 'merry' ? 'laugh' : 'scold', 2.91, 7, will)
     if (e.force > 0.62) fuss(s, 4.7, [s])
     hit?.(sim, e)
@@ -428,6 +442,7 @@ export function population({
       residents.map((p) => [p.id, Object.fromEntries(stateKeys.map((k) => [k, p[k]]))]),
     )
     const { timers: own, ...extra } = hooks.save?.() || {}
+    const kept = (q) => !q.s?.guest && !q.p?.guest
     const data = {
       seed,
       period,
@@ -435,23 +450,26 @@ export function population({
       ...extra,
       alarm,
       timers: { serial, chatAt: ground.life.chatAt, cryAt: ground.life.cryAt, greeting, eventAt, ...own },
-      cues,
+      cues: guests.length ? cues.filter(kept) : cues,
       previous: [...ground.life.previous],
       random: random.read(),
       hits: sim.hits,
       clock: sim.clock,
       locks: [...sim.locks]
-        .filter(k => k % 65536 < residents.length)
+        .filter(k => k % 65536 < residents.length && k / 65536 < residents.length)
         .map((key) => [people[Math.floor(key / 65536)].id, people[key % 65536].id]),
       zones: Object.fromEntries(
-        zones.map((z) => [
+        zones.filter((z) => !z.transient).map((z) => [
           z.id,
           { random: z.random.read(), chatAt: z.life.chatAt, cryAt: z.life.cryAt, previous: [...z.life.previous] },
         ]),
       ),
     }
     return JSON.parse(
-      JSON.stringify(data, (_, v) => (v?.id && rosterById.get(v.id) === v ? { person: v.id } : v)),
+      // A guest is not saved: where they stood stands in for them.
+      JSON.stringify(data, (_, v) =>
+        v?.guest ? { x: v.x, z: v.z } : v?.id && rosterById.get(v.id) === v ? { person: v.id } : v,
+      ),
     )
   }
   function restore(raw) {
@@ -487,6 +505,64 @@ export function population({
       z.life.previous = new Map(saved.previous)
     }
   }
+  // Another zone while the town runs, for guests. It talks and cries
+  // like the rest and is left out of saves.
+  function addZone(plan) {
+    const zone = area(plan, areas.length)
+    zone.transient = true
+    areas.push(zone)
+    zones.push(zone)
+    if (period >= 0 && zone.build) zone.road = zone.build(layout, period)
+    return zone
+  }
+  function dropZone(zone) {
+    for (const s of [...zone.people]) dismiss(s)
+    for (const list of [areas, zones]) if (list.includes(zone)) list.splice(list.indexOf(zone), 1)
+  }
+  // A guest from a cast row (README.md), standing at their first stop.
+  function admit(row, zone = ground) {
+    const { profile, stops, ...fields } = row
+    const start = stops[0]
+    const index = spare.length ? spare.pop() : people.length
+    const s = figure(profile, index, start.x, start.z, start.a)
+    Object.assign(
+      s,
+      { humour: 'merry', until: 2, loaded: false, cool: 0, spoken: -1, greet: 0, dx: 0, dz: 0 },
+      fields,
+      {
+        stops,
+        stop: 0,
+        pace: fields.pace ?? paces[fields.humour] ?? paces.merry,
+        memory: fields.memory ?? { visits: 0, favour: 0, wrong: 0 },
+        since: sim.clock,
+        clock: sim.clock,
+        action: 'idle',
+        guest: true,
+        away: false,
+      },
+    )
+    if (zone !== ground) s.zone = zone
+    people[index] = s
+    zone.people.push(s)
+    guests.push(s)
+    return s
+  }
+  // A guest goes indoors or out of the place. Their slot waits for the next.
+  function dismiss(s) {
+    if (!s?.guest || s.gone) return
+    s.away = s.gone = true
+    s.order = s.speech = s.shock = null
+    const zone = zoneOf(s)
+    for (const list of [guests, zone.people]) {
+      const i = list.indexOf(s)
+      if (i >= 0) list.splice(i, 1)
+    }
+    hush([s])
+    for (let i = cues.length - 1; i >= 0; i--) if (cues[i].p === s) cues.splice(i, 1)
+    for (const key of sim.locks)
+      if (key % 65536 === s.index || Math.floor(key / 65536) === s.index) sim.locks.delete(key)
+    spare.push(s.index)
+  }
   const world = {
     snapshot,
     restore,
@@ -495,6 +571,11 @@ export function population({
     folk,
     byName,
     passing,
+    guests,
+    admit,
+    dismiss,
+    addZone,
+    dropZone,
     step,
     day,
     warp,

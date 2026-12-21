@@ -35,6 +35,7 @@ export function distant(group, capacity, ground = null) {
   const matrix = new T.Matrix4(), colours = new Map()
   let originX, originY, originZ, scale, right, forward
   for (const mesh of [round, flared]) {
+    mesh.limit = mesh.count
     mesh.count = 0
     mesh.tints = []
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -52,6 +53,8 @@ export function distant(group, capacity, ground = null) {
       -forward * w, right * s * h, right * c * l, originZ - forward * x + right * z,
       0, 0, 0, 1,
     )
+    // A full mesh draws no more; the rest of that walker is left out.
+    if (mesh.count >= mesh.limit) return
     const i = mesh.count++
     mesh.setMatrixAt(i, matrix)
     if (mesh.tints[i] === tint) return
@@ -220,7 +223,7 @@ export function distant(group, capacity, ground = null) {
     round.count = flared.count = 0
     for (const p of people) {
       const d = Math.hypot(will.x - p.x, will.z - p.z)
-      if (d >= threshold && d < 93) draw(p, t)
+      if (d >= (p.detail ?? threshold) && d < 93 && !p.away) draw(p, t)
     }
     for (const mesh of [round, flared]) {
       mesh.visible = mesh.count > 0
