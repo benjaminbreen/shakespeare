@@ -184,6 +184,7 @@ export function trouble(g) {
       world, trail, ways, look: worn, say: tell,
       hidden: () => !!g.ride || !!world.will.storey || world.will.y > 2.2 || !!world.will.motion?.swim || !!indoors(),
       company, joins, taken, over,
+      account: (s, h) => known.knows(s, { deed: h.deed, s: 0 })?.marks,
     })
     world.news = news
     world.deed = (d) => pending.push(d)
@@ -317,7 +318,6 @@ export function trouble(g) {
 
   // ---- What people do about it --------------------------------------------
   const face = (s) => cos(atan2(g.p.x - s.x, g.p.z - s.z) - s.angle) > 0.1
-  const describe = (q) => (q.named || !q.marks ? 'Will, the player' : clothes(q.marks))
   const pick = (list) => list[floor(world.random() * list.length)]
   function react() {
     const t = world.sim.clock
@@ -355,7 +355,7 @@ export function trouble(g) {
     const nerve = { bold: 0.7, quick: 0.55, proud: 0.4, wry: 0.25, merry: 0.15 }[s.humour] ?? 0.3
     if (serious && speaks && now?.officer && now.stage !== 'after' && world.random() < nerve) {
       nextWord = g.t + 3
-      world.speak(s, 'That’s him! ' + cap(describe(q)) + '!', 'street', 'point', 2.6, 6, world.will)
+      world.speak(s, 'That’s him! ' + (q.named ? 'Will, the player!' : cap(clothes(look)) + '!'), 'street', 'point', 2.6, 6, world.will)
       if (hunt.cry(world.will)) tell('Someone has pointed you out', true)
       return
     }

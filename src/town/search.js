@@ -37,6 +37,7 @@ const patience = 130
 //   company()   how many people he stands or walks among, at their pace
 //   joins(s)    whether this person would join in, by their humour
 //   say(text, danger, seconds)    one line for the player
+//   account(s, hunt)              what this person says he wears, or nothing
 //   taken(by, hunt)               he is held
 //   over(hunt, how)               the search has ended
 export function search(kit) {
@@ -174,6 +175,11 @@ export function search(kit) {
     return -1
   }
 
+  // One who saw Will change his clothes says so.
+  function hear(p) {
+    const marks = p && !gone(p) && kit.account?.(p, hunt)
+    if (marks) hunt.marks = marks
+  }
   const describe = () => (hunt.marks ? clothes(hunt.marks) : 'a stranger')
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -223,9 +229,10 @@ export function search(kit) {
         }
       }
       if (age < (p ? 4.6 : 2)) return
-      hunt.next = i
+      hear(p)
+      hunt.next = onward(0, hunt.mark)
       hunt.answered = false
-      stage(i >= 0 ? 'seeking' : 'looking')
+      stage(hunt.next >= 0 ? 'seeking' : 'looking')
     },
     seeking(t) {
       const s = hunt.officer
@@ -241,6 +248,10 @@ export function search(kit) {
         c = n
       }
       if (hunt.ask > t) return stand(s, hunt.teller || c, 'talk')
+      if (hunt.ask) {
+        hear(hunt.teller)
+        hunt.ask = 0
+      }
       if (far(s, c) < 1.7 && onward(hunt.next + 1, 0) < 0) return stage('looking')
       hunt.walked = (hunt.walked || 0) + s.speed * 0.1
       // Every so often he stops someone. They have seen the man go by.
@@ -395,6 +406,7 @@ export function search(kit) {
       if (!hunt?.officer || !['seeking', 'looking', 'asking'].includes(hunt.stage)) return false
       if (far(hunt.officer, at) > 45) return false
       trail.push({ x: at.x, z: at.z, t: sim.clock, look: kit.look(), seen: true, named: true })
+      hunt.marks = kit.look()
       hunt.next = trail.length - 1
       hunt.corners = null
       hunt.ask = 0
