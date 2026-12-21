@@ -26,3 +26,26 @@ export function margins({ bank, spots }) {
     open.some(([a, A, b, B]) => x > a && x < A && z > b && z < B) ||
     spots.some((s) => hypot(s.x - x, s.z - z) < (s.r || 6) + pad)
 }
+
+// The same, for a layer that asks many times while it is being made: the
+// spots pushed so far are binned in 32 m squares, and later ones are not
+// seen. pad may be at most most.
+export function marginsNow({ bank, spots }, most = 3) {
+  const fixed = margins({ bank, spots: [] })
+  const bins = new Map()
+  const key = (i, j) => i * 8192 + j
+  for (const s of spots) {
+    const r = (s.r || 6) + most
+    for (let i = Math.floor((s.x - r) / 32); i <= Math.floor((s.x + r) / 32); i++)
+      for (let j = Math.floor((s.z - r) / 32); j <= Math.floor((s.z + r) / 32); j++) {
+        const k = key(i, j)
+        if (!bins.has(k)) bins.set(k, [])
+        bins.get(k).push(s)
+      }
+  }
+  return (x, z, pad = 2) => {
+    if (fixed(x, z)) return true
+    const near = bins.get(key(Math.floor(x / 32), Math.floor(z / 32)))
+    return !!near && near.some((s) => hypot(s.x - x, s.z - z) < (s.r || 6) + pad)
+  }
+}

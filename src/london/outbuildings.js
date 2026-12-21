@@ -18,7 +18,7 @@ import { design } from '../places/building.js'
 import { rng } from '../world/random.js'
 import { frame } from '../world/thames.js'
 import { mark, unmark } from '../things/labels.js'
-import { margins } from './margins.js'
+import { marginsNow } from './margins.js'
 import { Slab } from './slab.js'
 
 const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt, PI } = Math
@@ -55,7 +55,7 @@ const daub = [0xc9b593, 0xb8a482, 0xd3c09c, 0xbfa985]
 const brick = [0xd9c3b2, 0xc9b3a2, 0xe2cebd, 0xb9a596, 0xd0b9a4]
 const tiles = [0xeec1a1, 0xf6dcc6, 0xf2c9b2, 0xe9cfbe, 0xc9b6a4, 0xc3a49c, 0xf3e2cf, 0xd8b39c]
 const mended = [0xffc6a0, 0xb19488, 0xd9a888, 0xa98c82]
-const straw = [0xbcaa86, 0xae9c78, 0xc4ae86, 0xa29274, 0xb5a27c]
+const straw = [0xa49576, 0x968869, 0xae9e7c, 0x8e8266, 0xa0916f]
 const boards = {
   grey: [0x9a9284, 0x8b8476, 0xa59c8b, 0x817a6e],
   tar: [0x4a4038, 0x433a31, 0x3d342c],
@@ -103,7 +103,7 @@ const inside = (q, x, z, r) => {
 
 export function outbuildings(context) {
   const { bank, district, plan, height, solid, walled, spots } = context
-  const reserved = margins({ bank, spots })
+  const reserved = marginsNow({ bank, spots })
   const within = bank
     ? (x, z) => x < frame.x - 1 && x > frame.x - 323 && z > frame.z - 84 && z < frame.z + 434
     : (x, z) => x > -256 && x < 428
@@ -217,7 +217,7 @@ export function outbuildings(context) {
         hi = max(hi, y)
       }
       if (hi - lo > 1.1) return false
-      const nu = max(1, ceil((u1 - u0) / 1.0)), nv = max(1, ceil((v1 - v0) / 1.0))
+      const nu = max(1, ceil((u1 - u0) / 1.2)), nv = max(1, ceil((v1 - v0) / 1.2))
       for (let j = nv; j >= 0; j--)
         for (let i = 0; i <= nu; i++) {
           const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv
@@ -262,19 +262,21 @@ export function outbuildings(context) {
     // over the strip u0..u1.
     function room(u0, u1, most, pad = 0.35) {
       // A row at a time, from the wall outwards.
-      const nu = max(1, ceil((u1 - u0) / 1.0))
-      for (let d = 0.06; d <= most; d += 0.8)
+      const nu = max(1, ceil((u1 - u0) / 1.2))
+      for (let d = 0.06; d <= most; d += 1)
         for (let i = 0; i <= nu; i++) {
           const u = u0 + ((u1 - u0) * i) / nu, [x, z] = at(u, -hb - d)
           const r = min(pad, max(abs(u) - ha, d) - 0.02)
-          if (r < 0 || !within(x, z) || plan.street(x, z, 2.6) || solid(x, z, r) || (i === 0 && reserved(x, z, 2.5))) return max(0, d - 0.86)
+          if (r < 0 || !within(x, z) || plan.street(x, z, 2.6) || solid(x, z, r) || (i === 0 && reserved(x, z, 2.5))) return max(0, d - 1.06)
         }
       return most
     }
+    // Thatch wants a steep pitch, so a lean-to or an open shed is tiled
+    // or boarded; a gabled building outside the wall may be thatched.
     const roofKind = (shed) => {
-      if (city) return shed && R() < 0.3 ? 'wood' : 'tiles'
       const h = R()
-      return h < 0.42 ? 'straw' : h < (shed ? 0.7 : 0.88) ? 'tiles' : 'wood'
+      if (shed) return h < (city ? 0.3 : 0.45) ? 'wood' : 'tiles'
+      return city ? 'tiles' : h < 0.45 ? 'straw' : 'tiles'
     }
     // How a back building is walled. A range joined to the house matches it.
     function look(joined, shed = false, farm = false) {
@@ -290,7 +292,7 @@ export function outbuildings(context) {
       const wash = joined && R() < 0.7 ? m.wash : walls === 'wattle' ? pick(daub) : pick(tone < 0.5 ? limewash : tone < 0.8 ? ochre : grime)
       const grain = waterside || R() < 0.2 ? 'tar' : R() < 0.7 ? 'grey' : 'brown'
       return {
-        walls, wash, board: boards[grain], brick: pick(brick),
+        walls, wash, board: boards[grain], shingle: boards[grain === 'brown' ? 'brown' : 'grey'], brick: pick(brick),
         oak: joined ? m.frame : pick(oaks),
         studs: pick(['close', 'square', 'square', 'braced']),
         roof: joined && city ? 'tiles' : roofKind(shed),
@@ -343,7 +345,7 @@ export function outbuildings(context) {
           attached: true, rank: rank(0), look: look(true), eave, rise, storeys, pent, door: -s,
           stack: R() < 0.8, top: eave + rise,
         })
-        if (out[out.length - 1].stack && !out[out.length - 1].pent) addStack(out[out.length - 1], -1)
+        if (out[out.length - 1].stack) addStack(out[out.length - 1], -1)
         back = L
       } else if (kind === 'gallery') {
         // A stair turret at one end of the back wall serves the gallery
@@ -412,6 +414,9 @@ export function outbuildings(context) {
       add('garden', (north || street === 'The gardens') && wealth >= 0 ? 0.22 : 0)
     }
     const total = kinds.reduce((s, k) => s + k[1], 0)
+    // Most houses in the City have a back range or a neighbour a few paces
+    // behind them: no room for a building in the yard.
+    for (let k = 1.6; k < 4.6; k += 1) if (solid(...at(0, -hb - back - k), 0.6)) return out
     const tries = suburb ? 2 : 1
     for (let n = 0; n < tries; n++) {
       // Some yards were left empty.
@@ -745,7 +750,7 @@ function hole(b, W, h, L) {
 function gable(b, w, d, eave, rise, L, o = {}) {
   const over = o.over ?? 0.32, verge = o.verge ?? 0.22, slope = rise / (w / 2)
   const hw = w / 2 + over, skin = L.roof === 'straw' ? 'straw' : L.roof === 'wood' ? 'wood' : 'tiles'
-  const tint = skin === 'straw' ? L.straw : skin === 'wood' ? L.board[1] : L.tile
+  const tint = skin === 'straw' ? L.straw : skin === 'wood' ? L.shingle[1] : L.tile
   const zs = [-d / 2 - (o.joined === -1 ? 0 : verge), 0, d / 2 + (o.joined === 1 ? 0 : verge)]
   const drop = [L.tilt > 0 ? L.tilt : 0, L.sag, L.tilt < 0 ? -L.tilt : 0]
   const ridge = drop.map((k) => eave + rise - k), eaves = drop.map((k) => eave - over * slope - k * 0.6)
@@ -784,7 +789,7 @@ function gable(b, w, d, eave, rise, L, o = {}) {
 function pent(b, w, d, hi, lo, L, o = {}) {
   const over = 0.3, verge = o.verge ?? 0.15, slope = (hi - lo) / d
   const skin = L.roof === 'straw' ? 'straw' : L.roof === 'wood' ? 'wood' : 'tiles'
-  const tint = skin === 'straw' ? L.straw : skin === 'wood' ? L.board[1] : L.tile
+  const tint = skin === 'straw' ? L.straw : skin === 'wood' ? L.shingle[1] : L.tile
   const z0 = -d / 2 - over, y0 = lo - over * slope, z1 = d / 2 + (o.joined ? 0.02 : 0.2), y1 = hi + (o.joined ? 0 : 0.2 * slope)
   const xs = [-w / 2 - verge, 0, w / 2 + verge]
   for (let k = 0; k < 2; k++) {
@@ -794,7 +799,7 @@ function pent(b, w, d, hi, lo, L, o = {}) {
       const n = max(2, round((xs[k + 1] - xs[k]) / 0.3))
       for (let i = 0; i < n; i++) {
         const a = xs[k] + ((xs[k + 1] - xs[k]) * i) / n, c = a + (xs[k + 1] - xs[k]) / n - 0.015
-        b.face([a, y0 - sag, z0], [c, y0 - sag, z0], [c, y1, z1], [a, y1, z1], L.board[(i + k) % L.board.length], 'wood')
+        b.face([a, y0 - sag, z0], [c, y0 - sag, z0], [c, y1, z1], [a, y1, z1], L.shingle[(i + k) % L.shingle.length], 'wood')
       }
     } else b.face([xs[k], y0 - sag, z0], [xs[k + 1], y0 - sag, z0], [xs[k + 1], y1, z1], [xs[k], y1, z1], shade(tint, k ? 1 : 0.95), skin)
   }
@@ -908,8 +913,8 @@ function draw(b, it, marks, root) {
         wall(b, S['z-'], [[0, lo], [w, lo]], L, holes['z-'], from)
         wall(b, S['x+'], [[0, hi], [d, lo]], L, holes['x+'] || [], from)
         wall(b, S['x-'], [[0, lo], [d, hi]], L, holes['x-'] || [], from)
-        pent(b, w, d, hi, lo, L, { joined: true })
-        if (it.stack) stack(b, 0, -d / 2 - 0.3, from - 0.1, hi + 0.9, 1.2, 0.6, L)
+        pent(b, w, d, hi, lo, { ...L, roof: L.roof === 'straw' ? 'tiles' : L.roof }, { joined: true })
+        if (it.stackEnd) stack(b, 0, -d / 2 - 0.36, from - 0.1, hi + 0.9, 1.3, 0.75, L)
       } else {
         // The kitchen hearth backs on to the far gable, its stack outside.
         range(b, it, L, { w, d, eave: it.eave, rise: it.rise, holes, joined: 1, stack: it.stackEnd ? { x: 0, z: -d / 2 - 0.36, outside: true } : null, from })
