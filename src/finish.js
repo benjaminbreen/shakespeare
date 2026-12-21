@@ -311,7 +311,7 @@ void main(){
   // foreground can never pick up a long shaft from the street behind it.
   float path=min(mix(29.,72.,farShare),d)*length(view);
   float falloff=1.-smoothstep(56.,mix(160.,300.,farShare),d);
-  float extinction=min(.9,(1.-exp(-path*mix(.0037,.0028,farShare)))*sunPower*falloff*shafts);
+  float extinction=min(.9,(1.-exp(-path*mix(.0037,.0023,farShare)))*sunPower*falloff*shafts);
   daylight*=1.-extinction;
   daylight+=extinction*(vec3(.057,.106,.204)+sunColour*phase*light.a);
   vec3 glare=(.066*light.rgb+.043*broad+halo*mix(.09,.5,evening*evening))*bloom;
@@ -321,8 +321,13 @@ void main(){
   // pigments in cloth and signs intact and gently pull bright reds in.
   // With a high range the curve starts lower and never quite clips, so
   // sunlit limewash keeps its grain and a flame its colour.
+  // Rolling each channel off alone would bleach a gold sky to white, so
+  // most of the curve is applied to the colour as a whole.
   vec3 excess=max(daylight-mix(.765,.58,hdr),vec3(0.));
-  daylight-=excess*excess/(excess+mix(.53,.47,hdr));
+  vec3 rolled=daylight-excess*excess/(excess+mix(.53,.47,hdr));
+  float peak=max(max(daylight.r,daylight.g),max(daylight.b,1e-4));
+  float over=max(peak-.58,0.);
+  daylight=mix(rolled,daylight*(peak-over*over/(over+.47))/peak,.62*hdr);
   vec3 c=sRGBTransferOETF(vec4(max(daylight,vec3(0.)),1.)).rgb;
   float l=dot(c,vec3(.24,.68,.08));
   c+=vec3(.012,.022,.041)*(1.-smoothstep(.06,.43,l));
@@ -405,7 +410,7 @@ void main(){
     n+=w;
   }
   float mean=exp(sum/n)-.012;
-  float want=clamp(pow(.225/max(mean,.01),.6),.82,mix(mix(2.15,1.22,night),1.1,inside));
+  float want=clamp(pow(.225/max(mean,.01),.6),.82,mix(mix(1.62,1.22,night),1.1,inside));
   float was=textureLod(pupil,vec2(.5),0.).r;
   gl_FragColor=vec4(vec3(was>.1 && was<9.?mix(was,want,settle):want),1.);
 }`

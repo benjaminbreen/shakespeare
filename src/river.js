@@ -317,6 +317,8 @@ export function day(scene, renderer) {
     share: 1,
     far: 1,
     lite: false,
+    view: null,
+    tint: 1,
     lampKey: '',
     lamps: () => shining,
   }
@@ -517,6 +519,8 @@ export function day(scene, renderer) {
     given.hours = glow.value
     given.share = 1 - shadeInside
     given.lite = lightMode
+    given.view = cam.matrixWorldInverse
+    given.tint = (1 - 0.55 * moon) * (1 - 0.6 * mist) * (1 - 0.75 * wet.value) * (1 - 0.6 * closed)
     if (++lampTurn % 20 === 1) given.lampKey = lanternsNear(cam.position, district, (0.12 + 0.88 * glow.value) * 2.9 * L.lamps * (1 - 0.6 * shadeInside))
     bounced.update(cam.position, given)
     bounced.shine(true)

@@ -40,6 +40,9 @@ export const air = {
   airWay: val(null),
   farSun: val(null),
   farMatrix: val(new T.Matrix4()),
+  // The way to the sun or moon, seen from the camera, and how far it
+  // colours the haze.
+  airSun: val(new T.Vector4(0, 0, 0, 0)),
   // x: how strongly the far shadow is felt. y: one texel. z: its softness.
   farGrain: val(new T.Vector3(0, 1 / 2048, 1.4)),
 }
@@ -130,6 +133,18 @@ if(airFelt>0.){
 				irradiance += dome;
 			}`,
   )
+  // Haze lit from behind is bright and warm, and with the sun at Will's back
+  // it is cooler and thinner. Every material with fog takes this up.
+  chunk.fog_pars_vertex = chunk.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vFogRay;')
+  chunk.fog_vertex = chunk.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvFogRay = mvPosition.xyz;')
+  chunk.fog_pars_fragment = chunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vFogRay;\n\tuniform vec4 airSun;')
+  swap(
+    'fog_fragment',
+    'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+    `float toSun = dot( normalize( vFogRay ), airSun.xyz );
+	vec3 hazeColor = fogColor * mix( vec3( 1.0 ), mix( vec3( .77, .87, 1.0 ), vec3( 1.16, 1.0, .77 ), smoothstep( -.75, .95, toSun ) ), airSun.w );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeColor, fogFactor );`,
+  )
   // A triangle of no area has no normal, and its light is not a number. The
   // old eight-bit picture turned that to black. One of many ranges keeps it,
   // and the glare and the exposure would spread it, so stop it here.
@@ -150,7 +165,7 @@ Object.defineProperty(T.Material.prototype, 'onBeforeCompile', {
   configurable: true,
   get() {
     const patch = this[own]
-    if (!lit(this)) return patch || nothing
+    if (!lit(this) && !this.fog) return patch || nothing
     return (shader, renderer) => {
       patch?.call(this, shader, renderer)
       Object.assign(shader.uniforms, air)
@@ -713,6 +728,7 @@ export function radiance(renderer, scene) {
     // Work a little on whatever is out of date. `light` says what the sky
     // and sun give at this moment, in the units of the scene's own lights.
     update(eye, light) {
+      air.airSun.value.set(...light.sunDir, 0).applyMatrix4(light.view).w = light.tint
       strength.air = light.share
       strength.far = light.far
       if (light.lite || !floats) {
