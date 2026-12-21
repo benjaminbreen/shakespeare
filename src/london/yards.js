@@ -15,6 +15,7 @@ import { grove } from '../places/grove.js'
 import { rng } from '../world/random.js'
 import { wind } from '../world/air.js'
 import { margins } from './margins.js'
+import { whole, inHeart } from './heart.js'
 import { mark } from '../things/labels.js'
 import { castAsOne } from '../world/chunks.js'
 
@@ -52,10 +53,12 @@ function fadingTurf() {
   return fading
 }
 
-export function yards({ id, bank, district, plan, height, spots, walled, solid }) {
+export function yards(context) {
+  // The survey and the hand-built heart of the City as one plan (heart.js).
+  const { id, bank, district, plan, height, spots, walled, solid, heart } = whole(context)
   const squares = new Map()
   // Where no wall or yard is made (margins.js).
-  const reserved = margins({ bank, spots })
+  const reserved = margins({ bank, spots, heart })
   const inside = (x, z) => (bank ? false : !!walled?.(x, z))
   const lanes = plan.roads
     .filter((r) => r.points.length > 1)
@@ -229,6 +232,9 @@ export function yards({ id, bank, district, plan, height, spots, walled, solid }
           const gap = (d) => {
             const [fx, fz] = at(d), [qx, qz] = at(d, 1.7)
             if (!inSquare(fx, fz) || reserved(fx, fz)) return false
+            // The heart's streets were closed by hand, and its alleys are
+            // not all in the survey: no wall is run across them.
+            if (heart && inHeart(fx, fz)) return false
             if (plan.obstruction(fx, fz, 0.4) || plan.obstruction(qx, qz, 0.95)) return false
             // Keep well back from the mouth of any other street, where the
             // paving splays out, and from this street's own ends.
@@ -626,6 +632,7 @@ export function yards({ id, bank, district, plan, height, spots, walled, solid }
         else if (c.node && c.sway) c.sway(wind.value)
       }
     },
+    name: 'yards',
     fixed: true,
     blocked(x, z, r = 0.28) {
       const i = floor(x / side), j = floor(z / side), reach = r + 1

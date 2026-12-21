@@ -14,7 +14,7 @@ The layer walks each side of every street and finds the stretches where neither 
 - In the suburbs a short gap between houses gets a pale of cleft oak, a brick wall or a hedge.
 - A long open stretch outside the wall gets a quickset hedge with a field gate now and then. The hedges come from the same planter as the country lanes.
 
-Smithfield, Tower Hill, Moorfields, the quays and the hand-built market core are left open. So is the ground round any spot another layer has claimed.
+Smithfield, Tower Hill, Moorfields and the quays are left open. So is the ground round any spot another layer has claimed. On the hand-built streets round Cheapside and St Paul's no wall is run along a street, since those streets were closed by hand, but the ground behind their houses is turfed and furnished like any other yard (see heart.md).
 
 Confidence: the kinds of boundary are well attested (Stow throughout; the Agas map draws walls, pales and hedges). Where each one stands is generated, not surveyed.
 

@@ -19,6 +19,7 @@ import { rng } from '../world/random.js'
 import { frame } from '../world/thames.js'
 import { mark, unmark } from '../things/labels.js'
 import { marginsNow } from './margins.js'
+import { whole } from './heart.js'
 import { Slab } from './slab.js'
 
 const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt, PI } = Math
@@ -101,9 +102,11 @@ const inside = (q, x, z, r) => {
   return abs(u * c - v * s) < q.w / 2 + r && abs(u * s + v * c) < q.d / 2 + r
 }
 
-export function outbuildings(context) {
-  const { bank, district, plan, height, solid, walled, spots } = context
-  const reserved = marginsNow({ bank, spots })
+export function outbuildings(given) {
+  // The survey and the hand-built heart of the City as one plan (heart.js).
+  const context = whole(given)
+  const { bank, district, plan, height, solid, walled, spots, heart } = context
+  const reserved = marginsNow({ bank, spots, heart })
   const within = bank
     ? (x, z) => x < frame.x - 1 && x > frame.x - 323 && z > frame.z - 84 && z < frame.z + 434
     : (x, z) => x > -256 && x < 428
@@ -120,12 +123,6 @@ export function outbuildings(context) {
   const tradeOf = (street) => Object.keys(list).filter((k) => list[k].includes(street))
 
   // 1. The plan: for every house, what stands behind it.
-  const proposed = []
-  for (const lot of plan.plots) proposed.push(...propose(lot))
-  // Where two houses would build on the same ground, the house with the
-  // higher draw keeps it: attached ranges first, then the rest. The order
-  // depends on the plan alone.
-  proposed.sort((p, q) => p.rank - q.rank)
   const items = [], bins = new Map()
   const binKey = (i, j) => i * 4096 + j
   const reach = (q) => {
@@ -139,40 +136,57 @@ export function outbuildings(context) {
         for (const o of bins.get(binKey(i, j)) || []) if (fn(o)) return true
     return false
   }
-  for (const it of proposed) {
-    const clash = nearby(it, 2, (o) => {
-      if (o.lot === it.lot) return false
-      const m = o.attached && it.attached ? 0.12 : 1.1
-      return overlap(it, o, m)
-    })
-    if (clash) continue
-    items.push(it)
-    const [rx, rz] = reach(it)
-    for (let i = floor((it.x - rx - 1) / 16); i <= floor((it.x + rx + 1) / 16); i++)
-      for (let j = floor((it.z - rz - 1) / 16); j <= floor((it.z + rz + 1) / 16); j++) {
-        const k = binKey(i, j)
-        if (!bins.has(k)) bins.set(k, [])
-        bins.get(k).push(it)
-      }
-  }
   // The solid parts, in their own bins, for blocked() and screens().
   const walls = new Map()
-  for (const it of items)
-    for (const q of it.solids) {
-      const [rx, rz] = reach(q)
-      for (let i = floor((q.x - rx - 1) / 16); i <= floor((q.x + rx + 1) / 16); i++)
-        for (let j = floor((q.z - rz - 1) / 16); j <= floor((q.z + rz + 1) / 16); j++) {
-          const k = binKey(i, j)
-          if (!walls.has(k)) walls.set(k, [])
-          walls.get(k).push(q)
-        }
-    }
   const squares = new Map()
-  for (const it of items) {
-    const i = floor(it.x / side), j = floor(it.z / side), k = i * 4096 + j
-    if (!squares.has(k)) squares.set(k, { k, x: (i + 0.5) * side, z: (j + 0.5) * side, items: [], job: null, root: null, marks: null })
-    squares.get(k).items.push(it)
+  const live = new Set()
+  // Plans the back premises of some lots and adds them to what stands.
+  function settle(lots) {
+    const proposed = []
+    for (const lot of lots) proposed.push(...propose(lot))
+    // Where two houses would build on the same ground, the house with the
+    // higher draw keeps it: attached ranges first, then the rest. The order
+    // depends on the plan alone.
+    proposed.sort((p, q) => p.rank - q.rank)
+    for (const it of proposed) {
+      const clash = nearby(it, 2, (o) => {
+        if (o.lot === it.lot) return false
+        const m = o.attached && it.attached ? 0.12 : 1.1
+        return overlap(it, o, m)
+      })
+      if (clash) continue
+      items.push(it)
+      const [rx, rz] = reach(it)
+      for (let i = floor((it.x - rx - 1) / 16); i <= floor((it.x + rx + 1) / 16); i++)
+        for (let j = floor((it.z - rz - 1) / 16); j <= floor((it.z + rz + 1) / 16); j++) {
+          const k = binKey(i, j)
+          if (!bins.has(k)) bins.set(k, [])
+          bins.get(k).push(it)
+        }
+      for (const q of it.solids) {
+        const [sx, sz] = reach(q)
+        for (let i = floor((q.x - sx - 1) / 16); i <= floor((q.x + sx + 1) / 16); i++)
+          for (let j = floor((q.z - sz - 1) / 16); j <= floor((q.z + sz + 1) / 16); j++) {
+            const k = binKey(i, j)
+            if (!walls.has(k)) walls.set(k, [])
+            walls.get(k).push(q)
+          }
+      }
+      const i = floor(it.x / side), j = floor(it.z / side), k = i * 4096 + j
+      if (!squares.has(k)) squares.set(k, { k, x: (i + 0.5) * side, z: (j + 0.5) * side, items: [], job: null, root: null, marks: null })
+      const c = squares.get(k)
+      c.items.push(it)
+      // A square already standing is built again with what it has gained.
+      if (live.has(c)) {
+        retire(c)
+        live.delete(c)
+      }
+    }
   }
+  settle(plan.plots.filter((lot) => !lot.heart))
+  // The heart of the City is planned when the place has said where its
+  // streets are (heart.js), which it cannot until it is built.
+  let waiting = heart ? plan.plots.filter((lot) => lot.heart) : null
 
   // What one house has behind it. Everything here is in the lot's own
   // axes: u along the street front, v towards the street.
@@ -187,9 +201,10 @@ export function outbuildings(context) {
     let street = null
     for (let k = 0; k < 12 && !street; k++) street = plan.street(...at(0, hb + 0.5 + k * 2), 0.5)
     if (!street) return out
+    if (lot.street) street = lot.street
     const [cx, cz] = at(0, 0)
     if (!within(cx, cz) || reserved(cx, cz, 3)) return out
-    const city = !bank && walled(cx, cz)
+    const city = !bank && (!!lot.heart || walled(cx, cz))
     const suburb = !city
     const north = !bank && suburb && cx > 160
     const waterside = bank ? cx > frame.x - 40 : cx < -222
@@ -522,11 +537,14 @@ export function outbuildings(context) {
     c.root = c.marks = null
   }
   let working = null
-  const live = new Set()
 
   return {
     name: 'outbuildings',
     update(p, instant) {
+      if (waiting && heart.ready) {
+        settle(waiting)
+        waiting = null
+      }
       const i = floor(p.x / side), j = floor(p.z / side)
       for (let u = -2; u <= 2; u++)
         for (let v = -2; v <= 2; v++) {

@@ -12,9 +12,10 @@ import * as T from 'three'
 import { stocks, glow, wet } from '../places/craft.js'
 import { rng } from '../world/random.js'
 import { wind, breeze, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
-import { frame } from '../world/thames.js'
 import { warm } from '../world/chunks.js'
 import { greenery } from './green.js'
+import { edges } from './margins.js'
+import { whole, inHeart } from './heart.js'
 import { plantAtlas, tileUV, tiles } from './undergrowth-atlas.js'
 
 const { abs, atan2, cos, floor, hypot, max, min, sin, sqrt, PI } = Math
@@ -307,15 +308,24 @@ const keepClear = {
 // ball is kicked over it, archers walk to the marks. Only low growth there.
 const keepLow = { linen: 1, pitch: 2, butts: 3 }
 
-export function undergrowth({ bank, district, plan, height, solid, spots, walled, paved }) {
+export function undergrowth(context) {
+  // The survey and the hand-built heart of the City as one plan (heart.js).
+  const { bank, district, plan, height, solid, spots, walled, paved, heart } = whole(context)
   const squares = new Map()
-  // The same hand-built heart and edges as the yards (yards.js), where the
-  // place lays its own ground and the survey stops.
-  const core = bank
-    ? (x, z) =>
-        (x > frame.x - 126 && x < frame.x + 4 && z > frame.z - 89 && z < frame.z + 194) ||
-        x > frame.x - 36 || x < frame.x - 322 || z < frame.z - 83 || z > frame.z + 433
-    : (x, z) => !(x >= 41 || z <= -260 || z >= 157 || (x < -116 && z > 32)) || x < -236 || x > 428 || z < -838 || z > 618
+  // The same edges as the yards (margins.js), where the survey stops.
+  const core = edges({ bank, heart })
+  // The heart's own streets are every piece of ground a body may stand on
+  // there, and not all of it was paved: the churchyard round Paul's Cross
+  // is trodden earth and grass. worn() is what a foot meets on such ground,
+  // 'dirt' or 'grass', and null anywhere else. Low growth takes it.
+  const worn = heart
+    ? (x, z) => {
+        const f = heart.footing(x, z)
+        return f === 'dirt' || f === 'grass' ? f : null
+      }
+    : () => null
+  const survey = context.plan
+  const onStreet = (x, z, room) => !!survey.street(x, z, room) || (!!heart && !!heart.street(x, z, room) && !worn(x, z))
   const inside = (x, z) => (bank ? false : !!walled?.(x, z))
   const lanes = plan.roads
     .filter((r) => r.points.length > 1)
@@ -335,7 +345,8 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
   const patchy = lattice(bank ? 71 : 1593)
   // The visible ground: the City's open earth lies a little under the
   // survey's nominal height, the lanes and yards' turf a little above.
-  const base = (x, z, road) => height(x, z) + (bank ? 0.02 : road ? 0.05 : -0.07)
+  // The heart's ground is the place's own sheet, which lies at that height.
+  const base = (x, z, road) => height(x, z) + (bank || (heart && inHeart(x, z)) ? 0.02 : road ? 0.05 : -0.07)
 
   const plantLayout = [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['rest', 4]]
   const markLayout = [['position', 3], ['normal', 3], ['color', 4], ['uv', 2], ['kind', 1]]
@@ -426,7 +437,7 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
     // A point plants may take: open, off the streets and clear of what
     // must stay so.
     const open = (x, z, room = 0.3) =>
-      inSquare(x, z) && !core(x, z) && !reserved(x, z) && !solid(x, z, room) && !plan.street(x, z, room) && !onBed(x, z)
+      inSquare(x, z) && !core(x, z) && !reserved(x, z) && !solid(x, z, room) && !onStreet(x, z, room) && !onBed(x, z)
 
     let between = false
     // A plant of crossed cards rooted at x, y, z.
@@ -435,7 +446,7 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
       if (!k || leaf.data.count > room - 40) return
       // Whatever placed it, a plant never roots in something solid or on a
       // street, except the grass between the ruts of an unpaved lane.
-      if (!inSquare(x, z) || solid(x, z, 0.15) || (!between && plan.street(x, z, 0.1))) return
+      if (!inSquare(x, z) || solid(x, z, 0.15) || (!between && onStreet(x, z, 0.1))) return
       const tint = dull[name] || [0.75, 0.75, 0.65]
       const shade = rnd(0.82, 1.12), warmth = rnd(-0.05, 0.05)
       colour.setRGB(tint[0] * shade * (1 + warmth), tint[1] * shade, tint[2] * shade * (1 - warmth))
@@ -723,7 +734,8 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
         const x = x0 + (i + r()) * step, z = z0 + (j + r()) * step
         if (!open(x, z, 0.3)) continue
         const y = base(x, z, false)
-        if (kept(x, z)) {
+        const foot = worn(x, z)
+        if (kept(x, z) || foot === 'grass') {
           // Short, cropped grass with a few rosettes.
           const roll = r()
           if (roll < 0.35) plant(pick(['fieldgrass', 'flattened']), x, y, z, 0.6)
@@ -750,6 +762,9 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
         // Ground within a few paces of a street or a house is trodden, as
         // the City's ground sheet paints it (city.js).
         const trodden = !hits && (!!plan.street(x, z, 2.5) || !!plan.obstruction(x, z, 3))
+        // Trodden earth where people walk: growth only in the patches
+        // the feet go round, and nothing woody.
+        if (foot && !hits && (small < 0.52 || r() < 0.25)) continue
         if (wet < 4.5) {
           // By the water: rush and sedge on the bank, reed at the edge.
           if (wet < 0.4) {
@@ -773,7 +788,7 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
             if (r() < 0.04) plant('fungi', x, y, z)
           } else if (roll < 0.46 && suburb && small > 0.6) plant(pick(['clematis', 'bracken']), x, y, z)
           else plant(pick(['deadgrass', 'deadgrass', 'tussock', 'weeds']), x, y, z, 1.15)
-          if (r() < (suburb ? 0.035 : 0.01) && !plan.street(x, z, 2.5)) shrub(suburb ? pick(['elder', 'bramble', 'bramble', 'rose', 'hawthorn', 'blackthorn']) : pick(['elder', 'elder', 'bramble']), x - hx * 0.5, y, z - hz * 0.5)
+          if (!foot && r() < (suburb ? 0.035 : 0.01) && !plan.street(x, z, 2.5)) shrub(suburb ? pick(['elder', 'bramble', 'bramble', 'rose', 'hawthorn', 'blackthorn']) : pick(['elder', 'elder', 'bramble']), x - hx * 0.5, y, z - hz * 0.5)
           if (r() < 0.6) plant(pick(['weeds', 'deadgrass', 'fieldgrass']), x + rnd(-0.5, 0.5), y, z + rnd(-0.5, 0.5), 0.9)
           continue
         }
@@ -854,6 +869,7 @@ export function undergrowth({ bank, district, plan, height, solid, spots, walled
   }
 
   return {
+    name: 'undergrowth',
     update(p, instant) {
       clock.value = wind.value
       const i = floor(p.x / side), j = floor(p.z / side)

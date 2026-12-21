@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { layers } from './layers.js'
+import { heart } from './heart.js'
 import { plant } from './greenery.js'
 import { quarter } from './plots.js'
 import { landmark } from './landmarks.js'
@@ -192,8 +193,13 @@ function walled(x,z) {
   }
   return inside
 }
-export function buildQuarter(root,id) {
+// `site`, if given, is the place that built the heart of the City by hand:
+// its list of solid blocks, its seed and its ground sheet's surface(x, z).
+// The survey holds no plots there, so without it the layers leave that
+// ground alone (heart.js).
+export function buildQuarter(root,id,site=null) {
   const bank=id==='bank', plan=quarter(id)
+  const core=site&&!bank?heart({plan,blocks:site.blocks,seed:site.seed,surface:site.surface}):null
   const height=bank?()=>frame.y:fall
   const district=new T.Group()
   let fences=[]
@@ -280,6 +286,7 @@ export function buildQuarter(root,id) {
   const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r) || !!lively?.fixed(x,z,r)
   lively=layers({
     id,bank,district,plan,cells,size,height,solid,spots:[],
+    heart:core,
     walled:bank?()=>false:walled,
     paved:r=>bank||paved(r),
     // Both towns keep their people in the same numbers as the survey, so
@@ -331,6 +338,10 @@ export function buildQuarter(root,id) {
   const made={
     update,
     attach:host=>lively.attach(host),
+    // The place's rule for where a body may stand, for the heart (heart.js).
+    ways:rule=>core?.ways(rule),
+    // The heart as the layers see it, for tests.
+    heart:core,
     detach:()=>lively.detach(),
     things:out=>lively.things(out),
     dispose(){

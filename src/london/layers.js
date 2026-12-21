@@ -26,6 +26,10 @@
 //   paved(road)         whether a road is cobbled
 //   solid(x, z, r)      houses, monuments and fences, and the fixed things of
 //                       every layer once the layers are made
+//   heart               the hand-built heart of the City, or null (heart.js).
+//                       plan and solid above are the survey's alone. A layer
+//                       that builds on the heart's ground as well begins with
+//                       whole(context), which joins the two.
 //   walled(x, z)        whether a point is inside the City wall
 //   spots               places of note that a layer has made, for the layers
 //                       after it: { kind, x, z, a?, r?, ... } in quarter axes.

@@ -1,6 +1,7 @@
 import { countryPlan, plotRandom } from '../world/country-plots.js'
 import { layStreets } from '../world/streets.js'
 import { regions } from '../world/atlas.js'
+import { limitsFor, inside } from '../world/limits.js'
 import { reachOpen, swimmable } from '../world/riverways.js'
 import { links, byGate } from '../world/east.js'
 import { countryRoad } from './country-road.js'
@@ -794,6 +795,13 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     root.removeFromParent()
     for (const item of dispose) item.dispose()
   }
+  const open = (x, z, r) => (urban && reachOpen(x, z, r)) || stream.open(x, z, r) || entries.extendsWalk(x, z) || byGate(gates,x,z,r) ||
+    streetOpen(x,z,r) ||
+    ends.some((p) => x * p.x >= 0 && abs(x) <= abs(p.x) && z * p.z > 0 && abs(z) <= abs(p.z))
+  // The scenery's layers build only where nobody walks, so they are told
+  // where a body may stand: the central rectangle, and the ground beyond it.
+  const central = limitsFor(id)
+  scenery?.ways?.((x, z, r) => inside(central, x, z, r) || open(x, z, r))
   return {
     id,
     root,
@@ -825,9 +833,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     // Beyond the central rectangle, include the walk down to the river,
     // the last few yards of the country road and the rooms themselves.
     swimmable: urban ? swimmable : undefined,
-    open: (x, z, r) => (urban && reachOpen(x, z, r)) || stream.open(x, z, r) || entries.extendsWalk(x, z) || byGate(gates,x,z,r) ||
-      streetOpen(x,z,r) ||
-      ends.some((p) => x * p.x >= 0 && abs(x) <= abs(p.x) && z * p.z > 0 && abs(z) <= abs(p.z)),
+    open,
     fromRiver,
     roomAt: (x, z) => yard?.roomAt(x, z) || house?.roomAt(x, z) || rooms.find((q) => q.has(x, z)) || entries.roomAt(x, z),
   }
