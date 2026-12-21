@@ -16,6 +16,7 @@ import { chat, records } from './tales.js'
 import { creatures } from '../things/catalogue.js'
 import { S } from '../settings.js'
 import { town } from '../town/index.js'
+import { quarterOf } from '../london/city.js'
 const { sin, cos, hypot, abs, min, max, atan2 } = Math
 const $ = (id) => document.getElementById(id)
 const esc = (s) =>
@@ -139,6 +140,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
           out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
         if (tabby.c) out.push({ x: tabby.c.x, y: 0.16, z: tabby.c.z, r: 0.24, thing: creatures.cat })
         out.push(...life.things())
+        quarterOf('city')?.things(out)
         for (const flock of life.flocks)
           if (flock.mesh.visible)
             for (const o of flock.birds)
@@ -152,6 +154,9 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
   const { crowd: group, things: animals } = people.groups
   const life = market(animals, place.seed, preparedMarket)
   life.attach(sim, people.effect, () => world.layout)
+  // The surveyed streets beyond the market share this town (london/layers.js).
+  const quarter = quarterOf('city')
+  quarter?.attach({ sim, town: people, world, effect: people.effect, layout: () => world.layout, root: animals, will, hour: () => world.period, seed: place.seed })
   const tabby = catAtCheap(animals)
   const leaf = looseSheet(animals, world, book, ui, people.effect)
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -812,6 +817,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       o.geometry?.dispose()
       o.material?.dispose()
     })
+    quarter?.detach()
     people.dispose()
     life.dispose()
     pane.hidden = true

@@ -22,6 +22,7 @@ import { say, display, close, roam, record, inspect } from './panels.js'
 import { bank, endRide, wherry } from '../places/bankside.js'
 import { cross } from './crossing.js'
 import { midstream, riverInSight } from '../world/thames.js'
+import { quarterOf } from '../london/city.js'
 import { clock } from '../world/clock.js'
 import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock } from '../world/time.js'
@@ -44,6 +45,11 @@ function settled(here, district) {
     people,
     talk: here.talk && ((s) => here.talk(s, G)),
   })
+  // Southwark's surveyed streets share Bankside's town (london/layers.js).
+  if (here === bank) {
+    const t = here.town
+    quarterOf('bank')?.attach({ sim: t.world.sim, town: t, world: t.world, effect: t.effect, layout: () => t.world.layout, root: t.groups.things, will: t.world.will, hour: () => t.world.period, seed: G.seed })
+  }
   if (here !== bank) {
     const dispose = here.dispose
     here.dispose = () => {

@@ -1,0 +1,74 @@
+// What lives on the surveyed streets, beyond their houses and fixed
+// furniture. Each layer is one module and is made once for a quarter.
+//
+// A layer is a function of the quarter's context that returns an object.
+// Every method is optional:
+//
+//   update(p, instant)  each frame; p is Will in the quarter's own axes
+//   attach(host)        when the place's town exists (see below)
+//   detach()            when that town goes; the layer keeps its plan
+//   things(out)         push pointer targets, as a place's scene does
+//   blocked(x, z, r)    true where something solid of the layer stands
+//   dispose()           the quarter is being put away
+//
+// The context:
+//
+//   id, bank            'city' or 'bank'
+//   district            the quarter's node, in the quarter's axes
+//   plan                roads, plots, buildings, obstruction(x, z, r), street(x, z)
+//   cells, size         street lots binned in squares of `size` metres;
+//                       a cell is { x, z, lots } and a lot has y and model
+//   height(x, z)        ground height in the quarter's axes
+//   paved(road)         whether a road is cobbled
+//   solid(x, z, r)      houses, monuments and fences
+//   toPlace(x, z)       a point in the axes of the place's town and sim
+//   fromPlace(x, z)     and back
+//   turn                add to a heading in quarter axes for a place heading
+//   lift                add to a quarter height for a place height
+//
+// The host comes from the place's town (src/town/index.js):
+//
+//   sim, town, world    the simulation, the town and its world
+//   effect(name, s)     the town's sounds and marks
+//   layout()            the solid boxes standing now
+//   root                a node in the place's axes for things that move
+//   will                Will as the sim has him: { x, z, speed, ... }
+//   hour()              0 morning, 1 dusk, 2 night
+//   seed                the game's seed
+//
+// The City's quarter and its place share axes. Southwark's quarter is
+// turned a quarter circle from Bankside's, so a layer that hands points
+// to the sim must convert them.
+import { grounds } from './grounds.js'
+import { loose } from './loose.js'
+import { animals } from './animals.js'
+import { townsfolk } from './townsfolk.js'
+
+const makers = [grounds, loose, animals, townsfolk]
+
+export function layers(context) {
+  const list = makers.map((make) => make(context)).filter(Boolean)
+  let host = null
+  return {
+    update(p, instant) {
+      for (const l of list) l.update?.(p, instant)
+    },
+    attach(next) {
+      if (host) this.detach()
+      host = next
+      for (const l of list) l.attach?.(host)
+    },
+    detach() {
+      if (!host) return
+      for (const l of list) l.detach?.()
+      host = null
+    },
+    things(out) {
+      for (const l of list) l.things?.(out)
+    },
+    blocked: (x, z, r) => list.some((l) => l.blocked?.(x, z, r)),
+    dispose() {
+      for (const l of list) l.dispose?.()
+    },
+  }
+}

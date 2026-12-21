@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { streetLife } from './life.js'
+import { layers } from './layers.js'
 import { plant } from './greenery.js'
 import { quarter } from './plots.js'
 import { landmark } from './landmarks.js'
@@ -14,6 +14,9 @@ import { smithfield } from './smithfield.js'
 import { dressing } from './dressing.js'
 
 const {ceil,floor,hypot,abs,min,max}=Math
+// The quarters that stand now, so a place's town can find its streets.
+const quarters=new Map()
+export const quarterOf=id=>quarters.get(id)
 const size=40
 const channelSurface=new T.MeshPhongMaterial({color:0x4f5a45,specular:0x918463,shininess:32})
 // North of the river the survey shares the fall, road material and texture
@@ -220,13 +223,21 @@ export function buildQuarter(root,id) {
   }
 
   const garden=bank?null:plant(district)
-  let life
+  // People, animals, loose things and special grounds (layers.js).
+  const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
+  const lively=layers({
+    id,bank,district,plan,cells,size,height,solid,
+    paved:r=>bank||paved(r),
+    toPlace:bank?(x,z)=>[z-frame.z,frame.x-x]:(x,z)=>[x,z],
+    fromPlace:bank?(x,z)=>[frame.x-z,frame.z+x]:(x,z)=>[x,z],
+    turn:bank?Math.PI/2:0,
+    lift:bank?-frame.y:0,
+  })
   let lastX=Infinity,lastZ=Infinity
   function update(p,instant=false) {
     if(!district.parent)root.add(district)
     const x=bank?frame.x-p.z:p.x, z=bank?frame.z+p.x:p.z
-    life ??= streetLife(district,id,plan.roads)
-    life.update({x,z},instant)
+    lively.update({x,z},instant)
     garden?.update(x,z,instant)
     if(!instant&&abs(lastX-x)+abs(lastZ-z)<2){
       houses.update({x,z})
@@ -261,22 +272,26 @@ export function buildQuarter(root,id) {
       if(!instant)return
     }
   }
-  return {
+  const made={
     update,
+    attach:host=>lively.attach(host),
+    detach:()=>lively.detach(),
+    things:out=>lively.things(out),
     dispose(){
       houses.sleep()
       for(const c of dressed){retire(c.node);c.node=null}
       dressed.clear()
       for(const s of sights)if(s.node){retire(s.node);s.node=null}
       garden?.dispose()
-      life?.dispose()
-      life=null
+      lively.dispose()
       district.removeFromParent()
       if(!bank)retire(district)
       lastX=Infinity
     },
-    blocked:(x,z,r=.28)=>!!(bank?plan.obstruction(...toWorld(x,z),r):plan.obstruction(x,z,r)) ||
-      fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r),
+    blocked(x,z,r=.28){
+      const [u,v]=bank?toWorld(x,z):[x,z]
+      return solid(u,v,r) || lively.blocked(u,v,r)
+    },
     name:(x,z)=>bank?plan.street(...toWorld(x,z)):plan.street(x,z),
     open(x,z,r=.28) {
       if(bank)return x>=-85+r && x<=435-r && z>=0 && z<=324-r
@@ -287,4 +302,6 @@ export function buildQuarter(root,id) {
       return x>=35 || z<=-254 || z>=151 || (x< -110 && z>26)
     },
   }
+  quarters.set(id,made)
+  return made
 }
