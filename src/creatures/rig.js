@@ -18,6 +18,7 @@ export function herd(root, name) {
     joints = [],
     inverses = []
   const top = new T.Bone()
+  let total = 0
   // A bone under `parent` at (x, y, z). `draw(b)` fills a Batch in the
   // bone's own frame. Every bin of the batch goes into the one mesh.
   function joint(parent, x = 0, y = 0, z = 0, draw = null) {
@@ -112,9 +113,13 @@ export function herd(root, name) {
     )
     mesh.boundingSphere = new T.Sphere(new T.Vector3(), radius)
     mesh.computeBoundingSphere = () => {}
+    // The buffers hold copies. These lists live as long as the mesh (the
+    // closure above keeps them), and were fifty megabytes among the herds.
+    total = pos.length / 3
+    for (const list of [pos, norm, col, idx, joints, weights]) list.length = 0
     return mesh
   }
-  return { top, joint, bind, skin, on, bake, count: () => pos.length / 3 }
+  return { top, joint, bind, skin, on, bake, count: () => total || pos.length / 3 }
 }
 
 // A body drawn from cross-sections along +Z. Each ring is [z, y, w, h, k],

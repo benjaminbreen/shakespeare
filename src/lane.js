@@ -10,6 +10,7 @@ import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
 import { finishBuild } from './world/build.js'
+import { pack } from './world/pack.js'
 
 // Our local carpenter faces out along v. u runs across a shopfront.
 // Faces are batched by finish, including the dressed stone and window leads.
@@ -1295,6 +1296,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       mat.opacity = 0.153
       mat.depthWrite = false
     }
+    pack(geo, mat)
     const mesh = new T.Mesh(geo, mat)
     mesh.name = 'Bankside ' + key
     mesh.castShadow = !['pane', 'scatter', 'glow'].includes(key)

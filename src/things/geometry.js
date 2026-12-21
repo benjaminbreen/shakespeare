@@ -2,6 +2,7 @@
 // original vertex ranges, so each move is exact and uploads only those
 // ranges. The pivot is the lowest point of the rim as it rocks.
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { read, changed } from '../world/pack.js'
 
 const up = new Vector3(0, 1, 0), v = new Vector3(), pivot = new Vector3(), shift = new Vector3()
 const spin = new Quaternion(), rotation = new Quaternion(), mat = new Matrix4()
@@ -9,15 +10,14 @@ const spin = new Quaternion(), rotation = new Quaternion(), mat = new Matrix4()
 export function objectGeometry(parts, x, z, y = 0) {
   const ranges = parts.map(({ geo, start, end }) => {
     const { position, normal } = geo.attributes
-    const first = start * 3
-    const p = position.array.slice(first, end * 3)
-    const n = normal.array.slice(first, end * 3)
+    const p = read(position, start, end - start)
+    const n = read(normal, start, end - start)
     for (let i = 0; i < p.length; i += 3) {
       p[i] -= x
       p[i + 1] -= y
       p[i + 2] -= z
     }
-    return { first, p, n, position, normal }
+    return { start, p, n, position, normal }
   })
   let px = x, pz = z, py = y, lx = 0, lz = 0, angle = 0
   return function draw(X, Z, leanX = 0, leanZ = 0, yaw = 0, Y = y) {
@@ -46,17 +46,17 @@ export function objectGeometry(parts, x, z, y = 0) {
       }
       shift.add(v.copy(pivot).applyQuaternion(spin)).sub(pivot.applyQuaternion(rotation))
     }
-    for (const { first, p, n, position, normal } of ranges) {
-      for (let i = 0; i < p.length; i += 3) {
-        v.fromArray(p, i).applyQuaternion(rotation).add(shift).toArray(position.array, first + i)
-        if (turned) v.fromArray(n, i).applyQuaternion(rotation).toArray(normal.array, first + i)
+    for (const { start, p, n, position, normal } of ranges) {
+      for (let i = 0, j = start; i < p.length; i += 3, j++) {
+        v.fromArray(p, i).applyQuaternion(rotation).add(shift)
+        position.setXYZ(j, v.x, v.y, v.z)
+        if (turned) {
+          v.fromArray(n, i).applyQuaternion(rotation)
+          normal.setXYZ(j, v.x, v.y, v.z)
+        }
       }
-      position.addUpdateRange(first, p.length)
-      position.needsUpdate = true
-      if (turned) {
-        normal.addUpdateRange(first, p.length)
-        normal.needsUpdate = true
-      }
+      changed(position, start, p.length / 3)
+      if (turned) changed(normal, start, p.length / 3)
     }
   }
 }

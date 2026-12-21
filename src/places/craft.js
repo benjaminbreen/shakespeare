@@ -8,6 +8,7 @@ import { mountFittings } from '../things/fittings.js'
 import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
 import { finishBuild } from '../world/build.js'
+import { pack } from '../world/pack.js'
 export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
 
@@ -978,10 +979,15 @@ export class Frame extends Timber {
       if (mats.plaster === shared.plaster) mats.plaster = shared.lime
     }
     for (const k of this.bins.keys()) if (!mats[k]) throw Error('Unknown building material ' + k)
+    // Fittings that open and things that can be picked up are rewritten
+    // later, so their batches keep their floats.
+    const rewritten = this.fittings || this.looseItems || this.looseWood
     const n = this.g.children.length
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {
       if (this.boards && o.material === shared.oak) cutBoards(o.geometry, this.boards)
+      // Packed here, before anything keeps hold of its attributes.
+      pack(o.geometry, o.material, !!rewritten)
       // Fill the depth buffer with the room first. The GPU can then
       // reject street fragments hidden behind its walls and floor.
       if (this.boards && !o.material.transparent) o.renderOrder = -1
