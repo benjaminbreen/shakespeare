@@ -8,7 +8,7 @@ import { berths, rowingAt, wherryCourse } from '../../src/thames-water.js'
 const scene = new Group()
 const update = makeReach(scene)
 // Hull half lengths and half beams from reach.js, excluding oars and rigging.
-const hulls = { 'River ferry': [3.64, 0.97], 'Small spritsail barge': [4.36, 1.24] }
+const hulls = { Sculler: [2.7, 0.775], Oars: [2.7, 0.775], 'Western barge': [7, 1.75], Lighter: [5, 1.6] }
 const traffic = scene.children.filter((boat) => hulls[boat.name])
 assert.equal(traffic.length, 12)
 
