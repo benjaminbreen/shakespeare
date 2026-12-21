@@ -737,7 +737,8 @@ export function town(spec) {
   function fill(host) {
     filled?.clear()
     filled = host && throng({ ...host, hand: farPeople.hand, forget: farPeople.forget }, spec.seed)
-    return filled
+    // The checks ask the ground too.
+    return filled && Object.assign(filled, { stands, built: builtAt })
   }
   // Where a body may stand out of doors, and where a building is.
   const stands = (x, z, r) => (!ground.free || ground.free(x, z, r, 0)) && world.road.clear({ x, z }, r) && !indoors(x, z) && !site?.swimmable?.(x, z)
