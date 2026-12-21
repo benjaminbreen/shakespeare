@@ -233,6 +233,7 @@ export function story(town, announce) {
     score.stage = 'done'
     score.time = sim.clock
     James.memory.favour += 2
+    town.deed?.({ what: 'returned', who: James, thing: 'a purse' })
     effect('coin', James)
   }
   // The ballad, the cut, the chase and the return, step by step.

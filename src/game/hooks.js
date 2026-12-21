@@ -165,6 +165,7 @@ export function startHooks() {
       room: inRoom(),
       heist: G.place.heist?.debug(),
       theft: G.thief?.debug(),
+      trouble: G.trouble?.debug(),
       house: G.place.household?.debug(G.p),
       city: G.city?.debug(),
       // The people of a place outside the City (the City's are under `city`).

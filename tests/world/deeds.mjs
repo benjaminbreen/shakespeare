@@ -34,7 +34,7 @@ assert.equal(known.sought(bare, known.about(cheap, noon)), '')
 // A stranger and a friend see him take a purse.
 const stranger = person('dorothy'), friend = person('james', 2, 1)
 const purse = known.add({
-  what: 'theft', w: ofTheft(12), thing: 'a purse', of: 'Robin', at: cheap.at, place: 'city',
+  what: 'theft', w: ofTheft('purse', 3), thing: 'a purse', of: 'Robin', at: cheap.at, place: 'city',
   street: 'Cheapside', t: noon, worn: bare, saw: [stranger, friend],
 })
 let said = known.about(cheap, noon)
@@ -71,8 +71,8 @@ const near = share(detail[0]), off = share(detail[2])
 assert(near > 0.5 && near < 0.95 && off < near * 0.75, near + ' ' + off)
 
 // Large thefts go further than small ones, and last longer.
-const apple = known.add({ what: 'theft', w: ofTheft(1), thing: 'an apple', at: cheap.at, place: 'city', street: 'Cheapside', t: noon, worn: bare, saw: [stranger] })
-const ring = known.add({ what: 'theft', w: ofTheft(40), thing: 'a ring', at: cheap.at, place: 'city', street: 'Cheapside', t: noon, worn: bare, saw: [stranger] })
+const apple = known.add({ what: 'theft', w: ofTheft('apple'), thing: 'an apple', at: cheap.at, place: 'city', street: 'Cheapside', t: noon, worn: bare, saw: [stranger] })
+const ring = known.add({ what: 'theft', w: ofTheft('ring', 13), thing: 'a ring', at: cheap.at, place: 'city', street: 'Cheapside', t: noon, worn: bare, saw: [stranger] })
 const reaches = (d) => { let m = 0; for (let e = 0; e < 1400; e += 20) if (strength(d, spot([cheap.at[0], cheap.at[1] + e], 'city'), noon + 200)) m = e; return m }
 assert(reaches(apple) < reaches(purse) && reaches(purse) < reaches(ring))
 assert(life(apple.w) < life(ring.w))

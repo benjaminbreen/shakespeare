@@ -74,7 +74,7 @@ function wear(s) {
     .join('')
 }
 
-export function counter({ root, state: s, target, time, model, close, finish, sound, ring, place, chat }) {
+export function counter({ root, state: s, target, time, model, close, finish, sound, ring, place, chat, sought = '' }) {
   const shopId = target?.id,
     shop = shops[shopId],
     life = s.life
@@ -141,7 +141,7 @@ export function counter({ root, state: s, target, time, model, close, finish, so
     q('.meters').innerHTML =
       meter('Energy', 'sun', s.energy) +
       meter('Intoxication', 'moon', s.intoxication) +
-      (s.heat ? meter('Suspicion', 'eye', s.heat) : '')
+      (sought ? '<p class="sought">' + esc(sought) + '</p>' : '')
     q('.talents').innerHTML = lessons(s)
     q('.apparel').innerHTML = wear(s)
     q('.skill-note').innerHTML = skillNote(s, skillId)

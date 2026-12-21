@@ -15,6 +15,7 @@
 //         'chase'  a hue and cry                 target: who or what is pursued
 //         'fight'  dogs, or people, at odds
 //         'fall'   somebody knocked down
+//         'break'  a door forced
 //   t     the sim clock when it happened
 //   r     how far it carries, in metres (default 12)
 //   by    who or what caused it, if known ('will', a person, an animal)

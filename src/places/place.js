@@ -297,7 +297,7 @@ export function generated(district, game, preparedHouse) {
             cos(atan2(trader.x - p.x, p.z - trader.z) - yaw) > 0.88 &&
             !/^(Call out|Return the purse|Give Peter)/.test(conversation[0])))
       )
-        offer(trader.label, () => s.writing.meet(trader))
+        offer(trader.label, () => s.trouble?.refuses(trader.citizen) || s.writing.meet(trader))
       else if (conversation && !facingDoor) offer(...conversation)
       else if (site && !door)
         offer(site[0], site[1] === 'hill' ? s.city.sermon : () => s.city.evidence(site[1]))

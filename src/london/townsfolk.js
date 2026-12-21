@@ -48,6 +48,7 @@ export function townsfolk(given, options = {}) {
   const same = (x, z) => [x, z]
   const context = bank ? { ...given, toPlace: same, fromPlace: same, turn: 0, lift: 0 } : given
   const { id, plan, solid, toPlace, fromPlace } = context
+  const core = bank ? null : given.heart
   const wardrobe = bank ? 'bank' : null
   // What stands on the ground beyond the plan: the grounds' walls, banks and
   // stalls, the yards' walls, the carts. The quarter's `fenced` (city.js),
@@ -168,7 +169,11 @@ export function townsfolk(given, options = {}) {
   function open(x, z, r = 0.3) {
     const [u, v] = fromPlace(x, z)
     if (solid(u, v, r)) return false
-    if (!plan.street(u, v, r + 2)) {
+    if (core?.street(u, v, 0)) {
+      // The market and the other streets built by hand (heart.js). Nobody of
+      // the surveyed streets lives there, but an errand may lead through.
+      if (core.obstruction(u, v, r)) return false
+    } else if (!plan.street(u, v, r + 2)) {
       // Off the street only on the grounds' places, and clear of what
       // stands on them.
       if (!inArea(x, z, r) || fenced?.(u, v, r)) return false
@@ -232,7 +237,8 @@ export function townsfolk(given, options = {}) {
       way.gz = goal.z
       const a = graph.nearest(s.x, s.z, 25),
         b = graph.nearest(goal.x, goal.z, 25)
-      const points = a && b && graph.parts.get(a.id) === graph.parts.get(b.id) && graph.path(a, b)
+      // `way.find` may give the points of a longer way than these streets.
+      const points = way.find ? way.find(s, goal) : a && b && graph.parts.get(a.id) === graph.parts.get(b.id) && graph.path(a, b)
       way.path = points ? measured([{ x: s.x, z: s.z, width: 4 }, ...points, { x: goal.x, z: goal.z, width: 4 }]) : null
       way.u = 0
       way.point ??= { x: 0, z: 0 }
@@ -243,12 +249,12 @@ export function townsfolk(given, options = {}) {
     return way.point
   }
   // Whether a straight look from a to b passes no house.
-  function sight(a, b) {
+  function sight(a, b, step = 3) {
     const d = hypot(b.x - a.x, b.z - a.z)
-    const n = min(30, Math.ceil(d / 3))
+    const n = min(30, Math.ceil(d / step))
     for (let i = 1; i < n; i++) {
       const [u, v] = fromPlace(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)
-      if (solid(u, v, 0)) return false
+      if (solid(u, v, 0) || core?.obstruction(u, v, 0)) return false
     }
     return true
   }
@@ -1090,6 +1096,29 @@ export function townsfolk(given, options = {}) {
     }
   }
 
+  // The streets as the search for Will reads them (src/town/search.js): the
+  // way along them, sight past the houses, and an officer who comes from
+  // out of sight and goes away again. `world.streets` while attached.
+  const ways = {
+    toward,
+    sight,
+    unseen,
+    open,
+    bring(kind, at, seed) {
+      const key = kind + '/' + seed
+      const here = live.get('street/' + id + '/' + key)
+      if (here) return here
+      if (live.size >= budget.people) {
+        // Room is made by putting away whoever is farthest.
+        let far = null
+        for (const p of live.values()) if (!far || hypot(p.x - host.will.x, p.z - host.will.z) > hypot(far.x - host.will.x, far.z - host.will.z)) far = p
+        dismiss(far)
+      }
+      return admit(row({ key, seed: hash(seed, kind.length), kind, x: at.x, z: at.z, a: 0, extra: { goal: { x: at.x, z: at.z } } }))
+    },
+    send: dismiss,
+  }
+
   const layer = {
     update() {
       if (!host?.town?.admit) return
@@ -1163,6 +1192,7 @@ export function townsfolk(given, options = {}) {
         host, zone, live, book, kinds, standing, stir, open, unseen, admit, dismiss, row, nearestDoor, toward,
         posts: () => made, keep: () => keep(), raining, random,
       })
+      host.world.streets = ways
       nextCast = nextLook = 0
       fresh = true
     },
@@ -1172,6 +1202,7 @@ export function townsfolk(given, options = {}) {
       law?.dispose()
       law = null
       if (zone) host.world.dropZone(zone)
+      host.world.streets = null
       if (marks) {
         for (const mesh of [marks.lantern, marks.cross]) {
           mesh.removeFromParent()

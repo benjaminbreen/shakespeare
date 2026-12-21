@@ -415,6 +415,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     }
     s.serial++
     s.memory.wrong++
+    if (tool) world.deed?.({ what: 'fight', who: s })
     s.stay = sim.clock + 0.85
     s.greet = sim.clock + 33
     const lines = tool

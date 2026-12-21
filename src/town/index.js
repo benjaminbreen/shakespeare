@@ -93,7 +93,10 @@ export function town(spec) {
   const world = population({
     ...spec, effect, visitors: travellers(site?.id),
     hit(sim, e) {
-      if (sim.people[e.source].journey) recall()
+      const s = sim.people[e.source]
+      if (s.journey) recall()
+      // He ran into them hard enough to knock them down.
+      if (e.force > 0.8 && will.speed > 3.6) world.deed?.({ what: 'blow', who: s })
       spec.hit?.(sim, e)
     },
   })
@@ -238,7 +241,12 @@ export function town(spec) {
     }
     if (change) crowdChanged()
   }
-  const greet = (s) => (s.own?.talk ? s.own.talk(s) : s.journey ? greetTraveller(world, s) : talk(s))
+  const greet = (s) => {
+    // Someone who holds a deed against him does not stop to talk, unless
+    // the place has business between them.
+    if (!scene.offer?.(s) && world.snub?.(s)) return
+    return s.own?.talk ? s.own.talk(s) : s.journey ? greetTraveller(world, s) : talk(s)
+  }
   // A guest comes into the place (src/town/population.js `admit`) or goes.
   function admit(row, zone) {
     const s = world.admit(row, zone)

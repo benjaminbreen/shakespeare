@@ -13,15 +13,18 @@ import { goods } from '../writing/life/goods.js'
 import { strength, carry, life, faintest, spot, streetOf } from './word.js'
 export { spot, streetOf }
 
-const { max, min, round, sqrt } = Math
+const { max, min, round } = Math
 const most = 24 // deeds kept, and names kept on each
 
 // How much there is to tell of a deed that has no price.
 const worth = { blow: 0.3, fight: 0.5, spill: 0.2, break: 0.3, returned: 0.6, helped: 0.3, caught: 0.3, chase: 0.7 }
 const kindly = new Set(['returned', 'helped', 'caught', 'chase'])
-// A theft tells by what was taken: an apple 0.2, a purse of twelve pence
-// 0.5, a gentleman's ring 0.8. A hand caught in the purse tells a little less.
-export const ofTheft = (pence, kept = true) => min(0.9, max(0.2, 0.14 * sqrt(max(1, pence)))) * (kept ? 1 : 0.8)
+// A theft tells by what was taken: an apple 0.2, a purse about 0.5, a ring
+// with a good stone 0.8. A hand caught in the purse tells a little less.
+const taken = { purse: 0.45, ring: 0.62, silk: 0.4, book: 0.42, letter: 0.36, key: 0.36 }
+export const ofTheft = (kind, pence = 0, kept = true) => min(0.9, (taken[kind] ?? 0.2) + 0.013 * pence) * (kept ? 1 : 0.8)
+const things = { purse: 'a purse', ring: 'a ring', silk: 'some silk', book: 'a playbook', letter: 'a letter', key: 'a key' }
+export const thingOf = (kind, label) => things[kind] || (label ? 'a ' + label : 'goods')
 
 // Garments in the words of someone who saw them go by.
 const seenAs = {

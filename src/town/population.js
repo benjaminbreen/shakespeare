@@ -210,6 +210,13 @@ export function population({
     )
       return false
     if (!road.line(a, b, 0.02)) return false
+    // Ordinary talk gives way to news, if one of them has any to tell
+    // (src/game/trouble.js).
+    const news = priority <= 2 && world.news?.(a, b)
+    if (news) {
+      text = news
+      source = 'street'
+    }
     const t = sim.clock
     const end = t + text.length * 3.025 + 0.16
     order(a, point(a.x, a.z), b, 'listen', end)

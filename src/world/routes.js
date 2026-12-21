@@ -157,7 +157,23 @@ export function walkNetwork(streets) {
       return best + aside
     }
   }
-  return { route, reach, nearest, snap: point => nearest(point)?.point ?? null }
+  // Points of the streets whose walk from here is between `lo` and `hi`
+  // metres, one every `step` metres.
+  function spread(from, lo, hi, step = 7) {
+    const walk = reach(from, hi), out = []
+    for (const edge of edges) {
+      const l = Math.sqrt(edge.length2)
+      // Too far off to be worth a question.
+      const n = (edge.a[0] + edge.b[0]) / 2, e = (edge.a[1] + edge.b[1]) / 2
+      if (distance([n, e], from) > hi + l / 2) continue
+      for (let k = 0, m = Math.max(1, Math.round(l / step)); k < m; k++) {
+        const point = along(edge, (k + 0.5) / m), d = walk(point, { edge, point })
+        if (d >= lo && d <= hi) out.push({ point, walk: d })
+      }
+    }
+    return out
+  }
+  return { route, reach, spread, nearest, snap: point => nearest(point)?.point ?? null }
 }
 
-export const { route, reach, nearest, snap } = walkNetwork(roads)
+export const { route, reach, spread, nearest, snap } = walkNetwork(roads)

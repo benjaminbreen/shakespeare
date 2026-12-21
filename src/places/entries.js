@@ -13,6 +13,7 @@ import { save } from '../world/save.js'
 import { standing, clock } from '../world/clock.js'
 import { prune } from '../things/labels.js'
 import { streetSound } from '../sound.js'
+import { stir } from '../london/stir.js'
 import { frame, toLocal, toWorld } from '../world/thames.js'
 
 const { sin, cos, abs, min, max, PI } = Math
@@ -632,6 +633,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       furnish(q)
       streetSound('wood', 1, 0, end)
       streetSound('latch', 1, 0, end)
+      stir.emit({ kind: 'break', x: end.x, z: end.z, t: 0, r: 14, by: 'will' })
       return true
     }
     return false

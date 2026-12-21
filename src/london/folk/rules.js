@@ -132,6 +132,7 @@ export function rules(api) {
     if (bearer) act(bearer, 'return', t + 25, { target: victim })
     else {
       victim.memory.favour++
+      world.deed?.({ what: 'chase', who: victim })
       keep()
       say(victim, 'God bless you, sir! My purse again!', 'bow', 6, world.will)
     }
@@ -581,6 +582,7 @@ export function rules(api) {
         if (p.street.fell && t - p.street.fell < 6 && hypot(p.x - world.will.x, p.z - world.will.z) < 1.6) {
           p.street.fell = 0
           p.memory.favour++
+          world.deed?.({ what: 'helped', who: p })
           keep()
           say(p, 'Thank you, sir. You are kind.', 'bow', 5, world.will)
         }

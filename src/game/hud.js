@@ -237,11 +237,15 @@ function awareness() {
     marker = $('quarry'),
     pebble = $('pebble')
   const a = G.thief.status
+  // The search for Will, if one is on (src/game/trouble.js).
+  const hunt = G.trouble?.status
   const visible = !G.mode && !G.hidden && !G.ride && !G.composition && !G.place.heist?.done
-  panel.hidden = !visible || !(a.quiet || a.count || a.key || a.exposure)
-  const hot = a.alert || a.exposure > 0.05
+  panel.hidden = !visible || !(a.quiet || a.count || a.key || a.exposure || hunt)
+  const hot = a.alert || a.exposure > 0.05 || !!hunt?.hot
   if (!panel.hidden) {
-    const name = a.hidden
+    const name = hunt && (hunt.hot || !a.exposure)
+      ? hunt.text
+      : a.hidden
       ? 'Under cover'
       : a.watcher
         ? a.watcher.name + ' sees you'
@@ -260,7 +264,7 @@ function awareness() {
     panel.classList.toggle('danger', hot && !a.hidden)
     if ($('attention').textContent !== name) $('attention').textContent = name
     if ($('takings').textContent !== haul) $('takings').textContent = haul
-    panel.style.setProperty('--seen', Math.min(1, a.exposure || a.watcher?.seen * 0.55 || 0))
+    panel.style.setProperty('--seen', Math.min(1, hunt?.sure || a.exposure || a.watcher?.seen * 0.55 || 0))
     pebble.hidden = !G.thief.canToss()
     if (!pebble.hidden) {
       const label = a.cooldown ? 'Ready in ' + Math.ceil(a.cooldown) + 's' : 'Throw pebble'
