@@ -145,7 +145,9 @@ try {
     await walk(58)
     await page.keyboard.down('Shift')
     await page.keyboard.down('w')
-    await advance(34)
+    // A short run-up: at 6.3 m/s a longer one carries the leap into the
+    // wall ahead, and a man stopped by a wall has no way on to skid with.
+    await advance(16)
     await key('Space')
     await advance(29)
     await page.keyboard.up('w')

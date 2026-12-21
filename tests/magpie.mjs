@@ -20,6 +20,8 @@ async function waitFor(test, frames = 540) {
   assert.fail(JSON.stringify({ p, motion, heist }))
 }
 const shot = (name) => page.screenshot({ path: 'review/magpie/' + name + '.jpg', quality: 90 })
+// The holds are timed for Will's paces: 2.8 m/s walking out of doors, 6.3
+// running, 1.66 in the house and 1.06 crouched (game/player.js).
 const walkTo = async (keys, seconds) => {
   await hold(keys, seconds)
   await steps(7)
@@ -40,7 +42,7 @@ try {
   await key('Space', 26)
   assert.equal((await motion()).y, 2.65)
   assert.ok((await motion()).guide.odds < 1)
-  await walkTo('w', 0.48)
+  await walkTo('w', 0.36)
   assert.equal((await motion()).guide.odds, 1)
   await key('Space', 32)
   await waitFor(async () => (await motion()).guide?.odds === 1)
@@ -67,7 +69,7 @@ try {
   await shot('high')
   await steps(18)
   assert.equal((await state()).theft.taken.length, 2)
-  await walkTo('w', 0.51)
+  await walkTo('w', 0.38)
   await waitFor(async () => Math.abs((await guard()).x) < 0.16)
   await key('q', 9)
   assert.equal((await guard()).move, 'dive')
@@ -83,8 +85,8 @@ try {
   assert.equal((await state()).notes, count)
   await walkTo('s', 1.83)
   await walkTo('d', 2.3)
-  await walkTo(['Shift', 's'], 4.65)
-  await walkTo('a', 1.87)
+  await walkTo(['Shift', 's'], 3.85)
+  await walkTo('a', 1.44)
   assert.match(await game.prompt(), /Escape/)
   await key('e')
   assert.ok((await game.panel()).includes(desk.title))
@@ -99,8 +101,8 @@ try {
   const cloth = await find('cloth')
   // Pass through the same place a different way. There is no
   // requirement to open the box or clear the other finds.
-  await walkTo('d', 1.76)
-  await walkTo(['Shift', 'w'], 3.26)
+  await walkTo('d', 1.35)
+  await walkTo(['Shift', 'w'], 2.68)
   await key('z')
   await waitFor(async () => {
     const q = await guard()
@@ -129,8 +131,8 @@ try {
   await walkTo('d', 2.15)
   await walkTo('s', 4.45)
   await key('z', 2)
-  await walkTo(['Shift', 's'], 3.94)
-  await walkTo('a', 1.76)
+  await walkTo(['Shift', 's'], 3.3)
+  await walkTo('a', 1.42)
   assert.ok((await state()).heist.quietRun)
   assert.match(await game.prompt(), /Escape/)
   await key('e')
