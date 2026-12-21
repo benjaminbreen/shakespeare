@@ -83,6 +83,9 @@ export function frontages(root, district, horizon = 148) {
     const group = new Group()
     group.name = row.id + (near ? ' · trade' : ' · roofs')
     group.visible = false
+    // The far shadow and the stored light (world/radiance.js) read the
+    // plain houses for every row, whichever of the two is being shown.
+    group.userData.massing = near ? 'fine' : 'plain'
     row.parent.add(group)
     return near ? new Frame(group) : new Skyline(group)
   }

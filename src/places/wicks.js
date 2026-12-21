@@ -36,7 +36,7 @@ export function flameMaterial() {
             vec2 tilt=.85*flow+.16*vec2(flutter,.71*sin(t*1.43));
             vec3 bend=vec3(tilt.x,.13*flutter-.41*length(flow),tilt.y);
             transformed+=(-1.-uv.x)*uv.y*min(flicker,1.4)*(bend*mat3(modelMatrix));
-            vColor.rgb*=vec3(1.7,1.24,1.12)*(1.+(.14*flutter-.3*length(flow))*flicker);
+            vColor.rgb*=vec3(2.6,1.65,1.2)*(1.+(.14*flutter-.3*length(flow))*flicker);
           }
         }`)
   }

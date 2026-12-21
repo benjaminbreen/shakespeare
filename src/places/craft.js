@@ -543,7 +543,11 @@ vec3 weatherRoof(vec3 colour,vec3 p,sampler2D n,vec3 tint){
 // hours and fire; gives flame. Shared with the far houses (west/skyline.js).
 export const candle = `
        float wick=fract(sin(floor(mortar.y/2.89)*37.13+floor((mortar.x+mortar.z)*.156)*11.71)*917.37);
-       vec3 flame=vec3(2.3,1.08,.36)*(.02+hours*(.42+.58*wick));`
+       // Brighter than white paper after dark; the finishing pass has the
+       // range. A room is lit by one or two candles, so the light falls away
+       // across the glass and no two windows match.
+       float near=.5+.5*sin(mortar.y*1.9+wick*17.)*sin((mortar.x+mortar.z)*1.25+wick*31.);
+       vec3 flame=vec3(2.3,.98,.29)*(.02+hours*(.34+.62*wick)*(.62+.85*near))*(1.+.45*hours);`
 let shelf
 export function stocks() {
   if (shelf) return shelf
@@ -675,7 +679,7 @@ export function stocks() {
           '#include <opaque_fragment>',
           `
        ${key === 'lattice' ? 'vec3 panes=texture2D(map,vMapUv).rgb;' : ''}
-       float fire=${key === 'glow' ? '1.' : 'step(.64,fract(sin(floor(mortar.y/2.89)*91.8+floor((mortar.x+mortar.z)*.156))*713.39))'};
+       float fire=${key === 'glow' ? '1.+1.2*hours' : 'step(.64,fract(sin(floor(mortar.y/2.89)*91.8+floor((mortar.x+mortar.z)*.156))*713.39))'};
        ${candle}
        ${
          key === 'lattice'

@@ -252,7 +252,7 @@ varying float far;
 void main(){
   // ray.x runs across the patch from -1 to 1, ray.y from the wall outward.
   float across=1.-smoothstep(.25,1.,abs(ray.x));
-  float along=smoothstep(0.,.2,ray.y)*pow(1.-ray.y,1.6);
+  float along=smoothstep(0.,.2,ray.y)*pow(max(0.,1.-ray.y),1.6);
   float a=strength*ray.z*across*along*(1.-smoothstep(30.,45.,far));
   gl_FragColor=vec4(vec3(1.,.45,.14)*a,1.);
 }`,
@@ -473,7 +473,7 @@ export function fires(root, smoking, fixtures) {
   // For the playtests: the lights of the district last built.
   if (location.search.includes('check')) window.lightCheck = { points, pools, patches, waver, sway, root }
   // Four fixed light slots shared with the quay, exchanged by distance.
-  return (t, cam, lights) => {
+  const update = (t, cam, lights) => {
     const L = S.light
     // A smaller, fainter halo stays on its flame. At full size it reads as
     // a disc hanging in front of the fire.
@@ -519,6 +519,9 @@ export function fires(root, smoking, fixtures) {
         boost
     })
   }
+  // For the light that bounces about the streets (world/radiance.js).
+  update.lanterns = points
+  return update
 }
 export function rain(scene) {
   const r = rng(922),

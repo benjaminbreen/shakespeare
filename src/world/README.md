@@ -27,10 +27,19 @@ The [street builder](../london/city.js) hands every surveyed lot to the same [ho
 
 [journey.js](journey.js) prices map journeys by walking and rowing distance. [map-book.js](map-book.js) saves discoveries, the destination and notes for each layout. [Travellers](../town/journeys.js) use the same clock and public lines. [Objects](../things/README.md) keep their addresses across crossings. Fires continue on registered surfaces when a room unloads. Unbuilt rooms and houses next door do not catch fire.
 
+## Light between the houses
+
+[radiance.js](radiance.js) works out how the town alters daylight, moonlight and lantern light. It keeps a shadow map of the houses 290 metres across, for everything past the sharp shadows round Will, and a box of light samples 1.5 metres apart. Each sample records how much sky it sees and how much light reaches it from walls, paving, windows and lanterns. All lit materials read both, because the file changes three's shared lighting code when it loads. A new material needs nothing added.
+
+The houses are taken from what already casts a shadow. Rows built by [fronts.js](../places/fronts.js) are always read from their plain version, so nothing changes in the light as the detailed one replaces it. Set `userData.moves` on a large object that travels, or it will be treated as a building.
+
+The work is spread over many frames: about 1 ms on a frame that needs it, and nothing while Will stands still. The Light setting for graphics turns it off. The strength of the returned light and of the lanterns was set by eye.
+
 ## Checks
 
 - `npm run check -- world` checks coordinates, crossings, routes, saved state and the simulation.
 - `node tests/streets.mjs 1593 1601 379` checks the street lines and doorways against three generated layouts.
 - `node tests/atlas.mjs` exercises map controls, fast travel, notes, the green gate and reload. Add `--file` after `npm run build` to test the standalone game.
 - `node tests/streaming.mjs` and `node tests/road-life.mjs` check return visits, travellers, carried objects and fires.
+- `node tests/street-light.mjs` reads the stored light on Cheapside by day and night and at Smithfield.
 - `node tests/strand.mjs`, `node tests/bridge.mjs`, `node tests/swimming.mjs` and `node tests/east.mjs` cover the shore, bridge, river and country road.

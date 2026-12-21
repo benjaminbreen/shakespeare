@@ -52,6 +52,7 @@ const groups = {
     ['agility', node('agility.mjs')],
     ['camera', node('camera.mjs')],
     ['finish', node('finish.mjs')],
+    ['street-light', node('street-light.mjs')],
     ['masonry', node('masonry.mjs')],
     ['magpie', node('magpie.mjs', '--file')],
     ['light-fingers', node('light-fingers.mjs', '--file')],

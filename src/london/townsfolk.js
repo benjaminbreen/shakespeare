@@ -23,6 +23,7 @@ import { posts as survey, hash, unit } from './folk/posts.js'
 import { kinds, shops, stalls, standing, walkersFor } from './folk/kinds.js'
 import { groundAreas, groundPosts, inBox, onRange } from './folk/grounds.js'
 import { rules } from './folk/rules.js'
+import { hornLantern } from './horn-lantern.js'
 import { rng } from '../motion.js'
 
 const { sin, cos, hypot, atan2, floor, min, max, PI } = Math
@@ -1031,11 +1032,7 @@ export function townsfolk(given, options = {}) {
   // Lanterns at the doors after dark and the papers on a shut-up house.
   let marks = null
   function makeMarks(root) {
-    const lantern = new T.InstancedMesh(
-      new T.BoxGeometry(0.16, 0.24, 0.16),
-      new T.MeshBasicMaterial({ color: 0xffc46b }),
-      28,
-    )
+    const lantern = new T.InstancedMesh(hornLantern(), new T.MeshBasicMaterial({ vertexColors: true }), 28)
     lantern.count = 0
     lantern.frustumCulled = false
     lantern.name = 'Door lanterns'
@@ -1065,7 +1062,7 @@ export function townsfolk(given, options = {}) {
         cross.setMatrixAt(cross.count++, m4.compose(v4, q4, s4))
       }
       if (hour > 0 && lantern.count < 28 && unit(post.seed, 131) < 0.55) {
-        q4.identity()
+        q4.setFromAxisAngle(up, post.a)
         v4.set(post.x - sin(post.a) * 0.2, y + 2.35, post.z - cos(post.a) * 0.2)
         lantern.setMatrixAt(lantern.count++, m4.compose(v4, q4, s4))
       }
