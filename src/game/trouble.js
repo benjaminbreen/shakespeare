@@ -37,7 +37,7 @@ export function trouble(g) {
   let said = [], sayAt = 0, saidAt = 0, spotAt = null, spotted = null
   let nextLook = 0, nextWord = 0, nextNews = 0, nextTrail = 0, lastCall = -1e9, carried = 0, heat = -1
   let trail = [], look = lookOf(g.writing.worn()), beat = 0
-  const lines = [], pending = []
+  const lines = [], pending = [], afloat = g.will.root.position.clone()
   // Deeds from an earlier day's play whose streets are still to be walked
   // out (word.js), one a frame. Until then nobody speaks of any of them.
   const unread = known.list.slice()
@@ -59,11 +59,13 @@ export function trouble(g) {
     lines.push({ text, danger, time })
   }
 
-  // Where Will stands on the London plan, looked up again as he moves.
+  // Where Will is on the London plan, looked up again as he moves. In a
+  // boat g.p is his seat, so his figure is asked instead.
   function where() {
-    if (!spotted || !spotAt || far(spotAt, g.p) > 3 || spotted.place !== here.id) {
-      spotAt = { x: g.p.x, z: g.p.z }
-      spotted = spot(toAtlas(here.id, g.p.x, g.p.z), here.id)
+    const p = g.ride ? g.will.root.getWorldPosition(afloat) : g.p
+    if (!spotted || !spotAt || far(spotAt, p) > 3 || spotted.place !== here.id) {
+      spotAt = { x: p.x, z: p.z }
+      spotted = spot(toAtlas(here.id, p.x, p.z), here.id)
       sayAt = -1
     }
     return spotted
@@ -187,6 +189,7 @@ export function trouble(g) {
 
   // ---- Coming into a place, and leaving it --------------------------------
   function enter() {
+    const left = hunt?.now?.officer ? hunt.now : null
     leave()
     here = g.place
     world = g.town.world
@@ -208,6 +211,7 @@ export function trouble(g) {
     off = stir.on((e) => {
       if (e.by === 'will' && (e.kind === 'spill' || e.kind === 'break')) pending.push({ what: e.kind, at: e, thing: spilled(e) })
     })
+    if (left) tell(g.ride ? 'The ' + left.title + ' stops at the stairs' : 'You are clear of ' + (left.deed.street || 'them'))
   }
   function leave() {
     if (!world) return
@@ -417,7 +421,7 @@ export function trouble(g) {
     const r = regard(s)
     if (!r.bad || r.sum > -0.1 || !grave(r.bad.deed)) return false
     world.speak(s, r.bad.deed.what === 'theft' || r.bad.deed.what === 'attempt' ? 'I’ll have no dealings with you.' : 'I’ve nothing to say to you.', 'street', 'scold', 2.8, 6, world.will)
-    if (g.t > nextNews) tell('They have heard of ' + (r.bad.deed.thing || 'the blow') + ' ' + inStreet(r.bad.deed.street))
+    if (g.t > nextNews) tell('They know about the ' + (r.bad.deed.what === 'fight' ? 'blow' : 'theft') + ' ' + inStreet(r.bad.deed.street))
     return true
   }
   // At their own door, or against a house front if they are of this place.

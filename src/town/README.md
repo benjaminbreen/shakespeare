@@ -19,6 +19,7 @@ Will is always on the town of the place he is in (`G.town`, and his own record `
 - [settle.js](settle.js) builds a town for a place outside the City from its ground, its climbing and its people.
 - [folk.js](folk.js) draws a resident’s appearance from their trade and district. It also assigns names, friends, stops and dialogue to the generated streets.
 - [memory.js](memory.js) stores what the people of Bankside and the generated streets remember about Will.
+- [deeds.js](deeds.js), [word.js](word.js) and [search.js](search.js) keep what Will has been seen to do, how word of it spreads and the constable's search. See [how trouble works](trouble.md).
 - [trade.js](trade.js) and [wares.js](wares.js) give a figure its work pose and the goods it carries, by job.
 
 ## The day

@@ -134,7 +134,9 @@ Pause a few paces to the side of two neighbours. They may turn to one another an
 
 The eye names the person who can see Will most clearly. Turn the camera and tap **Q** to cast a pebble into open space. Watch who turns towards the sound. Get close and tap **E** once to reach. Stand up with **Z** to talk or trade as usual.
 
-Once the goods are in hand, get out of sight and put five paces between you and the spot, or crouch still and unseen for three seconds. You can take more on the way. Getting caught loses the lot and raises suspicion by 16. People recognise Will more quickly while suspicion is high. It falls overnight. Travel and reload also leave unsecured items behind.
+Once the goods are in hand, get out of sight and put five paces between you and the spot, or crouch still and unseen for three seconds. You can take more on the way. If you are caught within reach, you lose the lot. From a few steps off you keep it and have to get clear. Travel and reload also leave unsecured items behind.
+
+People know only what they saw or were told. A stranger remembers Will’s hat and coat, so change one of them out of sight. Anyone who has met him knows his face. A theft from a person brings the constable, who goes to the spot, asks, and follows the way people point. Walk with a crowd, turn a corner unseen, take a boat or leave the ward. If he takes you, give the goods back, pay, ask a friend to speak for you, run, or lose three hours. Kindnesses are remembered in the same way. See [how trouble works](src/town/trouble.md).
 
 Goods sell for the price shown. Check the purse with **I**. Letters and manuscripts go into the Commonplace Book with the overheard lines. Press **N** to read them or **J** to return to St Helen’s and copy them into a draft. A second copy sells for 2d.
 
@@ -157,7 +159,7 @@ Try the chest for a way up, or take the alley on the right. The diamond marks wh
 | C in a fight | Parry as the blade flashes. Will counters on his own. |
 | E | Lift a find, unlock the box or leave through the green gate. |
 
-Ned’s beat changes with the lodgers. The first sound can draw him away. Try the same trick twice in quick succession and he only looks up briefly. Getting out unseen lowers suspicion by 2. An escape after a fight or an alarm adds 10. The yard, its lodgers, their letters and their plays are fictional.
+Ned’s beat changes with the lodgers. The first sound can draw him away. Try the same trick twice in quick succession and he only looks up briefly. The yard, its lodgers, their letters and their plays are fictional.
 
 ## Will and the market
 

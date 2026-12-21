@@ -25,7 +25,7 @@ export const faintest = 0.06
 const earshot = 25
 // How far the word goes and how many minutes it lasts, by how much there is
 // to tell. A stolen apple is known down the street until tomorrow. A stolen
-// purse is known for three hundred metres and a day and a half.
+// purse is known for four hundred metres and a day and a half.
 export const range = (w) => 500 * w ** 1.5
 export const life = (w) => 1440 * (0.6 + 2.2 * w)
 
