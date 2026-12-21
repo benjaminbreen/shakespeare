@@ -226,7 +226,7 @@ export function buildQuarter(root,id) {
   // People, animals, loose things and special grounds (layers.js).
   const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
   const lively=layers({
-    id,bank,district,plan,cells,size,height,solid,
+    id,bank,district,plan,cells,size,height,solid,spots:[],
     paved:r=>bank||paved(r),
     toPlace:bank?(x,z)=>[z-frame.z,frame.x-x]:(x,z)=>[x,z],
     fromPlace:bank?(x,z)=>[frame.x-z,frame.z+x]:(x,z)=>[x,z],

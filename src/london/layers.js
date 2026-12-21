@@ -21,6 +21,12 @@
 //   height(x, z)        ground height in the quarter's axes
 //   paved(road)         whether a road is cobbled
 //   solid(x, z, r)      houses, monuments and fences
+//   spots               places of note that a layer has made, for the layers
+//                       after it: { kind, x, z, a?, r?, ... } in quarter axes.
+//                       Push them when the layer is made, before any geometry.
+//                       Kinds so far: 'market' (with goods: 'flesh', 'fish', …),
+//                       'linen', 'tenters', 'butts', 'innyard', 'churchyard',
+//                       'laystall', 'alley' (bowling), 'conduit'
 //   toPlace(x, z)       a point in the axes of the place's town and sim
 //   fromPlace(x, z)     and back
 //   turn                add to a heading in quarter axes for a place heading
@@ -39,6 +45,9 @@
 // The City's quarter and its place share axes. Southwark's quarter is
 // turned a quarter circle from Bankside's, so a layer that hands points
 // to the sim must convert them.
+//
+// Layers do not import each other. What one does that another should
+// notice goes through stir.js.
 import { grounds } from './grounds.js'
 import { loose } from './loose.js'
 import { animals } from './animals.js'
