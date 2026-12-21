@@ -49,6 +49,10 @@ Each note says what the game draws, what it rests on and how sure we are.
 - [What stood in the street](notes/street-furniture.md): kennels, posts, signs, lanterns, conduits, stocks and the marks of the plague.
 - [The City's river front](notes/waterfront.md): revetments, stairs, docks, cranes, quay goods and warehouses.
 - [Craft on the river](notes/river-craft.md): wherries, barges, lighters, the Pool and the swans.
+- [Walls, pales, hedges and yards](notes/yards.md): what closes the street line where no house stands, and what lies behind the houses.
+- [Markets, churchyards, inn yards and the fields](notes/grounds.md): the special grounds, where each stands and what it rests on.
+- [People of the streets](notes/townsfolk.md): trades by street, the day's round, and how people deal with each other.
+- [Animals of the streets](notes/animals.md): traffic, droves, Smithfield, dogs, cats and yard stock.
 - [London Bridge](../bridge/README.md): arches, starlings, houses, Nonsuch House, the drawbridge and the waterworks.
 - [Buildings](Buildings.md): the named buildings, the houses on the surveyed streets, Smithfield, kites and ravens.
 - [Surfaces](../places/Surfaces.md): timber, walls, roofs, glass, paving and open ground.

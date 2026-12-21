@@ -34,7 +34,7 @@ const notes = {
 }
 // Tints over the brick swatch: weathered red, soot-darkened and limewashed.
 const brick = [0xd9c3b2, 0xc9b3a2, 0xe2cebd, 0xb9a596, 0xd0b9a4]
-const oak = [0x8a8071, 0x7d735f, 0x93866f, 0x6f6657]
+const oak = [0xb3a892, 0xa3987f, 0xbdb098, 0x968b76]
 const linen = [0xd8cfb8, 0xc9bfa6, 0xbfb59c, 0xd2c9b0, 0xcdbf9f]
 
 export function yards({ id, bank, district, plan, height, spots, walled }) {
@@ -173,8 +173,8 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
       b.box(0, h + 0.46, 0, 0.36, 0.08, 0.4, 0x8f7b6e, null, 'brick')
     }
     function palePanel(l, h, colour) {
-      for (const s of [-1, 1]) b.box((s * l) / 2, h / 2 - 0.1, -0.07, 0.13, h + 0.1, 0.13, 0x6d6251, null, 'wood')
-      for (const y of [0.42, h - 0.32]) b.box(0, y, -0.04, l, 0.09, 0.06, 0x75695a, null, 'wood')
+      for (const s of [-1, 1]) b.box((s * l) / 2, h / 2 - 0.1, -0.07, 0.13, h + 0.1, 0.13, 0x8f846f, null, 'wood')
+      for (const y of [0.42, h - 0.32]) b.box(0, y, -0.04, l, 0.09, 0.06, 0x9a8f79, null, 'wood')
       const n = max(1, round(l / 0.17)), w = l / n
       for (let i = 0; i < n; i++) {
         const top = h - 0.12 * r() - (r() < 0.06 ? 0.3 : 0)

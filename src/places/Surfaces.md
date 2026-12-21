@@ -52,6 +52,8 @@ What the game does.
 - The great streets and the lanes inside the wall are cobbled (see Paving below). Suburb lanes narrower than 6 m, Turnmill Street and West Smithfield are earth.
 - Earth uses the `ground` stock in `craft.js`: beaten soil with damp hollows that darken and shine in rain, trodden straw and dung, and rough yellowing grass where the sheet is coloured green (fields and the edges of the suburbs).
 - Paved ways are laid a little under the house fronts and rounded at corners, so no bare strip shows between the cobbles and a wall.
+- On the surveyed streets the open sheet is grass wherever no street or house is within a few paces, and trodden earth near them. Back yards and the open ground inside a block get worn turf from the yards layer (`src/london/notes/yards.md`).
+- The ground stock lays its swatch twice, at unrelated sizes and angles, so no repeat shows from a tower or the bridge.
 
 Basis.
 - Statutes of the 1530s and 1540s ordered the main streets of the suburbs paved at the cost of the householders. Lesser lanes outside the wall stayed gravel or mud. Fairly confident of the general picture; which of our lanes were paved in 1593 is a judgement from their width.

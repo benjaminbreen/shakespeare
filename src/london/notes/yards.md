@@ -42,4 +42,6 @@ The open-ground sheet is now grass wherever no street or house is within a few p
 
 ## Solid things
 
-Walls, pales, hedges, closed gates, privies, wells, coops and wood stacks stop Will. An open gate is a way through.
+Walls, pales, hedges, closed gates, privies, wells, coops and wood stacks stop Will. An open gate is a way through. A camera that would end up inside a wall or hedge is drawn in, as it is for a house.
+
+Beyond the market's rectangle Will's footing comes from the place's own test (`free` in `src/places/place.js`), which asks the plan for houses and the street layers for everything else. `tests/world/yards.mjs` walks him at three walls.
