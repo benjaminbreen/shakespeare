@@ -80,7 +80,7 @@ function building(name, kind, east, inland, angle = Math.PI) {
 }
 
 export const boroughBuildings = [
-  building('St Olave’s', 'church', 214, 8),
+  building('St Olave’s', 'church:olaveS', 214, 8),
   building('Bridge House', 'hall', 242, 12, -1.52),
   building('St Thomas’s Hospital', 'hall', 219, 72, -1.3),
   building('The Flower de Luce', 'hall', 280, 78, 1.6),
@@ -88,8 +88,8 @@ export const boroughBuildings = [
   building('The George', 'hall', 184, 156, 3.1),
   building('The Tabard', 'hall', 176, 175),
   building('The Marshalsea', 'hall', 127, 219, 2.65),
-  building('St George the Martyr', 'church', 84, 231, 3.11),
-  building('St Mary Magdalen', 'church', 397, 277, 3.08),
+  building('St George the Martyr', 'church:george', 84, 231, 3.11),
+  building('St Mary Magdalen', 'church:magdalen', 397, 277, 3.08),
   building('Bermondsey manor', 'hall', 404, 304),
 ]
 
