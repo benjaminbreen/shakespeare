@@ -93,7 +93,7 @@ export function sessions({
             target: person ? null : target,
             model,
             time,
-            sought: person ? host.sought?.() : '',
+            sought: person ? host.sought : null,
             chat: person
               ? null
               : () => {

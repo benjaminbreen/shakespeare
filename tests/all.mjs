@@ -81,6 +81,8 @@ const groups = {
     ['west-paths', node('west-paths.mjs', '--bounds')],
     ['street', node('street.mjs')],
     ['encounters', node('encounters.mjs')],
+    // A theft seen and unseen, the constable, and a change of hat.
+    ['trouble', node('trouble.mjs')],
   ],
   // Scripted playtests.
   plays: each('plays', '.play').map((f) => ['play-' + f.slice(0, -5), node('play.mjs', 'tests/plays/' + f)]),

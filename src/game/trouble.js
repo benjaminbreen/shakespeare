@@ -32,8 +32,8 @@ const eyes = [11, 8, 5.5]
 export function trouble(g) {
   const known = deeds(save.section('deeds', { version: 1 }))
   const remember = streetMemories(save)
-  let here = null, world = null, hunt = null, off = null
-  let said = [], sayAt = 0, spotAt = null, spotted = null
+  let here = null, world = null, hunt = null, off = null, local = null
+  let said = [], sayAt = 0, saidAt = 0, spotAt = null, spotted = null
   let nextLook = 0, nextWord = 0, nextNews = 0, nextTrail = 0, lastCall = -1e9, carried = 0, heat = -1
   let trail = [], look = lookOf(g.writing.worn()), beat = 0
   const lines = [], pending = []
@@ -67,9 +67,10 @@ export function trouble(g) {
   // What is being said here now. A second or two old at most.
   function word() {
     const at = where()
-    if (sayAt < 0 || g.t - sayAt > 1.5) {
+    if (sayAt < 0 || g.t - sayAt > 1.5 || Math.abs(now() - saidAt) > 2) {
       said = known.about(at, now())
       sayAt = g.t
+      saidAt = now()
     }
     return said
   }
@@ -91,10 +92,16 @@ export function trouble(g) {
   }
 
   // ---- The ways of the place, for the search ------------------------------
+  // A place has the surveyed streets, or ground of its own with a rule for
+  // where its people walk, or both, as Bankside has.
   const roadOf = (s) => world.roadOf(s)
+  const own = (at) => (local && !world.streets?.open(at.x, at.z, 0.3) ? local : null)
+  const stands = (x, z) => world.streets?.open(x, z, 0.3) || (!!local && here.free(x, z, 0.3))
   function sight(a, b) {
     if (world.streets && !world.streets.sight(a, b, 0.8)) return false
-    return world.ground.road.line(a, b, 0.02) && (world.streets || roadOf(world.folk[0] || b).line(a, b, 0.02))
+    if (!world.ground.road.line(a, b, 0.02)) return false
+    const zone = own(b)
+    return !zone || zone.road.line(a, b, 0.02)
   }
   // The way from one point to another by the streets of the whole survey.
   function find(a, b) {
@@ -123,8 +130,8 @@ export function trouble(g) {
     },
     sight,
     unseen(x, z) {
-      if (world.streets) return world.streets.unseen(x, z)
       const p = { x, z }, d = far(p, g.p)
+      if (!own(p)) return world.streets ? world.streets.unseen(x, z) : d > 48
       if (d > 48) return true
       if (d < 11) return false
       if (cos(atan2(x - g.p.x, g.p.z - z) - g.yaw) < -0.15) return true
@@ -135,7 +142,7 @@ export function trouble(g) {
       const out = []
       for (const { point, walk } of spread(toAtlas(here.id, at.x, at.z), lo, hi)) {
         const [x, z] = fromAtlas(here.id, ...point)
-        if (world.streets ? world.streets.open(x, z, 0.3) : here.free(x, z, 0.3)) out.push({ x, z, walk })
+        if (stands(x, z)) out.push({ x, z, walk })
       }
       return out
     },
@@ -151,7 +158,8 @@ export function trouble(g) {
       const name = kind === 'watch' ? 'watchman' : 'constable'
       const [n, e] = toAtlas(here.id, at.x, at.z)
       const seed = personSeed(1593, name + '/' + floor(n / 260) + '/' + floor(e / 260))
-      if (world.streets) return world.streets.bring(name, at, seed)
+      const zone = own(at)
+      if (!zone) return world.streets?.bring(name, at, seed) || null
       const id = 'officer/' + here.id + '/' + name
       const old = world.guests.find((s) => s.id === id)
       if (old) return old
@@ -165,7 +173,7 @@ export function trouble(g) {
         own: { talk: (s) => converse(s, 'Good day to you. Keep the peace.') },
       }
       remember('officers', 1593, [row])
-      return g.town.admit(row, world.zones[0])
+      return g.town.admit(row, zone)
     },
     send: (s) => (world.streets && s.street ? world.streets.send(s) : g.town.dismiss(s)),
   }
@@ -175,6 +183,7 @@ export function trouble(g) {
     leave()
     here = g.place
     world = g.town.world
+    local = world.folk.find((s) => s.zone)?.zone || null
     trail = []
     fresh()
     regards.clear()
@@ -308,7 +317,9 @@ export function trouble(g) {
       if (again) row.what = 'fight'
     }
     const d = write(row, s ? [s] : [])
-    if (!d) return
+    if (!d || guarded()) return
+    // They are after him already. One more upset on the way is no news.
+    if (hunt.now?.stage === 'after' && !d.good) return
     if (row.what === 'fight') {
       tell(seenLine(d), true, 3.6)
       cry(d, s)
@@ -434,6 +445,7 @@ export function trouble(g) {
   let held = null
   function taken(by, h) {
     const d = h.deed
+    lines.length = 0
     held = { by, h, done: false }
     const officer = by === h.officer
     const choices = []
@@ -457,7 +469,7 @@ export function trouble(g) {
     if (!goods && g.writing.purse().pence >= fee) {
       choices.push(['Pay for the harm  ·  ' + fee + 'd', () => {
         g.writing.takings([{ pence: -fee }], 0, 'paid for ' + (d.thing || 'a blow'))
-        free('That will mend it. Do it again and you’ll go to the Compter.', 'paid')
+        free('That will mend it. Do it again and you’ll go to ' + (prisons[here.id]?.short || prisons[here.id]?.name || 'the cage') + '.', 'paid')
       }])
     }
     const friend = speaksFor(by)
@@ -473,10 +485,10 @@ export function trouble(g) {
       held.done = true
       close()
       known.worsen(d, 0.1)
-      hunt.bolt(1.4)
+      hunt.bolt(1.8)
       tell('Get out of his sight', true, 2)
     }])
-    choices.push(['Go with him', () => lockup(by, d)])
+    choices.push(['Go with him  ·  three hours', () => lockup(by, d)])
     // The last button of the panel closes it. Here that is Run.
     g.town.attend(by)
     g.focus = g.town.figure(by).actor
@@ -498,8 +510,8 @@ export function trouble(g) {
   // Three hours shut up, and the goods gone. He is let out at the door of
   // the prison where it stands in this part of the game, else where he was.
   const prisons = {
-    city: { name: 'the Compter in the Poultry', at: [2.6, 84, 0.2] },
-    helen: { name: 'the Compter in the Poultry' },
+    city: { name: 'the Compter in the Poultry', short: 'the Compter', at: [2.6, 84, 0.2] },
+    helen: { name: 'the Compter in the Poultry', short: 'the Compter' },
     bank: { name: 'the Clink' },
   }
   function lockup(by, d) {
@@ -574,7 +586,7 @@ export function trouble(g) {
       const { h } = held
       held = null
       known.worsen(h.deed, 0.1)
-      if (hunt.now === h) hunt.bolt(1.4)
+      if (hunt.now === h) hunt.bolt(1.8)
     } else held = null
     const next = lookOf(g.writing.worn())
     if (!same(next, look)) changed(next)
@@ -655,7 +667,7 @@ export function trouble(g) {
       if (h.notice > 0.04) return { text: who + ' is looking at you', sure: h.notice, hot: true }
       return { text: who + (h.stage === 'coming' ? ' is coming' : ' is asking for ' + (h.marks ? clothes(h.marks) : 'you')), sure: 0, hot: false }
     },
-    sought: () => (known.list.length && here ? known.sought(look, word()) : ''),
+    sought: () => (known.list.length && here ? known.sought(lookOf(g.writing.worn()), word()) : ''),
     debug: () => ({
       deeds: known.list, heat, look, trail: trail.length, line: lines[0]?.text, said: said.map((q) => ({ id: q.deed.id, s: q.s, named: q.named, marks: q.marks })),
       hunt: hunt?.now && {
