@@ -162,7 +162,14 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
   life.attach(sim, people.effect, () => world.layout)
   // The surveyed streets beyond the market share this town (london/layers.js).
   const quarter = quarterOf('city')
-  quarter?.attach({ sim, town: people, world, effect: people.effect, layout: () => world.layout, root: animals, will, hour: () => world.period, seed: place.seed })
+  // The people of the surveyed streets speak to Will as the market's own
+  // people do: the camera goes to their face and the panel holds the line.
+  const converse = (s, line, choices = []) => {
+    people.attend(s)
+    ui.portrait(people.figure(s).actor)
+    display('speech', s.title, s.name, '<p>“' + esc(line) + '”</p>', [...choices, ['Leave', close]])
+  }
+  quarter?.attach({ sim, town: people, world, effect: people.effect, layout: () => world.layout, root: animals, will, hour: () => world.period, seed: place.seed, converse })
   const tabby = catAtCheap(animals)
   const leaf = looseSheet(animals, world, book, ui, people.effect)
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)

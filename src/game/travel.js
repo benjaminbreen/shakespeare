@@ -48,7 +48,14 @@ function settled(here, district) {
   // Southwark's surveyed streets share Bankside's town (london/layers.js).
   if (here === bank) {
     const t = here.town
-    quarterOf('bank')?.attach({ sim: t.world.sim, town: t, world: t.world, effect: t.effect, layout: () => t.world.layout, root: t.groups.things, will: t.world.will, hour: () => t.world.period, seed: G.seed })
+    // Southwark's street people speak to Will in the same close view as
+    // everyone else in the game.
+    const converse = (s, line, choices = []) => {
+      t.attend(s)
+      G.focus = t.figure(s).actor
+      display('speech', s.title, s.name, '<p>“' + line.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '”</p>', [...choices, ['Leave', close]])
+    }
+    quarterOf('bank')?.attach({ sim: t.world.sim, town: t, world: t.world, effect: t.effect, layout: () => t.world.layout, root: t.groups.things, will: t.world.will, hour: () => t.world.period, seed: G.seed, converse })
   }
   if (here !== bank) {
     const dispose = here.dispose

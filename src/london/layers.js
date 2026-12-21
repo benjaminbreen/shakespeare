@@ -48,6 +48,10 @@
 //   root                a node in the place's axes for things that move
 //   will                Will as the sim has him: { x, z, speed, ... }
 //   hour()              0 morning, 1 dusk, 2 night
+//   converse(s, line, choices?)  Will speaks with one of the sim's people
+//                       face to face: the close view and the speech panel.
+//                       Use it for any talk Will begins; world.speak is for
+//                       lines overheard in passing.
 //   seed                the game's seed
 //
 // Both towns keep their people in the survey's own numbers: the City's
