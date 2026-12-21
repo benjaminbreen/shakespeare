@@ -154,6 +154,27 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     }
   }
   const drawings = items.map((p, i) => (p.away ? null : assets(p.kind, p.design ?? i)))
+  // Small things a street layer lets Will take in one hand: a ball, a bowl,
+  // an apple (src/london/loose.js). A hand offers them through `near`, and
+  // while it holds one it answers act, drop and the pose of the arm.
+  const hands = []
+  let holder = null
+  function handle(hand) {
+    hands.push(hand)
+    hand.bind?.({
+      actor, spine, limbs, root, sim, will,
+      say: (line) => ui.say?.(line), heading: () => ui.heading?.() ?? 0, effect,
+      take: () => { holder = hand },
+      free: () => { if (holder === hand) holder = null },
+    })
+    return () => {
+      if (holder === hand) {
+        hand.drop(true)
+        holder = null
+      }
+      hands.splice(hands.indexOf(hand), 1)
+    }
+  }
   const hit = new Set()
   // An impact carried into a newly loaded walk can predate its clock.
   let contactTime = null, swished = false
@@ -189,6 +210,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   }
   items.forEach((p, i) => depict(p, i))
   function near() {
+    if (holder) return holder.offer?.() ?? null
     if (actor.carryingWare || actor.restPose || current() || state.phase !== 'free' || (will.y || 0) > 1.1) return null
     let best = Infinity,
       index = -1
@@ -210,7 +232,14 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       best = score
       index = i
     }
-    if (index === -1) return null
+    if (index === -1) {
+      if (will.handsBusy) return null
+      for (const hand of hands) {
+        const offer = hand.near?.(yaw)
+        if (offer) return offer
+      }
+      return null
+    }
     const p = items[index]
     return [
       'Pick up ' + physical[p.kind].carry.name,
@@ -231,6 +260,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   }
 
   function act() {
+    if (holder) return holder.act()
     if (!current()) return false
     if (state.phase === 'lift') {
       state.queued = true
@@ -282,6 +312,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     state.queued = false
   }
   function drop() {
+    if (holder) return holder.drop()
     const p = current()
     if (!p) return false
     if (state.phase === 'lower') return true
@@ -295,6 +326,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     return true
   }
   function warp() {
+    holder?.drop(true)
     if (current()) release(false)
     begin('free')
   }
@@ -302,6 +334,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   // Cross the same plane as Will. The two walks have different clocks
   // and bearings, so carry elapsed time and rotate the aim and the grip.
   function depart(gate) {
+    holder?.drop(true)
     const p = current()
     if (!p) {
       warp()
@@ -802,6 +835,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
   let remaining = 0
   function step(dt = DT) {
     carry()
+    holder?.pose?.()
     remaining += dt
     const steps = Math.floor(remaining / DT)
     remaining -= steps * DT
@@ -857,12 +891,13 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     act,
     drop,
     step,
+    handle,
     warp,
     depart,
     arrive,
     debug,
     get held() {
-      return current()?.kind || null
+      return current()?.kind || holder?.held || null
     },
   }
 }

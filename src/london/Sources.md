@@ -53,6 +53,7 @@ Each note says what the game draws, what it rests on and how sure we are.
 - [Markets, churchyards, inn yards and the fields](notes/grounds.md): the special grounds, where each stands and what it rests on.
 - [People of the streets](notes/townsfolk.md): trades by street, the day's round, and how people deal with each other.
 - [Animals of the streets](notes/animals.md): traffic, droves, Smithfield, dogs, cats and yard stock.
+- [Loose things and games](notes/loose-things.md): casks and loads that roll, football, bowls, skittles and what a Londoner could knock over.
 - [London Bridge](../bridge/README.md): arches, starlings, houses, Nonsuch House, the drawbridge and the waterworks.
 - [Buildings](Buildings.md): the named buildings, the houses on the surveyed streets, Smithfield, kites and ravens.
 - [Surfaces](../places/Surfaces.md): timber, walls, roofs, glass, paving and open ground.

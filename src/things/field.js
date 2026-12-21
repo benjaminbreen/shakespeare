@@ -4,6 +4,7 @@
 // for every walker, ray sample or solver pass.
 import { heightAt } from '../world/ground.js'
 import { physical } from './physical.js'
+import { prepare } from './rolling.js'
 
 const cell = x => Math.floor(x / 2.5)
 const key = (x, z) => x * 65536 + z
@@ -35,6 +36,8 @@ export function objectField(scene, bounds, memory) {
       vx: 0, vz: 0, yaw: 0, spin: 0, leanX: 0, leanZ: 0, wx: 0, wz: 0,
       active: false, cool: 0, followGround: item.y == null,
     }
+    // A builder that draws from the body's own state keeps a reference.
+    item.bind?.(p)
     const saved = memory?.read(id)
     if (saved) {
       const { x, z, yaw } = saved
@@ -43,10 +46,21 @@ export function objectField(scene, bounds, memory) {
         p.x = x
         p.z = z
         p.yaw = yaw
-        p.draw(x, z, 0, 0, yaw)
+        // A round thing that rolls also keeps whether it lies on its side.
+        if (type.roll && saved.tilt !== undefined) {
+          p.tilt = saved.tilt
+          p.roll = saved.roll
+          p.chock = false
+          p.restored = true
+        }
+        if (!type.roll) p.draw(x, z, 0, 0, yaw)
         // Validate a saved spot against this hour's walls on the next tick.
         wake(p)
       }
+    }
+    if (type.roll) {
+      prepare(p)
+      p.draw(p.x, p.z, 0, 0, p.yaw)
     }
     p.y ??= heightAt(p.x, p.z)
     p.i = cell(p.x)

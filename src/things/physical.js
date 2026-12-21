@@ -1,7 +1,7 @@
 // Physical properties belong to the thing. A builder chooses which
 // pieces are loose. Scenery, fitted furniture and secured loads stay
 // in the existing static batches and have no simulation cost.
-import { wares } from './catalogue.js'
+import { wares, loose as street } from './catalogue.js'
 
 // Mass is relative to an adult. The coefficients below model partly
 // filled containers. Friction is the deceleration on level ground.
@@ -22,4 +22,72 @@ export const physical = {
   broom: { card: wares.besom, carry: { name: 'broom', radius: 0.101, grip: -0.308, length: 0.608, impulse: 0.52 } },
   club: { card: wares.cudgel, carry: { name: 'cudgel', radius: 0.061, grip: -0.274, length: 0.412, impulse: 1.92 } },
   pike: { card: wares.pike, carry: { name: 'pike', radius: 0.061, grip: -0.43, length: 1.175, impulse: 1.49 } },
+
+  // Round things of the surveyed streets (src/london/loose.js). They take
+  // the rolling step in rolling.js: `roll` names the body ('drum' for a
+  // cask or pail that stands or lies, 'ball', 'bowl', 'pin'). `rolling` is
+  // the resistance in m/s² on stone, `slide` the deceleration of a skid
+  // along a lying axis, `bounce` the restitution against walls and each
+  // other, `tip` the change of speed in m/s that knocks an upright body over.
+  cask: {
+    card: wares.cask,
+    loose: { shape: 'round', mass: (r, h) => 8.2 * r * r * h, friction: 3.6, rock: true, brace: true, sound: 'cask',
+      roll: 'drum', rolling: 0.16, slide: 4.4, bounce: 0.22, tip: 2.6, floats: true },
+  },
+  pail: {
+    card: street.pail,
+    loose: { shape: 'round', mass: (r, h) => 0.02 + 2.2 * r * r * h, friction: 4.8, rock: true, sound: 'wood',
+      roll: 'drum', rolling: 0.9, slide: 4.8, bounce: 0.3, tip: 1.5, floats: true },
+  },
+  tub: {
+    card: street.tub,
+    loose: { shape: 'round', mass: (r, h) => 0.04 + 3.5 * r * r * h, friction: 5.6, rock: true, sound: 'wood' },
+  },
+  basket: {
+    card: street.basket,
+    loose: { shape: 'round', mass: (r, h) => 0.03 + 2.6 * r * r * h, friction: 5.2, rock: true, sound: 'crate',
+      roll: 'drum', rolling: 1.6, slide: 5.4, bounce: 0.15, tip: 1.25, floats: true },
+  },
+  bale: {
+    card: street.bale,
+    loose: { shape: 'box', mass: (r, h) => 9.5 * r * r * h, friction: 7.4, brace: true, sound: 'crate' },
+  },
+  faggot: {
+    card: street.faggot,
+    loose: { shape: 'round', mass: (r, h) => 1.3 * r * r * h, friction: 6.2, spin: true, sound: 'wood',
+      roll: 'drum', rolling: 2.6, slide: 5.6, bounce: 0.1, tip: 0, floats: true },
+  },
+  barrow: {
+    card: street.barrow,
+    loose: { shape: 'box', mass: () => 0.3, friction: 1.9, spin: true, brace: true, sound: 'crate' },
+  },
+  ball: {
+    card: street.ball,
+    loose: { shape: 'round', mass: () => 0.006, friction: 0.5, sound: 'thud',
+      roll: 'ball', rolling: 1.15, bounce: 0.58, kick: 1.45, pop: 0.32, inertia: 0.6, floats: true },
+    hand: { name: 'the football', throw: 9.5, lob: 4.2 },
+  },
+  apple: {
+    card: street.apple,
+    loose: { shape: 'round', mass: () => 0.0025, friction: 1.2, sound: 'bump',
+      roll: 'ball', rolling: 1.1, bounce: 0.28, kick: 1.1, pop: 0.1, inertia: 0.71, floats: true },
+    hand: { name: 'the apple', throw: 11, lob: 4, eat: true },
+  },
+  bowl: {
+    card: street.bowl,
+    loose: { shape: 'round', mass: () => 0.034, friction: 0.42, sound: 'wood',
+      roll: 'bowl', rolling: 0.42, bounce: 0.72, bias: 0.11, kick: 1, pop: 0.04, inertia: 0.66, floats: true },
+    hand: { name: 'a bowl', throw: 7.5, lob: 3.2, bowl: true },
+  },
+  jack: {
+    card: street.jack,
+    loose: { shape: 'round', mass: () => 0.008, friction: 0.6, sound: 'wood',
+      roll: 'ball', rolling: 0.6, bounce: 0.6, kick: 1, pop: 0.04, inertia: 0.71, floats: true },
+    hand: { name: 'the jack', throw: 8, lob: 3.2, bowl: true },
+  },
+  pin: {
+    card: street.pin,
+    loose: { shape: 'round', mass: () => 0.016, friction: 3.2, sound: 'wood',
+      roll: 'pin', rolling: 1.4, slide: 3.4, bounce: 0.45, tip: 0.38, floats: true },
+  },
 }

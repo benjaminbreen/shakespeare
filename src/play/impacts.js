@@ -5,6 +5,7 @@ import { DT, clamp, smooth } from '../lab/encounter.js'
 import { physical } from '../things/physical.js'
 import { objectField } from '../things/field.js'
 import { heightAt } from '../world/ground.js'
+import { rollStep, settled } from '../things/rolling.js'
 
 const { abs, hypot, max, min, exp, sin, cos } = Math
 export const propRadius = p => physical[p.kind].carry.radius
@@ -45,7 +46,10 @@ function resolve(a, b, { nx, nz, depth }, restitution) {
 
 // The base skids over the stones. The head rocks about the bottom hoop
 // after the push, then settles under gravity even once the base stops.
-function advance(p) {
+// Round kinds that roll (physical.js `roll`) take their own step in
+// things/rolling.js, which uses this one while they stand.
+const advance = p => p.type.roll ? rollStep(p, DT, skid) : skid(p)
+function skid(p) {
   const speed = hypot(p.vx, p.vz)
   const friction = p.type.friction
   const drag = max(0, 1 - friction * DT / max(0.001, speed)) * exp(-DT * 0.8)
@@ -79,7 +83,7 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
     p.wz = clamp(p.wz + z * turn, -3, 3)
   }
   function draw(p) {
-    if (hypot(p.vx, p.vz) < 0.001 && abs(p.spin) < 0.02 &&
+    if (p.type.roll ? settled(p) : hypot(p.vx, p.vz) < 0.001 && abs(p.spin) < 0.02 &&
         hypot(p.leanX, p.leanZ) < 0.001 && hypot(p.wx, p.wz) < 0.013) {
       p.vx = p.vz = p.wx = p.wz = p.leanX = p.leanZ = p.spin = 0
       p.active = false
@@ -122,6 +126,7 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
     const fresh = approach > 0.48 && sim.clock - (p.touched ?? -1) > 0.6
     if (approach > 0.03) p.touched = sim.clock
     const loss = resolve(will, p, hit, fresh ? 0.18 : 0)
+    if (p.type?.roll) p.byWill = true
     if (p.type) rock(p, -nx, -nz, fresh ? approach : 0, tangent)
     else wake(p, p.vx, p.vz, p.vy)
     if (!fresh) return
@@ -162,7 +167,7 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
   function confine(p) {
     const { bounds } = p
     function stopAt(hit) {
-      const speed = resolve(p, null, hit, 0.12)
+      const speed = resolve(p, null, hit, p.type.bounce ?? 0.12)
       rock(p, -hit.nx, -hit.nz, speed)
       knock(p, speed)
     }
@@ -175,9 +180,13 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
       const hit = contact(p.x - b.x - w, p.z - b.z - d, p.round, w + p.box, d + p.box)
       if (hit) stopAt(hit)
     }
+    // Walls the place's own layout does not hold, such as the houses of
+    // the surveyed streets, come from the builder of the object.
+    p.walls?.(p, stopAt)
   }
   function collide(a, b, hit) {
-    const loss = resolve(a, b, hit, 0.21)
+    const bounce = a.type?.bounce != null && b.type.bounce != null ? min(a.type.bounce, b.type.bounce) : 0.21
+    const loss = resolve(a, b, hit, bounce)
     const gain = loss * a.mass / b.mass
     if (a.type) rock(a, -hit.nx, -hit.nz, loss)
     else wake(a, a.vx, a.vz, a.vy)
@@ -270,7 +279,10 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
       if (s.away) continue
       for (const p of nearby(s.x, s.z)) {
         const hit = contact(s.x - p.x, s.z - p.z, s.r + p.round, p.box, p.box)
-        if (!hit || abs(ground(s.x, s.z) - p.y) > 0.42) continue
+        if (!hit) continue
+        // A ball or bowl in the air can strike a person anywhere below the head.
+        const feet = ground(s.x, s.z)
+        if (p.type.roll ? p.y > feet + 1.65 || p.y + p.h < feet - 0.2 : abs(feet - p.y) > 0.42) continue
         const speed = p.vx * hit.nx + p.vz * hit.nz
         if (speed > 1.3) startle(s, hit.nx, hit.nz, clamp(speed * 0.25, 0.42, 1), false)
         resolve(s, null, hit, 0)
@@ -287,12 +299,15 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
   }
   function pointed(out) {
     for (const p of byId.values()) {
+      if (p.held || p.gone) continue
       const mid = p.h / 2
       out.push({ x: p.x + mid * p.leanX, y: p.y + mid, z: p.z + mid * p.leanZ,
-        r: p.r + 0.045, tall: max(0, mid - p.r), thing: physical[p.kind].card })
+        r: (p.type.roll ? p.round : p.r) + 0.045, tall: max(0, mid - p.r), thing: p.card ?? physical[p.kind].card })
     }
   }
   const debug = () => Array.from(byId.values(), ({ id, kind, x, y, z, r, h, vx, vz, leanX, leanZ, yaw, active }) =>
     ({ id, kind, x, y, z, r, h, vx, vz, leanX, leanZ, yaw, active }))
-  return { step, stop, strike, layout, screened, pointed, debug, nearby, remember: field.remember, dispose: field.unbind }
+  // `scene` and `field` let a street layer register and move its own loose
+  // things (src/london/loose.js).
+  return { step, stop, strike, layout, screened, pointed, debug, nearby, remember: field.remember, dispose: field.unbind, scene, field }
 }

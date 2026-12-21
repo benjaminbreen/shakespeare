@@ -92,6 +92,35 @@ export const wares = {
   pump: entry('Object', 'Pump', '', 'A bored elm trunk with a leather valve inside, worked by a handle.'),
 }
 
+// Loose things of the surveyed streets (src/london/loose.js). See
+// src/london/notes/loose-things.md for what each rests on.
+export const loose = {
+  butt: entry('Cask', 'A butt', 'or pipe', 'The great wine cask of 126 gallons, half a tun. Too heavy to lift; coopers and porters rolled it.'),
+  hogshead: entry('Cask', 'A hogshead', '', 'Sixty-three gallons of wine, or fifty-four of beer. Rolled on its bilge, not carried.'),
+  barrel: entry('Cask', 'A beer barrel', '', 'Thirty-six gallons of beer, or thirty-two of ale. The brewers’ draymen rolled them down into the cellars.'),
+  kilderkin: entry('Cask', 'A kilderkin', '', 'Half a barrel: eighteen gallons of beer. A strong man could shoulder one.'),
+  firkin: entry('Cask', 'A firkin', '', 'A quarter barrel of beer or ale. Also used for butter and soap.'),
+  bale: entry('Goods', 'A bale of cloth', '', 'Woollen cloth, London’s great export, pressed and sewn into canvas with a merchant’s mark in ink.'),
+  basket: entry('Goods', 'A basket of apples', '', 'A costermonger’s basket of pippins or costards. The fruit-sellers cried their wares up and down the streets.'),
+  apple: entry('Food', 'An apple', 'pippin', 'Fresh from the October harvest in the orchards of Kent and the gardens across the river.'),
+  pail: entry('Vessel', 'A pail', '', 'Coopered staves in two wooden hoops, with a rope or wooden handle.'),
+  tub: entry('Vessel', 'A tub', '', 'A low coopered tub for washing, brewing or salting.'),
+  faggot: entry('Fuel', 'A faggot', '', 'A bundle of brushwood bound with a withy. A statute fixed the size of the faggots sold in London.'),
+  billets: entry('Fuel', 'Billets', '', 'Split oak and beech cut to the lengths the statute set, stacked at the woodmonger’s door.'),
+  barrow: entry('Object', 'A wheelbarrow', '', 'One wheel of wood and two handles, for dung, earth, stone and coal.'),
+  ladder: entry('Object', 'A ladder', '', 'Two poles and rungs of split ash, left against the wall by a workman.'),
+  ball: entry('Game', 'A football', '', 'A blown bladder in a leather case. Football in the streets was forbidden by the City again and again, and played again and again.'),
+  bowl: entry('Game', 'A bowl', '', 'Turned from hard wood and made a little lopsided, so that it runs in a curve as it slows. The skill of the game is in reckoning that bias.'),
+  jack: entry('Game', 'The jack', '', 'The small ball the players bowl at. The bowl that comes to rest nearest it wins.'),
+  pin: entry('Game', 'Ninepins', 'kayles', 'Nine turned pins set in a square and knocked down with a bowl. Kayles was one of the games the statute of 1541 named as unlawful for servants and apprentices.'),
+  alley: entry('Ground', 'A bowling alley', '', 'A strip of rolled turf or beaten earth behind a fence. Stow lamented that the open fields where Londoners once practised archery had been closed in, and the archers had crept into bowling alleys and dicing houses.'),
+  shed: entry('Building', 'A bowling house', '', 'A shed for the bowls and a bench under cover. The keeper of a common alley needed a licence, and seldom had one.'),
+  bell: entry('Object', 'A hand bell', '', 'A brass bell with a turned handle. A crier, a bellman or a stall-keeper rang one to draw a crowd.'),
+  target: entry('Target', 'A straw target', '', 'A boss of straw on a stand, for practice. Every man under sixty was bound by statute to keep a bow and shoot.'),
+  sign: entry('Sign', 'A hanging sign', '', 'A painted board hung from an iron bracket over the door. It swung and creaked in the wind.'),
+  lantern: entry('Object', 'A lantern', '', 'Horn panes round a candle, hung from a bracket at the door on dark evenings.'),
+}
+
 export const creatures = {
   pigeon: entry('Bird', 'Pigeons', 'Columba livia', 'Dovecote birds gone wild. They had lived about London’s churches since the Middle Ages.'),
   dog: entry('Dog', 'Patch', '', 'A piebald cur. “Cur” was the plain word for a mongrel or working dog.'),

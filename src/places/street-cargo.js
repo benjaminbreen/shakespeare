@@ -283,6 +283,10 @@ export function placeCargo(root, loads, owner = root) {
   }
 }
 
+// The same cask and packing case, for builders that keep their own
+// instanced batches (src/london/loose/models.js).
+export { cask as caskModel, crate as crateModel }
+
 export function streetCargo(district, road, limits, goods, folk) {
   placeCargo(district.root, cargoSites(district, road, limits, goods, folk))
 }
