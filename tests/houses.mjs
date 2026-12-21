@@ -250,6 +250,8 @@ try {
     ['Windsor Castle', 'windsor', 14],
   ]) {
     await page.goto(pathToFileURL('release/' + title + '.html').href)
+    // A page opened without ?check builds in slices.
+    await page.waitForFunction(() => window.loading?.done, null, { timeout: 60000, polling: 100 })
     await step(6)
     assert.equal(await page.locator('#county').textContent(), place === 'helen' ? 'Bishopsgate' : 'Berkshire')
     assert.match(await page.locator('#use').getAttribute('data-s'), x === 14 ? /orders/ : /Crosby/)

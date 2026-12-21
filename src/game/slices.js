@@ -36,6 +36,7 @@ async function sliced(job) {
     if (now - last > 40) loading.long.push([n, Math.round(now - last)])
     if (step.done) {
       loading.ms = now - began
+      loading.done = true
       return step.value
     }
     value = undefined

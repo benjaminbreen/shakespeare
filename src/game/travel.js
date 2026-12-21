@@ -228,7 +228,8 @@ function journey(id) {
   say('Four hours on the road · ' + (id === 'windsor' ? 'Windsor' : 'Back in London'))
 }
 
-// `built` is the City's district and market, made ahead while the game opens.
+// `built` is what was made ahead while the game opens: the City's district and
+// market, or another walk's district and household.
 export function visit(id, shop = null, fresh = false, resume = false, built = null) {
   G.thief?.reset()
   if (!Object.hasOwn(walks, id)) {
@@ -276,9 +277,9 @@ export function visit(id, shop = null, fresh = false, resume = false, built = nu
       if (kept) razeCity(kept)
       kept = null
       bank.root.visible = false
-      const next = settlement(id, G.seed)
+      const next = built?.district || settlement(id, G.seed)
       G.district = next
-      G.place = settled(generated(next, game), next)
+      G.place = settled(generated(next, game, built?.household), next)
       scene.add(next.root)
     }
     prune()
@@ -497,6 +498,14 @@ function* prepareCity() {
   return { district, market }
 }
 
+// A walk out of town and its household, likewise, a part at a time.
+function* prepareWalk(id) {
+  const district = yield* prepareSettlement(id, G.seed)
+  yield
+  const household = district.house ? yield* openHouseSteps(district, game) : null
+  return { district, household }
+}
+
 // Save the City walk when the page is hidden, then go to the first place:
 // Bankside, a fitting from the Character Lab, or the walk the page names.
 export function* startTravel() {
@@ -541,7 +550,8 @@ export function* startTravel() {
     (Object.hasOwn(walks, keptPlace) || keptPlace === 'bank' ? keptPlace : undefined)
   const frontDoor = location.pathname === '/' && !fitting && !wardrobe
   if (initial && initial !== 'bank') {
-    const built = initial === 'city' ? yield* prepareCity() : null
+    const built =
+      initial === 'city' ? yield* prepareCity() : Object.hasOwn(walks, initial) ? yield* prepareWalk(initial) : null
     const stop = initial === 'city' && readWalk(G.seed) ? null : document.body.dataset.stop
     yield* settleIn(() => visit(initial, params.get('room') || stop, false, true, built))
   } else if (!initial && frontDoor && params.has('room')) {
