@@ -88,7 +88,7 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
     const seen = new Set()
 
     // A length of wall, pale or hedge from p to q, stepped with the ground.
-    function run(kind, [x, z], [X, Z], gates) {
+    function run(kind, [x, z], [X, Z], gates, tall) {
       const len = hypot(X - x, Z - z)
       if (len < 0.9) return
       const dx = (X - x) / len, dz = (Z - z) / len, turn = atan2(-dz, dx)
@@ -107,8 +107,23 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
         }
         return
       }
-      const high = kind === 'brick' ? 2.05 + 0.5 * r() : 1.55 + 0.25 * r()
       const colour = pick(kind === 'brick' ? brick : oak)
+      if (len < 2.3) {
+        // A slip between two houses: a boarded door in a timber frame.
+        const mx = (x + X) / 2, mz = (z + Z) / 2, ajar = hash(mx, mz, 5) < 0.3
+        b.local(mx, ground(mx, mz), mz, turn, () => {
+          for (const s of [-1, 1]) b.box(s * (len / 2 - 0.06), 1.1, 0, 0.12, 2.3, 0.14, 0x64594a, null, 'wood')
+          b.box(0, 2.2, 0, len, 0.14, 0.16, 0x64594a, null, 'wood')
+          b.box(0, 2.33, 0.05, len + 0.1, 0.03, 0.36, 0x5a4f44, [0.25, 0, 0], 'wood')
+          const w = len - 0.26, a = ajar ? 1.1 : 0
+          const cx = -w / 2 + (cos(a) * w) / 2, cz = (-sin(a) * w) / 2
+          b.box(cx, 1.05, cz, w, 2.08, 0.05, 0x5c4a3a, [0, a, 0], 'wood')
+          for (const y of [0.35, 1.75]) b.box(cx, y, cz, w - 0.06, 0.07, 0.065, 0x2f2622, [0, a, 0], 'base')
+        })
+        if (!ajar) solids.push([x, z, X, Z, 0.08])
+        return
+      }
+      const high = kind === 'brick' ? tall : tall - 0.55
       const wide = gates.map((g) => (len > 9 && hash(x + g, z, 3) < 0.4 ? 1.35 : 0.68))
       let from = 0
       for (let i = 0; i <= gates.length; i++) {
@@ -117,7 +132,7 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
           const l = min(3.1, to - u)
           const mx = x + dx * (u + l / 2), mz = z + dz * (u + l / 2)
           b.local(mx, ground(mx, mz), mz, turn, () => (kind === 'brick' ? brickPanel(l, high, colour) : palePanel(l, high, colour)))
-          if (kind === 'brick' && k % 2 === 1) {
+          if (kind === 'brick' && len > 7 && k % 3 === 2) {
             const px = x + dx * u, pz = z + dz * u
             b.local(px, ground(px, pz), pz, turn, () => pier(high, colour))
           }
@@ -168,8 +183,14 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
     function gate(kind, half, h, colour, ajar) {
       const w = half * 2
       if (kind === 'brick') {
-        for (const s of [-1, 1]) b.box(s * (half + 0.2), (h + 0.3) / 2 - 0.1, 0, 0.42, h + 0.5, 0.46, colour, null, 'brick')
-        if (half < 1) b.box(0, 2.25, 0, w + 0.84, max(0.2, h - 2.05 + 0.3), 0.36, colour, null, 'brick')
+        if (half < 1) {
+          // A door in the wall: the brickwork runs on over a flat arch.
+          const over = max(0.12, h - 2.02)
+          b.box(0, 2.02 + over / 2, 0, w, over, 0.34, colour, null, 'brick')
+          b.box(0, 2.07, 0, w + 0.3, 0.12, 0.36, 0xb5a08f, null, 'brick')
+          b.box(0, h + 0.05, 0, w + 0.01, 0.1, 0.44, 0xa58f80, null, 'brick')
+          b.box(0, h + 0.14, 0, w + 0.01, 0.07, 0.24, 0x8f7b6e, null, 'brick')
+        } else for (const s of [-1, 1]) b.local(s * (half + 0.2), 0, 0, 0, () => pier(h, colour))
       } else for (const s of [-1, 1]) b.box(s * (half + 0.08), 1.05, -0.05, 0.17, 2.3, 0.17, 0x64594a, null, 'wood')
       const tall = min(1.98, h - 0.05)
       const leaves = half < 1 ? [[-half, w]] : [[-half, half], [half, -half]]
@@ -208,7 +229,12 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
             const [fx, fz] = at(d), [qx, qz] = at(d, 1.7)
             if (!inSquare(fx, fz) || reserved(fx, fz)) return false
             if (plan.obstruction(fx, fz, 0.4) || plan.obstruction(qx, qz, 0.95)) return false
-            return !plan.street(fx, fz, 0.25) && !plan.street(qx, qz, 0.7)
+            // Keep well back from the mouth of any other street, where the
+            // paving splays out, and from this street's own ends.
+            if ((i === 1 && d < 2.5) || (i === road.points.length - 1 && d > len - 2.5)) return false
+            if (plan.street(fx, fz, 0.25) || plan.street(qx, qz, 0.7)) return false
+            const beside = plan.street(qx, qz, 2.1)
+            return !beside || beside === road.name
           }
           const housed = (d) => {
             const [qx, qz] = at(d, 1.7)
@@ -238,7 +264,7 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
             if (kind === 'hedge') for (let g = 14 + 20 * hash(sx, sz, 2); g < length - 4; g += 34) gates.push(g)
             else if (length > 3.4) for (let g = length > 24 ? 8 + 6 * hash(sx, sz, 2) : length * (0.3 + 0.4 * hash(sx, sz, 2)); g < length - 1.5; g += 22) gates.push(g)
             // Stand a hand's breadth clear of the house at either end.
-            run(kind, at(from - 0.45), at(end + 0.45), gates.map((g) => g + 0.45))
+            run(kind, at(from - 0.45), at(end + 0.45), gates.map((g) => g + 0.45), 2.1 + 0.45 * hash(lane.x, lane.Z, s))
           }
         }
         yield
@@ -277,17 +303,18 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
     const bare = new T.Color(0xc7b08f), shade = new T.Color()
     const sward = [0x7f8a3c, 0x8c8a48, 0x858a40, 0x968c4f].map((h) => new T.Color(h))
     const corner = (i, j) => {
-      // A corner is green only where all four squares round it are yard.
+      // A corner is green only where all four squares round it are yard or
+      // open ground: the gardens and void plots inside a block as well.
       const x = c.x - side / 2 + (i - 1) * step, z = c.z - side / 2 + (j - 1) * step
       const full = i > 0 && j > 0 && i < n + 2 && j < n + 2 &&
-        yard[(i - 1) * (n + 2) + j - 1] > 1 && yard[i * (n + 2) + j - 1] > 1 && yard[(i - 1) * (n + 2) + j] > 1 && yard[i * (n + 2) + j] > 1
+        yard[(i - 1) * (n + 2) + j - 1] && yard[i * (n + 2) + j - 1] && yard[(i - 1) * (n + 2) + j] && yard[i * (n + 2) + j]
       shade.copy(full ? sward[floor(hash(x, z, 4) * sward.length)] : bare)
       pos.push(x, ground(x, z) - 0.02, z)
       tint.push(shade.r, shade.g, shade.b)
     }
     for (let i = 1; i <= n; i++)
       for (let j = 1; j <= n; j++) {
-        if (yard[i * (n + 2) + j] < 2) continue
+        if (!yard[i * (n + 2) + j]) continue
         const k = pos.length / 3
         corner(i, j)
         corner(i, j + 1)
@@ -303,8 +330,9 @@ export function yards({ id, bank, district, plan, height, spots, walled }) {
         if (!yard[k]) continue
         if (yard[k] === 1) {
           // Open closes and pasture: a tree here and there.
-          if (!bank && !inside(gx, gz) && hash(gx, gz, 9) < 0.035) {
-            plants.tree(gx, 0, gz, 5 + 6 * hash(gx, gz, 10), pick(['elm', 'oak', 'ash', 'hawthorn']), true)
+          const garden = inside(gx, gz)
+          if (!bank && hash(gx, gz, 9) < (garden ? 0.05 : 0.035)) {
+            plants.tree(gx, 0, gz, (garden ? 4 : 5) + 6 * hash(gx, gz, 10), pick(garden ? ['apple', 'elm', 'ash', 'apple'] : ['elm', 'oak', 'ash', 'hawthorn']), true)
             planted = true
           }
           continue
