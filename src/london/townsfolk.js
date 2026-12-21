@@ -14,6 +14,8 @@
 import * as T from 'three'
 import { resident, forWork } from '../town/folk.js'
 import { nearest } from '../town/road.js'
+import { follow } from '../town/crowd/company.js'
+import { crowds, streetsOf } from './folk/crowds.js'
 import { streetMemories } from '../town/memory.js'
 import { save } from '../world/save.js'
 import { names, street as book } from '../places/commons.js'
@@ -24,8 +26,6 @@ import { kinds, shops, stalls, standing, walkersFor } from './folk/kinds.js'
 import { groundAreas, groundPosts, inBox, onRange } from './folk/grounds.js'
 import { rules } from './folk/rules.js'
 import { hornLantern } from './horn-lantern.js'
-import { crowds, streetsOf } from './folk/crowds.js'
-import { follow } from '../town/crowd/company.js'
 import { rng } from '../motion.js'
 
 const { sin, cos, hypot, atan2, floor, min, max, PI } = Math
