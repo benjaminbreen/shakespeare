@@ -98,6 +98,13 @@ way('Camomile Street',4,[102,278],[124,255])
 
 way('Hog Lane',4,[79.5,479.9],[145,458],[218.5,451.5],[260,454],[313,466])
 
+// Two playing inns: a gate from the street and a yard behind, kept open
+// for the galleries and stables (london/grounds/inns.js).
+way('Cross Keys yard',3.4,[-141,61],[-131,54.4])
+way('Cross Keys yard',12,[-131,54.4],[-119.4,46.7])
+way('Bel Savage yard',3.4,[-30,-342],[-18,-340.8])
+way('Bel Savage yard',12,[-18,-340.8],[-4,-339.4])
+
 // Wall faces terminate at gate jambs. Gaps also mark posterns.
 export const circuit = [
   [[-181,-311],[-98,-302],[-40,-298]], [[-28,-298],[42,-293],[87,-288]],
