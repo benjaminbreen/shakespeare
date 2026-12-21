@@ -193,13 +193,14 @@ export function* prepareTraffic(root, plan) {
     t.man.dispose()
     t.mesh = null
   }
-  // Every bone of a team out of sight: its root scaled to nothing.
+  // A team may travel while hidden. Replant its feet when it returns.
   function show(t, on) {
     if (!t.mesh && !on) return
     if (on && t.build) {
       finishBuild(t.build)
       t.build = null
     }
+    if (on) t.fresh = true
     t.mesh.visible = on
     t.model.root.scale.setScalar(t.size)
     t.man.visible = on
@@ -234,8 +235,6 @@ export function* prepareTraffic(root, plan) {
     const p = route.line.at(t.s)
     Object.assign(t, p)
     show(t, true)
-    t.gait.reset()
-    t.fresh = true
   }
   function retire(t) {
     // Next time out it is another team, if this one has been seen.
@@ -255,15 +254,13 @@ export function* prepareTraffic(root, plan) {
     t.z = spot.at[1]
     t.a = spot.a || 0
     show(t, true)
-    t.gait.reset()
-    t.fresh = true
   }
   // How far the way ahead is clear, from the horse's nose, for a team going
   // at heading a. People, the dog and other teams all count.
   function clearAhead(t, people, dog, shift = 0) {
     const f = [sin(t.a), cos(t.a)],
       left = [cos(t.a), -sin(t.a)]
-    const nose = [t.x + f[0] * 1.3 * t.size + left[0] * shift, t.z + f[1] * 1.3 * t.size + left[1] * shift]
+    const nose = [t.x + f[0] * t.model.nose * t.size + left[0] * shift, t.z + f[1] * t.model.nose * t.size + left[1] * shift]
     const half = (t.kind === 'pack' ? 0.62 : 0.5) * t.size
     let clear = 9
     t.why = ''
@@ -383,7 +380,8 @@ export function* prepareTraffic(root, plan) {
     const room = t.v < 0.1 ? 0.3 : 0.15
     const c = t.size
     const w = t.kind === 'pack' ? 0.64 * c : 0.4 * c
-    out.push({ x: t.x + sin(t.a) * 0.18 * c, z: t.z + cos(t.a) * 0.18 * c, a: t.a, w, l: 1.12 * c, room, speed: t.v, top: 2 })
+    const middle = (t.model.nose - 0.94) / 2
+    out.push({ x: t.x + sin(t.a) * middle * c, z: t.z + cos(t.a) * middle * c, a: t.a, w, l: (t.model.nose - middle) * c, room, speed: t.v, top: 2 })
     if (t.wagon) {
       const wg = t.wagon
       const mid = (wg.back + wg.nose) / 2,
@@ -430,8 +428,8 @@ export function* prepareTraffic(root, plan) {
     } else {
       // The leader walks at the near side of the head, a hand on the bridle.
       const c = t.size
-      const lx = t.x + cos(t.a) * 0.78 * c + sin(t.a) * 0.95 * c,
-        lz = t.z - sin(t.a) * 0.78 * c + cos(t.a) * 0.95 * c
+      const lx = t.x + cos(t.a) * 0.7 * c + sin(t.a) * (t.model.nose - 0.3) * c,
+        lz = t.z - sin(t.a) * 0.7 * c + cos(t.a) * (t.model.nose - 0.3) * c
       t.man_.x = lx
       t.man_.z = lz
       t.man_.a = t.a
@@ -449,7 +447,7 @@ export function* prepareTraffic(root, plan) {
     // Sounds: each hoof as it lands, the tyres on the stones, a snort.
     if (emit && d < 20) {
       for (const e of steps) {
-        if (e === 'snort') emit('snort', { x: t.x + sin(t.a) * 1.3, z: t.z + cos(t.a) * 1.3 })
+        if (e === 'snort') emit('snort', { x: t.x + sin(t.a) * t.model.nose * t.size, z: t.z + cos(t.a) * t.model.nose * t.size })
         else if (e.wx !== undefined) emit('hoof', { x: e.wx, z: e.wz })
       }
       if (t.wagon && t.v > 0.15 && clock > t.clatter) {
@@ -594,7 +592,7 @@ export function* prepareTraffic(root, plan) {
     along: (i, x, z) => routes[i].line.closest(x, z),
     nose(i) {
       const t = teams[i]
-      return { x: t.x + sin(t.a) * 1.3 * t.size, z: t.z + cos(t.a) * 1.3 * t.size }
+      return { x: t.x + sin(t.a) * t.model.nose * t.size, z: t.z + cos(t.a) * t.model.nose * t.size }
     },
     inside(x, z) {
       return movers.some((m) => {
