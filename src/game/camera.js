@@ -231,7 +231,7 @@ export function camera(dt) {
   else shake(cam, G.t, dt)
   vantage.amount = surveyed
   // High up, a nearer front to the picture keeps far roofs from shimmering.
-  const near = 0.044 + 0.9 * smoothstep(surveyed, 0.3, 0.8)
+  const near = G.composition?.near || 0.044 + 0.9 * smoothstep(surveyed, 0.3, 0.8)
   if (abs(near - cam.near) > 0.0005) {
     cam.near = near
     cam.updateProjectionMatrix()

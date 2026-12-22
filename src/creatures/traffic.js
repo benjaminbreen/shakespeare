@@ -627,7 +627,7 @@ export function* prepareTraffic(root, plan) {
       for (const t of teams) {
         if (t.hide) continue
         const c = t.size
-        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, thing: cards[t.kind === 'cart' ? 'carthorse' : t.kind === 'pack' ? 'packhorse' : 'ridinghorse'] })
+        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, head: t.model.head, thing: cards[t.kind === 'cart' ? 'carthorse' : t.kind === 'pack' ? 'packhorse' : 'ridinghorse'] })
         if (t.wagon) {
           const p = t.wagon.point(0, 0.6, -0.1)
           out.push({ x: p.x, y: p.y, z: p.z, r: 1.0, thing: cards[t.load] || cards.cart })

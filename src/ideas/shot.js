@@ -23,19 +23,21 @@ export function closeShot({ at, from, walled, aspect, still }) {
   const near = hypot(from.x - first.x, from.z - first.z)
   // What hangs above his eyes is seen from below, under whatever it hangs from.
   const over = first.y - from.y - 1.5
-  const level = first.person ? 0.02 : over > 0 ? -min(0.4, 0.14 + over * 0.3) : first.y - first.foot > 0.9 ? 0.06 : clamp(0.42 - 0.12 * frame, 0.13, 0.36)
+  const level = first.person ? 0.02 : first.beast ? 0.1 : over > 0 ? -min(0.4, 0.14 + over * 0.3) : first.y - first.foot > 0.9 ? 0.06 : clamp(0.42 - 0.12 * frame, 0.13, 0.36)
   // A long lens, unless Will is too close for it to stand between them.
   let lens = first.person ? 25 : 22
   let away = frame / 2 / Math.tan((lens * PI) / 360)
-  const room = first.person || frame > 0.9 ? max(0.95, near + 0.35) : max(0.4, near - 0.25)
+  const room = first.person || first.beast || frame > 0.9 ? max(0.95, near + 0.35) : max(0.4, near - 0.25)
   away = min(away, room)
   const home = atan2(from.x - first.x, from.z - first.z)
   let best = null
-  for (const swing of [0.24, -0.24, 0.55, -0.55, 0.9, -0.9, 1.35, -1.35, 0]) {
+  for (const swing of [0.24, -0.24, 0.55, -0.55, 0.9, -0.9, 1.35, -1.35, 0, ...(first.beast ? [1.8, -1.8, 2.3, -2.3, 2.8, -2.8] : [])]) {
     const a = home + swing
     const d = clear(walled, first.x, first.y, first.z, a, level, away)
-    const front = first.face === undefined ? 0 : 0.5 * cos(wrap(a - first.face) - 0.5 * Math.sign(swing || 1))
-    const score = d / away + front - 0.16 * Math.abs(swing)
+    // A beast is worth walking round for: its face, a little from the side.
+    const turn = wrap(a - (first.face ?? a))
+    const front = first.beast ? cos(Math.abs(turn) - 0.75) : first.face === undefined ? 0 : 0.5 * cos(turn - 0.5 * Math.sign(swing || 1))
+    const score = d / away + front - (first.beast ? 0.09 : 0.16) * Math.abs(swing)
     if (!best || score > best.score) best = { a, d, score }
   }
   away = max(0.24, best.d)
@@ -59,11 +61,16 @@ export function closeShot({ at, from, walled, aspect, still }) {
       const a = best.a + drift, d = away * push
       const eye = [middle.x + sin(a) * cos(level) * d, middle.y + sin(level) * d, middle.z + cos(a) * cos(level) * d]
       // The words stand below, so the thing sits a little above the middle.
+      const low = aspect < 1 ? 0.42 : first.beast ? 0.44 : 0.24
+      // How far off the ground at the foot of the picture is.
+      const dip = level + ((lens * PI) / 360) * (1 + low), ground = dip > 0.02 ? (max(0.02, eye[1] - first.foot) / Math.sin(dip)) * cos((lens * PI) / 360) : d
       const half = Math.tan((lens * PI) / 360) * d
       return {
         eye,
-        aim: [middle.x, middle.y - half * (aspect < 1 ? 0.42 : 0.24), middle.z],
+        aim: [middle.x, middle.y - half * low, middle.z],
         fov: lens,
+        // What stands between, a rail or a post, is left out of the picture.
+        near: max(0.03, min((d - frame * 0.55) * 0.85, ground * 0.9)),
         lens: { distance: hypot(eye[0] - middle.x, eye[1] - middle.y, eye[2] - middle.z), open: first.person ? 2 : 2.7, hush: 0.12, lift: first.person ? 0.5 : 1.15 },
         subject: hypot(eye[0] - from.x, eye[2] - from.z) > 0.75,
         open: { eye: { x: eye[0], z: eye[2] }, to: middle, half: frame * 0.6 },

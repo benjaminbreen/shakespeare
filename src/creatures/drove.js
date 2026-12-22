@@ -242,7 +242,7 @@ export function droves(root, plan) {
     },
     things(cards) {
       if (!out) return []
-      const list = out.beasts.map((b) => ({ x: b.x, y: (out.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: out.kind === 'cattle' ? 0.6 : 0.35, thing: out.kind === 'cattle' ? cards.cattle : cards.sheep }))
+      const list = out.beasts.map((b) => ({ x: b.x, y: (out.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: out.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, thing: out.kind === 'cattle' ? cards.cattle : cards.sheep }))
       if (out.man.visible) list.push({ x: owner.x, y: 1.0, z: owner.z, r: 0.3, tall: 0.75, thing: cards.drover })
       return list
     },

@@ -749,13 +749,17 @@ function butt(b, u, y, z0, r) {
 function firewood(b, u, y, z0, r) {
   mark(b, u, y + 0.4, z0 + 0.3, 0.6, things.billets)
   const l = 1.1 + r() * 0.3, hgt = 0.55 + r() * 0.35, z = z0 + 0.27
-  // The stack, faced with billet ends.
-  b.box(u, y + hgt / 2 - 0.03, z, l, hgt, 0.42, 0x6e5640)
-  for (let row = 0; row < 4; row++)
-    for (let i = 0; i < 5; i++) {
-      const yy = y + 0.07 + row * (hgt / 4.2), xx = u - l / 2 + 0.11 + i * ((l - 0.2) / 4) + (row % 2) * 0.05
-      if (xx > u + l / 2 - 0.08) continue
-      b.cyl(xx, yy, z + 0.21, 0.055 + r() * 0.02, 0.055, 0.04, 0xb0875a, 6, [PI / 2, 0, 0])
+  // The stack, faced with the ends of split billets: close-laid, of all
+  // sizes, some standing out farther than others, the older ones grey.
+  b.box(u, y + hgt / 2 - 0.03, z - 0.02, l, hgt, 0.4, 0x3d2f22)
+  const own = rng(Math.floor(r() * 1e9))
+  const ends = [0xb68d60, 0xa57c50, 0xc19c6e, 0x94704a, 0x8d7a62, 0xaa8a5e]
+  const rows = Math.round(hgt / 0.115), across = Math.round(l / 0.128)
+  for (let row = 0; row < rows; row++)
+    for (let i = 0; i < across - (row % 2); i++) {
+      const size = 0.056 + own() * 0.014, out = 0.03 + own() * 0.05
+      const xx = u - l / 2 + (i + 0.5 + (row % 2) * 0.5) * (l / across) + (own() - 0.5) * 0.02
+      b.cyl(xx, y + 0.03 + row * (hgt / rows) + own() * 0.014, z + 0.18 + out / 2, size, size, out, ends[Math.floor(own() * ends.length)], own() < 0.45 ? 4 : own() < 0.5 ? 5 : 7, [PI / 2, own() * 6, 0])
     }
   // A few bound faggots of brushwood leant on the end.
   if (r() < 0.7)

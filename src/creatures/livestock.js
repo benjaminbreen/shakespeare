@@ -115,6 +115,14 @@ export function* livestockSteps(root, plan) {
   }
   function step(a, t, dt) {
     let want = 0
+    // Watched closely (src/ideas/observe.js), it stands with its head up.
+    const watched = !!a.heed
+    a.heed = null
+    if (watched && a.mode !== 'flee') {
+      a.goal = null
+      a.mode = 'feed'
+      a.until = Math.max(a.until, t + 2)
+    }
     if (a.goal && a.mode !== 'feed') {
       const dx = a.goal[0] - a.x,
         dz = a.goal[1] - a.z
@@ -149,7 +157,7 @@ export function* livestockSteps(root, plan) {
     const fly = a.bird && a.mode === 'flee' && a.v > 1
     a.flap += ((fly ? 1 : 0) - a.flap) * clamp(dt * 10)
     a.phase += (a.v * dt) / (a.bird ? 0.09 : 0.32) / a.size
-    const dip = a.mode === 'feed' ? 1 : 0
+    const dip = a.mode === 'feed' && !watched ? 1 : 0
     a.dip += (dip - a.dip) * clamp(dt * 4)
   }
   function pose(a, t) {
@@ -199,7 +207,7 @@ export function* livestockSteps(root, plan) {
     },
     things(cards) {
       if (!mesh.visible) return []
-      return animals.filter((a) => !a.off).map((a) => ({ x: a.x, y: a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, thing: cards[a.kind] }))
+      return animals.filter((a) => !a.off).map((a) => ({ x: a.x, y: a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, head: a.kind === 'pig' ? a.named?.head : null, beast: a, thing: cards[a.kind] }))
     },
     dispose() {
       mesh.skeleton.dispose()

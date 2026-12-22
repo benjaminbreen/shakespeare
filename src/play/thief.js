@@ -113,7 +113,8 @@ function visualPool(scene) {
       props.set(spot.id, prop)
       root.add(prop)
     }
-    prop.visible = true
+    // Left out with its owner, as when a close view of something hides a passer-by.
+    prop.visible = !spot.actor || spot.actor.root.visible
     prop.position.copy(spot.point)
     const flat = ['letter', 'book', 'silk'].includes(kind)
     if (spot.actor) {
@@ -129,7 +130,7 @@ function visualPool(scene) {
       prop.position.y += prop.userData.halfHeight + 0.008
       prop.rotation.set(0, ((seed % 19) - 9) * 0.043, 0)
     }
-    if (spark) {
+    if (spark && prop.visible) {
       const star = (stars[count++] ??= finds.marker())
       star(prop.position, spot.actor ? 0.21 : spot.boxed ? 0.48 : 0.24, t + (seed % 5), spark)
     }

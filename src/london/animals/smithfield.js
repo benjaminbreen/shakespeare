@@ -135,6 +135,13 @@ export function* prepareSmithfield(root, { seed, ground }) {
         b.until = t + 6
       }
     }
+    // Watched closely, it stands and looks back.
+    const eye = b.heed
+    b.heed = null
+    if (eye) {
+      b.goal = null
+      b.until = max(b.until, t + 2)
+    }
     let want = 0
     if (b.goal) {
       const dx = b.goal[0] - b.x,
@@ -156,7 +163,10 @@ export function* prepareSmithfield(root, { seed, ground }) {
     const m = b.m
     m.root.position.set(b.x, ground(b.x, b.z), b.z)
     m.root.rotation.y = b.a
-    if (live) walk(m, t, dt, b.v, b.v > 0.05 ? 0 : b.graze, 0.3 * sin(t * 0.3 + b.kick) ** 5)
+    const to = eye ? atan2(eye[0] - b.x, eye[2] - b.z) - b.a : 0
+    const look = eye ? clamp(atan2(sin(to), cos(to)), -0.8, 0.8) : 0.3 * sin(t * 0.3 + b.kick) ** 5
+    b.look = (b.look || 0) + (look - (b.look || 0)) * clamp(dt * 3)
+    if (live || eye) walk(m, t, dt, b.v, b.v > 0.05 || eye ? 0 : b.graze, b.look)
   }
   // Lay everything out once, legs and all.
   for (const b of flock) moveBeast(b, 0, 0.016, { x: 1e5, z: 1e5 }, true)
@@ -266,8 +276,8 @@ export function* prepareSmithfield(root, { seed, ground }) {
     things(cards) {
       if (!group.visible) return []
       const out = []
-      for (const b of flock) out.push({ x: b.x, y: (b.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: b.kind === 'cattle' ? 0.6 : 0.35, thing: b.kind === 'cattle' ? cards.cattle : cards.sheep })
-      for (const h of horses) out.push({ x: h.x, y: 1.25 * h.size, z: h.z, r: 0.75 * h.size, tall: 0.45, thing: h.kind === 'led' ? cards.shown : h.kind === 'drink' ? cards.drinking : cards.forSale })
+      for (const b of flock) out.push({ x: b.x, y: (b.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: b.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, beast: b, thing: b.kind === 'cattle' ? cards.cattle : cards.sheep })
+      for (const h of horses) out.push({ x: h.x, y: 1.25 * h.size, z: h.z, r: 0.75 * h.size, tall: 0.45, head: h.model.head, thing: h.kind === 'led' ? cards.shown : h.kind === 'drink' ? cards.drinking : cards.forSale })
       if (groom.visible) out.push({ x: groomAt.x, y: 1, z: groomAt.z, r: 0.3, tall: 0.75, thing: cards.groom })
       if (dealer.visible) out.push({ x: 199, y: 1, z: -305.6, r: 0.3, tall: 0.75, thing: cards.dealer })
       if (drover.visible) out.push({ x: 252, y: 1, z: -306, r: 0.3, tall: 0.75, thing: cards.drover })

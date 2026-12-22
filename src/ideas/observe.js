@@ -21,6 +21,12 @@ function framed(m, s) {
     const foot = m.y - m.tall * 1.05
     return { x: m.x, y: foot + m.tall * 1.62, z: m.z, foot, frame: s.frame || 1.12, face: m.face, person }
   }
+  // A beast is looked at in the face.
+  if (m.head) {
+    m.head.updateWorldMatrix(true, false)
+    const e = m.head.matrixWorld.elements, face = Math.atan2(e[12] - m.x, e[14] - m.z), out = m.r * 0.16
+    return { x: e[12] + Math.sin(face) * out, y: e[13], z: e[14] + Math.cos(face) * out, foot: m.y - half, frame: 0.42 + m.r * 1.6, face, beast: true }
+  }
   return { x: m.x, y: m.y, z: m.z, foot: m.y - half, frame: s.frame || min(3.4, max(0.34, half * 3)), face: m.face }
 }
 
@@ -120,6 +126,10 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
   // looked.
   function step(dt) {
     const pose = now.shot.step(dt)
+    // A beast that is watched stands still and looks back (see `heed` where
+    // the beasts are moved).
+    const beast = (follow(now.q) || now.q.m)?.beast
+    if (beast) beast.heed = pose.eye
     g.composition = pose
   }
   function update(dt) {

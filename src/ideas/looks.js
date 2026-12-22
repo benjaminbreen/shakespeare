@@ -116,7 +116,7 @@ export const subjects = {
         like: [
           ['a gentle king'],
           ['a congregation', 'A congregation. The dog has a pulpit.'],
-          ['the audience', 'The twopenny gallery, leaving. One man had a coach to catch, or said so.'],
+          ['the audience', 'The twopenny gallery, leaving. One man had a boat to catch, or said so.'],
         ],
         line: 'So first the harmless sheep doth yield his fleece, and next his throat unto the butcher’s knife.', from: '3h6', tags: ['king', 'death', 'history'],
       },
@@ -151,7 +151,7 @@ export const subjects = {
     first: ['Never buy a pig in a poke.'],
     looks: [
       {
-        see: 'Flat on its side in the mud with its mouth open. Its feet are running somewhere.',
+        see: 'It has slept on one side in the mud. From the left it is a pig, and from the right it is the road.',
         like: [
           ['a drunken tinker'],
           ['a landlord', 'A landlord on quarter day, after dinner.'],
