@@ -168,7 +168,7 @@ function wearOf(geometry, mesh) {
         gather = 0.7 * bell((y - 0.03) / 0.035)
       } else if (name === 'Elbow') {
         soil = 0.8 * (1 - ramp(above, 0, 0.035))
-        gather = bell((y + 0.01) / 0.05) * (0.6 + 0.4 * ramp(z, -0.01, 0.02)) + 0.7 * (1 - ramp(above, 0, 0.05))
+        gather = 0.26 + bell((y + 0.01) / 0.05) * (0.6 + 0.4 * ramp(z, -0.01, 0.02)) + 0.7 * (1 - ramp(above, 0, 0.05))
       } else if (name === 'Shoulder') {
         gather = 0.85 * bell((y + 0.3) / 0.05) + 0.6 * bell((y + 0.02) / 0.03)
       } else if (name === 'Thigh') {
@@ -177,7 +177,7 @@ function wearOf(geometry, mesh) {
       } else if (name === 'Knee') {
         // Kneeling and the mud of the street.
         soil = 0.8 * bell((y + 0.02) / 0.05) * ramp(z, 0, 0.03)
-        gather = 0.7 * bell(y / 0.05) + 0.9 * (1 - ramp(above, 0, 0.05))
+        gather = 0.09 + 0.7 * bell(y / 0.05) + 0.9 * (1 - ramp(above, 0, 0.05))
       }
     } else if (kind === kinds.skin) {
       if (name === 'Wrist') knuckle = bell((y + 0.088) / 0.008) * ramp(x * Math.sign(position.getX(i) || 1), -0.005, 0.012)
@@ -197,6 +197,31 @@ function wearOf(geometry, mesh) {
 // speaking distance. `mid` fades the weave and `fine` the nap and pores
 // before they shrink below a few pixels, `coarse` the slubs, wrinkles and
 // heathering, so nothing shimmers at a distance.
+//
+// Cloth at a bending joint. The two bones a vertex names in its skin indices
+// carry it to two places, and from those the shader finds how far the joint
+// is bent, how far along the limb the vertex lies from it, and how far
+// toward the inside of the bend. The third index marks the cloth that folds
+// (`foldsAt` in players.js). It carries no weight, and neither does the
+// second where one bone alone moves the piece.
+export const jointFold = `
+vBend=vec3(0.,1.,0.);
+#ifdef USE_SKINNING
+if(skinIndex.z>.5&&skinWeight.z==0.){
+  vec3 ya=normalize(boneMatX[1].xyz),yb=normalize(boneMatY[1].xyz);
+  float c=clamp(dot(ya,yb),-1.,1.);
+  if(c<.996){
+    float s=sqrt(1.-c*c),k=2.*(1.-c);
+    vec3 e=(yb-c*ya)/s;
+    vec4 held=bindMatrix*vec4(position,1.);
+    vec3 d=((boneMatY-boneMatX)*held).xyz/length(boneMatX[1].xyz);
+    float de=dot(d,e),dy=dot(d,ya);
+    float h=(s*de-(1.-c)*dy)/k,w=(-s*dy-(1.-c)*de)/k;
+    vBend=vec3(smoothstep(.12,.8,acos(c))*(1.-smoothstep(.05,.098,abs(h))),clamp(h,-.4,.4),clamp(-w*clamp(h/.01,-1.,1.),-.2,.2));
+  }
+}
+#endif
+`
 export const clothPatterns = `
 float clothHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float clothNoise(vec2 p){

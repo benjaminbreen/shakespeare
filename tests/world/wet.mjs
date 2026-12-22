@@ -82,6 +82,19 @@ assert(seen.apart < 0.2, `his hands come together on the cloth: ${seen.apart.toF
 assert.equal(actor.wet.due, false)
 assert(f.body.shake < 0.01 && f.body.wring < 0.01, 'and then he is done')
 
+// Standing about in wet clothes he hugs himself: each wrist crosses to the
+// other side of his chest.
+const cold = { most: 0, across: 0 }
+for (let i = 0; i < 12 / DT; i++) {
+  go(DT)
+  if (f.body.chill < 0.95) continue
+  cold.most = f.body.chill
+  actor.root.worldToLocal(actor.limbs[0].wrist.getWorldPosition(a))
+  actor.root.worldToLocal(actor.limbs[1].wrist.getWorldPosition(b))
+  cold.across = max(cold.across, (a.x - b.x) * actor.limbs[1].d)
+}
+assert(cold.most > 0.95 && cold.across > 0.12, `he hugs himself: ${JSON.stringify(cold)}`)
+
 // Walking on he leaves prints. The dripping stops long before he is dry.
 go(8, { speed: 1.4 })
 assert(most.prints >= 8, `he leaves prints: ${most.prints}`)
@@ -108,6 +121,18 @@ dry(actor)
 // Rain wets his shoulders and no more than half of him.
 w = go(200, { rain: 1, body: false })
 assert(w.sky === 1 && w.cloth <= 0.5 && w.cloth > 0.4 && !soaked(actor))
+
+// After a long run he bends to get his breath. A short one costs him nothing.
+dry(actor)
+go(8)
+go(3, { speed: 5 })
+go(1.5)
+assert(!(f.body.puffed > 0.01))
+go(10, { speed: 5 })
+go(1.5)
+assert(f.body.puffed > 0.9 && actor.spine.rotation.x > 0.35, 'he bends to get his breath')
+go(6)
+assert(f.body.puffed < 0.01)
 
 const t0 = performance.now()
 go(1, { swims: true, body: false })

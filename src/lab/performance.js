@@ -120,6 +120,17 @@ export function hold(limb, x, y, z, weight) {
   elbow.rotation.set(mix(elbow.rotation.x, pitch, weight), 0, 0)
   wrist.rotation.y = mix(wrist.rotation.y, -0.29 * d, weight)
 }
+// Turn a held hand so that the fingers and the palm face these ways, in
+// chest space.
+function turnHand({ shoulder, elbow, wrist, d }, fingers, palm, weight) {
+  const y = fingers.normalize().negate()
+  const x = palm.multiplyScalar(-d)
+  x.addScaledVector(y, -x.dot(y)).normalize()
+  const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, vec().crossVectors(x, y)))
+  wrist.quaternion.slerp(q.premultiply(shoulder.quaternion.clone().multiply(elbow.quaternion).invert()), weight)
+}
+// Like `pulse`, but held between b and c.
+const spell = (t, a, b, c, e) => smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (e - c)))
 export const pulse = (t, a, b, c) => smooth((t - a) / (b - a)) * (1 - smooth((t - b) / (c - b)))
 
 // The shoulder nearest the obstacle draws back. The other arm opens
@@ -366,7 +377,22 @@ export function pose(f, s, marks = false) {
   if (damp?.act > 5) damp.due = false
   const busy = damp && !occupied ? damp.act : 0
   if (busy) body.still = 0
-  const wetHair = pulse(busy, 0.55, 0.85, 1.75), wetCloth = pulse(busy, 2.1, 2.75, 4.7)
+  // A long run leaves him blown. When he stops he bends with his hands on
+  // his thighs until he has his breath. Standing about in wet clothes, he
+  // hugs himself and shivers.
+  if (a.satchel) {
+    const running = s.speed > 3.6 && !s.freeFeet
+    body.blown = clamp((body.blown || 0) + (running ? dt / 11 : -dt / 13))
+    if (occupied || busy || s.speed > 0.06) body.spent = body.blown > 0.62 && !busy ? 0 : null
+    else if (body.spent != null) body.spent += dt
+    // Being jostled only makes the shiver wait.
+    if (s.speed > 0.09 || !(a.wet?.cloth > 0.42) || a.wet.sky) body.cold = 0
+    else if (!occupied && !busy && (body.spent ?? 9) > 4.2) body.cold = (body.cold || 0) + dt
+  }
+  const puffed = body.spent != null ? spell(body.spent, 0.2, 0.85, 2.7, 4.1) : 0
+  const chill = body.cold && !occupied && !busy ? spell(body.cold % 11.5, 1.2, 1.9, 4.4, 5.3) : 0
+  if (puffed || body.cold) body.still = 0
+  const wetHair = pulse(busy, 0.55, 0.85, 1.75), wetCloth = spell(busy, 2, 2.6, 4, 4.8)
   const rest = body.still % 25.3
   const survey = pulse(rest, 1.85, 2.68, 4.78) - pulse(rest, 15.4, 16.17, 17.9)
   const pick = pulse(rest, 5.14, 5.93, 7.21)
@@ -383,6 +409,8 @@ export function pose(f, s, marks = false) {
   body.jacket = settle(body.jacket, jacket)
   body.shake = settle(body.shake, wetHair)
   body.wring = settle(body.wring, wetCloth)
+  body.puffed = settle(body.puffed, puffed)
+  body.chill = settle(body.chill, chill)
   const look = s.look * (1 - (a.attention?.weight || 0))
   const glance = clamp(
     0.48 * look +
@@ -487,6 +515,19 @@ export function pose(f, s, marks = false) {
     spine.rotation.y += 0.09 * body.wring
     head.rotation.x += 0.26 * body.wring
   }
+  if (body.blown > 0.03) {
+    // The chest heaves, faster the harder he ran.
+    const heave = body.blown * (1 - 0.7 * clamp(s.speed / 2)) * sin(s.clock * (5.2 + 3 * body.blown))
+    spine.rotation.x += 0.44 * body.puffed + 0.034 * heave
+    head.rotation.x += -0.27 * body.puffed - 0.05 * heave
+    for (const l of limbs) l.shoulder.rotation.z += 0.05 * l.d * heave
+  }
+  if (body.chill > 0.004) {
+    const tremor = body.chill * (0.6 + 0.4 * sin(s.clock * 3.1))
+    spine.rotation.x += 0.13 * body.chill + 0.008 * tremor * sin(s.clock * 71)
+    spine.rotation.z += 0.012 * tremor * sin(s.clock * 63)
+    head.rotation.x += 0.15 * body.chill + 0.014 * tremor * sin(s.clock * 77)
+  }
   if (books) {
     const guard = clamp(0.25 * watch + 0.67 * impact + 0.74 * recover + 0.26 * attention)
     const carry = smooth(s.speed / 1.8)
@@ -524,6 +565,16 @@ export function pose(f, s, marks = false) {
         hold(l, 0.052 * sign, 0.03 + 0.012 * turn * sign, 0.262, body.wring)
         wrist.rotation.x += body.wring * (0.5 * turn * sign - 0.2)
         l.grasp?.(1.02 * body.wring + 0.5 * (1 - body.wring), 0)
+      } else if (body.puffed > 0.004) {
+        const at = vec(0.108 * sign, -0.205, 0.128).sub(spine.position).applyQuaternion(spine.quaternion.clone().invert())
+        hold(l, at.x, at.y, at.z, body.puffed)
+        l.grasp?.(0.45, 0)
+      } else if (body.chill > 0.004) {
+        // Arms crossed close, each hand rubbing the other arm.
+        const rub = 0.014 * sin(s.clock * 8.5) * body.chill
+        hold(l, -0.112 * sign, 0.225 + 0.03 * sign + rub * sign, 0.176 + 0.024 * sign, body.chill)
+        turnHand(l, vec(-0.9 * sign, 0.28, -0.42), vec(0, 0.1, -1), body.chill)
+        l.grasp?.(0.36, 0)
       } else if (body.shake > 0.004) {
         shoulder.rotation.z += 0.34 * sign * body.shake
         elbow.rotation.x -= 0.3 * body.shake

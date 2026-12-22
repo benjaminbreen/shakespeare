@@ -238,7 +238,7 @@ export function drips(parent, floor) {
     for (let i = 0; i < used; i++) {
       const m = damp[i]
       if (!m.strength) continue
-      m.strength *= exp(-0.15 / (m.sole ? 15 : 13 + 40 * m.size))
+      m.strength *= exp(-0.15 / (m.sole ? 15 : 13 + 26 * m.size))
       if (m.strength < 0.02) m.strength = 0
       else left = i + 1
       marks.array[3 * i] = m.strength

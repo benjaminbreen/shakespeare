@@ -17,7 +17,7 @@ import { gesture, mouthing } from './players/speech.js'
 import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
 import { palm, fingers } from './players/hands.js'
-import { kinds, addLook, addDamp, dampPatterns, lookUniforms, clothPatterns, skinPatterns, fitWear } from './players/surface.js'
+import { kinds, addLook, addDamp, dampPatterns, jointFold, lookUniforms, clothPatterns, skinPatterns, fitWear } from './players/surface.js'
 
 const { sin, cos, PI, abs, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -76,13 +76,13 @@ dressMaterial.onBeforeCompile = function (s) {
   addLook(s)
   addDamp(s, this)
   s.vertexShader =
-    'attribute vec2 surface;\nattribute vec4 worn;\nvarying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\n' +
+    'attribute vec2 surface;\nattribute vec4 worn;\nvarying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\nvarying vec3 vBend;\n' +
     s.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nfabric=position;vSurface=surface;vWorn=worn;vRest=normal;',
+      '#include <begin_vertex>\nfabric=position;vSurface=surface;vWorn=worn;vRest=normal;' + jointFold,
     )
   s.fragmentShader =
-    'varying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\n' +
+    'varying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\nvarying vec3 vBend;\n' +
     lookUniforms +
     clothPatterns +
     dampPatterns +
@@ -135,6 +135,18 @@ dressMaterial.onBeforeCompile = function (s) {
    float drape=hang*woven*lookCreases*bunch*(1.-.55*vWorn.z)*(1.-smoothstep(1.4,1.46,fabric.y));
    float valley=gather*(smoothstep(.5,.12,roll)+.35*smoothstep(.45,.1,small));
    float relief=.0002*weave.x+gather*(.036*roll+.011*small)+.014*drape;
+   // A bent elbow or knee pushes the cloth into folds that fan out from the
+   // inside of the joint, and draws it smooth over the point.
+   float folded=vBend.x*woven*lookCreases*bunch;
+   if(folded>.01){
+     vec2 spoke=vec2(vBend.y,.066-vBend.z);
+     float r=length(spoke),fan=atan(spoke.x,spoke.y);
+     float kink=clothNoise(vec2(fan*3.1+girth,r*34.))-.5;
+     float wave=cos(fan*10.5+2.4*kink+.6*girth)*(.7+.6*clothNoise(vec2(fan*2.3+7.,girth)));
+     folded*=smoothstep(.01,.04,r)*exp(-r*r*118.);
+     relief+=.0075*folded*wave;
+     valley+=1.5*folded*max(0.,-wave);
+   }
    diffuseColor.rgb*=(1.+.8*weave.y)*(1.-.4*min(1.3,valley))*(1.+.3*drape);
    // Grime at the hems, cuffs and knees and splashed up from the street.
    // Sun and washing pale the shoulders. All of it in proportion to wear.
@@ -287,7 +299,33 @@ function band(b, y, x, z, h, c, offset = 0) {
     c,
   )
 }
-export function calf(b, c, style, side, bare) {
+// The garter that holds the stocking up, tied below the knee on the outside
+// of the leg: a gentleman's of silk ribbon in a bow, a plain man's a strip
+// of worsted tape in a knot.
+const tapes = [0x8a7a5a, 0x5d3b2c, 0x3d4a50, 0x7a3a2c, 0x59603f]
+function garter(b, side, c, fine) {
+  b.kind = fine ? kinds.velvet : kinds.linen
+  const y = -0.071, h = fine ? 0.017 : 0.011
+  rings(b, 20, [
+    [y - h / 2, 0.0552, 0.0612, 0, -0.004],
+    [y - h / 2 + 0.002, 0.0572, 0.0632, 0, -0.004],
+    [y + h / 2 - 0.002, 0.0566, 0.0626, 0, -0.004],
+    [y + h / 2, 0.0545, 0.0605, 0, -0.004],
+  ], c)
+  b.local(side * 0.0505, y, 0.0262, side * 1.05, () => {
+    const dark = tint(c, 0.78)
+    b.ball(0, 0, 0.004, 0.013, h * 0.95, 0.012, dark, null, 8)
+    if (fine) for (const s of sides) {
+      b.ball(s * 0.0175, 0.004, 0.0045, 0.03, 0.021, 0.011, c, [0.1, s * 0.25, s * 0.32], 10)
+      b.ball(s * 0.0165, 0.0035, 0.0088, 0.015, 0.009, 0.005, dark, [0, 0, s * 0.32], 8)
+    }
+    // The two ends hang down, a little apart.
+    const long = fine ? 0.056 : 0.03
+    for (const s of sides) b.box(s * (0.006 + 0.13 * long), -0.004 - long / 2, 0.0035, fine ? 0.0105 : 0.007, long, 0.0022, s > 0 ? c : dark, [-0.05, 0, s * 0.24])
+  })
+  b.kind = kinds.knit
+}
+export function calf(b, c, style, side, bare, tie) {
   const high = style === 'boots'
   const laced = style === 'startups'
   if (high) c = 0x503223
@@ -352,7 +390,8 @@ export function calf(b, c, style, side, bare) {
       for (const s of sides) b.rod([s * 0.012, y, 0.042], [-s * 0.012, y + 0.016, 0.043], 0.0018, 0x2a1d16, 4)
     }
   } else if (!bare) {
-    if (S.figures.build === 'tailored') band(b, -0.072, 0.0563, 0.0622, 0.008, tint(c, 0.87), -0.004)
+    if (tie) garter(b, side, tie[0], tie[1])
+    else if (S.figures.build === 'tailored') band(b, -0.072, 0.0563, 0.0622, 0.008, tint(c, 0.87), -0.004)
     else band(b, -0.072, 0.058, 0.064, 0.017, tint(c, 0.77), -0.004)
   }
 }
@@ -682,7 +721,19 @@ function rig(root, fit, cloth = dressMaterial) {
       weights[4 * i] = 1 - w
     }
   }
-  // The same with up to three joints, chosen for each vertex in the order
+  // The part of a piece that folds as the joint beside it bends (jointFold
+  // in players/surface.js).
+  function foldsAt(piece, joint, within) {
+    const { first, count, pos } = ranges.get(piece)
+    const other = bones.indexOf(joint)
+    const { pos: q } = b.bins.get('base')
+    for (let i = first; i < count; i++) {
+      if (!within(q[3 * i + 1] - pos.y) || (weights[4 * i + 1] && indices[4 * i + 1] !== other)) continue
+      indices[4 * i + 1] = other
+      indices[4 * i + 2] = 1
+    }
+  }
+  // Weights for up to three joints, chosen for each vertex in the order
   // it was drawn. `at` reads a drawn vertex back, from its bone.
   function weigh(piece, share) {
     const { first, count } = ranges.get(piece)
@@ -726,7 +777,7 @@ function rig(root, fit, cloth = dressMaterial) {
     indices.length = weights.length = 0
   }
   if (root instanceof Figure) b.panels = []
-  return { part, blend, weigh, at, finish }
+  return { part, blend, foldsAt, weigh, at, finish }
 }
 
 // Shade the places light does not reach: under the jaw, the armpit, the
@@ -904,7 +955,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   // skin and hair are his own.
   const mats = will ? { base: materials.base, damp: { value: new T.Vector4() } } : materials
   const costume = rig(root, tailor(d, { ...measurements, hatSize }), will ? ownDress(mats.damp) : dressMaterial)
-  const { part, blend, weigh, at, finish } = costume
+  const { part, blend, foldsAt, weigh, at, finish } = costume
   const hips = part(root, 0, hip, 0, 'Hips', (b) => {
     b.ball(0, 0.004, 0, 0.351, 0.228, 0.231, colors[2])
   })
@@ -993,6 +1044,8 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   const armClear = (max(0.165 * waist, 0.194 * hipSpan) + arm * 0.042 - shoulderX) / 0.41
   const armOutAt = (rest) =>
     allowance + max(0.03 + 0.061 * rest, min(0.42, armClear + 0.073 * rest - 0.035 * (1 - rest)))
+  const fineLeg = d.outfit === 'velvet' || d.fine
+  const garters = female || workshop ? null : [fineLeg ? colors[1] : tapes[(d.slot || 0) % tapes.length], fineLeg]
   const limbs = sides.map((side) => {
     const shoulder = part(spine, shoulderX * side, 0.45 * torso, 0, 'Shoulder', (b) => {
       sleeve(b, d, false, side)
@@ -1016,6 +1069,8 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     const ramp = T.MathUtils.smoothstep
     blend(shoulder, bend, (y) => 1 - ramp(y - elbow.position.y, 0, 0.105))
     blend(elbow, bend, (y) => ramp(y, -0.105, 0))
+    foldsAt(shoulder, bend, (y) => y < elbow.position.y + 0.12)
+    foldsAt(elbow, bend, (y) => y > -0.12)
     // The linen at the free edge of a fine cuff yields as the arm swings.
     let lace
     if (!bare && (d.outfit === 'velvet' || d.outfit === 'gown')) {
@@ -1035,7 +1090,9 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
       blend(thigh, spine, (y) => ramp(y, -0.134 * leg, 0.022 * leg))
       blend(spine, thigh, (y, x) => 0.35 * ramp(-y, -0.04, 0.068) * ramp(side * x, 0, 0.08))
     }
-    const knee = part(thigh, 0, -L, 0, 'Knee', (b) => calf(b, colors[4], d.shoes, side, colors[4] === d.skin))
+    const knee = part(thigh, 0, -L, 0, 'Knee', (b) => calf(b, colors[4], d.shoes, side, colors[4] === d.skin, garters))
+    foldsAt(thigh, knee, (y) => y < 0.12 - L)
+    foldsAt(knee, thigh, (y) => y > -0.12)
     const ankle = part(knee, 0, -L, 0, 'Ankle', (b) => shoe(b, d.shoes))
     return {
       d: side,
