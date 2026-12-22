@@ -97,6 +97,7 @@ export function streetAnimals(ctx, map, host) {
     for (const [k, c] of [
       ['sheep', coarse.beast],
       ['cow', coarse.beast],
+      ['pig', 1],
       ['dog-cur', coarse.dog],
       ['dog-mastiff', coarse.dog],
       ['dog-spaniel', coarse.dog],

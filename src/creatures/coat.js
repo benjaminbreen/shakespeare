@@ -21,6 +21,8 @@ export const naps = {
   horn: [0, 0, 0, 0.5], // hoof, horn, bill, claw
   wet: [0, 0, 0, 0.75], // noses
   eye: [0, 0, 0, 1],
+  fleece: [0, 1, 0.18, 0], // wool in locks that hang the way it lies
+  brindle: [0.55, 0, 0.18, 0.3], // hair with thin dark streaks down the side
 }
 export const kinds = Object.keys(naps)
 // The number a Batch's `kind` takes for a part, as in b.kind = part('eye').
@@ -127,12 +129,19 @@ export const coatColour = `
     vec3 q=vCoat*mix(6.5,4.2,vNap.y);
     float along=length(vFlow);
     if(along>.1) q-=vFlow*(dot(q,vFlow)/(along*along))*.86*(1.-vNap.y);
+    // Locks of fleece hang down the sides and fall away from the back.
+    q*=mix(vec3(1.),vec3(.55,.42,1.),vNap.y*min(1.,vNap.z*5.6));
     vec3 side=vRest*vRest; side*=side; side/=side.x+side.y+side.z+1e-4;
     vec4 n=texture2D(napNoise,q.yz)*side.x+texture2D(napNoise,q.xz+.37)*side.y+texture2D(napNoise,q.xy+.71)*side.z;
     float hair=.45*n.r+.55*n.g;
     napHeight=mix(hair,n.b,vNap.y);
     float depth=mix(.62*vNap.x,.62,vNap.y);
     diffuseColor.rgb*=1.+depth*(napHeight-mix(.5,.62,vNap.y))+.14*(n.a-.5);
+    if(vNap.x>.02&&vNap.y<.02&&vNap.z>.02&&vNap.z<.2){
+      vec2 b=vec2(vCoat.z*3.1+.10*n.a+.05*sin(vCoat.y*17.),vCoat.y*.5+vCoat.x*.2);
+      float streak=texture2D(napNoise,b).g+.35*(n.g-.5);
+      diffuseColor.rgb*=1.-2.9*vNap.z*smoothstep(.38,.68,streak);
+    }
   }
   if(vNap.z>.5){
     vec2 f=plumage(vCoat.xy);
@@ -189,7 +198,7 @@ export function coatMaterial() {
       .replace('#include <lights_phong_fragment>', gloss)
       .replace('#include <opaque_fragment>', glint)
   }
-  m.customProgramCacheKey = () => 'animal-coat-1'
+  m.customProgramCacheKey = () => 'animal-coat-2'
   return m
 }
 export const coatNoise = () => (shared ??= { value: noise() })

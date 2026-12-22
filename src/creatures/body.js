@@ -30,6 +30,12 @@ export function* template(key, make, coarse = 1) {
   const id = coarse === 1 ? key : key + '@' + coarse
   if (made.has(id)) return made.get(id)
   const def = make()
+  // A kind may mesh itself (see net.js).
+  if (def.mesh) {
+    const t = { ...def, ...(yield* def.mesh(def, coarse)) }
+    made.set(id, t)
+    return t
+  }
   const f = field(def.shapes, def.k)
   const body = yield* surfaceSteps(f, def.h * coarse)
   const t = { ...def, f, body }
@@ -127,6 +133,7 @@ const beat = { LH: 0, LF: 0.25, RH: 0.5, RF: 0.75 }
 // Move a four-legged animal's legs, back, head and tail. `m.phase` runs on
 // with the distance walked; with `graze` the head goes down to the ground.
 export function walk(m, t, dt, speed, graze = 0, look = 0) {
+  if (m.step) return m.step(m, t, dt, speed, graze, look)
   const g = m.gait
   m.phase = (m.phase + (speed * dt) / (g.stride * m.size)) % 1
   const k = clamp(speed / (0.25 * m.size))
