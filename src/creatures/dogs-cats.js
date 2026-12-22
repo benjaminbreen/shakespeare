@@ -1286,11 +1286,13 @@ const catCoats = [
   { base: 0x73706a, under: 0xa09b92, back: 0x54514c, second: 0x302e2b, stripe: 0.84, nose: 0x5f4c46 },
   { base: 0x211b18, under: 0x2b231e, back: 0x1a1614, second: 0x74543b, tortie: true, nose: 0x4a342d },
 ]
-// What a cat looks like, from its seed.
-function catLook(seed) {
+// The ginger cat of Cheapside, who is always the same cat.
+export const ginger = { base: 0xa9693a, under: 0xd3b48d, back: 0x8d5229, second: 0x74401f, stripe: 0.8, nose: 0xa9705f }
+// What a cat looks like, from its seed, or in a given coat.
+function catLook(seed, coat) {
   const r = rng(seed * 83 + 29)
   r()
-  const c = pick(r, catCoats)
+  const c = coat || pick(r, catCoats)
   return { c, size: 0.9 + r() * 0.2, off: r() * 9, eyes: pick(r, [0xb3a24e, 0xb88f46, 0xa09a58]), tail: r(), seed: r() }
 }
 // The coat on either body. `hub` is the point under the belly that the
@@ -1400,10 +1402,10 @@ export function cat(rig, parent, seed, coarse = 1) {
   return finishBuild(catSteps(rig, parent, seed, coarse))
 }
 
-export function* catSteps(rig, parent, seed, coarse = 1) {
+export function* catSteps(rig, parent, seed, coarse = 1, coat = null) {
   const t = yield* template('cat', catShape, coarse)
   t.sits = true
-  const look = catLook(seed)
+  const look = catLook(seed, coat)
   const { c } = look
   const light = coarse > 1.5
   const { root, named, at } = bones(rig, parent, t)
@@ -1455,9 +1457,9 @@ export function* catSteps(rig, parent, seed, coarse = 1) {
   return { kind: 'cat', root, named, at, size: look.size, seed: look.seed, look: 0, mouth: mouthAt(t.F, catHead.jaw) }
 }
 
-export function* prowlerSteps(rig, parent, seed, coarse = 1) {
+export function* prowlerSteps(rig, parent, seed, coarse = 1, coat = null) {
   const t = yield* template('prowler', prowlerShape, coarse)
-  const look = catLook(seed)
+  const look = catLook(seed, coat)
   const light = coarse > 1.5
   const { root, named, at } = bones(rig, parent, t)
   root.scale.setScalar(look.size)

@@ -75,7 +75,7 @@ function furnishings(g, seed) {
   return spots
 }
 
-function visualPool(scene) {
+function visualPool(scene, leftOut) {
   // Only draw possessions carried by the detailed figures. A distant
   // street has no extra meshes or animation work.
   const root = new T.Group()
@@ -114,7 +114,8 @@ function visualPool(scene) {
       root.add(prop)
     }
     // Left out with its owner, as when a close view of something hides a passer-by.
-    prop.visible = !spot.actor || spot.actor.root.visible
+    const owner = spot.actor?.root
+    prop.visible = !owner || (owner.visible && !leftOut(owner.position))
     prop.position.copy(spot.point)
     const flat = ['letter', 'book', 'silk'].includes(kind)
     if (spot.actor) {
@@ -169,7 +170,7 @@ function stone(root) {
 
 export function lightFingers(g, scene) {
   const aside = asides(g, visible)
-  const kit = visualPool(scene)
+  const kit = visualPool(scene, (at) => g.town.leftOut(at))
   const arc = stone(kit.root)
   const record = { lifts: 0, losses: 0, chain: 0, best: 0, day: -1, empty: [], ...stores.read() }
   let seed, here, spots, bag, target, action, last, rest, cooldown, cast, gaze, exposure, safe, toast, alarm, cried

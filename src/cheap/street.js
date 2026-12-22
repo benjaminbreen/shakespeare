@@ -151,7 +151,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       things(out) {
         if (world.active() && !world.period)
           out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
-        if (tabby.c) out.push({ x: tabby.c.x, y: 0.16, z: tabby.c.z, r: 0.24, thing: creatures.cat })
+        if (tabby.c) out.push({ x: tabby.c.x, y: tabby.c.y + 0.16, z: tabby.c.z, r: 0.22, beast: tabby.c, thing: creatures.cat })
         out.push(...life.things())
         quarterOf('city')?.things(out)
         for (const flock of life.flocks)
@@ -889,6 +889,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     figure: people.figure,
     drawn: people.drawn,
     openView: people.openView,
+    leftOut: people.leftOut,
     attend: people.attend,
     admit: people.admit,
     dismiss: people.dismiss,

@@ -965,6 +965,8 @@ export function town(spec) {
     figure: fetchActor,
     drawn: (s) => figures[s.index] || null,
     openView: (v) => (closeUp = v),
+    // Whether someone standing here is left out of the picture, and so what he carries.
+    leftOut: (at) => !!closeUp && inTheWay(at, closeUp),
     // Keep one person's own figure on show out to 21 metres.
     favour(s) {
       favoured = s

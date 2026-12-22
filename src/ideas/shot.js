@@ -29,8 +29,13 @@ function clear(walled, x, y, z, a, tilt, want, thick = 0) {
 function hidden(to, a, level, d, others) {
   let most = 0
   for (const m of others) {
-    const x = m.x - to.x, z = m.z - to.z, r = min(m.r, 1.2)
-    if (hypot(x, z) < r * 0.8) continue
+    const x = m.x - to.x, z = m.z - to.z, gap = hypot(x, z)
+    let r = min(m.r, 1.2)
+    // It stands on this, or close against it.
+    if (gap < r * 0.8) {
+      if (gap < 0.12 || to.y > m.y + 0.12) continue
+      r = gap * 0.8
+    }
     const along = min(d + 0.15, x * sin(a) + z * cos(a))
     if (along < 0) continue
     const side = hypot(x - sin(a) * along, z - cos(a) * along), up = to.y + sin(level) * along
@@ -58,14 +63,15 @@ export function closeShot({ at, from, walled, aspect, still, others = [] }) {
   away = min(away, room)
   const home = atan2(from.x - first.x, from.z - first.z)
   let best = null
-  for (const swing of [0.24, -0.24, 0.55, -0.55, 0.9, -0.9, 1.35, -1.35, 0, ...(first.beast ? [1.8, -1.8, 2.3, -2.3, 2.8, -2.8] : [])]) {
+  for (const swing of [0.24, -0.24, 0.55, -0.55, 0.9, -0.9, 1.35, -1.35, 0, ...(first.beast || first.person ? [1.8, -1.8, 2.3, -2.3, 2.8, -2.8] : [])]) {
     const a = home + swing
     const d = clear(walled, first.x, first.y, first.z, a, level, away, first.person || first.beast ? 0 : clamp(frame * 0.65, 1.1, 2.2))
-    // A beast is worth walking round for: its face, a little from the side.
+    // A face is worth walking round for, seen a little from the side.
     const turn = wrap(a - (first.face ?? a))
-    const front = first.beast ? cos(Math.abs(turn) - 0.75) : first.face === undefined ? 0 : 0.5 * cos(turn - 0.5 * Math.sign(swing || 1))
-    // Out by the short way: the long way may be through a house wall too.
-    const score = min(1, d / away) - 0.5 * passed + front - (first.beast ? 0.09 : 0.16) * Math.abs(swing) - 1.6 * hidden(first, a, level, d, others)
+    const front = first.face === undefined ? 0 : cos(Math.abs(turn) - (first.beast ? 0.75 : 0.5))
+    // Room comes before anything. Then out by the short way: the long way may
+    // be through a house wall too.
+    const score = min(1, d / away) - 3 * max(0, 0.75 - d / away) - 0.5 * passed + front - (first.beast || first.person ? 0.09 : 0.16) * Math.abs(swing) - 1.6 * hidden(first, a, level, d, others)
     if (!best || score > best.score) best = { a, d, score }
   }
   away = max(0.24, best.d)
