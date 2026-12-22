@@ -39,3 +39,11 @@ No horse chestnut, buddleia, rhododendron, Japanese knotweed or London plane, wh
 - The mix of plants in each kind of place, and how thickly they grow, is a judgement, not a record.
 - Pollard willows by the ditches are drawn from their general use on wet ground; no source places a particular tree.
 - The trees under which leaves gather are the planned trees of `green.js` and the lone trees the yards layer stands in open closes; the layer reads the second by the yards' own rule.
+
+## The sward
+
+`src/london/sward.js` draws blades of grass within about 17 m ahead of the camera, wherever the ground is painted green: the survey's fields, the turf of yards and closes, and Bankside's gardens. There is none on a road, in a house, in water, on ground painted bare, or on the hand-built streets, whose painted plan has only earth and stone.
+
+Known: the closes, gardens, churchyards and fields it grows in are those of the plan, and Stow and the Agas map show the fields about the wall as open grass. That grazed grass is short and ungrazed grass long, and that grass in October is olive with much dead straw, is ordinary knowledge of English grassland.
+
+Invented: the height of every patch (about 6 to 15 cm, to about 25 cm in rank places), how thickly the blades stand, where the long, pale and bare patches fall, and the exact colours. No source records any of these for 1593.

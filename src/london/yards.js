@@ -74,6 +74,23 @@ export function yards(context) {
       return { r, x, X, z, Z }
     })
   const ground = (x, z) => height(x, z) + (bank ? 0.02 : 0.045)
+  // The turf laid in each square, kept for the sward (sward.js): for every
+  // grid square how green its four corners are, and the colour's number.
+  const turfs = new Map()
+  const grown = { amount: 0, tone: 0, y: 0 }
+  if (context.lawns)
+    context.lawns.at = (x, z) => {
+      const i = floor(x / side), j = floor(z / side)
+      const list = turfs.get(i * 4096 + j)
+      if (!list) return null
+      const n = 14, step = side / n
+      const fu = (x - i * side) / step, fv = (z - j * side) / step
+      const a = min(n - 1, floor(fu)), c = min(n - 1, floor(fv)), u = fu - a, v = fv - c, k = 5 * (a * n + c)
+      grown.amount = (list[k] * (1 - v) + list[k + 1] * v) * (1 - u) + (list[k + 3] * (1 - v) + list[k + 2] * v) * u
+      grown.tone = list[k + 4]
+      grown.y = ground(x, z) - 0.02
+      return grown
+    }
   const hash = (x, z, k = 0) => {
     const n = Math.imul(round(x * 3) + 7919 * k, 73856093) ^ Math.imul(round(z * 3), 19349663)
     return ((Math.imul(n ^ (n >>> 13), 1274126177) >>> 0) % 100000) / 100000
@@ -384,6 +401,16 @@ export function yards(context) {
       yield
     }
     if (index.length) {
+      const list = new Float32Array(n * n * 5)
+      for (let v = 0; v < pos.length / 3; v += 4) {
+        const a = floor((pos[3 * v] - (c.x - side / 2)) / step + 0.5), b = floor((pos[3 * v + 2] - (c.z - side / 2)) / step + 0.5)
+        const k = 5 * (a * n + b)
+        for (let q = 0; q < 4; q++) {
+          list[k + q] = tint[4 * (v + q) + 3]
+          list[k + 4] += tint[4 * (v + q) + 2] / tint[4 * (v + q) + 1] / 4
+        }
+      }
+      c.turf = list
       const geo = new T.BufferGeometry()
       geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
       geo.setAttribute('color', new T.Float32BufferAttribute(tint, 4))
@@ -589,6 +616,10 @@ export function yards(context) {
     c.sway = planted ? plants.update : null
     c.node = group
     district.add(group)
+    if (c.turf) {
+      turfs.set(c.k, c.turf)
+      if (context.lawns) context.lawns.stamp++
+    }
   }
 
   // The grove plants at height nought. Raise its meshes onto the ground.
@@ -605,6 +636,8 @@ export function yards(context) {
   function retire(c) {
     c.job = null
     if (!c.node) return
+    if (turfs.delete(c.k) && context.lawns) context.lawns.stamp++
+    c.turf = null
     c.node.removeFromParent()
     for (const mesh of c.node.children) {
       mesh.geometry?.dispose()

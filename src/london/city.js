@@ -208,6 +208,8 @@ function surfaces(group,roads,plots) {
   sheet('Public ways',paint.cobble,(strip,field,way)=>{
     for(const r of pavings)way(r,.05,0xe2d4c2,inPaving)
   })
+  // The colour of the field sheet at a point, for the sward (sward.js).
+  return cover
 }
 
 function masonry(group,plan) {
@@ -272,12 +274,13 @@ export function* prepareQuarter(root,id,site=null) {
   const height=bank?()=>frame.y:fall
   const district=new T.Group()
   let fences=[]
+  let cover=null
   district.name=bank?'Borough and liberties':'City and suburbs'
   if(bank) {
     district.rotation.y=Math.PI/2
     district.position.set(-frame.z,-frame.y,frame.x)
   } else {
-    surfaces(district,plan.roads,plan.plots)
+    cover=surfaces(district,plan.roads,plan.plots)
     yield
     masonry(district,plan)
     yield
@@ -365,6 +368,10 @@ export function* prepareQuarter(root,id,site=null) {
   lively=yield* layers({
     id,bank,district,plan,cells,size,height,solid,spots:[],
     heart:core,
+    // The field sheet's colour, and the turf the yards lay (sward.js).
+    cover,
+    covered:site?.covered,
+    lawns:{at:null,stamp:0},
     walled:bank?()=>false:walled,
     paved:r=>bank||paved(r),
     // Both towns keep their people in the same numbers as the survey, so

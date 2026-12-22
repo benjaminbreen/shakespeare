@@ -16,6 +16,7 @@ import { warm } from '../world/chunks.js'
 import { greenery } from './green.js'
 import { edges } from './margins.js'
 import { whole, inHeart } from './heart.js'
+import { sward } from './sward.js'
 import { plantAtlas, tileUV, tiles } from './undergrowth-atlas.js'
 
 const { abs, atan2, cos, floor, hypot, max, min, sin, sqrt, PI } = Math
@@ -363,6 +364,9 @@ export function undergrowth(context) {
   warm(group, plants())
   warm(group, marks())
   district.add(group)
+  // The blades of grass near the eye. It reads the survey's plan and the
+  // heart apart, so it is given the quarter's own context.
+  const grass = sward(context)
 
   // The lone trees the yards layer stands in open closes and pasture
   // (yards.js, "Open closes and pasture"). Layers do not share their work,
@@ -874,6 +878,7 @@ export function undergrowth(context) {
     name: 'undergrowth',
     update(p, instant) {
       clock.value = wind.value
+      grass.update(p, instant)
       const i = floor(p.x / side), j = floor(p.z / side)
       for (let u = -2; u <= 2; u++)
         for (let v = -2; v <= 2; v++) {
@@ -910,6 +915,7 @@ export function undergrowth(context) {
       for (const c of squares.values()) retire(c)
       working = null
       for (const p of Object.values(pools)) p.dispose()
+      grass.dispose()
       group.removeFromParent()
     },
   }
