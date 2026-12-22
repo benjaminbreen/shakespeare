@@ -794,7 +794,8 @@ export function throng(host, seed = 1593) {
     }
     if (!leaving) light.push(a)
   }
-  const engaged = (g) => g.order || g.react || g.stay > sim.clock || g.speech?.until > sim.clock || g.shock || host.engaged?.(g)
+  // Someone with things on the ground stays in the town until they are up.
+  const engaged = (g) => g.order || g.react || g.stay > sim.clock || g.speech?.until > sim.clock || g.shock || g.dropped || host.engaged?.(g)
   function exchange(limit) {
     const will = sim.people[0]
     let guests = 0, last = null, lastAt = 0

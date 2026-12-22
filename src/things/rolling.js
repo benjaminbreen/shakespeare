@@ -10,6 +10,10 @@
 //
 // Fields kept on the body, besides those of field.js:
 //
+// A 'slab' is the body of anything with corners, and of a vessel let fall
+// from the hand: a book, a loaf, a pail. It tumbles freely and comes to
+// rest on a face, or a round one on its side or its base.
+//
 //   mode    'stand', 'tip', 'lie', 'roll' (a ball on the ground), 'air',
 //           'sink' (falling into water) or 'float'
 //   lift    height of the bottom above the ground, for a body in the air
@@ -20,6 +24,8 @@
 //   head    direction of travel of a bowl
 //   side    which way a bowl's bias draws it, ±1
 //   chock   a lying cask held by a wedge until it is struck
+//   half    a slab's half sizes [x, y, z]; `can` marks a round one, its
+//           axis its own y; `av` its spin about the world's axes
 //   len     the standing height, kept while `h` is the lying height
 //
 // Hooks a builder may give the body (all optional):
@@ -28,6 +34,7 @@
 //                    the camber of a street), out.rough (added rolling
 //                    resistance) and out.trough (0 to 1, in a channel)
 //   water(x, z)      the height of open water here, or null
+//   ground(x, z)     the floor, where it is not the registered ground
 //   event(p, kind, amount)  'struck', 'land', 'bounce', 'rolling', 'splash', 'freed'
 import { heightAt } from '../world/ground.js'
 
@@ -37,6 +44,7 @@ const lay = { gx: 0, gz: 0, rough: 0, trough: 0 }
 const half = PI / 2
 
 export const rolls = (p) => !!p.type?.roll
+const floorOf = (p, x, z) => (p.ground ? p.ground(x, z) : heightAt(x, z))
 
 // Set the fields a body needs, once, when it is first registered.
 export function prepare(p) {
@@ -57,9 +65,10 @@ export function prepare(p) {
   p.clock = 0
   p.noted = 0
   const kind = p.type.roll
-  p.mode ??= kind === 'ball' || kind === 'bowl' ? 'roll' : p.tilt > 0.7 ? 'lie' : 'stand'
+  p.mode ??= kind === 'slab' ? 'air' : kind === 'ball' || kind === 'bowl' ? 'roll' : p.tilt > 0.7 ? 'lie' : 'stand'
+  if (kind === 'slab') p.av ??= [0, 0, 0]
   if (p.mode === 'lie') lieDown(p)
-  p.y = heightAt(p.x, p.z) + p.lift + (p.mode === 'lie' ? 0 : 0)
+  p.y = floorOf(p, p.x, p.z) + p.lift
 }
 
 // Radius of the circle that stands for a lying cylinder in the contact
@@ -78,8 +87,8 @@ function standUp(p) {
 // The rise of the ground and of the layer's camber, as acceleration.
 function gravity(p) {
   const x = p.x, z = p.z, e = 0.3
-  const sx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e)
-  const sz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e)
+  const sx = (floorOf(p, x + e, z) - floorOf(p, x - e, z)) / (2 * e)
+  const sz = (floorOf(p, x, z + e) - floorOf(p, x, z - e)) / (2 * e)
   lay.gx = lay.gz = lay.rough = lay.trough = 0
   p.lay?.(x, z, lay)
   lay.gx = -G * (sx + lay.gx)
@@ -105,6 +114,13 @@ function struck(p, dvx, dvz, dv) {
   const t = p.type
   const byWill = p.byWill
   p.byWill = false
+  if (t.roll === 'slab') {
+    // Kicked or bounced off something: it goes over as it goes.
+    p.av[0] += dvz * 3
+    p.av[2] -= dvx * 3
+    p.pinned = false
+    return
+  }
   if (t.roll === 'ball' || t.roll === 'bowl') {
     if (p.mode === 'air' || dv < 0.5) return
     const extra = byWill ? t.kick - 1 : 0
@@ -155,7 +171,7 @@ export function stand(p, x, z, yaw = 0) {
   p.vx = p.vz = p.vy = p.pvx = p.pvz = p.spin = p.lift = 0
   p.leanX = p.leanZ = p.wx = p.wz = 0
   p.chock = false
-  p.y = heightAt(x, z)
+  p.y = floorOf(p, x, z)
 }
 
 // The cylinder pivots on the rim of its base. Its centre swings out by
@@ -237,7 +253,7 @@ function lying(p, dt) {
   p.x += p.vx * dt
   p.z += p.vz * dt
   p.roll += (vn / p.r) * dt
-  p.y = heightAt(p.x, p.z)
+  p.y = floorOf(p, p.x, p.z)
   if (abs(vn) > 0.7) noteRolling(p, dt, abs(vn))
 }
 
@@ -280,7 +296,7 @@ function ball(p, dt) {
     p.lift += p.vy * dt
     const v = hypot(p.vx, p.vz)
     if (v > 0.01) turn(p, p.vz / v, -p.vx / v, (v / p.r) * dt * 0.6)
-    const ground = heightAt(p.x, p.z)
+    const ground = floorOf(p, p.x, p.z)
     if (p.lift <= 0) {
       p.lift = 0
       const down = -p.vy
@@ -341,8 +357,172 @@ function ball(p, dt) {
     p.roll += (v / p.r) * dt
     p.head = atan2(p.vx, p.vz)
   }
-  p.y = heightAt(p.x, p.z)
+  p.y = floorOf(p, p.x, p.z)
   if (v > 0.6) noteRolling(p, dt, v)
+}
+
+// How far a slab's middle stands above the ground it rests on, given how
+// much of each of its own axes points up.
+export function reach(p, u0, u1, u2) {
+  const [a, b, c] = p.half
+  if (p.can) return abs(u1) * b + sqrt(max(0, 1 - u1 * u1)) * a
+  return abs(u0) * a + abs(u1) * b + abs(u2) * c
+}
+// The height of a slab's lowest point, for drawing its shadow and checks.
+export function lowest(p) {
+  const [x, y, z, w] = p.q
+  return p.y - reach(p, 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x))
+}
+// Turn a quaternion by a small rotation given about the world's axes.
+function spinBy(q, rx, ry, rz) {
+  const x = q[0], y = q[1], z = q[2], w = q[3]
+  const nx = x + 0.5 * (rx * w + ry * z - rz * y)
+  const ny = y + 0.5 * (ry * w + rz * x - rx * z)
+  const nz = z + 0.5 * (rz * w + rx * y - ry * x)
+  const nw = w - 0.5 * (rx * x + ry * y + rz * z)
+  const l = sqrt(nx * nx + ny * ny + nz * nz + nw * nw) || 1
+  q[0] = nx / l
+  q[1] = ny / l
+  q[2] = nz / l
+  q[3] = nw / l
+}
+
+// A slab in flight or on the ground. It meets the ground with its lowest
+// corner. Once it has stopped bouncing, its weight carries it over onto
+// the face its middle is above, which a spring stands in for.
+function slab(p, dt) {
+  const t = p.type, q = p.q, w = p.av
+  p.clock += dt
+  const g = gravity(p)
+  // The upward normal of the ground.
+  let ux = g.gx / G, uy = 1, uz = g.gz / G
+  const l = sqrt(ux * ux + uy * uy + uz * uz)
+  ux /= l
+  uy /= l
+  uz /= l
+  p.vy -= G * dt
+  if (t.drag) {
+    // Paper and cloth float down rather than fall.
+    const k = 1 - min(1, t.drag * dt)
+    p.vx *= k
+    p.vy *= k
+    p.vz *= k
+  }
+  p.lift += p.vy * dt
+  p.x += p.vx * dt
+  p.z += p.vz * dt
+  spinBy(q, w[0] * dt, w[1] * dt, w[2] * dt)
+  const [x, y, z, s] = q
+  // Each of the slab's own axes in the world.
+  const ax = 1 - 2 * (y * y + z * z), ay = 2 * (x * y + s * z), az = 2 * (x * z - s * y)
+  const bx = 2 * (x * y - s * z), by = 1 - 2 * (x * x + z * z), bz = 2 * (y * z + s * x)
+  const cx = 2 * (x * z + s * y), cy = 2 * (y * z - s * x), cz = 1 - 2 * (x * x + y * y)
+  const u0 = ax * ux + ay * uy + az * uz, u1 = bx * ux + by * uy + bz * uz, u2 = cx * ux + cy * uy + cz * uz
+  const rest = reach(p, u0, u1, u2)
+  p.pinned = false
+  if (p.lift <= rest + 0.003) {
+    p.lift = rest
+    const down = -p.vy
+    if (down > 0.9) {
+      p.vy = down * t.bounce
+      // The corner that lands first catches, and throws it over.
+      w[0] = w[0] * 0.6 + p.vz * 1.6
+      w[1] *= 0.6
+      w[2] = w[2] * 0.6 - p.vx * 1.6
+      p.vx *= 0.72
+      p.vz *= 0.72
+      emit(p, 'bounce', down)
+    } else {
+      p.vy = 0
+      settle(p, dt, g, ux, uy, uz, ax, ay, az, bx, by, bz, cx, cy, cz, u0, u1, u2)
+    }
+  }
+  p.y = floorOf(p, p.x, p.z) + p.lift
+}
+function settle(p, dt, g, ux, uy, uz, ax, ay, az, bx, by, bz, cx, cy, cz, u0, u1, u2) {
+  const t = p.type, w = p.av, [ha, hb, hc] = p.half
+  // The turn that would bring the right side down: its axis, by the sine
+  // of the angle still to go.
+  let tx, ty, tz, rolling = false
+  // A thing with a bail or a bow handle does not come to rest on it.
+  const upright = p.can && abs(u1) > hb / sqrt(ha * ha + hb * hb) && !(t.handle && u1 < 0)
+  if (p.can && !upright) {
+    // A round vessel on its side: only its axis need come level.
+    tx = -u1 * (by * uz - bz * uy)
+    ty = -u1 * (bz * ux - bx * uz)
+    tz = -u1 * (bx * uy - by * ux)
+    rolling = abs(u1) < 0.3
+  } else {
+    // The broadest face near the bottom wins.
+    let fx = bx, fy = by, fz = bz, u = u1
+    if (!upright) {
+      const sa = abs(u0) / ha, sb = t.handle && u1 < 0 ? -1 : abs(u1) / hb, sc = abs(u2) / hc
+      if (sa >= sb && sa >= sc) {
+        fx = ax
+        fy = ay
+        fz = az
+        u = u0
+      } else if (sc > sb) {
+        fx = cx
+        fy = cy
+        fz = cz
+        u = u2
+      }
+    }
+    const side = u < 0 ? -1 : 1
+    fx *= side
+    fy *= side
+    fz *= side
+    tx = fy * uz - fz * uy
+    ty = fz * ux - fx * uz
+    tz = fx * uy - fy * ux
+  }
+  const off = sqrt(tx * tx + ty * ty + tz * tz)
+  if (rolling) {
+    // It keeps turning about its own length, as far as it is still moving.
+    const l = hypot(bx, bz) || 1
+    const lx = bx / l, lz = bz / l
+    const turning = (lx * p.vz - lz * p.vx) / ha
+    let across = p.vx * lz - p.vz * lx, slide = p.vx * lx + p.vz * lz
+    across = resist(across, g.gx * lz - g.gz * lx, t.rolling + g.rough, dt)
+    slide = resist(slide, g.gx * lx + g.gz * lz, t.slide, dt)
+    p.vx = lz * across + lx * slide
+    p.vz = -lx * across + lz * slide
+    const k = min(1, dt * 14)
+    w[0] += (lx * turning - w[0]) * k
+    w[1] -= w[1] * k
+    w[2] += (lz * turning - w[2]) * k
+  } else {
+    const k = max(0, 1 - dt * 9)
+    w[0] *= k
+    w[1] *= k
+    w[2] *= k
+    const v = hypot(p.vx, p.vz)
+    const slow = v > 0 ? max(0, 1 - (t.friction * dt) / v) : 0
+    p.vx *= slow
+    p.vz *= slow
+    // A slope steeper than its grip keeps it sliding.
+    if (hypot(g.gx, g.gz) > t.friction) {
+      p.vx += g.gx * dt
+      p.vz += g.gz * dt
+    }
+  }
+  const pull = off > 0.001 ? (55 * max(0.25, off)) / off : 0
+  w[0] += tx * pull * dt
+  w[1] += ty * pull * dt
+  w[2] += tz * pull * dt
+  const quiet = off < 0.06 && hypot(p.vx, p.vz) < 0.05 && hypot(w[0], w[1], w[2]) < 0.9 && hypot(g.gx, g.gz) <= t.friction
+  if (quiet || p.clock > 9) {
+    // Laid exactly flat, and left.
+    spinBy(p.q, tx, ty, tz)
+    w[0] = w[1] = w[2] = p.vx = p.vz = p.vy = 0
+    const [x, y, z, s] = p.q
+    const n0 = (1 - 2 * (y * y + z * z)) * ux + 2 * (x * y + s * z) * uy + 2 * (x * z - s * y) * uz
+    const n1 = 2 * (x * y - s * z) * ux + (1 - 2 * (x * x + z * z)) * uy + 2 * (y * z + s * x) * uz
+    const n2 = 2 * (x * z + s * y) * ux + 2 * (y * z - s * x) * uy + (1 - 2 * (x * x + y * y)) * uz
+    p.lift = reach(p, n0, n1, n2)
+    p.pinned = true
+  }
 }
 
 // Over the quay edge, down to the water, then afloat on the stream.
@@ -404,18 +584,19 @@ export function rollStep(p, dt, skid) {
     water(p, dt, surface)
   else if (p.mode === 'sink' || p.mode === 'float') {
     // Washed against the stairs or the quay: it lies where it grounds.
-    p.mode = p.type.roll === 'ball' || p.type.roll === 'bowl' ? 'roll' : 'lie'
+    p.mode = p.type.roll === 'slab' ? 'air' : p.type.roll === 'ball' || p.type.roll === 'bowl' ? 'roll' : 'lie'
     if (p.mode === 'lie') lieDown(p)
-    p.y = heightAt(p.x, p.z)
+    p.y = floorOf(p, p.x, p.z)
   } else {
     const kind = p.type.roll
-    if (kind === 'ball' || kind === 'bowl') ball(p, dt)
+    if (kind === 'slab') slab(p, dt)
+    else if (kind === 'ball' || kind === 'bowl') ball(p, dt)
     else if (p.mode === 'tip') tipping(p, dt)
     else if (p.mode === 'lie') lying(p, dt)
     else {
       skid(p)
       p.pinned = true
-      p.y = heightAt(p.x, p.z)
+      p.y = floorOf(p, p.x, p.z)
     }
   }
   p.pvx = p.vx
@@ -425,6 +606,7 @@ export function rollStep(p, dt, skid) {
 // Whether the body may sleep: still, and held still by friction.
 export function settled(p) {
   if (p.gone) return true
+  if (p.type.roll === 'slab') return p.mode !== 'sink' && !!p.pinned
   if (p.mode === 'tip' || p.mode === 'air' || p.mode === 'sink') return false
   if (p.mode === 'float') return p.pinned
   const still = hypot(p.vx, p.vz) < 0.02 && abs(p.spin) < 0.03 &&

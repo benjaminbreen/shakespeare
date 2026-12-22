@@ -91,3 +91,35 @@ export const physical = {
       roll: 'pin', rolling: 1.4, slide: 3.4, bounce: 0.45, tip: 0.38, floats: true },
   },
 }
+
+// What people let fall from their hands (src/town/drops.js). `slab` bodies
+// tumble and land on a face; the small round foods roll. All can be picked
+// up and handed back.
+const inHand = (name) => ({ name, throw: 6, lob: 3, quiet: true })
+const tumbles = (name, more) => ({
+  loose: { roll: 'slab', friction: 5, bounce: 0.24, rolling: 0.8, slide: 4.6, floats: true, sound: 'wood', ...more },
+  hand: inHand(name),
+})
+const bounces = (name, more) => ({
+  loose: { roll: 'ball', rolling: 1.2, bounce: 0.22, kick: 1, pop: 0.05, inertia: 0.7, floats: true, sound: 'bump', ...more },
+  hand: inHand(name),
+})
+Object.assign(physical, {
+  onion: bounces('the onion'),
+  egg: bounces('the egg', { bounce: 0, rolling: 1.8, floats: false }),
+  dropBasket: tumbles('the basket', { bounce: 0.3, sound: 'crate', handle: true }),
+  dropPail: tumbles('the pail', { rolling: 0.7, bounce: 0.3, handle: true }),
+  dropBook: tumbles('the book', { friction: 6, bounce: 0.1, floats: false, sound: 'thud' }),
+  dropPaper: tumbles('the ballad', { friction: 8, bounce: 0, drag: 3.2, sound: 'paper' }),
+  dropCloth: tumbles('the cloth', { friction: 9, bounce: 0, drag: 2.4, sound: 'bump' }),
+  dropLoaf: tumbles('the loaf', { bounce: 0.16, sound: 'thud' }),
+  dropFish: tumbles('the fish', { friction: 6.5, bounce: 0.08, sound: 'bump' }),
+  dropLantern: tumbles('the lantern', { floats: false, handle: true }),
+  dropDish: tumbles('the dish', { rolling: 0.5, bounce: 0.36 }),
+  dropStick: tumbles('the stick', { bounce: 0.3 }),
+  dropBesom: tumbles('the besom'),
+  dropCup: tumbles('the cup', { bounce: 0.4, floats: false }),
+  dropJar: tumbles('the jar', { bounce: 0.2, floats: false }),
+  dropPack: tumbles('the pack', { friction: 7, bounce: 0.08, sound: 'thud' }),
+  dropBone: tumbles('the bone', { bounce: 0.3, floats: false }),
+})

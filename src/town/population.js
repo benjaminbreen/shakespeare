@@ -29,6 +29,11 @@ export function population({
   hit,
   record,
   effect = () => {},
+  // For what people let fall (drops.js): `startled(s, place)` hears of each
+  // one a commotion starts, and `mind(s, plan)` may set the plan of someone
+  // who has something to pick up.
+  startled,
+  mind,
 }) {
   // The town's own random numbers. The first zone draws on them; every
   // other zone has a stream of its own.
@@ -191,6 +196,7 @@ export function population({
           t: sim.clock + 0.06 + random() * 0.38,
           reply: pick(['point', 'scold', 'laugh', 'listen']),
         }
+        startled?.(s, alarm)
       }
   }
   // An order overrides the workday until `until`: go to `place`, face
@@ -368,6 +374,7 @@ export function population({
       plan.goal = s
       plan.action = t < shock.t + 0.69 ? 'startle' : shock.reply
     }
+    if (s.dropped) mind?.(s, plan)
     if (s.action !== plan.action) {
       s.action = plan.action
       s.since = t

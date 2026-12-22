@@ -846,6 +846,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     world,
     moves,
     props,
+    drops: people.drops,
     warp: people.warp,
     day,
     run: people.run,

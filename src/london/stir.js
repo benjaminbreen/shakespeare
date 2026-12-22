@@ -16,6 +16,9 @@
 //         'fight'  dogs, or people, at odds
 //         'fall'   somebody knocked down
 //         'break'  a door forced
+//         'drop'   a beast lets something go: y, items (town/drop-shapes.js),
+//                  size, vx, vz. The town drops it and sets `piece`, the
+//                  first thing dropped, on the event
 //   t     the sim clock when it happened
 //   r     how far it carries, in metres (default 12)
 //   by    who or what caused it, if known ('will', a person, an animal)

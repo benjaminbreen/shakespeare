@@ -422,6 +422,8 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       ? ['Those are my best stockings!', 'Easy, Will!', 'Mind my head!']
       : ['A runaway cask!', 'Have a care, Will!', 'Hold it there!']
     world.speak(s, lines[s.index % 3], 'neighbours', s.firm ? 'scold' : 'point', 2.35, 6, will)
+    // Whatever they held may go too (town/drops.js).
+    objects.startled?.(s, nx, nz, force, tool)
     effect('bump', s)
     sim.kick = 0.022 * force
   }
