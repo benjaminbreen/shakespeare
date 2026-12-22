@@ -813,7 +813,7 @@ export function* prepareStocks() {
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
   cobble.shininess = 26
-  cobble.customProgramCacheKey = () => 'cobble-street-4'
+  cobble.customProgramCacheKey = () => 'cobble-street-5'
   cobble.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, soilMap: { value: mats.earth.map }, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
@@ -834,7 +834,8 @@ export function* prepareStocks() {
        // Every paved way is laid to a kennel: one down the middle, or one
        // before the houses on each side of a broad street.
        float bed=0.,worn=0.;
-       if(vVerge.w>0.){
+       // A sheet with no verge of its own reads as (0,0,0,1): test the width.
+       if(vVerge.y>0.&&vVerge.w>0.){
          float ebb=hum(powder,yard*.19+.7);
          float off=vVerge.x+.09*ebb+.03*hollow;
          float broadway=step(4.2,vVerge.y);
