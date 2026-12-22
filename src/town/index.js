@@ -321,7 +321,7 @@ export function town(spec) {
   const trickle = drips(things, (x, z) => will.storey?.heightAt(x, z) ?? floorAt(x, z, 0.016))
   const river = site?.swimmable && swimming(will, site, floorAt, actor.height, effect, props.warp)
   drops = dropField({
-    group: things, world, effect, water,
+    group: things, world, effect, water, paved: site?.id === 'city',
     ground: (x, z) => floorAt(x, z, 0.001),
     free: (x, z, r) => (!ground.free || ground.free(x, z, r, 0)) && world.road.clear({ x, z }, r),
     swimmable: site?.swimmable && ((x, z) => site.swimmable(x, z)),

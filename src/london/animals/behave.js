@@ -20,7 +20,7 @@ import { rng } from '../../motion.js'
 const { hypot, sin, cos, atan2, min, max, floor, PI, abs } = Math
 
 // Foods dogs will go for; pigs eat anything, fowls anything but drink.
-const meaty = /offal|meat|flesh|fish|bone|tripe|pie|bread|cheese|bacon|sausage|pudding/
+const meaty = /offal|meat|flesh|fish|bone|tripe|pie|bread|cheese|bacon|sausage|pudding|milk/
 const drink = /ale|beer|wine|water|milk/
 
 export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit, open, clock, people = () => [] }) {

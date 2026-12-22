@@ -71,7 +71,9 @@ const held = () =>
     return { close: !!s.close, bone: bone ? bone.scale.x : null, worn: G.town.worn(s), mask: s.dropped?.mask ?? 0 }
   })
 
-for (const place of ['city', 'bank']) {
+// `node tests/world/drops.mjs bank` checks one place alone.
+const places = process.argv.slice(2)
+for (const place of places.length ? places : ['city', 'bank']) {
   await game.open(place)
   await game.steps(30)
   // Open ground near where the walk begins.

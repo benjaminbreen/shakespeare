@@ -10,6 +10,7 @@ import { held, aid, load } from '../players/carried.js'
 import { wares } from './wares.js'
 import { objectFinish, finish as F, finishObject } from '../things/surfaces.js'
 import { binding } from '../things/binding.js'
+import { stocks } from '../places/craft.js'
 
 const { sin, cos, max } = Math
 let material = null
@@ -54,9 +55,10 @@ const hoop = (b, y, x, z, r, colour) => {
 }
 export const loaf = (b) => {
   b.kind = F.crust
-  b.ball(0, 0, 0, 0.21, 0.09, 0.13, 0x8e5a26, null, 12)
-  b.ball(0, 0.012, 0, 0.16, 0.075, 0.095, 0xa8702e, null, 10)
-  for (const i of [-1, 0, 1]) b.box(i * 0.045, 0.047, 0, 0.012, 0.006, 0.07, 0xd2aa6a, [0, 0.4, 0])
+  b.ball(0, 0, 0, 0.21, 0.09, 0.13, 0x6f4a26, null, 14)
+  b.ball(0, 0.007, 0, 0.18, 0.083, 0.11, 0x85602f, null, 12)
+  // Slashed before it went into the oven, and paler where it opened.
+  for (const i of [-1, 0, 1]) b.ball(i * 0.05, 0.036 - 0.006 * i * i, 0, 0.017, 0.022, 0.075, 0xb79a68, [0, 0.4, 0], 8)
 }
 const apple = (b) => {
   b.kind = F.apple
@@ -123,11 +125,49 @@ const disc = (b, r, colour, y, seed, x = 0, z = 0) => {
     return [x + k * sin(a), y, z + k * cos(a), 1]
   }, colour, { wrap: true })
 }
-const milk = (b) => {
-  // Thin milk on dirty stones: not white, and darker at its edge.
-  disc(b, 0.31, 0x8d8572, 0, 1.3)
-  disc(b, 0.23, 0xb5ae9a, 0.001, 2.2, 0.02, -0.01)
-  for (let i = 0; i < 6; i++) disc(b, 0.035, 0x9a9280, 0.001, i, 0.42 * sin(i * 2.4), 0.42 * cos(i * 2.4))
+// Milk lies in the joints of the paving first, and over the stones only
+// where it was tipped. In the City the stones are found as the ground draws
+// them (places/land.js); on earth it lies in one shallow pool.
+let spilt = null
+export const setts = { value: 0 }
+export const milkMaterial = () => {
+  if (spilt) return spilt
+  spilt = new T.MeshStandardMaterial({
+    color: 0xe4dcc8, roughness: 0.16, metalness: 0, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  })
+  spilt.name = 'Spilt milk'
+  spilt.userData.persistent = true
+  spilt.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { powder: { value: stocks().noise }, relief: { value: stocks().relief }, setts })
+    s.vertexShader = 'varying vec2 vAt; varying vec2 vGround;\n' +
+      s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vAt=uv*2.-1.; vGround=(instanceMatrix*vec4(transformed,1.)).xz;`)
+    s.fragmentShader = 'uniform sampler2D powder,relief; uniform float setts; varying vec2 vAt; varying vec2 vGround;\n' +
+      s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 p=vGround;
+        float f=texture2D(powder,p*.058).r, grit=texture2D(powder,p*.5).r, chisel=texture2D(powder,p*.326).r;
+        vec2 stone=p*vec2(.399,.376)+vec2(f-.5,grit-.5)*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
+        float high=mix(.35+.5*(texture2D(powder,p*1.9).r-.5),texture2D(relief,stone).b,setts);
+        float a=atan(vAt.x,vAt.y), r=length(vAt);
+        // How far it ran each way, and how deep it stands here.
+        float reach=.62+.13*sin(3.*a+1.3)+.08*sin(5.*a+2.6)+.04*sin(11.*a);
+        float level=1.35-1.55*smoothstep(.1,1.,r/reach);
+        float deep=level-high*.95;
+        // Splashes thrown clear of the pool.
+        vec2 cell=floor(vAt*7.), at=fract(vAt*7.)-.5;
+        vec2 h=fract(sin(vec2(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3))))*43758.5453);
+        float splash=(.05+.22*h.x*h.x)*step(.45,h.y)*(1.-smoothstep(.7,.98,r))-length(at-(h-.5)*.45);
+        float edge=fwidth(deep)+.02;
+        float milk=max(smoothstep(0.,edge,deep),smoothstep(0.,.05,splash));
+        // Thin, it is blue and the stone shows; deep, it is cream.
+        float body=smoothstep(0.,.55,deep);
+        diffuseColor.rgb*=mix(vec3(.8,.85,.9),vec3(1.),body);
+        diffuseColor.a*=milk*mix(.5,.94,body)*(1.-smoothstep(.94,1.,r));
+        if(diffuseColor.a<.01) discard;`)
+  }
+  spilt.customProgramCacheKey = () => 'spilt-milk-2'
+  return spilt
 }
 const yolk = (b) => {
   disc(b, 0.06, 0xcfc8b4, 0, 2.1)
@@ -182,7 +222,7 @@ const builders = {
   loaf: () => [bake(loaf), 'dropLoaf'],
   fish: () => [bake(fish), 'dropFish'],
   bone: () => [bake(bone), 'dropBone'],
-  milk: () => [bake(milk), null],
+  milk: () => [new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), null, false, milkMaterial()],
   yolk: () => [bake(yolk), null],
   ring: () => [bake(ring), null],
 }
@@ -193,14 +233,14 @@ export function shapes(parent) {
   const made = new Map()
   function make(key) {
     const [name, a, b] = key.split(':')
-    const [geometry, kind, can] = builders[name](a, b)
+    const [geometry, kind, can, own] = builders[name](a, b)
     geometry.computeBoundingBox()
     const box = geometry.boundingBox
     const mid = box.getCenter(new T.Vector3()), half = box.getSize(new T.Vector3()).multiplyScalar(0.5)
     geometry.translate(-mid.x, -mid.y, -mid.z)
     // A round vessel is as wide as its narrower way: a handle does not count.
     if (can) half.x = half.z = Math.min(half.x, half.z)
-    const mesh = new T.InstancedMesh(geometry, shapeMaterial(), most)
+    const mesh = new T.InstancedMesh(geometry, own || shapeMaterial(), most)
     mesh.name = 'Fallen ' + key
     mesh.count = 0
     mesh.visible = false
