@@ -86,6 +86,7 @@ export function createStage(container) {
     if (!width || !height) return
     time += dt
     cues = cues.filter((cue) => time < Math.min(cue.start + cue.span, cue.release + 0.21))
+    for (let i = 0; i < pair.length; i++) room.mark(pair[i].actor, i)
     animate(pair[0], 0, pair[1], cues, time, dt, room.sheet)
     animate(pair[1], 1, pair[0], cues, time, dt, room.sheet)
     room.draw(time)
@@ -153,11 +154,11 @@ export function createStage(container) {
       room.sheet.mesh.visible = !!visible
       draw(0)
     },
-    cue(index, gesture = 'speak', seconds) {
+    cue(index, gesture = 'speak', seconds, pulse) {
       if (disposed) return
       cues = cues.filter((c) => c.start < time)
       for (const old of cues) old.release = Math.min(time, old.release)
-      const line = call(index, gesture, seconds, time)
+      const line = call(index, gesture, seconds, time, pulse)
       if (line && (index === 0 || index === 1)) cues.push(line)
       if (paused) draw(0)
     },

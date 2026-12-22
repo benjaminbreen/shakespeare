@@ -1,4 +1,5 @@
 import { basics, goods, shops, skills, slots } from './goods.js'
+import { tuneEntry } from '../tunes.js'
 
 const own = (map, id) => typeof id === 'string' && Object.hasOwn(map, id)
 const dayOf = (s) => Math.floor(s.minutes / 1440)
@@ -195,7 +196,10 @@ export function offer(s, shopId, op, id, hits = 0) {
       return blocked('Buy', stack(item) === 1 ? 'Already yours.' : 'No room for more.')
     if (stock(s, shopId, id) < 1) return blocked('Buy', 'Sold out until tomorrow.')
     if (life.pence < item.price) return blocked('Buy', 'Short by ' + price(item.price - life.pence) + '.')
-    return allowed('Buy', 'Bought ' + item.name + ' for ' + price(item.price) + '.', 0, -item.price)
+    const entry = item.tune && !s.book.some((e) => e.id === 'tune-' + item.tune)
+      ? tuneEntry(item.tune, undefined, 'Printed on the imagined sheet “' + item.name + '”')
+      : null
+    return allowed('Buy', 'Bought ' + item.name + ' for ' + price(item.price) + '.', 0, -item.price, entry ? { entry } : {})
   }
   if (op === 'sell') {
     if (!life.bag[id]) return blocked('Sell', 'You do not have this.')

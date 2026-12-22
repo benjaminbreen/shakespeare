@@ -1,6 +1,9 @@
 import { cast, createStage } from './company.js'
 import { uid } from './ledger.js'
 import { rareAppeal } from './advantages.js'
+import { airs, arrangement, balladBonus, music, musicLabel, phraseGuide, setGesture, spoken, tuneSelect } from './tunes.js'
+import { partFor } from '../audio/tunes.js'
+import { stageSound } from './stage-sound.js'
 
 const gestures = {
   speak: ['Speech', ''],
@@ -75,6 +78,8 @@ const style = `
 .wl-run .r-stage { width:100%; aspect-ratio:1.91; max-height:49vh; min-height:185px; background:#251818; color:#f4d1a2 }
 .wl-run .r-caption {padding:.55rem 1rem; text-align:center; font-size:1.16rem; min-height:4.1em; display:grid; align-content:center; overflow-wrap:anywhere; max-height:9em; overflow:auto}
 .wl-run .r-caption i{font-style:italic; color:var(--muted)}
+.wl-run .r-caption span:last-child {white-space:pre-line}
+.wl-run .r-caption .r-verse {display:block; color:var(--gold)}
 .wl-run .r-track {height:3px; background:var(--rule)}
 .wl-run .r-track span {display:block; height:100%; width:100%; background:var(--gold); transform:scaleX(0); transform-origin:left}
 .wl-run .r-controls {display:flex; gap:.4rem; align-items:center; padding:.5rem; flex-wrap:wrap}
@@ -101,6 +106,7 @@ const style = `
 .wl-run .r-title h3 {margin:0; font-size:1.3rem; font-weight:normal}
 .wl-run .r-line {display:grid; gap:.45rem; grid-template-columns:2.6rem minmax(7rem,16%) minmax(7rem,15%) minmax(0,1fr) 2.6rem; align-items:center; padding:.46rem .32rem; border-top:1px solid var(--rule)}
 .wl-run .r-line.r-active {background:color-mix(in srgb,var(--gold) 8%,transparent); box-shadow:inset 2px 0 var(--gold)}
+.wl-run .r-line [data-tune] {grid-column:2/-2; width:min(100%,22rem); color:var(--gold)}
 .wl-run [data-preview],.wl-run [data-delete] {border-color:transparent; background:transparent; color:var(--muted); font-size:1.12rem; padding:.2rem}
 .wl-run [data-preview] {font-size:.83rem; color:var(--gold)}
 @container(max-width:790px){
@@ -124,6 +130,10 @@ const style = `
 
 export function rehearse({ root, state, scene, play, collect, spend, change, edit, save }) {
   const panel = document.createElement('section')
+  const known = airs(state.book)
+  const choices = { ...gestures }
+  if (known.length) for (const [id, name] of Object.entries(music)) choices[id] = [name, '']
+  const sound = stageSound(play, scene)
   panel.className = 'wl-run'
   const friend = state.friends.includes('burbage')
   const role = (i) => scene.roles[i]?.name.trim() || (i ? 'Second player' : 'First player')
@@ -158,7 +168,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         </div>
       </aside>
     </div>
-    <div class="r-title"><h3>Words &amp; gestures</h3><small>15 min per rehearsal</small></div>
+    <div class="r-title"><h3>${known.length ? 'Words, gestures &amp; music' : 'Words &amp; gestures'}</h3><small>15 min per rehearsal</small></div>
     <div class="r-script"></div>
     ${button('add', '＋ Add line')}`
   root.replaceChildren(panel)
@@ -169,7 +179,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     $('.r-stage').textContent = 'The 3D stage needs WebGL 2. You can still read the scene through.'
     console.warn('Stage unavailable', err)
   }
-  const gesture = (line) => (Object.hasOwn(gestures, line.gesture) ? line.gesture : 'speak')
+  const gesture = (line) => (Object.hasOwn(choices, line.gesture) ? line.gesture : 'speak')
   const track = $('.r-track span')
   const caption = $('.r-caption')
   const lines = scene.lines
@@ -198,6 +208,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   }
   function appeal(pair = [player(0), player(1)]) {
     const rare = rareAppeal(state.book, play, scene, pair)
+    const bonus = balladBonus(lines, pair)
     const comic = /comedy/i.test(play.genre)
     const fit = pair.filter((p) =>
       (comic ? /comedy|wit|asides/i : /leading|verse|lovers/i).test(p.skill),
@@ -211,13 +222,15 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
           (play.genre && !['Comedy', 'History', 'Tragedy', 'Free invention'].includes(play.genre) ? 7 : 0) +
           (pair.some((p) => p.id === 'burbage') ? 19 : 0) +
           Math.min(18, takes() * 3) +
-          rare.bonus,
+          rare.bonus + bonus,
       ),
     )
     $('.r-appeal strong').innerHTML =
       `${score}<small>/100 · ${takes()} ${takes() === 1 ? 'take' : 'takes'}</small>`
     $('.r-basis').textContent =
       `Forecast for ${play.genre || 'this scene'} based on casting and practice${rare.items.length ? ', with rare material' : ''}.${pair.some((p) => p.id === 'burbage') ? ' Burbage draws a crowd.' : ''}`
+    if (lines.some((line) => line.gesture === 'song'))
+      $('.r-basis').textContent += bonus ? ' Ned sings your verse · +5.' : ' Give Ned a verse to sing for +5.'
     const details = $('.r-rare')
     details.hidden = !rare.items.length
     if (details.hidden) return
@@ -253,14 +266,15 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
           (line, i) => `<div class="r-line" data-row="${i}">
       <button type="button" data-preview="${i}" aria-label="Preview line ${i + 1}" title="Preview line ${i + 1}">▶</button>
       <select data-speaker="${i}" aria-label="Speaker for line ${i + 1}">${[0, 1].map((j) => `<option value="${j}" ${line.speaker === j ? 'selected' : ''}>${esc(role(j))}</option>`).join('')}</select>
-      <select data-gesture="${i}" aria-label="Gesture for line ${i + 1}">${Object.entries(gestures)
+      <select data-gesture="${i}" aria-label="Gesture for line ${i + 1}">${Object.entries(choices)
         .map(
           ([key, [label]]) =>
             `<option value="${key}" ${key === gesture(line) ? 'selected' : ''}>${label}</option>`,
         )
         .join('')}</select>
-      <textarea rows="2" data-line="${i}" aria-label="Words or direction for line ${i + 1}" placeholder="${gesture(line) === 'speak' ? 'Write a line…' : 'Stage direction…'}">${esc(line.text)}</textarea>
+      <textarea rows="2" data-line="${i}" aria-label="Words or direction for line ${i + 1}" placeholder="${spoken(line) ? 'Write a line…' : 'Stage direction…'}">${esc(line.text)}</textarea>
       <button type="button" data-delete="${i}" title="Remove line" aria-label="Remove line ${i + 1}">×</button>
+      ${line.tune ? tuneSelect(line, i, known, esc) : ''}
     </div>`,
         )
         .join('') || '<small>Add a line to start rehearsing.</small>'
@@ -291,13 +305,29 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     $('.r-active')?.classList.remove('r-active')
     if (mode !== 'finished') $('[data-row="' + index + '"]')?.classList.add('r-active')
   }
+  let verses, guide, phrase
   function show(line) {
-    const words = line.text.trim() || gestures[gesture(line)][1] || '…'
-    caption.innerHTML = `<span class="r-label">${esc(role(line.speaker))}</span><span>${gesture(line) === 'speak' ? '“' + esc(words) + '”' : '<i>' + esc(words) + '</i>'}</span>`
+    const words = line.text.trim() || choices[gesture(line)][1] || '…'
+    const label = [role(line.speaker), musicLabel(line)].filter(Boolean).join(' · ')
+    const sung = line.gesture === 'song' && line.text.trim()
+    verses = sung ? words.split(/\n+/) : []
+    guide = sung ? phraseGuide(line.tune) : []
+    if (verses.length !== guide.length) verses = []
+    phrase = -1
+    caption.innerHTML = `<span class="r-label">${esc(label)}</span><span>${sung ? '<span class="r-verse">' + esc(words) + '</span>' : line.tune && !line.text.trim() ? '♪' : spoken(line) ? '“' + esc(words) + '”' : '<i>' + esc(words) + '</i>'}</span>`
+    sing()
     caption.scrollTop = 0
+  }
+  function sing() {
+    if (!verses?.length) return
+    const next = Math.max(0, guide.findLastIndex((p) => p.at <= elapsed))
+    if (next === phrase) return
+    phrase = next
+    $('.r-verse').textContent = verses[phrase]
   }
   function cancel() {
     cancelAnimationFrame(frame)
+    sound.cancel()
     frame = last = 0
   }
   function reset() {
@@ -330,6 +360,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     controls()
   }
   function resume() {
+    if (mode === 'paused') sound.cue(lines[index], elapsed)
     mode = 'playing'
     last = 0
     stage?.pause(false)
@@ -343,20 +374,26 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     const line = lines[i],
       g = gesture(line)
     elapsed = 0
-    duration =
+    const part = line.tune && partFor(line.tune, arrangement(g))
+    duration = part ? part.duration :
       g === 'speak'
         ? Math.min(16, 1.28 + line.text.trim().split(/\s+/).length * 0.295)
         : g === 'double'
           ? 2.2
           : 1.95
     stage?.pause(false)
-    stage?.cue(line.speaker, g, duration)
+    stage?.cue(line.speaker, g, duration, part?.pulse)
+    sound.cue(line)
     show(line)
     track.style.transform = 'scaleX(' + index / lines.length + ')'
     if (preview) {
       mode = 'preview'
       controls()
-    } else resume()
+      if (line.tune) frame = requestAnimationFrame(tick)
+    } else {
+      mode = 'playing'
+      resume()
+    }
   }
   function finish() {
     mode = 'finished'
@@ -365,6 +402,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     if (spend(15) || dead) return
     const pick = scene.improv
     stage?.cue(pick.speaker, pick.gesture)
+    sound.cue(pick)
     caption.innerHTML =
       '<span class="r-label">Take ' + takes() + ' · Improvised</span><span>' + esc(pick.title) + '</span>'
     controls()
@@ -372,17 +410,21 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     improv()
   }
   function tick(now) {
-    if (dead || mode !== 'playing') return
+    if (dead || (mode !== 'playing' && mode !== 'preview')) return
     if (last) elapsed += Math.max(0, now - last) / 1000
     last = now
     const part = Math.min(1, elapsed / duration)
+    sing()
     track.style.transform = 'scaleX(' + (index + part) / lines.length + ')'
     if (part < 1) frame = requestAnimationFrame(tick)
+    else if (mode === 'preview') cancel()
     else if (index + 1 < lines.length) cue(index + 1)
     else finish()
   }
   function onHide() {
-    if (document.hidden && mode === 'playing') pause()
+    if (!document.hidden) return
+    if (mode === 'playing') pause()
+    else cancel()
   }
   function preview(i) {
     cue(i, true)
@@ -484,14 +526,17 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       appeal()
       edit()
       cue(+d.speaker, true)
+    } else if (d.tune !== undefined) {
+      lines[+d.tune].tune = value
+      edit()
+      cue(+d.tune, true)
     } else if (d.gesture !== undefined) {
       const line = lines[+d.gesture]
-      const before = gestures[gesture(line)][1]
-      line.gesture = value
-      if (!line.text.trim() || line.text === before) line.text = gestures[value][1]
-      const input = $('[data-line="' + d.gesture + '"]')
-      input.value = line.text
-      input.placeholder = value === 'speak' ? 'Write a line…' : 'Stage direction…'
+      const before = choices[gesture(line)][1]
+      setGesture(line, value, known[0])
+      if (!line.text.trim() || line.text === before) line.text = choices[value][1]
+      script()
+      $('[data-gesture="' + d.gesture + '"]').focus({ preventScroll: true })
       appeal()
       edit()
       cue(+d.gesture, true)
@@ -501,7 +546,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     if (e.target.disabled || e.target.dataset.line === undefined) return
     const i = +e.target.dataset.line
     lines[i].text = e.target.value
-    if (play.sources.length) appeal()
+    if (play.sources.length || lines[i].tune) appeal()
     if (index === i) show(lines[i])
     edit()
   })

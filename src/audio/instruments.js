@@ -14,12 +14,23 @@ const bank = {
   violin: [175.2, 3.8, [55, 60, 64, 69, 72, 76]],
   trem: [198, 3, [62, 69, 76]],
 }
+// consort.mp3 is a separate download. The last column lets a player
+// start a piece while it loads, or play through if it never arrives.
+const consort = {
+  recorder: [0, 3, [60, 64, 68, 72, 76, 80], 'flute'],
+  organ: [18, 3.4, [36, 42, 46, 50, 56, 60, 64, 70, 74], 'viola'],
+  keys: [48.6, 2.4, [38, 44, 48, 52, 58, 62, 68, 72, 76], 'zither'],
+  cittern: [70.2, 2, [70, 72, 76, 80, 84], 'zither'], // plucked psaltery
+  lute: [80.2, 1.8, [38, 44, 50, 54, 58, 62, 68, 72, 76], 'harp'], // harpsichord lute stop
+  viol: [96.4, 3.2, [38, 41, 47, 50, 53, 55, 62, 67], 'cello'],
+}
 const scatter = (width) => (Math.random() - 0.5) * width
 
 export function play(output, samples, instrument, note, time, duration, volume, pan = 0, bend = 0) {
   if (!samples.instruments) return
   const c = output.context
-  const [offset, length, roots] = bank[instrument]
+  if (consort[instrument] && !samples.consort) instrument = consort[instrument][3]
+  const [offset, length, roots] = bank[instrument] || consort[instrument]
   let take = note
   if (roots) {
     take = 0
@@ -27,13 +38,13 @@ export function play(output, samples, instrument, note, time, duration, volume, 
   }
   const pitch = roots ? note - roots[take] + scatter(0.054) : scatter(0.73)
   const rate = 2 ** (pitch / 12)
-  const bow = ['cello', 'viola', 'violin', 'trem', 'horn'].includes(instrument)
-  const wind = instrument === 'flute'
+  const bow = ['cello', 'viola', 'violin', 'trem', 'horn', 'viol', 'organ'].includes(instrument)
+  const wind = instrument === 'flute' || instrument === 'recorder'
   const source = c.createBufferSource()
-  source.buffer = samples.instruments
+  source.buffer = bank[instrument] ? samples.instruments : samples.consort
   // Start the next legato note partway through the breath. Leave silence
   // at the far end of each slice, including when transposing upwards.
-  const skip = wind && bend ? 0.19 : 0
+  const skip = wind && bend ? 0.19 : instrument === 'viol' && duration < 0.7 ? 0.12 : 0
   const span = Math.min(duration, (length - skip - 0.04) / rate)
   const t = Math.max(c.currentTime, time + scatter(roots ? 0.018 : 0.011))
   source.playbackRate.value = rate
@@ -44,7 +55,10 @@ export function play(output, samples, instrument, note, time, duration, volume, 
 
   const gain = c.createGain()
   const level = volume * (1 + scatter(0.12))
-  const attack = Math.min(span * 0.29, instrument === 'violin' ? 0.1 : bow ? 0.32 : wind ? 0.052 : 0.001)
+  const attack = Math.min(
+    span * 0.29,
+    instrument === 'violin' || instrument === 'viol' ? 0.1 : bow ? 0.32 : wind ? 0.052 : 0.001,
+  )
   const release = Math.min(span * 0.38, bow ? 0.72 : wind ? 0.18 : 0.25)
   gain.gain.setValueAtTime(0, t)
   gain.gain.linearRampToValueAtTime(level * (bow ? 0.68 : 1), t + attack)

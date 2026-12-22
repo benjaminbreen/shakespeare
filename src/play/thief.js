@@ -6,6 +6,7 @@ import { save } from '../world/save.js'
 import { clock } from '../world/clock.js'
 import { toLocal, frame as bankFrame } from '../world/thames.js'
 import { streetSound } from '../sound.js'
+import { floorAt, placement } from '../audio/environment.js'
 import { glints } from '../writing/field/models.js'
 import { staging } from './scaffold.js'
 import { lot, prize, belongings, tables, onBoards, attention, clearLine } from './fortunes.js'
@@ -534,7 +535,13 @@ export function lightFingers(g, scene) {
             cast.heard.add(w.id)
         }
         const turned = here.heist?.guard.distract(cast.to)
-        streetSound('wood', 0.9, 0.08)
+        // Will can move or turn during the flight. Locate the impact at
+        // the target, including the surface on the far side of a doorway.
+        const { x, z } = cast.to
+        const room = here.roomAt(x, z)
+        const surface = floorAt(g.district, room?.outside ? null : room?.key, x, z, false)
+        const { gain, pan } = placement(g.p, g.yaw, cast.to)
+        streetSound('pebble', gain, pan, { x, z, surface })
         message(
           turned ? 'Ned turns to look' : cast.heard.size ? 'They turn to look' : 'Out of earshot',
           false,

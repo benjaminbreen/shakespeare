@@ -96,6 +96,7 @@ function company(q, parent) {
     const person = courtPerson(dress, seed, { ...options, name, job })
     room.add(person.root)
     person.root.position.fromArray(q.transform([x, 0.016, z]))
+    if (role === 'musician') q.musician = person.root.position
     person.root.rotation.y = q.a + a
     const shade = contact(room)
     shade.position.copy(person.root.position)
@@ -120,6 +121,8 @@ function company(q, parent) {
       const leaving = key === 'stranger' && book.result
       const elapsed = leaving ? t - (m.leftAt ?? -Infinity) : 0
       if (leaving && elapsed >= 5.34 && elapsed < 5.34 + dt) streetSound('latch', 0.48, 0.22)
+      if (leaving && book.result === 'lost' && elapsed >= 5.93 && elapsed < 5.93 + dt)
+        streetSound('stool', 0.85, -0.31)
       shade.visible = person.root.visible = elapsed < 6.9
       if (!shade.visible) continue
       const speed = leaving ? 1.814 : 0

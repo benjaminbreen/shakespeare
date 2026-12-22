@@ -229,6 +229,7 @@ export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit
           if (!k.treed) {
             k.treed = true
             k.until = min(k.until, t + 4)
+            if (c.state !== 'off') emit('mew', { x: c.x, z: c.z })
             note('cat treed')
           }
           if (t > (k.yap || 0)) {

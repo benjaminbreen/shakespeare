@@ -4,14 +4,17 @@ import { aimShoe } from '../../players/footing.js'
 const { sin, cos, abs, min } = Math
 const { smoothstep } = MathUtils
 
-const timing = { speak: 2.35, double: 2.04, bow: 1.79, angry: 1.82, shrug: 1.58, stumble: 1.71 }
+const timing = {
+  speak: 2.35, double: 2.04, bow: 1.79, angry: 1.82, shrug: 1.58, stumble: 1.71,
+  song: 3, entrance: 3, dance: 3,
+}
 
 // A call can interrupt a previous one. Give the outgoing player a short
 // release, including their jaw and gaze, while the other takes the line.
-export function call(index, gesture, seconds, now) {
+export function call(index, gesture, seconds, now, pulse = 0.24) {
   if (!Object.hasOwn(timing, gesture)) return null
   const span = Number.isFinite(seconds) ? Math.max(0.45, seconds) : timing[gesture]
-  return { index, gesture, start: now, span, release: Infinity }
+  return { index, gesture, start: now, span, release: Infinity, pulse }
 }
 
 function beats(now, cue, role, b) {
@@ -39,6 +42,29 @@ function beats(now, cue, role, b) {
       b.smirk += pulse(1.27, 1.66, 1.92, 2.33)
       b.turn += 0.43 * pulse(1.32, 1.66, 1.85, 2.19)
     }
+  }
+  if (gesture === 'song') {
+    const beat = age / cue.pulse
+    b.talk += speech * (0.54 + 0.36 * sin(6.28 * beat))
+    b.accent += speech * (0.47 + 0.32 * cos(Math.PI * beat))
+    b.aside += 0.74 * speech
+    b.salute += speech * (0.6 + 0.37 * cos(0.78 * beat))
+    b.answer += 0.54 * speech
+  }
+  if (gesture === 'entrance') {
+    // Three paces from the wing to the player's mark, then a salute.
+    b.approach += weight * (1 - min(1, age / 1.32))
+    b.pace += weight * 1.22 * (1 - smoothstep(age, 1.12, 1.4))
+    b.phase = age * Math.PI / 0.44
+    b.salute += pulse(1.6, 2, 2.42, 2.95)
+    b.bow += 0.48 * pulse(1.68, 2.08, 2.38, 2.94)
+  }
+  if (gesture === 'dance') {
+    const beat = age / (cue.pulse * (cue.pulse < 0.18 ? 3 : 2))
+    b.dance += speech * sin(Math.PI * beat)
+    b.arms += speech * (0.45 + 0.16 * cos(Math.PI * beat))
+    b.smirk += 0.72 * speech
+    b.turn += 0.95 * b.dance
   }
   if (gesture === 'double') {
     // Eyes lead the first turn. The second time the body rocks back,
@@ -77,6 +103,10 @@ export function animate(player, role, other, events, time, dt, sheet) {
   const { spine, head, limbs, hips } = actor
   const sign = role === 0 ? -1 : 1
   const b = {
+    approach: 0,
+    pace: 0,
+    phase: 0,
+    dance: 0,
     talk: 0,
     listen: 0,
     smirk: 0,
@@ -108,7 +138,9 @@ export function animate(player, role, other, events, time, dt, sheet) {
   const emphasis = style * (b.command + b.anger)
   const sweep = style * (b.strike + 0.87 * b.arms)
 
-  actor.update(time, dt, 0, 'idle', 0, {
+  actor.root.position.x += sign * 1.18 * b.approach
+  actor.root.position.z -= 1.05 * b.approach
+  actor.update(time, dt, b.pace, 'idle', b.phase, {
     reacting: true,
     blink: min(1, b.blink),
     gaze: sign * (0.53 - 1.13 * b.glance - 0.93 * b.aside - 0.42 * b.smirk),
@@ -130,22 +162,24 @@ export function animate(player, role, other, events, time, dt, sheet) {
       2.34 * b.anger +
       2 * b.fall,
   })
-  const dip = 0.141 * b.fall + 0.07 * b.catch + 0.032 * b.bow
+  const dip = 0.141 * b.fall + 0.07 * b.catch + 0.032 * b.bow + 0.043 * abs(b.dance)
   if (dip) {
-    // Keep the soles on the boards as the knees buckle.
+    // Keep the supporting sole on the boards as the other foot lifts.
     hips.position.y -= dip
-    hips.position.x += sign * (0.071 * b.fall - 0.09 * b.catch)
+    hips.position.x += sign * (0.071 * b.fall - 0.09 * b.catch) - 0.073 * b.dance
     if (actor.gown) {
       actor.gown.scale.y = 1 - dip / actor.hip
       actor.gown.scale.z += dip * 2
       actor.gown.position.z += dip * 0.85
     }
-    for (const { thigh, knee, ankle, restX, restZ, toeOut } of limbs) {
+    for (const { thigh, knee, ankle, restX, restZ, toeOut, d } of limbs) {
+      const rise = Math.max(0, d * b.dance)
       const x = restX - hips.position.x,
-        y = hips.position.y - 0.079,
-        h = Math.hypot(x, y)
-      const bend = Math.acos(min(1, Math.hypot(h, restZ) / (2 * actor.L)))
-      thigh.rotation.set(-Math.atan2(restZ, h) - bend, 0, Math.atan2(x, y), 'ZXY')
+        y = hips.position.y - 0.079 - 0.1 * rise,
+        h = Math.hypot(x, y),
+        z = restZ + 0.127 * rise
+      const bend = Math.acos(min(1, Math.hypot(h, z) / (2 * actor.L)))
+      thigh.rotation.set(-Math.atan2(z, h) - bend, 0, Math.atan2(x, y), 'ZXY')
       knee.rotation.x = 2 * bend
       aimShoe(thigh, knee, ankle, 0, toeOut)
     }

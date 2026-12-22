@@ -1,4 +1,6 @@
 import { play } from './instruments.js'
+import { read } from './airs.js'
+import { newPieces } from './repertory.js'
 
 // Original airs for the London walks. Each row gives a bass and upper
 // strings for the plucked part. Inversions allow the bass its own line.
@@ -139,31 +141,6 @@ const fields = {
   pick: ['0..32.4.2', '01.3..2.1', '0.43..2.4', '0.21..3..'],
 }
 
-// Each mark is an eighth note. C is middle C, c the octave above,
-// commas lower, ^ and _ sharpen and flatten, - extends and . rests.
-function read(lines) {
-  return lines
-    .join(' ')
-    .split(' ')
-    .map((bar) => {
-      const notes = []
-      for (const [i, mark] of bar.match(/[_^]?[a-gA-G],?|[.-]/g).entries()) {
-        if (mark === '-') notes[notes.length - 1].span++
-        else if (mark !== '.') {
-          const key = mark.match(/[a-gA-G]/)[0]
-          const pitch =
-            60 +
-            'C D EF G A B'.indexOf(key.toUpperCase()) +
-            (key === key.toLowerCase() ? 12 : 0) -
-            (mark.endsWith(',') ? 12 : 0) +
-            (mark.startsWith('^') ? 1 : mark.startsWith('_') ? -1 : 0)
-          notes.push({ i, pitch, span: 1 })
-        }
-      }
-      return notes
-    })
-}
-
 function arrange(part) {
   const { id, title, meter, pulse } = part
   const chords = part.chords.split(' ').map((key) => voicings[key])
@@ -264,4 +241,4 @@ function arrange(part) {
   }
   return { id, title, bars, barSeconds, playBar }
 }
-export const pieces = [home, city, river, fields].map(arrange)
+export const pieces = [home, city, river, fields].map(arrange).concat(newPieces)

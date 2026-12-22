@@ -120,7 +120,7 @@ export const records = {
   bell: [
     'The late bell',
     'John Stow · Survey of London, 1598',
-    'Stow describes the great bell at Bow ringing at nine in the evening. Our changes of light are theatrical cues. No hour is being struck in the simulation.',
+    'Stow describes the great bell at Bow ringing at nine in the evening. Listen for it in Cheapside. We have imagined its pitch and the way the bells mark the changes of the day.',
     'https://mapoflondon.uvic.ca/edition/6.6/stow_1598_CORD1.htm?name=GREA1&spelling=great+conduit',
   ],
   dog: [

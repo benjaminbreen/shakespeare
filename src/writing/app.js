@@ -6,6 +6,8 @@ import { advantage } from './advantages.js'
 import { discoverSpecials } from './specials.js'
 import { woodcut } from './marks.js'
 import { deskSound } from './desk-sound.js'
+import { airs, arrangement, durationOf, music, phraseGuide, setGesture, spoken, tuneEntry, tuneOf, tuneSelect } from './tunes.js'
+import { playTune } from '../sound.js'
 import shelfStyles from './shelf.css?raw'
 import studioStyles from './studio.css?raw'
 import css from './lab.css?raw'
@@ -15,6 +17,7 @@ import {
   pending,
   changed,
   canWrite,
+  draftProgress,
   hasLines,
   portrait,
   displayTitle,
@@ -187,9 +190,42 @@ export function installWriting(host) {
     memory = () => s.book.find((e) => e.id === id)
   const has = (x) => s.book.some((e) => e.id === x)
   const dirty = () => s.dirty?.includes(play().id)
+  let progress = draftProgress(play())
   const history = [],
     bindings = new Map()
   const sound = deskSound(host.findTone)
+  let preview
+  function stopPreview() {
+    if (!preview) return
+    const { control, label, timers, stop, markers } = preview
+    preview = null
+    for (const timer of timers) clearTimeout(timer)
+    markers?.forEach((m) => m.removeAttribute('aria-current'))
+    stop?.()
+    control.textContent = label
+    control.setAttribute('aria-pressed', 'false')
+  }
+  function listen(control, line) {
+    const wasPlaying = preview?.control === control
+    stopPreview()
+    if (wasPlaying || !line?.tune) return
+    const stop = playTune(line.tune, arrangement(line.gesture))
+    if (!stop) return notify('Check Sound and the Music slider in the Guide.')
+    const timers = [setTimeout(stopPreview, durationOf(line) * 1000)]
+    const markers = control.closest('.tune-tools')?.querySelectorAll('[data-phrase]')
+    markers?.forEach((m, i) => {
+      timers.push(setTimeout(() => {
+        markers[i - 1]?.removeAttribute('aria-current')
+        m.setAttribute('aria-current', 'true')
+      }, Number(m.dataset.phrase) * 1000))
+    })
+    preview = { control, label: control.textContent, stop, timers, markers }
+    control.textContent = '■ Stop'
+    control.setAttribute('aria-pressed', 'true')
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopPreview()
+  })
   const shelf = inspirationShelf({
     state: () => s,
     play,
@@ -201,12 +237,14 @@ export function installWriting(host) {
     notify,
     drawer: showDrawer,
     setId: (value) => {
+      stopPreview()
       id = value
     },
     inspect,
   })
   const reader = createReader({
     sound,
+    stopPreview,
     returning: () => !!inspection,
     esc,
     button,
@@ -260,6 +298,7 @@ export function installWriting(host) {
   }
   function save() {
     markPlace()
+    progress = draftProgress(play())
     if (error) return
     let kept = false
     try {
@@ -584,7 +623,8 @@ export function installWriting(host) {
     shelf.reset(chosen || null)
     carry = false
     const dest = cursor?.view ?? (p.confirmed === 4 ? 'plot' : 'setup')
-    open(chosen && !zoom[dest] ? 'plot' : dest)
+    const canSetTune = chosen?.kind === 'tune' && permitted('lines', p, scene()) === 'lines'
+    open(canSetTune ? 'lines' : chosen && !zoom[dest] ? 'plot' : dest)
     if (chosen?.packet) packet(chosen)
   }
   function newPlay() {
@@ -640,7 +680,8 @@ export function installWriting(host) {
       character: 'Name',
       motive: 'What do they want?',
     }
-    const attrs = `data-input="${k}" aria-label="${esc(label)}" placeholder="${placeholders[field] || 'Begin here…'}" ${locked ? 'disabled' : ''}`
+    const hint = obj.gesture === 'song' ? 'Write the words here…' : obj.tune ? 'Optional stage direction…' : placeholders[field] || 'Begin here…'
+    const attrs = `data-input="${k}" aria-label="${esc(label)}" placeholder="${hint}" ${locked ? 'disabled' : ''}`
     const simple = view === 'setup' && step < 3
     const editor =
       field === 'genre'
@@ -779,18 +820,31 @@ export function installWriting(host) {
   function lines() {
     const q = scene()
     if (!q) return empty()
+    const known = airs(s.book)
+    const choices = known.length ? { ...gesture, ...music } : gesture
+    function tuneTools(l, i) {
+      if (!l.tune) return ''
+      const locked = play().locks.includes(q.id + '-line' + i)
+      return `<div class="tools tune-tools">
+        ${tuneSelect(l, i, known, esc, locked)}
+        ${button('listen:' + i, '▶ Listen', 'link', 'aria-pressed="false"')}
+        <small>${Math.round(durationOf(l))} sec</small>
+        ${l.gesture === 'song' ? '<small>Try one line per phrase. ' + phraseGuide(l.tune).map(({at, count}) => `<span data-phrase="${at}">${count} notes</span>`).join(' · ') + '</small>' : ''}
+      </div>`
+    }
     return `<h2>${esc(q.title)}</h2>${q.lines
       .map(
         (l, i) => `<div class="cue">
     <div class="tools"><select data-who="${i}" aria-label="Speaker">${q.roles.map((r, k) => opt(k, r.name.trim() || 'Role ' + (k + 1), l.speaker)).join('')}</select>
-    <select data-motion="${i}" aria-label="Stage business">${Object.entries(gesture)
+    <select data-motion="${i}" aria-label="Stage business">${Object.entries(choices)
       .map(([k, x]) => opt(k, x, l.gesture))
       .join('')}</select>
     ${button('up:' + i, '↑', 'link', `aria-label="Move earlier" ${i ? '' : 'disabled'}`)}${button('del:' + i, '×', 'link', 'aria-label="Remove cue"')}</div>
-   ${bind(q.id + '-line' + i, l, 'text', l.gesture === 'speak' ? 'dialogue' : 'direction', l.gesture === 'speak' ? 'Speech' : 'Direction', l.speaker)}</div>`,
+   ${tuneTools(l, i)}
+   ${bind(q.id + '-line' + i, l, 'text', spoken(l) ? 'dialogue' : 'direction', l.gesture === 'song' ? 'Song words' : spoken(l) ? 'Speech' : 'Direction', l.speaker)}</div>`,
       )
       .join('')}
-    <div class="tools">${button('add', '＋ Speech', 'soft')}${button('direction', '＋ Direction', 'soft')}${button('go:rehearse', 'Rehearse →', 'primary', hasLines(q) ? '' : 'hidden')}</div>`
+    <div class="tools">${button('add', '＋ Speech', 'soft')}${button('direction', '＋ Direction', 'soft')}${known.length ? button('music', '＋ Music', 'soft') : ''}${button('go:rehearse', 'Rehearse →', 'primary', hasLines(q) ? '' : 'hidden')}</div>`
   }
   function studio() {
     return `<div class="studio ${drawer ? 'expanded' : ''}">
@@ -818,10 +872,14 @@ export function installWriting(host) {
       })
   }
   async function ask(k, variant = 0) {
-    const b = bindings.get(k),
-      chosen = shelf.selected(),
-      e = chosen[0]
+    const b = bindings.get(k)
     if (!b || play().locks.includes(k)) return notify('Unlock this field to change it.')
+    const chosen = shelf.selected()
+    if (!chosen.length && b.obj.gesture === 'song') {
+      const song = s.book.find((entry) => entry.id === 'tune-' + b.obj.tune)
+      if (song) chosen.push(song)
+    }
+    const e = chosen[0]
     if (!e) {
       if ($('.ribbon .mobile')?.getClientRects().length) showDrawer(true)
       else $('#search')?.focus()
@@ -1143,6 +1201,7 @@ export function installWriting(host) {
     if ($('.scene-help')) $('.scene-help').hidden = canWrite(q)
   }
   function render(preserve = false) {
+    stopPreview()
     const previousVideo = $('video')
     const positions = preserve ? all('.cards,.paper,.page,#area').map((n) => n.scrollTop) : []
     dismiss()
@@ -1330,6 +1389,10 @@ export function installWriting(host) {
         if (inspection) return returnToDesk(true)
         carry = true
         return open('plays')
+      case 'listen': {
+        const cue = arg === undefined ? { tune: tuneOf(e)?.id, gesture: 'song' } : q.lines[n]
+        return listen($('[data-do="' + cmd + '"]'), cue)
+      }
       case 'drawer':
         return showDrawer(!drawer)
       case 'act':
@@ -1346,12 +1409,14 @@ export function installWriting(host) {
         })
       case 'add':
       case 'direction':
+      case 'music':
         remember()
         q.lines.push({
           speaker: a === 'direction' ? (q.lines.at(-1)?.speaker ?? 0) : 1 - (q.lines.at(-1)?.speaker ?? 1),
           text: '',
-          gesture: a === 'add' ? 'speak' : 'double',
+          gesture: a === 'direction' ? 'double' : 'speak',
         })
+        if (a === 'music') setGesture(q.lines.at(-1), 'song', tuneOf(e) || airs(s.book)[0])
         edit()
         render(true)
         all('.cue textarea').at(-1)?.focus()
@@ -1485,11 +1550,14 @@ export function installWriting(host) {
       s.scene = +v
       render()
     }
-    if (d.who !== undefined || d.motion !== undefined) {
-      if (play().locks.includes(scene().id + '-line' + (d.who ?? d.motion))) return render(true)
+    if (view === 'lines' && (d.who !== undefined || d.motion !== undefined || d.tune !== undefined)) {
+      const i = d.who ?? d.motion ?? d.tune
+      if (play().locks.includes(scene().id + '-line' + i)) return render(true)
+      const l = scene().lines[i]
       beginEdit()
-      if (d.who !== undefined) scene().lines[d.who].speaker = +v
-      else scene().lines[d.motion].gesture = v
+      if (d.who !== undefined) l.speaker = +v
+      else if (d.tune !== undefined) l.tune = v
+      else setGesture(l, v, tuneOf(memory()) || airs(s.book)[0])
       render(true)
     }
   })
@@ -1523,9 +1591,19 @@ export function installWriting(host) {
     evt.preventDefault()
     t.classList.remove('over')
     $('.studio').classList.remove('placing')
+    const air = tuneOf(s.book[drag])
     shelf.drop(s.book[drag])
     sound('drop')
     drag = null
+    if (air && view === 'lines') {
+      const b = bindings.get(t.dataset.drop)
+      if (!b || play().locks.includes(b.k)) return notify('Unlock this field to change it.')
+      beginEdit()
+      if (!b.obj.tune) setGesture(b.obj, 'song', air)
+      else b.obj.tune = air.id
+      render(true)
+      return
+    }
     ask(t.dataset.drop)
   })
   window.addEventListener(
@@ -1585,6 +1663,15 @@ export function installWriting(host) {
   })
   return {
     ...connection,
+    musicProgress: () => progress,
+    atDesk: () => !!zoom[view] || view === 'platt',
+    learnTune(id, place) {
+      if (has('tune-' + id)) return false
+      const entry = tuneEntry(id, place || document.getElementById('place')?.textContent || 'London')
+      if (!entry || !collect(entry, 'listen')) return false
+      notify('♪ Learnt · ' + entry.title, true)
+      return true
+    },
     purse: () => ({ pence: s.life.pence, heat: s.heat }),
     takings(items, heat, event) {
       let coins = 0

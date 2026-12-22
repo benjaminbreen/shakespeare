@@ -120,7 +120,14 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
         clips.reset()
         selectTime = -99
       },
-      step: () => tabby.update(sim.clock, DT, will, world.dog, will.props.items),
+      step() {
+        const was = tabby.c?.state
+        tabby.update(sim.clock, DT, will, world.dog, will.props.items)
+        if (was !== 'flee' && tabby.c?.state === 'flee' && sim.clock > nextMew) {
+          effect('mew', tabby.c)
+          nextMew = sim.clock + 17
+        }
+      },
       frame(steps, eye, away) {
         if (!away) sound()
         leaf.update()
@@ -171,6 +178,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
   }
   quarter?.attach({ sim, town: people, world, effect: people.effect, layout: () => world.layout, root: animals, will, hour: () => world.period, seed: place.seed, converse })
   const tabby = catAtCheap(animals)
+  let nextMew = 0
   const leaf = looseSheet(animals, world, book, ui, people.effect)
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
   const effect = people.effect
@@ -211,13 +219,12 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     coin.position.set(0.21, -0.09, -0.114)
     coin.rotation.set(0.09 + swinging, 0.58, -0.18 + swinging)
   }
-  // The smith's hammer, the conduit and the churchyard, heard near by.
+  // The smith and the conduit. The clock now sounds the parish bells.
   const sources = [
     ['hammer', -7.7, -4, 4.3],
     ['water', -0.4, -46, 1.29],
-    ['yard', -11, -105, 17],
   ]
-  const lastSound = [-10, -10, -20]
+  const lastSound = [-10, -10]
   function sound() {
     for (const [i, [name, x, z, interval]] of sources.entries()) {
       if (
@@ -869,6 +876,10 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     things: people.things,
     // The rest of the town's own API, so the game asks the City as it asks
     // any other place (src/town/README.md).
+    get onStreet() {
+      return people.onStreet
+    },
+    effect: people.effect,
     aboard: people.aboard,
     stride: people.stride,
     meet: people.meet,

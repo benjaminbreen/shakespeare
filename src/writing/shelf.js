@@ -74,6 +74,7 @@ export function inspirationShelf({
       e
         ? `<button class="i-current grow" data-i="read" title="${names}" aria-label="Read ${esc(e.title)}">${icon('book')}<span>${names}</span></button>
      ${picks.length === 1 && e.packet ? button('packet', 'Use packet →', 'primary') : ''}
+     ${picks.length === 1 && e.kind === 'tune' ? button('listen', '▶ Listen', 'link', 'aria-pressed="false"') : ''}
      <button data-i="clearPicks" title="Clear selection" aria-label="Clear selection">${icon('cancel')}</button>`
         : `<span class="grow"><span class="drag-help">Drop an Inspiration onto a field or select one and choose Suggest.</span><span class="mobile">Choose one, then tap Suggest.</span></span>`
     }`

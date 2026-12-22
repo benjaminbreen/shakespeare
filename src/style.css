@@ -3669,3 +3669,14 @@ body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195p
   #watchful svg {width:26px}
   #watchful button {padding:3px 7px}
 }
+
+.mix small {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.32;
+}
+.mix small a {
+  color: inherit;
+  text-decoration: underline;
+}

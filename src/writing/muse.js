@@ -2,6 +2,39 @@
 // source attribution and saving. A suggestion never writes into its source.
 import { figures } from './muse/figures.js'
 
+// New words for the strains Will learns. Each newline follows a phrase in
+// the music, so the player can try the words in rehearsal before revising.
+const verses = {
+  'tune-pawn': [
+    'I saw a king that pawned his crown for bread,\nHe sold his boots to buy himself a bed,\nAnd slept with his feet out in the rain.',
+    'We took the crown and weighed it in a scale,\nThe brass was good, the gold was rather pale,\nAnd the king was a man we knew well.',
+  ],
+  'tune-penny': [
+    'One penny I took for a man and his wife,\nBy the time that we made shore I had ferried three lives.',
+    'Three passengers out and but two on the strand,\nWould the child have a mind to be born upon dry land?',
+  ],
+  'tune-ordinary': [
+    'Here’s to the man who first began to count the legs beneath the table,\nMy count was four, his count was six, and the rest belonged to Mabel.',
+    'Mabel had a wooden leg, a wooden leg as stout as any,\nShe danced a hole across the floor and charged the house a penny.',
+  ],
+  'tune-casement': [
+    'Open wide the casement, Nell,\nLet me hear the morning bell.',
+    'Shut it close and draw the pin,\nAll the street is looking in.',
+  ],
+  'tune-fourth': [
+    'Three sang in the chamber, and one at the door,\nI knew the fourth voice, for I’d heard it alone before.',
+    'One ring was my fee for a song at the door,\nAnd I saw through the stone what I had not seen before.',
+  ],
+  'tune-carman': [
+    'Who drives his cart across the stones\nAnd shakes the marrow from my bones?',
+    'His horse is lame, his cart is wide,\nMy love sits laughing at his side.',
+  ],
+  'tune-greensleeves': [
+    'At night I gave my love a coat of the finest green,\nAt dawn my love went walking in the grey.',
+    'I stitched my name upon the cuff of his Sunday gown,\nHe turned it in and walked about the town.',
+  ],
+}
+
 const tasks = {
   title: ['A memorable play title, at most eight words.', 90],
   genre: ['Choose exactly one of the unlocked genres. Return its exact label.', 70],
@@ -215,6 +248,10 @@ export function deterministic(args = {}) {
   if (!Object.hasOwn(tasks, field)) return ''
   if (args.combine) return combine(args)
   const { genres, level, support, accuracy, variant } = options(args)
+  if (field === 'dialogue' && entry.kind === 'tune' && Object.hasOwn(verses, entry.id)) {
+    const choices = verses[entry.id]
+    return choices[variant % choices.length]
+  }
   const play = args.play || {}
   const scene = args.scene || {}
   const f = lookup(entry) || improvisation(entry)

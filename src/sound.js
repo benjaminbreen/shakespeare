@@ -3,10 +3,15 @@ import { clamp, floorAt, surroundings } from './audio/environment.js'
 import { kick } from './places/dust.js'
 import { ambience } from './audio/ambience.js'
 import { musicians } from './audio/music.js'
-import { play as pluck } from './audio/instruments.js'
+import { materials } from './audio/materials.js'
+import { callers, listener, crowd, cough, chuckle } from './audio/speech.js'
+import { tunes } from './audio/tunes.js'
+import { performance } from './audio/performance.js'
+import { playhouse } from './audio/playhouse.js'
+import { preferred } from './audio/encounters.js'
 
 const storage = 'sit-london-sound-v1'
-const defaults = { music: 65, steps: 76, world: 68 }
+const defaults = { music: 65, steps: 76, world: 68, speech: 70 }
 const levels = { ...defaults }
 let muted = false
 try {
@@ -23,7 +28,10 @@ function save() {
 }
 
 const samples = {}
-const channels = {}
+const channels = {}, faders = {}
+let material, world, voicesInTown, chatter, local, loading, hushUntil = 0
+let gathered = 0, neighboursAt = 0, patronsAt = 0, quiet = false
+const libraries = ['footwork', 'instruments', 'consort', 'london', 'calls']
 let ctx,
   master,
   stage,
@@ -61,7 +69,10 @@ function init() {
   limit.release.value = 0.13
   limit.connect(ctx.destination)
   master = bus(ctx, limit, 0)
-  for (const k of Object.keys(levels)) channels[k] = bus(ctx, master, levels[k] / 75)
+  for (const k of Object.keys(levels)) {
+    faders[k] = bus(ctx, master, levels[k] / 75)
+    channels[k] = bus(ctx, faders[k], quiet ? 0 : 1)
+  }
   noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 4.71), ctx.sampleRate)
   const v = noise.getChannelData(0)
   let prev = 0
@@ -72,10 +83,13 @@ function init() {
   stage = acoustics(ctx, channels.steps)
   action = voices(ctx, samples, noise, stage.input)
   movement = footwork(ctx, action)
-  exterior = ambience(ctx, noise, channels.world, voices(ctx, samples, noise, channels.world))
+  world = voices(ctx, samples, noise, channels.world)
+  material = materials(action, world)
+  exterior = ambience(ctx, noise, channels.world, world)
+  voicesInTown = callers(ctx, samples, channels.speech, scene, log)
+  chatter = crowd(ctx, samples, channels.speech)
   score = musicians(ctx, channels.music, samples)
-  load('footwork')
-  load('instruments')
+  loading = Object.fromEntries(libraries.map(k => [k, load(k)]))
 }
 
 function resume() {
@@ -91,6 +105,10 @@ function respond() {
     }, 125)
 }
 function start(on) {
+  if (!on) {
+    stopTune()
+    voicesInTown?.stop()
+  }
   if (on && !ctx) {
     if (!window.AudioContext) return false
     try {
@@ -105,6 +123,7 @@ function start(on) {
   enabled = on
   if (ctx) respond()
   const button = document.getElementById('audio')
+  if (!button) return enabled
   button.setAttribute('aria-pressed', String(enabled))
   button.title = enabled ? 'Mute (M) · Mixer in Guide (H)' : 'Sound on (M) · Mixer in Guide (H)'
   nowPlaying()
@@ -148,7 +167,8 @@ export function listen(readScene, debug = false) {
       context: ctx?.state,
       samples: Object.keys(samples).filter((k) => samples[k]),
       events: capture.slice(-128),
-      env: surroundings(scene()),
+      env: environment(scene()),
+      performing: local?.id,
       music: score?.state(),
     })
   }
@@ -168,14 +188,14 @@ function nowPlaying() {
         ? 'Instruments missing'
         : !samples.instruments
           ? 'Tuning up…'
-          : score.state().title || 'Between songs'
+          : tunes.find(t => t.id === local?.id)?.title || score.state().title || 'Between songs'
   if (title.textContent !== status) title.textContent = status
   const button = document.getElementById('mixToggle')
   const label = enabled ? 'Mute' : 'Sound on'
   if (button.textContent !== label) button.textContent = label
 }
 export function mixerHTML() {
-  const labels = { steps: 'Footsteps & actions', world: 'Surroundings', music: 'Music' }
+  const labels = { steps: 'Footsteps & actions', world: 'Surroundings', speech: 'Voices', music: 'Music' }
   return (
     '<fieldset class="mix"><legend>Sound</legend>' +
     Object.entries(labels)
@@ -190,7 +210,9 @@ export function mixerHTML() {
           '"></label>',
       )
       .join('') +
-    '<div><button id="mixToggle"></button><span id="playing"></span><button id="nextAir">Next song</button></div></fieldset>'
+    '<div><button id="mixToggle"></button><span id="playing"></span><button id="nextAir">Next song</button></div>' +
+    '<small>Listen to the singers in Cheapside or ride a wherry. Open <b>N → Tunes</b> to hear the air again or use it in a play.</small>' +
+    '<small>Street voices made with Kokoro. Bass viol by <a href="https://www.orch-idea.org/datasets/" target="_blank" rel="noopener">Kristina Wolfe, Orchidea</a>, edited and retuned under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</small></fieldset>'
   )
 }
 export function wireMixer(panel) {
@@ -204,6 +226,7 @@ export function wireMixer(panel) {
       slide.value = defaults.music
       slide.oninput()
     }
+    stopTune()
     score.skip()
     nowPlaying()
   }
@@ -211,16 +234,103 @@ export function wireMixer(panel) {
     slider.oninput = () => {
       const name = slider.dataset.level
       levels[name] = slider.valueAsNumber
-      if (ctx) channels[name].gain.setTargetAtTime(levels[name] / 75, ctx.currentTime, 0.035)
+      if (ctx) faders[name].gain.setTargetAtTime(levels[name] / 75, ctx.currentTime, 0.035)
       save()
       nowPlaying()
     }
   }
 }
+function environment(state) {
+  const e = surroundings(state)
+  e.tune = preferred(e, state)
+  e.progress = state.progress
+  return e
+}
+
+// Street performances, book previews and a company's rehearsal share one
+// player. A late stop from an old cue must never cut off its successor.
+export function stopTune() {
+  local?.stop()
+}
+export function playTune(id, style = 'air', offset = 0, actor = null) {
+  if (!active()) return () => {}
+  stopTune()
+  const channel = listener(ctx, channels.music, scene)
+  if (actor) channel.follow(actor)
+  const here = {
+    id, style, channel, until: Infinity, actor,
+    district: scene()?.district,
+    stop() {
+      if (local !== here) return
+      channel.stop()
+      local = null
+      score.stopBallad()
+    },
+  }
+  local = here
+  function begin() {
+    if (local !== here) return
+    if (!active() || !samples.instruments) return here.stop()
+    const length = performance(channel.input, samples, id, style, offset)
+    if (!(length > 0)) return here.stop()
+    here.until = ctx.currentTime + length
+    score.ballad(length)
+    log('tune', { id, style })
+  }
+  if (samples.instruments) begin()
+  else loading.instruments.then(begin)
+  return here.stop
+}
+
+export function stageCue(name) {
+  if (!active()) return
+  if (name === 'cough') cough(action, .48, -.52)
+  if (name === 'bow') {
+    action.play('cloth', .33, .24, .91)
+    action.play('timber', .15, .26, .81, .08)
+  }
+  if (name === 'page') action.play('page', .25, -.33)
+  if (name === 'stumble') {
+    action.play('wood', .41, -.23, .85)
+    action.play('timber', .34, -.12, .91, .097)
+  }
+  if (name === 'step') action.play('wood', .36, between(-.24,.24), between(.83,1.03))
+  log('stage', { name })
+}
+
+export function sayLine(line, actor = null, rank = 4) {
+  if (active()) voicesInTown.say(actor, line, rank)
+}
+
+function people(state, e) {
+  const t = ctx.currentTime
+  if (local) {
+    if (t > local.until) local = null
+    else if (local.district !== state.district || state.pressure || (local.actor && state.book)) stopTune()
+    else local.channel.update()
+  }
+  if (state.book) voicesInTown.stop()
+  else voicesInTown.tick()
+  if (t > neighboursAt) {
+    neighboursAt = t + .45
+    gathered = state.crowd?.() || 0
+  }
+  const inn = e.room === 'inn' || e.room === 'paulshead'
+  const level = inn ? .124 : !e.room && !e.ride && gathered >= 4 ? Math.min(.138, gathered * .009) : 0
+  const quiet = state.book || state.listening || t < hushUntil
+  chatter(quiet ? 0 : level)
+  if (t > patronsAt) {
+    patronsAt = t + between(9, 22)
+    if (t > 1 && !quiet && !local && e.trade === 'inn')
+      chuckle(channels.speech, samples, .23 * e.tradeGain, inn ? between(-.75, .75) : e.tradePan)
+  }
+}
+
 export function sound() {
   if (!active()) return
   const state = scene()
-  const e = surroundings(state)
+  const e = environment(state)
+  people(state, e)
   stage.update(e)
   if (last && e.id === last.id && !!last.room !== !!e.room) {
     if (e.id === 'helen') action.play('door', 0.31, -0.21, between(0.86, 1.04))
@@ -283,16 +393,47 @@ export function streetSound(name, amount, pan, source) {
     movement(name, env, material, source.speed || 0, 1, 1, amount * (env.room ? 0.108 : 0.29), pan)
     return
   }
+  if (name === 'hush' || name === 'warning') {
+    stopTune()
+    const t = ctx.currentTime
+    // Leave space for Rose, then bring the street back under the chase.
+    // Keep the music down until James has finished shouting.
+    const warning = name === 'warning'
+    hushUntil = t + (warning ? 2.8 : amount || 7)
+    score.ballad(warning ? 7.1 : hushUntil - t)
+    const gain = channels.world.gain
+    gain.cancelScheduledValues(t)
+    gain.setTargetAtTime(warning ? .31 : .11, t, .055)
+    gain.setTargetAtTime(1, hushUntil, .44)
+    log(name)
+    return
+  }
+  if (name === 'voice') return sayLine(source.speech.line, source, source.speech.priority)
+  if (name === 'song' || name === 'answer' || name === 'reckoning') {
+    const verse = { song: 'ned', answer: 'rose', reckoning: 'reckoning' }[name]
+    playTune('pawn', verse, 0, source)
+    log(name)
+    return
+  }
+  if (name === 'purse') {
+    action.play('leather', amount * .53, pan, between(1.08, 1.32))
+    action.play('clink', amount * .44, pan, between(1.3, 1.63), .026)
+    for (const f of [1780, 2270, 3680])
+      action.hit(f, f - 3, amount * .081, between(.109,.198), pan, between(0,.078))
+    log(name, { pan })
+    return
+  }
+  if (material(name, amount, pan, source, env)) {
+    log(name, { pan, surface: source?.surface })
+    return
+  }
   const effect = ['bump', 'wood', 'hurl', 'swish', 'paper', 'coin', 'whistle', 'cask', 'crate', 'thud'].includes(name)
   const mix = effect ? stage.input : channels.world
   amount *= effect ? 0.91 : env.room ? 0.29 : 0.84
   if (name === 'swim') return action.play('splash', amount, pan, between(0.7, 0.94))
-  if (name === 'latch') return action.play('door', 0.4, pan, between(0.91, 1.08))
-  if (name === 'cup') return action.play('clink', amount * 0.58, pan, between(1.03, 1.19))
   if (name === 'bump') action.play('cloth', amount * 0.33, pan)
   if (name === 'paper') action.play('page', amount * 0.29, pan)
-  if (name === 'song') score.ballad()
-  if (['hoof', 'wheel', 'snort', 'hen', 'goose', 'grunt', 'low', 'bleat'].includes(name)) amount *= 0.55
+  if (['wheel', 'hen', 'goose', 'grunt', 'low'].includes(name)) amount *= 0.55
   log(name)
   if (name === 'cask') {
     // Larger casks sound lower. The hoop rings briefly on a hard knock.
@@ -362,42 +503,6 @@ export function streetSound(name, amount, pan, source) {
     if (name === 'hurl') play(184, 92, 0.108, 0.26, 0.09)
   } else if (name === 'paper') {
     for (let k = 0; k < 7; k++) play(1120 + k * 203, 4900 - k * 241, 0.36, 0.21, k * 0.18, 'noise', 0.92)
-  } else if (name === 'water') {
-    play(350, 223, 0.12, 0.41, 0, 'noise', 0.67)
-    for (let i = 0; i < 5; i++) play(560 + i * 79, 993 + i * 121, 0.019, 0.078, i * 0.081)
-  } else if (name === 'hammer') {
-    for (const delay of [0, 0.24, 0.55]) {
-      play(395, 88, 0.035, 0.083, delay)
-      for (const f of [785, 1288, 1780, 2482]) play(f, f - 11, 0.044, 0.32, delay)
-    }
-  } else if (name === 'yard') {
-    for (const f of [124, 248, 296, 471, 708, 950]) play(f, f - 0.7, (0.093 * 155) / f, 4.6, 0)
-    play(506, 230, 0.15, 0.1, 0, 'noise')
-  } else if (name === 'song') {
-    const song = [
-      293.66, 392, 440, 523.25, 493.88, 392, 440, 392, 329.63, 293.66, 0, 293.66, 329.63, 392, 440, 493.88,
-      523.25, 587.33, 523.25, 440, 392, 0, 392, 440, 523.25, 440, 392, 329.63, 293.66, 261.63, 293.66,
-    ]
-    song.forEach((v, i) => {
-      if (v === 0) return
-      const t = 0.35 * i
-      if (samples.instruments) {
-        pluck(
-          bus,
-          samples,
-          i < 11 ? 'harp' : 'zither',
-          Math.round(69 + 12 * Math.log2(v / 440)),
-          start + t,
-          1.19,
-          amount * 0.35,
-          0,
-        )
-        if (i % 4 === 0) pluck(bus, samples, 'harp', i % 8 ? 55 : 50, start + t, 1.62, amount * 0.34, -0.1)
-        return
-      }
-      for (let h = 1; h <= 4; h++) play(v * h, v * h * 0.997, 0.135 / h, 0.87 / Math.sqrt(h), t)
-      if (i % 4 === 0) play(i % 8 ? 196 : 146.83, i % 8 ? 195.7 : 146.65, 0.114, 1.42, t)
-    })
   } else if (name === 'coin') {
     for (let j = 0; j < 4; j++) play(927 + j * 536, 926 + j * 536, 0.061, 0.47, j * 0.067)
   } else if (name === 'whistle') {
@@ -414,19 +519,10 @@ export function streetSound(name, amount, pan, source) {
       play(392, 118, 0.13, 0.193, t, 'triangle')
       play(865, 306, 0.61, 0.179, t, 'noise', 3)
     }
-  } else if (name === 'hoof') {
-    // An iron-shod hoof on stone: a dull knock with a short ring of the shoe.
-    const k = between(0.88, 1.14)
-    play(190 * k, 92 * k, 0.07, 0.07)
-    play(2400 * k, 900 * k, 0.11, 0.05, 0, 'noise', 3)
-    play(1530 * k, 1500 * k, 0.012, 0.09, 0.004, 'triangle')
   } else if (name === 'wheel') {
     // Iron tyres grinding and knocking over the cobbles.
     play(600, 300, 0.07, 0.3, 0, 'noise', 1.2)
     for (let i = 0; i < 3; i++) play(between(120, 170), 80, 0.035, 0.05, i * between(0.06, 0.12))
-  } else if (name === 'snort') {
-    play(520, 260, 0.12, 0.55, 0, 'noise', 0.9)
-    play(240, 180, 0.08, 0.22, 0.1, 'noise', 4)
   } else if (name === 'hen') {
     for (let i = 0; i < 4; i++) play(between(780, 950), between(600, 700), 0.035, 0.07, i * 0.11, 'triangle')
     play(1100, 620, 0.03, 0.26, 0.46, 'triangle')
@@ -446,14 +542,49 @@ export function streetSound(name, amount, pan, source) {
     play(150 * k, 105 * k, 0.09, 1.1, 0, 'sawtooth')
     play(300 * k, 210 * k, 0.03, 0.9, 0.05, 'triangle')
     play(700, 400, 0.04, 0.3, 0, 'noise', 2)
-  } else if (name === 'bleat') {
-    // A sheep's bleat: a wavering nasal note.
-    const k = between(0.9, 1.2)
-    for (let i = 0; i < 4; i++) play(330 * k, 300 * k, 0.05, 0.11, i * 0.09, 'sawtooth')
-    play(1200 * k, 900 * k, 0.02, 0.4, 0, 'noise', 4)
   } else play(3120, 1397, 0.61, 0.28, 0, 'noise')
 }
 
 export function findTone() {
   return active() ? { ctx, output: channels.steps } : null
+}
+
+// Opening the Rose from London reuses its context and four faders. The
+// standalone visit unlocks the same mixer on its first intentional input.
+export function roseSound(signal) {
+  let visit
+  function transfer(inside) {
+    quiet = inside
+    if (!ctx) return
+    for (const node of Object.values(channels)) {
+      node.gain.cancelScheduledValues(ctx.currentTime)
+      node.gain.setTargetAtTime(inside ? 0 : 1, ctx.currentTime, .06)
+    }
+  }
+  function unlock(e) {
+    if (e.code === 'KeyM' || e.metaKey || e.ctrlKey || e.altKey || muted || document.hidden) return
+    if (!enabled) start(true)
+    else if (ctx.state !== 'running') resume()
+  }
+  if (!scene) {
+    for (const event of ['pointerdown', 'keydown', 'touchend'])
+      window.addEventListener(event, unlock, { signal, capture: true, passive: true })
+    document.addEventListener('visibilitychange', () => enabled && respond(), { signal })
+  }
+  stopTune()
+  voicesInTown?.stop()
+  transfer(true)
+  signal.addEventListener('abort', () => {
+    visit?.close()
+    transfer(false)
+  }, { once: true })
+  return {
+    tick(...args) {
+      if (!active()) return
+      visit ??= playhouse(ctx, samples, noise, faders)
+      visit.update(...args)
+    },
+    status: () => muted ? 'Muted' : enabled ? 'Sound on' : 'Sound off',
+    toggle: toggleSound,
+  }
 }

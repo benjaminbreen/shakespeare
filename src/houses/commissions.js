@@ -131,6 +131,14 @@ export function commissions(game, state, store) {
   function talk(g, m) {
     const who = m.card
     function speak(line, choices = []) {
+      if (who.id === 'ruth' && line === who.line) {
+        game.sayLine(line)
+        choices.push(['Let me hear the fourth part', () => {
+          g.writing.learnTune('fourth', 'Windsor')
+          game.playTune('fourth', 'quartet')
+          close()
+        }])
+      }
       g.focus = m
       display('speech', who.trade, who.name, '<p>“' + line + '”</p>', [...choices, ['Take leave', close]])
     }

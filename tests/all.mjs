@@ -60,6 +60,7 @@ const groups = {
     ['places', node('places.mjs')],
     ['light', node('light.mjs')],
     ['hearing', node('hearing.mjs')],
+    ['sound-scenes', node('sound-scenes.mjs')],
     ['web', node('web.mjs')],
     ['title', node('title.mjs')],
     ['front', node('front.mjs')],

@@ -26,7 +26,8 @@ try {
         contentType: 'text/html',
         body: `<style>body{margin:0}button{background:none;border:0;font:inherit}</style><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><main id="hud"></main>`,
       })
-    if (!/^\/(node_modules\/three|src\/writing)\//.test(path)) return route.abort()
+    if (!/^\/(node_modules\/three|src\/writing)\//.test(path) &&
+        !['/src/audio/tunes.js', '/src/audio/airs.js'].includes(path)) return route.abort()
     await route.fulfill({ contentType: 'text/javascript', body: await readFile('.' + path) })
   })
   await page.goto('https://local.invalid/')

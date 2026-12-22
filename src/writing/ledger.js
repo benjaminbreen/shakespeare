@@ -1,6 +1,7 @@
 import { people as speakers, gifts } from './life/characters.js'
 import { newLife, readLife } from './life/trade.js'
 import { julianDate } from './skyday.js'
+import { music, musicLabel, spoken, tune, tuneOf } from './tunes.js'
 
 export const numbers = ['I', 'II', 'III', 'IV', 'V']
 export const titleKeys = {
@@ -216,18 +217,24 @@ export function timeOf(s) {
 }
 export function script(p) {
   const text = [p.title, p.genre + ' · ' + p.setting, p.theme, p.conflict]
+  const musicUsed = new Set()
   p.acts.forEach((act, i) => {
     text.push('', 'ACT ' + numbers[i], act.text)
     act.scenes.forEach((s, j) => {
       text.push('', 'Scene ' + (j + 1) + ' · ' + s.title, s.action, '')
-      for (const l of s.lines)
+      for (const l of s.lines) {
+        if (l.tune) musicUsed.add(tune(l.tune))
         text.push(
           (s.roles[l.speaker].name || 'Player').toUpperCase() +
             '  ' +
-            (l.gesture === 'speak' ? l.text : '[' + l.text + ']'),
+            (l.tune ? '[' + musicLabel(l) + ']  ' : '') +
+            (spoken(l) || !l.text ? l.text : '[' + l.text + ']'),
         )
+      }
     })
   })
+  if (musicUsed.size)
+    text.push('', 'Music', ...Array.from(musicUsed, (t) => t.title + ' · ' + t.source))
   if (p.sources.length)
     text.push(
       '',
@@ -292,8 +299,14 @@ function portableLedger(raw) {
   }
   const bool = choose(true, false)
   const speaker = choose(0, 1)
-  const gesture = choose('speak', 'double', 'stumble', 'shrug', 'bow', 'silent', 'angry')
-  const line = record({ speaker, text, gesture })
+  const gestures = ['speak', 'double', 'stumble', 'shrug', 'bow', 'silent', 'angry']
+  const gesture = choose(...gestures)
+  const line = record({
+    speaker,
+    text,
+    gesture: choose(...gestures, ...Object.keys(music)),
+    tune: optional(id),
+  })
   const actor = choose('constable', 'alice', 'burbage', 'ned', 'bess', 'hal', 'kit', 'anne')
   const role = record({ name: text, motive: text })
   const improv = record({ id, title: text, text, speaker, gesture, kept: bool, adopted: bool })
@@ -354,7 +367,7 @@ function portableLedger(raw) {
     id,
     title: text,
     text,
-    kind: choose('note', 'place', 'voice', 'person', 'text', 'packet', 'observation', 'gesture'),
+    kind: choose('note', 'place', 'voice', 'person', 'text', 'packet', 'observation', 'gesture', 'tune'),
     tags: list(text, 128),
     source: optional(text),
     witness: optional(text),
@@ -425,8 +438,19 @@ function portableLedger(raw) {
   )
   distinct(state.plays)
   distinct(state.book)
+  const known = new Set()
+  for (const entry of state.book) {
+    if (entry.kind !== 'tune') continue
+    const air = tuneOf(entry)
+    requireField(air)
+    known.add(air.id)
+  }
   for (const p of state.plays) {
     distinct(p.acts.flatMap((a) => a.scenes))
+    for (const a of p.acts)
+      for (const scene of a.scenes)
+        for (const l of scene.lines)
+          requireField(Object.hasOwn(music, l.gesture) ? known.has(l.tune) : l.tune === undefined)
     p.edits ??= {}
     if (p.confirmed === undefined) {
       // Earlier saves had an implicit Comedy, even when no play had been started.

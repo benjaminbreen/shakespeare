@@ -260,12 +260,15 @@ export function story(town, announce) {
         effect('song', Ned)
         score.beat = 1
       } else if (age > 4.32 && score.beat === 1) {
+        effect('answer', Rose)
         speak(Rose, 'His cloak bought bread, his crown bought ale…', 'singing', 'call', 3.46, 4, James)
         score.beat++
       } else if (age > 7.94 && score.beat === 2) {
+        effect('reckoning', Ned)
         speak(Ned, '…his shirt shall pay the reckoning!', 'apparel', 'call', 3.41, 4, James)
         score.beat++
       } else if (age > 11.48 && score.beat === 3) {
+        effect('warning', Rose)
         speak(Rose, 'Have a care for your purses, good people!', 'singing', 'call', 3.01, 4, James)
         score.beat++
       } else if (age > 14.65 && score.beat === 4) {

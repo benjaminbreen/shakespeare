@@ -1,3 +1,4 @@
+import { playTune } from '../sound.js'
 import { bankViews, bankStops } from '../world/sites.js'
 import { undercroft } from '../bankside/undercroft.js'
 import { strand } from '../bankside/strand.js'
@@ -55,7 +56,8 @@ export let heard = false,
   read = false
 
 // The Crow predates the generated houses and has its own room boundary.
-const crow = { key: 'inn', name: 'The Crow' }
+const [counterX, counterZ] = toWorld(-11, 13)
+const crow = { key: 'inn', name: 'The Crow', musician: { x: counterX, z: counterZ } }
 const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
 // Ground collision uses the same detailed shells for both sides of a house.
 function open(x, z, r, height) {
@@ -499,6 +501,13 @@ function speak(m, reply = false) {
         [b, () => speak(m, true)],
         ['Leave', close],
       ]
+  const song = { stair: 'penny', host: 'ordinary', player: 'pawn' }[m.line]
+  if (song && !reply)
+    responses.splice(1, 0, ['Ask for a tune', () => {
+      close()
+      G.writing.learnTune(song, 'Bankside · ' + name)
+      playTune(song, m.line === 'stair' ? 'whistle' : 'air', 0, m)
+    }])
   if (m.line === 'player' && reply) {
     heard = true
     responses[0] = [

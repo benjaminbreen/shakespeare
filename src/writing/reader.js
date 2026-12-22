@@ -36,6 +36,7 @@ const sections = {
   all: 'All entries',
   voice: 'Voices',
   gesture: 'Gestures',
+  tune: 'Tunes',
   person: 'People',
   place: 'Places',
   observation: 'Sights',
@@ -132,6 +133,7 @@ export function entries(book, { section, sort, search }) {
 const topics = {
   all: 'All',
   voice: 'Voices',
+  tune: 'Tunes',
   gesture: 'Gestures',
   world: 'World',
   ideas: 'Ideas',
@@ -210,6 +212,7 @@ export function createReader({
   close,
   cityAction,
   sound,
+  stopPreview,
   returning,
 }) {
   const prefs = preferences(),
@@ -276,7 +279,7 @@ export function createReader({
     const menu = {
       ...topics,
       ...Object.fromEntries(
-        categories.filter((c) => c !== 'gestures' && c !== 'dialogue').map((c) => ['subject-' + c, cap(c)]),
+        categories.filter((c) => !['gestures', 'dialogue', 'tunes'].includes(c)).map((c) => ['subject-' + c, cap(c)]),
       ),
       'subject-dialogue': 'Dialogue',
       note: 'My notes',
@@ -351,7 +354,7 @@ export function createReader({
     if (current.only && !isEvidence()) rows = rows.filter(({ e }) => tier(e) === current.only)
     el.innerHTML =
       rows.map(row).join('') ||
-      `<div class="cb-empty">${engraving('quill')}<p>${current.search ? 'No entries match this search.' : current.section === 'gesture' ? 'Keep a reaction with K after bumping shoulders in Cheapside.' : current.section === 'voice' ? 'Linger near a conversation in Cheapside or keep a line when you speak to someone.' : 'Nothing collected here yet.'}</p>${mark('clear', 'Show all entries', 'Show all entries')}</div>`
+      `<div class="cb-empty">${engraving('quill')}<p>${current.search ? 'No entries match this search.' : current.section === 'tune' ? 'Listen to the singers in Cheapside or buy the ballad of two wives at the bookstall by St Paul’s.' : current.section === 'gesture' ? 'Keep a reaction with K after bumping shoulders in Cheapside.' : current.section === 'voice' ? 'Linger near a conversation in Cheapside or keep a line when you speak to someone.' : 'Nothing collected here yet.'}</p>${mark('clear', 'Show all entries', 'Show all entries')}</div>`
     el.scrollTop = current.offset
     if (show && selected() < 0) {
       show = false
@@ -428,6 +431,7 @@ export function createReader({
     if (c && prefs.detail === 'paper') paintBinding(c, { single: true, dark: false })
   }
   function detail(direction = 0) {
+    stopPreview()
     const side = $('.cb-side')
     const j = selected(),
       e = rows[j]?.e
@@ -437,7 +441,7 @@ export function createReader({
     $('.cb-index').inert = short() && show
     if (!show || !e) return
     const paper = prefs.detail === 'paper'
-    const picture = tier(e) === 'special' || subjects(e)[0] === 'secrets' ? woodcut(e) : glyph(e)
+    const picture = tier(e) === 'special' || e.kind === 'tune' || subjects(e)[0] === 'secrets' ? woodcut(e) : glyph(e)
     const benefit = advantage(e)
     const parts = e.packet ? Object.entries(e.packet).filter(([, v]) => v) : []
     const ref = { alice: 'order', 'person-kyd': 'revenge', 'person-burbage': 'burbage' }[e.id] || e.id
@@ -470,10 +474,12 @@ export function createReader({
     <div class="cb-print">${!isEvidence() && getState().settings.learn ? button('read:art', picture, '', 'title="About the illustration" aria-label="About the illustration"') : picture}</div>
     <div class="cb-kicker">${esc([isEvidence() ? 'Evidence' : marks[tier(e)] + ' ' + cap(tier(e)), isEvidence() ? '' : subjects(e).map(cap).join(' · '), e.place].filter(Boolean).join(' · '))}</div>
     <h2>${esc(e.title)}</h2>
+    ${e.kind === 'tune' ? button('listen', '▶ Listen', 'cb-listen', 'aria-pressed="false"') : ''}
     ${e.quote ? '<blockquote>' + esc(e.quote) + '</blockquote>' : ''}
     <p class="cb-extract">${esc(e.kind === 'voice' ? '“' + e.text + '”' : e.text)}</p>
     ${isEvidence() ? '' : `<p class="cb-source">${esc([e.source, e.acquired === 'Example' && /example/i.test(e.source) ? '' : e.acquired].filter(Boolean).join(' · '))}</p>`}
     ${tags ? '<div class="cb-tags">' + tags + '</div>' : ''}
+    ${e.kind === 'tune' ? '<p class="cb-extra">In Muse, open Lines and choose ＋ Music. Write a verse to this tune, bring a player on, or try it as a dance.</p>' : ''}
     ${benefit ? `<p class="cb-extra">✦ ${esc(benefit)}</p>` : ''}
     ${parts.length ? `<details class="cb-parts"><summary>❖ ${parts.length} ideas for a play</summary>${parts.map(([k, v]) => `<p><strong>${esc(titleKeys[k] || cap(k))}</strong> · ${esc(v)}</p>`).join('')}</details>` : ''}
     <div class="cb-reading">${study}</div>

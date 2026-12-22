@@ -417,6 +417,15 @@
   margin-top: 0.66em;
   color: var(--honey);
 }
+.cb-text > button.cb-listen {
+  margin: 0 0 0.25em;
+  padding: 0.4em 1em;
+  border: 1px solid currentColor;
+  min-width: 7em;
+}
+.cb-text > button.cb-listen[aria-pressed='true'] {
+  color: var(--red);
+}
 .cb .cb-print {
   display: grid;
   place-items: center;

@@ -254,7 +254,9 @@ export function town(spec) {
     world.dismiss(s)
     crowdChanged()
   }
-  // Sounds and marks on the ground, heard from where Will's figure stands.
+  // Aboard the wherry the root's local position is a seat, not a point
+  // on the shore. Both banks keep simulating their own street sounds.
+  const listenerPosition = new T.Vector3()
   function effect(name, s, volume = 1) {
     // Will runs into something, or comes down hard: the view feels it.
     if (s === will && name === 'thud') jolt(0.55 * volume)
@@ -263,9 +265,10 @@ export function town(spec) {
     if (name === 'launch' || name === 'land' || name === 'scuff' || name === 'rung') {
       footfall(name, s)
     } else {
-      const d = distance(s, actor.root.position)
-      const x = s.x - actor.root.position.x,
-        z = s.z - actor.root.position.z
+      const p = will.away ? actor.root.getWorldPosition(listenerPosition) : actor.root.position
+      const d = distance(s, p)
+      const x = s.x - p.x,
+        z = s.z - p.z
       const yaw = ui.heading()
       if (d < 17)
         streetSound(name, volume / (1 + 0.188 * d), clamp((x * cos(yaw) + z * sin(yaw)) * 0.22, -0.89, 0.89), s)
@@ -606,11 +609,16 @@ export function town(spec) {
   }
   // Once per drawn frame: whether the place's guides show, the line Will
   // hears best (returned for the place to show), and which figures show.
+  const voiced = new WeakSet()
   function update(cam, mode, hidden) {
     const shown = !mode && !hidden
     aim(shown)
     if (mode) return null
     const s = world.caption()
+    if (s && !will.away && !voiced.has(s.speech)) {
+      voiced.add(s.speech)
+      effect('voice', s)
+    }
     if (!shown) return null
     for (const a of onStreet) {
       if (!figures[a.index]) continue

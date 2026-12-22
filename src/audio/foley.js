@@ -1,4 +1,5 @@
 import { takes } from './takes.js'
+import { london } from './london-takes.js'
 import { clamp } from './environment.js'
 
 export function between(lo, hi) {
@@ -71,8 +72,10 @@ export function acoustics(ctx, output) {
       if (key === last) return
       last = key
       const t = ctx.currentTime
-      room.setTargetAtTime(env.room ? 0.86 : env.narrow * 0.58, t, 0.056)
-      arch.setTargetAtTime(env.arch * 1.02 + (env.room ? 0.046 : env.narrow * 0.18), t, 0.083)
+      const hall = ['hall', 'bay', 'gallery', 'presence', 'kitchen-court'].includes(env.room)
+      const small = ['chamber', 'closet', 'lodging'].includes(env.room)
+      room.setTargetAtTime(env.room ? (small ? 0.43 : 0.86) : env.narrow * 0.58, t, 0.056)
+      arch.setTargetAtTime(env.arch * 1.02 + (hall ? 0.64 : env.room ? 0.046 : env.narrow * 0.18), t, 0.083)
     },
   }
 }
@@ -81,7 +84,7 @@ export function acoustics(ctx, output) {
 // The little fades also cover MP3 padding differences between browsers.
 export function voices(ctx, samples, noise, out) {
   const last = {}
-  function place(src, volume, pan, at, length, attack, release, offset, muffled) {
+  function place(src, volume, pan, at, length, attack, release, offset, cutoff) {
     const g = ctx.createGain(),
       seat = ctx.createStereoPanner()
     seat.pan.value = Math.max(-1, Math.min(1, pan))
@@ -89,9 +92,9 @@ export function voices(ctx, samples, noise, out) {
     g.gain.linearRampToValueAtTime(volume, at + attack)
     g.gain.setValueAtTime(volume, at + length - release)
     g.gain.linearRampToValueAtTime(0, at + length)
-    if (muffled) {
+    if (cutoff) {
       const soft = ctx.createBiquadFilter()
-      soft.frequency.value = 3450
+      soft.frequency.value = cutoff
       soft.Q.value = -2
       src.connect(soft).connect(g)
     } else src.connect(g)
@@ -99,15 +102,16 @@ export function voices(ctx, samples, noise, out) {
     src.start(at, offset)
     src.stop(at + length + 0.005)
   }
-  function play(name, gain, pan = 0, pitch = 1, delay = 0) {
-    if (!samples.footwork || !takes[name] || gain < 0.001) return false
-    const choices = takes[name]
+  function play(name, gain, pan = 0, pitch = 1, delay = 0, cutoff = 0) {
+    const buffer = london[name] ? samples.london : samples.footwork
+    const choices = london[name] || takes[name]
+    if (!buffer || !choices || gain < 0.001) return false
     let n = Math.floor(Math.random() * choices.length)
     if (n === last[name]) n = (n + 1) % choices.length
     last[name] = n
     const [offset, len] = choices[n]
     const source = ctx.createBufferSource()
-    source.buffer = samples.footwork
+    source.buffer = buffer
     source.playbackRate.value = pitch
     place(
       source,
@@ -118,11 +122,11 @@ export function voices(ctx, samples, noise, out) {
       0.003,
       Math.min(0.035, len * 0.21),
       offset,
-      name === 'grass' || name === 'leaves',
+      cutoff || (name === 'grass' || name === 'leaves' ? 3450 : 0),
     )
     return true
   }
-  function hit(f, to, gain, len, pan = 0, delay = 0, q = 0) {
+  function hit(f, to, gain, len, pan = 0, delay = 0, q = 0, attack = 0.024) {
     if (gain < 0.0001) return
     const t = ctx.currentTime + delay,
       g = ctx.createGain(),
@@ -139,7 +143,7 @@ export function voices(ctx, samples, noise, out) {
     node.frequency.setValueAtTime(f, t)
     node.frequency.exponentialRampToValueAtTime(to, t + len)
     g.gain.setValueAtTime(0.00001, t)
-    g.gain.linearRampToValueAtTime(gain, t + Math.min(0.024, len * 0.081))
+    g.gain.linearRampToValueAtTime(gain, t + Math.min(attack, len * 0.081))
     g.gain.exponentialRampToValueAtTime(0.00001, t + len)
     seat.pan.value = Math.max(-1, Math.min(1, pan))
     node.connect(g).connect(seat).connect(out)

@@ -13,7 +13,18 @@ const descriptions = {
   'Revenge tragedy': 'An old injury calls for blood.',
   'Free invention': 'A form of your own.',
 }
-export const hasLines = (q) => !!q?.lines.some((l) => l.text.trim())
+export const hasLines = (q) => !!q?.lines.some((l) => l.tune || l.text.trim())
+// One fifth for the four choices, then sixteen points per act. Additional
+// scenes and repeated rehearsals cannot make up for an empty act.
+export function draftProgress(play) {
+  let points = play.confirmed * 5
+  for (const act of play.acts) {
+    if (act.text.trim()) points += 4
+    if (act.scenes.some((scene) => scene.action.trim())) points += 4
+    if (act.scenes.some(hasLines)) points += 8
+  }
+  return points / 100
+}
 export const canWrite = (q) =>
   hasLines(q) ||
   !!(

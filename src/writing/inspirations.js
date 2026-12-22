@@ -6,6 +6,7 @@ export const categories = [
   'secrets',
   'dialogue',
   'gestures',
+  'tunes',
   'objects',
   'texts',
   'memories',
@@ -30,6 +31,7 @@ const byKind = {
   place: 'places',
   voice: 'dialogue',
   gesture: 'gestures',
+  tune: 'tunes',
   text: 'texts',
   note: 'memories',
   packet: 'texts',
@@ -41,6 +43,7 @@ const terms = {
   secrets: /^(secrets?|stolen|theft|confidence|conspiracy|eavesdropping|spy|rumou?rs?)$/,
   dialogue: /^(dialogue|speech|voice|line|quotation)$/,
   gestures: /^(gestures?|movement|motion)$/,
+  tunes: /^(tunes?|music|songs?)$/,
   objects: /^(objects?|animals?|nature|props?|flowers?|snail|parrot)$/,
   texts: /^(texts?|letter|manuscript|playbook|book|poem|pamphlet|libel)$/,
   memories: /^(memory|memories|experience|note|recollection|rehearsal)$/,
@@ -168,6 +171,13 @@ export function catalogue(
   const counts = { ordinary: 0, rare: 0, special: 0 },
     used = new Map()
   for (const ref of play.sources || []) if (ref.id) used.set(ref.id, (used.get(ref.id) || 0) + 1)
+  for (const act of play.acts || [])
+    for (const scene of act.scenes)
+      for (const line of scene.lines) {
+        if (!line.tune) continue
+        const id = 'tune-' + line.tune
+        used.set(id, (used.get(id) || 0) + 1)
+      }
   const terms = normal(search).trim().split(/\s+/).filter(Boolean)
   const order =
     sort === 'auto'

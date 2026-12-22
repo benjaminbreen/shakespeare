@@ -1,5 +1,6 @@
 import { advanceRooms, finishRooms, startRooms } from './house-life.js'
 // One frame of the game, in a fixed order.
+import { hearMusic } from './hearing.js'
 import { sound } from '../sound.js'
 import { G, $, params, min } from './session.js'
 import { cam, draw, lite, pace, refit } from './stage.js'
@@ -113,6 +114,7 @@ function render(now) {
   nearby()
   hud(dt)
   chart(dt)
+  hearMusic()
   // A press is a drag only once it has moved. Until then it may be a click on the note.
   tips.update(now / 1000, !!G.drag && G.drag.travel >= 7)
   sound()

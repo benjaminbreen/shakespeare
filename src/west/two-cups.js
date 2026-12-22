@@ -327,6 +327,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
   }
   function settle(how) {
     if (how !== lost) streetSound('cup', 0.98, -0.26)
+    else streetSound('hush', 7, 0)
     book.result = how
     people.stranger.leftAt = s.t
     const text = {

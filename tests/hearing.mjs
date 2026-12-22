@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { ledgerIn } from './writing/stored.mjs'
 
 const live = process.argv.includes('live'),
   safari = process.argv.includes('webkit')
@@ -51,16 +52,12 @@ try {
       let frame = 0,
         queue = []
       window.mixdown = c
+      // Instruments read the clock on the output node itself.
+      Object.defineProperty(c, 'currentTime', { get: () => frame / 30 })
+      c.resume = async () => {}
       window.AudioContext = class {
         constructor() {
-          return new Proxy(c, {
-            get(o, k) {
-              if (k === 'currentTime') return frame / 30
-              if (k === 'resume') return () => Promise.resolve()
-              const v = o[k]
-              return typeof v === 'function' ? v.bind(o) : v
-            },
-          })
+          return c
         }
       }
       window.requestAnimationFrame = (f) => queue.push(f)
@@ -76,7 +73,7 @@ try {
   if (!live) await advance(3)
   assert.equal((await sound()).enabled, false)
   await page.keyboard.down('w')
-  await page.waitForFunction(() => window.soundCheck().samples.length === 2, null, {
+  await page.waitForFunction(() => ['footwork', 'instruments', 'consort', 'london', 'calls'].every(k => window.soundCheck().samples.includes(k)), null, {
     polling: 80,
     timeout: 15000,
   })
@@ -89,6 +86,7 @@ try {
     assert.equal((await sound()).context, 'running')
     await key('h')
     await page.waitForTimeout(420)
+    await page.locator('.mix').scrollIntoViewIfNeeded()
     await page.screenshot({ path: 'review/mixer.jpg' })
     const slide = page.locator('[data-level=music]')
     await slide.evaluate((el) => {
@@ -96,6 +94,11 @@ try {
       el.dispatchEvent(new Event('input', { bubbles: true }))
     })
     assert.equal((await sound()).levels.music, 30)
+    await page.locator('[data-level=speech]').evaluate((el) => {
+      el.value = '0'
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    assert.equal((await sound()).levels.speech, 0)
     const current = (await sound()).music.title
     await page.locator('#nextAir').click()
     if (!safari)
@@ -111,9 +114,10 @@ try {
     await key('w')
     assert.equal((await sound()).enabled, false)
     assert.equal((await sound()).levels.music, 30)
+    assert.equal((await sound()).levels.speech, 0)
     await key('m')
     await page.waitForFunction(
-      () => window.soundCheck().context === 'running' && window.soundCheck().samples.length === 2,
+      () => window.soundCheck().context === 'running' && ['footwork', 'instruments', 'consort', 'london', 'calls'].every(k => window.soundCheck().samples.includes(k)),
     )
     console.log(
       'First input, samples, footfall, mixer, saved mute, saved balance and restart passed.',
@@ -133,6 +137,7 @@ try {
     await walk(75)
     await key('e')
     await advance(391)
+    assert((await ledgerIn(page)).book.some(e => e.id === 'tune-casement'))
     await key('Escape')
     await advance(20)
     await key('b')
@@ -141,13 +146,12 @@ try {
     await walk(81)
     await key('b')
     await key('7')
-    await move(2.34, -25.1, 0)
+    // At 6.3 m/s leave room to land and reverse before the conduit.
+    await move(2.34, -20.25, 0)
     await walk(58)
     await page.keyboard.down('Shift')
     await page.keyboard.down('w')
-    // A short run-up: at 6.3 m/s a longer one carries the leap into the
-    // wall ahead, and a man stopped by a wall has no way on to skid with.
-    await advance(16)
+    await advance(34)
     await key('Space')
     await advance(29)
     await page.keyboard.up('w')

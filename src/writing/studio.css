@@ -734,6 +734,28 @@
 .studio .cue .tools select {
   max-width: 42%;
 }
+.studio .cue .tune-tools {
+  margin: 0.24rem 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+.studio .tune-tools :is(button, select) {
+  color: var(--gold);
+  min-height: 36px;
+}
+.tune-tools [data-phrase] {
+  white-space: nowrap;
+}
+.tune-tools [aria-current] {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.studio .cue .tune-tools select {
+  max-width: min(100%, 18rem);
+  text-overflow: ellipsis;
+  border: 1px solid var(--rule);
+}
 @media (max-width: 800px), (max-height: 530px) {
   .drag-help {
     display: none;

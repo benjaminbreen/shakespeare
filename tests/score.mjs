@@ -14,10 +14,26 @@ try {
     const c = new OfflineAudioContext(2, 1, 32000)
     window.samples = {
       instruments: await c.decodeAudioData(await (await fetch('/art/instruments.mp3')).arrayBuffer()),
+      consort: await c.decodeAudioData(await (await fetch('/art/consort.mp3')).arrayBuffer()),
     }
+    if (Math.abs(window.samples.consort.duration - 122) > 0.1) throw Error('Incomplete consort samples')
     const { pieces } = await import('/src/audio/consort.js')
+    // A failed optional download must leave each new voice playable.
+    const fallback = { instruments: window.samples.instruments }
+    for (const piece of pieces) {
+      for (let i = 0; i < piece.bars; i++) piece.playBar(c.destination, fallback, i, i * piece.barSeconds)
+    }
+    const { airs } = await import('/src/audio/airs.js')
+    for (const [id, { pulse, meter, melody, bass }] of Object.entries(airs)) {
+      const piece = pieces.find((p) => p.id === id)
+      if (pulse * meter !== piece.barSeconds || melody.length !== meter * bass.length)
+        throw Error('The collected tune differs in length from the score ' + id)
+    }
+    const fourth = pieces.find((p) => p.id === 'fourth')
+    for (let i = 0; i < 8; i++) fourth.playTrio(c.destination, window.samples, i, i * fourth.barSeconds)
     return pieces.map((p) => p.id)
   })
+  assert.equal(new Set(ids).size, 12)
   for (const id of ids) {
     const result = await page.evaluate(
       async ({ id, render }) => {
@@ -34,7 +50,10 @@ try {
           },
         })
         const music = musicians(ctx, c.destination, window.samples)
-        for (; clock < length + 6; clock += 0.25) music.tick({ tune: id })
+        for (; clock < length + 6; clock += 0.25) {
+          music.tick({ tune: id, progress: clock / length })
+          if (clock === 2 && music.state().id !== id) throw Error('Wrong opening air for ' + id)
+        }
         const { end, due, bar, title } = music.state()
         if (title || bar !== piece.bars || due - end < 38 || due - end > 80)
           throw Error('Unexpected rest ' + id)
@@ -61,11 +80,22 @@ try {
         clock = due - 0.1
         music.tick({ tune: id })
         if (music.state().title) throw Error('Missing gap')
-        for (let i = 0; i < 3; i++) {
+        for (let i = 1; i < pieces.length; i++) {
           clock = music.state().due + 0.05
           music.tick({ tune: id })
           sequence.push(music.state().id)
         }
+        clock = music.state().due + 0.05
+        music.tick({ tune: sequence.at(-1) })
+        if (music.state().id === sequence.at(-1)) throw Error('Repeated across two turns')
+        music.skip()
+        music.ballad(18)
+        clock += 16
+        music.tick({ tune: id })
+        if (music.state().title) throw Error('Overplayed a ballad')
+        music.stopBallad()
+        music.tick({ tune: id })
+        if (!music.state().title) throw Error('Did not restore the score')
         return { name: piece.title, length, peak, rms: Math.sqrt(power / a.length), sequence, data }
       },
       { id, render: process.argv.includes('export') },
@@ -99,7 +129,7 @@ try {
       ])
       assert.equal(q.status, 0)
     }
-    assert.equal(new Set(result.sequence).size, 4)
+    assert.deepEqual([...result.sequence].sort(), [...ids].sort())
     assert(result.peak < 0.98 && result.rms > 0.006 && result.rms < 0.16)
   }
 } finally {

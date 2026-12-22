@@ -1,5 +1,6 @@
 import { tier, subjects } from './inspirations.js'
 import { titleKeys } from './ledger.js'
+import { spoken } from './tunes.js'
 
 // Game rules for a rehearsal. The same rule supplies the hint in the book
 // and evaluates the words, choice of play and particular performer on stage.
@@ -115,8 +116,10 @@ function currentWords(play, scene, pair) {
     put('Role ' + (i + 1), role.name, [pair[i]])
     put('Motive', role.motive, [pair[i]])
   })
-  for (const line of scene.lines)
-    put(line.gesture === 'speak' ? 'Speech' : 'Direction', line.text, [pair[line.speaker]])
+  for (const line of scene.lines) {
+    put(spoken(line) ? 'Speech' : 'Direction', line.text, [pair[line.speaker]])
+    if (line.gesture === 'song') put('Song words', line.text, [pair[line.speaker]])
+  }
   return words
 }
 

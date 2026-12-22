@@ -1,0 +1,40 @@
+Shakespeare in Trouble
+The street voices
+
+The English calls and the three lines of the Cheapside ballad were
+synthesized locally from the game's dialogue using Kokoro-82M v1.0.
+The actors, their delivery and pronunciations are imagined. For the
+performance by Ned and Rose, Praat reshapes the pitch and length of
+the syllables to fit the game's original melody. There is no online
+speech service. The script and clip timings live in scripts/audio/calls.py
+and src/audio/calls.js. The crowd uses filtered fragments of the same
+voices. Coughs are synthesized in the browser.
+
+Kokoro-82M, hexgrad, Apache 2.0
+https://huggingface.co/hexgrad/Kokoro-82M
+https://www.apache.org/licenses/LICENSE-2.0
+Model files and voices from the Kokoro ONNX distribution
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
+
+To regenerate calls.mp3 and its index, install kokoro-onnx 0.6.1,
+numpy, scipy and praat-parselmouth 0.4.7 in a Python 3.12 environment.
+Put kokoro-v1.0.onnx and voices-v1.0.bin in a working directory outside
+the game. With FFmpeg available, run scripts/audio/calls.py with the
+path to that directory. The script caches unedited takes there.
+
+Musical sources
+
+Greensleeves. The ballad was entered in the Stationers' Register in
+September 1580. See William Ballet's lute book, Trinity College Dublin,
+MS 408, and the account of the sources at
+https://www.hymnologyarchive.com/what-child-is-this-greensleeves
+https://en.wikisource.org/wiki/Journal_of_English_and_Germanic_Philology/Volume_18/The_Date,_Authors,_and_Contents_of_A_Handfull_of_Pleasant_Delights
+
+The Carman's Whistle. Adapted from the opening of the traditional tune
+set by William Byrd, in My Ladye Nevells Booke (1591) and the Fitzwilliam
+Virginal Book. The game uses its own accompaniment.
+https://en.wikisource.org/wiki/A_Dictionary_of_Music_and_Musicians/Carman%27s_Whistle
+https://sca.uwaterloo.ca/sca/Hendricks/Renaiss/carmans.pdf
+
+All other melodies are original to the game. The particular performers,
+encounters, arrangements and words on the printed sheet are fictional.

@@ -26,6 +26,16 @@ const crown =
 const moon = ink('M101 6A33 33 0 1 0 121 49Q78 58 101 6M106 16l2 10 9 2-9 2-2 9-2-9-9-2 9-2Z')
 const tinyQuill = `<g transform="translate(30 -1) scale(.78 .7)">${engraving('quill')}</g>`
 const emblems = {
+  air:
+    repeat(5, (i) => path(`M10 ${34 + i * 9}Q67 ${30 + i * 9} 134 ${34 + i * 9}`, 1.35)) +
+    path('M17 25V79M22 25V79M22 42Q45 24 30 51Q45 74 22 60M26 45L22 51L26 57', 2.3) +
+    [62, 48, 44, 35, 39, 48].map((y, i) => {
+      const x = 45 + i * 15
+      return ink(`M${x - 5} ${y}l6 -5 5 5 -6 5Z`) + path(i < 3
+        ? `M${x + 5} ${y}v-24`
+        : `M${x - 5} ${y}v24`, 1.8)
+    }).join('') +
+    path('M131 34V70M135 34V70', 2.3),
   dream:
     moon +
     path(
@@ -73,6 +83,7 @@ export const motif = (e) => {
       secrets: 'lock',
       dialogue: 'ear',
       gestures: 'gesture',
+      tunes: 'air',
       objects: 'daisies',
       texts: 'order',
       memories: 'quill',

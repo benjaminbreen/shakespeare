@@ -28,7 +28,7 @@ for (const [source, script, cssSource] of [
   const images = {}
   let licenses = readFileSync('node_modules/three/LICENSE', 'utf8')
   for (const name of readdirSync('public/art')) {
-    if (name.endsWith('.mp3') && source !== 'index.html') continue
+    if (name.endsWith('.mp3') && source === 'lab.html') continue
     const file = readFileSync('public/art/' + name)
     if (name.endsWith('.txt')) licenses += '\n' + file.toString()
     else

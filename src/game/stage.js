@@ -2,6 +2,7 @@
 // frame, and the drawings on the HUD.
 import * as T from 'three'
 import { day } from '../river.js'
+import { clock } from '../world/clock.js'
 import { listen } from '../sound.js'
 import { S } from '../settings.js'
 import { G, $, params, min } from './session.js'
@@ -70,11 +71,28 @@ export function startSky() {
 
 // What the sound of the street needs to know each moment.
 export function startHearing() {
+  const afloat = new T.Vector3()
   listen(() => {
-    const room = G.place.roomAt(G.p.x, G.p.z)
+    const p = G.ride ? G.will.root.getWorldPosition(afloat) : G.p
+    const room = G.ride ? null : G.place.roomAt(p.x, p.z)
     return {
       district: G.district,
-      p: G.p,
+      entries: G.place.entries,
+      roomAt: (x, z) => G.place.roomAt(x, z),
+      hour: clock.hour(),
+      day: clock.day(),
+      book: G.writing?.active(),
+      atDesk: G.writing?.atDesk(),
+      progress: G.writing?.atDesk() ? G.writing.musicProgress() : 0,
+      listening: G.thief?.listening,
+      crowd() {
+        let count = 0
+        for (const s of G.town.onStreet) {
+          if (!s.away && (s.x-p.x)**2 + (s.z-p.z)**2 < 100) count++
+        }
+        return count
+      },
+      p,
       yaw: G.yaw,
       t: G.t,
       period: G.period,

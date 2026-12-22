@@ -24,6 +24,16 @@ Open the Commonplace Book with **N** or **L**. It pauses the walk and keeps the 
 
 Use **/** on desktop to search by word, speaker, place, time, source or tag. The filter includes themes, favourites, rare finds and individual types. Sort by date, title, place, rarity or kind. Each section remembers its query, order and scroll position during this session. **Use in Muse** carries that Inspiration to the next play you open. **Open Muse** takes you to your plays without preselecting a source.
 
+## Tunes
+
+Listen to the singers in Cheapside or buy *A ballad of two wives* for 2d from Ruth near St Paul’s. Buying the sheet adds *Greensleeves* to **N → Tunes**. Reading the sheet gives Will a separate idea for a scene. The pairing of words and music is invented.
+
+Select a tune and choose **Listen**. **Use in Muse** carries the tune to a play. In **Lines**, choose **＋ Music** to add a song, or drag the tune onto a speech to keep its words. Use the role and tune menus to change who sings and what they sing. **Entrance** brings that player on to a short passage. **Dance** plays the air faster. Change the cue back to **Speech** to remove the music and keep the words.
+
+For a song, try one line of verse per phrase. **Listen** marks each group of notes in turn. With a single tune selected, the offline Muse offers two new verses for that air through **Suggest** and **Another**. Edit the words or write your own.
+
+**Rehearse** plays the instruments and shows the words as captions. With the same number of lines and phrases, the caption changes on the first note of each phrase. Otherwise the whole verse stays visible. Each scene earns five points in the forecast if Ned has a song with words. Previewing is free. A complete take still costs fifteen minutes.
+
 ## Start or continue a play
 
 Press **U** and select **New play** or a saved draft. To change plays, use **Muse** in the top bar or **Plays** in the editor. Each play remembers its step, act, scene and view. Work in progress survives a reload. Opening a blank page and leaving it empty does not add another untitled draft.
@@ -41,7 +51,7 @@ Typing and previewing cost no time. Each confirmed change in the four steps cost
 
 Will’s portrait folds into a strip when you click it. The list shows all three rarities together. Tap **Ordinary**, **Rare** or **Special** to isolate one. Tap it again to restore all three. Counts follow the current search, subject and favourite filter. In the Commonplace Book, the same rarity controls work within a section.
 
-Use the subject menu for people, places, secrets, dialogue, gestures, objects, texts, memories or dreams. Themes from the book’s tags appear below the subjects. A note tagged “dream” will appear under Dreams and Memories. The sort icon offers automatic order, recent, most valuable, most relevant, alphabetical, least used and favourites first. The star above the list shows only favourites. The browser remembers the sort and the portrait position.
+Use the subject menu for people, places, secrets, dialogue, gestures, tunes, objects, texts, memories or dreams. Themes from the book’s tags appear below the subjects. A note tagged “dream” will appear under Dreams and Memories. The sort icon offers automatic order, recent, most valuable, most relevant, alphabetical, least used and favourites first. The star above the list shows only favourites. The browser remembers the sort and the portrait position.
 
 Automatic order puts Special entries first, then recent finds. Once the premise is confirmed, it follows the field, subject, words and themes in the draft. Choose another sort to keep a steady order across fields. Ranking runs on the device and costs no time. Least used counts past source credits in this play.
 
@@ -114,6 +124,7 @@ Run from the root after building. Browser tests use the project's Playwright ins
 
 ```sh
 node tests/writing/ledger.mjs
+node tests/writing/tunes.mjs
 node tests/writing/trade.mjs
 node tests/writing/conversation.mjs
 node tests/writing/life.mjs --inspect

@@ -175,20 +175,32 @@ Inside Muse, click Will’s portrait for more room. Hover or use Space to inspec
 
 ## Sound on the London walks
 
-Walk, turn or tap the game to start the audio. **M** or the note icon mutes and resumes it. **H** opens the Guide. The Sound section has sliders for **Footsteps & actions**, **Surroundings** and **Music**. Use **Next song** to preview another piece. The browser remembers the sliders and mute setting where storage is available. Browser storage can differ between offline files.
+Walk, turn or tap the game to start the audio. **M** or the note icon mutes and resumes it. **H** opens the Guide. Set **Footsteps & actions**, **Surroundings**, **Voices** and **Music** separately. Use **Next song** to skip ahead. The browser remembers the sliders and mute setting where storage is available. Browser storage can differ between offline files.
 
-Four new instrumental pieces use the recordings and sampler from Monsoon. The first choice depends on where Will is and the hour. Each piece finishes even if he goes through a door. The streets remain audible for another 38–80 seconds before the next tune. The game plays all four before repeating one. The singers in Cheapside have a separate local ballad.
+The game plays twelve original pieces in a different order on each walk. The first choice depends on the place, the hour and what Will is doing. A piece can continue across a threshold. Between pieces the street has 38–80 seconds to itself. A local performance quiets the walking music.
 
-| Piece | First heard in |
+| Place or occasion | Music |
 | --- | --- |
-| The Green Casement | St Helen’s, other interiors or after dark |
-| The Draper’s Galliard | The City |
-| Two Oars to Bankside | Bankside and the Thames |
-| The Last Swallow | The fields and villages |
+| St Helen’s and quiet rooms | The Green Casement |
+| The City and the cathedral precinct | The Draper’s Galliard, Paul’s Chain |
+| Bankside and the Thames | Two Oars to Bankside, A Penny for the Crossing |
+| The fields and villages | The Last Swallow |
+| The playhouse in October | The Empty Rose |
+| A tavern | The Ordinary |
+| Windsor | The Fourth Part Denied |
+| The Magpie | The Magpie |
+| The streets after dark | The Night Watch |
+| Writing | A Fair Copy |
 
-Try **G → St Helen’s → Bishopsgate**. Walk east under the belfry, head across the grass and return to the green door. Compare a walking step with a run, jump, or a sudden reversal. Upstairs the boards and the mat sound different. At the desk the nib follows Will’s hand. Try **B** twice for rain and **T** for changes of hour.
+Listen for a smith through an open door, ropes and birds at the wharf and the nearest church bell. Turn as a seller passes. On Cheapside, listen to Ned and Rose, then follow the jingle of the stolen purse. At Paul’s Head pay attention to the glasses. In the Rose, switch between October and February to hear the difference an audience makes.
 
-These are new compositions and interpretations of the environment. The [instrument list](public/art/instruments.txt) and [recording credits](public/art/footwork.txt) describe the sources, including the recordings shared with Young Darwin. The Rose and the Character Lab have separate controls.
+### Tunes for a play
+
+Will can collect seven tunes, even with sound muted. The singers teach him *A King in Pawn*. Ride a wherry for *A Penny for the Crossing*, linger in the Crow for *The Ordinary* or at Paul’s Head for *The Carman’s Whistle*. Try the writing desk at St Helen’s for *The Green Casement*. Ask Ruth Saye at Windsor for the fourth part of her father’s air. Buy *A ballad of two wives* for 2d from Ruth in Paul’s Churchyard for *Greensleeves*.
+
+Open **N → Tunes** and choose **Listen** or **Use in Muse**. In **Lines**, choose **＋ Music**. Write a verse or try a suggestion. A song in rehearsal has instrumental accompaniment and timed words on screen. The same air can bring a player on or accompany a dance. See the [writing guide](src/writing/README.md#tunes).
+
+The game includes [two adapted historical tunes and synthesized street voices](public/art/calls.txt). The [original instruments](public/art/instruments.txt) and [additional recordings](public/art/consort.txt) include a harpsichord lute stop for the lute and a plucked psaltery for the cittern. The [footsteps](public/art/footwork.txt) and [sounds of London](public/art/london.txt) include field recordings shared with Young Darwin. The bell pitches, performances and street scenes are imagined.
 
 ## Street life and movement
 
@@ -329,7 +341,7 @@ Open `/rose.html` or press R while exploring Bankside. The southern end of the l
 
 [Check the sources](Rose-records.md) · [Download the measurement register](<release/Rose measurements.csv>)
 
-The model follows the second Rose on Bankside. Choose **October** to visit the empty playhouse. Choose **1 February** to see an imagined distribution of spectators and two players on the date of a receipt for *The Jew of Malta*. Both use the same building. Individual gestures, lighting and costumes are interpretive. There is no complete play or voice track. The historic break in the receipts and the limits of the evidence for the visit are discussed in the source notes.
+The model follows the second Rose on Bankside. Choose **October** to visit the empty playhouse. Choose **1 February** to see an imagined distribution of spectators and two players on the date of a receipt for *The Jew of Malta*. Both use the same building. Individual gestures, lighting and costumes are interpretive. The audience murmurs, laughs and falls quiet. The players do not perform a complete play. Use **M** for sound. The historic break in the receipts and the limits of the evidence for the visit are discussed in the source notes.
 
 | Control | Action |
 | --- | --- |
@@ -462,7 +474,7 @@ For a quick playtest without a build, run `npm run play -- tests/plays/home.play
 
 Press O in the game, or the cog, for the settings: camera, figures, movement, skin and cloth, light and weather, picture, and the look of the menus. Changes show at once and are kept in the browser. A change to how figures are modelled waits for “Rebuild now”, which reloads the walk and puts Will back where he stood. The menu has three themes, chosen on its General page, which also dress the Travel, Guide and conversation panels. Overlay sets the lines over the street in the manner of the game’s own signs. Candle darkens the screen to one flame, and thins the dark while a value changes. Paper is a printed sheet with the values written in. In each, the arrow keys move between lines and change a choice, and Page Up and Page Down change the page. The settings are listed in [src/settings.js](src/settings.js) and the menu is [src/menu.js](src/menu.js). Scripts can use `gameSettings.describe()`, `gameSettings.set('camera.fov', 60)`, `gameSettings.preset('classic')` and `gameSettings.apply()` in the page, or put `?set=camera.fov=60;light.lamps=2` in the address. In a playtest, the commands are `setting`, `settings`, `preset` and `menu`; `hover`, `focus`, `press` and `pause` work the menu as a player would, and `see` checks an expression in the page. `npm run play -- tests/plays/settings.play` photographs the menu in each theme. `things`, `over`, `point`, `tip` and `keep` work the pointer notes: `over marigold` puts the pointer on the nearest one in view and prints its note. `npm run play -- tests/plays/things.play` checks the notes, a book and its link, the turn of Will’s head and a conversation.
 
-Run `node tests/score.mjs` to render each piece, check its level and test the rests and sequence. Add `export` for the four recordings. After a build, run `node tests/hearing.mjs` to render a 42-second listening test with the game’s movement and writing animations. Add `live` to test the sound controls in a running browser, or `webkit` to select WebKit. The listening test uses fixed time steps and moves Will between locations. It needs FFmpeg. Local recordings go in `review/`.
+Run `node tests/score.mjs` to render each piece, check its level and test the rests and sequence. Add `export` for all twelve recordings. After a build, `node tests/sound-scenes.mjs` records the Cheapside singers and Ruth Saye, then checks both taverns and collecting a tune while muted. Run `node tests/hearing.mjs` to render a 42-second listening test with the game’s movement and writing animations. Add `live` to test the sound controls in a running browser, or `webkit` to select WebKit. The listening test uses fixed time steps and moves Will between locations. It needs FFmpeg. Local recordings go in `review/`.
 
 Run `node tests/home.mjs` after building to check the gate, room, neighbours, parish evidence, writing desk, download and saved draft. Add `webkit` to use WebKit. The test writes stills to `review/`.
 

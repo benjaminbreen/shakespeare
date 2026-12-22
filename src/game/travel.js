@@ -1,3 +1,4 @@
+import { playTune, sayLine } from '../sound.js'
 import { surveyPlace } from '../world/survey.js'
 import { toAtlas, fromAtlas } from '../world/atlas.js'
 import { waymarks } from '../world/sites.js'
@@ -104,7 +105,7 @@ export function remember(leaving = false) {
 }
 
 // What a generated walk may ask of the game.
-const game = { get will() { return G.will }, say, display, close, remember, record, inspect, visit, place, roam, cross }
+const game = { playTune, sayLine, get will() { return G.will }, say, display, close, remember, record, inspect, visit, place, roam, cross }
 // Bankside's views, in the order of the number keys 1 to 6.
 const views = ['lane', 'inn', 'stairs', 'bridge', 'back', 'will']
 

@@ -1,0 +1,63 @@
+Shakespeare in Trouble
+London field recordings
+
+london.mp3 contains short excerpts from the CC0 recordings listed below.
+The edited source files and recording notes came from Young Darwin
+(public/assets/audio and docs/audio-soundscape.md). The excerpts are
+trimmed, faded, levelled, spaced by 70 ms of silence, and encoded in
+mono at 48 kHz and 112 kb/s. See src/audio/london-takes.js for timings.
+
+Creative Commons CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Trade and movement
+
+PasekaM, rocks hitting other rocks.wav
+https://freesound.org/people/PasekaM/sounds/408522/
+
+1urker, box.wav
+https://freesound.org/people/1urker/sounds/456977/
+
+vibe_crc, metal_clank.wav
+https://freesound.org/people/vibe_crc/sounds/59317/
+
+xkeril, Axe Chopping Wood
+https://freesound.org/people/xkeril/sounds/753925/
+
+Sassaby, Rope and pulley
+https://freesound.org/people/Sassaby/sounds/170614/
+
+Animals
+
+bruno.auzet, horse snort
+https://freesound.org/people/bruno.auzet/sounds/538697/
+
+L.Finck, Whinnying horse-far away
+https://freesound.org/people/L.Finck/sounds/636554/
+
+TheKingOfGeeks360, Soft Goat Bleat
+https://freesound.org/people/TheKingOfGeeks360/sounds/825613/
+
+TRP, Cat, various meows
+https://freesound.org/people/TRP/sounds/571216/
+
+ivolipa, Owl call
+https://freesound.org/people/ivolipa/sounds/353173/
+
+Zott820, White-crowned Sparrow Chirp
+https://freesound.org/people/Zott820/sounds/695297/
+
+Water and weather
+
+damsur, Clean thunder
+https://freesound.org/people/damsur/sounds/443238/
+
+SamsterBirdies, Rain on grass and leaves
+https://freesound.org/people/SamsterBirdies/sounds/584268/
+
+lukabea, Trickle Stream_1
+https://freesound.org/people/lukabea/sounds/660506/
+
+The goat stands in for sheep and the sparrow for small birds in the
+fields. We use the rope for straining timber and the stream for the
+conduit. The bell pitches and ringing patterns are our own.

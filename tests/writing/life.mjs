@@ -53,7 +53,11 @@ try {
   const visit = async (name) => {
     const c = (await game()).city.actors.find((a) => a.name === name)
     const sign = ['Marco', 'Ellen'].includes(name) ? 1 : -1
-    await go(c.x + sign * 1.26, c.z, (-Math.PI / 2) * sign)
+    // Martin stands west of Ruth when they talk across the stalls.
+    if (name === 'Ruth') await go(c.x, c.z + 1.18, 0)
+    else await go(c.x + sign * 1.26, c.z, (-Math.PI / 2) * sign)
+    // “Talk to Nan” can appear a few frames before her trade prompt.
+    if (name === 'Nan') await page.locator('#use').filter({ hasText: 'Trade with Nan' }).waitFor()
     const prompt = await page.locator('#use').innerText()
     if (!prompt.includes(name)) console.log('at', name, prompt, (await game()).merchant, c.x, c.z)
     assert(prompt.includes(name))

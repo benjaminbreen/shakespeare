@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { roseSound } from '../sound.js'
 import measureCSV from '../../release/Rose measurements.csv?raw'
 import { labels } from './pins.js'
 import { footings } from './footings.js'
@@ -39,6 +40,7 @@ export function theatre(root, { figure, light: hour = 0, leave, back = '#', sign
     },
     on,
   )
+  const audio = roseSound(signal)
   const daybook = $('dates'),
     canvas = new T.WebGLRenderer({ canvas: frame, antialias: true, powerPreference: 'high-performance' })
   canvas.shadowMap.enabled = true
@@ -539,7 +541,7 @@ export function theatre(root, { figure, light: hour = 0, leave, back = '#', sign
   function controls() {
     page(
       'Explore the playhouse',
-      '<p>Click Labels for source notes on the building. Green dots mark physical evidence, red diamonds mark written records and open circles mark hypotheses.</p><p>Walk into the yard from Maiden Lane or choose a viewpoint below. Use the prompts to cross between areas. Some changes of level are jumps between positions. Try the date menu to see the company on stage.</p><p class="ctrl"><strong>WASD · Shift</strong>Walk · Run<strong>Drag · Scroll</strong>Look · Zoom<strong>1–8</strong>Choose a viewpoint<strong>E · V</strong>Use prompt · Change view<strong>C · P · I</strong>Labels · Plan · Source notes<strong>T · F</strong>Lighting · Hide controls<strong>H · Esc</strong>Controls · Close</p><hr><h3>Try another reconstruction</h3><p>There is no surviving elevation. Choose the number of gallery tiers and a reading of the stage width. These are independent tests.</p><button id="levels">Try ' +
+      '<p>Click Labels for source notes on the building. Green dots mark physical evidence, red diamonds mark written records and open circles mark hypotheses.</p><p>Walk into the yard from Maiden Lane or choose a viewpoint below. Use the prompts to cross between areas. Some changes of level are jumps between positions. Try the date menu to see the company on stage.</p><p class="ctrl"><strong>WASD · Shift</strong>Walk · Run<strong>Drag · Scroll</strong>Look · Zoom<strong>1–8</strong>Choose a viewpoint<strong>E · V</strong>Use prompt · Change view<strong>C · P · I</strong>Labels · Plan · Source notes<strong>T · F</strong>Lighting · Hide controls<strong>H · Esc</strong>Controls · Close<strong>M</strong>Mute or resume</p><button id="roseAudio">Toggle sound</button><hr><h3>Try another reconstruction</h3><p>There is no surviving elevation. Choose the number of gallery tiers and a reading of the stage width. These are independent tests.</p><button id="levels">Try ' +
         (levels === 3 ? 'two' : 'three') +
         ' tiers</button><button id="width">Use the ' +
         (wide ? 'drawn' : '8.4 m') +
@@ -549,6 +551,10 @@ export function theatre(root, { figure, light: hour = 0, leave, back = '#', sign
         measures(p).front.toFixed(2) +
         ' m front. The two-tier test keeps the same stage canopy and lower floor heights.</p><hr><a id="return">Return to Bankside ↗</a>',
     )
+    const speaker = $('roseAudio')
+    const label = () => (speaker.textContent = audio.status() === 'Sound on' ? 'Mute' : 'Sound on')
+    label()
+    speaker.onclick = () => { audio.toggle(); label() }
     // The link shows where it leads, for a page that leaves by address.
     $('return').href = back
     $('return').onclick = (e) => {
@@ -615,6 +621,11 @@ export function theatre(root, { figure, light: hour = 0, leave, back = '#', sign
     (e) => {
       e.stopPropagation()
       if (e.ctrlKey || e.metaKey || e.altKey || leaf.open) return
+      if (e.code === 'KeyM' && !e.repeat) {
+        audio.toggle()
+        notify(audio.status())
+        return
+      }
       if (e.code === 'Escape') {
         daybook.hidden = true
         if ($('hud').hidden) hide()
@@ -697,6 +708,7 @@ export function theatre(root, { figure, light: hour = 0, leave, back = '#', sign
     if (!leaf.open) {
       elapsed += dt
       move(dt)
+      audio.tick(show, zone, walk, dt)
       suggestion()
       camera()
       if (will.root.visible) will.update(elapsed, dt, walk, walk > 2.3 ? 'run' : 'idle')
@@ -727,6 +739,7 @@ export function theatre(root, { figure, light: hour = 0, leave, back = '#', sign
     levels,
     wide,
     light,
+    sound: audio.status(),
     count: show ? people.count : 0,
     measures: measures(p),
     triangles: canvas.info.render.triangles,

@@ -229,7 +229,7 @@ export const goods = {
   ballad: book(
     'A ballad of two wives',
     2,
-    'The last verse has been torn off. A little music remains.',
+    'The last verse has been torn off. The heading reads “To the tune of Greensleeves”.',
     thought(
       'Two wives at the grave',
       'One brings a wreath, the other a bill. Both have the same receipt.',
@@ -327,6 +327,8 @@ const editions = {
   latin: 'lily-grammar-1585',
   etiquette: 'hoby-courtier-1588',
 }
+goods.ballad.tune = 'greensleeves'
+goods.ballad.benefit = 'Learn Greensleeves · New Inspiration'
 for (const [key, id] of Object.entries(editions)) goods[key].edition = 'book:' + id
 
 export const shops = {

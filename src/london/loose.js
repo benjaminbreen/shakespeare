@@ -657,8 +657,7 @@ export function loose(context) {
       b.swing += b.v * dt
       b.node.rotation.z = b.swing * 0.5
       if (b.rings > 0 && clock >= b.next) {
-        host.effect('cup', b, 1)
-        host.effect('coin', b, 0.6)
+        host.effect('handbell', b, 0.64 + 0.12 * b.rings)
         b.rings--
         b.next = clock + 0.22
         b.v += 6 * (b.rings % 2 ? -1 : 1)
