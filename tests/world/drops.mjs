@@ -56,7 +56,7 @@ const admit = (what, at, key) =>
       const t = G.town
       const src = t.world.sim.people.find((p) => p.index && !p.d.female && p.d.age > 20 && p.d.age < 50)
       const d = { ...src.d, carry: what === 'basket' ? 'basket' : 'none', aid: 'none', outer: 'none', name: key, streetDetail: true }
-      const s = t.admit({ key, name: key, job: what === 'books' ? 'books' : 'local', carry: what === 'books', profile: d, stops: [{ x: at.x, z: at.z, a: 0, seconds: 999, action: 'idle' }] })
+      const s = t.admit({ id: key, name: key, job: what === 'books' ? 'books' : 'local', carry: what === 'books', profile: d, stops: [{ x: at.x, z: at.z, a: 0, seconds: 999, action: 'idle' }] })
       s.x = at.x
       s.z = at.z
       s.firm = false
