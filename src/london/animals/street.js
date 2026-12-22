@@ -11,12 +11,12 @@
 //
 // Everything here is in the axes of the place's sim.
 import * as T from 'three'
-import { prepareTraffic, course } from '../../creatures/traffic.js'
+import { prepareTraffic, course, quiet } from '../../creatures/traffic.js'
 import { droves as makeDroves } from '../../creatures/drove.js'
 import { preparePets } from '../../creatures/dogs.js'
 import { livestock } from '../../creatures/livestock.js'
 import { warm } from '../../creatures/beasts.js'
-import { blocked } from '../../places/place.js'
+import { blocked } from '../../world/solids.js'
 import { rng } from '../../motion.js'
 import { prepareCats } from './cats.js'
 import { prepareSmithfield, centre as smithCentre, rail } from './smithfield.js'
@@ -187,7 +187,7 @@ export function streetAnimals(ctx, map, host) {
   function roadsFor(x, z, hour, jump) {
     const routes = []
     narrows.length = 0
-    const near = map.roadsNear(x, z, reach)
+    const near = quiet() ? [] : map.roadsNear(x, z, reach)
     const stops = [...map.inns, ...map.conduits, ...map.spotsOf('innyard'), ...map.spotsOf('market')]
     // The pool is small, so it is spent where Will can see it: the street he
     // is in and the next one carry most of the teams, the three after that
@@ -283,7 +283,7 @@ export function streetAnimals(ctx, map, host) {
       }
       if (far >= 0) traffic.retire(far)
     }
-    traffic.stand(keep)
+    traffic.stand(quiet() ? [] : keep)
     if (jump) pending = { x, z, routes }
   }
   // Arriving from afar (or at the start), the street is already busy: put
@@ -478,6 +478,7 @@ export function streetAnimals(ctx, map, host) {
   // passes near Will. They set out far enough back to come into view.
   let droveNext = [8, 40]
   function sendDroves(t, will, hour) {
+    if (quiet()) return
     for (const [k, drove] of [droveOut, droveBack].entries()) {
       if (drove.out) {
         const o = drove.out

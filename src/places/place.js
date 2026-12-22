@@ -59,33 +59,13 @@ import { heightAt } from '../world/ground.js'
 import { limitsFor, inside } from '../world/limits.js'
 export { bounds } from '../world/limits.js'
 import { landing } from '../south/plan.js'
+import { blocked, screened } from '../world/solids.js'
+export { blocked, screened }
 
 const { sin, cos, atan2, hypot } = Math
 // The walks out in the fields; the rest are on the edge of town or in it.
 const country = new Set(['village', 'hamlet'])
 
-// Is any solid box in the way of a body of radius r at x, z. A lintel only
-// stops what passes under it.
-export function blocked(blocks, x, z, r, height = 0) {
-  for (const b of blocks)
-    if ((!b.top || b.top > height + 0.008) && b.high !== 'lintel' && x > b.x - r && x < b.X + r && z > b.z - r && z < b.Z + r &&
-      (!b.parts || blocked(b.parts, x, z, r, height))) return true
-  return false
-}
-// Would a solid box hide Will from a camera at x, y, z.
-export function screened(blocks, x, y, z) {
-  return blocks.some(
-    (b) =>
-      b.high &&
-      (!b.top || y < b.top + 0.08) &&
-      (b.high !== 'lintel' || y > (b.bottom ?? 2.22)) &&
-      x > b.x - 0.21 &&
-      x < b.X + 0.21 &&
-      z > b.z - 0.21 &&
-      z < b.Z + 0.21 &&
-      (!b.parts || screened(b.parts, x, y, z)),
-  )
-}
 // Indoors, a camera above the ceiling or below the floor of Will's room
 // would not see him.
 export function underRoof(place, e, p) {

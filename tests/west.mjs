@@ -158,11 +158,17 @@ try {
     await click('#panel .choose')
     assert.equal((await state()).city.sheet.status, 'returned')
     assert.equal(after.first, before.first)
-    assert(
-      after.city.actors.every(
-        (a, i) => Math.hypot(a.x - before.city.actors[i].x, a.z - before.city.actors[i].z) < 0.56,
-      ),
-    )
+    // People are matched by id. Passers-by from the surveyed streets come and
+    // go with the walk, but the market's own residents all return, and
+    // whoever is in both lists stands where they stood.
+    const again = new Map(after.city.actors.map((a) => [a.id, a]))
+    const residents = before.city.actors.filter((a) => a.id.startsWith('citizen.'))
+    assert(residents.length > 60, 'residents ' + residents.length)
+    for (const a of residents) assert(again.has(a.id), a.name + ' did not return')
+    for (const a of before.city.actors) {
+      const b = again.get(a.id)
+      if (b) assert(Math.hypot(a.x - b.x, a.z - b.z) < 0.56, a.name + ' moved')
+    }
     await key('g')
     await shot('atlas')
     await click('[data-id="city"][data-room="2"]')
@@ -199,18 +205,26 @@ try {
     assert.equal(back.city.stage, 'chase')
     await move(2.64, 13, 0)
     await steps(4)
+    // Going to the books and back must leave nothing behind. The people and
+    // animals near Will change as the clock runs, so what they and the scene
+    // still hold is taken off the renderer's count first.
     const mem = []
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       await move(12, -141, -1, -0.19)
       await steps(4)
       await move(2.64, 13, 0)
       await steps(4)
       const v = await state()
-      mem.push([v.geometries, v.textures, v.stream.loads - v.stream.releases])
+      const held = await page.evaluate(() => window.sceneHolds())
+      mem.push([v.geometries - held.geometries, v.textures - held.bones, v.stream.loads - v.stream.releases, held.geometries, held.bones])
     }
-    console.log('resources', mem)
+    console.log('left over [geometries, textures], houses; held [geometries, figures]', JSON.stringify(mem))
     assert.equal(mem[0][2], mem.at(-1)[2])
-    assert(mem.at(-1)[0] <= mem[0][0] + 8 && mem.at(-1)[1] <= mem[0][1] + 2)
+    assert(mem.at(-1)[0] <= mem[0][0], 'geometries left behind')
+    assert(mem.at(-1)[1] <= mem[0][1] + 2, 'textures left behind')
+    // A figure is at most four pieces: costume, face, hair and doublet.
+    const figures = Math.max(0, mem.at(-1)[4] - mem[0][4])
+    assert(mem.at(-1)[3] <= mem[0][3] + 8 + 4 * figures, 'the scene keeps growing')
     await page.setViewportSize({ width: 390, height: 844 })
     await key('g')
     await click('[data-stop="yard"]')

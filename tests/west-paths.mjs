@@ -6,7 +6,7 @@ import { community } from '../src/cheap/clock.js'
 import { distance } from '../src/cheap/course.js'
 import { roll } from '../src/people.js'
 import { greyhound, landmarks } from '../src/west/walk.js'
-import { friday, ward } from '../src/south/ward.js'
+import { roads } from '../src/world/streets.js'
 
 const solids = JSON.parse(readFileSync(new URL('../review/cheap-map.json', import.meta.url)))
 const [shop, door] = greyhound
@@ -95,11 +95,18 @@ visit('Back through the tower', [
   start,
 ])
 
-// Friday Street now passes through the south row. Bread Street is east
-// of the market simulation's limit. Require a route through the new
-// opening and keep checking the rest of both rows for gaps.
+// Lanes run out through the houses behind both rows: Friday Street to the
+// south, and Foster Lane, Gutter Lane, Wood Street and Milk Street to the
+// north. Will may pass through these houses only on a street the plan names.
+// Any other ground he can reach between their fronts and backs is a stray
+// gap. Behind the northern houses the surveyed quarter begins and is open
+// ground (open() in london/city.js), so on that side the search stops at the
+// back of the shallowest house. Bread Street and the lanes beyond Milk Street
+// are east of the market simulation's limit.
 if (process.argv.includes('--bounds')) {
   const step = 0.25
+  const front = 26,
+    back = 32
   const left = minX + p.r,
     top = minZ + p.r
   const w = Math.floor((maxX - p.r - left) / step) + 1
@@ -107,18 +114,25 @@ if (process.argv.includes('--bounds')) {
   const seen = new Uint8Array(w * d)
   const queue = [Math.round((p.x - left) / step) + w * Math.round((p.z - top) / step)]
   seen[queue[0]] = 1
-  const outside = new Set()
-  const fridayWidth = ward.find(([name]) => name === 'Friday Street')[1]
-  let reachedFriday = false
+  const lanes = roads.filter((q) => q.district === 'city' && q.width).flatMap(({ name, width, points }) =>
+    points.slice(1).map(([X, Z], i) => ({ name, width, x: points[i][0], z: points[i][1], X, Z })))
+  const lane = (x, z) => lanes.find((s) => {
+    const dx = s.X - s.x, dz = s.Z - s.z
+    const t = Math.max(0, Math.min(1, ((x - s.x) * dx + (z - s.z) * dz) / (dx * dx + dz * dz)))
+    return Math.hypot(x - s.x - t * dx, z - s.z - t * dz) <= (s.width + step) / 2
+  })
+  const stray = []
+  // The lanes Will has followed out to the far side of the houses.
+  const reached = new Set()
   for (let head = 0; head < queue.length; head++) {
     const i = queue[head]
     const x = left + (i % w) * step,
       z = top + Math.floor(i / w) * step
     if (!game.road.clear({ x, z }, p.r)) continue
-    if (z > -35 && Math.abs(x) > 26) {
-      if (x < 0 && Math.abs(z - friday) <= (fridayWidth + step) / 2) {
-        if (x < left + step && Math.abs(z - friday) < step) reachedFriday = true
-      } else outside.add(x < 0 ? 'south' : 'north')
+    if (z > -35 && Math.abs(x) > front && x < back) {
+      const on = lane(x, z)
+      if (!on) stray.push((x < 0 ? 'south' : 'north') + ' at ' + fmt({ x, z }))
+      else if (x < left + step || x > back - step) reached.add(on.name)
     }
     for (const j of [i - 1, i + 1, i - w, i + w]) {
       if (seen[j] !== 0 || Math.abs((j % w) - (i % w)) > 1) continue
@@ -126,7 +140,8 @@ if (process.argv.includes('--bounds')) {
       seen[j] = 1
     }
   }
-  assert(reachedFriday, 'Friday Street is blocked behind Cheapside')
-  assert.deepEqual([...outside], [], 'Unexpected gap behind Cheapside')
-  console.log('Friday Street open, both rows clear of stray gaps')
+  assert.deepEqual(stray.slice(0, 12), [], stray.length + ' steps of unexpected gap behind Cheapside')
+  assert.deepEqual([...reached].sort(), ['Foster Lane', 'Friday Street', 'Gutter Lane', 'Milk Street', 'Wood Street'],
+    'The lanes open behind Cheapside have changed')
+  console.log('Open behind Cheapside: ' + [...reached].join(', ') + '. No stray gaps in either row')
 }

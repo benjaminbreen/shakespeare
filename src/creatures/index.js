@@ -2,7 +2,7 @@
 // riders on its roads, droves of cattle or sheep, horses left standing at a
 // door, hens, geese and pigs at their spots, dogs and cats. Every place asks
 // in the same shape and gets back the same object; see README.md.
-import { prepareTraffic } from './traffic.js'
+import { prepareTraffic, quiet } from './traffic.js'
 import { finishBuild } from '../world/build.js'
 import { livestock } from './livestock.js'
 import { droves } from './drove.js'
@@ -23,9 +23,6 @@ const cards = {
 }
 // How busy a road is by default, morning, dusk and night.
 const usual = [1, 0.4, 0]
-
-// Checks that walk Will on fixed routes can ask for empty roads.
-const quiet = () => typeof location !== 'undefined' && /[?&]traffic=off/.test(location.search)
 
 export function creatures(root, plan) {
   return finishBuild(prepareCreatures(root, plan))

@@ -11,11 +11,15 @@ import { cartHarness, packHarness, ridingHarness } from './harness.js'
 import { leaderSteps } from './carter.js'
 import { distant } from '../town/distant.js'
 import { rng } from '../motion.js'
-import { blocked } from '../places/place.js'
+import { blocked } from '../world/solids.js'
 
 const { sin, cos, abs, max, min, hypot, atan2, ceil, floor, sqrt } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 const angle = (a) => atan2(sin(a), cos(a))
+
+// Checks that walk Will on fixed routes can ask for empty roads (README.md).
+// The surveyed streets (london/animals/street.js) ask here too.
+export const quiet = () => typeof location !== 'undefined' && /[?&]traffic=off/.test(location.search)
 
 // A route as a smooth line, measured along its length.
 export function course(points) {
