@@ -678,6 +678,13 @@ export function finishingPass(renderer, light) {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
       renderer.render(scene, camera)
+      // The ground leaves its wet film in the alpha for the passes below.
+      // None of them runs here, and the page would show through the puddles.
+      const gl = renderer.getContext()
+      renderer.state.buffers.color.setClear(0, 0, 0, 1)
+      gl.colorMask(false, false, false, true)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.colorMask(true, true, true, true)
       note(camera)
       return
     }

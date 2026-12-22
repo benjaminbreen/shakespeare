@@ -20,7 +20,7 @@ try {
     await game.seconds(1)
     // How often the brightness steps between neighbours in the lower middle
     // of the picture, where the street, its stalls and its people stand.
-    const detail = await page.evaluate(() => {
+    const [detail, clear] = await page.evaluate(() => {
       window.skipDrawing = false
       window.advance()
       const from = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0]
@@ -28,15 +28,17 @@ try {
       const q = small.getContext('2d')
       q.drawImage(from, 0, 0, 240, 150)
       const d = q.getImageData(40, 60, 160, 70).data
-      let steps = 0
+      let steps = 0, clear = 0
       for (let j = 0; j < 70; j++)
         for (let i = 1; i < 160; i++) {
           const k = (j * 160 + i) * 4
           steps += Math.abs(d[k + 1] - d[k - 3]) > 5
+          clear += d[k + 3] < 255
         }
-      return steps / (70 * 159)
+      return [steps / (70 * 159), clear]
     })
     console.log(hour, sky, 'share of neighbours that differ', detail.toFixed(3))
+    assert.equal(clear, 0, 'the page shows through the wet ground')
     assert.ok(detail > 0.12, `the ${hour} picture is nearly blank: ${detail.toFixed(3)}`)
   }
   assert.deepEqual([...refused], [], 'the card refused some drawing')

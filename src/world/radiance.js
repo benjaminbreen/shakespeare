@@ -121,7 +121,7 @@ vec3 airAt=cameraPosition-vViewPosition*mat3(viewMatrix);
 vec3 airFace=nonPerturbedNormal*mat3(viewMatrix);
 vec3 airNormal=normalize(airFace+geometryNormal*mat3(viewMatrix));
 float airFelt=airBox.w>0. ? airShare(airAt) : 0.;
-vec4 airOpen=vec4(0.,.25,0.,.5);
+vec4 airOpen=vec4(0.,.25,0.,.2);
 vec3 airBounce=vec3(0.);
 // The sun as it reaches this point, whichever way the surface faces. Skin,
 // hair and the nap of cloth need it for light that wraps or glances.
