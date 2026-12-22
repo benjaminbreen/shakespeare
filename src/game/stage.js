@@ -1,6 +1,7 @@
 // The canvas, scene, camera and renderer, the sky and light that draw each
 // frame, and the drawings on the HUD.
 import * as T from 'three'
+import '../world/still.js'
 import { day } from '../river.js'
 import { listen } from '../sound.js'
 import { S } from '../settings.js'
@@ -54,6 +55,12 @@ export function startStage() {
     antialias: true,
     alpha: false,
   })
+  // Nearer things first, so that what they cover is not worked out and then
+  // painted over. Within a band of distance things keep the order of their
+  // materials, since changing from one to another costs time too.
+  const band = (z) => (z < 8 ? 0 : z < 20 ? 1 : z < 45 ? 2 : z < 100 ? 3 : 4)
+  renderer.setOpaqueSort((a, b) =>
+    a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || band(a.z) - band(b.z) || a.material.id - b.material.id || a.z - b.z || a.id - b.id)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   resize()

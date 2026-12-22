@@ -30,13 +30,16 @@ const picture = (dt) =>
 
 // The first frame, for its programs to be built before it is drawn. The
 // people come in and the camera takes its place, and no time passes.
-export function rehearsal() {
-  camera(0)
-  G.place.entries?.view(cam)
-  cam.updateMatrixWorld()
-  G.place.update(G.t, 0, G)
-  G.town.update(cam, G.mode, false)
-  picture(0)
+export const rehearsal = {
+  set() {
+    walk(0)
+    camera(0)
+    G.place.entries?.view(cam)
+    cam.updateMatrixWorld()
+    G.place.update(G.t, 0, G)
+    G.town.update(cam, G.mode, false)
+  },
+  draw: () => picture(0),
 }
 
 function render(now) {

@@ -1,7 +1,7 @@
 // The one stock of clothes and movements for every crowd in the game. It is
 // made once, in a worker, begun as soon as a place asks for it. Where a
-// worker cannot be had (the single-file build, the checks run in Node) the
-// same work is done here in slices of a few milliseconds.
+// worker cannot be had (the checks run in Node) the same work is done here
+// in slices of a few milliseconds.
 import * as T from 'three'
 
 export const stock = { ready: false }
@@ -38,9 +38,14 @@ async function here() {
 export function begin() {
   if (begun) return
   begun = true
-  if (typeof Worker === 'undefined' || typeof document === 'undefined' || location.protocol === 'file:') return void here()
+  if (typeof Worker === 'undefined' || typeof document === 'undefined') return void here()
+  // The single-file page carries the worker's text (portable.mjs).
+  const text = window.crowdWorker
+  if (!text && location.protocol === 'file:') return void here()
   try {
-    const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+    const worker = text
+      ? new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })))
+      : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }) => {
       open(data)
       worker.terminate()

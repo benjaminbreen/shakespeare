@@ -24,12 +24,18 @@ let header,
 const lessons = { walk: 2.4, look: 260, run: 1.2, jump: 1 }
 const used = { walk: 0, look: 0, run: 0, jump: 0 }
 const learnedKey = 'sit-keys-learned'
+// The other keys go too, once each has been pressed three times. The book
+// stays, since it carries a count. The guide (H) always lists them all, and
+// under a finger they are buttons and stay where they are (style.css).
+const presses = { KeyU: 0, KeyZ: 0, KeyI: 0, KeyX: 0 }
 const learned = new Set()
 let dragged = 0
 
 function teach(name, at) {
   if (learned.has(name)) return
   learned.add(name)
+  if (name in presses) $('legend').dataset.known = Object.keys(presses).filter((k) => learned.has(k)).join(' ')
+  if (at !== undefined) remember()
   const el = document.querySelector('[data-learn=' + name + ']')
   if (!el) return
   if (at === undefined) {
@@ -38,6 +44,8 @@ function teach(name, at) {
   }
   el.classList.add('learned')
   setTimeout(() => (el.hidden = true), 1500)
+}
+function remember() {
   try {
     localStorage.setItem(learnedKey, [...learned].join(' '))
   } catch {
@@ -46,7 +54,7 @@ function teach(name, at) {
 }
 
 function learn(dt) {
-  if (learned.size === 4 || G.mode) return
+  if (G.mode || Object.keys(lessons).every((name) => learned.has(name))) return
   const k = G.keys
   const walking =
     ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].some((c) => k.has(c)) ||
@@ -182,10 +190,14 @@ export function startHud() {
   cameo = $('cameo')
   sitter = likeness($('likeness'))
   try {
-    for (const name of (localStorage.getItem(learnedKey) || '').split(' ')) if (name in lessons) teach(name)
+    for (const name of (localStorage.getItem(learnedKey) || '').split(' ')) if (name in lessons || name in presses) teach(name)
   } catch {
     // Nothing kept.
   }
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || !(e.code in presses) || !G.ready || e.target.closest?.('input, textarea, [contenteditable]')) return
+    if (++presses[e.code] === 3) teach(e.code, G.t)
+  })
   cameo.addEventListener('pointerenter', (e) => {
     if (e.pointerType !== 'touch') hold(true)
   })

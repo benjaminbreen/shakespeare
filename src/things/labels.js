@@ -43,13 +43,15 @@ function shown(root, seen) {
   }
   return known
 }
-// Drop the marks of a district that has been taken down.
+// Drop the marks of a district that has been taken down. One still being
+// built stands outside the scene until it is done, and keeps its marks.
 export function prune() {
   for (let i = marks.length - 1; i >= 0; i--) {
     let o = marks[i].root
     if (!o) continue
     while (o.parent) o = o.parent
-    if (!o.isScene) marks.splice(i, 1)
+    if (o.isScene) marks[i].stood = true
+    else if (marks[i].stood) marks.splice(i, 1)
   }
 }
 // Everything now in the world, in world coordinates.
@@ -58,6 +60,7 @@ export function all() {
   const out = []
   for (const m of marks) {
     if (!shown(m.root, seen)) continue
+    m.stood = true
     v.set(m.x, m.y, m.z)
     if (m.root) v.applyMatrix4(m.root.matrixWorld)
     out.push({ x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing })

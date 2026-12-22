@@ -19,7 +19,7 @@ import { openBankside, buildBankside, buildWherry, finishBankside } from './plac
 import { prepareAtlas } from './london/undergrowth-atlas.js'
 import { prepareStocks } from './places/craft.js'
 import { drive, atOnce } from './game/slices.js'
-import { warmUp } from './game/warm.js'
+import { warmUp, cutClothes } from './game/warm.js'
 
 // Built in order, in slices (game/slices.js). Each `yield` is a place where
 // the page may draw and answer before the next part.
@@ -28,6 +28,7 @@ function* boot() {
   // scene before the sky and its buildings after, so that everything is
   // made in the same order as before.
   startStage()
+  if (!atOnce) cutClothes()
   openBankside()
   yield
   // Every builder draws with these.

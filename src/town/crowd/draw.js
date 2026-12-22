@@ -17,6 +17,10 @@ const { ceil } = Math
 export const stanceTexels = 5
 // The distance, in metres, at which each lighter weight of mesh takes over.
 export const reach = [10, 27]
+// Past this a collar, a hand or a beard is smaller than a dot, and is left
+// out. Nor do they show in a shadow.
+const smallTo = 50
+const small = /^(neck|hands|beard|carry\.(stick|crutch|book|bowl))/
 const listWide = 64
 
 const f = (x) => (Number.isInteger(x) ? x + '.' : String(+x.toFixed(5)))
@@ -214,7 +218,7 @@ export function drawing(group, capacity) {
   let mesh = null, count = 0, all = false
   // Who may be drawn this frame, as places in the textures.
   const present = new Uint16Array(capacity)
-  let counts, starts
+  let counts, starts, slight
   function open() {
     owner.looks = data(lookTexels, capacity, 'crowd looks')
     owner.stances = data(stanceTexels, capacity, 'crowd stances')
@@ -223,6 +227,7 @@ export function drawing(group, capacity) {
       owner.lists[view] = { texture: data(listWide, ceil((3 * capacity) / listWide), 'crowd list'), draws: [], length: 0 }
     counts = new Uint16Array(stock.names.length * stock.tiers)
     starts = new Uint16Array(counts.length)
+    slight = stock.names.map((name) => small.test(name))
     mesh = new T.Mesh(stock.geometry, material(owner))
     mesh.name = 'Crowd'
     mesh.customDepthMaterial = depth(owner)
@@ -251,7 +256,7 @@ export function drawing(group, capacity) {
     if (!count) return
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth)
     const { data: stances } = owner.stances.image, e = eye.matrixWorld.elements
-    const near = reach[0] ** 2, mid = reach[1] ** 2
+    const near = reach[0] ** 2, mid = reach[1] ** 2, full = lighter ? 0 : smallTo ** 2
     counts.fill(0)
     let seen = 0
     for (let i = 0; i < count; i++) {
@@ -261,8 +266,10 @@ export function drawing(group, capacity) {
       const d = (stances[k] - e[12]) ** 2 + (stances[k + 2] - e[14]) ** 2 + (stances[k + 1] + 1 - e[13]) ** 2
       const tier = lighter ? (d < near ? 1 : 2) : d < near ? 0 : d < mid ? 1 : 2
       order[seen] = who
-      weight[seen++] = tier
-      for (const piece of wears[who]) counts[piece * stock.tiers + tier]++
+      bare[seen] = d > full ? 1 : 0
+      weight[seen] = tier
+      for (const piece of wears[who]) if (!bare[seen] || !slight[piece]) counts[piece * stock.tiers + tier]++
+      seen++
     }
     let total = 0
     for (let k = 0; k < counts.length; k++) {
@@ -273,12 +280,12 @@ export function drawing(group, capacity) {
       total += counts[k]
     }
     const rows = list.texture.image.data
-    for (let i = 0; i < seen; i++) for (const piece of wears[order[i]]) rows[starts[piece * stock.tiers + weight[i]]++] = order[i]
+    for (let i = 0; i < seen; i++) for (const piece of wears[order[i]]) if (!bare[i] || !slight[piece]) rows[starts[piece * stock.tiers + weight[i]]++] = order[i]
     list.length = total
     list.seen = seen
     list.texture.needsUpdate = true
   }
-  const order = new Uint16Array(capacity), weight = new Uint8Array(capacity)
+  const order = new Uint16Array(capacity), weight = new Uint8Array(capacity), bare = new Uint8Array(capacity)
   // Three has bound the program, the textures and the mesh. Draw each run.
   function issue(renderer, used, list) {
     const { draws } = list

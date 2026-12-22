@@ -559,6 +559,16 @@ small,
 #moves span.learned {
   opacity: 0;
 }
+/* Keys the player has learned. On a touch screen they stay, since there
+   they are the buttons themselves. */
+@media (pointer: fine) and (min-width: 691px) {
+  #legend[data-known~='KeyU'] [data-code='KeyU'],
+  #legend[data-known~='KeyZ'] [data-code='KeyZ'],
+  #legend[data-known~='KeyI'] [data-code='KeyI'],
+  #legend[data-known~='KeyX'] #whistle {
+    display: none;
+  }
+}
 #scraps {
   color: var(--gold);
   font-size: 0.9em;

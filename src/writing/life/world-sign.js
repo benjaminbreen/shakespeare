@@ -69,7 +69,7 @@ export function marker(group, device, story, phase) {
       emphasis = reduced ? value : T.MathUtils.damp(emphasis, value, 14, dt)
       const h = q.citizen.d.height * 0.01
       const f = 1 - T.MathUtils.smoothstep(q.distance, 11, 17)
-      const depth = cam.position.distanceTo(q.person.root.position)
+      const depth = Math.hypot(cam.position.x - q.x, cam.position.y, cam.position.z - q.z)
       const size = T.MathUtils.clamp(depth * 0.057, 0.32, 0.81) * (1 + 0.15 * emphasis)
       disc.position.set(q.x, h + 0.37 + Math.sin(a) * 0.033, q.z)
       disc.visible = true

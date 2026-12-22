@@ -6,13 +6,16 @@
 // to the shaders stood still for a quarter of a minute. Asked for ahead of
 // time, the driver builds them on threads of its own.
 //
-//   warmUp      before the first frame: rehearse it, build what it asks for,
-//               then hand the textures to the card a few at a time
+//   warmUp      before the first frame: wait for the crowd's clothes, rehearse
+//               the frame, build what it asks for, then hand the textures to
+//               the card a few at a time
 //   afterFrame  later on: something with a new program is left out of the
 //               picture for the few frames until its program is ready
 import * as T from 'three'
 import { scene, cam, renderer, lite, draw } from './stage.js'
 import { lens } from '../finish.js'
+import { loading } from './slices.js'
+import { begin, stock, work } from '../town/crowd/store.js'
 
 // What besides the material decides its program, as a small number.
 const kindOf = (geometry, material, object) =>
@@ -23,7 +26,7 @@ const built = Symbol('programs built')
 const bare = new T.Scene()
 
 // For the checks: programs built in all, and the longest wait for one.
-export const shaders = { built: 0, waiting: 0, longest: 0 }
+const shaders = (loading.shaders = { built: 0, waiting: 0, longest: 0 })
 
 // Start on the programs of these draws. The picture they were drawn to and
 // the lamps of their scene are part of what decides a program, so each lot is
@@ -69,9 +72,9 @@ function settle({ material, kind, program }) {
 }
 
 // Everything `frame` would draw, with nothing drawn: one draw for each
-// material and kind.
-function rehearse(frame) {
-  const real = renderer.renderBufferDirect, asked = new Map()
+// material and kind, noted in `asked`.
+function rehearse(frame, asked) {
+  const real = renderer.renderBufferDirect
   renderer.renderBufferDirect = (camera, from, geometry, material, object) => {
     renderer.leftOut = object
     const kind = kindOf(geometry, material, object)
@@ -86,21 +89,29 @@ function rehearse(frame) {
     renderer.renderBufferDirect = real
     renderer.leftOut = null
   }
-  return [...asked.values()].flatMap((kinds) => [...kinds.values()])
 }
 
 const nap = () => new Promise((done) => setTimeout(done, 8))
 
+// The crowd's clothes are cut in a worker while the town is built, or here
+// where there can be none. Until they are done the street would be empty.
+export const cutClothes = begin
+
 export function* warmUp(frame) {
-  const { distance, amount } = lens
-  const draws = rehearse(() => {
-    frame()
-    // The softer picture of a conversation is finished in other passes.
-    lens.distance = 3
-    lens.amount = 1
-    frame()
-  })
+  while (!stock.ready) {
+    work(16)
+    yield nap()
+  }
+  frame.set()
+  yield
+  const { distance, amount } = lens, asked = new Map()
+  rehearse(frame.draw, asked)
+  yield
+  // The softer picture of a conversation is finished in other passes.
+  Object.assign(lens, { distance: 3, amount: 1 })
+  rehearse(frame.draw, asked)
   Object.assign(lens, { distance, amount })
+  const draws = [...asked.values()].flatMap((kinds) => [...kinds.values()])
   // Nothing was drawn, so nothing may be taken as drawn.
   draw.afresh()
   yield

@@ -76,7 +76,7 @@ export function sessions({
     const person = view === 'person'
     if (root.dataset.skin === 'candle')
       root.insertAdjacentHTML('beforeend', '<div class="desk-light">' + candle + '</div>')
-    const subject = person ? host.will : target.person
+    const subject = person ? host.will : target.figure()
     const s = state(),
       place = person ? document.getElementById('place')?.textContent : target.place
     const el = document.createElement('div')

@@ -485,7 +485,9 @@ export function town(spec) {
       props.step()
       trail.update(DT)
       scene.step?.()
-      townsfolk(will)
+      // The others are posed, and new figures worked on, once a picture. A
+      // slow frame holds several steps, and doing it in each made it slower.
+      if (acc < DT) townsfolk(will, steps)
     }
     if (steps) {
       around(steps, will, false)
@@ -497,7 +499,7 @@ export function town(spec) {
   }
   // One step of the people, drawn by how far each is from `eye`: Will,
   // or the boat he is watching from.
-  function townsfolk(eye) {
+  function townsfolk(eye, steps = 1) {
     // Where the street is full, the range is drawn in to hold no more than
     // the nearest `full`.
     ranks.length = 0
@@ -508,7 +510,7 @@ export function town(spec) {
     }
     if (ranks.length > full) ranks.sort((a, b) => a - b)
     const room = ranks.length > full ? max(4.5, ranks[full]) : detail
-    within += clamp(room - within, -0.06, 0.03)
+    within += clamp(room - within, -0.06 * steps, 0.03 * steps)
     // The nearest person in range with no figure yet, or about to come
     // into range. Until theirs is built they are drawn with the crowd.
     let next = null,
@@ -534,7 +536,7 @@ export function town(spec) {
       // Keep passing figures and their shadows moving every tick even
       // where the more expensive bone solve runs at a lower frequency.
       const root = f.actor.root
-      if (d > 5 && root.visible && f.body.feet && Math.round(sim.clock / DT) % 2 !== s.index % 2) {
+      if (steps < 2 && d > 5 && root.visible && f.body.feet && Math.round(sim.clock / DT) % 2 !== s.index % 2) {
         root.position.x = f.shadow.position.x = s.x
         root.position.z = f.shadow.position.z = s.z
         root.rotation.y = f.shadow.rotation.y = s.angle
@@ -637,7 +639,7 @@ export function town(spec) {
       acc -= DT
       steps++
       world.step({ x: 0, z: 0, drive: moves.drive, impacts: props.impacts })
-      townsfolk(eye)
+      if (acc < DT) townsfolk(eye, steps)
     }
     if (steps) around(steps, eye, true)
     drawFar(dt, eye)
@@ -648,6 +650,7 @@ export function town(spec) {
   }
   // What Will can act on now: a ladder, a thing to pick up, the place's
   // own offer (`scene.reach`), or the person in front of him.
+  let facing = null
   function near() {
     if (will.storey || will.motion.climb || will.motion.air || will.motion.swim) return null
     const ladder = moves.ladder()
@@ -669,11 +672,16 @@ export function town(spec) {
       d += 0.62 * (1 - cos(angle))
       // The place may draw Will to someone the story wants him to meet.
       d -= scene.pull?.(s) || 0
+      // In a full street the one he is turned to keeps his attention, and
+      // someone only walking by does not take it.
+      if (s === facing) d -= 0.3
+      else if (s.guest && s.speed > 0.4) d += 0.5
       if (d < best) {
         candidate = s
         best = d
       }
     }
+    facing = candidate
     if (!candidate) return null
     const s = candidate
     return [scene.offer?.(s) || 'Talk to ' + s.name, () => greet(s)]
@@ -750,7 +758,8 @@ export function town(spec) {
   const portraits = (reach = 21) => {
     const out = []
     for (const s of onStreet)
-      if (s.close) out.push([figures[s.index].actor, s.name, s.job, s.id])
+      // A figure made for a talk may not be on show in the street yet.
+      if (s.close || figures[s.index]?.actor.say) out.push([figures[s.index].actor, s.name, s.job, s.id])
       else if (distance(s, will) < reach) out.push([standIn(s), s.name, s.job, s.id])
     return out
   }

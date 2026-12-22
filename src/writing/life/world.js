@@ -36,10 +36,13 @@ export function createLifeWorld({ scene, cast = services }) {
 
   function showResident(person, city) {
     const citizen = city.world.sim.byName[person.name]
-    const rig = citizen && city.actorFor(citizen)
-    if (!rig) return false
-    person.person = rig
+    if (!citizen || citizen.away) return false
+    // In a full street only the nearest few have a figure of their own, and
+    // the rest are drawn with the crowd. They are there to be met all the
+    // same, and `figure` makes one for the talk (sessions.js).
+    person.person = city.actorFor(citizen)
     person.citizen = citizen
+    person.figure = () => (person.person ||= city.figure(citizen).actor)
     person.x = citizen.x
     person.z = citizen.z
     return true
@@ -90,7 +93,7 @@ export function createLifeWorld({ scene, cast = services }) {
     }
     if (hidden) return
     for (const q of targets.values()) {
-      if (q.distance > 17 || !q.person.root.visible) continue
+      if (q.distance > 17 || (q.person ? !q.person.root.visible : q.citizen.unseen)) continue
       q.sign ??= marker(group, q.device, q.kind === 'talk', q.citizen.index)
       const known = visits?.[q.id]?.talks > 0
       q.sign.update(q, cam, t, dt, nearest === q, known, reduce?.matches)

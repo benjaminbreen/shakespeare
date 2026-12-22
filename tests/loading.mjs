@@ -15,6 +15,22 @@ try {
   // Each step is meant to take under 50 ms; a slow or busy machine gets room.
   assert(loading.longest < 250, 'one step of the opening took ' + Math.round(loading.longest) + ' ms')
 
+  // The first picture has its people in it, and every shader it needs.
+  const first = await game.page.evaluate(async () => {
+    const { stock } = await import('/src/town/crowd/store.js')
+    return { clothes: stock.ready, shaders: { ...window.loading.shaders } }
+  })
+  assert(first.clothes, 'the street opened before the crowd was dressed')
+  assert(first.shaders.built > 60, 'the first frame was not rehearsed')
+  // What comes later waits for its shader, and then appears.
+  let waiting = 1
+  for (let i = 0; i < 60 && (i < 8 || waiting); i++) {
+    await game.seconds(0.2)
+    waiting = await game.page.evaluate(() => window.loading.shaders.waiting)
+    await game.page.waitForTimeout(30)
+  }
+  assert.equal(waiting, 0, 'something is still left out of the picture')
+
   await game.open('city')
   await game.seconds(4)
   const held = await game.page.evaluate(async () => {

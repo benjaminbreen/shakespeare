@@ -39,11 +39,22 @@ Haze thins with height and takes the colour of the sky it is seen against, so a 
 
 The work is spread over many frames: about 1 ms on a frame that needs it, and nothing while Will stands still. The Light setting for graphics turns it off. The strength of the returned light and of the lanterns was set by eye.
 
+## Keeping the picture quick
+
+[still.js](still.js) changes how three places objects. An object that has not moved since the last frame, and whose parents have not, is not worked out again. Nothing needs to be marked as still. Code that writes to an object's `matrix` directly must set `matrixAutoUpdate = false`, as three already asks.
+
+[warm.js](../game/warm.js) builds shaders before the first frame. It goes through one frame without drawing it, notes every shader asked for, and has the graphics driver build them on its own threads. After that, anything that needs a new shader is left out of the picture for the few frames until it is ready. `window.loading.shaders` gives the number built, the number waiting and the longest wait in milliseconds.
+
+The game also waits for the crowd's clothes before its first frame. They are cut in a worker. The single-file page carries the worker's code as text, because a page opened from a file cannot load one from beside it.
+
+Solid things are drawn in five bands by distance, nearest first, so less is drawn and then covered (`setOpaqueSort` in [stage.js](../game/stage.js)).
+
 ## Checks
 
 - `npm run check -- world` checks coordinates, crossings, routes, saved state and the simulation.
 - `node tests/streets.mjs 1593 1601 379` checks the street lines and doorways against three generated layouts.
 - `node tests/atlas.mjs` exercises map controls, fast travel, notes, the green gate and reload. Add `--file` after `npm run build` to test the standalone game.
 - `node tests/streaming.mjs` and `node tests/road-life.mjs` check return visits, travellers, carried objects and fires.
+- `node tests/loading.mjs` checks that no step of the opening is long, that the first frame has its people and shaders, and how much memory the town's shapes take. `node tests/world/still.mjs` checks that still objects are left alone and stand where three would put them.
 - `node tests/street-light.mjs` reads the stored light on Cheapside by day and night and at Smithfield.
 - `node tests/strand.mjs`, `node tests/bridge.mjs`, `node tests/swimming.mjs` and `node tests/east.mjs` cover the shore, bridge, river and country road.

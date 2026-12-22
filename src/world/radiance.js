@@ -192,18 +192,29 @@ alter()
 const lit = (m) => m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshToonMaterial || (m.isShaderMaterial && m.lights)
 const own = Symbol('own patch')
 const nothing = () => {}
+const lend = (shader) => void Object.assign(shader.uniforms, air)
+// Each patch has one wrapped form, so that materials given the same patch
+// still answer with the same function, and one copied from another material
+// is known for what it was.
+const wrapped = new WeakMap(), inside = new WeakMap([[lend, undefined], [nothing, undefined]])
 Object.defineProperty(T.Material.prototype, 'onBeforeCompile', {
   configurable: true,
   get() {
     const patch = this[own]
-    if (!lit(this) && !this.fog) return patch || nothing
-    return (shader, renderer) => {
-      patch?.call(this, shader, renderer)
-      Object.assign(shader.uniforms, air)
+    if (!patch) return lit(this) || this.fog ? lend : nothing
+    let both = wrapped.get(patch)
+    if (!both) {
+      both = function (shader, renderer) {
+        patch.call(this, shader, renderer)
+        lend(shader)
+      }
+      wrapped.set(patch, both)
+      inside.set(both, patch)
     }
+    return both
   },
   set(patch) {
-    this[own] = patch
+    this[own] = inside.has(patch) ? inside.get(patch) : patch
   },
 })
 // Whether a material changes its own shader, besides the light added here.
@@ -580,7 +591,7 @@ export function radiance(renderer, scene) {
     renderer.render(town.stand, camera)
   }
 
-  const STRIPS = 6, TOPS = 3
+  const STRIPS = 10, TOPS = 5
   const drawn = { at: new T.Vector3(1e9, 0, 0), sun: new T.Vector3() }
   const across = new T.Vector3(), up = new T.Vector3(), aim = new T.Vector3()
   const basis = new T.Matrix4()

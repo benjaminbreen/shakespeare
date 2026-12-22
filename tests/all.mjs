@@ -62,6 +62,8 @@ const groups = {
     ['light', node('light.mjs')],
     ['hearing', node('hearing.mjs')],
     ['web', node('web.mjs')],
+    // Opens in slices, dressed and with its shaders built; vertices packed.
+    ['loading', node('loading.mjs')],
     ['title', node('title.mjs')],
     ['front', node('front.mjs')],
     ['south', node('south.mjs')],

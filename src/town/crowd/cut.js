@@ -714,7 +714,7 @@ define('face.old', () => head(man(), { age: 66 }), faces)
 define('face.child', () => head(man(), { age: 9 }), faces)
 for (const beard of ['short', 'full', 'pointed', 'moustache'])
   define('beard.' + beard, () => head(man(), { beard, wants: 'beard' }), { 0: { off: 0.004, least: 0.008 }, 1: { off: 0.008, least: 0.03 }, 2: { off: 0.016, least: 0.05 } })
-const locks = { 0: { off: 0.0065, least: 0.03 }, 1: { off: 0.013, least: 0.05 }, 2: { off: 0.026, least: 0.08 } }
+const locks = { 0: { off: 0.0065, least: 0.03 }, 1: { off: 0.013, least: 0.05 }, 2: { off: 0.045, least: 0.08, limb: 3 } }
 for (const style of ['wave', 'straight'])
   for (const covered of [false, true])
     for (const female of [false, true])
