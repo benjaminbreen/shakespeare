@@ -245,7 +245,15 @@ export function* buildBankside() {
   // front to the far end of its eastern one (src/south/walk.js).
   reach = yield* prepareReach(bankside, true)
   yield
-  extension = yield* prepareQuarter(bankside, 'bank')
+  // The sward keeps out of the lane's houses and whatever stands on them.
+  extension = yield* prepareQuarter(bankside, 'bank', {
+    covered: (x, z) => {
+      const [lx, lz] = toLocal(x, z)
+      // A whole box counts, a house with its door open as much as a shut one.
+      return inCrow(lx, lz) || !!bank.entries?.roomAt(lx, lz) ||
+        nearby(lx, lz).some((b) => b.bottom === undefined && lx > b.x - 0.4 && lx < b.X + 0.4 && lz > b.z - 0.4 && lz < b.Z + 0.4)
+    },
+  })
   yield
   bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
   yield
