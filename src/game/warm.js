@@ -7,8 +7,8 @@
 // time, the driver builds them on threads of its own.
 //
 //   warmUp      before the first frame: wait for the crowd's clothes, rehearse
-//               the frame, build what it asks for, then hand the textures to
-//               the card a few at a time
+//               the frame, build what it asks for, hand the textures to the
+//               card, then draw with each program once, a few at a time
 //   afterFrame  later on: something with a new program is left out of the
 //               picture for the few frames until its program is ready
 import * as T from 'three'
@@ -91,6 +91,39 @@ function rehearse(frame, asked) {
   }
 }
 
+// The driver finishes a program for the card the first time it is drawn with,
+// 20 ms or more for one it has not met. A whole first frame of them held the
+// page for two seconds. So each is drawn once behind the title, a few to a
+// frame, and the page goes on while the card works.
+function* tryOut(draws, frames) {
+  const gl = renderer.getContext(), real = renderer.renderBufferDirect, left = new Map()
+  for (const { material, kind, to } of draws) (left.get(material) || left.set(material, new Set()).get(material)).add(kind + (to ? 0 : 100))
+  // Each kind of frame in turn, until neither has anything new to draw.
+  for (let i = 0, idle = 0; idle < frames.length && i < 60; i++) {
+    let few = 8
+    renderer.renderBufferDirect = function (camera, from, geometry, material, object, group) {
+      const key = kindOf(geometry, material, object) + (renderer.getRenderTarget() ? 0 : 100)
+      if (!few || !left.get(material)?.delete(key)) return void (renderer.leftOut = object)
+      few--
+      renderer.leftOut = null
+      real.call(renderer, camera, from, geometry, material, object, group)
+    }
+    try {
+      frames[i % frames.length]()
+    } finally {
+      renderer.renderBufferDirect = real
+      renderer.leftOut = null
+    }
+    draw.afresh()
+    idle = few === 8 ? idle + 1 : 0
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    for (let n = 0; n < 200 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED; n++) yield nap()
+    gl.deleteSync(done)
+    yield
+  }
+}
+
 const nap = () => new Promise((done) => setTimeout(done, 8))
 
 // The crowd's clothes are cut in a worker while the town is built, or here
@@ -104,13 +137,17 @@ export function* warmUp(frame) {
   }
   frame.set()
   yield
-  const { distance, amount } = lens, asked = new Map()
+  const asked = new Map()
+  // The softer picture of a conversation is finished in other passes.
+  const talking = () => {
+    const { distance, amount } = lens
+    Object.assign(lens, { distance: 3, amount: 1 })
+    frame.draw()
+    Object.assign(lens, { distance, amount })
+  }
   rehearse(frame.draw, asked)
   yield
-  // The softer picture of a conversation is finished in other passes.
-  Object.assign(lens, { distance: 3, amount: 1 })
-  rehearse(frame.draw, asked)
-  Object.assign(lens, { distance, amount })
+  rehearse(talking, asked)
   const draws = [...asked.values()].flatMap((kinds) => [...kinds.values()])
   // Nothing was drawn, so nothing may be taken as drawn.
   draw.afresh()
@@ -133,6 +170,7 @@ export function* warmUp(frame) {
     renderer.initTexture(t)
     yield
   }
+  yield* tryOut(draws, [frame.draw, talking])
   leaveOut()
 }
 
