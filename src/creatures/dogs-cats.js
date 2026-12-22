@@ -885,6 +885,7 @@ export function* dogSteps(rig, parent, seed, kind = null, coarse = 1, coat = nul
     yield
   }
   noseHoles(rig, named.head, F, o.nose)
+  if (!light) mouth(rig, named, F, o)
   if (!light) toes(rig, named, o, tone)
   yield
   if (o.feathered) feathers(rig, named, o, tone, light)
@@ -1003,6 +1004,23 @@ function collar(rig, named, o, light) {
       b.rod(q(g), q(h), 0.0024, 0x4a4744, light ? 3 : 4)
     }
     b.kind = 0
+  })
+}
+// The tongue lies in the lower jaw and the long teeth in both. All of it is
+// inside the lips until the mouth opens.
+function mouth(rig, named, F, o) {
+  const jaw = along(o.jaw), n = o.jaw.length
+  const back = jaw(0.3), front = jaw((n - 2) / (n - 1)), mid = jaw(0.62)
+  attach(rig, named.jaw, (b) => {
+    b.kind = part('wet')
+    b.oval(...F.place(0, mid[1] + 0.0035, (back[0] + front[0]) / 2), mid[3] * 0.62, 0.0042, (front[0] - back[0]) / 2, 0x9c4a48, [-Math.asin(F.dir[0]), 0, 0])
+    for (const s of sides) b.oval(...F.place(s * front[3] * 0.62, front[1] + 0.005, front[0] - 0.002), 0.0021, 0.0085, 0.0025, 0xd8cfb4)
+  })
+  // The upper ones are no longer than the lower jaw is deep, which hides them.
+  const lip = o.skull[o.skull.length - 3], deep = front[1] - front[2]
+  attach(rig, named.head, (b) => {
+    b.kind = part('wet')
+    for (const s of sides) b.oval(...F.place(s * front[3] * 0.6, front[1] - deep * 0.3, min(lip[0] - 0.006, front[0])), deep * 0.1, deep * 0.42, deep * 0.12, 0xd8cfb4)
   })
 }
 function noseHoles(rig, bone, F, o) {

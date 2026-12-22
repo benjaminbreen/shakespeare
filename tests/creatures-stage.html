@@ -131,6 +131,12 @@
           file(o.all, 1.1)
           return { ...o, h: 0.7 }
         },
+        // Barking, and one with its mouth shut.
+        bark: (s) => {
+          const o = row(s, 4, 0.6, (r, i) => dog(r, r.top, seedAt(i), ['cur', 'mastiff', 'spaniel', 'hound'][i]))
+          o.all.forEach((m, i) => { for (let k = 0; k < 40; k++) { m.yelp = i === 3 ? 0 : 1; walk(m, k / 30, 1 / 30, 0, 0) } })
+          return { ...o, h: 1 }
+        },
         // A greyhound through one stride.
         stride: (s) => {
           const o = row(s, 7, 1.1, (r) => dog(r, r.top, seedAt(2), 'hound'))
