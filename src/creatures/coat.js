@@ -7,7 +7,8 @@
 //   coat  vec3  where the point is, in metres; on feathers, the feather's
 //               column and row, counted in feathers, and nothing
 //   nap   vec4  how much it is hair, wool, feather, and how glossy (0 to 1)
-//   flow  vec3  the way the hair lies
+//   flow  vec4  the way the hair lies, and how strongly it is dappled (0 to
+//               1), or, below nought, how far the ribs show
 import * as T from 'three'
 
 // nap for each kind of part. A Batch says which with its `kind` number.
@@ -105,17 +106,19 @@ vec2 plumage(vec2 q){
 export const coatVertexHead = `
 attribute vec3 coat;
 attribute vec4 nap;
-attribute vec3 flow;
+attribute vec4 flow;
 varying vec3 vCoat, vFlow, vRest;
 varying vec4 vNap;
+varying float vDapple;
 `
 export const coatVertex = `
-vCoat=coat; vNap=nap; vFlow=flow; vRest=normal;
+vCoat=coat; vNap=nap; vFlow=flow.xyz; vDapple=flow.w; vRest=normal;
 `
 export const coatFragmentHead = `
 uniform sampler2D napNoise;
 varying vec3 vCoat, vFlow, vRest;
 varying vec4 vNap;
+varying float vDapple;
 float napHeight=.5;
 ${plumage}
 `
@@ -133,6 +136,21 @@ export const coatColour = `
     napHeight=mix(hair,n.b,vNap.y);
     float depth=mix(.62*vNap.x,.62,vNap.y);
     diffuseColor.rgb*=1.+depth*(napHeight-mix(.5,.62,vNap.y))+.14*(n.a-.5);
+    // Below nought: ribs under the skin of a lean beast, sloping back.
+    if(vDapple<-.02){
+      float rib=sin((vCoat.z+.3*vCoat.y)*95.);
+      diffuseColor.rgb*=1.-vDapple*.16*rib;
+    }
+    // Dapples: pale rounds a few centimetres across in a net of darker hair,
+    // laid out by three crossing waves and pushed about by the noise.
+    if(vDapple>.02){
+      vec2 d=vec2(vCoat.z,vCoat.y-.9*abs(vCoat.x));
+      vec4 w=texture2D(napNoise,d*.55,1.5);
+      d=d*98.+6.5*(w.ba-.5)+vec2(0.,2.5*w.r);
+      float spot=(cos(d.x)+cos(.5*d.x+.866*d.y)+cos(.5*d.x-.866*d.y))/3.;
+      // Fainter where the skin faces fore and aft, which would draw them out.
+      diffuseColor.rgb*=1.+vDapple*(.36*smoothstep(-.4,.8,spot)-.2)*(.35+1.1*w.g)*(1.-side.z*side.z);
+    }
   }
   if(vNap.z>.5){
     vec2 f=plumage(vCoat.xy);
@@ -189,7 +207,7 @@ export function coatMaterial() {
       .replace('#include <lights_phong_fragment>', gloss)
       .replace('#include <opaque_fragment>', glint)
   }
-  m.customProgramCacheKey = () => 'animal-coat-1'
+  m.customProgramCacheKey = () => 'animal-coat-2'
   return m
 }
 export const coatNoise = () => (shared ??= { value: noise() })

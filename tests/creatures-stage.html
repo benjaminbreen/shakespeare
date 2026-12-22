@@ -20,6 +20,7 @@
       import { finishBuild } from '/src/world/build.js'
       import { livestock } from '/src/creatures/livestock.js'
       import { horse, horseKind, rider } from '/src/creatures/horse.js'
+      import { cartHarness, packHarness, ridingHarness, halter } from '/src/creatures/harness.js'
 
       const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
       renderer.toneMapping = T.ACESFilmicToneMapping
@@ -88,18 +89,40 @@
         pig: (s) => ({ ...yard(s, 'pig', 4, 0.75), h: 0.65 }),
         hen: (s) => ({ ...yard(s, 'hen', 6, 0.32), h: 0.35 }),
         goose: (s) => ({ ...yard(s, 'goose', 4, 0.5), h: 0.6 }),
-        horse: (s) => {
-          const rig = herd(s, 'stage')
-          const all = ['cart', 'pack', 'riding'].map((use, i) => {
-            const m = horse(rig, rig.top, horseKind(seedAt(i), use))
-            const gait = rider(m)
-            for (let k = 0; k < 40; k++) gait.update(k / 30, 1 / 30, { x: (i - 1) * 1.5, z: 0, a: 0, speed: 0, ground: () => 0 })
-            return m
-          })
-          rig.bake().frustumCulled = false
-          return { size: 4.5, h: 1.6, all }
-        },
+        horse: (s) => horses(s, ['cart', 'pack', 'riding'].map((use, i) => ({ use, seed: seedAt(i) }))),
+        // The lighter bodies the streets use.
+        'horse-street': (s) => horses(s, ['cart', 'pack', 'riding'].map((use, i) => ({ use, seed: seedAt(i), coarse: 3 }))),
+        'horse-tack': (s) => horses(s, ['cart', 'pack', 'riding'].map((use, i) => ({ use, seed: seedAt(i), tack: use }))),
+        'horse-trot': (s) => horses(s, [0, 0.3, 0.6].map((late, i) => ({ use: 'riding', seed: seedAt(i + 3), speed: 3.2, late }))),
+        'horse-walk': (s) => horses(s, [0, 0.4, 0.8].map((late, i) => ({ use: ['cart', 'pack', 'riding'][i], seed: seedAt(i + 3), speed: 1.2, late }))),
+        'horse-low': (s) => horses(s, ['cart', 'pack', 'riding'].map((use, i) => ({ use, seed: seedAt(i + 6), low: true }))),
       }
+      // Horses in a row, 1.5 m apart: { use, seed, spec, coarse, tack, speed,
+      // late (seconds into the stride), low (head down) } for each.
+      function horses(s, list) {
+        const rig = herd(s, 'stage')
+        const all = list.map((q, i) => {
+          const spec = { ...horseKind(q.seed ?? 11, q.use), ...q.spec }
+          if (q.coarse) spec.coarse = q.coarse
+          const m = horse(rig, rig.top, spec)
+          if (q.tack === 'cart') cartHarness(rig, m, spec.seed)
+          if (q.tack === 'pack') packHarness(rig, m, spec.seed, q.load)
+          if (q.tack === 'riding') ridingHarness(rig, m, spec.seed)
+          if (q.tack === 'halter') halter(rig, m, spec.seed)
+          const gait = rider(m)
+          const steps = Math.round(((q.low ? 7 : 3) + (q.late || 0)) * 30)
+          const x = (i - (list.length - 1) / 2) * 1.5
+          for (let k = 0; k <= steps; k++) {
+            // A horse looks about once it has stood a moment.
+            if (q.low && k === 60) gait.lower(true)
+            gait.update(k / 30, 1 / 30, { x, z: ((k - steps) / 30) * (q.speed || 0), a: 0, speed: q.speed || 0, ground: () => 0 })
+          }
+          return m
+        })
+        rig.bake().frustumCulled = false
+        return { size: 1.5 * list.length, h: 1.6, all }
+      }
+      window.addHorses = (name, list) => (kinds[name] = (s) => horses(s, list))
       const built = new Map()
       window.stage = {
         kinds: Object.keys(kinds),
@@ -117,6 +140,28 @@
           renderer.render(s, camera)
           return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
         },
+      }
+      // One picture from a chosen place: the camera at `from`, looking at `to`
+      // (metres), with `fov` degrees.
+      window.stage.view = (name, from, to, fov = 28) => {
+        if (!built.has(name)) window.stage.show(name)
+        const { s } = built.get(name)
+        const keep = camera.fov
+        camera.fov = fov
+        camera.updateProjectionMatrix()
+        camera.position.set(...from)
+        camera.lookAt(...to)
+        renderer.render(s, camera)
+        camera.fov = keep
+        camera.updateProjectionMatrix()
+        return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
+      }
+      // Where a point of the i-th horse's head is, for close views.
+      window.stage.head = (name, i, x, y, z) => {
+        if (!built.has(name)) window.stage.show(name)
+        const { all } = built.get(name)
+        const h = all[i] || all[0]
+        return new T.Vector3(x, y, z).multiplyScalar(h.headSize).applyMatrix4(h.head.matrixWorld).toArray()
       }
       window.ready = true
     </script>

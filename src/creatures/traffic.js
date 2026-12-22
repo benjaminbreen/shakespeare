@@ -460,6 +460,7 @@ export function* prepareTraffic(root, plan) {
     const d = hypot(will.x - t.x, will.z - t.z)
     // A rider sits his horse, unless it stands at a door and he has got down.
     const mounted = t.kind === 'rider' && !(t.state === 'parked' && !t.spot?.mounted)
+    t.saddle?.reins(mounted ? t.state !== 'left' : false)
     if (kept(t)) {
       // Will rides it, or has left it standing: its own rider is not by.
       t.man.visible = false

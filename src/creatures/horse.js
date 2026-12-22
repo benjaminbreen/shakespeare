@@ -6,8 +6,10 @@
 // the root stands on the ground under the middle of the barrel. See README.md
 // for what is modelled and on what basis.
 import * as T from 'three'
-import { loft, tint } from './rig.js'
-import { field, surfaceSteps } from './sculpt.js'
+import { builds, form, condition } from './horse-form.js'
+import { coatOf, dress, white } from './horse-coat.js'
+import { sheets, face, ear, hoof, feather, mane, forelock, tail, flecks, blend, shade } from './horse-hair.js'
+import { hang } from './sculpt.js'
 import { rng } from '../motion.js'
 import { finishBuild } from '../world/build.js'
 
@@ -21,30 +23,8 @@ const lerp = (a, b, t) => a + (b - a) * t
 const pick = (r, list) => list[floor(r() * list.length)]
 const smooth = (a, b, x) => ease((x - a) / (b - a))
 
-// Coats. `points` is the lower legs, mane and tail of a bay or dun; `skin`
-// the bare muzzle and round the eyes; `sheen` the light along the top line.
-const coatTable = {
-  bay: { body: 0x7a4024, dark: 0x5a2c17, belly: 0x93562f, points: 0x1d1613, mane: 0x18120f, skin: 0x2e2624, pointed: true },
-  darkbay: { body: 0x4e2a18, dark: 0x351c10, belly: 0x6a3f25, points: 0x17110e, mane: 0x130e0c, skin: 0x2a2220, pointed: true },
-  chestnut: { body: 0x96502a, dark: 0x7a3e1d, belly: 0xa9643a, points: 0x8a4823, mane: 0x8a4722, skin: 0x3a2c28 },
-  flaxen: { body: 0x9a5828, dark: 0x7c431d, belly: 0xae6c3d, points: 0x8e4f27, mane: 0xd7b987, skin: 0x3a2c28 },
-  grey: { body: 0xaaa59c, dark: 0x7e7a73, belly: 0xc6c1b7, points: 0x5d5955, mane: 0xcfcac0, skin: 0x37312f, dapple: true },
-  whitegrey: { body: 0xd6d1c6, dark: 0xb9b3a8, belly: 0xe2ddd2, points: 0xb7b1a6, mane: 0xe6e1d7, skin: 0x4a403d },
-  black: { body: 0x1f1a17, dark: 0x16110f, belly: 0x2a221e, points: 0x141010, mane: 0x100c0b, skin: 0x201b1a, pointed: true },
-  dun: { body: 0xb08a57, dark: 0x947244, belly: 0xc4a272, points: 0x241b15, mane: 0x261c15, skin: 0x2b2321, stripe: 0x4a3424, pointed: true },
-  roan: { body: 0x8d5a45, dark: 0x5f3524, belly: 0xa98575, points: 0x2a1c16, mane: 0x21160f, skin: 0x2e2624, roan: true, pointed: true },
-}
-const white = new T.Color(0xece6da),
-  horn = 0x3a3330,
-  paleHorn = 0xa99a7c
-
-// Builds, as the 1590s knew them: most working horses stood between 13 and
-// 15 hands (1.32 to 1.52 m); the heavier cart horses a little over.
-const builds = {
-  heavy: { wide: 1.12, bone: 1.18, neck: 1.1, crest: 1.25, head: 1.0, long: 1.04, belly: 1.05, hair: 1.3, feather: true },
-  light: { wide: 0.92, bone: 0.95, neck: 0.94, crest: 0.9, head: 1.08, belly: 0.95, hair: 1 },
-  pony: { wide: 1.04, bone: 1.08, neck: 1.06, crest: 1.15, head: 1.18, belly: 1.08, hair: 1.5 },
-}
+const horn = 0x37342f,
+  paleHorn = 0x8f8470
 
 // What a seed makes: kind is 'heavy' (cart), 'light' (pack or riding) or 'pony'.
 export function horseKind(seed, use = 'cart') {
@@ -54,23 +34,29 @@ export function horseKind(seed, use = 'cart') {
     use === 'cart' ? (r() < 0.75 ? 'heavy' : 'light') : use === 'pack' ? (r() < 0.55 ? 'pony' : 'light') : use === 'riding' ? (r() < 0.85 ? 'light' : 'pony') : use
   const coats =
     kind === 'heavy'
-      ? ['bay', 'bay', 'darkbay', 'black', 'black', 'grey', 'chestnut', 'dun', 'roan']
+      ? ['bay', 'bay', 'brightbay', 'darkbay', 'darkbay', 'brown', 'brown', 'black', 'black', 'grey', 'chestnut', 'dun', 'roan']
       : kind === 'pony'
-        ? ['bay', 'dun', 'dun', 'chestnut', 'grey', 'black', 'flaxen', 'darkbay', 'roan']
-        : ['bay', 'bay', 'chestnut', 'grey', 'whitegrey', 'black', 'darkbay', 'flaxen', 'dun', 'roan']
+        ? ['bay', 'bay', 'brown', 'dun', 'dun', 'chestnut', 'chestnut', 'grey', 'black', 'flaxen', 'darkbay', 'roan', 'fleabitten']
+        : ['bay', 'bay', 'brightbay', 'brightbay', 'chestnut', 'chestnut', 'liver', 'grey', 'whitegrey', 'fleabitten', 'black', 'darkbay', 'brown', 'flaxen', 'dun', 'roan']
+  // Bays, browns and chestnuts are the most, as they are among horses now.
   const coat = pick(r, coats)
   const face = pick(r, ['none', 'none', 'star', 'stripe', 'blaze', 'blaze', 'snip', 'star'])
   // Socks to the fetlock or stockings to the knee, more often behind.
   const socks = [0, 1, 2, 3].map((i) => (r() < (i % 2 ? 0.16 : 0.3) ? (r() < 0.6 ? 1 : 2) : 0))
   const height = kind === 'heavy' ? 1.44 + r() * 0.1 : kind === 'pony' ? 1.2 + r() * 0.1 : 1.36 + r() * 0.12
-  return { seed, kind, pulling: use === 'cart', coat, face, socks, height, side: r() < 0.5 ? -1 : 1, age: r(), mane: r() < 0.25 ? 'hogged' : r() < 0.5 ? 'short' : 'full', tail: r() < 0.2 ? 'docked' : 'full' }
+  // Fat or lean, and the white rubs that a saddle or collar leaves.
+  const q = rng(seed * 613 + 29)
+  q()
+  const flesh = clamp((q() + q() - 1) * 1.5 - (use === 'pack' ? 0.25 : 0), -1, 1)
+  const galls = use !== 'riding' && q() < 0.3 ? { z: use === 'cart' ? 0.24 : 0.1, side: q() < 0.5 ? -1 : 1, both: q() < 0.4 } : null
+  return { seed, kind, pulling: use === 'cart', flesh, galls, coat, face, socks, height, side: r() < 0.5 ? -1 : 1, age: r(), mane: r() < 0.25 ? 'hogged' : r() < 0.5 ? 'short' : 'full', tail: r() < 0.2 ? 'docked' : 'full' }
 }
 
 // S is the shoulder or hip [z, y] in the trunk's frame at rest.
 // Shift the fore feet forward and the hind feet back during the walk so
 // that a hind hoof lands near the print of the fore hoof on the same side.
 const fore = { S: [0.72, -0.12], upper: 0.266, lower: 0.385, cannon: 0.248, x: 0.16, home: 0.635, lift: 0.105, shift: 0.1 }
-const hind = { S: [-0.62, 0.08], upper: 0.375, lower: 0.416, cannon: 0.343, x: 0.17, home: -0.415, lift: 0.1, shift: -0.1 }
+const hind = { S: [-0.62, 0.08], upper: 0.375, lower: 0.416, cannon: 0.343, x: 0.17, home: -0.49, lift: 0.1, shift: -0.025 }
 // From the fetlock joint to the middle of the sole, and its slope from the
 // vertical at rest. The pastern itself, from the fetlock to the top of the
 // hoof, slopes at about 50 degrees to the ground.
@@ -211,10 +197,11 @@ function skeleton(root, make, P) {
   const ears = sides.map((e) => at(head, e * 0.052 * s, 0.0, 0.005 * s, -faceSlope + 0.25, e * 0.25, -e * 0.22))
   const maneA = at(neck1, 0, 0.2, 0.16)
   const maneB = at(neck2, 0, 0.13, 0.12)
-  const dock = at(trunk, 0, 1.47 - trunkY, -0.74, 0.93)
-  const tail1 = at(dock, 0, -0.2, 0, -0.62)
-  const tail2 = at(tail1, 0, -0.24, 0, -0.12)
-  const tail3 = at(tail2, 0, -0.24, 0, -0.06)
+  // The tail hangs close behind the buttocks.
+  const dock = at(trunk, 0, 1.415 - trunkY, -0.735, 0.62)
+  const tail1 = at(dock, 0, -0.2, 0, -0.5)
+  const tail2 = at(tail1, 0, -0.24, 0, -0.08)
+  const tail3 = at(tail2, 0, -0.24, 0, -0.03)
   const legs = order.map((o) => ({
     ...o,
     walkAt: o.at,
@@ -243,273 +230,23 @@ function relative(node, root) {
   return m
 }
 
-// ---- The body, built once for each build and kept.
+// ---- The body, built once for each build and kept (horse-form.js).
 
 const made = new Map()
-// `coarse` above 1 meshes the body on a wider grid, for far or many horses.
+// `coarse` above 1 gives a smaller mesh, for the many horses of the streets.
 function* template(kind, coarse = 1) {
-  const key = coarse === 1 ? kind : kind + '@' + coarse
+  const light = coarse > 1.5
+  const key = kind + (light ? ' light' : '')
   if (made.has(key)) return made.get(key)
   const P = builds[kind]
   const root = new T.Object3D()
   const sk = skeleton(root, () => new T.Object3D(), P)
   const headRest = relative(sk.head, root)
-  const dockRest = relative(sk.dock, root)
-  const H = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(headRest).toArray()
-  const w = P.wide,
-    g = P.bone,
-    nk = P.neck,
-    s = P.head
-  const shapes = []
-  const ell = (c, r, bone, tag, rot) => shapes.push({ type: 'ell', c, r, bone, tag, rot })
-  const cone = (a, b, ra, rb, bone, tag, sx) => shapes.push({ type: 'cone', a, b, ra, rb, bone, tag, sx })
-  // A shallow dip between the withers and the croup. The flank rises
-  // behind the belly and the heavy build has a longer barrel.
-  const deep = P.belly
-  const long = P.long || 1
-  ell([0, 1.17, 0.4 * long], [0.25 * w, 0.37, 0.37], 'trunk', 'body')
-  ell([0, 1.16, 0], [0.31 * w, 0.355 * deep, 0.42], 'trunk', 'body')
-  ell([0, 1.22, -0.45 * long], [0.27 * w, 0.29, 0.33], 'trunk', 'body')
-  ell([0, 0.96, 0.06], [0.21 * w, 0.12 * deep, 0.34], 'trunk', 'belly')
-  cone([0, 1.43, 0.32], [0, 1.41, -0.1], 0.1, 0.11, 'trunk', 'back', 0.9)
-  cone([0, 1.41, -0.1], [0, 1.44, -0.48 * long], 0.11, 0.1, 'trunk', 'back', 1)
-  // Withers rising into the neck.
-  cone([0, 1.42, 0.12], [0, 1.5, 0.42], 0.1, 0.06, 'trunk', 'withers', 0.6)
-  // Croup, quarters, point of the hip and the rounded buttocks; the tail head.
-  ell([0, 1.43, -0.5 * long], [0.2 * w, 0.12, 0.28], 'trunk', 'body')
-  for (const e of sides) {
-    ell([e * 0.15 * w, 1.2, -0.56 * long], [0.14 * w, 0.27, 0.22], 'trunk', 'quarter')
-    ell([e * 0.1 * w, 1.12, -0.72 * long], [0.07 * w, 0.08, 0.05], 'trunk', 'buttock')
-    ell([e * 0.16 * w, 1.39, -0.4 * long], [0.065, 0.075, 0.11], 'trunk', 'hip')
-    // Sloping shoulder blade from the withers to the point of the shoulder.
-    cone([e * 0.12 * w, 1.47, 0.42], [e * 0.16 * w, 1.04, 0.72 * long], 0.08, 0.11, 'trunk', 'shoulder', 0.55)
-    ell([e * 0.15 * w, 1.0, 0.72 * long], [0.08, 0.09, 0.065], 'trunk', 'shoulder')
-    ell([e * 0.09 * w, 0.98, 0.7 * long], [0.1 * w, 0.15, 0.09], 'trunk', 'breast')
-  }
-  ell([0, 1.36, -0.68 * long], [0.15 * w, 0.14, 0.1], 'trunk', 'body')
-  ell([0, 1.06, 0.7 * long], [0.18 * w, 0.21, 0.09], 'trunk', 'breast')
-  // The neck, deep where it joins the shoulder and flattened side to side,
-  // with a crest along its top and the throat running up to the jaw.
-  const [N0, N1, N2] = neckLine
-  cone(N0, N1, 0.24 * nk, 0.16 * nk, 'neck1', 'neck', 0.58)
-  cone(N1, [0, N2[1] - 0.07, N2[2] - 0.04], 0.16 * nk, 0.1 * nk, 'neck2', 'neck', 0.62)
-  cone([0, 1.52, 0.44], [0, 1.72, 0.94], 0.075 * P.crest, 0.065 * P.crest, 'neck1', 'crest', 0.62)
-  cone([0, 1.72, 0.94], [0, 1.82, 1.17], 0.065 * P.crest, 0.05, 'neck2', 'crest', 0.66)
-  cone([0, 1.1, 0.78], [0, 1.42, 1.06], 0.11 * nk, 0.075 * nk, 'neck1', 'neck', 0.6)
-  cone([0, 1.42, 1.06], [0, 1.66, 1.16], 0.075 * nk, 0.06, 'neck2', 'throat', 0.62)
-  // The head, in its own frame: poll at the origin, +Z down the face, +Y
-  // to the front. Broad forehead and jaw, a tapering face, a soft muzzle.
-  ell(H(0, -0.06 * s, 0.07 * s), [0.095 * s, 0.09 * s, 0.11 * s], 'head', 'head')
-  ell(H(0, -0.03 * s, 0.2 * s), [0.105 * s, 0.065 * s, 0.11 * s], 'head', 'head')
-  for (const e of sides) {
-    ell(H(e * 0.062 * s, -0.16 * s, 0.13 * s), [0.05 * s, 0.12 * s, 0.13 * s], 'head', 'jaw', [0.25, 0, 0])
-    ell(H(e * 0.095 * s, -0.035 * s, 0.205 * s), [0.03 * s, 0.026 * s, 0.045 * s], 'head', 'brow')
-    ell(H(e * 0.036 * s, -0.075 * s, 0.585 * s), [0.024 * s, 0.034 * s, 0.032 * s], 'head', 'nostril')
-  }
-  ell(H(0, -0.2 * s, 0.1 * s), [0.06 * s, 0.07 * s, 0.1 * s], 'head', 'jaw')
-  cone(H(0, -0.06 * s, 0.24 * s), H(0, -0.08 * s, 0.5 * s), 0.075 * s, 0.056 * s, 'head', 'face', 0.72)
-  ell(H(0, -0.095 * s, 0.56 * s), [0.054 * s, 0.062 * s, 0.072 * s], 'head', 'muzzle')
-  ell(H(0, -0.135 * s, 0.59 * s), [0.05 * s, 0.03 * s, 0.045 * s], 'head', 'lip')
-  ell(H(0, -0.165 * s, 0.54 * s), [0.036 * s, 0.026 * s, 0.05 * s], 'head', 'lip')
-  // Tail head and the bony dock.
-  const D = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(dockRest).toArray()
-  cone(D(0, 0.02, 0.02), D(0, -0.2, 0), 0.06, 0.045, 'dock', 'dock')
-  // Legs from the joints of the standing pose: muscled forearm and gaskin,
-  // flat knee, angled hock, slim cannon and tendon, fetlock and pastern.
-  sk.legs.forEach((l, i) => {
-    const { S, E, C, F, H: sole } = sk.marks[i]
-    const k = 'L' + i
-    const co = [sole[0], sole[1] + 0.085, sole[2] - 0.025]
-    const fl = [F[0], F[1] + 0.005, F[2] - 0.012]
-    const back = (p, dz, dy = 0) => [p[0], p[1] + dy, p[2] + dz]
-    const mid = (a, b, t) => a.map((v, j) => lerp(v, b[j], t))
-    if (l.fore) {
-      cone(S, E, 0.12, 0.09, k + 'u', 'arm')
-      ell(back(mid(S, E, 0.55), -0.06), [0.09 * w, 0.14, 0.1], k + 'u', 'arm')
-      ell(back(E, -0.05), [0.05, 0.05, 0.05], k + 'u', 'elbow')
-      cone(E, C, 0.08 * g, 0.048 * g, k + 'l', 'forearm')
-      ell(back(mid(E, C, 0.3), 0.015), [0.068 * g, 0.13, 0.072 * g], k + 'l', 'forearm')
-      ell(back(C, 0.004), [0.052 * g, 0.06, 0.047 * g], k + 'l', 'knee')
-    } else {
-      cone(S, E, 0.17, 0.1, k + 'u', 'thigh')
-      ell(back(mid(S, E, 0.45), -0.08), [0.11 * w, 0.18, 0.12], k + 'u', 'thigh')
-      ell(back(E, 0.02), [0.055, 0.06, 0.05], k + 'u', 'stifle')
-      cone(E, C, 0.1 * g, 0.048 * g, k + 'l', 'gaskin')
-      ell(back(mid(E, C, 0.32), -0.035), [0.07 * g, 0.14, 0.08 * g], k + 'l', 'gaskin')
-      ell(C, [0.048 * g, 0.068, 0.058 * g], k + 'l', 'hock')
-      ell(back(C, -0.06, 0.035), [0.028, 0.045, 0.03], k + 'l', 'hock')
-    }
-    cone(C, F, 0.038 * g, 0.036 * g, k + 'c', 'cannon', 0.85)
-    cone(back(C, -0.032, -0.03), back(F, -0.03, 0.02), 0.024 * g, 0.026 * g, k + 'c', 'cannon')
-    ell(fl, [0.05 * g, 0.054, 0.058 * g], k + 'c', 'fetlock')
-    cone(F, co, 0.042 * g, 0.048 * g, k + 'f', 'pastern')
-  })
-  const f = field(shapes, 0.024)
-  yield
-  const body = yield* surfaceSteps(f, 0.019 * coarse)
-  const result = { kind, P, f, body, headRest, marks: sk.marks }
+  const { f, body } = yield* form(P, sk, neckLine, headRest, relative(sk.dock, root), light)
+  const result = { kind, P, f, body, headRest, light, marks: sk.marks }
   made.set(key, result)
   yield
   return result
-}
-
-// ---- Coats.
-
-// Smooth noise from a few sines, for dapples, roaning and the run of the hair.
-const wave = (x, y, z, k) => (sin(x * k + sin(z * k * 0.7)) + sin(y * k * 1.3 + sin(x * k * 0.6)) + sin(z * k * 1.1 + sin(y * k * 0.8))) / 3
-
-function paint(spec, t, toHead) {
-  const c = coatTable[spec.coat] || coatTable.bay
-  const { body } = t
-  const out = new Float32Array(body.count * 3)
-  const base = new T.Color(c.body),
-    dark = new T.Color(c.dark),
-    belly = new T.Color(c.belly),
-    points = new T.Color(c.points),
-    skin = new T.Color(c.skin),
-    sheen = new T.Color(0xffffff),
-    roan = new T.Color(0xcfc6bf),
-    col = new T.Color()
-  const hv = new T.Vector3()
-  const r = rng(spec.seed * 101 + 7)
-  r()
-  const ragged = r() * 10
-  for (let i = 0; i < body.count; i++) {
-    const x = body.pos[i * 3],
-      y = body.pos[i * 3 + 1],
-      z = body.pos[i * 3 + 2]
-    const ny = body.norm[i * 3 + 1]
-    const tag = body.tags[i]
-    col.copy(base)
-    // Darker along the top, lighter under the belly and inside the legs.
-    col.lerp(dark, 0.45 * smooth(0.1, 0.9, ny) * smooth(1.2, 1.5, y))
-    col.lerp(belly, 0.5 * smooth(-0.2, -0.9, ny) * smooth(1.05, 0.8, y))
-    if (c.dapple) {
-      // Rings of darker hair round paler dapples, thickest on the quarters
-      // and barrel; the head and legs go darker.
-      const d = wave(x * 1.7, y * 1.9, z * 1.4, 11) + 0.35 * wave(z, x, y, 23)
-      const ring = smooth(0.05, 0.25, d) * (1 - smooth(0.32, 0.55, d))
-      const where = smooth(0.6, 0.95, y) * (tag === 'head' || tag === 'face' ? 0.3 : 1)
-      col.lerp(belly, 0.55 * smooth(0.3, 0.55, d) * where)
-      col.lerp(dark, 0.6 * ring * where)
-    }
-    if (c.roan) {
-      // White hairs mixed through the body coat; head and legs stay solid.
-      const solid = tag === 'head' || tag === 'face' || tag === 'muzzle' || tag === 'jaw' || y < 0.7
-      if (!solid) col.lerp(roan, 0.42 + 0.06 * wave(x * 2, y * 2, z * 2, 9))
-    }
-    // The run of the hair: small even changes so the coat is not flat paint.
-    col.multiplyScalar(1 + 0.04 * wave(x * 3, y * 3, z * 3, 17))
-    // Points: the legs from the knee and hock down, darker on bays and duns.
-    const legs = tag && ['cannon', 'fetlock', 'pastern', 'knee', 'hock', 'forearm', 'gaskin'].includes(tag)
-    if (legs && c.pointed) col.lerp(points, smooth(0.62, 0.42, y))
-    else if (legs) col.lerp(dark, 0.4 * smooth(0.5, 0.2, y))
-    if (c.stripe && abs(x) < 0.035 && ny > 0.6 && z < 0.4 && z > -0.72) col.lerp(new T.Color(c.stripe), 0.85)
-    if (c.stripe && legs) col.lerp(points, 0.25 * smooth(0.4, -0.4, sin(y * 60)))
-    // Socks and stockings, their tops a little ragged.
-    if (legs || tag === 'pastern') {
-      const leg = (x > 0 ? 2 : 0) + (z > 0 ? 1 : 0)
-      const sock = spec.socks[leg === 0 ? 0 : leg === 1 ? 1 : leg === 2 ? 2 : 3]
-      const top = sock === 2 ? 0.46 : sock === 1 ? 0.24 : -1
-      if (top > 0) col.lerp(white, smooth(top + 0.02, top - 0.03, y + 0.015 * sin(x * 70 + z * 40 + ragged)))
-    }
-    // The head: face markings, dark skin of the muzzle and round the eyes.
-    if (tag && ['head', 'face', 'muzzle', 'lip', 'nostril', 'jaw', 'brow'].includes(tag)) {
-      hv.set(x, y, z).applyMatrix4(toHead)
-      const hs = t.P.head
-      const fz = hv.z / hs,
-        fy = hv.y / hs,
-        fx = abs(hv.x) / hs
-      const front = fy > -0.05
-      let mark = 0
-      if (spec.face === 'star') mark = smooth(0.04, 0.025, hypot(fx, (fz - 0.2) * 0.6)) * (front ? 1 : 0)
-      if (spec.face === 'stripe') mark = smooth(0.03, 0.018, fx) * smooth(0.12, 0.16, fz) * smooth(0.5, 0.46, fz) * (front ? 1 : 0)
-      if (spec.face === 'blaze') mark = smooth(0.06 + 0.02 * fz, 0.045 + 0.02 * fz, fx) * smooth(0.12, 0.16, fz) * (fy > -0.09 ? 1 : 0)
-      if (spec.face === 'snip') mark = smooth(0.028, 0.016, hypot(fx, (fz - 0.55) * 0.7)) * (fy > -0.12 ? 1 : 0)
-      col.lerp(white, mark)
-      const muzzle = smooth(0.48, 0.57, fz) * (spec.face === 'blaze' ? 0.55 : 0.92)
-      col.lerp(skin, muzzle)
-      if (tag === 'nostril' && fy > -0.1 && fz > 0.58) col.lerp(new T.Color(0x0d0908), 0.8)
-      if (tag === 'lip' && fy < -0.15 && fy > -0.165) col.lerp(new T.Color(0x0d0908), 0.6)
-      col.lerp(skin, 0.6 * smooth(0.05, 0.02, hypot(fx - 0.1, fy + 0.05, (fz - 0.2) * 0.8)))
-    }
-    if (tag === 'dock') col.lerp(new T.Color(c.mane), 0.5)
-    // Light and shade: creases and the underside darker, a sheen along the
-    // top line where the hair lies flat.
-    const ao = body.ao[i]
-    col.multiplyScalar(0.62 + 0.38 * ao)
-    col.lerp(sheen, 0.06 * smooth(0.55, 0.95, ny) * smooth(1.3, 1.55, y))
-    out[i * 3] = col.r
-    out[i * 3 + 1] = col.g
-    out[i * 3 + 2] = col.b
-  }
-  return out
-}
-
-// ---- Hair: strips skinned to one or more bones.
-
-function hairs(rig) {
-  const data = { pos: [], norm: [], color: [], index: [], bones: [], weights: [] }
-  // A strip through points { p, w, c, bones: [[bone, weight], ...] }, its
-  // width across `side` (a unit vector), faced along `face`.
-  function strip(pts, side, face) {
-    const base = data.pos.length / 3
-    for (const q of pts) {
-      for (const k of [-0.5, 0.5]) {
-        data.pos.push(q.p[0] + side[0] * q.w * k, q.p[1] + side[1] * q.w * k, q.p[2] + side[2] * q.w * k)
-        data.norm.push(...(q.n || face))
-        data.color.push(q.c.r, q.c.g, q.c.b)
-        for (let j = 0; j < 4; j++) {
-          data.bones.push(q.bones[j]?.[0] ?? null)
-          data.weights.push(q.bones[j]?.[1] ?? 0)
-        }
-      }
-    }
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = base + i * 2
-      data.index.push(a, a + 1, a + 3, a, a + 3, a + 2)
-    }
-  }
-  // A tube through rings round a line of points.
-  function tube(pts, n, shade) {
-    const base = data.pos.length / 3
-    for (let i = 0; i < pts.length; i++) {
-      const q = pts[i]
-      const next = pts[min(pts.length - 1, i + 1)].p,
-        prev = pts[max(0, i - 1)].p
-      const d = new T.Vector3(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]).normalize()
-      const u = new T.Vector3(1, 0, 0)
-      const v = new T.Vector3().crossVectors(d, u).normalize()
-      u.crossVectors(v, d).normalize()
-      for (let k = 0; k <= n; k++) {
-        const a = (k / n) * tau
-        const nx = u.x * cos(a) + v.x * sin(a),
-          ny = u.y * cos(a) + v.y * sin(a),
-          nz = u.z * cos(a) + v.z * sin(a)
-        data.pos.push(q.p[0] + nx * q.w, q.p[1] + ny * q.w * (q.flat ?? 1), q.p[2] + nz * q.w)
-        data.norm.push(nx, ny, nz)
-        const c = shade(q, a)
-        data.color.push(c.r, c.g, c.b)
-        for (let j = 0; j < 4; j++) {
-          data.bones.push(q.bones[j]?.[0] ?? null)
-          data.weights.push(q.bones[j]?.[1] ?? 0)
-        }
-      }
-    }
-    for (let i = 0; i < pts.length - 1; i++)
-      for (let k = 0; k < n; k++) {
-        const a = base + i * (n + 1) + k,
-          b = a + n + 1
-        data.index.push(a, b, b + 1, a, b + 1, a + 1)
-      }
-  }
-  return {
-    strip,
-    tube,
-    done() {
-      if (data.pos.length) rig.skin(data)
-    },
-  }
 }
 
 // ---- One horse.
@@ -522,9 +259,8 @@ export function horse(rig, parent, spec) {
 // The road builder can pause between the shared body, this horse's
 // markings and the final binding. A cached body skips the sculpting.
 export function* horseSteps(rig, parent, spec) {
-  const t = yield* template(spec.kind, spec.coarse || 1)
+  const t = condition(yield* template(spec.kind, spec.coarse || 1), spec.flesh || 0)
   const P = t.P
-  const c = coatTable[spec.coat] || coatTable.bay
   const heavy = spec.kind === 'heavy',
     pony = spec.kind === 'pony'
   const r = rng(spec.seed * 31 + 5)
@@ -540,236 +276,60 @@ export function* horseSteps(rig, parent, spec) {
     b.userData.q0 = b.quaternion.clone()
     rig.bind(b, relative(b, root))
   }
+  const s = P.head,
+    light = t.light
   const toHead = t.headRest.clone().invert()
-  // The body.
+  // The body in its coat.
   const B = t.body
-  const color = paint(spec, t, toHead)
-  yield
+  const coat = coatOf(spec, toHead, s)
   rig.skin({
     pos: B.pos,
     norm: B.norm,
-    color,
     index: B.index,
     bones: B.bones.map((k) => (k ? named[k] : null)),
     weights: B.weights,
+    ...dress(B, coat, spec.flesh || 0),
   })
   yield
-  const s = P.head
-  const toRoot = (bone, x, y, z) => new T.Vector3(x, y, z).applyMatrix4(bone.userData.rest).toArray()
-  // Eyes set at the sides under the brow, with lids, on the head's surface.
-  const eyeAt = sides.map((e) => {
-    const o = new T.Vector3(...toRoot(head, 0, -0.05 * s, 0.2 * s))
-    const d = new T.Vector3(...toRoot(head, e, -0.05 * s, 0.2 * s)).sub(o).normalize()
-    const p = t.f.cast(o.x, o.y, o.z, d.x, d.y, d.z)
-    return new T.Vector3(...p).applyMatrix4(toHead).toArray()
-  })
-  rig.on(head, (b) => {
-    for (const [i, e] of sides.entries()) {
-      const at = eyeAt[i]
-      at[0] -= e * 0.012 * s
-      b.ball(...at, 0.052 * s, 0.044 * s, 0.062 * s, 0x100a07, [0, e * 0.3, 0], 14)
-      b.ball(at[0] + e * 0.018 * s, at[1] + 0.008 * s, at[2] + 0.012 * s, 0.012 * s, 0.009 * s, 0.012 * s, 0x6a5a4c, null, 6)
-      b.ball(at[0] + e * 0.004 * s, at[1] + 0.019 * s, at[2], 0.064 * s, 0.026 * s, 0.07 * s, tint(c.skin, 1.15), [0, e * 0.3, 0], 10)
-      b.ball(at[0] + e * 0.002 * s, at[1] - 0.02 * s, at[2], 0.06 * s, 0.02 * s, 0.066 * s, tint(c.skin, 1.15), [0, e * 0.3, 0], 10)
-    }
-  })
-  // Small, mobile ears, cupped and open to the front, dark inside.
-  for (const [i, ear] of ears.entries()) {
-    const e = i ? 1 : -1
-    rig.on(ear, (b) => {
-      const k = s * (pony ? 0.92 : 1)
-      const inner = new T.Color(c.dark).lerp(new T.Color(0x0e0a08), 0.6)
-      loft(
-        b,
-        [
-          [0.0, 0, 0.034, 0.024, 0.9],
-          [-0.04, 0.004, 0.036, 0.026, 0.85],
-          [-0.085, 0.006, 0.028, 0.02, 0.85],
-          [-0.12, 0.004, 0.013, 0.01, 0.9],
-          [-0.135, 0.002, 0.002, 0.002],
-        ].map(([z, y, ww, h, q]) => [z * k, y * k, ww * k, h * k, q ?? 1]),
-        (z, x, y) => (y > 0.35 ? inner : c.dark === undefined ? c.body : tint(c.body, 0.92)),
-        10,
-        'y',
-      )
-      // The rim of hair at the opening.
-      b.ball(0, 0.07 * k, 0.012 * k, 0.03 * k, 0.11 * k, 0.012 * k, tint(c.mane, 1.3), null, 6)
-    })
-    void e
-  }
-  // Hooves, and soft feather round the heel of a heavy horse.
+  const { mane: hair, tip, skin, points, body, dark, pale } = coat.colours
+  const pointed = coat.c.pointed
+  const f = t.f
+  const hold = (x, y, z) => hang(f, x, y, z).hold.map(([b, w]) => [named[b], w])
+  const sheet = sheets(rig)
+  const g = [0, 0, 0]
+  const look = (x, y, z) => coat.colour(x, y, z, ...f.grad(x, y, z, g), 'head').clone()
+  face(sheet, { f, head, headRest: t.headRest, s, skin, look, light })
+  ears.forEach((bone, i) =>
+    ear(sheet, bone, {
+      side: i ? 1 : -1,
+      long: 0.142 * s * (pony ? 0.88 : 1),
+      coat: blend(body, dark, 0.4),
+      edge: pointed ? points : blend(dark, skin, 0.4),
+      inside: blend(pale, 0xcabfae, 0.35),
+      light,
+      r,
+    }),
+  )
+  // Hooves, and the hair over them.
   for (const [i, l] of legs.entries()) {
     const sock = spec.socks[i]
-    rig.on(l.foot, (b) => {
-      const g = P.bone
-      const saved = b.frame
-      b.frame = saved.clone().multiply(new T.Matrix4().makeTranslation(0, -pastern.len, 0).multiply(new T.Matrix4().makeRotationX(pastern.slope)))
-      loft(
-        b,
-        [
-          [-0.09, -0.024, 0.05 * g, 0.054 * g],
-          [-0.06, -0.016, 0.056 * g, 0.062 * g],
-          [-0.02, -0.006, 0.064 * g, 0.072 * g],
-          [-0.002, -0.002, 0.066 * g, 0.074 * g],
-          [0.0, -0.002, 0.0, 0.0],
-        ],
-        (z) => (z < -0.083 ? tint(sock ? 0xd9d1c2 : c.points, 0.9) : sock ? paleHorn : horn),
-        16,
-        'y',
-      )
-      b.frame = saved
-    })
+    const under = sock ? new T.Color(white) : pointed ? points : blend(body, points, 0.7)
+    const frame = l.foot.userData.rest.clone().multiply(new T.Matrix4().makeTranslation(0, -pastern.len, 0).multiply(new T.Matrix4().makeRotationX(pastern.slope)))
+    hoof(sheet, l.foot, frame, { g: P.bone, horn: sock ? paleHorn : horn, hair: shade(blend(under, 0x81745f, 0.3), 0.75), light, fore: l.fore })
+    feather(sheet, { f, mark: t.marks[i], cannon: l.cannon, foot: l.foot, colour: blend(under, 0x75684f, 0.3), long: !!P.feather, light, r, g: P.bone })
   }
-  const hair = hairs(rig)
-  const mane = new T.Color(c.mane)
-  const w = (bone, k = 1) => [bone, k]
-  if (P.feather)
-    for (const [i, l] of legs.entries()) {
-      // Long soft hair from the back of the cannon over the fetlock to the
-      // hoof: many fine locks lying on the leg and spreading at the heel.
-      const { C, F, H: sole } = t.marks[i]
-      const sock = spec.socks[i]
-      const colr = sock ? new T.Color(0xe0d8ca) : tint(c.pointed ? c.points : c.mane, 1.1)
-      const cb = named['L' + i + 'c'],
-        fb = named['L' + i + 'f']
-      const ring = 22
-      for (let k = 0; k < ring; k++) {
-        const a = -PI * 0.92 + (k / (ring - 1)) * PI * 1.84 + (r() - 0.5) * 0.1
-        const dx = sin(a),
-          dz = -cos(a)
-        const heel = max(0, -dz)
-        const hy = lerp(C[1], F[1], 0.45 + 0.25 * (1 - heel))
-        const out = (y, z0, push) => {
-          const p = t.f.cast(F[0], y, z0, dx, 0, dz)
-          return [p[0] + dx * push, p[1], p[2] + dz * push]
-        }
-        const top = out(hy, lerp(C[2], F[2], 0.5), 0.004)
-        const mid = out(F[1] + 0.01, F[2] - 0.01, 0.01 + 0.012 * heel)
-        const low = [F[0] + dx * (0.07 + 0.02 * heel), sole[1] + 0.025 + 0.025 * r() * (1 - heel), sole[2] - 0.02 + dz * (0.075 + 0.035 * heel)]
-        const lb = (k2) => [[cb, 1 - k2], [fb, k2]]
-        const tone = tint(colr, 0.9 + 0.2 * r())
-        hair.strip(
-          [
-            { p: top, w: 0.022, c: tint(tone, 0.92), bones: lb(0), n: [dx, 0, dz] },
-            { p: mid, w: 0.034, c: tone, bones: lb(0.5), n: [dx, 0, dz] },
-            { p: low, w: 0.022, c: tint(tone, 1.06), bones: lb(1), n: [dx, -0.3, dz] },
-          ],
-          [cos(a), 0, sin(a)],
-          [dx, 0, dz],
-        )
-      }
-    }
-  // The mane along the crest, falling to one side, or clipped short.
-  const fall = spec.side
-  const [, , N2] = neckLine
-  const crestAt = (u) => [0, lerp(N2[1] - 0.02, 1.5, u) + 0.02 * sin(u * PI), lerp(N2[2] - 0.05, 0.4, u)]
-  const crest = (u) => {
-    // From the poll (u = 0) to the withers (u = 1), on the top of the neck.
-    const p = crestAt(u)
-    return t.f.cast(0, p[1] - 0.12, p[2], 0, 1, 0)
-  }
-  const n = spec.mane === 'hogged' ? 0 : 34
-  for (let k = 0; k < n; k++) {
-    const u = (k + 0.5) / n
-    const p = crest(u)
-    const neckB = u < 0.45 ? neck2 : neck1
-    const swayB = u < 0.45 ? maneB : maneA
-    const len = (spec.mane === 'short' ? 0.1 : 0.2 + 0.05 * sin(u * 9 + r())) * min(1.3, P.hair) * (0.55 + 0.45 * sin(PI * min(1, u * 1.2)))
-    const tone = tint(mane, 0.8 + 0.32 * r())
-    const side = fall * (r() < 0.1 ? -1 : 1)
-    // The hair lies over the crest and down the side of the neck, then
-    // hangs free; it is found by walking round the neck's own surface.
-    const ctr = [0, p[1] - 0.14, p[2]]
-    const pts = []
-    const steps = 4
-    let run = 0,
-      last = p
-    for (let j = 0; j <= steps; j++) {
-      const phi = (j / steps) * 1.3
-      const dx = side * sin(phi),
-        dy = cos(phi)
-      let q = t.f.cast(ctr[0], ctr[1], ctr[2] + 0.01 * j, dx, dy, 0)
-      q = [q[0] + dx * (0.012 + 0.006 * j), q[1] + dy * (0.012 + 0.006 * j), q[2] + 0.012 * j]
-      run += hypot(q[0] - last[0], q[1] - last[1], q[2] - last[2])
-      last = q
-      if (run > len && j > 1) break
-      const f = j / steps
-      pts.push({ p: q, w: 0.05 - 0.015 * f, c: tint(tone, 0.85 + 0.3 * f), bones: [[neckB, 1 - 0.7 * f], [swayB, 0.7 * f]], n: [dx, dy, 0] })
-    }
-    // What is left hangs straight down from the last point.
-    if (run < len) {
-      const q = last
-      pts.push({ p: [q[0] + side * 0.01, q[1] - (len - run), q[2] + 0.01], w: 0.03, c: tint(tone, 1.12), bones: [[neckB, 0.2], [swayB, 0.8]], n: [side, 0, 0] })
-    }
-    if (pts.length > 1) hair.strip(pts, [0, 0, 1], [side, 0.3, 0])
-  }
-  // A short upright crest of hair where the mane is hogged or short.
-  if (spec.mane === 'hogged')
-    for (let k = 0; k < 18; k++) {
-      const u = (k + 0.5) / 18
-      const p = crest(u)
-      const b = u < 0.45 ? neck2 : neck1
-      hair.strip(
-        [
-          { p, w: 0.04, c: tint(mane, 0.9), bones: [[b, 1]] },
-          { p: [p[0], p[1] + 0.02, p[2] - 0.005], w: 0.035, c: tint(mane, 1.05), bones: [[b, 1]] },
-        ],
-        [0, 0, 1],
-        [1, 0, 0],
-      )
-    }
-  // Forelock over the forehead.
-  for (let k = 0; k < 7; k++) {
-    const x = (k - 3) * 0.012 * s
-    const a = toRoot(head, x, 0.01 * s, -0.02 * s),
-      e = toRoot(head, x * 1.6 + 0.01 * (r() - 0.5), 0.035 * s, (0.1 + 0.05 * r()) * s * P.hair)
-    const tone = tint(mane, 0.85 + 0.25 * r())
-    hair.strip(
-      [
-        { p: a, w: 0.03, c: tone, bones: [[head, 1]] },
-        { p: e, w: 0.018, c: tint(tone, 1.1), bones: [[head, 1]] },
-      ],
-      [1, 0, 0],
-      toRoot(head, 0, 1, 0).map((v, j) => v - toRoot(head, 0, 0, 0)[j]),
-    )
-  }
-  // The tail: hair from the dock, full and falling, swinging on three bones.
-  const chain = [dock, tail1, tail2, tail3]
-  const along = (bone, y) => toRoot(bone, 0, y, 0)
-  const tailPts = []
+  const thick = P.hair
+  mane(sheet, { f, hold, neckLine, maneA, maneB, kind: spec.mane, fall: spec.side, colour: hair, tip, thick, light, r })
+  forelock(sheet, { f, head, headRest: t.headRest, s, colour: hair, tip, long: spec.mane === 'hogged' ? 0.3 : spec.mane === 'short' ? 0.7 : 1.1, light, r })
+  // The tail hangs on the dock and three bones below it. A curtal, or docked,
+  // horse has only the dock and its brush.
   const docked = spec.tail === 'docked'
-  const segs = docked ? [[dock, 0.03], [dock, -0.12], [dock, -0.22], [tail1, -0.1]] : [[dock, 0.02], [dock, -0.12], [tail1, 0], [tail1, -0.12], [tail2, 0], [tail2, -0.14], [tail3, 0], [tail3, -0.16], [tail3, -0.24]]
-  segs.forEach(([bone, y], i) => {
-    const f = i / (segs.length - 1)
-    const j = chain.indexOf(bone)
-    const next = chain[min(chain.length - 1, j + 1)]
-    const blend = y < -0.12 ? 0.35 : 0
-    tailPts.push({
-      p: along(bone, y),
-      w: (docked ? 0.06 : 0.045 + 0.045 * sin(PI * min(1, f * 1.3))) * min(1.25, P.hair) * (i === segs.length - 1 ? 0.45 : 1),
-      bones: [[bone, 1 - blend], [next, blend]],
-      f,
-    })
-  })
-  hair.tube(tailPts, 10, (q, a) => tint(mane, (0.8 + 0.25 * sin(a * 3 + q.f * 7)) * (1 + 0.1 * q.f)))
-  if (!docked)
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * tau
-      const top = tailPts[2],
-        low = tailPts[tailPts.length - 2],
-        end = tailPts[tailPts.length - 1]
-      const off = (q, sc) => [q.p[0] + sin(a) * q.w * sc, q.p[1], q.p[2] + cos(a) * q.w * sc]
-      hair.strip(
-        [
-          { p: off(top, 0.9), w: 0.025, c: tint(mane, 0.85), bones: top.bones },
-          { p: off(low, 1.05), w: 0.03, c: tint(mane, 0.95 + 0.2 * r()), bones: low.bones },
-          { p: [end.p[0] + sin(a) * 0.04, end.p[1] - 0.04 - 0.05 * r(), end.p[2] + cos(a) * 0.04], w: 0.025, c: tint(mane, 1.1), bones: end.bones },
-        ],
-        [cos(a), 0, -sin(a)],
-        [sin(a), 0, cos(a)],
-      )
-    }
-  hair.done()
+  const spots = docked
+    ? [[dock, 0.02], [dock, -0.08], [dock, -0.16], [dock, -0.26]]
+    : [[dock, 0.045], [dock, -0.07], [dock, -0.18, tail1, 0.4], [tail1, -0.08], [tail1, -0.2, tail2, 0.4], [tail2, -0.09], [tail2, -0.2, tail3, 0.4], [tail3, -0.1], [tail3, -0.22], [tail3, -0.32]]
+  tail(sheet, { spots, colour: hair, tip, thick: 0.85 + 0.2 * thick, docked, light, r })
+  if (coat.c.flecks) flecks(sheet, B, named, light ? 130 : 320, new T.Color(0x5e4335), r)
+  sheet.done()
   return {
     root,
     trunk,
@@ -785,15 +345,18 @@ export function* horseSteps(rig, parent, spec) {
     tail3,
     legs,
     spec,
+    // The skin as a field, and what a point of it hangs on, for harness.
     field: t.f,
+    hold,
+    light,
     wide: P.wide,
     headSize: s,
     // Front of the muzzle at rest, used for stops and collisions.
-    nose: N2[2] + (0.64 * cos(faceSlope) - 0.09 * sin(faceSlope)) * s,
+    nose: neckLine[2][2] + (0.64 * cos(faceSlope) - 0.09 * sin(faceSlope)) * s,
     heavy,
     pony,
     // A point in the head's frame, in the root's frame at rest: for harness.
-    headPoint: (x, y, z) => toRoot(head, x, y, z),
+    headPoint: (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(t.headRest).toArray(),
     rest: (bone) => bone.userData.rest,
   }
 }
