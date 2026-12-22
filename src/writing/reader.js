@@ -354,13 +354,16 @@ export function createReader({
     if (current.only && !isEvidence()) rows = rows.filter(({ e }) => tier(e) === current.only)
     el.innerHTML =
       rows.map(row).join('') ||
-      `<div class="cb-empty">${engraving('quill')}<p>${current.search ? 'No entries match this search.' : current.section === 'tune' ? 'Listen to the singers in Cheapside or buy the ballad of two wives at the bookstall by St Paul’s.' : current.section === 'gesture' ? 'Keep a reaction with K after bumping shoulders in Cheapside.' : current.section === 'voice' ? 'Linger near a conversation in Cheapside or keep a line when you speak to someone.' : 'Nothing collected here yet.'}</p>${mark('clear', 'Show all entries', 'Show all entries')}</div>`
+      `<div class="cb-empty">${engraving('quill')}<p>${current.search ? 'No entries match this search.' : current.section === 'tune' ? 'Listen to the singers in Cheapside or buy the ballad of two wives at the bookstall by St Paul’s.' : current.section === 'gesture' ? 'Keep a reaction with K after bumping shoulders in Cheapside.' : current.section === 'voice' ? 'Stop by two people who are talking and press F, or keep a line when you speak to someone.' : 'Nothing collected here yet.'}</p>${mark('clear', 'Show all entries', 'Show all entries')}</div>`
     el.scrollTop = current.offset
     if (show && selected() < 0) {
       show = false
       chosen = null
     }
-    $('.cb-status').textContent = rows.length + (rows.length === 1 ? ' entry' : ' entries')
+    // On the whole list, how many things he has looked at and talks he has heard.
+    const count = (test, one, many) => { const n = book().filter((e) => test.test(e.id)).length; return n ? ' · ' + n + ' ' + (n === 1 ? one : many) : '' }
+    $('.cb-status').textContent = rows.length + (rows.length === 1 ? ' entry' : ' entries') +
+      (current.section === 'all' && !current.search && !current.only ? count(/^look-/, 'thing noticed', 'things noticed') + count(/^(talk-|whisper$)/, 'talk overheard', 'talks overheard') : '')
   }
   function topicsBar() {
     const city = host.live().city
