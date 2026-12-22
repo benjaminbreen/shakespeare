@@ -1203,12 +1203,12 @@ export function townsfolk(given, options = {}) {
         posts: () => made, keep: () => keep(), raining, random,
       })
       host.world.streets = ways
+      nextCast = nextLook = 0
+      fresh = true
       crowd = host.town.fill?.(crowds({
         id, host, streets, plan, heart: given.heart, posts: made.posts, row, admit: admitPasser, dismiss, raining,
         engaged: (p) => p.street.act || p.street.home,
       }))
-      nextCast = nextLook = 0
-      fresh = true
     },
     detach() {
       if (!host) return
