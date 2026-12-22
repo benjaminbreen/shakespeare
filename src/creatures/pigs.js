@@ -125,9 +125,9 @@ export function pigShape() {
 
 export function pig(rig, r) {
   const t = finishBuild(template('pig', pigShape))
-  // The rest of this pig from one number, so that the flock's own run of
-  // chance does not depend on how a pig is drawn.
-  r = chance(floor(r() * 1e9), 3)
+  // Two numbers from the flock's own run of chance, whatever the pig needs, so
+  // that a change here does not move the rest of the flock.
+  r = chance(floor((r() + r()) * 5e8), 3)
   const c = weighted(r, pigCoats)
   // About 0.65 to 0.75 m at the shoulder.
   const size = 0.93 + r() * 0.14

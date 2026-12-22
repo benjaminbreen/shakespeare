@@ -312,6 +312,70 @@ function* net(f, finest, cell) {
   return { pos, index }
 }
 
+// Where two parts of the skin pass through one cell they share its vertex,
+// and thinning would fold them together there. Give each its own.
+function parted({ pos, index }) {
+  const n = pos.length / 3
+  const uses = new Map()
+  const key = (a, b) => (a < b ? a * n + b : b * n + a)
+  for (let i = 0; i < index.length; i++) {
+    const k = key(index[i], index[i - (i % 3) + ((i + 1) % 3)])
+    uses.set(k, (uses.get(k) || 0) + 1)
+  }
+  const shared = new Set()
+  for (const [k, c] of uses)
+    if (c > 2) {
+      shared.add(k % n)
+      shared.add(floor(k / n))
+    }
+  if (!shared.size) return
+  const round = new Map([...shared].map((v) => [v, []]))
+  for (let i = 0; i < index.length; i++) round.get(index[i])?.push(i)
+  // One vertex at a time, as parting one may settle the next.
+  for (const [v, corners] of round) {
+    const beside = new Map()
+    for (const i of corners)
+      for (const q of [1, 2]) {
+        const u = index[i - (i % 3) + ((i + q) % 3)]
+        if (!beside.has(u)) beside.set(u, [])
+        beside.get(u).push(i)
+      }
+    // Walk round from triangle to triangle over the edges that only two share.
+    const left = new Set(corners)
+    let first = true
+    while (left.size) {
+      const fan = [left.values().next().value]
+      left.delete(fan[0])
+      const ends = new Map()
+      const follow = (from) => {
+        for (let k = from; k < fan.length; k++)
+          for (const q of [1, 2]) {
+            const u = index[fan[k] - (fan[k] % 3) + ((fan[k] + q) % 3)]
+            const pair = beside.get(u)
+            if (pair.length === 2) for (const j of pair) left.delete(j) && fan.push(j)
+            else ends.has(u) ? ends.delete(u) : ends.set(u, q)
+          }
+      }
+      follow(0)
+      // A strip that starts at one crowded edge and stops at another goes on
+      // with the strip beyond it, one that runs the same way round.
+      while (ends.size) {
+        const [u, q] = ends.entries().next().value
+        const j = beside.get(u).find((j) => left.has(j) && index[j - (j % 3) + ((j + 3 - q) % 3)] === u)
+        if (j === undefined) break
+        left.delete(j)
+        fan.push(j)
+        follow(fan.length - 1)
+      }
+      if (!first) {
+        for (const i of fan) index[i] = pos.length / 3
+        pos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])
+      }
+      first = false
+    }
+  }
+}
+
 // ---- Thinning.
 
 // Join vertices until `most` triangles are left, always the pair that moves
@@ -580,6 +644,115 @@ function held(near, give) {
   return top
 }
 
+// Thinning and settling can leave a triangle facing away from the skin it
+// covers, which shows as a dark wedge. Such a triangle trades its long edge
+// for the other diagonal of the pair, where that faces better. If it is still
+// folded, one of its edges is closed up. Returns the triangles left.
+function mend(pos, norm, index) {
+  const facing = (a, b, c) => {
+    const A = a * 3,
+      B = b * 3,
+      C = c * 3
+    const ux = pos[B] - pos[A],
+      uy = pos[B + 1] - pos[A + 1],
+      uz = pos[B + 2] - pos[A + 2],
+      wx = pos[C] - pos[A],
+      wy = pos[C + 1] - pos[A + 1],
+      wz = pos[C + 2] - pos[A + 2]
+    const x = uy * wz - uz * wy,
+      y = uz * wx - ux * wz,
+      z = ux * wy - uy * wx
+    const mx = norm[A] + norm[B] + norm[C],
+      my = norm[A + 1] + norm[B + 1] + norm[C + 1],
+      mz = norm[A + 2] + norm[B + 2] + norm[C + 2]
+    return (x * mx + y * my + z * mz) / ((hypot(x, y, z) || 1e-12) * (hypot(mx, my, mz) || 1))
+  }
+  const count = pos.length / 3
+  const edges = new Map()
+  const note = (t) => {
+    for (let k = 0; k < 3; k++) edges.set(index[t + k] * count + index[t + ((k + 1) % 3)], t + k)
+  }
+  for (let t = 0; t < index.length; t += 3) note(t)
+  const folded = []
+  for (let round = 0; round < 3; round++) {
+    folded.length = 0
+    for (let t = 0; t < index.length; t += 3) {
+      const now = facing(index[t], index[t + 1], index[t + 2])
+      if (now > 0.45) continue
+      let best = now + 0.1,
+        found = null
+      for (let k = 0; k < 3; k++) {
+        const a = index[t + k],
+          b = index[t + ((k + 1) % 3)],
+          c = index[t + ((k + 2) % 3)]
+        const i = edges.get(b * count + a)
+        if (i === undefined) continue
+        const o = i - (i % 3)
+        const d = index[o + (((i % 3) + 2) % 3)]
+        if (d === c || edges.has(c * count + d) || edges.has(d * count + c)) continue
+        const v = min(facing(a, d, c), facing(d, b, c))
+        if (v > best && min(now, facing(index[o], index[o + 1], index[o + 2])) < v) {
+          best = v
+          found = [a, b, c, d, o]
+        }
+      }
+      if (!found) {
+        if (now < 0.1) folded.push(t)
+        continue
+      }
+      const [a, b, c, d, o] = found
+      edges.delete(a * count + b)
+      edges.delete(b * count + a)
+      index.set([a, d, c], t)
+      index.set([d, b, c], o)
+      note(t)
+      note(o)
+    }
+  }
+  let shut = 0
+  for (const t of folded) {
+    const corners = [index[t], index[t + 1], index[t + 2]]
+    if (corners[0] === corners[1] || facing(...corners) > 0.1) continue
+    // The triangles round each corner, and the corners next to it.
+    const round = corners.map(() => [])
+    for (let i = 0; i < index.length; i++) {
+      const k = corners.indexOf(index[i])
+      if (k >= 0 && index[i - (i % 3)] !== index[i - (i % 3) + 1]) round[k].push(i - (i % 3))
+    }
+    const next = round.map((r) => new Set(r.flatMap((o) => [index[o], index[o + 1], index[o + 2]])))
+    let best = -2,
+      found = null
+    for (let k = 0; k < 3; k++)
+      for (let q = 0; q < 3; q++) {
+        if (k === q) continue
+        // Two corners may be joined only if they share just the two others
+        // that lie across their edge, or the skin would pinch.
+        const from = corners[k],
+          to = corners[q]
+        if ([...next[k]].filter((v) => next[q].has(v)).length !== 4) continue
+        let worst = 1
+        for (const o of round[k]) {
+          const c = [index[o], index[o + 1], index[o + 2]]
+          if (!c.includes(to)) worst = min(worst, facing(...c.map((v) => (v === from ? to : v))))
+        }
+        if (worst > best) {
+          best = worst
+          found = [k, from, to]
+        }
+      }
+    if (!found || best < 0) continue
+    const [k, from, to] = found
+    for (const o of round[k]) {
+      const c = [index[o], index[o + 1], index[o + 2]]
+      if (c.includes(to)) {
+        index.fill(0, o, o + 3)
+        shut++
+      } else index.set(c.map((v) => (v === from ? to : v)), o)
+    }
+  }
+  return shut ? index.filter((_, i) => index[i - (i % 3)] !== index[i - (i % 3) + 1]) : index
+}
+
 // def: { shapes, k, finest, cell(x, y, z), most: [near, far] (triangles),
 //   care(x, y, z), soft (how gradually one bone gives way to the next, in
 //   metres), relief(x, y, z) (metres to raise the surface on the tags listed
@@ -595,6 +768,8 @@ export function* mesh(def, coarse = 1) {
   // `wider` makes every cell of the far body so many times larger.
   const wider = (far && def.wider) || 1
   const grid = yield* net(f, def.finest * wider, wider === 1 ? def.cell : (x, y, z) => def.cell(x, y, z) * wider)
+  parted(grid)
+  yield
   const { pos, index } = yield* thin(grid, def.most[far ? 1 : 0], def.care)
   const count = pos.length / 3
   const P = new Float32Array(pos)
@@ -685,6 +860,8 @@ export function* mesh(def, coarse = 1) {
     }
     ao[i] = o / 2
   }
+  yield
+  const skin = Array.from(mend(P, norm, Int32Array.from(index)))
   const hold = (x, y, z) => held(f.nearest(x, y, z), soft(x, y, z))
-  return { f, flow, hold, raw: grid.index.length / 3, body: { pos: P, norm, index, bones, weights, tags, ao, count } }
+  return { f, flow, hold, raw: grid.index.length / 3, body: { pos: P, norm, index: skin, bones, weights, tags, ao, count } }
 }

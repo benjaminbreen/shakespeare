@@ -246,11 +246,11 @@ export function cow(rig, parent, seed, coarse = 1) {
   )
   const black = C(0x0d0908)
   for (const s of sides) {
-    nostril(rig, named.head, t, H.at(s * 0.046, -0.036, 0.462), H.way(s * 0.42, 0.12, 0.9), H.way(s * 0.75, 0.6, -0.3), 0.019, 0.0105, black)
+    nostril(rig, named.head, t, H.at(s * 0.046, -0.036, 0.462), H.way(s * 0.42, 0.12, 0.9), H.way(s * 0.75, 0.6, -0.3), 0.019, 0.0105, black, fine)
     // The line of the mouth, back from under the nose.
     const lipLine = [0.44, 0.41, 0.375, 0.335, 0.3].map((u, i) => [u, -0.096 + 0.004 * i])
     const strip = [0.0025, -0.0025].map((w) => lipLine.map(([u, v]) => H.at(s * 0.11, v + w, u)))
-    mark(rig, named.head, t, strip, H.way(-s, 0, 0), black.clone().lerp(dark, 0.4), { kind: 'bare', flip: s > 0 })
+    mark(rig, named.head, t, strip, H.way(-s, 0, 0), black.clone().lerp(dark, 0.4), { kind: 'bare', flip: s > 0, rise: fine ? 0.0012 : 0.005 })
   }
 
   // Horns: the old cattle carried both long and short ones, and some none.
@@ -277,7 +277,7 @@ export function cow(rig, parent, seed, coarse = 1) {
     }
     const inner = C(pink ? 0xa98a78 : 0x6d5648).lerp(light, 0.35)
     ear(rig, named[s > 0 ? 'earL' : 'earR'], H.at(s * 0.076, -0.06, 0.05), H.way(s, -0.16, -0.05), H.way(s * 0.25, 0.1, 1), { long: 0.2, wide: 0.056, cup: 0.75, hang: 0.2, back: body.clone().lerp(dark, 0.3), inside: inner, tip: dark, fine })
-    eye(rig, named.head, H.at(s * 0.0785, -0.062, 0.164), H.way(s, 0.22, 0.3), H.way(0, -0.25, 1), 0.0215, { iris: C(0x1d120c), lid: (face && 0 ? face : body).clone().lerp(dark, 0.55), open: 0.62, fine })
+    eye(rig, named.head, H.at(s * 0.0785, -0.062, 0.164), H.way(s, 0.22, 0.3), H.way(0, -0.25, 1), 0.0215, { iris: C(0x1d120c), lid: body.clone().lerp(dark, 0.55), open: 0.62, fine })
   }
   // The tuft of the tail, and rough hair on the poll.
   const tuft = C(c.dark).lerp(mud, 0.2)
@@ -287,9 +287,9 @@ export function cow(rig, parent, seed, coarse = 1) {
     const w = fine ? 0.034 : 0.055
     lock(rig, named.dock, [0.012 * sin(a), 0.68 - 0.13 * r(), -0.87 + 0.012 * cos(a)], [0.026 * sin(a), 0.37 + 0.1 * r(), -0.87 + 0.026 * cos(a)], w, col.copy(tuft).multiplyScalar(0.8 + 0.4 * r()), { face: [sin(a), 0, cos(a)], sag: [0.022 * sin(a) * (r() - 0.3), 0, 0.022 * cos(a) * (r() - 0.3)], steps: fine ? 3 : 2 })
   }
-  for (let i = 0; i < (fine ? 12 : 4); i++) {
+  for (let i = 0; i < (fine ? 12 : 0); i++) {
     const x = (r() - 0.5) * 0.09
-    lock(rig, named.head, H.at(x, 0.006, -0.005 + 0.02 * r()), H.at(x * 1.5, 0.014, 0.06 + 0.03 * r()), fine ? 0.026 : 0.05, col.copy(face || body).lerp(dark, 0.1 + 0.3 * r()), { face: H.way(0, 1, 0.2), sag: H.way(0, -0.012, 0), steps: 2 })
+    lock(rig, named.head, H.at(x, 0.006, -0.005 + 0.02 * r()), H.at(x * 1.5, 0.014, 0.06 + 0.03 * r()), 0.026, col.copy(face || body).lerp(dark, 0.1 + 0.3 * r()), { face: H.way(0, 1, 0.2), sag: H.way(0, -0.012, 0), steps: 2 })
   }
   // A cow's udder; a bullock's sheath.
   const skin = C(pink ? 0xa88474 : 0x8a6c5c).lerp(mud, 0.25)
@@ -508,10 +508,10 @@ export function sheep(rig, parent, seed, coarse = 1) {
   const black = C(0x0d0908)
   const amber = C(0x7a612f)
   for (const s of sides) {
-    nostril(rig, named.head, t, H.at(s * 0.0115, -0.036, 0.192), H.way(s * 0.6, 0.15, 0.8), H.way(s * 0.6, 0.75, -0.3), 0.0085, 0.0024, black)
+    nostril(rig, named.head, t, H.at(s * 0.0115, -0.036, 0.192), H.way(s * 0.6, 0.15, 0.8), H.way(s * 0.6, 0.75, -0.3), 0.0085, 0.0024, black, fine)
     if (fine) {
       const line = [0.186, 0.172, 0.155, 0.138].map((u, i) => [u, -0.054 + 0.001 * i])
-      mark(rig, named.head, t, [0.0012, -0.0012].map((w) => line.map(([u, v]) => H.at(s * 0.05, v + w, u))), H.way(-s, 0, 0), black.clone().lerp(dark, 0.3), { kind: 'bare', flip: s > 0, rise: 0.0008 })
+      mark(rig, named.head, t, [0.0012, -0.0012].map((w) => line.map(([u, v]) => H.at(s * 0.05, v + w, u))), H.way(-s, 0, 0), black.clone().lerp(dark, 0.3), { kind: 'bare', flip: s > 0, rise: fine ? 0.0008 : 0.003 })
     }
     ear(rig, named[s > 0 ? 'earL' : 'earR'], H.at(s * 0.029, -0.03, 0.022), H.way(s, -0.3, -0.05), H.way(s * 0.2, -0.25, 1), { long: 0.098, wide: 0.0265, cup: 0.8, hang: 0.3, pointed: 1.7, back: face.clone().lerp(dark, 0.15), inside: face.clone().lerp(C(0x9b7867), 0.4), fine })
     eye(rig, named.head, H.at(s * 0.0322, -0.031, 0.077), H.way(s, 0.2, 0.28), [0, -0.22, 1], 0.0112, { iris: amber, pupil: black, slit: true, lid: face.clone().lerp(dark, 0.45), open: 0.56, fine })

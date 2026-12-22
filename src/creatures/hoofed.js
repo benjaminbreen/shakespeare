@@ -238,23 +238,24 @@ export function lock(rig, bone, a, b, w, color, { face = [0, 0, 1], sag = [0, 0,
 
 // Marks lying on the skin. `rows` are points a little way off the body and
 // `towards` the way in; each is dropped onto the skin of template `t` and
-// lifted clear of it by `rise`. Nothing is drawn if any of them miss.
+// lifted clear of it by `rise`, one figure or one for each row. Nothing is drawn if any of them miss.
 export function mark(rig, bone, t, rows, towards, color, { kind = 'wet', rise = 0.0012, flip = false, closed = false } = {}) {
   const d = unit(towards)
   let missed = false
-  const on = rows.map((row) =>
+  const on = rows.map((row, i) =>
     row.map((p) => {
       const q = t.f.cast(...p, ...d, 0.08)
       if (abs(t.f.at(...q)) > 0.004) missed = true
-      return plus(q, d, -rise)
+      return plus(q, d, -(rise[i] ?? rise))
     }),
   )
   if (!missed) sheet(rig, bone, on, { closed, kind, color: () => color, flip })
 }
 
 // A nostril: a comma at `c` in skin that faces `out`, its long axis `lean`,
-// `a` by `b` in half sizes.
-export function nostril(rig, bone, t, c, out, lean, a, b, color, flip) {
+// `a` by `b` in half sizes. The far bodies lie a little inside their shapes,
+// so there the rim is let in.
+export function nostril(rig, bone, t, c, out, lean, a, b, color, fine = true) {
   const n = unit(out)
   const u = unit(plus(lean, n, -(lean[0] * n[0] + lean[1] * n[1] + lean[2] * n[2])))
   const v = cross(n, u)
@@ -263,7 +264,7 @@ export function nostril(rig, bone, t, c, out, lean, a, b, color, flip) {
       const q = (i / 8) * tau
       return plus(plus(plus(c, n, 0.03), u, k * a * cos(q)), v, k * b * (1 + 0.45 * cos(q)) * sin(q))
     })
-  mark(rig, bone, t, [ring(0), ring(1)], [-n[0], -n[1], -n[2]], color, { closed: true, flip: !flip, kind: 'bare' })
+  mark(rig, bone, t, [ring(0), ring(1)], [-n[0], -n[1], -n[2]], color, { closed: true, flip: true, kind: 'bare', rise: fine ? [0.0012 + 0.2 * a, 0.0012] : [0.2 * a, -0.15 * a] })
 }
 
 // ---- Walking.

@@ -123,21 +123,25 @@ export const coatColour = `
 {
   float covered=vNap.x+vNap.y;
   if(covered>.02){
-    vec3 q=vCoat*mix(6.5,4.2,vNap.y);
+    // Fleece meets the hair of the face at a line, and both lie flat there.
+    bool fleecy=vNap.y>.02&&vNap.z>.01;
+    float wool=fleecy?step(.5,vNap.y):vNap.y;
+    float seam=fleecy?smoothstep(.04,.3,abs(vNap.y-.5)):1.;
+    vec3 q=vCoat*mix(6.5,4.2,wool);
     float along=length(vFlow);
-    if(along>.1) q-=vFlow*(dot(q,vFlow)/(along*along))*.86*(1.-vNap.y);
+    if(along>.1) q-=vFlow*(dot(q,vFlow)/(along*along))*.86*(1.-wool);
     // Locks of fleece hang down the sides and fall away from the back.
-    q*=mix(vec3(1.),vec3(.55,.42,1.),vNap.y*min(1.,vNap.z*5.6));
+    if(fleecy&&wool>.5) q*=vec3(.55,.42,1.);
     vec3 side=vRest*vRest; side*=side; side/=side.x+side.y+side.z+1e-4;
     vec4 n=texture2D(napNoise,q.yz)*side.x+texture2D(napNoise,q.xz+.37)*side.y+texture2D(napNoise,q.xy+.71)*side.z;
     float hair=.45*n.r+.55*n.g;
-    napHeight=mix(hair,n.b,vNap.y);
-    float depth=mix(.62*vNap.x,.62,vNap.y);
-    diffuseColor.rgb*=1.+depth*(napHeight-mix(.5,.62,vNap.y))+.14*(n.a-.5);
+    napHeight=mix(.56,mix(hair,n.b,wool),seam);
+    float depth=mix(.62*vNap.x,.62,wool)*seam;
+    diffuseColor.rgb*=1.+depth*(napHeight-mix(.5,.62,wool))+.14*seam*(n.a-.5);
     if(vNap.x>.02&&vNap.y<.02&&vNap.z>.02&&vNap.z<.2){
-      vec2 b=vec2(vCoat.z*3.1+.10*n.a+.05*sin(vCoat.y*17.),vCoat.y*.5+vCoat.x*.2);
+      vec2 b=vec2(vCoat.z*5.4+.16*n.a+.05*sin(vCoat.y*17.),vCoat.y*1.15+vCoat.x*.2);
       float streak=texture2D(napNoise,b).g+.35*(n.g-.5);
-      diffuseColor.rgb*=1.-2.9*vNap.z*smoothstep(.38,.68,streak);
+      diffuseColor.rgb*=1.-2.5*vNap.z*smoothstep(.36,.74,streak);
     }
   }
   if(vNap.z>.4&&vCoat.z<.9){

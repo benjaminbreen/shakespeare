@@ -2,7 +2,7 @@
 // tied to bones, blended into one smooth skin (see sculpt.js) and covered in
 // hair or wool (coat.js). A kind's shape is built once and shared; each
 // animal gets its own bones, size and coat. walk() moves any of them. The
-// kinds are in cattle.js and dogs-cats.js; beasts.js gathers them.
+// kinds are in cattle.js, pigs.js and dogs-cats.js; beasts.js gathers them.
 import * as T from 'three'
 import { field, surfaceSteps } from './sculpt.js'
 import { naps } from './coat.js'
