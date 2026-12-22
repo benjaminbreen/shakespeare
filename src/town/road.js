@@ -287,8 +287,9 @@ function spaceAtStop(s, will, age, road) {
 }
 
 // Running feet are heard. Someone in the way of them gets clear with a quick
-// step to the side he is nearer. The old, and about one in eight of the rest,
-// notice too late, so a run through a crowd still wants steering.
+// step to the side he is nearer. The old, those taken up with their work or a
+// song, and about one in eight of the rest notice too late, so a run through a
+// crowd still wants steering.
 function sidestep(s, will) {
   const v = will.speed
   if (will.away || v < 3.4 || s.busy || s.seat) return null
@@ -297,8 +298,9 @@ function sidestep(s, will) {
   const ux = will.vx / v, uz = will.vz / v
   const ahead = dx * ux + dz * uz, across = dz * ux - dx * uz
   const room = s.r + will.r + 0.3
-  const slow = s.d?.age > 62 || s.index % 8 === 3
-  if (ahead < -0.1 || ahead > v * (slow ? 0.24 : 0.85) || abs(across) > room) return (s.jumps = null)
+  const taken = s.speed < 0.3 && s.action !== 'idle' && s.action !== 'listen'
+  const slow = taken || s.d?.age > 62 || s.index % 8 === 3
+  if (ahead < -0.1 || ahead > v * (slow ? 0.12 : 0.85) || abs(across) > room) return (s.jumps = null)
   // Once begun, the step goes on to the same side.
   const side = (s.jumps ||= { side: across < 0 ? -1 : 1 }).side
   const pace = min(2.7, 0.5 + (room - side * across) / max(0.16, ahead / v))

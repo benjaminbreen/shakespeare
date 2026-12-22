@@ -404,7 +404,9 @@ export function throng(host, seed = 1593) {
       }
       if (!node) return
       const arriving = t - settled < 0.6
-      if (!arriving && !unseen(node.x, node.z)) continue
+      // Nobody turns up where he can see them. When he has only just come,
+      // the street is full already, with a clear space about him.
+      if (arriving ? hypot(node.x - eye.x, node.z - eye.z) < 6 : !unseen(node.x, node.z)) continue
       const market = node.busy > 4 ? 0.46 : node.busy > 2 ? 0.34 : 0.2
       arrive(node, random() < (node.room < 2.6 ? 0.5 : 1) * market)
       if (performance.now() > until) return

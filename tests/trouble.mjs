@@ -74,6 +74,21 @@ try {
   // Round the corner, where nobody looks, he puts his cap on.
   // Time stands still in a check, so word is given some minutes to come.
   await g.at(20, 45, 0)
+  // The passers-by differ from one run to the next, so he goes to whatever
+  // spot hereabouts is farthest from anybody.
+  const quiet = await g.page.evaluate(async () => {
+    const { G } = await import('/src/game/session.js')
+    const folk = G.city.world.sim.people.filter((s) => s.index && !s.away)
+    let best = null
+    for (let x = 14; x <= 40; x += 2)
+      for (let z = 30; z <= 62; z += 2) {
+        if (!G.place.free(x, z, 0.35)) continue
+        const d = Math.min(...folk.map((s) => Math.hypot(s.x - x, s.z - z)))
+        if (!best || d > best[2]) best = [x, z, d]
+      }
+    return best
+  })
+  await g.at(quiet[0], quiet[1], 0)
   await g.set({ minutes: 576 })
   await steps(40)
   const sheet = await dress('cap')

@@ -51,7 +51,7 @@ Other news could use word.js: an item needs a weight, a place and a time. Only d
 - Against him: they look, draw aside, warn each other to mind their purses, keep a hand on their own, refuse to talk or trade, or point him out to the constable. Bold and quick people point most often.
 - For him: they greet him, tell him the constable is asking, or let him in at their door for twenty minutes. A friend within call can speak for him when he is held.
 
-People hear Will running and jump clear (`sidestep` in [road.js](road.js)). Those over 62, and about one in eight of the rest, notice late and may be knocked down.
+People hear Will running and jump clear (`sidestep` in [road.js](road.js)). Those over 62, those busy with their work or a song, and about one in eight of the rest notice late and may be knocked down.
 
 Small things such as a blow or a spill make people step aside. They do not end trade or bring the constable.
 
