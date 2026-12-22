@@ -512,7 +512,8 @@ export function plantFeet(actor, state, dt) {
   let hipY =
     mix(hips.position.y, nominal + mix(0.018 - walkDrop, -0.013 + runBob, f.run), f.energy) -
     0.079 * f.hit -
-    clip(state.dip || 0, 0, 0.12)
+    // A stoop to the ground (`crouch`) goes further than any step's dip.
+    clip(state.dip || 0, 0, 0.12 + (state.crouch || 0))
   for (const a of legs) {
     // Roll around the shoe tip or heel. Its world position stays fixed
     // while the rest of the foot tips up or down.

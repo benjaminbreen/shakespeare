@@ -13,6 +13,7 @@ import { look, wardrobe } from './crowd/dress.js'
 import { drawing } from './crowd/draw.js'
 import { stanceOf } from './crowd/stance.js'
 import { stock } from './crowd/store.js'
+import { HAND, AID, WARE, BOOKS, LOAD } from './drops.js'
 
 const { abs, exp, hypot, max, min, PI } = Math
 const tau = 2 * PI
@@ -100,8 +101,12 @@ export function distant(group, capacity, ground = null) {
     w.job = s.job
     w.carry = s.carry
     w.loaded = s.loaded
-    const d = forWork(s.d, s.job, s.carry)
-    const inHand = s.carry ? 'books' : s.job === 'water' ? 'water' : s.loaded && 'ware.' + s.job in stock.number ? s.job : null
+    // What has been knocked out of their hands is not drawn in them.
+    const mask = (w.mask = s.dropped?.mask || 0)
+    let d = forWork(s.d, s.job, s.carry)
+    if (mask & (HAND | LOAD)) d = { ...d, carry: 'none' }
+    if (mask & AID) d = { ...d, aid: 'none' }
+    const inHand = s.carry ? mask & BOOKS ? null : 'books' : s.job === 'water' ? 'water' : s.loaded && !(mask & WARE) && 'ware.' + s.job in stock.number ? s.job : null
     w.goods = inHand === 'water' && !s.loaded ? 'dry' : inHand && (stock.goodsAs[inHand] ?? null)
     const long = d.outer === 'longcloak'
     const left = stock.heldAs[d.carry], right = stock.heldAs[d.aid]
@@ -114,6 +119,7 @@ export function distant(group, capacity, ground = null) {
     w.stance = stanceOf(d, (w.index * 0.618) % 1)
     w.stride = cut.stride
     w.height = cut.height
+    w.worn = { carry: d.carry || 'none', aid: d.aid || 'none', inHand }
     crowd.dress(w.slot, wardrobe(d, s.job, inHand), cut)
   }
   function draw(s, t, near) {
@@ -124,7 +130,7 @@ export function distant(group, capacity, ground = null) {
       w = { slot, index: s.index ?? slot, time: -Infinity, phase: 0, how: null, old: null, blend: 0 }
       walkers.set(s, w)
     }
-    if (w.profile !== s.d || w.job !== s.job || w.carry !== s.carry || w.loaded !== s.loaded) dress(w, s)
+    if (w.profile !== s.d || w.job !== s.job || w.carry !== s.carry || w.loaded !== s.loaded || w.mask !== (s.dropped?.mask || 0)) dress(w, s)
     const dt = t - w.time
     const fresh = dt > 0.4 || dt < 0
     const v = min(6, abs(s.speed || 0)) / w.height
@@ -145,7 +151,8 @@ export function distant(group, capacity, ground = null) {
       for (let i = 0; i < paces.length; i++) if (off(i) < off(best) - (gait >= 0 ? 0.08 : 0)) best = i
       gait = best
     }
-    const action = gait >= 0 ? 'walk' : s.action || 'idle'
+    // The crowd has no stoop of its own: a bow that goes on will serve.
+    const action = gait >= 0 ? 'walk' : s.action === 'gather' ? 'bow' : s.action || 'idle'
     if (!w.how) w.how = { gait, action }
     else if (w.how.gait !== gait || (gait < 0 && w.how.action !== action)) {
       w.old = w.blend < 0.5 ? w.how : w.old ?? w.how
@@ -206,6 +213,8 @@ export function distant(group, capacity, ground = null) {
     }
   }
   update.crowd = crowd
+  // What someone was last dressed as holding, for the checks.
+  update.worn = (s) => walkers.get(s)?.worn
   update.dispose = () => {
     crowd.dispose()
     shades?.removeFromParent()

@@ -35,8 +35,9 @@ export const holds = {
   bill: 'shoulder',
 }
 
-// Held in the left hand, drawn hanging below the grip.
-export function held(b, item, d) {
+// Held in the left hand, drawn hanging below the grip. `loose` draws the
+// vessel alone, as it lies when let fall (town/drops.js).
+export function held(b, item, d, loose = false) {
   if (item === 'basket') {
     // A round wicker basket with a bow handle, a cloth over the goods.
     b.kind = K.cloth
@@ -54,7 +55,7 @@ export function held(b, item, d) {
       willow,
       ([x, y, z, l], a, s, c, j, v) => [x, y, z, l * weave(a / tau, v)],
     )
-    sheet(
+    if (!loose) sheet(
       b,
       12,
       4,
@@ -96,7 +97,7 @@ export function held(b, item, d) {
       rings(b, 18, [[y, 0.093, 0.093, 0, 0.01], [y + 0.012, 0.096, 0.096, 0, 0.01]], iron)
     // The milk.
     b.kind = K.linen
-    rings(b, 14, [[-0.225, 0.09, 0.09, 0, 0.01], [-0.224, 0, 0, 0, 0.01]], 0xf2ecdc)
+    if (!loose) rings(b, 14, [[-0.225, 0.09, 0.09, 0, 0.01], [-0.224, 0, 0, 0, 0.01]], 0xf2ecdc)
     sweep(
       b,
       Array.from({ length: 9 }, (_, i) => {

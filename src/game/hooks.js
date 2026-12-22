@@ -174,6 +174,8 @@ export function startHooks() {
       merchant: G.writing?.near()?.id,
       equipment: G.writing?.worn(),
       motion: G.town.moves.debug(),
+      // What people have let fall (src/town/drops.js).
+      drops: G.town.drops.debug(),
       stream: G.place.stream?.stats(),
       yaw: G.yaw,
       pitch: G.pitch,

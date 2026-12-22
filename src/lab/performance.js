@@ -315,7 +315,12 @@ function swimPose(actor, s, dt, w) {
 }
 
 export function pose(f, s, marks = false) {
-  const { actor: a, shadow, soles, books, body } = f
+  const { actor: a, shadow, soles, body } = f
+  // Books knocked from the arms are on the ground, until they are being
+  // gathered back into them (town/drops.js, which also asks for a stoop).
+  const books = f.books && (f.books.visible || s.dropped?.cradle) ? f.books : null
+  const stoop = s.dropped?.stoop || 0, peer = s.dropped?.peer || 0
+  body.crouch = 0.22 * stoop
   const { hips, spine, head, limbs, root, profile: d } = a
   root.visible = shadow.visible = true
   root.position.set(s.x, 0, s.z)
@@ -449,11 +454,12 @@ export function pose(f, s, marks = false) {
       (brace ? 0.031 * impact : 0) +
       watch * (highGuard ? 0.045 : 0.017) +
       (s.motion?.compress || 0) +
+      0.34 * stoop +
       press * (0.024 + 0.096 * low),
   })
   // Books held before the chest, or a trade's wares, shorten the step,
   // still the arms and keep the walker from leaning into the load.
-  a.bearing.load = books ? 1 : s.loaded && f.task?.cargo ? 0.7 : 0.83 * press
+  a.bearing.load = books ? 1 : s.loaded && f.task?.cargo?.visible ? 0.7 : 0.83 * press
   const speed = s.speed * (1 - 0.72 * hit)
   if (s.face && t > 1.52 && watch < 0.12) Object.assign(act, s.face)
   if (s.props) takeWeight(s, a, body, act)
@@ -471,6 +477,8 @@ export function pose(f, s, marks = false) {
   const direction = cos(local)
   const sway = sin(local)
   spine.rotation.x +=
+    // Bent over to pick something up, or looking down at it.
+    0.78 * stoop + 0.07 * peer +
     watch * (highGuard ? 0.12 : -0.056) +
     S.motion.lean * clamp(s.lean * 0.085 - 0.084 * body.brake, -0.15, 0.15) +
     (brace ? 0.35 : direction * (0.36 + loose * 0.55)) * impact +
@@ -485,6 +493,7 @@ export function pose(f, s, marks = false) {
   spine.rotation.z +=
     -0.52 * impact * sway + 0.19 * sway * recover - side * 0.09 * impact - S.motion.lean * 0.17 * s.turn * s.run
   head.rotation.x +=
+    0.34 * peer - 0.12 * stoop +
     watch * (highGuard ? 0.1 : -0.051) +
     surprise * (brace ? 0.17 : -0.17) +
     0.22 * recover +

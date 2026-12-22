@@ -12,6 +12,7 @@ import { leaderSteps } from './carter.js'
 import { distant } from '../town/distant.js'
 import { rng } from '../motion.js'
 import { blocked } from '../world/solids.js'
+import { stir } from '../london/stir.js'
 
 const { sin, cos, abs, max, min, hypot, atan2, ceil, floor, sqrt } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
@@ -668,6 +669,15 @@ export function* prepareTraffic(root, plan) {
       const t = teams[i]
       if (t.hide || t.state === 'off') return
       t.shy = { until: clock + time, side }
+      // A pack horse starting shakes something out of its load.
+      if (t.kind === 'pack' && clock > (t.spilt || 0)) {
+        t.spilt = clock + 30
+        const panniers = t.load === 'panniers'
+        const x = t.x - cos(t.a) * 0.45 * side, z = t.z + sin(t.a) * 0.45 * side
+        const items = panniers ? ['onion', 'onion', 'apple', 'onion'] : ['load:knot:0']
+        stir.emit({ kind: 'drop', x, y: ground(t.x, t.z) + 1.05 * t.size, z, a: t.a, t: clock, items, size: panniers ? 1 : 1.3, vx: -cos(t.a) * 0.8 * side, vz: sin(t.a) * 0.8 * side, by: t, r: 10 })
+        if (panniers) stir.emit({ kind: 'spill', x, z, t: clock, food: 'onions', until: clock + 30, r: 12, by: 'drop' })
+      }
       t.gait.toss?.(clock)
       if (emit) emit('snort', { x: t.x + sin(t.a) * t.model.nose * t.size, z: t.z + cos(t.a) * t.model.nose * t.size })
     },

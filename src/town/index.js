@@ -29,6 +29,7 @@ import { hang } from '../players/satchel.js'
 import { distant } from './distant.js'
 import { throng, span } from './crowd/throng.js'
 import { measure } from '../players/measure.js'
+import { dropField, HAND, AID, WARE, BOOKS, LOAD } from './drops.js'
 export { population } from './population.js'
 const { sin, cos, hypot, min, max, atan2 } = Math
 
@@ -96,10 +97,18 @@ export function town(spec) {
     drawn.at.copy(p)
     drawn.moved = true
   }
+  let drops = null
   const world = population({
     ...spec, effect, visitors: travellers(site?.id),
+    mind: (s, plan) => drops?.mind(s, plan),
+    // Only someone right beside a commotion jumps enough to lose hold.
+    startled(s, at) {
+      const dx = s.x - at.x, dz = s.z - at.z, d = hypot(dx, dz)
+      if (d > 0.05 && d < 1.5) drops?.jolt(s, dx / d, dz / d, 0.8, 1.6, 'thing')
+    },
     hit(sim, e) {
       const s = sim.people[e.source]
+      if (s.react) drops?.jolt(s, s.react.nx, s.react.nz, e.force, e.incoming, 'will')
       if (s.journey) recall()
       // He ran into them hard enough to knock them down.
       if (e.force > 0.8 && will.speed > 3.6) world.deed?.({ what: 'blow', who: s })
@@ -129,6 +138,7 @@ export function town(spec) {
     root: site?.root ?? root, bounds: limits, beyond: site?.open, ground: ground.floor ?? ground.height,
     memory: site && objectMemory(site.id, spec.seed),
     seed: spec.seed, placeId: site?.id, inventoryInSnapshot: spec.inventoryInSnapshot,
+    startled: (s, nx, nz, force, tool) => drops?.jolt(s, nx, nz, force, 4 * force, tool ? 'will' : 'thing'),
   })
   const aim = castGuide(things, world, actor, ui, props.onGround)
   // Will keeps to the place's own ground where it gives one, as a person
@@ -308,8 +318,22 @@ export function town(spec) {
     const room = roomAt(x, z)
     return room?.street ? room.baseY + room.floor : (room ? lift : 0.001) + heightAt(x, z)
   }
-  const drops = drips(things, (x, z) => will.storey?.heightAt(x, z) ?? floorAt(x, z, 0.016))
+  const trickle = drips(things, (x, z) => will.storey?.heightAt(x, z) ?? floorAt(x, z, 0.016))
   const river = site?.swimmable && swimming(will, site, floorAt, actor.height, effect, props.warp)
+  drops = dropField({
+    group: things, world, effect, water,
+    ground: (x, z) => floorAt(x, z, 0.001),
+    free: (x, z, r) => (!ground.free || ground.free(x, z, r, 0)) && world.road.clear({ x, z }, r),
+    swimmable: site?.swimmable && ((x, z) => site.swimmable(x, z)),
+    seen(x, z) {
+      if (!view.known) return false
+      const dx = x - view.x, dz = z - view.z, d = hypot(dx, dz)
+      return d < 26 && dx * view.dx + dz * view.dz > 0.4 * d
+    },
+    figureOf: (s) => figures[s.index]?.actor,
+    stackOf: (s) => figures[s.index]?.books,
+  })
+  props.handle(drops.hand)
   function releaseAttention() {
     figures[0].nextLook = 0
     figures[0].partner = null
@@ -317,6 +341,7 @@ export function town(spec) {
   }
   function warp(x, z, a) {
     props.warp()
+    drops.clear()
     moves.reset()
     world.warp(x, z, a)
     figures[0].body = {}
@@ -350,6 +375,7 @@ export function town(spec) {
   function day(period) {
     if (world.period !== period) {
       world.day(period)
+      drops.clear()
       props.impacts.layout()
       crowdChanged()
       for (const s of folk) {
@@ -380,9 +406,11 @@ export function town(spec) {
       f.checkRoof = clock + 0.25 + (s.index % 7) * 0.03
     }
     attend(f, s, clock, elapsed, focus ? figures[focus.index]?.actor : spec.household?.speaker)
+    const mask = s.dropped?.mask || 0
+    if (mask !== (f.bare || 0)) bare(f, mask)
     const madeStep = pose(f, s)
     if (f.task) {
-      f.task.setLoaded(s.loaded)
+      f.task.setLoaded(s.loaded && !(mask & WARE), !!(mask & WARE))
       const age = s.react ? (s.clock - s.react.time) * s.react.rate : 9
       f.task.pose(
         clock,
@@ -395,6 +423,7 @@ export function town(spec) {
         f.body.feet,
       )
     }
+    if (s.dropped) drops.stoop(f, s)
     if (s.motion?.swim && !s.motion.swim.exit) {
       // The same coordinates can carry a pedestrian on the bridge above.
       f.actor.root.position.y = water
@@ -409,7 +438,7 @@ export function town(spec) {
     else lie(f.shadow, s)
     if (madeStep && !s.index) {
       if (actor.wet?.shoes) {
-        drops.print(f.body.feet.legs.find((leg) => leg.side === madeStep), actor.wet)
+        trickle.print(f.body.feet.legs.find((leg) => leg.side === madeStep), actor.wet)
         if (actor.wet.run > 0.05) effect('squelch', s, 0.2 + 0.5 * actor.wet.run)
       }
       footfall(
@@ -443,7 +472,7 @@ export function town(spec) {
   // The river and the rain in his clothes, and what falls from them.
   function drench(dt, raining) {
     const m = will.motion, swims = !!m?.swim && !m.air && !m.swim.exit
-    if (!actor.wet && !swims && !raining) return drops.step(dt, actor, will, null)
+    if (!actor.wet && !swims && !raining) return trickle.step(dt, actor, will, null)
     const roof = indoors(will.x, will.z), rain = raining && !roof ? 1 : 0
     const w = soak(actor, dt, { swims, rain, speed: will.speed, warmth: roof ? 0.6 : 0 })
     // A number for each soaking, so that people remark on it once.
@@ -451,7 +480,29 @@ export function town(spec) {
     else will.soaked = 0
     const { shake = 0, wring = 0 } = figures[0].body
     if (wring > 0.5 && Math.random() < 3 * dt) effect('wring', will, 0.5)
-    drops.step(dt, actor, will, w, { shake, wring, rain })
+    trickle.step(dt, actor, will, w, { shake, wring, rain })
+  }
+  // Empty the hands that have let something fall, or fill them again. What
+  // a figure holds is sewn to a bone of its own, and the arm is posed by
+  // what the bone holds (players.js `carryArm`).
+  function bare(f, mask) {
+    f.bare = mask
+    const a = f.actor
+    a.kept ??= { ...a.holds }
+    const gone = (bit, side, ...names) => {
+      for (const name of names) {
+        const bone = a.root.getObjectByName(name)
+        if (bone) bone.scale.setScalar(mask & bit ? 1e-5 : 1)
+      }
+      if (a.kept[side]) a.holds[side] = mask & bit ? undefined : a.kept[side]
+    }
+    gone(HAND, -1, 'Held', 'Oar')
+    gone(AID, 1, 'Aid')
+    if (a.root.getObjectByName('Load')) {
+      gone(LOAD, -1, 'Load')
+      if (a.kept[1] === 'hang' && !a.root.getObjectByName('Aid')) a.holds[1] = mask & LOAD ? undefined : 'hang'
+    }
+    if (f.books) f.books.visible = !(mask & BOOKS)
   }
   // A frame with Will on foot here. `mode` is set while a panel is open;
   // in 'speech' the person Will is talking to turns to him and talks.
@@ -514,6 +565,7 @@ export function town(spec) {
         drive: river && will.motion.swim ? river.drive : moves.drive,
         footing: river?.footing, time: input.time ?? sim.clock,
       })
+      drops.step(DT)
       const close = will.storey || will.motion.swim ? [] : props.impacts.nearby(will.x, will.z)
       figures[0].cargo = close.length || figures[0].body.lifts?.some(Boolean) ? close : null
       dress(figures[0], will, 'idle', sim.clock, DT)
@@ -644,6 +696,7 @@ export function town(spec) {
   }
   // The crowd moves on every frame, whether or not a step fell in it.
   function drawFar(dt, eye) {
+    drops.render()
     if (filled) {
       const near = view.known && hypot(view.x - eye.x, view.z - eye.z) < 14
       filled.update(dt, near ? view : eye, near ? view : null)
@@ -682,6 +735,7 @@ export function town(spec) {
       acc -= DT
       steps++
       world.step({ x: 0, z: 0, drive: moves.drive, impacts: props.impacts })
+      drops.step(DT)
       if (acc < DT) townsfolk(eye, steps)
     }
     if (steps) around(steps, eye, true)
@@ -757,6 +811,7 @@ export function town(spec) {
       props: props.debug(),
       motion: moves.debug(),
       clock: sim.clock,
+      drops: drops.debug(),
       models: figures.filter(Boolean).length,
       hits: sim.hits,
       actors: onStreet.map((s) => ({
@@ -845,6 +900,7 @@ export function town(spec) {
     farPeople.dispose()
     props.remember()
     props.dispose()
+    drops.dispose()
     for (const s of folk) release(s)
     for (const s of passing) release(s)
     for (const s of guests) release(s)
@@ -853,6 +909,8 @@ export function town(spec) {
     world,
     moves,
     props,
+    drops,
+    worn: (s) => farPeople.worn(s),
     restored,
     failed,
     groups: { crowd, things },

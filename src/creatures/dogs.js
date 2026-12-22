@@ -8,6 +8,8 @@ import { dogSteps, catSteps, walk } from './beasts.js'
 import { finishBuild } from '../world/build.js'
 import { blocked } from '../world/solids.js'
 import { rng } from '../motion.js'
+import { mouthful } from './mouth.js'
+import { stir } from '../london/stir.js'
 
 const { sin, cos, PI, abs, max, min, hypot, atan2 } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
@@ -46,6 +48,9 @@ export function* preparePets(root, plan) {
       until: r() * 3,
       head: 0,
     }
+    // Some have found something: a bone, or a loaf off a stall.
+    const pick = m.seed * 7.3 - Math.floor(m.seed * 7.3)
+    if (pick < 0.4 && m.named.head) d.mouth = mouthful(rig, m.named.head, pick < 0.27 ? 'bone' : 'loaf', [0, -0.035, 0.17], pick < 0.27 ? 0.85 : 0.6)
     dogs.push(d)
     return d
   }
@@ -54,7 +59,10 @@ export function* preparePets(root, plan) {
     const m = yield* catSteps(rig, rig.top, plan.seed * 23 + ++n * 97, plan.coarse || 1)
     m.root.position.set(...spot.at)
     m.root.rotation.y = spot.a || 0
-    cats.push({ m, spot, look: 0, flick: 0 })
+    // And now and then a cat has a fish.
+    const c = { m, spot, look: 0, flick: 0 }
+    if (m.seed * 5.7 - Math.floor(m.seed * 5.7) < 0.3) c.mouth = mouthful(rig, m.named.head, 'fish', [0, -0.012, 0.055], 0.55)
+    cats.push(c)
   }
   for (const f of plan.followers || []) yield* addDog(null, f)
   const mesh = dogs.length || cats.length ? rig.bake(1000) : null
@@ -78,6 +86,27 @@ export function* preparePets(root, plan) {
     }
     return [cx, cz]
   }
+  // A start, and what was in the mouth is on the ground.
+  function letFall(d, t) {
+    const k = d.m.size
+    d.mouth.drop(t, d.x + sin(d.a) * 0.45 * k, plan.ground(d.x, d.z) + 0.5 * k, d.z + cos(d.a) * 0.45 * k, d.a, d)
+  }
+  // Snatch it back once things are quiet.
+  function fetch(d, t) {
+    const m = d.mouth
+    if (m.full || t - m.since < 2.5) return
+    const p = m.piece
+    if (!p) return m.take()
+    if (t - m.since > 40) return m.take(t + 60)
+    if (p.held) return
+    if (hypot(p.x - d.x, p.z - d.z) < 0.55) m.take()
+    else if (!d.task) d.task = { goal: [p.x, p.z], pace: 1.1, mode: 'fetch', near: 0.45, until: t + 3 }
+  }
+  // A crash or a shout close by is enough to make a dog drop its find.
+  const off = stir.on((e) => {
+    if (e.kind !== 'noise' || e.loud < 0.6 || e.by === 'drop') return
+    for (const d of dogs) if (d.mouth?.full && !d.off && hypot(e.x - d.x, e.z - d.z) < 3) d.scare = true
+  })
   function think(d, t, threats) {
     // A task the place has set: chase, fetch, go to food.
     if (d.task) {
@@ -101,6 +130,8 @@ export function* preparePets(root, plan) {
         worst = p
       }
     }
+    if (d.mouth && (d.scare || most > 1.5)) letFall(d, t)
+    d.scare = false
     if (worst) {
       if (d.mode !== 'shy' && emit && r() < 0.25) emit('bark', { x: d.x, z: d.z })
       d.mode = 'shy'
@@ -207,6 +238,7 @@ export function* preparePets(root, plan) {
         }
         d.m.root.scale.setScalar(d.m.size)
         think(d, t, threats)
+        if (d.mouth && d.mode !== 'shy') fetch(d, t)
         move(d, t, dt)
       }
       for (const c of cats) {
@@ -214,6 +246,11 @@ export function* preparePets(root, plan) {
         const dx = will.x - c.spot.at[0],
           dz = will.z - c.spot.at[2]
         const turn = angle(atan2(dx, dz) - (c.spot.a || 0))
+        // Crowded, a cat opens its mouth; left alone, it finds another.
+        if (c.mouth?.full && hypot(dx, dz) < 1.3 && abs(will.y ?? 0) < 9 && c.spot.at[1] - plan.ground(c.spot.at[0], c.spot.at[2]) < 1.6 && will.speed > 2) {
+          const a = c.spot.a || 0
+          c.mouth.drop(t, c.spot.at[0] + sin(a) * 0.12, c.spot.at[1] + 0.2, c.spot.at[2] + cos(a) * 0.12, a, c)
+        } else if (c.mouth && !c.mouth.full && hypot(dx, dz) > 12 && t - c.mouth.since > 30) c.mouth.take()
         const want = hypot(dx, dz) < 8 && abs(turn) < 1.8 ? clamp(turn, -1.1, 1.1) : 0.6 * sin(t * 0.13 + c.m.seed * 9) ** 5
         c.look += (want - c.look) * clamp(dt * 2.5)
         c.m.named.neck.rotation.y = c.look * 0.4
@@ -230,6 +267,7 @@ export function* preparePets(root, plan) {
       ]
     },
     dispose() {
+      off()
       if (!mesh) return
       mesh.removeFromParent()
       mesh.skeleton.dispose()

@@ -71,7 +71,11 @@ export function hand(layer) {
       return layer.offer(will, yaw)
     },
     offer() {
-      if (p && physical[p.kind].hand.eat && phase === 'hold') return ['Eat the apple', eat]
+      if (!p || phase !== 'hold') return null
+      // Something that belongs to a person near may go back to them.
+      const given = layer.give?.(p, ctx.will)
+      if (given) return [given[0], () => handOver(given[1])]
+      if (physical[p.kind].hand.eat) return ['Eat the apple', eat]
       return null
     },
     act() {
@@ -164,7 +168,7 @@ export function hand(layer) {
     layer.lift(q)
     ctx.effect('step', ctx.will)
     const k = physical[q.kind].hand
-    ctx.say(k.bowl ? 'Aim with the camera and bowl with Q' : k.eat ? 'Q to throw it, E to eat it' : 'Aim with the camera and throw with Q')
+    if (!k.quiet) ctx.say(k.bowl ? 'Aim with the camera and bowl with Q' : k.eat ? 'Q to throw it, E to eat it' : 'Aim with the camera and throw with Q')
   }
   // Put the thing back into the world at a point with a velocity.
   function letGo(x, y, z, vx, vy, vz) {
@@ -175,6 +179,15 @@ export function hand(layer) {
       ctx.free()
       self.held = null
     }
+  }
+  // Out of Will's hand into somebody else's.
+  function handOver(receive) {
+    if (!p) return
+    const q = p
+    p = null
+    ctx.free()
+    self.held = null
+    receive(q)
   }
   function eat() {
     if (!p) return
