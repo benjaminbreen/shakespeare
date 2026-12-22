@@ -5,6 +5,7 @@ import { courtPerson } from '../../src/houses/costumes.js'
 import { roll } from '../../src/people.js'
 import { makePerson } from '../../src/players.js'
 import { drape } from '../../src/players/drape.js'
+import { hang } from '../../src/players/satchel.js'
 import { breeze, indoors, wind } from '../../src/world/air.js'
 
 const d = roll.find((p) => p.kind === 'will')
@@ -65,6 +66,7 @@ function exercise(hz) {
       const yaw = will.root.rotation.y
       Object.assign(state, { clock, speed, vx: speed * Math.sin(yaw), vz: speed * Math.cos(yaw) })
       drape(will, state, dt)
+      hang(will, dt, { ground: 0 })
     }
   }
   wind.value = indoors.value = 0
@@ -73,10 +75,11 @@ function exercise(hz) {
     a.update(0, 0)
   }
   advance(0.6)
+  const still = will.satchel.position.clone()
   advance(0.1, 4)
   const pen = travel(will, will.pen)
   assert(pen > 0.025 && pen < 0.13, 'quill trails the start')
-  assert(Math.abs(state.cloth.bagLift.x) > 0.001, 'belt catches weight')
+  assert(will.satchel.position.distanceTo(still) > 0.004, 'the bag is left behind')
   assert(travel(will, will.limbs[0].lace) > 0.001, 'linen yields at the cuff')
   advance(0.3, 4)
   advance(0.3, 4, Math.PI / 2)

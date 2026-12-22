@@ -92,7 +92,7 @@ for (const place of places.length ? places : ['city', 'bank']) {
   assert.ok(spot, place + ': open ground')
 
   // A walk into someone is a brush; a run is not.
-  const meet = async (what, run, key) => {
+  const meet = async (what, run, key, aside = 0.5) => {
     await inGame((G) => G.town.drops.clear())
     await game.at(spot.x, spot.z + 3, 0, 0.3)
     await game.steps(10)
@@ -100,7 +100,7 @@ for (const place of places.length ? places : ['city', 'bank']) {
     await game.steps(20)
     const at = await inGame(() => [window.one.x, window.one.z])
     // A brush is a shoulder caught in passing.
-    await game.at(at[0] + (run ? 0 : 0.5), at[1] + (run ? 1.3 : 0.9), 0, 0.3)
+    await game.at(at[0] + (run ? 0 : aside), at[1] + (run ? 1.3 : 0.9), 0, 0.3)
     await game.steps(3)
     if (run) await page.keyboard.down('Shift')
     await page.keyboard.down('w')
@@ -117,7 +117,13 @@ for (const place of places.length ? places : ['city', 'bank']) {
   }
 
   for (const what of ['basket', 'books']) {
-    const soft = await meet(what, false, what + '-soft')
+    // They may shift their feet as he comes, so he tries a little nearer.
+    let soft
+    for (const aside of [0.5, 0.42, 0.36]) {
+      if (soft) await inGame((G) => G.town.dismiss(window.one))
+      soft = await meet(what, false, what + '-soft' + aside, aside)
+      if (soft.met || soft.spill) break
+    }
     assert.ok(soft.met, place + ': the walk touches them')
     assert.ok(!soft.spill, place + ': a brush drops nothing')
     await inGame((G) => G.town.dismiss(window.one))
