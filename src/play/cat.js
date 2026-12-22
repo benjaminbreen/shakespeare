@@ -7,17 +7,19 @@ import { delta, clamp, smooth } from '../lab/encounter.js'
 import { herd } from '../creatures/rig.js'
 import { walk } from '../creatures/beasts.js'
 import { catSteps, prowlerSteps, ginger } from '../creatures/dogs-cats.js'
-import { finishBuild } from '../world/build.js'
 import { chests } from './scaffold.js'
 
 const { sin, PI, hypot, atan2 } = Math
 const tiny = 1e-5
 const seed = 61
 
-export function catAtCheap(parent) {
+// Built a part at a time, with the rest of the market's creatures.
+export function* catAtCheap(parent) {
   const rig = herd(parent, 'The ginger cat')
-  const sit = finishBuild(catSteps(rig, rig.top, seed, 1, ginger))
-  const prowl = finishBuild(prowlerSteps(rig, rig.top, seed, 1, ginger))
+  const sit = yield* catSteps(rig, rig.top, seed, 1, ginger)
+  yield
+  const prowl = yield* prowlerSteps(rig, rig.top, seed, 1, ginger)
+  yield
   const mesh = rig.bake(1000)
   mesh.frustumCulled = false
   const shade = contact(parent, 0.2, 0.3)

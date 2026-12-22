@@ -12,6 +12,7 @@ import { herd } from '../creatures/rig.js'
 import { pigeon } from '../creatures/pigeons.js'
 import { dogSteps, walk } from '../creatures/beasts.js'
 import { finishBuild } from '../world/build.js'
+import { catAtCheap } from '../play/cat.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, exp, hypot, atan2, floor } = Math
 const tau = PI * 2,
@@ -218,6 +219,8 @@ export function* prepareMarket(parent, seed) {
   yield
   const pup = yield* cur(root)
   yield
+  const tabby = yield* catAtCheap(root)
+  yield
   const birds = flock(root, rng(seed ^ 76572))
   yield
   const westBirds = flock(
@@ -255,6 +258,7 @@ export function* prepareMarket(parent, seed) {
   const shadows = contact(root, [...birds.birds, ...westBirds.birds, ...yardBirds.birds])
   return {
     root,
+    tabby,
     flocks: [birds, westBirds, yardBirds],
     life,
     // The street's sim, so carts stand in people's way, its sound and its

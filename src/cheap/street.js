@@ -1,5 +1,4 @@
 import { decks, staging } from '../play/scaffold.js'
-import { catAtCheap } from '../play/cat.js'
 import { label } from './households.js'
 import * as T from 'three'
 import { waterBearer } from '../west/water.js'
@@ -177,7 +176,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     display('speech', s.title, s.name, '<p>“' + esc(line) + '”</p>', [...choices, ['Leave', close]])
   }
   quarter?.attach({ sim, town: people, world, effect: people.effect, layout: () => world.layout, root: animals, will, hour: () => world.period, seed: place.seed, converse })
-  const tabby = catAtCheap(animals)
+  const { tabby } = life
   let nextMew = 0
   const leaf = looseSheet(animals, world, book, ui, people.effect)
   const proper = (s) => s.charAt(0).toUpperCase() + s.slice(1)
