@@ -488,22 +488,86 @@ function pillory(S, u, v, a, r) {
   })
   S.mark(u, y + 2, v, 1.2, notes.pillory, 1)
 }
+// The cage: a low stone sill, a boarded floor under straw, eight-faced
+// corner posts with pegged joints, oak bars, a strapped door with a lock
+// and a hipped tile roof with eaves. The joinery is invented.
 function cage(S, u, v, a, r) {
   const b = S.b, y = S.y(u, v)
   b.local(u, y, v, a, () => {
-    const w = 2.8, h = 2.3
-    for (const x of [-w / 2, w / 2]) for (const z of [-w / 2, w / 2]) b.box(x, h / 2, z, 0.2, h, 0.2, colour.oakGrey, null, 'wood')
+    const w = 2.8, h = 2.3, e = w / 2
+    const oak = colour.oakGrey, dark = 0x6e6355, stone = 0x9d927f, peg = 0xbb9a6c, iron = 0x35302d
     for (const s of sides) {
-      for (let t = -w / 2 + 0.25; t < w / 2; t += 0.22) {
-        b.box(t, h / 2, s * w / 2, 0.06, h, 0.06, colour.oakGrey, null, 'wood')
-        b.box(s * w / 2, h / 2, t, 0.06, h, 0.06, colour.oakGrey, null, 'wood')
-      }
-      b.box(0, 0.1, s * w / 2, w, 0.2, 0.12, colour.oakGrey, null, 'wood')
-      b.box(0, h, s * w / 2, w, 0.16, 0.14, colour.oakGrey, null, 'wood')
+      b.box(0, 0.09, s * e, w + 0.24, 0.18, 0.26, stone, null, 'stone')
+      b.box(s * e, 0.09, 0, 0.26, 0.18, w - 0.26, stone, null, 'stone')
     }
-    for (const s of sides) b.face([-w / 2 - 0.3, h, s * (w / 2 + 0.3)], [w / 2 + 0.3, h, s * (w / 2 + 0.3)], [w / 2 + 0.3, h + 0.9, 0], [-w / 2 - 0.3, h + 0.9, 0], colour.tile, 'tiles', [2, 1])
-    for (const s of sides) b.face([s * (w / 2 + 0.3), h, -w / 2 - 0.3], [s * (w / 2 + 0.3), h, w / 2 + 0.3], [s * (w / 2 + 0.3), h + 0.9, 0], [s * (w / 2 + 0.3), h + 0.9, 0], colour.tile, 'tiles', [2, 1])
-    b.box(0, 0.05, 0, w, 0.06, w, 0xb59a6a, null, 'straw')
+    b.box(0, 0.13, 0, w - 0.2, 0.06, w - 0.2, 0xb59a6a, null, 'straw')
+    for (const x of [-e, e]) for (const z of [-e, e]) {
+      b.cyl(x, 0.18 + h / 2, z, 0.135, 0.145, h, oak, 8, [0, PI / 8, 0], 'wood')
+      b.cyl(x, 0.24, z, 0.165, 0.175, 0.12, dark, 8, [0, PI / 8, 0], 'wood')
+      // Pegs through the tenons of the rails.
+      for (const k of [0.34, h]) {
+        b.cyl(x, k, z + Math.sign(z) * 0.135, 0.022, 0.022, 0.05, peg, 7, [PI / 2, 0, 0])
+        b.cyl(x + Math.sign(x) * 0.135, k, z, 0.022, 0.022, 0.05, peg, 7, [0, 0, PI / 2])
+      }
+    }
+    // Rails at foot, middle and head on the four sides, broken by the door.
+    const door = 0.5
+    const side = (turn, open) => b.local(0, 0, 0, turn, () => {
+      const run = open ? [[-e, -door - 0.06], [door + 0.06, e]] : [[-e, e]]
+      for (const [p, q] of run) {
+        b.box((p + q) / 2, 0.3, e, q - p, 0.16, 0.13, dark, null, 'wood')
+        b.box((p + q) / 2, 1.28, e, q - p, 0.11, 0.11, oak, null, 'wood')
+      }
+      b.box(0, h, e, w, 0.19, 0.17, dark, null, 'wood')
+      for (let t = -e + 0.25; t < e - 0.15; t += 0.21)
+        if (!open || Math.abs(t) > door + 0.08) b.box(t, (h + 0.3) / 2, e, 0.058, h - 0.3, 0.058, oak, [0, PI / 4, 0], 'wood')
+    })
+    for (const [turn, open] of [[0, true], [PI / 2], [PI], [-PI / 2]]) side(turn, open)
+    // The door jambs, the door in its frame and the iron on it.
+    for (const s of sides) b.box(s * (door + 0.06), (h + 0.18) / 2, e, 0.12, h - 0.18, 0.15, dark, null, 'wood')
+    const z = e + 0.015
+    for (const s of sides) b.box(s * (door - 0.05), 1.18, z, 0.09, 1.94, 0.09, oak, null, 'wood')
+    for (const k of [0.26, 1.2, 2.1]) b.box(0, k, z, door * 2 - 0.02, 0.13, 0.085, oak, null, 'wood')
+    for (const t of [-0.27, -0.09, 0.09, 0.27]) b.box(t, 1.18, z - 0.01, 0.055, 1.8, 0.055, oak, [0, PI / 4, 0], 'wood')
+    for (const k of [0.26, 2.1]) {
+      b.box(-0.1, k, z + 0.05, 0.78, 0.062, 0.016, iron, null, 'base')
+      b.cyl(-door - 0.01, k, z + 0.045, 0.03, 0.03, 0.13, iron, 8)
+      for (const t of [-0.4, -0.18, 0.04, 0.24]) b.cyl(t, k, z + 0.063, 0.017, 0.017, 0.012, 0x6a625a, 7, [PI / 2, 0, 0])
+    }
+    // The hasp across to the jamb and the padlock on its staple.
+    b.box(door + 0.01, 1.2, z + 0.062, 0.3, 0.055, 0.016, iron, null, 'base')
+    b.box(door - 0.2, 1.2, z + 0.055, 0.2, 0.17, 0.02, iron, null, 'base')
+    b.box(door + 0.11, 1.08, z + 0.09, 0.11, 0.11, 0.05, 0x4a433c, null, 'base')
+    for (const s of sides) b.box(door + 0.11 + s * 0.033, 1.16, z + 0.09, 0.016, 0.07, 0.016, iron, null, 'base')
+    b.box(door + 0.11, 1.195, z + 0.09, 0.08, 0.016, 0.016, iron, null, 'base')
+    b.cyl(door + 0.11, 1.075, z + 0.118, 0.014, 0.014, 0.006, 0x14100e, 8, [PI / 2, 0, 0])
+    // A step before the door, hollowed by feet.
+    for (const s of sides) b.box(s * 0.38, 0.07, e + 0.24, 0.3, 0.14, 0.26, stone, [0, s * 0.02, 0], 'stone')
+    b.box(0, 0.052, e + 0.24, 0.47, 0.104, 0.25, 0xaea28d, null, 'stone')
+    // The roof: four slopes to a short ridge, a fascia under the edge,
+    // the boarding seen from below, rafter ends and ridge tiles at the hips.
+    const out = e + 0.42, low = h + 0.08, high = h + 1.12, ridge = 0.35
+    const c = [[-out, low, out], [out, low, out], [out, low, -out], [-out, low, -out]]
+    const top = [[-ridge, high, 0], [ridge, high, 0]]
+    b.face(c[0], c[1], top[1], top[0], colour.tile, 'tiles', [w / 2, 0.8])
+    b.face(c[2], c[3], top[0], top[1], colour.tile, 'tiles', [w / 2, 0.8])
+    b.face(c[1], c[2], top[1], top[1], shade(colour.tile, 0.93), 'tiles', [w / 2, 0.8])
+    b.face(c[3], c[0], top[0], top[0], shade(colour.tile, 0.93), 'tiles', [w / 2, 0.8])
+    const under = h + 0.095
+    b.face([-out, low - 0.005, out], [-out, low - 0.005, -out], [out, low - 0.005, -out], [out, low - 0.005, out], 0x5b4a38, 'wood')
+    for (const s of sides) {
+      b.box(0, low - 0.03, s * out, out * 2, 0.085, 0.05, dark, null, 'wood')
+      b.box(s * out, low - 0.03, 0, 0.05, 0.085, out * 2 - 0.05, dark, null, 'wood')
+      for (const t of [-1.05, -0.52, 0, 0.52, 1.05]) {
+        b.box(t, under - 0.075, s * (e + 0.24), 0.09, 0.1, 0.36, dark, null, 'wood')
+        b.box(s * (e + 0.24), under - 0.075, t, 0.36, 0.1, 0.09, dark, null, 'wood')
+      }
+    }
+    for (const [p, q] of [[c[0], top[0]], [c[3], top[0]], [c[1], top[1]], [c[2], top[1]], top]) {
+      const lift = (v) => [v[0], v[1] + 0.02, v[2]]
+      b.rod(lift(p), lift(q), 0.055, shade(colour.tile, 0.8), 7)
+    }
+    for (const s of sides) b.cyl(s * ridge, high + 0.1, 0, 0.012, 0.06, 0.16, shade(colour.tile, 0.75), 8)
   })
   S.mark(u, y + 1.2, v, 1.5, notes.cage, 1)
 }

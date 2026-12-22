@@ -15,7 +15,7 @@ import { plate } from './plate.js'
 import { pitcher, turned } from './turnery.js'
 import { timber } from './craft.js'
 
-const { min, max, abs, hypot, ceil, floor, round, sin, PI } = Math
+const { min, max, abs, hypot, ceil, floor, round, sin, cos, PI } = Math
 const sides = [-1, 1]
 const choose = (r, a) => a[floor(r() * a.length)]
 const soot = 0x211e1b,
@@ -341,6 +341,22 @@ function shutter(b, m, x, y, w, h, direction) {
   )
 }
 
+// A turned iron ring hanging from a staple on a round back plate, the usual
+// handle of a street door. Its foot rests a little off the boards. z is the
+// face of the plate under it.
+function ringHandle(b, x, y, z) {
+  b.cyl(x, y, z + 0.002, 0.044, 0.05, 0.012, iron, 12, [PI / 2, 0, 0], 'metal')
+  b.cyl(x, y, z + 0.018, 0.012, 0.016, 0.028, iron, 8, [PI / 2, 0, 0], 'metal')
+  const n = 14, drop = 0.063
+  const at = (i, rad) => {
+    const a = (i / n) * 2 * PI, down = drop * (1 - cos(a))
+    return [x + rad * sin(a), y - drop + rad * cos(a), z + 0.03 - down * 0.09]
+  }
+  for (let i = 0; i < n; i++)
+    b.face(at(i, drop + 0.009), at(i + 1, drop + 0.009), at(i + 1, drop - 0.009), at(i, drop - 0.009),
+      i < 3 || i >= n - 3 ? 0xa89e94 : 0x8a8078, 'metal')
+}
+
 function entrance(b, m, x, width, open) {
   const { rect, plane, line } = facade(b)
   const { oak, mould, frame, stain } = m
@@ -378,7 +394,7 @@ function entrance(b, m, x, width, open) {
       )
     }
     rect(x + width * 0.286, 1.025, 0.096, 0.085, 0.19, 0.044, iron, 'metal')
-    b.cyl(x + width * 0.286, 1.035, 0.138, 0.046, 0.041, 0.052, brass, 7, [PI / 2, 0, 0])
+    ringHandle(b, x + width * 0.286, 1.075, 0.12)
   }
   for (const s of sides) {
     const a = x + s * (half + 0.075)

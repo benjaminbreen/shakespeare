@@ -105,13 +105,16 @@ export function makeLeaf({ doorWidth: w, doorHeight: h, stain = 0x88472d, seed, 
       boss(pull + sign * 0.079, latch, 0.055, 0.01, 0.011, stud)
       boss(pull, latch + sign * 0.079, 0.055, 0.01, 0.011, stud)
     }
-    boss(pull, latch, 0.059, 0.052, 0.027, bronze, 10)
-    boss(pull, latch, 0.084, 0.027, 0.064, brass)
+    // A turned iron ring on a round back plate, hanging from a staple. It
+    // draws the door to; the thumb lever inside lifts the bar.
+    boss(pull, latch, 0.059, 0.052, 0.027, bronze, 14)
+    boss(pull, latch, 0.078, 0.014, 0.036, iron, 10)
     const point = (i) => {
-      const angle = PI * i / 7
-      return [pull + 0.072 * sin(angle), latch + 0.072 * (cos(angle) - 1), 0.094 - 0.01 * (1 - cos(angle))]
+      const angle = 2 * PI * i / 16
+      const drop = 1 - cos(angle)
+      return [pull + 0.066 * sin(angle), latch + 0.066 * (cos(angle) - 1), 0.098 - 0.009 * drop]
     }
-    for (let i = 0; i < 14; i++) b.beam(point(i), point(i + 1), 0.015, 0.015, brass, 'metal')
+    for (let i = 0; i < 16; i++) b.beam(point(i), point(i + 1), 0.017, 0.017, iron, 'metal')
     plate(pull, latch - 0.207, 0.041, 0.061, 0.087, 0.016, bronze)
     boss(pull, latch - 0.191, 0.051, 0.013, 0.007, 0x1e1714)
     plate(pull, latch - 0.213, 0.052, 0.014, 0.031, 0.006, 0x211c19)

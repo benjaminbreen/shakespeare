@@ -477,6 +477,26 @@ export function yards(context) {
       })
       solids.push([x, z, x, z, 0.6])
     }
+    // One fall of a washed piece: pinned near its corners and sagging
+    // between, with folds that open towards the loose hem.
+    function hung(u, w, d, tone, line, side, sag, phase, skew, cols) {
+      const rows = [0, 0.34, 0.68, 1]
+      const at = (i, t) => {
+        const k = i / cols
+        const dip = sag * 4 * k * (1 - k)
+        const fold = sin(k * 9 + phase) * 0.042 * t + sin(k * 4 + phase * 2) * 0.02 * t
+        return [u + w * (k + (0.5 - k) * 0.09 * t * (1 - t * 0.5)) + skew * t,
+          line(u + w * k) - dip - d * t + 0.035 * sin(k * 5 + phase) * t + 0.02 * (k - 0.5) * t,
+          side * (0.006 + 0.045 * t) + fold]
+      }
+      const shade = (i, t) => 0.89 + 0.11 * cos(i / cols * 9 + phase) * min(1, 0.35 + t)
+      for (let i = 0; i < cols; i++)
+        for (let j = 0; j < rows.length - 1; j++) {
+          const a = rows[j], c = rows[j + 1]
+          b.face(at(i, c), at(i + 1, c), at(i + 1, a), at(i, a), tone, 'base', null,
+            [shade(i, c), shade(i + 1, c), shade(i + 1, a), shade(i, a)])
+        }
+    }
     function washing(x, y, z, turn) {
       b.local(x, y, z, turn, () => {
         mark(b, 0, 1.3, 0, 1.5, notes.wash)
@@ -484,13 +504,16 @@ export function yards(context) {
         for (const s of [-1, 1]) b.box((s * l) / 2, 0.98, 0, 0.08, 2.05, 0.08, 0x7d735f, [0, 0, s * 0.04], 'wood')
         b.rod([-l / 2, 1.96, 0], [0, 1.86, 0], 0.008, 0x8a7f66, 4)
         b.rod([0, 1.86, 0], [l / 2, 1.96, 0], 0.008, 0x8a7f66, 4)
+        const line = (u) => 1.86 + 0.1 * abs(u) / (l / 2)
         for (let u = -l / 2 + 0.4; u < l / 2 - 0.5; ) {
           const w = 0.34 + r() * 0.5, d = 0.45 + r() * 0.65
-          const top = 1.87 + 0.09 * abs(u + w / 2) / (l / 2)
           // Each piece hangs doubled over the line, the back fall shorter.
           const tone = pick(linen), back = d * (0.35 + 0.5 * r())
-          b.box(u + w / 2, top - d / 2, 0.012, w, d, 0.012, tone, [0.05 * r(), 0, 0.03 * (r() - 0.5)], 'base')
-          b.box(u + w / 2, top - back / 2, -0.012, w, back, 0.012, tone, [-0.05 * r(), 0, 0], 'base')
+          const phase = r() * 6, sag = 0.035 + r() * 0.04, skew = (r() - 0.5) * 0.1
+          hung(u, w, d, tone, line, 1, sag, phase, skew, 6)
+          hung(u, w, back, tone, line, -1, sag, phase + 2, -skew * 0.5, 4)
+          // A peg near each corner.
+          for (const k of [0.07, 0.93]) b.box(u + w * k, line(u + w * k) - 0.005, 0, 0.03, 0.11, 0.05, 0x9a7a52, [0, 0, (k - 0.5) * 0.3], 'wood')
           u += w + 0.08 + r() * 0.25
         }
       })

@@ -10,9 +10,10 @@
 // coordinates. Nothing here adds collision: every piece stands within about
 // 0.9 m of a house front or beside the carriageway, and the kennel is flat.
 import * as T from 'three'
-import { Frame, texture } from '../places/craft.js'
+import { Frame, texture, heap } from '../places/craft.js'
 import { doorway as door } from '../places/building.js'
 import { sign, devices } from '../places/effects.js'
+import { ivyBush } from '../places/goods.js'
 import { castAsOne } from '../world/chunks.js'
 import { rng } from '../world/random.js'
 import { mark } from '../things/labels.js'
@@ -593,16 +594,11 @@ function chequers(b, x, z0) {
 function bush(b, x, z0, r) {
   const z1 = z0 + 1.25, y = 2.8
   mark(b, x, y - 0.3, z1, 0.4, things.bush)
-  b.beam([x, y, z0 + 0.3], [x, y + 0.05, z1], 0.06, 0.06, 0x6b5440)
-  b.rod([x, y + 0.04, z1 - 0.05], [x, y - 0.12, z1], 0.012, 0x7a6a4a, 4)
-  // A ball of ivy, some of it brown where it has hung since summer.
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.39996, k = (i + 0.5) / 26
-    const e = Math.acos(1 - 2 * k)
-    const rad = 0.26
-    const c = i % 5 === 0 ? 0x6e6a34 : i % 3 ? 0x2e4a25 : 0x3d5a2a
-    b.oval(x + rad * sin(e) * cos(a), y - 0.34 + rad * cos(e), z1 + rad * sin(e) * sin(a), 0.16, 0.12, 0.16, c)
-  }
+  // The pole from the wall, a stay under it and an iron strap at the foot.
+  b.beam([x, y, z0], [x, y + 0.05, z1 + 0.08], 0.055, 0.055, 0x6b5440)
+  b.beam([x, y - 0.42, z0 + 0.03], [x, y, z0 + 0.55], 0.035, 0.035, 0x6b5440)
+  b.box(x, y - 0.18, z0 + 0.02, 0.09, 0.6, 0.02, iron, null, 'base')
+  ivyBush(b, x, y + 0.015, z1, r)
 }
 
 // A board hung from an iron bracket, painted with a plain device in the
@@ -790,9 +786,15 @@ function grindstone(b, u, y, z0, r) {
     b.box(u + s, y + 0.6, z, 0.06, 0.06, 0.48, oakGrey)
   }
   b.box(u, y + 0.2, z, 0.5, 0.18, 0.36, 0x5d4a37)
-  b.cyl(u, y + 0.62, z, 0.32, 0.32, 0.1, 0xa89a82, 12, [0, 0, PI / 2], 'stone')
-  b.rod([u - 0.36, y + 0.62, z], [u + 0.45, y + 0.62, z], 0.02, iron)
-  b.rod([u + 0.45, y + 0.62, z], [u + 0.45, y + 0.44, z], 0.018, iron)
+  // Water in the trough, the round stone over it with a worn rim and an
+  // iron collar at the axle, and a wooden grip on the crank.
+  b.box(u, y + 0.295, z, 0.42, 0.012, 0.28, 0x2d302c, null, 'base')
+  b.cyl(u, y + 0.62, z, 0.3, 0.3, 0.11, 0xa89a82, 22, [0, 0, PI / 2], 'base')
+  b.cyl(u, y + 0.62, z, 0.318, 0.318, 0.07, 0x8d8272, 22, [0, 0, PI / 2], 'base')
+  for (const s of sides) b.cyl(u + s * 0.066, y + 0.62, z, 0.065, 0.065, 0.025, iron, 10, [0, 0, PI / 2])
+  b.rod([u - 0.36, y + 0.62, z], [u + 0.45, y + 0.62, z], 0.02, iron, 8)
+  b.rod([u + 0.45, y + 0.62, z], [u + 0.45, y + 0.44, z], 0.018, iron, 8)
+  b.rod([u + 0.45, y + 0.44, z], [u + 0.58, y + 0.44, z], 0.028, 0x9a7a55, 10)
 }
 
 // A two-wheeled car stood up on its tail against the wall, shafts in the air.
@@ -806,7 +808,7 @@ function tippedCart(b, u, y, z0, r) {
     b.beam(p(s * 0.8, 2.1, 0), p(s * 0.55, 3.4, -0.1), 0.06, 0.06, c)
     // Wheels on the ground at the bottom of the bed.
     const wx = u + s * 1.18, wy = y + 0.62
-    b.cyl(wx, wy, z - 0.05, 0.62, 0.62, 0.07, 0x6a5440, 12, [0, 0, PI / 2])
+    b.cyl(wx, wy, z - 0.05, 0.62, 0.62, 0.07, 0x6a5440, 18, [0, 0, PI / 2])
     b.cyl(wx + s * 0.05, wy, z - 0.05, 0.1, 0.1, 0.22, 0x5a4636, 8, [0, 0, PI / 2])
   }
   b.rod([u - 1.28, y + 0.62, z - 0.05], [u + 1.28, y + 0.62, z - 0.05], 0.05, 0x6b5442, 6)
@@ -815,33 +817,83 @@ function tippedCart(b, u, y, z0, r) {
   void up
 }
 
+// A builder's scaffold before a front: fir uprights, ledgers lashed across
+// them above head height, short poles (putlogs) back to the wall under the
+// boards, and the materials at the foot away from the door.
 function scaffold(b, H, y, r) {
-  const { lot, front: z0 } = H
+  const { lot, front: z0, door } = H
   const w = lot.width
   mark(b, 0, 1.5, z0 + 0.6, 1.5, things.scaffold)
-  const zs = z0 + 0.7, top = 6.2 + lot.levels * 0.3
+  const zs = z0 + 0.72, top = 6.2 + lot.levels * 0.3
   const xs = [-w / 2 + 0.25, w / 2 - 0.25]
-  if (w > 5) xs.splice(1, 0, 0)
-  const pole = 0x9b8a6c
+  // A middle upright stands beside the door, never before it.
+  if (w > 5) {
+    const clear = door.w / 2 + 0.3
+    xs.splice(1, 0, abs(door.x) < clear ? door.x - (Math.sign(door.x) || 1) * clear : 0)
+  }
+  const pole = 0x9b8a6c, rope = 0xc7ab74
   for (const x of xs) {
     const g = y(x, zs)
-    b.rod([x, g - 0.05, zs], [x + 0.03, g + top, zs - 0.03], 0.055, pole, 6, 0.04)
+    b.rod([x, g - 0.05, zs], [x + 0.03, g + top, zs - 0.03], 0.058, pole, 7, 0.042)
   }
-  for (const k of [1.9, 3.6, 5.3]) {
+  let lift = 0
+  for (const k of [2.55, 4.1, 5.65]) {
     if (k > top) break
-    const g = y(0, zs)
-    b.rod([xs[0] - 0.2, g + k, zs - 0.06], [xs.at(-1) + 0.2, g + k, zs - 0.06], 0.035, pole, 5)
-    // Putlogs back to the wall and a pair of boards to stand on.
-    for (const x of xs) b.rod([x, g + k + 0.06, zs + 0.05], [x, g + k + 0.06, z0 - 0.05], 0.03, pole, 5)
-    b.box(0, g + k + 0.1, (zs + z0) / 2 + 0.05, w - 0.6, 0.04, 0.5, 0xa98a60)
-    for (const x of xs) for (const dy of [-0.06, 0.06]) b.cyl(x, g + k + dy, zs, 0.065, 0.065, 0.05, 0xb59d6e, 6)
+    const g = y(0, zs), front = zs + 0.075
+    // Poles come in different lengths and run past the uprights.
+    const a = xs[0] - 0.12 - r() * 0.4, c = xs.at(-1) + 0.12 + r() * 0.4
+    b.rod([a, g + k + (r() - 0.5) * 0.05, front], [c, g + k + (r() - 0.5) * 0.05, front], 0.042, pole, 6, 0.034)
+    for (const x of xs) {
+      // Putlog, from a hole in the wall out past the ledger.
+      b.rod([x + 0.09, g + k + 0.06, z0 - 0.06], [x + 0.09, g + k + 0.06, zs + 0.17 + r() * 0.12], 0.032, pole, 5)
+      // The lashing: turns round the joint, two crossing over the ledger
+      // and an end left hanging.
+      b.cyl(x, g + k, zs + 0.008, 0.07, 0.07, 0.13, rope, 7)
+      const f = front + 0.046
+      for (const s of sides)
+        b.face([x - 0.08 * s - 0.011, g + k - 0.08, f], [x - 0.08 * s + 0.011, g + k - 0.08, f],
+          [x + 0.08 * s + 0.011, g + k + 0.08, f], [x + 0.08 * s - 0.011, g + k + 0.08, f], rope, 'base')
+      const end = k - 0.3 - r() * 0.12
+      b.face([x + 0.074, g + end, f + 0.004], [x + 0.088, g + end, f + 0.004], [x + 0.057, g + k - 0.04, f], [x + 0.043, g + k - 0.04, f], rope, 'base')
+    }
+    // Two planks to stand on, not quite level with one another.
+    const short = lift++ % 2 ? 1 : -1
+    b.box(short * 0.14, g + k + 0.11, z0 + 0.27, w - 0.75, 0.04, 0.24, 0xa98a60)
+    b.box(-short * 0.1, g + k + 0.115, z0 + 0.53, w - 0.95, 0.04, 0.23, 0x97794f)
   }
-  // Lime, sand and a stack of new tiles at the foot.
-  const u = -w / 2 + 0.75
-  const g = y(u, z0 + 0.4)
-  b.ball(u, g, z0 + 0.45, 0.85, 0.42, 0.6, 0xe9e4d6, null, 6)
-  b.ball(u + 0.8, g, z0 + 0.45, 0.8, 0.34, 0.58, 0xb89a62, null, 6)
-  for (let i = 0; i < 4; i++) b.box(u + 1.5, g + 0.06 + i * 0.09, z0 + 0.35, 0.28, 0.08, 0.18, i % 2 ? 0xa8573a : 0xb2603f, null, 'base')
+  // A brace from foot to first lift at one end.
+  b.rod([xs[0] + 0.02, y(xs[0], zs) + 0.45, zs - 0.08], [xs[0] + min(1.3, w * 0.3), y(0, zs) + 2.5, zs - 0.08], 0.03, pole, 6)
+
+  // The materials, on the side away from the door.
+  const s = door.x > 0 ? -1 : 1
+  const at = (d) => s * (w / 2 - d)
+  const g = y(at(0.8), z0 + 0.45)
+  heap(b, at(0.72), g, z0 + 0.44, 0.45, 0.36, 0xbdb49d, r)
+  heap(b, at(1.5), g, z0 + 0.45, 0.43, 0.32, 0x9f8150, r)
+  // A shovel left standing in the sand.
+  const sx = at(1.5)
+  b.box(sx + s * 0.02, g + 0.3, z0 + 0.46, 0.2, 0.25, 0.022, 0x6f604e, [-0.2, 0.3 * s, 0.22 * s])
+  b.rod([sx - s * 0.005, g + 0.4, z0 + 0.45], [sx - s * 0.19, g + 1.15, z0 + 0.4], 0.02, 0x9a7a55, 8)
+  b.rod([sx - s * 0.265, g + 1.13, z0 + 0.4], [sx - s * 0.115, g + 1.17, z0 + 0.4], 0.018, 0x9a7a55, 8)
+  // A hod leaning on the front: a V of boards on a staff.
+  const hx = at(0.2)
+  for (const side of sides) b.box(hx + side * 0.065, g + 0.98, z0 + 0.17, 0.02, 0.2, 0.36, 0x80684e, [0.3, 0, side * -0.66])
+  b.box(hx, g + 1.01, z0 + 0.03, 0.2, 0.19, 0.018, 0x6f5a45, [0.3, 0, 0])
+  b.rod([hx, g - 0.02, z0 + 0.46], [hx, g + 0.92, z0 + 0.19], 0.024, 0x8a6e4e, 8)
+  // A mortar tub with the paddle in it, and new tiles stacked askew.
+  if (w > 4.2) {
+    const tx = at(2.3)
+    b.lathe(tx, g - 0.02, z0 + 0.45, [[0, 0.21], [0.3, 0.27], [0.32, 0.275], [0.32, 0.23], [0.25, 0.22]], 0x6b5238, 12, 1)
+    b.cyl(tx, g + 0.24, z0 + 0.45, 0.228, 0.228, 0.02, 0xbfb8a6, 12)
+    b.rod([tx + 0.05, g + 0.2, z0 + 0.45], [tx - 0.22, g + 0.72, z0 + 0.3], 0.018, 0x9a7a55, 7)
+  }
+  const tiles = w > 4.2 ? at(2.85) : at(2.15)
+  for (const [dx, n] of [[0, 9], [0.28, 5]])
+    for (let i = 0; i < n; i++)
+      b.box(tiles - s * dx + (r() - 0.5) * 0.035, g + 0.015 + i * 0.026, z0 + 0.3 + (r() - 0.5) * 0.03,
+        0.18, 0.022, 0.27, [0xa8573a, 0xb2603f, 0x9a4d34, 0xbd6c46][floor(r() * 4)], [0, (r() - 0.5) * 0.28, 0], 'base')
+  // One stands on edge against the stack.
+  b.box(tiles + s * 0.14, g + 0.13, z0 + 0.3, 0.022, 0.27, 0.17, 0xb2603f, [0, 0, s * 0.42], 'base')
 }
 
 function ladder(b, u, z0, w, r, poor) {
@@ -1106,7 +1158,7 @@ function dray(b, p, g, R) {
     for (const s of [-0.5, 0.5]) {
       b.beam([-1.4, 0.48, s], [1.2, 0.5, s], 0.09, 0.09, c)
       b.beam([1.2, 0.5, s * 0.8], [2.8, 0.15, s * 0.7], 0.07, 0.07, c)
-      b.cyl(-0.2, 0.42, s * 1.12, 0.42, 0.42, 0.08, 0x5e4a38, 12, [PI / 2, 0, 0])
+      b.cyl(-0.2, 0.42, s * 1.12, 0.42, 0.42, 0.08, 0x5e4a38, 16, [PI / 2, 0, 0])
       b.cyl(-0.2, 0.42, s * 1.2, 0.08, 0.08, 0.16, 0x4d3c2e, 8, [PI / 2, 0, 0])
     }
     b.rod([-0.2, 0.42, -0.62], [-0.2, 0.42, 0.62], 0.05, 0x5e4a38)
@@ -1129,8 +1181,11 @@ function post(b, x, g, z, angle, r, H) {
   b.local(x, g, z, angle, () => {
     const hgt = 0.95 + r() * 0.2, lean = (r() - 0.5) * 0.04
     const c = [oakGrey, 0x766d60, 0x8b7f6e, 0x6f675c][floor(r() * 4)]
-    b.box(0, hgt / 2 - 0.15, 0, 0.19, hgt + 0.3, 0.19, c, [lean, r(), lean * 0.5])
-    b.cyl(0, hgt + 0.04, 0, 0.005, 0.14, 0.1, c, 4, [0, PI / 4, 0])
+    // A round post, its head worn pale and smooth by hands and ropes.
+    const turn = r()
+    b.pole(0, -0.3, 0, 0.108, hgt + 0.39, c, [lean, turn, lean * 0.5])
+    // Some have a band of iron to hold a split head together.
+    if (turn < 0.4) b.cyl(0, hgt - 0.08, 0, 0.104, 0.104, 0.045, iron, 8)
     if (r() < 0.22) {
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * 2 * PI, e = ((i + 1) / 6) * 2 * PI
@@ -1141,7 +1196,7 @@ function post(b, x, g, z, angle, r, H) {
     if (r() < 0.12) {
       // A bill pasted on the side to the street.
       const q = sheets[1 + floor(r() * 3)]
-      b.face([0.097, hgt - 0.75, -0.08], [0.097, hgt - 0.75, 0.08], [0.097, hgt - 0.5, 0.08], [0.097, hgt - 0.5, -0.08], 0xfff2da, 'paper', null)
+      b.face([0.111, hgt - 0.75, -0.06], [0.111, hgt - 0.75, 0.06], [0.111, hgt - 0.5, 0.06], [0.111, hgt - 0.5, -0.06], 0xfff2da, 'paper', null)
       setUV(b, 'paper', q)
       mark(b, 0.1, hgt - 0.6, 0, 0.2, q === sheets[1] ? things.bill : q === sheets[2] ? things.proclamation : wares.ballad)
     }
@@ -1184,6 +1239,26 @@ function site(b, H, y) {
   }
 }
 
+// An oak post on a stone footing, eight-faced, with a worn head, iron bands
+// and two staples with irons for the wrists.
+function whippingPost(b, x, g, z) {
+  b.cyl(x, g + 0.05, z, 0.23, 0.27, 0.14, 0x9d927f, 8, [0, PI / 8, 0], 'stone')
+  b.cyl(x, g + 1.08, z, 0.105, 0.128, 2.06, 0x74664f, 8, [0, PI / 8, 0], 'wood')
+  b.pole(x, g + 2.1, z, 0.106, 0.13, 0x7d6e58, [0, PI / 8, 0])
+  for (const y of [0.22, 1.98]) b.cyl(x, g + y, z, 0.134 - y * 0.011, 0.134 - y * 0.011, 0.055, iron, 8, [0, PI / 8, 0])
+  for (const s of sides) {
+    const px = x + s * 0.112
+    b.box(px, g + 1.7, z, 0.025, 0.07, 0.07, iron, null, 'base')
+    // The ring of each iron, hanging, and the cuff below it.
+    for (const [cy, rad] of [[1.62, 0.05], [1.49, 0.038]])
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * 2 * PI, c = ((i + 1) / 10) * 2 * PI
+        const at = (t) => [px + s * 0.02, g + cy + rad * cos(t), z + 0.02 + rad * sin(t)]
+        b.rod(at(a), at(c), 0.009, iron, 4)
+      }
+  }
+}
+
 function stocksAt(b, u, g, z, whip) {
   mark(b, u, g + 0.4, z, 0.8, things.stocks)
   const c = 0x6e6152
@@ -1197,8 +1272,7 @@ function stocksAt(b, u, g, z, whip) {
   for (const s of sides) b.box(u + s * 0.6, g + 0.1, z - 0.42, 0.06, 0.26, 0.22, c)
   if (whip) {
     mark(b, u + 1.25, g + 1.2, z, 0.3, things.whip, 1)
-    b.box(u + 1.25, g + 1.05, z, 0.2, 2.3, 0.2, 0x695d4f)
-    b.rod([u + 1.15, g + 1.7, z + 0.1], [u + 1.35, g + 1.7, z + 0.1], 0.015, iron, 4)
+    whippingPost(b, u + 1.25, g, z)
     b.rod([u + 1.16, g + 1.72, z + 0.12], [u + 1.16, g + 1.62, z + 0.12], 0.012, iron, 4)
   }
 }

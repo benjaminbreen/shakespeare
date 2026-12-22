@@ -4,6 +4,7 @@
 // the end of Kent Street. See notes/grounds.md for the evidence.
 import { colour, note, patch, blot, mound, shade, sides, tub, cord, shed, trestle } from './kit.js'
 import { walls } from './fields.js'
+import { ivyBush } from '../../places/goods.js'
 
 const { sin, cos, PI, floor, hypot, atan2, max, min } = Math
 
@@ -139,8 +140,7 @@ function* alestake(S, r) {
   // The stake leans out over the street with the bush tied at its end.
   b.rod([-1.3, y, -0.6], [-1.3, y + 3.2, -0.1], 0.07, colour.oakGrey, 6)
   b.rod([-1.3, y + 3.0, -0.2], [-1.3, y + 3.3, 1.6], 0.05, colour.oakGrey, 5)
-  for (let k = 0; k < 7; k++) b.oval(-1.3 + (r() - 0.5) * 0.5, y + 2.95 + (r() - 0.5) * 0.5, 1.75 + (r() - 0.5) * 0.6, 0.4 + r() * 0.2, 0.38, 0.4 + r() * 0.2, shade(k % 2 ? 0x5e6a34 : 0x7a6a3a, 0.8 + 0.35 * r()), [r(), r() * 3, 0])
-  b.rod([-1.3, y + 3.3, 1.6], [-1.3, y + 2.5, 1.7], 0.015, colour.hemp, 3)
+  ivyBush(b, -1.3, y + 3.25, 1.6, r, 1.35)
   // A bench and a cask on a stand, pots and a jug on the board.
   const top = trestle(S, 0.6, -0.5, 0, 1.3, 0.55, 0.72, 0x8a6a48)
   b.box(0.6, y + 0.42, 0.15, 1.5, 0.06, 0.3, 0x8a6a48, null, 'wood')
@@ -150,7 +150,7 @@ function* alestake(S, r) {
   tub(S, 1.6, y + 0.35, -0.7, 0.24, 0.5, 0x6e5136)
   b.box(1.6, y + 0.17, -0.7, 0.5, 0.35, 0.5, colour.oakGrey, null, 'wood')
   blot(S, 0.4, 0.4, 1.6, 1.0, 0x6b5a42, 0.016, r, 10)
-  S.mark(-1.3, y + 3.1, 1.6, 0.7, notes.alestake, 1)
+  S.mark(-1.3, y + 2.8, 1.6, 0.7, notes.alestake, 1)
   S.mark(0.6, y + 0.5, 0.15, 0.8, notes.bench)
   yield
 }
