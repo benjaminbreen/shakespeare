@@ -361,8 +361,10 @@ function surface(key, relief) {
       g.fillRect(0, 0, n, n)
       for (let j = 0; j < rows; j++) {
         const height = cut(j + 1) - cut(j)
-        let left = (-(j % 2) * n) / 19
-        const count = brick ? 10 : tile ? 12 : stone ? 6 : 10 + floor(5 * r())
+        // Brick is laid in English bond, as in most Tudor walls: a course of
+        // stretchers, then a course of headers centred over their joints.
+        let left = (-(j % 2) * n) / (brick ? 40 : 19)
+        const count = brick ? (j % 2 ? 20 : 10) : tile ? 12 : stone ? 6 : 10 + floor(5 * r())
         if (stone || cobble) left = (-r() * n) / count
         const initial = left
         for (let k = 0; k < count; k++) {
@@ -370,7 +372,7 @@ function surface(key, relief) {
             initial +
             ((k +
               1 +
-              (k === count - 1 ? 0 : (r() - 0.5) * (stone ? 0.48 : tile ? 0.16 : brick ? 0.124 : 0.48))) *
+              (k === count - 1 ? 0 : (r() - 0.5) * (stone ? 0.48 : tile ? 0.16 : brick ? 0.05 : 0.48))) *
               n) /
               count
           const w = end - left,
@@ -710,7 +712,7 @@ export function* prepareStocks() {
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
     const wall = key === 'stone' || key === 'brick' || key === 'plaster'
-    mat.customProgramCacheKey = () => key + '-october-6'
+    mat.customProgramCacheKey = () => key + '-october-8'
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
       s.vertexShader =
@@ -726,6 +728,20 @@ export function* prepareStocks() {
         s.fragmentShader.replace(
           '#include <map_fragment>',
           wall ? `#include <map_fragment>
+       ${key === 'brick' ? `
+       // Each brick took its own place in the clamp and its own colour from
+       // the fire: pale and soft, red, or burnt to a dark plum near the flues.
+       // English bond, as the swatch is drawn.
+       float course=floor(22.*(1.-vMapUv.y));
+       float header=mod(course,2.);
+       vec2 brick=vec2(floor((vMapUv.x+.025*header)*(10.+10.*header)),course);
+       vec2 lot=fract(sin(vec2(dot(brick,vec2(12.99,78.23)),dot(brick,vec2(39.35,11.14))))*vec2(4375.85,2175.13));
+       float near=1.-smoothstep(.25,.75,fwidth(vMapUv.y)*22.);
+       float burnt=step(.93-.06*header,lot.y);
+       vec3 fired=mix(vec3(.74,.7,.72),vec3(1.24,1.2,1.12),lot.x);
+       fired=mix(fired,vec3(.36,.33,.4),burnt*(.55+.45*lot.x));
+       diffuseColor.rgb*=mix(vec3(.94,.9,.89),fired,near);
+       diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,.76);` : ''}
        float ground=texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r;
        diffuseColor.rgb=weatherWall(diffuseColor.rgb,mortar,ground,powder,waterFilm,${key === 'plaster'});
        ${key === 'plaster' ? `
@@ -880,7 +896,7 @@ export function* prepareStocks() {
   // world axes, and its 2.4 m repeat showed as regular bands across a field
   // at a low angle. The relief below is keyed to the world instead.
   ground.bumpMap = null
-  ground.customProgramCacheKey = () => 'trodden-ground-8'
+  ground.customProgramCacheKey = () => 'trodden-ground-9'
   ground.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
@@ -949,7 +965,7 @@ vec3 flints(vec2 p,float share){
        vec3 soil=diffuseColor.rgb*(1.+.2*broad+.17*fine+.12*fleck);
        // London stands on gravel and brickearth: greyer on the one, redder
        // on the other.
-       soil*=mix(vec3(.8,.84,.9),vec3(.98,.9,.8),smoothstep(-.6,.6,broad-.5*blot));
+       soil*=mix(vec3(.78,.84,.93),vec3(.94,.9,.84),smoothstep(-.6,.6,broad-.5*blot));
        // Carts keep to two ruts, which come and go with the firmness of the
        // ground. In an alley too narrow for them feet wear one hollow.
        float cart=smoothstep(1.5,2.1,vVerge.y);

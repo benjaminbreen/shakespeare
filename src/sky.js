@@ -68,18 +68,20 @@ void main(){
   col=mix(col,mix(vec3(.265,.34,.539),vec3(.018,.043,.14),smoothstep(0.,.54,y)),night);
   // An equal-area projection avoids compressing the stars at the horizon.
   // Use the angular width of a pixel for the dimmest points of light.
-  vec2 stars=p.xz*inversesqrt(1.+y)*48.;
-  float px=clamp(length(fwidth(stars)),.024,.115);
+  vec2 stars=p.xz*inversesqrt(1.+y)*74.;
+  float px=clamp(length(fwidth(stars))*.8,.024,.15);
   if(night>.01){
     vec2 cell=floor(stars);
     float sparkle=hash(cell);
     vec2 centre=.23+.54*vec2(hash(cell+8.),hash(cell+51.));
     float r=length(fract(stars)-centre);
-    float mag=smoothstep(.68,1.,sparkle);
+    // Many faint stars and a few bright ones.
+    float mag=smoothstep(.6,1.,sparkle);
+    mag*=.16+.84*mag*mag;
     float pulse=.91+.09*sin(time*(1.45+centre.x)+centre.y*137.);
     vec3 hue=mix(vec3(.68,.84,1.),vec3(1.,.83,.61),smoothstep(.51,.72,centre.x));
-    float core=1.-smoothstep(0.,px+.048*mag,r);
-    float glow=.26*mag*exp(-21.*r);
+    float core=1.-smoothstep(0.,px+.03*mag,r);
+    float glow=.16*mag*exp(-24.*r);
     col+=night*hue*mag*pulse*(core+glow)*smoothstep(.04,.37,y);
   }
   vec3 shadow=mix(vec3(.466,.57,.668),vec3(.27,.156,.324),gold);

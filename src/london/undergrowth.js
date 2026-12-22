@@ -249,9 +249,9 @@ function lattice(seed) {
 // against its height, how many cards cross at the root, and how freely it
 // moves in the wind. Flat kinds lie on the ground.
 const kinds = {
-  tussock: { tile: tiles.tussock, h: [0.4, 0.65], w: 2.6, cards: 3, flex: 0.09, splay: 0.16 },
-  deadgrass: { tile: tiles.deadgrass, h: [0.55, 0.95], w: 2.0, cards: 3, flex: 0.14, splay: 0.24 },
-  fieldgrass: { tile: tiles.fieldgrass, h: [0.3, 0.45], w: 2.4, cards: 3, flex: 0.08, splay: 0.14 },
+  tussock: { tile: tiles.tussock, h: [0.3, 0.5], w: 2.6, cards: 3, flex: 0.09, splay: 0.16 },
+  deadgrass: { tile: tiles.deadgrass, h: [0.4, 0.68], w: 2.0, cards: 3, flex: 0.14, splay: 0.24 },
+  fieldgrass: { tile: tiles.fieldgrass, h: [0.22, 0.36], w: 2.4, cards: 3, flex: 0.08, splay: 0.14 },
   flattened: { tile: tiles.flattened, h: [0.35, 0.55], w: 1.6, cards: 2, flex: 0.03 },
   nettle: { tile: tiles.nettle, h: [0.55, 1.05], w: 0.75, cards: 3, flex: 0.05 },
   dock: { tile: tiles.dock, h: [0.6, 1.1], w: 0.7, cards: 2, flex: 0.05 },
@@ -274,8 +274,8 @@ const kinds = {
   plantain: { tile: tiles.plantain, flat: [0.28, 0.42] },
   dandelion: { tile: tiles.dandelion, flat: [0.24, 0.36] },
   clover: { tile: tiles.clover, flat: [0.45, 0.8] },
-  leaves: { tile: tiles.leaves, flat: [0.8, 1.5] },
-  yellowleaves: { tile: tiles.yellowleaves, flat: [0.7, 1.3] },
+  leaves: { tile: tiles.leaves, flat: [0.5, 0.9] },
+  yellowleaves: { tile: tiles.yellowleaves, flat: [0.45, 0.8] },
 }
 // Shrubs: stems of wood under a dome of branch cards.
 const shrubs = {
@@ -288,13 +288,13 @@ const shrubs = {
 // The atlas is painted bright; take each kind down towards the dun of a
 // wet October and let each plant vary a little round that.
 const dull = {
-  tussock: [0.62, 0.62, 0.5], deadgrass: [0.66, 0.62, 0.5], fieldgrass: [0.58, 0.6, 0.47], flattened: [0.82, 0.78, 0.66],
+  tussock: [0.46, 0.5, 0.32], deadgrass: [0.52, 0.46, 0.31], fieldgrass: [0.46, 0.51, 0.33], flattened: [0.82, 0.78, 0.66],
   nettle: [0.66, 0.68, 0.55], dock: [0.74, 0.7, 0.6], thistle: [0.74, 0.74, 0.66], teasel: [0.8, 0.76, 0.68],
   burdock: [0.68, 0.68, 0.58], mallow: [0.66, 0.68, 0.58], umbel: [0.82, 0.78, 0.68], ragwort: [0.72, 0.72, 0.58],
   weeds: [0.7, 0.72, 0.6], bracken: [0.6, 0.5, 0.42], tangle: [0.6, 0.58, 0.5], bramble: [0.62, 0.56, 0.5],
   rush: [0.66, 0.7, 0.58], sedge: [0.72, 0.72, 0.56], reed: [0.78, 0.76, 0.66], ivy: [0.6, 0.64, 0.56],
   clematis: [0.82, 0.8, 0.74], fungi: [0.8, 0.76, 0.7], plantain: [0.62, 0.64, 0.5], dandelion: [0.64, 0.66, 0.52],
-  clover: [0.6, 0.64, 0.5], leaves: [0.74, 0.66, 0.56], yellowleaves: [0.76, 0.7, 0.56],
+  clover: [0.6, 0.64, 0.5], leaves: [0.52, 0.44, 0.35], yellowleaves: [0.6, 0.54, 0.38],
   elder: [0.72, 0.7, 0.62], hawthorn: [0.66, 0.6, 0.52], blackthorn: [0.66, 0.64, 0.6], rose: [0.66, 0.62, 0.54],
   wands: [0.74, 0.74, 0.64],
 }
@@ -599,13 +599,14 @@ export function undergrowth(context) {
         stick([x + cos(a) * d * 0.3, y - 0.05, z + sin(a) * d * 0.3], [x + cos(a) * d, y + h * 0.6, z + sin(a) * d], 0.05 * scale, 0.025 * scale, s.bark)
       }
       const tint = dull[name], [u0, v0, u1, v1] = tileUV(s.tile)
-      const cards = name === 'bramble' ? 9 : 12
+      // Small sprays and many of them, so that a leaf is a leaf's size.
+      const cards = name === 'bramble' ? 14 : 26
       for (let i = 0; i < cards; i++) {
         const a = i * 2.39996 + r(), k = (i + 0.5) / cards
         const up = 0.25 + 0.75 * k
-        const cx = x + cos(a) * rad * (1 - 0.6 * up) * rnd(0.6, 1), cz = z + sin(a) * rad * (1 - 0.6 * up) * rnd(0.6, 1)
-        const cy = y + h * (0.25 + 0.6 * up) * rnd(0.85, 1.05)
-        const size = rad * rnd(0.9, 1.3), b = a + PI / 2 + rnd(-0.5, 0.5)
+        const cx = x + cos(a) * rad * (1.05 - 0.55 * up) * rnd(0.45, 1), cz = z + sin(a) * rad * (1.05 - 0.55 * up) * rnd(0.45, 1)
+        const cy = y + h * (0.12 + 0.76 * up) * rnd(0.85, 1.05)
+        const size = rad * (name === 'bramble' ? rnd(0.75, 1.05) : rnd(0.5, 0.78)), b = a + PI / 2 + rnd(-0.5, 0.5)
         const shade = rnd(0.78, 1.1) * (0.8 + 0.3 * up)
         colour.setRGB(tint[0] * shade, tint[1] * shade, tint[2] * shade)
         const dx = cos(b) * size * 0.32, dz = sin(b) * size * 0.32
@@ -823,7 +824,7 @@ export function undergrowth(context) {
         const rank = min(1.5, max(0.15, 0.55 + 1.2 * (small - 0.45) + 0.7 * (big - 0.5)))
         for (let n = floor(rank * 1.5 + r()); n > 0; n--) {
           const tx = x0 + (i + r()) * step, tz = z0 + (j + r()) * step
-          plant(small > 0.72 && big > 0.5 ? 'deadgrass' : big > 0.5 || r() < 0.3 ? 'tussock' : 'fieldgrass', tx, y, tz, 0.85 + 0.5 * rank)
+          plant(small > 0.72 && big > 0.5 ? 'deadgrass' : big > 0.5 || r() < 0.3 ? 'tussock' : 'fieldgrass', tx, y, tz, 0.8 + 0.35 * rank)
         }
         const roll = r()
         if (suburb && big > 0.7 && small > 0.5 && roll < 0.12) plant(pick(['bracken', 'tangle']), x, y, z)
