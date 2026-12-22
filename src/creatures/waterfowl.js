@@ -252,7 +252,7 @@ void bendBird(){
 }`
 
 function material(pivots, size) {
-  const m = coatMaterial()
+  const m = coatMaterial({ marked: false })
   const dress = m.onBeforeCompile
   m.onBeforeCompile = (s, r) => {
     dress(s, r)
@@ -262,7 +262,7 @@ function material(pivots, size) {
       .replace('#include <begin_vertex>', 'vec3 transformed=bentAt;')
       .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb=mix(vColor.rgb,other,way.w);')
   }
-  m.customProgramCacheKey = () => 'waterfowl-1-' + size
+  m.customProgramCacheKey = () => 'waterfowl-2-' + size
   return m
 }
 

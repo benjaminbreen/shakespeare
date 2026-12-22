@@ -23,7 +23,9 @@ export function herd(root, name) {
     nap = [],
     flow = [],
     // Second colours, for the bodies that have them.
-    marks = []
+    marks = [],
+    // How strongly the coat is dappled, 0 to 1: a grey horse's.
+    dapple = []
   // Rigid parts take their covering from the Batch's kind number.
   const cover = (data) => {
     for (const v of data.coat || data.pos) coat.push(v)
@@ -33,6 +35,7 @@ export function herd(root, name) {
       else nap.push(...(naps[kinds[data.kind?.[i] || 0]] || naps.bare))
       if (data.flow) flow.push(data.flow[i * 3], data.flow[i * 3 + 1], data.flow[i * 3 + 2])
       else flow.push(0, 0, 0)
+      dapple.push(data.dapple ? data.dapple[i] : 0)
     }
   }
   const top = new T.Bone()
@@ -83,9 +86,9 @@ export function herd(root, name) {
   }
   // Add a skinned surface: positions in the model frame, up to four
   // [bone, weight] pairs a vertex. The bones must have been bound. `coat`,
-  // `nap` and `flow` say what covers it (coat.js); left out, it is bare.
-  // `mark` (four bytes) and `edge` (three numbers) give a second colour and
-  // where it goes: see "Markings" in coat.js.
+  // `nap`, `flow` and `dapple` say what covers it (coat.js); left out, it is
+  // bare. `mark` (four bytes) and `edge` (three numbers) give a second colour
+  // and where it goes: see "Markings" in coat.js.
   function skin(data) {
     const offset = pos.length / 3
     if (data.mark) marks.push([offset, data.mark, data.edge])
@@ -122,10 +125,14 @@ export function herd(root, name) {
     geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
     geometry.setAttribute('coat', new T.Float32BufferAttribute(coat, 3))
     geometry.setAttribute('nap', new T.BufferAttribute(Uint8Array.from(nap, (v) => 255 * v), 4, true))
-    // Four bytes to a vertex, the last unused, as cards want them aligned.
+    // Four bytes to a vertex: the way the hair lies, then the dapples.
     const lie = new Int8Array((flow.length / 3) * 4)
-    for (let i = 0; i < flow.length / 3; i++) for (let k = 0; k < 3; k++) lie[i * 4 + k] = 127 * flow[i * 3 + k]
-    geometry.setAttribute('flow', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(lie, 4), 3, 0, true))
+    for (let i = 0; i < flow.length / 3; i++) {
+      for (let k = 0; k < 3; k++) lie[i * 4 + k] = 127 * flow[i * 3 + k]
+      // A full 1 is what a body without this number reads as: no dapples.
+      lie[i * 4 + 3] = 127 * Math.min(0.98, dapple[i])
+    }
+    geometry.setAttribute('flow', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(lie, 4), 4, 0, true))
     if (marks.length) {
       const n = pos.length / 3
       const mark = new Uint8Array(n * 4).map((_, i) => (i % 4 === 3 ? 255 : 0)),
@@ -152,7 +159,7 @@ export function herd(root, name) {
     // The buffers hold copies. These lists live as long as the mesh (the
     // closure above keeps them), and were fifty megabytes among the herds.
     total = pos.length / 3
-    for (const list of [pos, norm, col, idx, joints, weights, coat, nap, flow, marks]) list.length = 0
+    for (const list of [pos, norm, col, idx, joints, weights, coat, nap, flow, marks, dapple]) list.length = 0
     return mesh
   }
   return { top, joint, bind, skin, on, bake, count: () => total || pos.length / 3 }

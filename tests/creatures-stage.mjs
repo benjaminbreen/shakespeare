@@ -28,6 +28,7 @@ try {
   }
 } finally {
   if (errors.length) console.log([...new Set(errors)].slice(0, 5).join('\n'))
+  if (errors.length) process.exitCode = 1
   await browser.close()
   await server.close()
 }

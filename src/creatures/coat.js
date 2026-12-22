@@ -8,7 +8,8 @@
 //               column and row, counted in feathers, and 0; on a feather
 //               modelled by itself, across it, along it, and 1
 //   nap   vec4  how much it is hair, wool, feather, and how glossy (0 to 1)
-//   flow  vec3  the way the hair lies
+//   flow  vec4  the way the hair lies, and how strongly it is dappled (up to
+//               .98), or, below nought, how far the ribs show; 1 is neither
 //
 // Markings. A body may also have a second colour, drawn a pixel at a time so
 // that its edge is ragged with hairs however far apart the vertices are.
@@ -112,19 +113,32 @@ vec2 plumage(vec2 q){
 export const coatVertexHead = `
 attribute vec3 coat;
 attribute vec4 nap;
-attribute vec3 flow;
+attribute vec4 flow;
+varying vec3 vCoat, vFlow, vRest;
+varying vec4 vNap;
+varying float vDapple;
+#ifdef MARKED
 attribute vec4 mark;
 attribute vec3 edge;
-varying vec3 vCoat, vFlow, vRest, vEdge, vPlace;
-varying vec4 vNap, vMark;
+varying vec3 vEdge, vPlace;
+varying vec4 vMark;
+#endif
 `
 export const coatVertex = `
-vCoat=coat; vNap=nap; vFlow=flow; vRest=normal; vMark=mark; vEdge=edge; vPlace=position;
+vCoat=coat; vNap=nap; vFlow=flow.xyz; vRest=normal; vDapple=flow.w>.99?0.:flow.w;
+#ifdef MARKED
+vMark=mark; vEdge=edge; vPlace=position;
+#endif
 `
 export const coatFragmentHead = `
 uniform sampler2D napNoise;
-varying vec3 vCoat, vFlow, vRest, vEdge, vPlace;
-varying vec4 vNap, vMark;
+varying vec3 vCoat, vFlow, vRest;
+varying vec4 vNap;
+varying float vDapple;
+#ifdef MARKED
+varying vec3 vEdge, vPlace;
+varying vec4 vMark;
+#endif
 float napHeight=.5;
 ${plumage}
 `
@@ -140,6 +154,7 @@ export const coatColour = `
     vec4 n=texture2D(napNoise,q.yz)*side.x+texture2D(napNoise,q.xz+.37)*side.y+texture2D(napNoise,q.xy+.71)*side.z;
     float hair=.45*n.r+.55*n.g;
     napHeight=mix(hair,n.b,vNap.y);
+#ifdef MARKED
     if(vMark.a<.995||vEdge.x+vEdge.z>.05){
       float at=vEdge.x+.9*(hair-.5), wide=.3+fwidth(vEdge.x);
       vec4 spot=vec4(.5);
@@ -155,8 +170,24 @@ export const coatColour = `
       }
       diffuseColor.rgb=mix(diffuseColor.rgb,vMark.rgb*vMark.rgb,over);
     }
+#endif
     float depth=mix(.62*vNap.x,.62,vNap.y);
     diffuseColor.rgb*=1.+depth*(napHeight-mix(.5,.62,vNap.y))+.14*(n.a-.5);
+    // Below nought: ribs under the skin of a lean beast, sloping back.
+    if(vDapple<-.02){
+      float rib=sin((vCoat.z+.3*vCoat.y)*95.+4.*(texture2D(napNoise,vCoat.zy*.6,2.).g-.5));
+      diffuseColor.rgb*=1.-vDapple*.16*rib;
+    }
+    // Dapples: pale rounds a few centimetres across in a net of darker hair,
+    // laid out by three crossing waves and pushed about by the noise.
+    if(vDapple>.02){
+      vec2 d=vec2(vCoat.z,vCoat.y-.9*abs(vCoat.x));
+      vec4 w=texture2D(napNoise,d*.55,1.5);
+      d=d*98.+6.5*(w.ba-.5)+vec2(0.,2.5*w.r);
+      float spot=(cos(d.x)+cos(.5*d.x+.866*d.y)+cos(.5*d.x-.866*d.y))/3.;
+      // Fainter where the skin faces fore and aft, which would draw them out.
+      diffuseColor.rgb*=1.+vDapple*(.36*smoothstep(-.4,.8,spot)-.2)*(.35+1.1*w.g)*(1.-side.z*side.z);
+    }
   }
   if(vNap.z>.4&&vCoat.z<.9){
     vec2 f=plumage(vCoat.xy);
@@ -213,9 +244,12 @@ if(vNap.w>.93){
 
 let shared = null
 // The material for a herd. All herds share the one program and one picture.
-export function coatMaterial() {
+// The river birds leave out the markings: with their bending necks they
+// would ask for more attributes than the sixteen a graphics card must allow.
+export function coatMaterial({ marked = true } = {}) {
   shared ??= { value: noise() }
   const m = new T.MeshPhongMaterial({ side: T.DoubleSide, vertexColors: true, specular: 0x18120e, shininess: 14 })
+  if (marked) m.defines = { MARKED: '' }
   m.onBeforeCompile = (s) => {
     s.uniforms.napNoise = shared
     s.vertexShader = coatVertexHead + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + coatVertex)
@@ -225,7 +259,7 @@ export function coatMaterial() {
       .replace('#include <lights_phong_fragment>', gloss)
       .replace('#include <opaque_fragment>', glint)
   }
-  m.customProgramCacheKey = () => 'animal-coat-4'
+  m.customProgramCacheKey = () => 'animal-coat-6'
   return m
 }
 export const coatNoise = () => (shared ??= { value: noise() })

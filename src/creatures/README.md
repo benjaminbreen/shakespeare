@@ -9,7 +9,9 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
 - `index.js` builds the animals with `creatures(root, plan)` for a direct visit or `yield* prepareCreatures(root, plan)` on a walking approach.
 - `sculpt.js` – smooth bodies: rounded shapes tied to bones, blended into a
   distance field, meshed, and weighted to the bones so joints bend without
-  seams.
+  seams. A shape may have its own blend radius, or press a hollow. A body can
+  also be meshed in patches of different fineness (`patchSteps`), thinned
+  where it is flat (`thin`), and made as one half and mirrored (`mirror`).
 - `sections.js` – bodies made as tubes of cross-sections, for dogs and cats:
   each part is a line of rings with a width, a top and a bottom, and the
   parts are blended where they meet. One side is worked out and the other
@@ -19,12 +21,19 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
 - `rig.js` – the skinned-mesh rig: rigid parts as bones (`joint`), skinned
   surfaces in a model frame (`bind`, `skin`), rigid parts on a bound bone
   (`on`); also `loft` and `card`.
-- `horse.js` – the horse (three builds, coats, markings, mane and tail) and its
-  gait.
+- `horse.js` – the horse: its skeleton, its gait, and the choice of build,
+  coat, mane, tail and condition from the seed.
+- `horse-form.js` – the shape of its body for each build, and how a fat or a
+  lean one differs.
+- `horse-coat.js` – coat colours, points, white markings, dust and rubbed
+  places, and the way the hair lies.
+- `horse-hair.js` – eyes, ears and hooves, and the mane, forelock, tail and
+  feather as overlapping locks.
 - `harness.js` – bridle or halter; cart harness (collar and hames, cart
   saddle, tugs, traces, hip straps, breeching, belly band); pack saddle with
   panniers or sacks, breast strap and crupper; riding saddle with cloth,
-  girth, breastplate, stirrups and reins.
+  girth, breastplate, stirrups and reins. Straps are laid on the horse's skin
+  and moved by the same bones.
 - `cart.js` – a two-wheeled cart built from the market cart in
   `src/places/goods.js`, with shafts and a load.
 - `carter.js` – the man at the horse's head, or on its back: a street figure
@@ -167,16 +176,26 @@ each. `turn`, `close`, `lift` and `aim` may follow, to set the camera.
 
 **Horses** come in three builds from the seed: a heavy cart horse of about
 14 to 15 hands, a lighter pack or riding horse of about 13½ to 14½, and a
-pony of about 12. Their bodies are one smooth skin over a skeleton: a deep
-chest and barrel, sloping shoulder and withers, a back that dips a little,
-rounded quarters; a crested neck; a head with a broad forehead and jaw,
-tapering face, nostrils, lips, lidded eyes at the sides and small mobile ears;
-muscled forearm and gaskin, flat knee, angled hock, slim cannon, fetlock,
-sloping pastern and hoof. Coats are bay and dark bay (black points), chestnut
-and flaxen chestnut, dappled and white grey, black, dun (dark points, a stripe
-down the back, faint leg barring) and roan; faces have a star, stripe, blaze or
-snip, and legs white socks or stockings. Manes are full and lying to one side,
-short, or hogged; tails full or docked. Heavy horses have feather at the heel.
+pony of about 12. The body is one skin over a skeleton. Bone lies close under
+it on the head, knees and hocks: a wedge-shaped head with a flat cheek,
+nostrils, lips and lidded eyes; a neck with a crest, a windpipe and a groove
+between; shoulder blade, breast, barrel, flank, quarters and gaskin; tendons
+behind the cannon. The seed also makes a horse fatter or leaner. On a lean one
+the ribs and hips show.
+
+Coats are bay, dark bay, brown, chestnut, flaxen chestnut, dun, black, roan,
+and grey, either dappled or flea-bitten. Bays, browns and chestnuts are the
+commonest. Points shade into the body colour, white markings have uneven
+edges, and the legs and belly are dusty. Pack and cart horses may have white
+hairs where the harness has rubbed. Manes are long, short or hogged; tails full
+or docked. Heavy horses have feather at the heel.
+
+The harness is fitted by finding the skin beneath each strap, so it follows
+the build and the condition of the horse. How the saddle, hames and pack frame
+are made is a judgement, not taken from a surviving example.
+
+`horse({ coarse })` sets the fineness. Below 1.5 a horse is about 20,000
+triangles, for places where Will passes close; above it, about 7,000.
 
 The walk is the four-beat lateral sequence (left hind, left fore, right hind,
 right fore) with the head nodding and the barrel swinging in time. Each hoof is
