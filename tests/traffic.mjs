@@ -14,14 +14,16 @@ assert.ok((await teams()).length >= 4, 'the City has carts and pack horses')
 await ev(() => window.traffic.teams.forEach((t, i) => window.traffic.pose(i, 0, 400 + 10 * i, 0, 0)))
 
 // 1. A cart comes down the carriageway towards Will, who stands on its line.
+// This is done at night: by day the market crowd is in the road, and three
+// times in eight it held the cart up for longer than a minute and a half.
+await g.time('night')
 const [wx, , wz] = await will()
 const cart = (await teams()).findIndex((t) => t.kind === 'cart')
 const route = await ev(() => window.traffic.route('cheap-west'))
 const s = await ev(([r, x, z]) => window.traffic.along(r, x, z), [route, 3, wz + 16])
 await ev(([i, r, s]) => window.traffic.launch(i, r, s), [cart, route, s])
-// The market crowd can hold the team up farther along the street for half a
-// minute and more. Give it time to reach Will and finish braking, then check
-// that it holds its position.
+// Give it time to reach Will and finish braking, then check that it holds
+// its position.
 let t
 for (let i = 0; i < 100; i++) {
   await g.seconds(1)
@@ -47,6 +49,7 @@ t = (await teams())[cart]
 g.log(JSON.stringify(t))
 assert.ok(t.why !== 'person 0' && (t.z < before - 1 || t.blocked), 'with Will out of the way the cart goes on')
 await ev((i) => window.traffic.pose(i, 0, 400, 0, 0), cart)
+await g.time('morning')
 
 // 2. A horse stands across Will's way; Will walks straight at its flank.
 const [px, , pz] = await will()
