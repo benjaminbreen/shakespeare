@@ -408,7 +408,8 @@ function contactMap() {
   })
 }
 export function grove(parent, seed = 1593) {
-  const r = rng(seed),
+  const random = rng(seed),
+    r = random,
     rnd = (a, b) => a + (b - a) * r()
   const soil = surface(),
     leaves = surface(),
@@ -534,7 +535,8 @@ export function grove(parent, seed = 1593) {
     }
     target.join(at(0, 0), at(1, 0), at(1, 1), at(0, 1))
   }
-  function clump(p, w, h, d, col, species, far, wind, rings = far ? 5 : 10) {
+  function clump(p, w, h, d, col, species, far, wind, rings = far ? 5 : 10, r = random) {
+    const rnd = (a, b) => a + (b - a) * r()
     const phase = r() * tau,
       willow = species === 'willow'
     const tile = willow ? 4 : species === 'hawthorn' ? 5 : floor(r() * 4)
@@ -603,7 +605,7 @@ export function grove(parent, seed = 1593) {
     const pollard = willow || (!apple && !bush && species !== 'poplar' && r() < 0.17)
     const tinting = choose(r, palette)
     const crown = tint(tinting, rnd(0.9, 1.31))
-    const bark = choose(r, [0x6f4b31, 0x72553a, 0x67513c, 0x674538, 0x7b5941])
+    const bark = choose(r, [0x6a5847, 0x6f6150, 0x5f5446, 0x64524a, 0x776754])
     const base = v(x, y, z),
       start = r() * tau,
       lean = offset(start, h * rnd(0.006, 0.05))
@@ -769,6 +771,27 @@ export function grove(parent, seed = 1593) {
             oval(p, rad, rad * 0.95, rad, c, 5)
           }
         }
+      }
+    }
+    if (far) {
+      // The boughs between the limbs, which make the separate masses one
+      // crown. They have a sequence of their own, so that filling a crown
+      // moves nothing else in the place.
+      const own = rng(floor(abs(x * 71.3 + z * 193.7) + h * 1000)),
+        some = (a, b) => a + (b - a) * own()
+      const narrow = species === 'poplar',
+        tall = h - fork
+      const count = willow ? 5 : narrow ? 7 : 9
+      const heart = top.clone().addScaledVector(up, tall * (bush ? 0.34 : 0.4))
+      for (let k = 0; k < count; k++) {
+        const u = (k + 0.5) / count,
+          a = rot + 1.1 + k * 2.39996
+        // Low and wide at the skirt, closing in towards the top.
+        const level = -0.62 + 1.42 * u,
+          out = sqrt(max(0.05, 1 - level * level * 0.9)) * some(0.34, 0.72)
+        const p = heart.clone().add(offset(a, w * out * 0.86, tall * 0.44 * level + some(-0.03, 0.03) * h))
+        const size = w * some(0.27, 0.42) * (1 - 0.18 * u)
+        clump(p, size * 1.1, min(h * 0.17, size * min(1.1, ratio)), size, tint(mix(crown, choose(own, palette), some(0.05, 0.4)), 0.66 + 0.46 * u), species, true, min(0.108, 0.0132 * h), 5, own)
       }
     }
     if (!far) {
