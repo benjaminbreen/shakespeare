@@ -42,6 +42,8 @@ try {
   assert.equal((await status()).taken.length, 1)
   assert.equal((await status()).pence, first.pence)
   await steps(120)
+  // A passer-by may glance in. He has it for good once they look away.
+  for (let i = 0; i < 40 && (await status()).taken.length; i++) await steps(15)
   assert.equal((await status()).pence, first.pence + table.pence)
   assert.equal((await ledgerIn(page)).life.pence, first.pence + table.pence)
   await g.reload()
