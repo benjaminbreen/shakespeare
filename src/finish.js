@@ -157,7 +157,7 @@ const step = `
       uv=projected(q);
       float gap=abs(distanceAt(uv)+q.z);
       float valid=(1.-smoothstep(.22,1.7+high*.17,gap))*(1.-smoothstep(.42,.5,edge));
-      float amount=(.13+.51*glancing*glancing)*film*valid*(1.-smoothstep(15.,26.,d));
+      float amount=gloss*valid;
       vec2 dy=vec2(0.,pixel.y*1.56);
       vec3 bounce=(texture2D(picture,uv).rgb*2.+texture2D(picture,uv-dy).rgb+texture2D(picture,uv+dy).rgb)*.25;
       return mix(colour,bounce,amount);
@@ -238,6 +238,9 @@ vec3 paving(vec3 colour,vec3 view,float d,float film,float level){
   if(level<.93 || d>26.) return colour;
   vec3 up=vec3(0.,1.,0.)*viewToWorld;
   float glancing=1.-clamp(-dot(normalize(view),up),0.,1.);
+  // How much the water can show, before a step is taken to find what it is.
+  float gloss=(.13+.51*glancing*glancing)*film*(1.-smoothstep(15.,26.,d));
+  if(gloss<.018) return colour;
   vec2 ripples=.014*vec2(sin(dot(world.xz,vec2(31.,23.))),sin(world.z*54.+.54*sin(28.*world.x)));
   vec2 drop=vec2(0.);
   if(rain>.03 && d<13. && film>.1){

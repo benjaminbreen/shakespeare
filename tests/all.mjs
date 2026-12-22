@@ -53,6 +53,7 @@ const groups = {
     ['camera', node('camera.mjs')],
     ['finish', node('finish.mjs')],
     ['light-setting', node('light-setting.mjs')],
+    ['unroll', node('unroll.mjs')],
     ['street-light', node('street-light.mjs')],
     ['masonry', node('masonry.mjs')],
     ['magpie', node('magpie.mjs', '--file')],

@@ -670,6 +670,9 @@ export function* prepareStocks() {
   mats.flame = flameMaterial()
   const noise = surface('noise')
   noise.colorSpace = T.NoColorSpace
+  // Soft blots need no sharpening at a glancing angle, and the ground reads
+  // this a dozen times at every point.
+  noise.anisotropy = 1
   finishVessels(mats.metal, noise, glow, false)
   finishVessels(mats.glaze, noise, glow, true)
   mats.contactShade = shadeMaterial()
@@ -896,7 +899,7 @@ export function* prepareStocks() {
   // world axes, and its 2.4 m repeat showed as regular bands across a field
   // at a low angle. The relief below is keyed to the world instead.
   ground.bumpMap = null
-  ground.customProgramCacheKey = () => 'trodden-ground-9'
+  ground.customProgramCacheKey = () => 'trodden-ground-10'
   ground.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
@@ -940,8 +943,10 @@ vec3 flints(vec2 p,float share){
        // multiple, so its repeat never shows as squares from a height.
        vec2 yard=mortar.xz;
        vec4 lay=texture2D(map,vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)*.37);
-       vec4 relay=texture2D(map,vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)*.231+.37);
-       diffuseColor*=mix(lay,relay,.5);
+       // Full grass hides nearly all of it, and one laying is enough there.
+       float green=vColor.b/max(vColor.g,.001);
+       if(green>.34) lay=mix(lay,texture2D(map,vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)*.231+.37),.5);
+       diffuseColor*=lay;
        // Variation at three sizes: swells of a hundred paces and more,
        // patches of a few paces, and tufts. The smaller are pushed about by
        // the larger so that no edge runs straight.
@@ -953,10 +958,9 @@ vec3 flints(vec2 p,float share){
        // repeat of a couple of paces showed from above as a diagonal check.
        float fine=.62*(hum(powder,skew*.41)+hum(powder,turn*.57+.4));
        float fleck=.62*(hum(powder,turn*1.7+.3)+hum(powder,skew*2.33+.7));
-       float tuft=twin(powder,skew*.29+.17+.3*vec2(fine,blot));
        // The sheet's colour says how worn the ground is. The edge of the
        // grass wanders with the noise instead of following the sheet's grid.
-       float turf=smoothstep(.64,.4,vColor.b/max(vColor.g,.001)+.1*broad+.07*blot+.035*fine);
+       float turf=smoothstep(.64,.4,green+.1*broad+.07*blot+.035*fine);
        float damp=smoothstep(.0,.7,broad+.7*blot)*(1.-.6*turf);
        // An unpaved lane has a colour of its own, which is lost in the
        // ground on either side before its edge.
@@ -984,18 +988,23 @@ vec3 flints(vec2 p,float share){
        // Straw lies in single stalks, thickest where it has blown together.
        float drift=smoothstep(-.3,.45,blot+.4*fine)*(1.-turf);
        float close=1.-smoothstep(.004,.022,fwidth(yard.x)+fwidth(yard.y));
-       float stalk=smoothstep(.3,.44,max(hum(powder,skew*vec2(.55,7.3)),hum(powder,turn*vec2(6.1,.47)+.3)));
+       // What only bare earth shows, and only close by, is worked out only
+       // there. Under full grass or far off it was a third of the cost.
+       bool open=turf<.99 && close>0.;
+       float stalk=open?smoothstep(.3,.44,max(hum(powder,skew*vec2(.55,7.3)),hum(powder,turn*vec2(6.1,.47)+.3))):0.;
        float litter=drift*mix(.16,stalk*.85,close);
        soil=mix(soil,vec3(.36,.27,.12)*(.8+.3*fine),litter);
-       vec3 flint=close>0.?flints(yard*8.5+.3*fine,.34)*close:vec3(0.);
+       vec3 flint=open?flints(yard*8.5+.3*fine,.34)*close:vec3(0.);
        soil=mix(soil,mix(vec3(.05,.052,.058),vec3(.32,.28,.22),flint.z*flint.z)*(.85+.3*fleck),flint.x*(1.-turf)*.85);
        // Close by, the crumb of the earth and the prints of heels and hoofs,
        // thickest where the ground is soft.
        float crumb=0.,print=0.;
        if(close>0.){
          crumb=hum(powder,skew*5.3)*close;
-         vec3 tread=flints(turn*2.3+.2*fine,.3+.34*damp);
-         print=tread.x*(.4+.6*smoothstep(.0,.13,tread.y))*close*(1.-turf);
+         if(open){
+           vec3 tread=flints(turn*2.3+.2*fine,.3+.34*damp);
+           print=tread.x*(.4+.6*smoothstep(.0,.13,tread.y))*close*(1.-turf);
+         }
        }
        soil*=(1.+.3*crumb*(1.-.6*turf))*(1.-.3*print);
        float dung=smoothstep(.4,.56,-fleck+.2*fine)*smoothstep(-.1,.4,blot)*(1.-turf);
@@ -1003,15 +1012,19 @@ vec3 flints(vec2 p,float share){
        // Rough October grass: olive in the damp hollows, yellowing on the
        // rises, pale dead tussocks here and there, and small bald places
        // where the earth shows through.
+       float straw=0.;
+       if(turf>.01){
+       float tuft=twin(powder,skew*.29+.17+.3*vec2(fine,blot));
        float blade=smoothstep(-.6,.5,fleck+.6*fine-.5*broad);
        float hollow=smoothstep(-.1,.8,broad+.35*blot);
        vec3 grass=mix(vec3(.2,.19,.075),vec3(.12,.15,.05),smoothstep(-.5,.6,blot+.4*broad+.3*fine));
        grass=mix(grass,vec3(.085,.115,.04),hollow*.7)*(1.+.16*broad);
-       float straw=smoothstep(.25,.75,tuft+.25*fleck-.3*hollow);
+       straw=smoothstep(.25,.75,tuft+.25*fleck-.3*hollow);
        grass=mix(grass,vec3(.33,.28,.13)*(.9+.2*fine),straw*.7);
        grass*=.9+.22*fleck;
        float bald=smoothstep(.55,.9,-tuft+.45*fleck-.2*hollow)*.8;
        soil=mix(soil,grass,turf*(.72+.26*blade)*(1.-bald));
+       }
        diffuseColor.rgb=mix(soil,soil*vec3(.36,.33,.3),pool)*(1.-.2*waterFilm);
        float relief=(.016*fine+.011*fleck+.006*crumb)*(1.-.5*turf)-.014*print+.012*turf*straw-.02*damp-.05*rut+.045*rut*(1.-rut)+.05*flint.y*(1.-turf);`,
         )
