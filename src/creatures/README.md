@@ -29,11 +29,22 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
   stopping, stepping aside, standing places and sound.
 - `drove.js` – a drover with a few cattle or a small flock of sheep, and his
   dog.
-- `beasts.js` – cattle, sheep, dogs (cur, mastiff, spaniel, hound) and cats,
-  sculpted like the horse; `walk()` moves any four-legged one.
+- `body.js` – what the four-legged beasts share: skeletons, skins kept for
+  reuse, and `walk()`, which moves any of them.
+- `cattle.js` – cattle and sheep; `dogs-cats.js` – dogs (cur, mastiff,
+  spaniel, hound) and cats; `pigs.js` – pigs. All are sculpted like the horse.
+  `beasts.js` gathers them.
+- `coat.js` – the one material for every animal: hair, fur, wool, feathers,
+  horn and wet noses. See Coats below.
+- `plumage.js` – the parts a bird is built from: a body swept from tail to
+  bill, folded wings, single feathers.
+- `poultry.js` – hens, cocks and geese; `pigeons.js` – town pigeons;
+  `waterfowl.js` – swans and mallard; `flying.js` – kites and ravens over the
+  town and gulls over the river.
 - `dogs.js` – dogs that nose about a spot or follow an owner, and cats on
   sills or roofs.
-- `livestock.js` – pigs, hens and geese.
+- `livestock.js` – how pigs, hens and geese behave: feeding, wandering,
+  scattering.
 
 ## How a place asks
 
@@ -124,6 +135,27 @@ creatures(root, {
 Adding `traffic=off` to the address leaves every place's roads empty and no
 team standing, for checks that walk Will along fixed lines.
 
+## Coats
+
+Each point of an animal carries three things besides its colour, and
+`coatMaterial()` draws the coat from them:
+
+- `coat` (vec3): where the point is in the coat's own pattern. On hair and
+  wool it is a place on the body in metres; on feathers it counts feathers
+  round and along; on a single feather it is the place across and along, with
+  1 in the last number.
+- `nap` (vec4): how much hair, wool and feather there is, and how glossy it
+  is. Use the names in `naps`: `hair`, `fur`, `wool`, `feather`, `down`,
+  `quill`, `horn`, `wet`, `eye`, `bare`.
+- `flow` (vec3): which way the hair or feathers lie.
+
+A geometry without them still draws, as bare skin. Change the material's
+cache key when its code changes.
+
+To look at the animals away from the game, run
+`node tests/creatures-stage.mjs <folder> hen,goose,swan` for a picture of
+each. `turn`, `close`, `lift` and `aim` may follow, to set the camera.
+
 ## What is modelled
 
 **Horses** come in three builds from the seed: a heavy cart horse of about
@@ -162,8 +194,21 @@ runners and of moving teams. **Cats** sit on a sill or a roof, watch Will go
 by and flick their tails.
 
 **Pigs** are long-legged, long-snouted and bristled; **hens** small and mixed
-in colour; **geese** grey or grey and white. They feed, walk a few steps, and
-scatter from Will, from anyone running and from a moving cart.
+in colour, about one in eight of them a cock; **geese** white, grey or
+saddled. They feed, walk a few steps, and scatter with their wings out from
+Will, from anyone running and from a moving cart.
+
+**Pigeons** are rock-dove grey with two dark bars, or the mixed colours of
+birds that have long lived near people. They have folded wings for the ground
+and open ones for the air. The head stays still while the body walks up to it.
+
+**Swans** and **mallard** are two instanced meshes each, one for near and one
+for far. The neck bends at four joints in the shader, so each bird holds its
+own differently. What they do is in `src/london/river-life.js`.
+
+**Kites, ravens and gulls** share one set of parts set to different measures.
+The shader flies the kites and ravens; the gulls' paths are worked out in
+script, a few sums a bird. About a third of the gulls are brown young birds.
 
 ## Basis, and what is less certain
 
@@ -191,5 +236,8 @@ scatter from Will, from anyone running and from a moving cart.
   spaniels are attested generally. Breed shapes are simplified.
 - Water carts: water-bearers more often carried tankards on foot; a cart with
   a water butt is a plausible load, not a documented one.
+- Swans, kites and ravens are described by visitors of the period. The number
+  of each, where they keep, and the colours of poultry and pigeons are our
+  choice. Their behaviour is that of the same species now.
 - Blinkers, bells and brasses are left out because I could not confirm them
   for London carts of the 1590s.

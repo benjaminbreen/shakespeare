@@ -6,11 +6,11 @@ import { rain } from './places/effects.js'
 import { dust } from './places/dust.js'
 import { casting } from './world/chunks.js'
 import { skyFragment } from './sky.js'
-import { seabirds, ripples } from './motion.js'
+import { ripples } from './motion.js'
 import { level as surface, bands, strokes, wakes, drops } from './thames-water.js'
 import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
-import { birds } from './world/birds.js'
+import { birds, seabirds } from './creatures/flying.js'
 import { vantage } from './world/vantage.js'
 import { radiance } from './world/radiance.js'
 import { survey, kindle } from './world/lanterns.js'
@@ -301,8 +301,8 @@ export function day(scene, renderer) {
   reach.updateMatrixWorld()
   u.turn.value.setFromMatrix4(reach.matrixWorld).transpose()
   scene.add(sky, reach)
-  const fowl = birds(scene)
-  const flock = seabirds(reach, true)
+  const fowl = birds(scene, u.sunDir.value)
+  const flock = seabirds(reach, true, u.sunDir.value)
   const spray = drops(reach, u.time, u.darkness)
   const finish = finishingPass(renderer, light),
     shower = rain(scene),
