@@ -33,10 +33,12 @@ const conduits = {
   bank: [],
 }
 // Open places where a ballad seller gathers a ring of listeners.
+// Each ring forms at the street corner nearest its point. Keep that corner
+// off the places the map sets Will down (world/sites.js).
 const rings = {
   city: [
     ['West Smithfield', 235, -330],
-    ['Tower Hill', -175, 290],
+    ['Tower Hill', -166, 310],
     ['Leadenhall', -25, 168],
     ['Fleet Street by St Dunstan’s', -24, -590],
   ],
