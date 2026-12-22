@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { rng } from '../motion.js'
-import { stocks, wet, glow, wind, texture, muck } from './craft.js'
+import { stocks, wet, glow, wind, texture, muck, waterLight } from './craft.js'
 const { sin, cos, max, min, hypot, PI } = Math
 // A plan painted at build time. The path, soil and masonry weights come from
 // actual street and plot positions. Gravel and wheel tracks share the bends.
@@ -172,11 +172,11 @@ export function earth(group, style, seed) {
      vec3 surface=mix(mix(sod,dirt,track)*earth,setts,stone);
      puddle=track*smoothstep(.518-.053*wet,.665-.053*wet,roughness*.72+scheme.b*.23+field*.23)*(.12+.88*wet);
      // Water lies in the kennel and the muddiest hollows, some even when dry.
-     puddle=max(puddle,smoothstep(.35,.62,gully*(.55+.45*grit)+.25*mire*stone)*(.28+.72*wet));
+     puddle=max(puddle,smoothstep(.47-.2*wet,.62-.1*wet,kennel*(.42+.5*grit+.3*f.g)+.2*mire*stone)*(.5+.5*wet));
      diffuseColor.rgb*=surface*(.75+.38*f.r)*occlusion*(1.-wet*.32);
     `,
           )
-          .replace('void main() {', 'float puddle;\nvoid main() {')
+          .replace('void main() {', 'float puddle;\n' + waterLight + 'void main() {')
           .replace(
             '#include <specularmap_fragment>',
             '#include <specularmap_fragment>\nspecularStrength=mix(.008+stone*.064*crown.b,.91,puddle);',
@@ -194,9 +194,9 @@ export function earth(group, style, seed) {
             `
        float incidence=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
        vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-       vec3 sky=mix(vec3(.11,.13,.16),vec3(.315,.426,.535),smoothstep(.02,.74,reflected.y))*(1.-glow*.84);
-       float sheen=puddle*(.16+.46*pow(1.-incidence,2.))+.072*stone*crown.b*pow(1.-incidence,3.);
-       outgoingLight=mix(outgoingLight,sky,sheen);
+       float glance=1.-incidence;
+       float sheen=puddle*(.05+.62*glance*glance*glance)+.072*stone*crown.b*glance*glance*glance;
+       outgoingLight=mix(outgoingLight,waterLight(reflected,airOpen.w),sheen);
        #include <opaque_fragment>
        // Store the wet film in the spare alpha of the opaque ground. The
        // final composite only consults it in the City, near street level.
