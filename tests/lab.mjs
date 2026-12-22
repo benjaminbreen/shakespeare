@@ -2,6 +2,8 @@ import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { mkdirSync, readFileSync, copyFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
+import { borough } from '../src/places/bankside-folk.js'
 const b = process.argv.includes('webkit')
   ? await webkit.launch()
   : await chromium.launch({
@@ -124,7 +126,8 @@ try {
     const who = JSON.parse(readFileSync(data, 'utf8'))
     assert.equal(who.outfit, 'gown')
     const cast = await save('allOut')
-    assert.equal(JSON.parse(readFileSync(cast, 'utf8')).length, 15)
+    const company = JSON.parse(readFileSync(cast, 'utf8'))
+    assert.equal(company.length, 15)
     const pic = await save('picture')
     assert.ok(readFileSync(pic).length > 80000)
     await click('#again')
@@ -147,7 +150,11 @@ try {
     await town.goto(townURL.href)
     await town.waitForFunction(() => window.debugGame?.().ready, null, { timeout: 20000 })
     const actors = await town.evaluate(() => window.debugGame().profiles)
-    assert.equal(actors.length, 15)
+    // Everyone in the edited company walks Bankside once. The Borough's own
+    // residents are there as well and keep their own looks.
+    assert.equal(actors.length, company.length + Object.keys(borough).length)
+    for (const member of company)
+      assert.equal(actors.filter((x) => isDeepStrictEqual(x, member)).length, 1, member.name + ' is not in the town as edited')
     assert.deepEqual(
       actors.find((x) => x.slot === who.slot),
       who,
