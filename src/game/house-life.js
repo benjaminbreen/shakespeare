@@ -13,6 +13,7 @@ import { collectFittings, scorch } from '../things/fittings.js'
 import { stepFire, gap, accessible, kindle, soak, strength } from '../things/fire.js'
 import { showFire } from '../things/firelight.js'
 import css from './house-life.css?raw'
+import { air } from '../players/wet.js'
 
 const warm = new Set()
 const memory = save.section('rooms')
@@ -47,6 +48,7 @@ clock.watch(({ type, before }) => {
   const seconds = (clock.minutes - before.minutes) * (clock.dayLength || 60) / 24
   if (seconds > 0) {
     fires.advance(seconds)
+    air(G.will, seconds)
     tableware.age(seconds)
   }
 })

@@ -5,6 +5,7 @@ import { vitality } from '../world/vitality.js'
 import { makePerson, personSteps } from '../players.js'
 import { unpack, castFromLink } from '../people.js'
 import { hang } from '../players/satchel.js'
+import { soak } from '../players/wet.js'
 import { contact } from '../inn.js'
 import { G, PI, sin, cos, hypot, min, max, clamp, vec } from './session.js'
 import { scene } from './stage.js'
@@ -136,6 +137,8 @@ export function walk(dt) {
 export function pose(dt) {
   const { will, ride, t, avatarShade } = G
   if (G.mount) seatRider(dt)
+  // He goes on drying, or getting rained on, in the saddle and the boat.
+  if ((G.mount || ride) && (will.wet || G.weather === 2)) soak(will, dt, { rain: G.weather === 2 ? 1 : 0 })
   if (!ride) return
   will.update(t, dt, 0, 'sit', undefined, { look: regard(), ...G.thief.face })
   ride.seat()

@@ -6,7 +6,7 @@ import { roll } from '../../src/people.js'
 import { makePerson } from '../../src/players.js'
 import { pose } from '../../src/lab/performance.js'
 import { figure, DT } from '../../src/lab/encounter.js'
-import { soak, soaked, dry } from '../../src/players/wet.js'
+import { soak, soaked, air, dry } from '../../src/players/wet.js'
 import { drips } from '../../src/play/drips.js'
 
 const { max, hypot } = Math
@@ -121,6 +121,13 @@ dry(actor)
 // Rain wets his shoulders and no more than half of him.
 w = go(200, { rain: 1, body: false })
 assert(w.sky === 1 && w.cloth <= 0.5 && w.cloth > 0.4 && !soaked(actor))
+
+// An hour at his desk half dries him, and a night's sleep dries him.
+go(1, { swims: true, body: false })
+air(actor, 150)
+assert(actor.wet.run === 0 && actor.wet.cloth > 0.3 && actor.wet.cloth < 0.5)
+air(actor, 1200)
+assert.equal(actor.wet, null)
 
 // After a long run he bends to get his breath. A short one costs him nothing.
 dry(actor)

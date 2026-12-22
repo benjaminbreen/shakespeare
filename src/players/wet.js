@@ -57,7 +57,17 @@ export function soak(actor, dt, { swims = false, rain = 0, speed = 0, warmth = 0
   return w
 }
 
-// Take the water out of him, as a night by the fire does.
+// Time that passes all at once, at his desk, on the road or asleep.
+export function air(actor, seconds) {
+  const w = actor?.wet
+  if (!w || !(seconds > 0)) return
+  if (seconds >= 250 * w.cloth) return dry(actor)
+  w.run = 0
+  w.due = false
+  w.cloth -= seconds / 250
+  w.hair = max(0, w.hair - seconds / 190)
+  actor.damp.value.set(w.cloth, w.sky, 0, w.clock % 600)
+}
 export function dry(actor) {
   if (!actor?.damp) return
   actor.wet = null
