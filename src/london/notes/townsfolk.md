@@ -36,6 +36,14 @@ device with no claim behind it.
   `src/town/memory.js`), and their greeting changes with what he has done:
   knocked into them, helped them, made a scene.
 
+## Recorded householders
+
+Some of the masters and housewives at the doors are real people from wills
+and Court of Requests suits of the 1590s, placed in the street or parish
+their record names. Their cards cite the record. Everyone else takes a
+name drawn from the London wills of 1593 to 1608. See
+[recorded-people.md](recorded-people.md).
+
 ## Trades by street
 
 Shown: goldsmiths in Foster Lane, Gutter Lane and Lombard Street;

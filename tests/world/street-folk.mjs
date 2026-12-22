@@ -262,6 +262,37 @@ console.log('Inside the grounds’ solids:', inside.length ? inside.join('; ') :
   console.log('Football in Fleet Street:', players, 'players,', kicks, 'kicks by', kickers.size)
 }
 
+// Recorded Londoners (src/london/folk/recorded.js) keep doors in the
+// streets or parishes their records name, and say so on their cards.
+{
+  const { doors } = layer.debug().made
+  const held = doors.filter((d) => d.holder)
+  assert(held.length > 300, 'only ' + held.length + ' recorded householders have a door')
+  for (const d of held) {
+    const h = d.holder
+    assert.equal(d.type, h.shop ? 'shop' : 'house', h.name + ' is at the wrong kind of door')
+    if (h.tier < 3) assert(h.streets.includes(d.street), h.name + ' of ' + h.where + ' stands in ' + d.street)
+    else assert.equal(d.trade, h.shop, h.name + ' keeps a ' + d.trade + ' shop')
+  }
+  assert.equal(new Set(held.map((d) => d.holder)).size, held.length, 'someone holds two doors')
+  // William Ireland of West Smithfield, innkeeper (TNA REQ 2/187/5).
+  const door = held.find((d) => d.holder.name === 'William Ireland')
+  assert(door && door.street === 'West Smithfield', 'William Ireland is not in West Smithfield')
+  world.day(0)
+  at(door.x + Math.sin(door.a) * 6, door.z + Math.cos(door.a) * 6, door.a + Math.PI)
+  run(20)
+  const seen = live().filter((p) => p.street.recorded)
+  assert(seen.length, 'no recorded householder came to a door near West Smithfield')
+  for (const p of seen) {
+    assert.equal(p.name, p.street.recorded.name)
+    assert.equal(p.street.post.holder, p.street.recorded)
+    const note = p.own.card(p).note
+    assert(note.includes('Recorded as') && note.includes('TNA ' + p.street.recorded.ref), 'no record on the card of ' + p.name)
+  }
+  const by = (t) => held.filter((d) => d.holder.tier === t).length
+  console.log('Recorded householders:', held.length, 'at doors (' + by(1) + ' by street, ' + by(2) + ' by parish, ' + by(3) + ' by trade);', seen.length, 'out near West Smithfield, as', seen[0].name + ':', seen[0].own.card(seen[0]).note)
+}
+
 // Dusk empties the shops and brings out the watch; night leaves few.
 world.day(1)
 at(-32, -290, Math.PI)

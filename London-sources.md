@@ -47,7 +47,7 @@ The climbable wooden stages, ladders, boxes, lanterns, garlands and loose tools 
 
 ## People in Cheapside
 
-The game places an imagined market morning in October 1593. We have no record of this particular day or of Shakespeare walking here. None of the townspeople represents a witness to his private affairs. No reference to an individual lawsuit derives from unpublished material. The dialogue, songs, gestures, rewards, acquaintances and movement are original. The street book links a line to the evidence that suggested it. A source does not authenticate the speaker’s words.
+The game places an imagined market morning in October 1593. We have no record of this particular day or of Shakespeare walking here. None of the townspeople represents a witness to his private affairs. No reference to an individual lawsuit in Cheapside derives from unpublished material. The dialogue, songs, gestures, rewards, acquaintances and movement are original. The street book links a line to the evidence that suggested it. A source does not authenticate the speaker’s words.
 
 The first linked walk places 50 invented residents in 16 households. The way down to Paul’s Wharf adds 12 more in 6 invented households: watermen, porters, a carter, a proctor and his clerk, a widow and her lodger, and two scholars. None of them stands for a recorded person. Only members who appear in the walk are listed. A place of origin, language, employer, body or complexion belongs to that particular character. These choices are interpretive. The purse incident selects among the three possible carriers independently of their appearance. The Character Lab remains a separate design tool.
 
@@ -72,6 +72,10 @@ The first linked walk places 50 invented residents in 16 households. The way dow
 - [Greenes, Groats-worth of Witte, 1592](https://shakespearedocumented.folger.edu/node/86). The crow joke alludes to this polemic against a player who writes plays. Its authorship has been disputed. [Stow, Cordwainer Street ward, 1598](https://mapoflondon.uvic.ca/edition/6.6/stow_1598_CORD1.htm?name=GREA1&spelling=great+conduit) describes the nine o’clock bell at Bow. The apprentices’ complaints, hawkers’ words and the ballad melody are newly written.
 - [Standing Cup and Cover, London, 1593, Cleveland Museum of Art 1968.241](https://www.clevelandart.org/art/1968.241) informed the goldsmith’s small silver and gilt cup. Its decoration is simplified. The ballad sheet uses a newly drawn device. The hanging textiles, baskets, broom, produce, parcels and shop stock show ways goods might be displayed or carried.
 - [John Caius, Of Englishe Dogges, translated by Abraham Fleming, 1576, section 2](https://en.wikisource.org/wiki/Of_Englishe_Dogges/Section_2) describes dogs with red patches on white. Patch borrows that colouring. [London Museum on pigeons](https://www.londonmuseum.org.uk/collections/london-stories/history-london-pigeons/) dates a complaint about pigeons near St Paul’s to 1385. The placement, number and behaviour of the birds in this walk are invented.
+
+## Recorded people on the surveyed streets
+
+On the surveyed streets beyond the hand-built walks, about 940 householders in the City bear the names of real people. Each comes from a catalogue entry at The National Archives for a will proved between 1594 and 1608 (PROB 11) or a Court of Requests suit of 1590 to 1596 (REQ 2), and stands in the street or parish that entry names, or keeps a shop of the recorded trade where the entry says only “of London”. The name, the style and the place are the record’s. The house within the street, the face, the dress and every word spoken are made by the game. A recorded person’s card cites the record and says what it leaves unknown. See [the note on recorded people](src/london/notes/recorded-people.md) for the rules, the counts and the limits. Contains public sector information licensed under the Open Government Licence v3.0.
 
 ## Spital Fields
 
