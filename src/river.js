@@ -507,7 +507,7 @@ export function day(scene, renderer) {
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8091a8), wet.value * 0.7)
     shade(light.color, 0xffe2b8, 0xffa669, 0xa4c9ff)
     shade(dome.color, 0xbad8ff, 0xa4b8e5, 0x5273b0)
-    shade(dome.groundColor, 0xe2bcaa, 0xc38b77, 0x39435c)
+    shade(dome.groundColor, 0xe2bcaa, 0xc38b77, 0x434a60)
     shade(fill.color, 0xf1e6d5, 0xffcbaf, 0x9caee2)
     // Under a closed sky little light comes straight from the sun. It
     // arrives from the whole sky, so shadows are faint and wide. On a dark
@@ -517,7 +517,7 @@ export function day(scene, renderer) {
       (3.92 - 0.85 * dusk - 2.3 * moon) * (1 - mist * 0.42 - wet.value * 0.52) * L.sun * (1 - 0.62 * closed) * (1 - 0.3 * L.nightDark * moon)
     light.shadow.radius = L.shadowSoftness * (1 + 1.9 * closed)
     dome.intensity =
-      (1.57 - 0.12 * dusk - 0.62 * moon + mist * 0.3 + 0.42 * closed * (1 - moon)) * (1 - 0.22 * shadeInside) * L.sky * night
+      (1.57 - 0.12 * dusk - 0.36 * moon + mist * 0.3 + 0.42 * closed * (1 - moon)) * (1 - 0.22 * shadeInside) * L.sky * night
     fill.intensity = (0.375 - 0.05 * dusk - 0.22 * moon) * (1 - 0.4 * shadeInside) * L.sky * night * (1 - 0.5 * closed)
     // Broad sky bounce on the faces turned away from the sun.
     rim.position.set(2.7, 3.8, -6.8)
