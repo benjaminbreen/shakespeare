@@ -45,7 +45,7 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
       fleeing: false,
       until: 0,
       // Some have helped themselves at the fishmonger's.
-      mouth: i % 3 === 1 ? mouthful(rig, prowl.named.head, 'fish', [0, -0.012, 0.06], 0.55) : null,
+      mouth: i % 3 === 1 ? mouthful(rig, prowl.named.head, 'fish', prowl.mouth, 0.55) : null,
     })
     yield
   }
@@ -138,7 +138,7 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
       m.root.rotation.set(c.pitch || 0, c.a, 0, 'YXZ')
       walk(m, t, dt, c.v, 0, c.look * 0.5)
       // A running cat carries its tail low and straight out.
-      m.named.tail.rotation.x = c.run ? 1.1 : 0
+      m.named.tail.rotation.x = c.run ? -1.25 : 0
     }
   }
 

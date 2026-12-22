@@ -50,7 +50,7 @@ export function* preparePets(root, plan) {
     }
     // Some have found something: a bone, or a loaf off a stall.
     const pick = m.seed * 7.3 - Math.floor(m.seed * 7.3)
-    if (pick < 0.4 && m.named.head) d.mouth = mouthful(rig, m.named.head, pick < 0.27 ? 'bone' : 'loaf', [0, -0.035, 0.17], pick < 0.27 ? 0.85 : 0.6)
+    if (pick < 0.4 && m.named.head) d.mouth = mouthful(rig, m.named.head, pick < 0.27 ? 'bone' : 'loaf', m.mouth, pick < 0.27 ? 0.85 : 0.6)
     dogs.push(d)
     return d
   }
@@ -61,7 +61,7 @@ export function* preparePets(root, plan) {
     m.root.rotation.y = spot.a || 0
     // And now and then a cat has a fish.
     const c = { m, spot, look: 0, flick: 0 }
-    if (m.seed * 5.7 - Math.floor(m.seed * 5.7) < 0.3) c.mouth = mouthful(rig, m.named.head, 'fish', [0, -0.012, 0.055], 0.55)
+    if (m.seed * 5.7 - Math.floor(m.seed * 5.7) < 0.3) c.mouth = mouthful(rig, m.named.head, 'fish', m.mouth, 0.55)
     cats.push(c)
   }
   for (const f of plan.followers || []) yield* addDog(null, f)
@@ -203,8 +203,10 @@ export function* preparePets(root, plan) {
     const down = d.mode === 'sniff' ? 1 : d.mode === 'nose' ? 0.45 : 0
     d.head += (down - d.head) * clamp(dt * 3)
     walk(m, t, dt, d.v, d.head * 0.9, d.mode === 'sniff' ? 0.4 * sin(t * 0.9 + m.seed * 6) : 0)
+    // The teeth hold what it carries.
+    if (d.mouth?.full && m.named.jaw) m.named.jaw.rotation.x = 0.14
     // The tail wags while it noses about.
-    m.named.tail.rotation.z += (d.mode === 'shy' ? 0 : 0.35) * sin(t * 9 + m.seed * 5)
+    m.named.tail.rotation.y += (d.mode === 'shy' ? 0 : 0.35) * sin(t * 9 + m.seed * 5)
   }
   return {
     mesh,

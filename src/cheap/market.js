@@ -10,6 +10,7 @@ import { S } from '../settings.js'
 import { prepareCreatures } from '../creatures/index.js'
 import { herd } from '../creatures/rig.js'
 import { pigeon } from '../creatures/pigeons.js'
+import { dogSteps, walk } from '../creatures/beasts.js'
 import { finishBuild } from '../world/build.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, exp, hypot, atan2, floor } = Math
@@ -82,307 +83,18 @@ function rig(root, name, radius) {
   return { top, joint, bake }
 }
 
-// Shapes built from cross-sections, surrounding a centre line along +Z.
-// Retain the normal across the edge of a differently coloured patch of fur.
-function shell(b, rings, color, n = 14) {
-  const points = [],
-    indices = []
-  for (let j = 0; j < rings.length; j++) {
-    const [z, y, w, h] = rings[j]
-    for (let k = 0; k < n; k++) points.push(w * sin((tau * k) / n), y + h * cos((tau * k) / n), z)
-    if (j > 0)
-      for (let k = 0; k < n; k++) {
-        const a = (j - 1) * n + k,
-          d = (j - 1) * n + ((k + 1) % n)
-        indices.push(a, a + n, d, d, a + n, d + n)
-      }
-  }
-  const geom = raw(points, null, indices)
-  const vertex = geom.attributes.position,
-    normal = geom.attributes.normal
-  // Duplicate vertices on colour boundaries.
-  const bucket = b.bins.get('base') || { pos: [], norm: [], color: [], uv: [], index: [] }
-  b.bins.set('base', bucket)
-  for (let k = 0; k < indices.length; k += 6) {
-    const i = indices[k],
-      j = indices[k + 5]
-    const z = (vertex.getZ(i) + vertex.getZ(j)) / 2,
-      a = (((i % n) + 0.5) * tau) / n
-    const dye = tint(typeof color === 'function' ? color(z, sin(a), cos(a)) : color, 0.9 + 0.1 * cos(a))
-    const offset = bucket.pos.length / 3
-    for (const p of [i, i + n, j, j - n]) {
-      bucket.pos.push(vertex.getX(p), vertex.getY(p), vertex.getZ(p))
-      bucket.norm.push(normal.getX(p), normal.getY(p), normal.getZ(p))
-      bucket.color.push(dye.r, dye.g, dye.b)
-      bucket.uv.push(0, 0)
-    }
-    bucket.index.push(offset, offset + 1, offset + 2, offset, offset + 2, offset + 3)
-  }
-  geom.dispose()
-}
-
-const cream = 0xffedc7,
-  ivory = 0xfff7d9,
-  flax = 0xe6bc82,
-  red = 0xa05229,
-  russet = 0x73341e,
-  coal = 0x251919
-function dogHead(joint, neck) {
-  const skull = joint(neck, 0, 0.119, 0.108, (b) => {
-    shell(
-      b,
-      [
-        [-0.088, 0.01, 0.001, 0.001],
-        [-0.066, 0.004, 0.065, 0.061],
-        [-0.022, 0.003, 0.094, 0.092],
-        [0.025, 0.002, 0.091, 0.088],
-        [0.062, -0.005, 0.08, 0.07],
-        [0.088, -0.015, 0.061, 0.044],
-        [0.096, -0.019, 0.001, 0.001],
-      ],
-      (z, x, y) => (x < -0.32 && y > -0.63 ? red : x > 0.51 && y > 0.02 && z < 0.051 ? russet : cream),
-      18,
-    )
-    shell(
-      b,
-      [
-        [0.045, -0.022, 0.002, 0.002],
-        [0.061, -0.022, 0.058, 0.039],
-        [0.11, -0.022, 0.045, 0.032],
-        [0.145, -0.024, 0.036, 0.023],
-        [0.16, -0.024, 0.002, 0.002],
-      ],
-      ivory,
-      12,
-    )
-    b.ball(0, -0.014, 0.152, 0.062, 0.042, 0.041, coal, null, 10)
-    b.ball(0.008, -0.002, 0.168, 0.012, 0.007, 0.005, 0xd1ad95)
-    for (const s of sides) {
-      b.ball(s * 0.053, 0.014, 0.069, 0.041, 0.042, 0.028, 0x563020, [0, s * 0.42, 0], 10)
-      b.ball(s * 0.055, 0.016, 0.073, 0.029, 0.033, 0.031, coal, null, 10)
-      b.oval(s * 0.057 + 0.003, 0.023, 0.087, 0.009, 0.009, 0.009, ivory)
-      b.oval(s * 0.051, 0.041, 0.062, 0.052, 0.012, 0.025, s < 0 ? flax : cream, [0, s * 0.38, -0.17 * s])
-      b.ball(s * 0.029, -0.036, 0.125, 0.054, 0.044, 0.072, cream, [0.17, -0.04 * s, 0])
-      for (let n = 0; n < 3; n++) {
-        b.oval(s * (0.054 - n * 0.004), -0.031 - n * 0.006, 0.12 + n * 0.01, 0.005, 0.006, 0.006, 0x685045)
-        b.rod(
-          [s * 0.05, -0.036 + n * 0.005, 0.122 + n * 0.005],
-          [s * (0.076 + n * 0.004), -0.047 + n * 0.004, 0.091 + n * 0.009],
-          0.006,
-          ivory,
-          4,
-          0.0005,
-        )
-        b.rod(
-          [s * 0.069, -0.012 + n * 0.005, 0.039 - n * 0.022],
-          [s * (0.103 + 0.005 * n), -0.054 - n * 0.005, 0.008 - n * 0.027],
-          0.019,
-          cream,
-          4,
-          0.0005,
-        )
-      }
-    }
-    for (let k = 0; k < 5; k++)
-      b.rod(
-        [0.012 * (k - 2), 0.08, 0.016],
-        [0.016 * (k - 2) + 0.012, 0.096 + 0.008 * sin(k * 3), -0.011 - 0.024 * sin(k)],
-        0.012,
-        ivory,
-        4,
-        0.0003,
-      )
-  })
-  const jaw = joint(skull, 0, -0.049, 0.061, (b) => {
-    b.ball(0, -0.017, 0.038, 0.071, 0.032, 0.101, cream, [0.02, 0, 0])
-    b.oval(0, -0.001, 0.042, 0.069, 0.025, 0.093, 0x492624)
-    b.ball(0, 0.001, 0.069, 0.042, 0.014, 0.069, 0xe67e6e, [0.055, 0, 0])
-  })
-  const ears = sides.map((s) =>
-    joint(skull, s * 0.071, 0.048, -0.014, (b) => {
-      b.ball(s * 0.027, -0.051, -0.018, 0.039, 0.151, 0.092, s > 0 ? russet : red, [0.29, 0, s * 0.26], 9)
-      b.oval(s * 0.017, -0.006, -0.008, 0.048, 0.061, 0.09, red)
-      for (let k = 0; k < 6; k++) {
-        const z = 0.022 - k * 0.014
-        b.rod(
-          [s * 0.033, -0.06, z],
-          [s * (0.035 + 0.015 * sin(k)), -0.137 - 0.011 * cos(k * 7), z - 0.041],
-          0.015,
-          k % 2 ? red : russet,
-          5,
-          0.0008,
-        )
-      }
-    }),
-  )
-  return { skull, jaw, ears }
-}
-function dogBody(joint, top) {
-  const trunk = joint(top, 0, 0.295, 0, (b) => {
-    shell(
-      b,
-      [
-        [-0.264, 0.013, 0.002, 0.002],
-        [-0.246, 0.015, 0.064, 0.067],
-        [-0.2, 0.004, 0.094, 0.096],
-        [-0.138, 0, 0.085, 0.092],
-        [-0.064, 0.008, 0.081, 0.082],
-        [-0.006, 0.003, 0.092, 0.102],
-        [0.071, 0.002, 0.105, 0.121],
-        [0.132, 0.004, 0.109, 0.125],
-        [0.184, 0.013, 0.084, 0.11],
-        [0.221, 0.021, 0.045, 0.091],
-        [0.238, 0.023, 0.002, 0.002],
-      ],
-      (z, x, y) => {
-        if (z < -0.11 && x > 0.03 && y > -0.72) return red
-        if (
-          (x < 0 ? z < 0.112 && z > -0.026 : z < 0.084 && z > -0.144) &&
-          y > (x < 0 ? -0.13 : 0.28) + 0.14 * sin(z * 46)
-        )
-          return red
-        return y < -0.58 ? flax : cream
-      },
-      18,
-    )
-    for (const s of sides)
-      for (let j = 0; j < 9; j++) {
-        const z = 0.172 - 0.043 * j,
-          y = 0.016 + 0.021 * sin(2 * j)
-        b.rod(
-          [s * 0.069, y, z],
-          [s * (0.11 + 0.008 * cos(j)), -0.036 - 0.016 * sin(j), z - 0.057],
-          0.015,
-          s > 0 && z < -0.094 ? red : cream,
-          4,
-          0.001,
-        )
-      }
-  })
-  const neck = joint(trunk, 0, 0.027, 0.153, (b) => {
-    b.ball(0, 0.05, 0.053, 0.18, 0.278, 0.172, cream, [0.72, 0, 0], 12)
-    for (let k = -4; k <= 4; k++) {
-      const x = 0.015 * k,
-        z = 0.108 - 0.0027 * k * k
-      b.rod(
-        [x, 0.085, z],
-        [x * 1.26, -0.062 + 0.007 * abs(k), z - 0.025],
-        0.031,
-        k % 2 ? cream : ivory,
-        6,
-        0.001,
-      )
-    }
-  })
-  const tail = joint(trunk, 0, 0.051, -0.197, (b) => {
-    shell(
-      b,
-      [
-        [-0.167, 0, 0.003, 0.002],
-        [-0.131, 0, 0.024, 0.024],
-        [-0.04, 0, 0.033, 0.042],
-        [0, 0, 0.01, 0.01],
-      ],
-      red,
-      9,
-    )
-    for (let i = 0; i < 6; i++)
-      b.rod(
-        [0, 0, -0.03 - 0.018 * i],
-        [0, -0.059 - 0.009 * cos(i), -0.085 - 0.019 * i],
-        0.016,
-        flax,
-        4,
-        0.0005,
-      )
-  })
-  const tip = joint(tail, 0, 0, -0.122, (b) => {
-    shell(
-      b,
-      [
-        [-0.166, 0.029, 0.0002, 0.0002],
-        [-0.063, 0.008, 0.026, 0.037],
-        [-0.018, 0, 0.025, 0.019],
-        [0, 0, 0.014, 0.012],
-      ],
-      cream,
-      8,
-    )
-    for (let i = 0; i < 6; i++)
-      b.rod([0, 0, -0.017 * i], [0, -0.034 + 0.005 * i, -0.068 - 0.017 * i], 0.016, ivory, 4, 0.0005)
-  })
-  return { trunk, neck, tail, tip, ...dogHead(joint, neck) }
-}
-
-// Each toe follows a stance line, then swings clear of the ground. The
-// elbows turn back while the stifles bend forward above the rear hocks.
-function dogLeg(joint, top, s, fore) {
-  const upper = joint(top, 0, 0, 0, (b) => {
-    const shade = !fore && s > 0 ? red : cream
-    b.ball(0, -0.046, 0, 0.094, 0.175, fore ? 0.105 : 0.143, shade, [fore ? 0.19 : -0.34, 0, 0], 10)
-    if (!fore && s < 0) {
-      b.oval(-0.045, -0.042, 0.01, 0.009, 0.043, 0.051, red)
-      b.oval(-0.034, -0.012, -0.029, 0.013, 0.023, 0.019, russet)
-      b.oval(-0.044, -0.061, -0.022, 0.009, 0.012, 0.012, red)
-    }
-    b.rod([0, -0.045, 0], [0, -0.153, 0], 0.043, shade, 7, 0.028)
-    b.oval(0, -0.14, 0, 0.064, 0.071, 0.073, cream)
-  })
-  const lower = joint(top, 0, 0, 0, (b) => {
-    b.rod([0, 0, 0], [0, -0.135, 0], 0.028, cream, 7, 0.018)
-    b.oval(0, -0.126, 0, 0.042, 0.058, 0.047, flax)
-    b.rod([0, -0.044, 0], [0, -0.103, -0.047], 0.019, ivory, 5, 0.001)
-  })
-  const paw = joint(top, 0, 0, 0, (b) => {
-    b.ball(0, 0, 0.013, 0.069, 0.047, 0.084, cream)
-    for (let n = -1; n <= 1; n++) b.oval(n * 0.016, -0.003, 0.038, 0.024, 0.037, 0.05, ivory)
-    if (!fore) b.rod([0, 0.001, -0.002], [0, 0.056, -0.028], 0.018, flax, 7, 0.022)
-  })
-  const hip = vec(s * (fore ? 0.068 : 0.069), 0.013, fore ? 0.149 : -0.167)
-  const foot = vec(),
-    anchor = vec()
-  const limb = (part, y, z, Y, Z, length) => {
-    part.position.set(hip.x, y, z)
-    part.rotation.x = atan2(z - Z, y - Y)
-    part.scale.y = hypot(y - Y, z - Z) / length
-  }
-  return (matrix, cycle, stride, stance, weight, sit, sniff) => {
-    const phase = (cycle + (s > 0 === fore ? 0 : 0.5)) % 1
-    const swing = unit((phase - stance) / (1 - stance))
-    const lift = sin(PI * swing) * weight
-    const z = phase < stance ? 0.5 - phase / stance : ease(swing) - 0.5
-    foot.set(
-      hip.x,
-      0.024 + lift * (fore ? 0.067 : 0.057),
-      (fore ? 0.156 : -0.18) + stride * z + sit * (fore ? 0.015 : 0.139) + sniff * (fore ? 0.02 : -0.038),
-    )
-    paw.position.copy(foot)
-    paw.rotation.x = lift * 0.26
-    anchor.copy(hip).applyMatrix4(matrix)
-    const y = foot.y + (fore ? 0.008 : 0.056),
-      endZ = foot.z - (fore ? 0 : 0.028)
-    const dy = y - anchor.y,
-      dz = endZ - anchor.z,
-      d = hypot(dy, dz)
-    const bend = sqrt(max(0.00022, (fore ? 0.159 : 0.143) ** 2 - d * d * 0.25)) * (fore ? 1 : -1)
-    const jY = anchor.y + dy * 0.5 - (bend * dz) / d,
-      jZ = anchor.z + dz * 0.5 + (bend * dy) / d
-    limb(upper, anchor.y, anchor.z, jY, jZ, 0.151)
-    limb(lower, jY, jZ, y, endZ, 0.135)
-  }
-}
-function cur(root) {
-  const { top, joint, bake } = rig(root, 'Piebald dog', 0.88)
-  const { trunk, neck, skull, jaw, ears, tail, tip } = dogBody(joint, top)
-  const legs = sides.flatMap((s) => [true, false].map((f) => dogLeg(joint, top, s, f)))
-  const mesh = bake()
-  let cycle = 0,
-    sit = 0,
+// Patch, the piebald cur of Cheapside: the same cur as in every other street
+// (src/creatures/dogs-cats.js), in a coat of his own. story.js says where he
+// is and what he does: run, sniff, bark or sit.
+function* cur(root) {
+  const rig = herd(root, 'Piebald dog')
+  const m = yield* dogSteps(rig, rig.top, 42, 'cur', 1, patchCoat)
+  const mesh = rig.bake(0.95)
+  let sit = 0,
     sniff = 0,
+    bark = 0,
     wag = 0,
-    run = 0,
-    yaw = 0,
-    bark = 0
+    yaw = 0
   const move = (t, dt, dog) => {
     if (!dog) {
       mesh.visible = false
@@ -390,45 +102,30 @@ function cur(root) {
     }
     mesh.visible = true
     const { x, z, a, speed, action } = dog
-    mesh.position.set(x, -0.009 + heightAt(x, z), z)
+    mesh.position.set(x, heightAt(x, z), z)
     mesh.rotation.y = a
     const k = 1 - exp(-dt * 9)
     sit = lerp(sit, action === 'sit' ? 1 : 0, k * 0.68)
     sniff = lerp(sniff, action === 'sniff' ? 1 : 0, k)
     bark = lerp(bark, action === 'bark' ? 1 : 0, k * 1.25)
-    run = lerp(run, unit(speed * 4), k * 1.3)
-    const step = 0.56 + 0.07 * max(0, 1 - speed)
-    const span = 0.385 + 0.17 * unit(speed * 0.48)
-    cycle = (cycle + (dt * speed) / span) % 1
-    const gait = cycle * tau,
-      lift = -cos(gait * 2) * run
-    const yelp = bark * max(0, sin(11 * t)) ** 2
+    const run = unit(speed * 4)
+    yaw = lerp(yaw, 0.131 * sin(2.72 * t) * (1 - run), k)
+    m.sit = ease(sit)
+    m.yelp = bark * max(0, sin(11 * t)) ** 2
+    walk(m, t, dt, speed, sniff, yaw)
+    const { head, tail, tail1, tail2 } = m.named
+    // Nose to one side and the other on a scent, and a tilt of the head.
+    head.rotation.x += 0.042 * sniff * sin(t * 9.4)
+    head.rotation.y += 0.28 * sin(1.7 * t) * (1 - run) * (1 - sniff)
+    head.rotation.z = 0.12 * sin(1.38 * t) * (1 - run)
     wag += dt * (7 + unit(speed) * 3 + 4 * bark)
-    trunk.position.y = 0.296 + 0.002 * sin(6 * t) + 0.011 * lift - 0.093 * sit - 0.036 * sniff + 0.015 * yelp
-    trunk.rotation.x = -0.506 * sit + 0.174 * sniff - 0.128 * yelp + 0.031 * sin(gait) * run
-    trunk.updateMatrix()
-    for (const leg of legs) leg(trunk.matrix, cycle, span * step * run, step, run, sit, sniff)
-    neck.rotation.x = 1.133 * sniff + 0.345 * sit - 0.162 * yelp + 0.058 * sin(2 * gait + 0.88) * run
-    yaw = lerp(yaw, 0.131 * sin(2.72 * t) * (1 - run) + 0.314 * sniff * sin(t * 5.21), k)
-    neck.rotation.y = yaw
-    skull.rotation.set(
-      0.054 - 0.336 * sniff + 0.042 * sniff * sin(t * 9.4) - 0.17 * yelp,
-      0.283 * sin(1.7 * t) * (1 - run) * (1 - sniff),
-      0.161 * sin(1.38 * t) * (1 - run),
-    )
-    jaw.rotation.x = 0.079 + run * (0.276 + 0.073 * sin(t * 9.8)) + 0.704 * yelp
-    tail.rotation.set(0.432 + 0.115 * cos(wag) - 0.46 * sit, 0.691 * sin(wag), 0, 'YXZ')
-    tip.rotation.set(0.347 + 0.081 * sin(wag) - 0.227 * sit, 0.431 * sin(wag - 1.23), 0)
-    for (const [i, s] of sides.entries()) {
-      ears[i].rotation.set(
-        0.084 * cos(t * 8 + s) + 0.252 * lift,
-        0.166 * sin(2 * gait + 0.4) * run,
-        s * (0.06 + 0.38 * max(0, lift) + 0.115 * yelp + 0.127 * max(0, cos(t * 4 + s)) ** 7),
-      )
-    }
+    tail.rotation.y += 0.42 * sin(wag)
+    tail1.rotation.y += 0.3 * sin(wag - 0.6)
+    tail2.rotation.y += 0.3 * sin(wag - 1.23)
   }
   return { mesh, move }
 }
+const patchCoat = { base: 0xd0c5b0, under: 0xd6cdbd, back: 0xc6b9a1, second: 0x5f3d28, patch: 0.36, points: false, ticks: 0, brindle: 0, white: false, rough: false, ears: 0x51331f }
 
 // The City's carts and pack horses. Carts come in at the east end of the
 // Poultry, go west along the middle of Cheapside past the Cross and the
@@ -519,7 +216,7 @@ export function* prepareMarket(parent, seed) {
   parent.add(root)
   const life = yield* prepareCreatures(root, { seed, ground: heightAt, ...cityAnimals })
   yield
-  const pup = cur(root)
+  const pup = yield* cur(root)
   yield
   const birds = flock(root, rng(seed ^ 76572))
   yield

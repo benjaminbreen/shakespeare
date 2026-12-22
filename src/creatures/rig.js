@@ -21,7 +21,9 @@ export function herd(root, name) {
     // What each vertex is covered in: see coat.js.
     coat = [],
     nap = [],
-    flow = []
+    flow = [],
+    // Second colours, for the bodies that have them.
+    marks = []
   // Rigid parts take their covering from the Batch's kind number.
   const cover = (data) => {
     for (const v of data.coat || data.pos) coat.push(v)
@@ -82,8 +84,11 @@ export function herd(root, name) {
   // Add a skinned surface: positions in the model frame, up to four
   // [bone, weight] pairs a vertex. The bones must have been bound. `coat`,
   // `nap` and `flow` say what covers it (coat.js); left out, it is bare.
+  // `mark` (four bytes) and `edge` (three numbers) give a second colour and
+  // where it goes: see "Markings" in coat.js.
   function skin(data) {
     const offset = pos.length / 3
+    if (data.mark) marks.push([offset, data.mark, data.edge])
     for (const v of data.pos) pos.push(v)
     for (const v of data.norm) norm.push(v)
     for (const v of data.color) col.push(v)
@@ -121,6 +126,17 @@ export function herd(root, name) {
     const lie = new Int8Array((flow.length / 3) * 4)
     for (let i = 0; i < flow.length / 3; i++) for (let k = 0; k < 3; k++) lie[i * 4 + k] = 127 * flow[i * 3 + k]
     geometry.setAttribute('flow', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(lie, 4), 3, 0, true))
+    if (marks.length) {
+      const n = pos.length / 3
+      const mark = new Uint8Array(n * 4).map((_, i) => (i % 4 === 3 ? 255 : 0)),
+        edge = new Float32Array(n * 3)
+      for (const [at, m, e] of marks) {
+        mark.set(m, at * 4)
+        edge.set(e, at * 3)
+      }
+      geometry.setAttribute('mark', new T.BufferAttribute(mark, 4, true))
+      geometry.setAttribute('edge', new T.BufferAttribute(edge, 3))
+    }
     const mat = coatMaterial()
     const mesh = new T.SkinnedMesh(geometry, mat)
     mesh.name = name
@@ -136,7 +152,7 @@ export function herd(root, name) {
     // The buffers hold copies. These lists live as long as the mesh (the
     // closure above keeps them), and were fifty megabytes among the herds.
     total = pos.length / 3
-    for (const list of [pos, norm, col, idx, joints, weights, coat, nap, flow]) list.length = 0
+    for (const list of [pos, norm, col, idx, joints, weights, coat, nap, flow, marks]) list.length = 0
     return mesh
   }
   return { top, joint, bind, skin, on, bake, count: () => total || pos.length / 3 }
