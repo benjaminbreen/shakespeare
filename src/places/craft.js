@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Frame as Timber, texture } from '../rose/fabric.js'
+import { Frame as Timber, texture, mul } from '../rose/fabric.js'
 import { rng } from '../motion.js'
 import { glassMap, paneSample } from './glazing.js'
 import { wind, breeze, indoors, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
@@ -998,7 +998,65 @@ vec3 flints(vec2 p,float share){
   shelf = mats
   return mats
 }
+// A round post: ten sides, a slight taper and a top worn to a low dome.
+// The grain runs up it, so the lathe's own coordinates are swapped.
+let pole
+function poleGeometry() {
+  if (pole) return pole
+  const at = [[1, 0], [0.88, 0.945], [0, 1]]
+  pole = new T.LatheGeometry(at.map(([r, y]) => new T.Vector2(r, y)), 10)
+  const uv = pole.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pole.attributes.position.getY(i), uv.getX(i))
+  return pole
+}
+// A tipped heap of lime, sand or the like: an uneven cone with a skirt where
+// it has slid and been trodden out. r is its radius and h its height.
+const heaps = []
+function heapGeometry(k) {
+  if (heaps[k]) return heaps[k]
+  const n = 11, rand = rng(911 + k * 37)
+  const rings = [[1.34, 0.005], [1.03, 0.11], [0.77, 0.42], [0.5, 0.73], [0.24, 0.93]]
+  const pos = [], uv = [], index = []
+  rings.forEach(([r, y], j) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * PI
+      const wide = r * (j ? 0.87 + rand() * 0.22 : 0.8 + rand() * 0.55)
+      pos.push(cos(a) * wide + 0.06 * y, y * (0.9 + rand() * 0.2), sin(a) * wide)
+      uv.push(i / n, y)
+    }
+  })
+  pos.push(0.08, 0.99, 0)
+  uv.push(0.5, 1)
+  for (let j = 0; j < rings.length - 1; j++)
+    for (let i = 0; i < n; i++) {
+      const a = j * n + i, b = j * n + ((i + 1) % n)
+      index.push(a, a + n, b, b, a + n, b + n)
+    }
+  const last = (rings.length - 1) * n
+  for (let i = 0; i < n; i++) index.push(last + i, pos.length / 3 - 1, last + ((i + 1) % n))
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return (heaps[k] = g)
+}
+export function heap(b, x, y, z, r, h, c, rand) {
+  const k = floor(rand() * 3), turn = (rand() - 0.5) * 0.7
+  b.add(heapGeometry(k), x, y - 0.01, z, r, h, r * 0.82, c, [0, turn, 0])
+  // Lumps and spilled grains round the foot and on the face.
+  for (let i = 0; i < 4; i++) {
+    const a = rand() * 2 * PI, out = 0.65 + rand() * 0.75
+    const size = 0.03 + rand() * 0.06
+    b.oval(x + cos(a) * r * out, y + max(0.01, h * (0.95 - out) * 0.9), z + sin(a) * r * out * 0.82,
+      size, size * 0.6, size, i % 3 ? c : mul(c, 0.84), [rand(), rand() * 3, rand()])
+  }
+}
 export class Frame extends Timber {
+  // A round post of radius r standing h from its foot at y.
+  pole(x, y, z, r, h, c, rot, skin = 'wood') {
+    this.add(poleGeometry(), x, y, z, r, h, r, c, rot, skin, [h / scale.wood[0], (2 * PI * r) / scale.wood[1]])
+  }
   // Resume each part of a long build in the same local coordinates,
   // restoring the parent transform before yielding to the game.
   *localSteps(x, y, z, angle, build) {

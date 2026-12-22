@@ -8,6 +8,7 @@ import { mix } from '../south/riverwall.js'
 import { fall, wharfEdge } from '../south/plan.js'
 import { cart, gate } from '../south/hill.js'
 import { stall } from '../places/goods.js'
+import { baleModel } from '../places/street-cargo.js'
 
 const { PI, cos, sin, min, floor, hypot } = Math
 const shade = (c, k) => mix(c, 0x000000, 1 - k)
@@ -85,11 +86,7 @@ function cask(b, x, y, z, r, len, a = 0, c = 0x7a5a3c, lying = true) {
   })
 }
 function bale(b, x, y, z, w, h, d, c, a = 0, cord = 0x6b5a42) {
-  b.local(x, y, z, a, () => {
-    b.box(0, h / 2, 0, w, h, d, c, [0, 0, 0], 'cloth')
-    for (const k of [-0.3, 0.3]) b.box(k * w, h / 2, 0, 0.04, h + 0.02, d + 0.02, cord, null, 'cloth')
-    b.box(0, h / 2, 0, w + 0.02, h + 0.02, 0.04, cord, null, 'cloth')
-  })
+  b.local(x, y, z, a, () => baleModel(b, w, h, d, c, cord))
 }
 function sack(b, x, y, z, c, a = 0, lean = 0) {
   b.oval(x, y + 0.24, z, 0.46, 0.5, 0.34, c, [lean, a, 0])

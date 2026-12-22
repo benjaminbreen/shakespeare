@@ -283,6 +283,74 @@ export function placeCargo(root, loads, owner = root) {
   }
 }
 
+// A bale sewn in canvas and corded: w by d and h high, standing at the
+// origin. The sides belly out, the cords are sunk in the cloth, the sewn
+// corners stick out as ears and a merchant's mark is stencilled on two
+// faces. The mark is invented.
+function baleShape(x, y, z) {
+  const at = (v, n) => abs(abs(v) - n) < 1e-6
+  const corner = at(x, 1) && at(y, 1) && at(z, 1) ? 1.1 : 1
+  const top = at(y, 1) && y > 0
+  return [
+    x * (0.9 + 0.1 * (1 - y * y) * (1 - z * z) - (z === 0 && at(x, 1) ? 0.07 : 0)) * corner,
+    y < -0.999 ? -1 : y * (0.93 + 0.07 * (1 - x * x) * (1 - z * z) - (top && (at(x, 0.5) || z === 0) ? 0.08 : 0)),
+    z * (0.9 + 0.1 * (1 - x * x) * (1 - y * y) - (at(x, 0.5) && at(z, 1) ? 0.07 : 0)) * corner,
+  ]
+}
+let sack
+function baleGeometry() {
+  if (sack) return sack
+  sack = new T.BoxGeometry(2, 2, 2, 4, 4, 4)
+  const p = sack.attributes.position
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, ...baleShape(p.getX(i), p.getY(i), p.getZ(i)))
+  sack.computeVertexNormals()
+  return sack
+}
+export function baleModel(b, w, h, d, c, cord = 0x6a5a40) {
+  b.add(baleGeometry(), 0, h / 2, 0, w / 2, h / 2, d / 2, c, null, 'cloth', [Math.max(w, d) / 0.54, h / 0.45])
+  const put = ([x, y, z]) => [(x * w) / 2, ((y + 1) * h) / 2, (z * d) / 2]
+  // A point of the surface, lifted a little along one axis.
+  const over = (x, y, z, axis, sign) => {
+    const v = baleShape(x, y, z)
+    v[axis] += sign * 0.012
+    return v
+  }
+  // Two cords go round from front to back and one from side to side. Each
+  // is a flat strip over the two upright faces and the top.
+  const loop = (faces, across) => {
+    for (const face of faces)
+      for (let i = 0; i < 4; i++) {
+        const p = face(-1 + i / 2), q = face(-0.5 + i / 2)
+        const off = (v, k) => put(v.map((n, j) => n + across[j] * k))
+        b.face(off(p, -0.035), off(q, -0.035), off(q, 0.035), off(p, 0.035), cord, 'cloth')
+      }
+  }
+  for (const x of [-0.5, 0.5])
+    loop([(t) => over(x, t, 1, 2, 1), (t) => over(x, 1, -t, 1, 1), (t) => over(x, -t, -1, 2, -1)], [1, 0, 0])
+  loop([(t) => over(-1, t, 0, 0, -1), (t) => over(t, 1, 0, 1, 1), (t) => over(1, -t, 0, 0, 1)], [0, 0, 1])
+  // The corners of the cloth, left out where it was sewn up.
+  for (const x of [-1, 1])
+    for (const z of [-1, 1])
+      for (const y of [-1, 1]) {
+        const [u, v, t] = baleShape(x, y, z)
+        const tip = put([u + x * 0.09, y > 0 ? v + 0.09 : v, t + z * 0.09])
+        const a = put([u - x * 0.2, v, t]), e = put([u, v - y * 0.2, t]), f = put([u, v, t - z * 0.2])
+        const tone = mul(c, y > 0 ? 1.04 : 0.86)
+        for (const [p, q] of [[a, e], [e, f], [f, a]]) b.face(p, q, tip, tip, tone, 'cloth')
+      }
+  // The mark: a staff with a crossbar and pennon on a forked foot.
+  const strokes = [[0, -0.42, 0, 0.5], [-0.24, 0.16, 0.24, 0.16], [0, 0.5, -0.24, 0.16],
+    [-0.2, -0.56, 0, -0.36], [0.2, -0.56, 0, -0.36], [0.08, 0.34, 0.26, 0.34]]
+  for (const z of [-1, 1])
+    for (const [x, y, X, Y] of strokes) {
+      const len = hypot(X - x, Y - y), nx = ((y - Y) / len) * 0.028, ny = ((X - x) / len) * 0.028
+      for (let i = 0; i < 2; i++) {
+        const at = (k, s) => put(over((x + ((X - x) * k) / 2 + s * nx) * z, y + ((Y - y) * k) / 2 + s * ny, z, 2, z))
+        b.face(at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1), 0x2e2620, 'cloth')
+      }
+    }
+}
+
 // The same cask and packing case, for builders that keep their own
 // instanced batches (src/london/loose/models.js).
 export { cask as caskModel, crate as crateModel }

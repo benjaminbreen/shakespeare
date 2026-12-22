@@ -5,7 +5,7 @@
 import { warm } from '../../world/chunks.js'
 import * as T from 'three'
 import { Frame, stocks, mul } from '../../places/craft.js'
-import { caskModel, crateModel } from '../../places/street-cargo.js'
+import { baleModel, caskModel, crateModel } from '../../places/street-cargo.js'
 import { contact } from '../../inn.js'
 
 const { sin, cos, PI, floor } = Math
@@ -154,14 +154,7 @@ function stool(b) {
 }
 // A bale of cloth sewn in canvas and corded, with a merchant's mark.
 function bale(b) {
-  b.box(0, 0.5, 0, 2, 1, 2, 0xd6c8a6, null, 'cloth')
-  for (const x of [-0.5, 0.5]) {
-    b.box(x, 0.5, 0, 0.05, 1.02, 2.02, 0x6a5a40, null, 'cloth')
-    b.box(0, 0.5, x, 2.02, 1.02, 0.05, 0x6a5a40, null, 'cloth')
-  }
-  b.box(0, 1.01, 0, 0.5, 0.01, 0.06, 0x2e2620, null, 'cloth')
-  b.box(0, 1.01, 0, 0.06, 0.01, 0.5, 0x2e2620, null, 'cloth')
-  b.box(0.15, 1.01, 0.15, 0.2, 0.01, 0.05, 0x2e2620, [0, PI / 4, 0], 'cloth')
+  baleModel(b, 2, 1, 2, 0xd6c8a6)
 }
 // A ladder of two ash poles, 3.4 m, leaned at about 75 degrees. Its foot
 // is at the origin, the wall along +z.

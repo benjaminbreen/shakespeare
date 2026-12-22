@@ -8,7 +8,7 @@ Everything is placed within about 0.9 m of a house front or beside the carriagew
 
 **The kennel.** Sure for the thing, likely for the layout. The open channel that carried rain and slops down the street is called the kennel throughout the period. A single channel down the middle of most streets is the common arrangement. On the 8 m streets (Fleet Street, Holborn, Aldgate Street, Long Southwark) we lay two channels near the sides instead; that is a choice, since the evidence for side channels in London is mostly later. The kennel is a flat strip of smaller, darker stones a centimetre or two above the road, with loose straw, dung and the odd sherd in it. A plank bridges a side kennel at a door, and three flat stones cross a central kennel where a lane comes in. Only stretches with houses on them get a kennel, so the hand-built quarters keep their own ground.
 
-**Posts.** Likely. Oak posts set out from the houses to keep carts off people walking by the walls appear in London street orders and views, though most of the clear pictures are seventeenth century. We put them only on streets 5.8 m wide or more, about every 3.7 m, never in front of a door or at a lane mouth. About one in five has an iron ring. About one in eight has a printed bill pasted on it.
+**Posts.** Likely. Oak posts set out from the houses to keep carts off people walking by the walls appear in London street orders and views, though most of the clear pictures are seventeenth century. We put them only on streets 5.8 m wide or more, about every 3.7 m, never in front of a door or at a lane mouth. Each is a round post with a worn head; some carry an iron band. The shape is our choice. About one in five has an iron ring. About one in eight has a printed bill pasted on it.
 
 **A sheriff's posts.** Sure for the custom, invented for the places. A sheriff or the Lord Mayor set a pair of painted posts at his door, where proclamations were fixed; Shakespeare's "stand at your door like a sheriff's post" (Twelfth Night, 1.5, c. 1601) relies on everyone knowing them. We put one pair in Fleet Street and one in Aldgate Street. Which houses had them in 1593 we do not know. The colours (red with gilt bands, green panel) are a guess.
 
@@ -16,7 +16,7 @@ Everything is placed within about 0.9 m of a house front or beside the carriagew
 
 **Signs.** Sure. Every inn and tavern and most shops hung a painted board, which also served as the address. Stow names inns and houses by their signs throughout the *Survey*. Most boards here are static, carved and painted devices in the round (bell, star, sun, three tuns, cross keys, crown, half moon) on a coloured ground, hung from an iron bracket at the first floor. Inns hang theirs from a post of their own at the edge of the way. One board per cell, at an inn or tavern, is the shared swinging painted sign from places/effects.js; the cell's draw-call budget allows no more.
 
-**Taverns and the ivy bush.** Sure. A bush of ivy on a pole marked a house selling wine ("good wine needs no bush", As You Like It, epilogue). Taverns were few: an act of 1553 limited the City to forty. They are rare here and mostly on the main streets.
+**Taverns and the ivy bush.** Sure. A bush of ivy on a pole marked a house selling wine ("good wine needs no bush", As You Like It, epilogue). Taverns were few: an act of 1553 limited the City to forty. They are rare here and mostly on the main streets. The shape of the bush is invented: a bunch of ivy tied at the stalks under the pole, with a few brown leaves, hanging a little to one side. Its leaves are cut shapes in the plain material, so that it adds no draw call to a cell.
 
 **Alehouses, the red lattice and the chequers.** Sure for the lattice, likely for the chequers. An alehouse window was open lattice painted red ("red-lattice phrases", Merry Wives 2.2; "through a red lattice", 2 Henry IV 2.2). Chequers painted on the door post are an old sign of a drinking house; the red and white colouring is our choice. About one house in twenty is an alehouse, a few more in lanes and suburbs, and some have two casks at the door.
 
@@ -30,7 +30,7 @@ Everything is placed within about 0.9 m of a house front or beside the carriagew
 - **Water tub under the eaves.** Guess. A cask catching the drip from a short wooden spout. Lead rainwater pipes were on better houses by the 1590s; we have not drawn them.
 - **Billets and faggots.** Sure. Split billets and bound faggots of brushwood were the standard fuel sizes under the assize of fuel. Sea coal was also widely burned by 1593 and is not shown.
 - **Hand-barrow, grindstone, a car stood on end.** Likely for the objects, guessed for their placing. The City licensed carmen and their two-wheeled cars. A car stood on its tail against a wall keeps it out of the way and inside our 0.9 m rule.
-- **Scaffold.** Likely. Fir poles lashed with rope, putlogs to the wall, boards, and heaps of lime and sand with a few new tiles, at about one house in twenty on a street.
+- **Scaffold.** Likely. Fir poles lashed with rope, putlogs to the wall, boards, and heaps of lime and sand with a few new tiles, at about one house in twenty on a street. The arrangement is invented: the lowest ledger is above head height, and a shovel, a hod, a mortar tub and the tiles stand away from the door.
 - **Ladders, buckets and hooks.** Likely. City orders required ladders, leather buckets and long iron hooks for pulling down burning thatch and timber, kept by parishes and companies. Each church and hall in a built-up cell has a rail of six tarred leather buckets with painted badges and two long hooks on staples, on the wall nearest a street. A few house fronts carry a ladder.
 
 ## Refuse and water
@@ -49,7 +49,7 @@ Everything is placed within about 0.9 m of a house front or beside the carriagew
 
 ## Justice
 
-**Stocks and whipping posts.** Sure that each ward kept stocks and many a cage and a whipping post. Stow mentions the cage and stocks by the Tun on Cornhill. We put stocks at four places near parish churches in the City (St Sepulchre, St Botolph Aldgate, Holborn near St Andrew, and by St Olave Hart Street), two with a whipping post, and one pair in Long Southwark near the Marshalsea. They stand against a house front rather than on open ground, so they need no collision. No pillory is placed, because we could not name a site in these streets with confidence. No cage is drawn.
+**Stocks and whipping posts.** Sure that each ward kept stocks and many a cage and a whipping post. Stow mentions the cage and stocks by the Tun on Cornhill. We put stocks at four places near parish churches in the City (St Sepulchre, St Botolph Aldgate, Holborn near St Andrew, and by St Olave Hart Street), two with a whipping post, and one pair in Long Southwark near the Marshalsea. They stand against a house front rather than on open ground, so they need no collision. No pillory is placed, because we could not name a site in these streets with confidence. No cage is drawn here; [grounds.md](grounds.md) has the one at Leadenhall. The whipping post's footing, bands and wrist irons are invented.
 
 ## The plague of 1593
 

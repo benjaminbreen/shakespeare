@@ -117,6 +117,8 @@ market. Every stall pushes a `market` spot with its `goods`.
   carts and people can still pass.
 - Not sure: where the stocks, pillory and cage stood. Alley draws them at
   several markets; putting them at Leadenhall is our choice.
+- Invented: the cage's joinery, its strapped door and lock, the step and the
+  hipped tile roof. We have no drawing of this cage.
 
 **Goods:** Things on the stalls are meant to read at arm's length:
 - birds hung by the feet with neck and head hanging, some plucked
