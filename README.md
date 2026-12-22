@@ -44,7 +44,7 @@ Press **O** and choose **Camera → Camera style**. **Behind Will** follows at s
 
 ## Gathering ideas
 
-Things with a thought in them glow: a snail, a sheep, a man’s torn glove, the moon when Will stands still under it. Blue light is on people who are talking, and red on people who would stop if they saw him. Stand near and press **F**.
+Things with a thought in them glow: a snail, a sheep, a man’s torn glove, the clouds or the moon when Will stands still under them. Blue light is on people who are talking, and red on people who would stop if they saw him. Stand near and press **F**.
 
 - **A thing.** The camera goes in close. Will has the thought that anyone would have. Stay, and he sees a detail. Then choose what it is like, with **1**, **2** or **3**.
 - **Two people talking.** The street goes quiet and soft behind them. Press **F** on the line you want to keep. Press it on a later one to change your mind. When people with a secret look round, keep still.

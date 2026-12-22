@@ -120,6 +120,7 @@ export function action(key) {
     G.weather = (G.weather + 1) % 3
     say(skies[G.weather])
   }
+  if (key.startsWith('Digit') && G.ideas?.lately) return
   const shortcut = ['Digit7', 'Digit8', 'Digit9', 'Digit0'].indexOf(key)
   if (shortcut !== -1) visit(Object.keys(walks)[shortcut])
   if (key === 'KeyR') {

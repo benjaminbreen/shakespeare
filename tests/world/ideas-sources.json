@@ -114,6 +114,7 @@
   "How now? A rat? … Dead for a ducat, dead!": "HAMLET.\nHow now? A rat? [Draws.]\nDead for a ducat, dead!\n[…]\nHow now? A rat? [Draws.]\nDead for a ducat, dead!",
   "Alas, poor Yorick. I knew him, Horatio, a fellow of infinite jest, of most excellent fancy.": "HAMLET.\nLet me see. [Takes the skull.] Alas, poor Yorick. I knew him,\nHoratio, a fellow of infinite jest, of most excellent fancy. He hath\nborne me on his back a thousand times; and now, how abhorred in my",
   "There’s rosemary, that’s for remembrance; pray love, remember.": "OPHELIA.\nThere’s rosemary, that’s for remembrance; pray love, remember. And\nthere is pansies, that’s for thoughts.",
+  "Do you see yonder cloud that’s almost in shape of a camel?": "HAMLET.\nDo you see yonder cloud that’s almost in shape of a camel?",
   "’Tis an unweeded garden that grows to seed; things rank and gross in nature possess it merely.": "Seem to me all the uses of this world!\nFie on’t! Oh fie! ’tis an unweeded garden\nThat grows to seed; things rank and gross in nature\nPossess it merely. That it should come to this!\nBut two months dead—nay, not so much, not two:",
   "To sleep, perchance to dream—ay, there’s the rub.": "Devoutly to be wish’d. To die, to sleep.\nTo sleep, perchance to dream—ay, there’s the rub,\nFor in that sleep of death what dreams may come,",
   "How weary, stale, flat, and unprofitable seem to me all the uses of this world!": "His canon ’gainst self-slaughter. O God! O God!\nHow weary, stale, flat, and unprofitable\nSeem to me all the uses of this world!\nFie on’t! Oh fie! ’tis an unweeded garden",
@@ -173,7 +174,13 @@
  },
  "ant": {
   "Indeed the tears live in an onion that should water this sorrow.": "crowned with consolation; your old smock brings forth a new petticoat:\nand indeed the tears live in an onion that should water this sorrow.",
+  "Sometime we see a cloud that’s dragonish, a vapour sometime like a bear or lion.": "ANTONY.\nSometime we see a cloud that’s dragonish,\nA vapour sometime like a bear or lion,\nA towered citadel, a pendant rock,",
   "The barge she sat in, like a burnished throne, burned on the water.": "I will tell you.\nThe barge she sat in, like a burnished throne,\nBurned on the water. The poop was beaten gold;\nPurple the sails, and so perfumed that"
+ },
+ "tmp": {
+  "And, like this insubstantial pageant faded, leave not a rack behind.": "Yea, all which it inherit, shall dissolve,\nAnd, like this insubstantial pageant faded,\nLeave not a rack behind. We are such stuff\nAs dreams are made on, and our little life",
+  "No kind of traffic would I admit; no name of magistrate; letters should not be known.": "I’ th’ commonwealth I would by contraries\nExecute all things; for no kind of traffic\nWould I admit; no name of magistrate;\nLetters should not be known; riches, poverty,\nAnd use of service, none; contract, succession,",
+  "What cares these roarers for the name of king?": "BOATSWAIN.\nWhen the sea is. Hence! What cares these roarers for the name of king?\nTo cabin! silence! Trouble us not."
  },
  "son": {
   "In me thou seest the twilight of such day, as after sunset fadeth in the west.": "Bare ruined choirs, where late the sweet birds sang.\nIn me thou seest the twilight of such day,\nAs after sunset fadeth in the west,\nWhich by and by black night doth take away,",
@@ -197,10 +204,6 @@
  "2h4": {
   "Uneasy lies the head that wears a crown.": "Deny it to a King? Then happy low, lie down!\nUneasy lies the head that wears a crown.",
   "We have heard the chimes at midnight, Master Shallow.": "FALSTAFF.\nWe have heard the chimes at midnight, Master Shallow."
- },
- "tmp": {
-  "No kind of traffic would I admit; no name of magistrate; letters should not be known.": "I’ th’ commonwealth I would by contraries\nExecute all things; for no kind of traffic\nWould I admit; no name of magistrate;\nLetters should not be known; riches, poverty,\nAnd use of service, none; contract, succession,",
-  "What cares these roarers for the name of king?": "BOATSWAIN.\nWhen the sea is. Hence! What cares these roarers for the name of king?\nTo cabin! silence! Trouble us not."
  },
  "ven": {
   "But if the first heir of my invention prove deformed, I shall be sorry it had so noble a godfather.": "to take advantage of all idle hours, till I have honoured you with some\ngraver labour. But if the first heir of my invention prove deformed, I\nshall be sorry it had so noble a godfather, and never after ear so\nbarren a land, for fear it yield me still so bad a harvest. I leave it"

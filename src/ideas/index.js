@@ -46,7 +46,7 @@ export function installIdeas() {
   }
   const dip = (what) => (what === 'hush' ? streetSound('bump', 0.2, 0) : deskNoise(what === 'keep' ? 'dip' : 'page'))
   const parts = []
-  let life = null, town = null, target = null, lit = false, snail = false, wasOn = false
+  let life = null, town = null, target = null, lit = false, snail = false, wasOn = false, over = -9
   const follow = (q) => (q.kind === 'look' ? sense.follow(q) : q.m)
   const calm = (q, on) => {
     life?.calm(q.thing, on)
@@ -115,7 +115,7 @@ export function installIdeas() {
       glow.update(dt, [])
       return
     }
-    if (wasOn) town.openView?.(null)
+    if (wasOn) town.openView?.(null), (over = G.t)
     wasOn = false
     sky.update(dt, free())
     const list = free() ? sense.update(dt) : []
@@ -161,6 +161,10 @@ export function installIdeas() {
   return {
     update,
     press,
+    // Just out of a look or a listening: a number pressed late is not a journey.
+    get lately() {
+      return G.t - over < 1.5
+    },
     key: press,
     // For the pointer's register.
     things: (out) => life?.things(out) || out,

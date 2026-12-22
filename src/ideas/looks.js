@@ -930,6 +930,39 @@ export const subjects = {
       },
     ],
   },
+  cloud: {
+    is: /\| the clouds/i, name: 'the clouds', hour: [0], tags: ['cloud', 'weather', 'fancy'],
+    first: ['After black clouds, clear weather.'],
+    looks: [
+      {
+        see: 'That one has a hump. A moment ago it had two, and a neck.',
+        like: [
+          ['a camel'],
+          ['a weasel', 'A weasel. It has the back for it.'],
+          ['a whale', 'A whale. Anyone would say so, if a prince said it first.'],
+        ],
+        line: 'Do you see yonder cloud that’s almost in shape of a camel?', from: 'ham', tags: ['prince', 'madness', 'comedy'],
+      },
+      {
+        see: 'It was a castle with a gate. The wind has had the gate and most of the wall.',
+        like: [
+          ['a general who has lost'],
+          ['a rich man’s will', 'A rich man’s will, when the lawyers have been through it.'],
+          ['a new play', 'A new play, back from the Master of the Revels.'],
+        ],
+        line: 'Sometime we see a cloud that’s dragonish, a vapour sometime like a bear or lion.', from: 'ant', tags: ['war', 'loss', 'tragedy'],
+      },
+      {
+        see: 'There was a whole city up there when you stopped. Now it is only sky.',
+        like: [
+          ['a play when the house has gone home'],
+          ['a promise', 'A promise of money. It looked very solid from here.'],
+          ['a dream', 'A dream at breakfast. You had hold of it on the stairs.'],
+        ],
+        line: 'And, like this insubstantial pageant faded, leave not a rack behind.', from: 'tmp', tags: ['theatre', 'time', 'dream'],
+      },
+    ],
+  },
   sunset: {
     is: /\| the sunset/i, name: 'the evening', hour: [1], tags: ['evening', 'time'],
     first: ['A red evening and a grey morning make a fair day.'],
