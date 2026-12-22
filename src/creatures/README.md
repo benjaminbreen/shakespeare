@@ -296,6 +296,36 @@ own differently. What they do is in `src/london/river-life.js`.
 The shader flies the kites and ravens; the gulls' paths are worked out in
 script, a few sums a bird. About a third of the gulls are brown young birds.
 
+## Small creatures
+
+`small.js` puts out the things Will may stop to look at closely: a snail, a
+cross spider in its web, a robin, a moth at a lantern, a dor beetle, a toad, a
+wasp on a windfall, a red admiral on ivy and a black rat. The models are one
+file each in `small/`, built from the grids in `small/kit.js`.
+
+```js
+const small = smallLife({ root, ground, free, lamps, seed })
+small.update(t, dt, { x, z, speed, y, yaw, hour, rain }) // each frame
+small.things(out) // { x, y, z, r, tall, face, doing, look, thing }
+small.calm(item, true) // while being watched: no fleeing, best behaviour
+small.dispose()
+```
+
+At most three are about, of different kinds, chosen by hour and rain (the
+`chance` of each file). Each is put 4 to 13 m off, outside the view or beyond
+9 m, by an edge for choice, and removed beyond 26 m. Bodies are drawn within
+8.5 m, and their posts, webs and bushes within 16 m, so `things()` lists only
+what is within 8.5 m. A new model is built a step a frame the first time.
+
+The snail, robin, toad, rat, moth and butterfly are about life size. The
+spider and beetle are drawn 1.3 times life and the wasp 1.4 times, to be made
+out. The rat is the black rat, since the brown rat had not reached England.
+The butterfly sits on ivy because Michaelmas daisies are American and came to
+English gardens later.
+
+`node tests/small-life-stage.mjs <folder> snail,toad` photographs them from
+35 cm; `node tests/world/small-life.mjs` checks the placing.
+
 ## Basis, and what is less certain
 
 - Horse size. The general view of historians of the horse is that most
