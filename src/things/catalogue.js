@@ -34,7 +34,7 @@ export const plants = {
 export const foods = {
   apples: entry('Food', 'Apples', '', 'Fresh from the autumn harvest. Pippins kept longest. Costards were large cooking apples.'),
   pears: entry('Food', 'Pears', '', 'Wardens were the hard keeping kind, baked in pies with spice and sugar.'),
-  turnips: entry('Food', 'Turnips', '', 'A cheap root for the pottage pot.'),
+  turnips: entry('Food', 'Turnips', '', 'A cheap root for the pottage pot. John Gerard, in his Herball of 1597, thought best of the small ones grown in the sandy ground at Hackney and sold in Cheapside.'),
   coleworts: entry('Food', 'Coleworts', '', 'Cabbages and loose greens, brought in daily from the gardens outside the walls.'),
   onions: entry('Food', 'A rope of onions', '', 'Plaited by the dried tops and hung to keep through winter.'),
   garlic: entry('Food', 'A rope of garlic', '', 'Called the poor man’s treacle, a cheap guard against sickness. Its smell marked the eater as common.'),

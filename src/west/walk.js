@@ -1,4 +1,4 @@
-import { buildQuarter } from '../london/city.js'
+import { prepareQuarter } from '../london/city.js'
 import { quarter } from '../london/plots.js'
 import { cheapRows, yardRows, greyhound, cityShops, goldsmiths } from '../world/parcels.js'
 import { eastPeople } from './east-people.js'
@@ -56,7 +56,7 @@ export function* westWalk(site) {
   const { root, block, land, plot, tree, plants } = site
   // The way south to the river lays its sloping ground before any house is built.
   const south = yield* southWalk(site)
-  const extension = buildQuarter(root, "city", { blocks: site.blocks, seed: site.seed, surface: land.surface })
+  const extension = yield* prepareQuarter(root, "city", { blocks: site.blocks, seed: site.seed, surface: land.surface })
   const { row } = streets(site)
   const monuments = []
   function* landmark(name, [x, z], a, draw, solids, range, show) {
@@ -226,6 +226,11 @@ export function* westWalk(site) {
   yield
   yield* plants.finishSteps()
   return {
+    *arrive(p) {
+      yield* extension.arrive(p)
+      south.update(p, true)
+      yield
+    },
     update(p, instant = false) {
       extension.update(p, instant)
       east(p)

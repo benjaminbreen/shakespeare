@@ -1,4 +1,4 @@
-import { advanceRooms, finishRooms, startRooms } from './house-life.js'
+import { advanceRooms, finishRooms } from './house-life.js'
 // One frame of the game, in a fixed order.
 import { hearMusic } from './hearing.js'
 import { sound } from '../sound.js'
@@ -8,6 +8,7 @@ import { inRoom, walk, pose } from './player.js'
 import { camera } from './camera.js'
 import { voice, hideToast, say, inRose } from './panels.js'
 import { paused } from './front.js'
+import { afterFrame } from './warm.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
 import { indoors } from './crowd.js'
@@ -25,6 +26,23 @@ let last = 0,
 // What the player is told when the clock brings on the evening or the night.
 const bells = ['Six in the morning', 'Four in the afternoon', 'Eight at night']
 
+const picture = (dt) =>
+  draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
+
+// The first frame, for its programs to be built before it is drawn. The
+// people come in and the camera takes its place, and no time passes.
+export const rehearsal = {
+  set() {
+    walk(0)
+    camera(0)
+    G.place.entries?.view(cam)
+    cam.updateMatrixWorld()
+    G.place.update(G.t, 0, G)
+    G.town.update(cam, G.mode, false)
+  },
+  draw: () => picture(0),
+}
+
 function render(now) {
   const { writing } = G
   // The map is a still page. No city simulation, action or GPU frames
@@ -40,7 +58,7 @@ function render(now) {
     tips.update(now / 1000, false)
     sound()
     if (G.repaintBook && writing.reading() && !window.skipDrawing) {
-      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
+      picture(0)
       G.repaintBook = false
     }
     requestAnimationFrame(render)
@@ -58,7 +76,7 @@ function render(now) {
     last = 0
     sound()
     if ((!held || G.repaintBook) && !window.skipDrawing)
-      draw(G.t, 0, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
+      picture(0)
     held = true
     G.repaintBook = false
     requestAnimationFrame(render)
@@ -149,15 +167,17 @@ function render(now) {
   G.thief.pose()
   finishRooms(dt)
   if (!params.has('check') || !window.skipDrawing)
-    draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
+    picture(dt)
+  afterFrame()
   if (!G.ready && ++frames >= 2) {
     G.ready = true
     $('start').style.opacity = '0'
+    // The menu has the title too, so the loading one does not fade over it.
+    if (paused()) $('start').firstElementChild.hidden = true
   }
   requestAnimationFrame(render)
 }
 
 export function startLoop() {
-  startRooms()
   requestAnimationFrame(render)
 }

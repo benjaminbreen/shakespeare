@@ -6,6 +6,21 @@ import { buildInfo, stamp } from './scripts/build-info.mjs'
 const info = buildInfo()
 const time = new Date().toISOString()
 mkdirSync('release', { recursive: true })
+const bundle = async (input) => {
+  const out = await build({
+    configFile: false,
+    build: {
+      write: false,
+      minify: 'esbuild',
+      chunkSizeWarningLimit: 1500,
+      rollupOptions: { input, output: { format: 'iife', inlineDynamicImports: true } },
+    },
+  })
+  return out.output.find((f) => f.type === 'chunk').code
+}
+// A page opened as a file cannot load a worker from beside it, so the game
+// carries the text of the one that cuts the crowd's clothes (town/crowd/store.js).
+const tailors = await bundle('src/town/crowd/worker.js')
 for (const [source, script, cssSource] of [
   // The Rose carries its stylesheet and markup in its script, so the same
   // script can open it inside another page. Its page has no stylesheet.
@@ -14,16 +29,7 @@ for (const [source, script, cssSource] of [
   ['lab.html', 'src/lab/lab.js', 'src/lab/style.css'],
 ]) {
   if (process.argv.includes('--game') && source !== 'index.html') continue
-  const out = await build({
-    configFile: false,
-    build: {
-      write: false,
-      minify: 'esbuild',
-      chunkSizeWarningLimit: 1500,
-      rollupOptions: { input: script, output: { format: 'iife', inlineDynamicImports: true } },
-    },
-  })
-  const js = out.output.find((f) => f.type === 'chunk').code
+  const js = await bundle(script)
   const html = stamp(readFileSync(source, 'utf8'), info, time)
   const images = {}
   let licenses = readFileSync('node_modules/three/LICENSE', 'utf8')
@@ -66,6 +72,7 @@ for (const [source, script, cssSource] of [
         '<script>window.art=' +
         JSON.stringify(images) +
         ';' +
+        (source === 'index.html' ? 'window.crowdWorker=' + JSON.stringify(tailors).replaceAll('</script', '<\\/script') + ';' : '') +
         js.replaceAll('</script', '<\\/script') +
         '</script>\n<!--' +
         licenses.replaceAll('--', '—') +

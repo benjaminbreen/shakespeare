@@ -159,13 +159,30 @@ export function castAsOne(group, least = 2) {
       else for (let i = 0; i < count; i++) index[k++] = first + start + i
       o.castShadow = false
     }
+    // Sixteen bits a part is a millimetre or two across a row of houses,
+    // which no shadow shows. The mesh's own place and scale turn them back
+    // into metres.
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < position.length; i++) {
+      const axis = i % 3
+      if (position[i] < low[axis]) low[axis] = position[i]
+      if (position[i] > high[axis]) high[axis] = position[i]
+    }
+    const middle = low.map((q, a) => (q + high[a]) / 2), size = Math.max(1e-3, ...low.map((q, a) => (high[a] - q) / 2))
+    const packed = new Int16Array(points * 4)
+    for (let i = 0, j = 0; i < position.length; i += 3, j += 4)
+      for (let a = 0; a < 3; a++) packed[j + a] = Math.round(((position[i + a] - middle[a]) / size) * 32767)
+    const buffer = new T.InterleavedBuffer(packed, 4)
     const geometry = new T.BufferGeometry()
-    geometry.setAttribute('position', new T.BufferAttribute(position, 3))
+    geometry.setAttribute('position', new T.InterleavedBufferAttribute(buffer, 3, 0, true))
     geometry.setIndex(new T.BufferAttribute(index, 1))
     geometry.computeBoundingSphere()
     const mesh = new T.Mesh(geometry, caster(side))
     mesh.name = 'Shadow of the whole'
     mesh.castShadow = true
+    mesh.position.fromArray(middle)
+    mesh.scale.setScalar(size)
+    mesh.updateMatrix()
     mesh.matrixAutoUpdate = false
     group.add(mesh)
     made.push(mesh)

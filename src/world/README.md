@@ -27,10 +27,34 @@ The [street builder](../london/city.js) hands every surveyed lot to the same [ho
 
 [journey.js](journey.js) prices map journeys by walking and rowing distance. [map-book.js](map-book.js) saves discoveries, the destination and notes for each layout. [Travellers](../town/journeys.js) use the same clock and public lines. [Objects](../things/README.md) keep their addresses across crossings. Fires continue on registered surfaces when a room unloads. Unbuilt rooms and houses next door do not catch fire.
 
+## Light between the houses
+
+[radiance.js](radiance.js) works out how the town alters daylight, moonlight and lantern light. It keeps a shadow map of the houses 290 metres across, for everything past the sharp shadows round Will, and a box of light samples 1.5 metres apart. Each sample records how much sky it sees and how much light reaches it from walls, paving, windows and lanterns. All lit materials read both, because the file changes three's shared lighting code when it loads. A new material needs nothing added.
+
+The houses are taken from what already casts a shadow. Rows built by [fronts.js](../places/fronts.js) are always read from their plain version, so nothing changes in the light as the detailed one replaces it. Set `userData.moves` on a large object that travels, or it will be treated as a building.
+
+Haze thins with height and takes the colour of the sky it is seen against, so a tower stands clear of the street on a fine day and fades into the cloud in rain.
+
+[finish.js](../finish.js) adds the shade in smaller hollows, up to about a metre across: under a stall or a jetty, at the foot of a wall, round people's shoes. It is worked out from the depth of the picture at half size and then smoothed. The setting “Shade in corners” sets its strength. Shadow samples are all taken at one angle, because three's own turning of them from pixel to pixel showed as a crosshatch on smooth surfaces.
+
+The work is spread over many frames: about 1 ms on a frame that needs it, and nothing while Will stands still. The Light setting for graphics turns it off. The strength of the returned light and of the lanterns was set by eye.
+
+## Keeping the picture quick
+
+[still.js](still.js) changes how three places objects. An object that has not moved since the last frame, and whose parents have not, is not worked out again. Nothing needs to be marked as still. Code that writes to an object's `matrix` directly must set `matrixAutoUpdate = false`, as three already asks.
+
+[warm.js](../game/warm.js) builds shaders before the first frame. It goes through one frame without drawing it, notes every shader asked for, and has the graphics driver build them on its own threads. After that, anything that needs a new shader is left out of the picture for the few frames until it is ready. `window.loading.shaders` gives the number built, the number waiting and the longest wait in milliseconds.
+
+The game also waits for the crowd's clothes before its first frame. They are cut in a worker. The single-file page carries the worker's code as text, because a page opened from a file cannot load one from beside it.
+
+Solid things are drawn in five bands by distance, nearest first, so less is drawn and then covered (`setOpaqueSort` in [stage.js](../game/stage.js)).
+
 ## Checks
 
 - `npm run check -- world` checks coordinates, crossings, routes, saved state and the simulation.
 - `node tests/streets.mjs 1593 1601 379` checks the street lines and doorways against three generated layouts.
 - `node tests/atlas.mjs` exercises map controls, fast travel, notes, the green gate and reload. Add `--file` after `npm run build` to test the standalone game.
 - `node tests/streaming.mjs` and `node tests/road-life.mjs` check return visits, travellers, carried objects and fires.
+- `node tests/loading.mjs` checks that no step of the opening is long, that the first frame has its people and shaders, and how much memory the town's shapes take. `node tests/world/still.mjs` checks that still objects are left alone and stand where three would put them.
+- `node tests/street-light.mjs` reads the stored light on Cheapside by day and night and at Smithfield.
 - `node tests/strand.mjs`, `node tests/bridge.mjs`, `node tests/swimming.mjs` and `node tests/east.mjs` cover the shore, bridge, river and country road.

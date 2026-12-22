@@ -1,6 +1,6 @@
 // Surface finish shared by every figure. The values follow the Skin & cloth
 // settings, so a change in the menu shows on the next frame.
-import { InterleavedBuffer, InterleavedBufferAttribute, ShaderChunk } from 'three'
+import { InterleavedBuffer, InterleavedBufferAttribute, ShaderChunk, Vector4 } from 'three'
 import { S, settings } from '../settings.js'
 
 export const look = Object.fromEntries(Object.entries(S.look).map(([key, value]) => [key, { value }]))
@@ -14,6 +14,29 @@ export const kinds = { cloth: 0, velvet: 1, linen: 2, leather: 3, metal: 4, skin
 // rotation reads as a stationary weave across skin. Keep the same samples
 // at one angle on figures only, leaving the scene's shadow chunk alone.
 const figureShadows = ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', '0.125')
+// How wet a figure is (see wet.js). Everybody is dry but Will, whose
+// materials are his own and carry a `damp` of theirs:
+//   x  how much water is in the cloth, 0 to 1
+//   y  0 if it came from the river, 1 if from the sky
+//   z  how much still runs off
+//   w  a clock for the runs
+// Cloth dries from the shoulders down, for the water sinks to the hems. Rain
+// wets it from the shoulders.
+const dry = { value: new Vector4() }
+export const addDamp = (shader, material) => void (shader.uniforms.damp = material?.damp ?? dry)
+export const dampPatterns = `
+uniform vec4 damp;
+float dampAt(vec3 at){
+  if(damp.x<.001) return 0.;
+  float up=clamp(at.y/1.7,0.,1.);
+  float late=mix(.12+.7*up,.82-.7*up,damp.y)+.3*(clothNoise(at.xy*9.+at.z*7.)-.5);
+  return smoothstep(late-.2,late+.12,damp.x*1.2);
+}
+// Wet cloth lets the light in and gives less of it back.
+vec3 dampen(vec3 c,float much,float dark){
+  return mix(c,max(vec3(0.),mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.22))*dark,much);
+}
+`
 export function addLook(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', figureShadows)
   for (const [key, uniform] of Object.entries(look))
@@ -26,6 +49,30 @@ vec3 skinTone(vec3 c){
   // Pull an orange skin toward a paler, pinker one as the strength falls.
   float y=dot(c,vec3(.3,.59,.11));
   return mix(vec3(y)*vec3(1.035,.985,.955),c,lookSkinTone);
+}
+`
+
+// Light on skin beyond the plain diffuse term, for faces and hands alike.
+// Light that enters where the sun strikes comes out a little farther round,
+// redder for the distance, so the edge of the shade is warm and soft. A
+// thin film of oil gives a second, tighter highlight, and the down on the
+// cheek catches the sky at the turn of the face.
+export const skinPatterns = `
+vec3 skinLight(vec3 albedo,vec3 n,vec3 v,vec3 l,vec3 sun,vec3 open,vec3 ambient,float oil){
+  float ndl=dot(n,l), nv=clamp(dot(n,v),0.,1.);
+  const vec3 w=vec3(.32,.15,.09);
+  vec3 wrap=clamp((ndl+w)/(1.+w),0.,1.);
+  vec3 spread=max(vec3(0.),pow(wrap,vec3(1.5))-max(ndl,0.));
+  vec3 c=albedo*RECIPROCAL_PI*mix(sun,open,.4)*spread;
+  vec3 h=normalize(l+v);
+  float f=.04+.96*pow(1.-clamp(dot(v,h),0.,1.),5.);
+  c+=sun*max(0.,ndl)*oil*f*(1.9*pow(max(0.,dot(n,h)),46.));
+  float down=pow(1.-nv,3.);
+  c+=ambient*down*vec3(.62,.55,.52);
+  // The sky lies on the brow, the bridge of the nose and the cheekbones.
+  float sky=max(0.,dot(reflect(-v,n),viewMatrix[1].xyz));
+  c+=ambient*oil*(.12+.8*down)*smoothstep(.25,.95,sky)*.5;
+  return c;
 }
 `
 
@@ -121,7 +168,7 @@ function wearOf(geometry, mesh) {
         gather = 0.7 * bell((y - 0.03) / 0.035)
       } else if (name === 'Elbow') {
         soil = 0.8 * (1 - ramp(above, 0, 0.035))
-        gather = bell((y + 0.01) / 0.05) * (0.6 + 0.4 * ramp(z, -0.01, 0.02)) + 0.7 * (1 - ramp(above, 0, 0.05))
+        gather = 0.26 + bell((y + 0.01) / 0.05) * (0.6 + 0.4 * ramp(z, -0.01, 0.02)) + 0.7 * (1 - ramp(above, 0, 0.05))
       } else if (name === 'Shoulder') {
         gather = 0.85 * bell((y + 0.3) / 0.05) + 0.6 * bell((y + 0.02) / 0.03)
       } else if (name === 'Thigh') {
@@ -130,7 +177,7 @@ function wearOf(geometry, mesh) {
       } else if (name === 'Knee') {
         // Kneeling and the mud of the street.
         soil = 0.8 * bell((y + 0.02) / 0.05) * ramp(z, 0, 0.03)
-        gather = 0.7 * bell(y / 0.05) + 0.9 * (1 - ramp(above, 0, 0.05))
+        gather = 0.09 + 0.7 * bell(y / 0.05) + 0.9 * (1 - ramp(above, 0, 0.05))
       }
     } else if (kind === kinds.skin) {
       if (name === 'Wrist') knuckle = bell((y + 0.088) / 0.008) * ramp(x * Math.sign(position.getX(i) || 1), -0.005, 0.012)
@@ -150,6 +197,31 @@ function wearOf(geometry, mesh) {
 // speaking distance. `mid` fades the weave and `fine` the nap and pores
 // before they shrink below a few pixels, `coarse` the slubs, wrinkles and
 // heathering, so nothing shimmers at a distance.
+//
+// Cloth at a bending joint. The two bones a vertex names in its skin indices
+// carry it to two places, and from those the shader finds how far the joint
+// is bent, how far along the limb the vertex lies from it, and how far
+// toward the inside of the bend. The third index marks the cloth that folds
+// (`foldsAt` in players.js). It carries no weight, and neither does the
+// second where one bone alone moves the piece.
+export const jointFold = `
+vBend=vec3(0.,1.,0.);
+#ifdef USE_SKINNING
+if(skinIndex.z>.5&&skinWeight.z==0.){
+  vec3 ya=normalize(boneMatX[1].xyz),yb=normalize(boneMatY[1].xyz);
+  float c=clamp(dot(ya,yb),-1.,1.);
+  if(c<.996){
+    float s=sqrt(1.-c*c),k=2.*(1.-c);
+    vec3 e=(yb-c*ya)/s;
+    vec4 held=bindMatrix*vec4(position,1.);
+    vec3 d=((boneMatY-boneMatX)*held).xyz/length(boneMatX[1].xyz);
+    float de=dot(d,e),dy=dot(d,ya);
+    float h=(s*de-(1.-c)*dy)/k,w=(-s*dy-(1.-c)*de)/k;
+    vBend=vec3(smoothstep(.12,.8,acos(c))*(1.-smoothstep(.05,.098,abs(h))),clamp(h,-.4,.4),clamp(-w*clamp(h/.01,-1.,1.),-.2,.2));
+  }
+}
+#endif
+`
 export const clothPatterns = `
 float clothHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float clothNoise(vec2 p){
@@ -160,11 +232,14 @@ float clothNoise(vec2 p){
 vec2 clothWeave(vec2 p,float kind,float fine,float mid,float coarse){
   vec2 r=vec2(0.);
   if(kind<.5){
-    // Wool: a twill under a soft nap, with heathered yarn.
+    // Wool: a twill all but lost under a soft, uneven nap, with heathered
+    // yarn. Fulled broadcloth and felt show no regular thread.
     float twill=.65*sin((p.x+p.y)*900.+.8*sin(p.y*1800.))+.35*sin(p.x*1800.)*sin(p.y*1800.);
-    float nap=clothNoise(p*vec2(700.,500.))-.5;
-    r.x=mid*twill*(1.-.5*fine)+fine*nap;
-    r.y=mid*.055*twill*(1.-.4*fine)+fine*.07*nap+coarse*.07*(clothNoise(p*vec2(60.,35.))-.5);
+    float bare=smoothstep(.35,.8,clothNoise(p*vec2(31.,23.)));
+    float nap=clothNoise(p*vec2(520.,330.))+.6*clothNoise(p*vec2(1100.,900.)+4.)-.8;
+    float heather=clothNoise(p*vec2(210.,60.)+8.)-.5;
+    r.x=mid*(.1+.28*bare)*twill+(.7*mid+.5*fine)*nap;
+    r.y=mid*.025*bare*twill+mid*.1*nap+(.6*mid+.4*coarse)*.13*heather;
   } else if(kind<1.5){
     // Velvet: a short pile, crushed in patches that take the light.
     float pile=clothNoise(p*1200.)-.5;

@@ -20,11 +20,10 @@ function ramp(t) {
   return t * t * (3 - 2 * t)
 }
 function makeCloth(actor) {
-  const { profile, hip, gown, satchel, root, limbs } = actor
+  const { profile, hip, gown, root, limbs } = actor
   const mesh = root.getObjectByName('Costume')
   const { position, normal, skinIndex, uv } = mesh.geometry.attributes
   const parts = mesh.skeleton.bones
-  const bag = satchel && satchel.position.clone()
   // A long cloak or gown on a man falls like a skirt; a short cloak hangs
   // from the shoulders and swings as one piece.
   const outer = profile.outer || 'none'
@@ -179,7 +178,6 @@ function makeCloth(actor) {
     capeFrom,
     capeSize,
     folds,
-    bag,
     hem,
     ring,
     radius,
@@ -215,7 +213,6 @@ export function undrape(actor) {
   const c = cache.get(actor)
   if (!c) return
   c.pending = null
-  if (c.bag) actor.satchel.position.copy(c.bag)
   for (const f of c.folds) for (const v of f.verts) c.position.setXYZ(v.k / 3, v.x, v.y, v.z)
   for (const v of c.vertices) {
     c.position.setXYZ(v.k / 3, v.x, v.y, v.z)
@@ -338,8 +335,6 @@ function init(actor, state) {
   return {
     yaw: actor.root.rotation.y,
     hipX: actor.hips.position.x,
-    hipY: actor.hips.position.y,
-    rise: 0,
     vx: state.vx || 0,
     vz: state.vz || 0,
     sway: spring(),
@@ -348,9 +343,6 @@ function init(actor, state) {
     flutter: spring(),
     left: spring(),
     right: spring(),
-    bagSide: spring(),
-    bagBack: spring(),
-    bagLift: spring(),
     pressures: Array.from({ length: sides }, spring),
     kneeDrive: Array(sides * rows).fill(0),
     sleeves: [spring(), spring()],
@@ -621,31 +613,6 @@ export function drape(actor, state, dt) {
   const sway = pull(p.sway, sail * wx - across * drag - 0.12 * slide, -gain * ax, c.tempo, 0.22, dt)
   const trail = pull(p.trail, sail * wz - velocity * drag, -gain * az, c.tempo, 0.24, dt)
   const flutter = pull(p.flutter, hit, 0, 18, 1.2, dt)
-  if (actor.satchel) {
-    const bag = actor.satchel
-    // A leather strap carries the bag on the left hip. Accelerating pulls
-    // the flap back; the body arrests the return swing at the belt.
-    const rock = actor.spine.rotation.y
-    const loose = S.motion.satchel
-    const side =
-      loose * pull(p.bagSide, -0.18 * turn - 0.35 * across - 8 * shift - 2 * rock, -2.17 * ax, 13, 1, dt)
-    const back = loose * pull(p.bagBack, velocity * 0.16 + 0.65 * hit + abs(rock), 1.42 * az, 12, 1, dt)
-    // The belt catches the weight a beat after the hips rise. An impact
-    // drives the bag outwards, then its weight pulls the strap taut again.
-    const rise = clamp((actor.hips.position.y - p.hipY) / max(dt, 0.002), -1.2, 1.2)
-    const lift = loose * pull(p.bagLift, 0.011 * hit, 0.24 * (p.rise - rise), 17, 0.017, dt)
-    p.rise = rise
-    p.hipY = actor.hips.position.y
-    bag.position.copy(c.bag)
-    bag.position.x += 0.044 * side
-    bag.position.z -= 0.035 * max(0, back) + 0.014 * abs(side)
-    bag.position.y += 0.014 * side * side + 0.025 * max(0, back) + lift
-    bag.rotation.z += 0.29 * side
-    bag.rotation.y += 0.16 * side + 0.14 * spin
-    bag.rotation.x += 0.32 * back + 3 * lift
-    // The exposed tip tends to stay upright as the flap kicks back.
-    if (actor.pen) actor.pen.rotation.x = actor.pen.flex.pitch.x - 0.17 * back - 4 * lift
-  }
   if (c.cloak.length) {
     // The cape lags a change of pace or direction and streams back a
     // little as the wearer walks, lifting at the hem as it swings.

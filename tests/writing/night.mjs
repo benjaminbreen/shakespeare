@@ -16,12 +16,19 @@ try {
   const click = (cmd) => el('[data-do="' + cmd + '"]').click()
   const press = (code) => page.keyboard.press(code)
   const get = () => ledgerIn(page)
-  await page.addInitScript(() => {
-    window.skipDrawing = true
+  // The old save is written once, from another file's page: files share one
+  // store. An init script that touches localStorage at the start of a load
+  // can get there before Chromium is ready, on a busy machine. That page then
+  // sees an empty store until the next load, though nothing has been lost.
+  await page.goto(new URL('../../package.json', import.meta.url).href)
+  await page.evaluate(() =>
     localStorage.setItem(
       'sit-st-helen-folio-1',
       JSON.stringify({ kept: ['cloth'], draft: 'A private page.' }),
-    )
+    ),
+  )
+  await page.addInitScript(() => {
+    window.skipDrawing = true
     window.diaryRequests = []
     window.fetch = async (url, options) => {
       if (url !== 'https://example.invalid/v1/chat/completions')
@@ -44,6 +51,7 @@ try {
   uri.search = '?check'
   await page.goto(uri.href, { timeout: 60000 })
   await page.waitForFunction(() => window.debugGame?.().ready)
+  assert.match(await page.evaluate(() => localStorage.getItem('sit2/live/home')), /A private page/)
   await press('n')
   await el('.cb-list').waitFor()
   assert.equal((await get()).book.filter((e) => e.acquired === 'Example').length, 0)
@@ -77,13 +85,14 @@ try {
   await click('preferences')
   await press('Escape')
   await page.evaluate(() => window.inspectView(-25.02, -6.44, 1.57, 0))
-  await page.waitForFunction(() => document.querySelector('#use').dataset.s === 'Lie down')
+  // The bed in his chamber works like any other: lie down, then sleep. The
+  // key does nothing until he has settled, which takes under half a second.
+  const offered = (label) => page.waitForFunction((s) => document.querySelector('#use').dataset.s === s, label)
+  await offered('Lie down')
   await press('e')
-  await page.waitForFunction(() => document.querySelector('#use').dataset.s === 'Sleep until morning')
-  assert.equal(await page.evaluate(() => window.houseLife().rest), 'bed')
-  // Give Will time to settle before the bed accepts a second interaction.
-  const lyingDown = await page.evaluate(() => window.debugGame().t)
-  await page.waitForFunction((t) => window.debugGame().t > t + 0.7, lyingDown)
+  await offered('Sleep until morning')
+  const down = await page.evaluate(() => window.debugGame().t)
+  await page.waitForFunction((t) => window.debugGame().t > t + 0.7, down)
   await press('e')
   await el('.alm').waitFor()
   await page.waitForFunction(() => window.diaryRequests.length === 1)

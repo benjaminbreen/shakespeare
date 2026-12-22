@@ -130,11 +130,16 @@ const harry = (await hillActors()).find((a) => a.name === 'Harry')
 check(!!harry, 'Harry is on the wharf')
 let talked = ''
 if (harry) {
-  await game.goto('Harry', { within: 0.95, limit: 20 })
-  const [x, , z] = (await game.state()).p
-  const target = (await hillActors()).find((a) => a.name === 'Harry')
-  await game.set({ yaw: Math.atan2(target.x - x, z - target.z) })
-  const prompt = await game.prompt()
+  let prompt = ''
+  // A wagon may be crossing between them. Then he waits for it and goes on.
+  for (let i = 0; i < 4 && !prompt.includes('Harry'); i++) {
+    if (i) await game.seconds(4)
+    await game.goto('Harry', { within: 0.95, limit: 20 })
+    const [x, , z] = (await game.state()).p
+    const target = (await hillActors()).find((a) => a.name === 'Harry')
+    await game.set({ yaw: Math.atan2(target.x - x, z - target.z) })
+    prompt = await game.prompt()
+  }
   if (prompt.includes('Harry')) {
     await game.key('e', 4)
     talked = await game.panel()

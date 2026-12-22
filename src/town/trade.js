@@ -101,13 +101,15 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     lastSpeed, lastHeading, surge = 0, lag = 0,
     bowPhase = 0,
     alarmPhase = 0
-  function setLoaded(value) {
-    if (!cargo || (started && !!value === loaded)) return
+  // `sudden`: the goods have been knocked out of their hands (drops.js).
+  function setLoaded(value, sudden = false) {
+    if (!cargo || (started && !!value === loaded && !sudden)) return
     loaded = !!value
-    if (started && delivery) handing = 0
+    if (started && delivery && !sudden) handing = 0
     else {
       cargo.visible = loaded
       grip = loaded ? 1 : 0
+      handing = 1
     }
     started = true
   }

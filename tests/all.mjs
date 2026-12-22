@@ -52,6 +52,7 @@ const groups = {
     ['agility', node('agility.mjs')],
     ['camera', node('camera.mjs')],
     ['finish', node('finish.mjs')],
+    ['street-light', node('street-light.mjs')],
     ['masonry', node('masonry.mjs')],
     ['magpie', node('magpie.mjs', '--file')],
     ['light-fingers', node('light-fingers.mjs', '--file')],
@@ -62,6 +63,8 @@ const groups = {
     ['hearing', node('hearing.mjs')],
     ['sound-scenes', node('sound-scenes.mjs')],
     ['web', node('web.mjs')],
+    // Opens in slices, dressed and with its shaders built; vertices packed.
+    ['loading', node('loading.mjs')],
     ['title', node('title.mjs')],
     ['front', node('front.mjs')],
     ['south', node('south.mjs')],
@@ -81,6 +84,8 @@ const groups = {
     ['west-paths', node('west-paths.mjs', '--bounds')],
     ['street', node('street.mjs')],
     ['encounters', node('encounters.mjs')],
+    // A theft seen and unseen, the constable, and a change of hat.
+    ['trouble', node('trouble.mjs')],
   ],
   // Scripted playtests.
   plays: each('plays', '.play').map((f) => ['play-' + f.slice(0, -5), node('play.mjs', 'tests/plays/' + f)]),

@@ -12,10 +12,10 @@ import { contact } from '../inn.js'
 import { clamp, delta, smooth, DT } from './encounter.js'
 import { S } from '../settings.js'
 
-const { sin, cos, abs, max, PI } = Math
+const { sin, cos, abs, min, max, PI } = Math
 const mix = (a, b, t) => a + (b - a) * t
 const vec = (...a) => new T.Vector3(...a)
-function bookStack() {
+export function bookStack() {
   const g = new T.Group()
   const batch = new Batch()
   batch.frame.makeBasis(vec(0, 0, -1), vec(-1, 0, 0), vec(0, 1, 0))
@@ -120,6 +120,17 @@ export function hold(limb, x, y, z, weight) {
   elbow.rotation.set(mix(elbow.rotation.x, pitch, weight), 0, 0)
   wrist.rotation.y = mix(wrist.rotation.y, -0.29 * d, weight)
 }
+// Turn a held hand so that the fingers and the palm face these ways, in
+// chest space.
+function turnHand({ shoulder, elbow, wrist, d }, fingers, palm, weight) {
+  const y = fingers.normalize().negate()
+  const x = palm.multiplyScalar(-d)
+  x.addScaledVector(y, -x.dot(y)).normalize()
+  const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, vec().crossVectors(x, y)))
+  wrist.quaternion.slerp(q.premultiply(shoulder.quaternion.clone().multiply(elbow.quaternion).invert()), weight)
+}
+// Like `pulse`, but held between b and c.
+const spell = (t, a, b, c, e) => smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (e - c)))
 export const pulse = (t, a, b, c) => smooth((t - a) / (b - a)) * (1 - smooth((t - b) / (c - b)))
 
 // The shoulder nearest the obstacle draws back. The other arm opens
@@ -304,7 +315,12 @@ function swimPose(actor, s, dt, w) {
 }
 
 export function pose(f, s, marks = false) {
-  const { actor: a, shadow, soles, books, body } = f
+  const { actor: a, shadow, soles, body } = f
+  // Books knocked from the arms are on the ground, until they are being
+  // gathered back into them (town/drops.js, which also asks for a stoop).
+  const books = f.books && (f.books.visible || s.dropped?.cradle) ? f.books : null
+  const stoop = s.dropped?.stoop || 0, peer = s.dropped?.peer || 0
+  body.crouch = 0.22 * stoop
   const { hips, spine, head, limbs, root, profile: d } = a
   root.visible = shadow.visible = true
   root.position.set(s.x, 0, s.z)
@@ -357,6 +373,31 @@ export function pose(f, s, marks = false) {
   const occupied =
     a.attention?.other || !S.motion.habits || s.handsBusy || s.freeFeet || s.speed > 0.09 || jolt || press || t < 1.86 || s.prep > 0.04
   body.still = occupied || !a.satchel ? 0 : (body.still || 0) + dt
+  // Out of the river and standing at last, he shakes the water from his
+  // hair and wrings out the skirts of his doublet, before anything else.
+  // Moving off breaks it short, and he takes it up again when he stops.
+  const damp = a.wet?.due && a.wet.run > 0.04 ? a.wet : null
+  if (damp && !occupied && s.speed < 0.06) damp.act += dt
+  else if (damp && damp.act < 4.9) damp.act = min(damp.act, damp.act < 2 ? 0 : 2)
+  if (damp?.act > 5) damp.due = false
+  const busy = damp && !occupied ? damp.act : 0
+  if (busy) body.still = 0
+  // A long run leaves him blown. When he stops he bends with his hands on
+  // his thighs until he has his breath. Standing about in wet clothes, he
+  // hugs himself and shivers.
+  if (a.satchel) {
+    const running = s.speed > 3.6 && !s.freeFeet
+    body.blown = clamp((body.blown || 0) + (running ? dt / 11 : -dt / 13))
+    if (occupied || busy || s.speed > 0.06) body.spent = body.blown > 0.62 && !busy ? 0 : null
+    else if (body.spent != null) body.spent += dt
+    // Being jostled only makes the shiver wait.
+    if (s.speed > 0.09 || !(a.wet?.cloth > 0.42) || a.wet.sky) body.cold = 0
+    else if (!occupied && !busy && (body.spent ?? 9) > 4.2) body.cold = (body.cold || 0) + dt
+  }
+  const puffed = body.spent != null ? spell(body.spent, 0.2, 0.85, 2.7, 4.1) : 0
+  const chill = body.cold && !occupied && !busy ? spell(body.cold % 11.5, 1.2, 1.9, 4.4, 5.3) : 0
+  if (puffed || body.cold) body.still = 0
+  const wetHair = pulse(busy, 0.55, 0.85, 1.75), wetCloth = spell(busy, 2, 2.6, 4, 4.8)
   const rest = body.still % 25.3
   const survey = pulse(rest, 1.85, 2.68, 4.78) - pulse(rest, 15.4, 16.17, 17.9)
   const pick = pulse(rest, 5.14, 5.93, 7.21)
@@ -371,6 +412,10 @@ export function pose(f, s, marks = false) {
   body.pick = settle(body.pick, pick)
   body.ponder = settle(body.ponder, ponder)
   body.jacket = settle(body.jacket, jacket)
+  body.shake = settle(body.shake, wetHair)
+  body.wring = settle(body.wring, wetCloth)
+  body.puffed = settle(body.puffed, puffed)
+  body.chill = settle(body.chill, chill)
   const look = s.look * (1 - (a.attention?.weight || 0))
   const glance = clamp(
     0.48 * look +
@@ -401,7 +446,7 @@ export function pose(f, s, marks = false) {
     vz: s.dz,
     speed: s.speed,
     skid: s.motion?.skid,
-    landing: s.motion?.land && s.motion.leap !== 'land' ? s.motion.side : 0,
+    landing: s.motion?.land && s.motion.leap !== 'land' ? s.motion.side : s.landing || 0,
     clock: s.clock,
     run: s.run,
     hit,
@@ -409,11 +454,12 @@ export function pose(f, s, marks = false) {
       (brace ? 0.031 * impact : 0) +
       watch * (highGuard ? 0.045 : 0.017) +
       (s.motion?.compress || 0) +
+      0.34 * stoop +
       press * (0.024 + 0.096 * low),
   })
   // Books held before the chest, or a trade's wares, shorten the step,
   // still the arms and keep the walker from leaning into the load.
-  a.bearing.load = books ? 1 : s.loaded && f.task?.cargo ? 0.7 : 0.83 * press
+  a.bearing.load = books ? 1 : s.loaded && f.task?.cargo?.visible ? 0.7 : 0.83 * press
   const speed = s.speed * (1 - 0.72 * hit)
   if (s.face && t > 1.52 && watch < 0.12) Object.assign(act, s.face)
   if (s.props) takeWeight(s, a, body, act)
@@ -431,6 +477,8 @@ export function pose(f, s, marks = false) {
   const direction = cos(local)
   const sway = sin(local)
   spine.rotation.x +=
+    // Bent over to pick something up, or looking down at it.
+    0.78 * stoop + 0.07 * peer +
     watch * (highGuard ? 0.12 : -0.056) +
     S.motion.lean * clamp(s.lean * 0.085 - 0.084 * body.brake, -0.15, 0.15) +
     (brace ? 0.35 : direction * (0.36 + loose * 0.55)) * impact +
@@ -445,6 +493,7 @@ export function pose(f, s, marks = false) {
   spine.rotation.z +=
     -0.52 * impact * sway + 0.19 * sway * recover - side * 0.09 * impact - S.motion.lean * 0.17 * s.turn * s.run
   head.rotation.x +=
+    0.34 * peer - 0.12 * stoop +
     watch * (highGuard ? 0.1 : -0.051) +
     surprise * (brace ? 0.17 : -0.17) +
     0.22 * recover +
@@ -462,6 +511,32 @@ export function pose(f, s, marks = false) {
   head.rotation.x += 0.21 * body.pick + 0.137 * body.jacket - 0.092 * body.ponder
   head.rotation.y += 0.43 * body.survey - 0.25 * body.pick + 0.19 * body.ponder
   head.rotation.z += 0.072 * body.ponder - 0.053 * body.jacket
+  if (body.shake > 0.004) {
+    const swing = sin(s.clock * 24)
+    head.rotation.y += 0.62 * body.shake * swing
+    head.rotation.z += 0.16 * body.shake * sin(s.clock * 24 - 0.9)
+    head.rotation.x += 0.3 * body.shake
+    spine.rotation.y += 0.13 * body.shake * sin(s.clock * 24 - 1.3)
+    spine.rotation.x += 0.16 * body.shake
+  }
+  if (body.wring > 0.004) {
+    spine.rotation.x += 0.27 * body.wring
+    spine.rotation.y += 0.09 * body.wring
+    head.rotation.x += 0.26 * body.wring
+  }
+  if (body.blown > 0.03) {
+    // The chest heaves, faster the harder he ran.
+    const heave = body.blown * (1 - 0.7 * clamp(s.speed / 2)) * sin(s.clock * (5.2 + 3 * body.blown))
+    spine.rotation.x += 0.44 * body.puffed + 0.034 * heave
+    head.rotation.x += -0.27 * body.puffed - 0.05 * heave
+    for (const l of limbs) l.shoulder.rotation.z += 0.05 * l.d * heave
+  }
+  if (body.chill > 0.004) {
+    const tremor = body.chill * (0.6 + 0.4 * sin(s.clock * 3.1))
+    spine.rotation.x += 0.13 * body.chill + 0.008 * tremor * sin(s.clock * 71)
+    spine.rotation.z += 0.012 * tremor * sin(s.clock * 63)
+    head.rotation.x += 0.15 * body.chill + 0.014 * tremor * sin(s.clock * 77)
+  }
   if (books) {
     const guard = clamp(0.25 * watch + 0.67 * impact + 0.74 * recover + 0.26 * attention)
     const carry = smooth(s.speed / 1.8)
@@ -493,6 +568,25 @@ export function pose(f, s, marks = false) {
     if (a.satchel && !s.handsBusy && !s.freeFeet && !r) {
       if (sign < 0 && body.pick > 0.002) {
         hold(l, -0.261, 0.028, -0.112, body.pick * 0.82)
+      } else if (body.wring > 0.004) {
+        // The hem of the doublet between his fists, one turning on the other.
+        const turn = sin(s.clock * 5.2)
+        hold(l, 0.052 * sign, 0.03 + 0.012 * turn * sign, 0.262, body.wring)
+        wrist.rotation.x += body.wring * (0.5 * turn * sign - 0.2)
+        l.grasp?.(1.02 * body.wring + 0.5 * (1 - body.wring), 0)
+      } else if (body.puffed > 0.004) {
+        const at = vec(0.108 * sign, -0.205, 0.128).sub(spine.position).applyQuaternion(spine.quaternion.clone().invert())
+        hold(l, at.x, at.y, at.z, body.puffed)
+        l.grasp?.(0.45, 0)
+      } else if (body.chill > 0.004) {
+        // Arms crossed close, each hand rubbing the other arm.
+        const rub = 0.014 * sin(s.clock * 8.5) * body.chill
+        hold(l, -0.112 * sign, 0.225 + 0.03 * sign + rub * sign, 0.176 + 0.024 * sign, body.chill)
+        turnHand(l, vec(-0.9 * sign, 0.28, -0.42), vec(0, 0.1, -1), body.chill)
+        l.grasp?.(0.36, 0)
+      } else if (body.shake > 0.004) {
+        shoulder.rotation.z += 0.34 * sign * body.shake
+        elbow.rotation.x -= 0.3 * body.shake
       } else if (sign > 0 && body.ponder > 0.002) {
         const chin = vec(0.052, -0.112, 0.165).applyQuaternion(head.quaternion).add(head.position)
         hold(l, chin.x + 0.008 * sin(13 * rest), chin.y - 0.013 + 0.014 * sin(9 * rest), chin.z, body.ponder)

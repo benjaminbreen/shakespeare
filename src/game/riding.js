@@ -20,6 +20,7 @@ import * as T from 'three'
 import { G, PI, sin, cos, hypot, min, max, clamp } from './session.js'
 import { say } from './panels.js'
 import { regard } from './camera.js'
+import { hang } from '../players/satchel.js'
 import { nearestHorse } from '../creatures/mounts.js'
 import { astride } from '../creatures/carter.js'
 import { limitsFor, inside } from '../world/limits.js'
@@ -243,5 +244,7 @@ export function seat(dt) {
   const m = G.mount
   if (!m || !m.steed.alive || !m.steed.seat(out)) return
   m.pose.ride(G.t, dt, out.seat, m.steed.a, out.feet, out.hands, out.knees, { look: regard(), ...G.thief?.face })
+  // His satchel jogs with the trot.
+  hang(G.will, dt)
   G.avatarShade.visible = false
 }

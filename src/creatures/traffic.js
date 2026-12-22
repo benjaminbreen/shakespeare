@@ -11,11 +11,16 @@ import { cartHarness, packHarness, ridingHarness } from './harness.js'
 import { leaderSteps } from './carter.js'
 import { distant } from '../town/distant.js'
 import { rng } from '../motion.js'
-import { blocked } from '../places/place.js'
+import { blocked } from '../world/solids.js'
+import { stir } from '../london/stir.js'
 
 const { sin, cos, abs, max, min, hypot, atan2, ceil, floor, sqrt } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 const angle = (a) => atan2(sin(a), cos(a))
+
+// Checks that walk Will on fixed routes can ask for empty roads (README.md).
+// The surveyed streets (london/animals/street.js) ask here too.
+export const quiet = () => typeof location !== 'undefined' && /[?&]traffic=off/.test(location.search)
 
 // A route as a smooth line, measured along its length.
 export function course(points) {
@@ -182,6 +187,7 @@ export function* prepareTraffic(root, plan) {
       spec,
       model,
       load,
+      goods: rig.goods,
       gait: rider(model),
       wagon,
       man,
@@ -664,6 +670,17 @@ export function* prepareTraffic(root, plan) {
       const t = teams[i]
       if (t.hide || t.state === 'off') return
       t.shy = { until: clock + time, side }
+      // A pack horse starting shakes something out of its load.
+      if (t.kind === 'pack' && clock > (t.spilt || 0)) {
+        t.spilt = clock + 30
+        const panniers = t.load === 'panniers'
+        const x = t.x - cos(t.a) * 0.45 * side, z = t.z + sin(t.a) * 0.45 * side
+        // What the pannier on that side holds (harness.js).
+        const goods = t.goods?.[side > 0 ? -1 : 1] || 'cabbage'
+        const items = panniers ? [goods, goods, goods] : ['load:knot:0']
+        stir.emit({ kind: 'drop', x, y: ground(t.x, t.z) + 1.05 * t.size, z, a: t.a, t: clock, items, size: panniers ? 1 : 1.3, vx: -cos(t.a) * 0.8 * side, vz: sin(t.a) * 0.8 * side, by: t, r: 10 })
+        if (panniers) stir.emit({ kind: 'spill', x, z, t: clock, food: goods + 's', until: clock + 30, r: 12, by: 'drop' })
+      }
       t.gait.toss?.(clock)
       if (emit) emit('snort', { x: t.x + sin(t.a) * t.model.nose * t.size, z: t.z + cos(t.a) * t.model.nose * t.size })
     },

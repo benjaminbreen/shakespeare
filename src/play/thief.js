@@ -171,7 +171,7 @@ export function lightFingers(g, scene) {
   const kit = visualPool(scene)
   const arc = stone(kit.root)
   const record = { lifts: 0, losses: 0, chain: 0, best: 0, day: -1, empty: [], ...stores.read() }
-  let seed, here, spots, bag, target, action, last, rest, cooldown, cast, gaze, exposure, safe, toast, alarm
+  let seed, here, spots, bag, target, action, last, rest, cooldown, cast, gaze, exposure, safe, toast, alarm, cried
   const pockets = new Map(),
     witnesses = new Map()
   const mover = () => g.walker
@@ -192,6 +192,7 @@ export function lightFingers(g, scene) {
     spots = []
     target = last = cast = action = toast = gaze = null
     rest = cooldown = exposure = safe = alarm = 0
+    cried = false
     arc(null)
   }
   function enter() {
@@ -200,8 +201,6 @@ export function lightFingers(g, scene) {
     const day = clock.day()
     if (record.day !== day) {
       const played = record.day >= 0
-      if (record.day >= 0 && day > record.day && g.writing.purse().heat)
-        g.writing.takings([], -min(100, 20 * (day - record.day)), 'lay low until morning')
       record.day = day
       record.empty = []
       if (played) write()
@@ -371,19 +370,38 @@ export function lightFingers(g, scene) {
     for (const spot of pockets.values()) check(spot)
     if (heist?.guard.danger || heist?.guard.locked || heist?.done) target = null
   }
-  function caught(name) {
-    const lost = goods().length
+  // Someone saw his hand and cried out. If the owner, a guard or the witness
+  // can reach him, they have the goods back at once. A step or two further
+  // off he has the goods still and must get clear. What is known of it
+  // afterwards is kept in src/game/trouble.js.
+  function caught(name, viewer = null) {
+    const spot = action?.spot || goods().at(-1)
+    const lost =
+      !viewer ||
+      !!here.household ||
+      !goods().length ||
+      viewer.name === spot.item.owner ||
+      range(viewer.at, g.p) < 1.9 ||
+      (spot.actor ? range(spot.actor.root.position, g.p) < 1.7 : false)
     record.losses++
     record.chain = 0
     write()
-    g.writing.takings([], 16, 'was caught stealing by ' + name)
-    action = last = null
-    bag = []
+    g.writing.takings([], 0, 'was seen stealing by ' + name)
+    const had = goods().length
+    action = null
     rest = 2.3
     alarm = 1.95
     exposure = safe = 0
+    if (lost) {
+      last = null
+      bag = []
+    } else {
+      cried = true
+      last = { x: g.p.x, z: g.p.z }
+    }
     streetSound('whistle', 0.82, 0)
-    message('Caught by ' + name + (lost ? '  ·  Goods lost' : '') + '  ·  Suspicion +16', true, 2.4)
+    message(lost ? 'Caught by ' + name + (had ? '  ·  Goods lost' : '') : name + ' saw you  ·  Get clear', true, 2.4)
+    g.trouble?.theft(viewer || { id: 'guard-' + name, name }, spot && { ...spot.item, actor: !!spot.actor || spot.item.pence >= 12 }, lost)
   }
   function keep(clean = true) {
     const secured = goods()
@@ -394,7 +412,7 @@ export function lightFingers(g, scene) {
     record.best = max(record.chain, record.best)
     const result = g.writing.takings(
       items,
-      clean ? -2 : 10,
+      0,
       'stole ' + items.map((i) => i.entry?.title || i.label).join(', ') + ' in ' + here.name,
     )
     const title = result.leaves[0] || items[0].label
@@ -409,6 +427,7 @@ export function lightFingers(g, scene) {
       )
     bag = []
     last = null
+    cried = false
     safe = exposure = 0
     write()
     streetSound(result.coins ? 'coin' : 'paper', 0.94, 0)
@@ -467,13 +486,20 @@ export function lightFingers(g, scene) {
   }
   function escape(dt) {
     if (here.heist || (!action && !bag.length)) return
+    // They have cried out already. He keeps what he can carry out of sight.
+    if (cried && !action) {
+      safe = gaze ? 0 : safe + dt
+      exposure = 0
+      if (safe > 1.2 && range(last, g.p) > 7) keep(false)
+      return
+    }
     const heat = g.writing.purse().heat
     const speed = quiet() ? 0.87 : 1.15
     if (gaze) {
       const close = range(gaze.at, g.p) < 1.65
       exposure += dt * (close ? 0.78 : 0.59) * gaze.seen * speed * (1 + heat * 0.007)
       safe = 0
-      if (exposure >= 1) return caught(gaze.name)
+      if (exposure >= 1) return caught(gaze.name, gaze)
     } else {
       exposure = max(0, exposure - dt * 0.93)
       if (!action && quiet() && g.moving < 0.16) safe += dt
@@ -553,6 +579,7 @@ export function lightFingers(g, scene) {
     arc(cast)
   }
   function update(dt) {
+    g.trouble?.update(dt)
     if (here !== g.place || (!here.heist && record.day !== clock.day() && !action && !bag.length)) enter()
     if (g.mode || g.ride) {
       kit.root.visible = !g.ride
@@ -591,11 +618,13 @@ export function lightFingers(g, scene) {
   }
   function offers(offer, prior) {
     if (!here || rest || action || !target || g.ride || here.heist?.done) return
-    if (!quiet() && !here.heist) return
+    if ((!quiet() && !here.heist) || g.trouble?.line?.danger) return
     // Crouching also reveals gestures and lets Will listen at a shutter.
     // Keep those actions, and let a watched conversation start safely.
     if (/^Watch .*hands$|^Listen (at the hatch|to the bargain)$/.test(prior)) return
     if (here.household && gaze && prior?.startsWith('Talk to ')) return
+    // They know what he is, and keep a hand on it.
+    if (target.actor && g.trouble?.wary(target.id)) return
     if (
       prior &&
       (target.facing ||
@@ -613,6 +642,7 @@ export function lightFingers(g, scene) {
     if (!here || g.mode || g.ride) return
     if (action) return { text: action.spot.item.label, meter: min(1, action.q) }
     if (toast) return toast
+    if (g.trouble?.line) return g.trouble.line
     if (here.heist) {
       if (target?.boxed && locked()) return { text: 'Locked  ·  Try Ned’s belt or the gallery' }
       if (target && !target.actor && target.deck) return { text: 'Hidden on the ' + target.deck }
@@ -626,8 +656,10 @@ export function lightFingers(g, scene) {
             ? 'Keep still…'
             : 'Move away or hide for a moment',
         danger: !!gaze,
-        meter: exposure || min(1, safe / 2.65),
+        meter: exposure || min(1, safe / (cried ? 1.2 : 2.65)),
       }
+    if (quiet() && target?.actor && g.trouble?.wary(target.id))
+      return { text: target.item.owner + ' keeps a hand on ' + (target.item.kind === 'purse' ? 'the purse' : 'it') }
     if (aside.hint) return aside.hint
     if (quiet() && target?.facing)
       return { text: 'Get behind ' + target.item.owner + ' or draw their eye away' }
@@ -686,6 +718,15 @@ export function lightFingers(g, scene) {
     has,
     keep,
     caught,
+    // What he holds is taken back. Returns how many things there were.
+    drop() {
+      const had = goods().length
+      if (!here?.heist) bag = []
+      last = action = null
+      cried = false
+      safe = exposure = 0
+      return had
+    },
     canToss,
     get locked() {
       return locked()

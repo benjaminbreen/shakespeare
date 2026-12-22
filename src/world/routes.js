@@ -128,7 +128,52 @@ export function walkNetwork(streets) {
     }
     return null
   }
-  return { route, snap: point => nearest(point)?.point ?? null }
+
+  // How far every place lies from one point along the streets, out to
+  // `limit` metres. The answer is a question that can be asked again and
+  // again: given a point, the length of the walk there, or Infinity.
+  function reach(from, limit = Infinity) {
+    const start = nearest(from), costs = new Map(), queue = []
+    if (!start) return () => Infinity
+    const off = distance(from, start.point)
+    function offer(to, cost) {
+      if (cost > limit || cost >= (costs.get(to) ?? Infinity)) return
+      costs.set(to, cost)
+      let i = queue.length
+      while (i && queue[i - 1].cost < cost) i--
+      queue.splice(i, 0, { to, cost })
+    }
+    for (const to of start.edge.ends) offer(to, off + distance(start.point, to.point))
+    while (queue.length) {
+      const { to, cost } = queue.pop()
+      if (cost > costs.get(to)) continue
+      for (const link of to.links) offer(link.to, cost + distance(to.point, link.to.point))
+    }
+    return (point, hit = nearest(point)) => {
+      if (!hit) return Infinity
+      const aside = distance(point, hit.point)
+      let best = hit.edge === start.edge ? off + distance(start.point, hit.point) : Infinity
+      for (const end of hit.edge.ends) best = Math.min(best, (costs.get(end) ?? Infinity) + distance(end.point, hit.point))
+      return best + aside
+    }
+  }
+  // Points of the streets whose walk from here is between `lo` and `hi`
+  // metres, one every `step` metres.
+  function spread(from, lo, hi, step = 7) {
+    const walk = reach(from, hi), out = []
+    for (const edge of edges) {
+      const l = Math.sqrt(edge.length2)
+      // Too far off to be worth a question.
+      const n = (edge.a[0] + edge.b[0]) / 2, e = (edge.a[1] + edge.b[1]) / 2
+      if (distance([n, e], from) > hi + l / 2) continue
+      for (let k = 0, m = Math.max(1, Math.round(l / step)); k < m; k++) {
+        const point = along(edge, (k + 0.5) / m), d = walk(point, { edge, point })
+        if (d >= lo && d <= hi) out.push({ point, walk: d })
+      }
+    }
+    return out
+  }
+  return { route, reach, spread, nearest, snap: point => nearest(point)?.point ?? null }
 }
 
-export const { route, snap } = walkNetwork(roads)
+export const { route, reach, spread, nearest, snap } = walkNetwork(roads)

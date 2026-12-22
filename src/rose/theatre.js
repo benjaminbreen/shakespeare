@@ -6,6 +6,7 @@ import { footings } from './footings.js'
 import { skyFragment } from '../sky.js'
 import { rng, ripples, seabirds } from '../motion.js'
 import { makePerson } from '../players.js'
+import { hang } from '../players/satchel.js'
 import { contact } from '../inn.js'
 import { survey, measures, tiers, ground, edge, contains, nearest, at, dist, col, deck, mix } from './plan.js'
 import { galleries } from './galleries.js'
@@ -711,7 +712,10 @@ export function theatre(root, { figure, light: hour = 0, leave, back = '#', sign
       audio.tick(show, zone, walk, dt)
       suggestion()
       camera()
-      if (will.root.visible) will.update(elapsed, dt, walk, walk > 2.3 ? 'run' : 'idle')
+      if (will.root.visible) {
+        will.update(elapsed, dt, walk, walk > 2.3 ? 'run' : 'idle')
+        hang(will, dt, { ground: will.root.position.y })
+      }
       if (show) people.update(elapsed)
       u.time.value = elapsed
       birds(elapsed, 0)

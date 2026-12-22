@@ -4,6 +4,7 @@ import { rng } from '../motion.js'
 import { at, dist, mix } from './plan.js'
 const { sin, cos, PI, floor } = Math
 const rnd = rng(1593)
+const paint = new T.Color()
 export const mul = (color, v) => new T.Color(color).multiplyScalar(v)
 export function texture(w, h, draw) {
   const c = document.createElement('canvas')
@@ -198,11 +199,13 @@ export class Frame extends Batch {
     const points = [p, q, r, s].map((a) => new T.Vector3(...a).applyMatrix4(this.frame))
     const norm = points[1].clone().sub(points[0]).cross(points[3].clone().sub(points[0])).normalize()
     const start = bin.pos.length / 3
-    points.forEach((a, i) => {
-      bin.pos.push(...a.toArray())
-      bin.norm.push(...norm.toArray())
-      bin.color.push(...mul(c, shading[i] ?? 1).toArray())
-    })
+    const tint = paint.set(c)
+    for (let i = 0; i < 4; i++) {
+      const a = points[i], k = shading[i] ?? 1
+      bin.pos.push(a.x, a.y, a.z)
+      bin.norm.push(norm.x, norm.y, norm.z)
+      bin.color.push(tint.r * k, tint.g * k, tint.b * k)
+    }
     bin.index.push(start, start + 1, start + 2, start, start + 2, start + 3)
     bin.uv.push(0, 0, u, 0, u, v, 0, v)
   }

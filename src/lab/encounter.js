@@ -194,13 +194,16 @@ function walls(s, blocks, limits, beyond, movers, impacts) {
 // to, so two waiting parties cannot hold each other for ever.
 function clear(s, m) {
   if (s.away || (!s.index && (s.y || 0) > (m.top ?? 1.4))) return
-  const c = cos(m.a),
-    n = sin(m.a)
   const dx = s.x - m.x,
     dz = s.z - m.z
+  const r = s.r + (s.index ? m.room || 0 : 0)
+  // Nearly everything is too far off to matter whichever way it is turned.
+  const most = m.w + m.l + 2 * r
+  if (abs(dx) > most || abs(dz) > most) return
+  const c = cos(m.a),
+    n = sin(m.a)
   const u = dx * c - dz * n,
     v = dx * n + dz * c
-  const r = s.r + (s.index ? m.room || 0 : 0)
   if (abs(u) >= m.w + r || abs(v) >= m.l + r) return
   const cu = clamp(u, -m.w, m.w),
     cv = clamp(v, -m.l, m.l)

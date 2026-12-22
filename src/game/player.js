@@ -2,8 +2,10 @@ import { vitality } from '../world/vitality.js'
 // Will: his figure, where he is put down, and how the keys steer him.
 // The town of the place he is in (src/town/) walks, climbs and poses him,
 // the same in every place. A ride takes him out of it and seats him.
-import { makePerson } from '../players.js'
+import { makePerson, personSteps } from '../players.js'
 import { unpack, castFromLink } from '../people.js'
+import { hang } from '../players/satchel.js'
+import { soak } from '../players/wet.js'
 import { contact } from '../inn.js'
 import { G, PI, sin, cos, hypot, min, max, clamp, vec } from './session.js'
 import { scene } from './stage.js'
@@ -22,10 +24,12 @@ export function townsperson(kind, slot) {
   )
 }
 
-export function startWill() {
+export function* startWill() {
   fitting = unpack(location.hash)
   wardrobe = castFromLink(location.hash)
-  G.will = fitting ? makePerson(fitting.kind, fitting.slot, fitting, true) : townsperson('will', 36)
+  G.will = fitting
+    ? yield* personSteps(fitting.kind, fitting.slot, fitting, true)
+    : yield* personSteps('will', 36, wardrobe?.find((d) => d.slot === 36))
   G.p = G.will.root.position
 }
 
@@ -55,7 +59,8 @@ export function place(x, z, a, tilt, level, onFoot = false) {
   G.yaw = a
   G.pitch = tilt
   G.will.root.rotation.y = PI - a
-  if (!onFoot) G.place.stream?.update(G.p, true)
+  // A game still opening builds the view in parts afterwards (travel.js).
+  if (!onFoot && !G.arriving) G.place.stream?.update(G.p, true)
   G.moving = 0
   if (!onFoot) G.boom = G.zoom
 }
@@ -112,7 +117,7 @@ export function walk(dt) {
         : inRoom()
           ? 1.66
           : 2.8) / max(1, hypot(x, f))
-  const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k, time: G.t }
+  const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k, time: G.t, rain: G.weather === 2 }
   // The town poses Will from his own record, so the look goes there.
   const view = regard(),
     ease = 1 - Math.exp(-6 * dt)
@@ -132,8 +137,11 @@ export function walk(dt) {
 export function pose(dt) {
   const { will, ride, t, avatarShade } = G
   if (G.mount) seatRider(dt)
+  // He goes on drying, or getting rained on, in the saddle and the boat.
+  if ((G.mount || ride) && (will.wet || G.weather === 2)) soak(will, dt, { rain: G.weather === 2 ? 1 : 0 })
   if (!ride) return
   will.update(t, dt, 0, 'sit', undefined, { look: regard(), ...G.thief.face })
   ride.seat()
+  hang(will, dt)
   avatarShade.visible = false
 }

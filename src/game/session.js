@@ -100,6 +100,9 @@ export const G = {
   t: 0,
   ready: false,
 
+  // What is known of Will's deeds and the search for him (src/game/trouble.js).
+  trouble: null,
+
   // The writing system, once installed, and whether the open book needs
   // drawing again after the window changed size.
   writing: null,

@@ -415,12 +415,15 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     }
     s.serial++
     s.memory.wrong++
+    if (tool) world.deed?.({ what: 'fight', who: s })
     s.stay = sim.clock + 0.85
     s.greet = sim.clock + 33
     const lines = tool
       ? ['Those are my best stockings!', 'Easy, Will!', 'Mind my head!']
       : ['A runaway cask!', 'Have a care, Will!', 'Hold it there!']
     world.speak(s, lines[s.index % 3], 'neighbours', s.firm ? 'scold' : 'point', 2.35, 6, will)
+    // Whatever they held may go too (town/drops.js).
+    objects.startled?.(s, nx, nz, force, tool)
     effect('bump', s)
     sim.kick = 0.022 * force
   }

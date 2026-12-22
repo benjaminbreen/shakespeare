@@ -906,17 +906,25 @@ function kennels(b, segs, houses, ground, inCell, bank, R) {
     const half = w >= 7.5 ? 0.3 : w < 3.4 ? 0.2 : 0.34
     const nx = -s.dz, nz = s.dx
     for (const off of lanes) {
-      let prev = null
+      const run = []
       for (let d = 0; d <= s.len + 0.001; d += step) {
         const t = min(d, s.len)
         const x = s.x + s.dx * t + nx * off, z = s.z + s.dz * t + nz * off
         const ok = inCell(x, z) && lined(x, z, w)
-        if (prev && ok && prev.ok) strip(b, prev, { x, z, t }, nx, nz, half, ground, bank, w)
-        prev = { x, z, t, ok }
+        run.push({ x, z, t, ok, deep: 0 })
         if (ok && R() < 0.33) litter(b, x, z, s, half, ground, R)
         if (d >= s.len) break
         if (d + step > s.len && d < s.len) d = s.len - step
       }
+      // The dip in the paving starts from nothing and dies away again.
+      for (const list of [run, [...run].reverse()]) {
+        let since = 0
+        for (const p of list) {
+          since = p.ok ? since + 1 : 0
+          p.deep = list === run ? since : min(p.deep, since)
+        }
+      }
+      for (let i = 1; i < run.length; i++) if (run[i].ok && run[i - 1].ok) strip(b, run[i - 1], run[i], nx, nz, half, ground)
     }
     // Plank bridges where side kennels pass a door.
     if (lanes.length === 2)
@@ -955,25 +963,26 @@ function kennels(b, segs, houses, ground, inCell, bank, R) {
     }
   }
 }
-function strip(b, p, q, nx, nz, half, ground, bank, w) {
-  // Two halves, light at the lip and dark and wet in the bottom.
-  // The cobble stock is a dark sheet, so the colour laid over it is light:
-  // these give a channel of small stones a little darker than the paving
-  // beside it and darker again in the bed. (The first colours, mid browns,
-  // came out as a black band painted down the street.)
-  const lip = bank ? 0xd9cdb8 : 0xe8dfd0
-  const y = (x, z) => ground(x, z) + 0.017
-  const u0 = p.t / 1.1, u1 = q.t / 1.1
+// Two halves of a shallow dip, as wide again as the water. The stones run on
+// from the paving on either side, so the channel shows only by the wet and
+// the dirt in its bed.
+function strip(b, p, q, nx, nz, half, ground) {
+  const y = (x, z) => ground(x, z) + 0.009
+  const bed = (v) => 1 - 0.46 * min(1, (v.deep - 1) / 3)
   for (const s of sides) {
-    const a = [p.x + nx * half * s, 0, p.z + nz * half * s]
-    const c = [q.x + nx * half * s, 0, q.z + nz * half * s]
+    const a = [p.x + nx * half * 1.5 * s, 0, p.z + nz * half * 1.5 * s]
+    const c = [q.x + nx * half * 1.5 * s, 0, q.z + nz * half * 1.5 * s]
     const m0 = [p.x, 0, p.z], m1 = [q.x, 0, q.z]
     for (const v of [a, c, m0, m1]) v[1] = y(v[0], v[2])
     // Order the corners so the face looks up.
     const quad = s > 0 ? [m0, a, c, m1] : [a, m0, m1, c]
-    const cols = s > 0 ? [0.62, 1, 1, 0.62] : [1, 0.62, 0.62, 1]
-    b.face(...quad, lip, 'cobble', [half / 1.1, (q.t - p.t) / 1.1, u0], cols)
-    void u1
+    const cols = s > 0 ? [bed(p), 1, 1, bed(q)] : [1, bed(p), bed(q), 1]
+    b.face(...quad, 0xe2d4c2, 'cobble', [1, 1], cols)
+    const { uv, pos } = b.bins.get('cobble')
+    for (let i = 4; i > 0; i--) {
+      uv[uv.length - 2 * i] = pos[pos.length - 3 * i] / 2.4
+      uv[uv.length - 2 * i + 1] = pos[pos.length - 3 * i + 2] / 2.4
+    }
   }
 }
 function litter(b, x, z, s, half, ground, R) {

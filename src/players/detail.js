@@ -43,7 +43,7 @@ export function streetPattern(geometry, panels, cloth = false) {
   geometry.index.array = index
   geometry.index.count = index.length
   geometry.setDrawRange(0, full.length)
-  return { geometry, first: full.length, count }
+  return { geometry, first: full.length, count, panels: panels.slice() }
 }
 
 // Three calls update with the actual camera before visiting the meshes.
@@ -54,6 +54,7 @@ export class Figure extends LOD {
   distant = false
   farViews = new WeakSet()
   defer = false
+  owed = false
   update(camera) {
     if (!camera.isPerspectiveCamera) return
     this.defer = true
@@ -84,7 +85,12 @@ export class Figure extends LOD {
         geometry.setDrawRange(far ? first : 0, far ? count : first)
     }
     if (!seen) return
-    this.drawFace?.(far, changed)
+    // A face turned from the camera keeps its last look until it comes round.
+    const m = this.matrixWorld.elements, c = camera.matrixWorld.elements
+    const x = c[12] - m[12], z = c[14] - m[14]
+    const away = m[8] * x + m[10] * z < -0.6 * Math.hypot(m[8], m[10]) * Math.hypot(x, z)
+    if (!away) this.drawFace?.(far, changed || this.owed)
+    this.owed = away && (changed || this.owed)
     this.drawCloth?.()
   }
 }

@@ -9,7 +9,7 @@ import { roads } from './roads.js'
 import { readWalk, saveWalk } from '../cheap/save.js'
 import { prune } from '../things/labels.js'
 import { objectMemory } from '../things/memory.js'
-import { settlement, walks } from '../places/settlements.js'
+import { settlement, walks, prepareSettlement } from '../places/settlements.js'
 import { openHouseSteps } from '../houses/household.js'
 import { generated } from '../places/place.js'
 import { settle } from '../town/settle.js'
@@ -25,6 +25,7 @@ import { cross } from './crossing.js'
 import { midstream, riverInSight } from '../world/thames.js'
 import { quarterOf } from '../london/city.js'
 import { clock } from '../world/clock.js'
+import { passers } from '../places/passers.js'
 import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock } from '../world/time.js'
 import { save } from '../world/save.js'
@@ -59,6 +60,8 @@ function settled(here, district) {
     quarterOf('bank')?.attach({ sim: t.world.sim, town: t, world: t.world, effect: t.effect, layout: () => t.world.layout, root: t.groups.things, will: t.world.will, hour: () => t.world.period, seed: G.seed, converse })
   }
   if (here !== bank) {
+    // The rest have their passers-by from src/places/passers.js.
+    here.town.fill(passers(here, () => G.weather === 2))
     const dispose = here.dispose
     here.dispose = () => {
       here.town.dispose()
@@ -229,7 +232,9 @@ function journey(id) {
   say('Four hours on the road · ' + (id === 'windsor' ? 'Windsor' : 'Back in London'))
 }
 
-export function visit(id, shop = null, fresh = false, resume = false) {
+// `built` is what was made ahead while the game opens: the City's district and
+// market, or another walk's district and household.
+export function visit(id, shop = null, fresh = false, resume = false, built = null) {
   G.thief?.reset()
   if (!Object.hasOwn(walks, id)) {
     reset()
@@ -251,7 +256,7 @@ export function visit(id, shop = null, fresh = false, resume = false) {
         kept = null
       }
       back = !!kept
-      const c = kept || raiseCity(fresh)
+      const c = kept || raiseCity(fresh, built?.district, built?.market)
       kept = null
       G.district = c.district
       G.place = c.place
@@ -276,9 +281,9 @@ export function visit(id, shop = null, fresh = false, resume = false) {
       if (kept) razeCity(kept)
       kept = null
       bank.root.visible = false
-      const next = settlement(id, G.seed)
+      const next = built?.district || settlement(id, G.seed)
       G.district = next
-      G.place = settled(generated(next, game), next)
+      G.place = settled(generated(next, game, built?.household), next)
       scene.add(next.root)
     }
     prune()
@@ -294,7 +299,7 @@ export function visit(id, shop = null, fresh = false, resume = false) {
     p.set(w.x, here.groundAt(w.x, w.z), w.z)
     G.will.root.rotation.y = w.angle
     if (back || here.entries?.upper) city.warp(w.x, w.z, w.angle)
-    here.stream.update(p, true)
+    if (!G.arriving) here.stream.update(p, true)
     say('Walk resumed · G opens travel')
   } else {
     const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
@@ -467,9 +472,47 @@ export function shores(dt) {
   }
 }
 
+// Set Will down somewhere, then build what he sees in parts.
+function* settleIn(go) {
+  G.arriving = true
+  try {
+    go()
+  } finally {
+    G.arriving = false
+  }
+  yield
+  yield* arrive()
+}
+
+// What the stream would build at once where Will stands, in parts.
+function* arrive() {
+  const { stream } = G.place
+  if (stream?.arrive) yield* stream.arrive(G.p)
+  stream?.update(G.p, true)
+  yield
+}
+
+// The City's district and its market, a part at a time.
+function* prepareCity() {
+  const district = yield* prepareSettlement('city', G.seed)
+  scene.add(district.root)
+  yield
+  const market = yield* prepareMarket(district.root, district.seed)
+  yield
+  return { district, market }
+}
+
+// A walk out of town and its household, likewise, a part at a time.
+function* prepareWalk(id) {
+  const district = yield* prepareSettlement(id, G.seed)
+  yield
+  const household = district.house ? yield* openHouseSteps(district, game) : null
+  return { district, household }
+}
+
 // Save the City walk when the page is hidden, then go to the first place:
 // Bankside, a fitting from the Character Lab, or the walk the page names.
-export function startTravel() {
+export function* startTravel() {
   // The hour first, so the first place opens in its light. In the checks
   // time stands still unless the address sets the length of a day.
   if (document.body.dataset.audience) {
@@ -488,42 +531,64 @@ export function startTravel() {
     if (document.hidden) remember()
   })
   settled(bank)
+  yield
+  // Will is put on Bankside whatever comes next. If he is going on from
+  // there at once, the houses round him are not built: leaving Bankside
+  // would only put them away again.
+  const leaving = params.get('place') || document.body.dataset.tour
+  G.arriving = true
   reset(fitting ? 6 : 1)
+  G.arriving = false
+  yield
+  if (!leaving || leaving === 'bank') yield* arrive()
   // A new game begins on Bankside, in the lane below the Crow, where reset()
   // has just put Will. An address or an offline page that names a place
   // goes there, and a plain start goes where the save says Will was. A room
   // named at the front door without a place is one of the City's.
   const last = save.meta()
-  const kept = fitting || wardrobe ? null : last?.place
+  const keptPlace = fitting || wardrobe ? null : last?.place
   const upstairs = save.meta()?.upstairs
   const initial =
     params.get('place') ||
     document.body.dataset.tour ||
-    (Object.hasOwn(walks, kept) || kept === 'bank' ? kept : undefined)
+    (Object.hasOwn(walks, keptPlace) || keptPlace === 'bank' ? keptPlace : undefined)
   const frontDoor = location.pathname === '/' && !fitting && !wardrobe
   if (initial && initial !== 'bank') {
+    const built =
+      initial === 'city' ? yield* prepareCity() : Object.hasOwn(walks, initial) ? yield* prepareWalk(initial) : null
     const stop = initial === 'city' && readWalk(G.seed) ? null : document.body.dataset.stop
-    visit(initial, params.get('room') || stop, false, true)
+    yield* settleIn(() => visit(initial, params.get('room') || stop, false, true, built))
   } else if (!initial && frontDoor && params.has('room')) {
-    visit('city', params.get('room'))
+    const built = yield* prepareCity()
+    yield* settleIn(() => visit('city', params.get('room'), false, false, built))
+  }
+  // On Bankside the City is built behind Will. Built here, it does not
+  // hold up his first step (shores).
+  if (G.place === bank && !kept && !G.inspecting && !fitting) {
+    const built = yield* prepareCity()
+    kept = raiseCity(false, built.district, built.market)
+    kept.city.leave()
+    $('county').textContent = bank.label
+    prune()
+    yield
   }
   // Read the old note captured before the initial handoff from Bankside.
   const point = last?.bankPoint
   const pos = last?.position
-  if (pos && kept === G.place.id && pos.id === kept && last.seed === G.seed &&
+  if (pos && keptPlace === G.place.id && pos.id === keptPlace && last.seed === G.seed &&
       !params.has('place') && !params.has('room') && !document.body.dataset.tour &&
       Array.isArray(pos.at) && pos.at.length === 2 && [...pos.at,pos.yaw,pos.pitch].every(Number.isFinite)) {
-    const [x,z] = fromAtlas(kept,...pos.at)
+    const [x,z] = fromAtlas(keptPlace,...pos.at)
     if ([0,1,2].includes(pos.weather)) G.weather = pos.weather
     G.first = !!pos.first
     // The City, upstairs rooms and palace household have their own richer records.
     if (!upstairs && !G.place.household && !G.city && G.place !== bank && G.place.free(x,z,.22))
       place(x,z,pos.yaw,pos.pitch)
   }
-  if (G.place === bank && kept === 'bank' && !params.has('place') && !params.has('room') &&
+  if (G.place === bank && keptPlace === 'bank' && !params.has('place') && !params.has('room') &&
       Array.isArray(point) && point.length === 4 && point.every(Number.isFinite) &&
       point[0] <= midstream + .5 && bank.free(point[0], point[1], .2)) place(...point)
-  if (kept===G.place.id && !G.city && !params.has('room') &&
+  if (keptPlace===G.place.id && !G.city && !params.has('room') &&
       Array.isArray(upstairs) && upstairs.length===5 && upstairs.every(Number.isFinite)) {
     G.place.entries?.setDown(upstairs[0],upstairs[1],upstairs[4])
     if (G.place.entries?.upper) place(...upstairs)

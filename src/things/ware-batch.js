@@ -5,6 +5,7 @@ import * as T from 'three'
 import { frame, toWorld } from '../world/thames.js'
 import { fitting } from './fittings.js'
 import { unmark } from './labels.js'
+import { read, changed, cut } from '../world/pack.js'
 
 const { abs, sin, cos, round, PI } = Math
 const collections = new WeakMap(),
@@ -159,11 +160,7 @@ export function replica(f) {
     if (key === 'contactShade' || key === 'flame' || key === 'blaze') continue
     const piece = new T.BufferGeometry()
     for (const [name, attr] of Object.entries(geo.attributes)) {
-      const size = attr.itemSize
-      piece.setAttribute(
-        name,
-        new T.BufferAttribute(attr.array.slice(start * size, end * size), size, attr.normalized),
-      )
+      piece.setAttribute(name, cut(attr, start, end))
     }
     piece.setIndex(new T.BufferAttribute(indices, 1))
     piece.translate(-f.local.x, -f.local.y - f.h / 2, -f.local.z)
@@ -188,7 +185,7 @@ export function tipTable(f, sign, instant = false) {
   for (const { geo, start, end } of f.parts)
     for (const key of ['position', 'normal']) {
       const attr = geo.attributes[key]
-      data.push({ attr, first: start * 3, src: attr.array.slice(start * 3, end * 3), pos: key === 'position' })
+      data.push({ attr, start, src: read(attr, start, end - start), pos: key === 'position' })
     }
   f.down = true
   f.surface.y = f.y + span
@@ -217,7 +214,7 @@ export function tipTable(f, sign, instant = false) {
     const a = (PI / 2) * (t < 0.8 ? (t / 0.8) ** 1.56 : 1 - 0.054 * sin(PI * (t - 0.8) * 5))
     q.setFromAxisAngle(axis, a)
     const lift = (abs(cos(a)) * f.h + abs(sin(a)) * span) / 2
-    for (const { attr, first, src, pos } of data) {
+    for (const { attr, start, src, pos } of data) {
       for (let i = 0; i < src.length; i += 3) {
         v.fromArray(src, i)
         if (pos) {
@@ -229,10 +226,9 @@ export function tipTable(f, sign, instant = false) {
           v.add(centre)
           v.y += lift
         }
-        v.toArray(attr.array, first + i)
+        attr.setXYZ(start + i / 3, v.x, v.y, v.z)
       }
-      attr.addUpdateRange(first, src.length)
-      attr.needsUpdate = true
+      changed(attr, start, src.length / 3)
     }
     if (t >= 1) f.turn = null
   }

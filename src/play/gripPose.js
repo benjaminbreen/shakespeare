@@ -147,7 +147,7 @@ function takeKey(at, l, g, height, span, lift) {
 }
 
 function suspended(actor, g) {
-  const { hips, spine, head, limbs, hip, L, satchel, height } = actor
+  const { hips, spine, head, limbs, hip, L, height } = actor
   const { kind, side, q, angle = 0, omega = 0, stride = 0, speed = 0 } = g
   const corner = kind === 'corner'
   const t = corner ? g.t + g.hangTime : g.t
@@ -206,10 +206,6 @@ function suspended(actor, g) {
     look + 0.53 * run - twist * 0.72 - 0.63 * leadTurn + 0.65 * glanceAtKey,
     -0.1 * rock,
   )
-  if (satchel) {
-    satchel.rotation.x += weight * (0.2 * impact + 0.35 * sin(swingArc) + 0.11 * rock)
-    if (corner) satchel.rotation.z += g.dir * 0.42 * pulse(q, 0.12, 0.65, 1)
-  }
 
   const at = edge(actor, g)
   for (const l of limbs) {
@@ -270,7 +266,7 @@ function suspended(actor, g) {
 // Pull the waist away from the boards to make room for the first knee.
 // The near shoe stays on the plank while the trailing foot clears it.
 function mantle(actor, g) {
-  const { hips, hip, spine, head, limbs, L, height, satchel } = actor
+  const { hips, hip, spine, head, limbs, L, height } = actor
   const { q, side, hangTime = 0 } = g
   const idle = 1 - ease(q, 0, 0.29)
   const shift = shiftWeight(hangTime) * idle
@@ -286,7 +282,6 @@ function mantle(actor, g) {
   const pitch = 0.15 + 0.85 * ease(q, 0.27, 0.62) - 0.91 * recover
   pose(spine, w, pitch, side * (0.3 * lever - 0.17 * lift) + 0.12 * look, side * 0.14 * lift)
   pose(head, w, -0.63 * pitch - 0.17 + 0.34 * lever, look - side * 0.21 * lift, -side * 0.16 * lift)
-  if (satchel) satchel.rotation.x += 0.46 * lift - 0.18 * lever
 
   const at = edge(actor, g)
   for (const l of limbs) {
@@ -322,7 +317,7 @@ function mantle(actor, g) {
 // From a standstill, throw one hand down on the chest lid and fold both
 // legs out to the other side. A gap calls for a full running split instead.
 function vault(actor, g) {
-  const { hips, spine, head, limbs, hip, L, satchel } = actor
+  const { hips, spine, head, limbs, hip, L } = actor
   const { q, side, long } = g
   const w = pulse(q, 0, long ? 0.24 : 0.19, 1)
   const takeoff = pulse(q, 0, 0.18, 0.38)
@@ -340,7 +335,6 @@ function vault(actor, g) {
     -side * (long ? 0.31 : -0.32) * tuck,
     -0.32 * side * tuck,
   )
-  if (satchel) satchel.rotation.z += side * 0.25 * tuck
   const at = long ? null : edge(actor, g)
   for (const l of limbs) {
     const { shoulder, elbow, wrist, d } = l
@@ -415,7 +409,7 @@ function floorOfRoll({ hips, head, spine, limbs, satchel }) {
 }
 
 function roll(actor, { q, side }) {
-  const { hips, spine, head, limbs, satchel } = actor
+  const { hips, spine, head, limbs } = actor
   const w = ease(q, 0, 0.19) * (1 - ease(q, 0.73, 1))
   const tuck = pulse(q, 0.08, 0.38, 0.83)
   const bank = pulse(q, 0.14, 0.356, 0.59)
@@ -424,7 +418,6 @@ function roll(actor, { q, side }) {
   pose(spine, w, 1.12 - 0.21 * tuck, 0.28 * side * tuck, 0.13 * side * bank)
   pose(head, w, 0.73 * tuck, -side * 0.83 * bank, side * 0.52 * bank)
   hips.position.x += side * 0.15 * bank
-  if (satchel) satchel.rotation.x += 0.47 * tuck
   for (const { thigh, knee, ankle, shoulder, elbow, wrist, grasp, d } of limbs) {
     const lead = d === side
     const reach = (lead ? 1 : 0.53) * pulse(q, 0.1, 0.225, 0.42)

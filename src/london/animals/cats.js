@@ -7,6 +7,7 @@
 // nearest sill it can reach and sits there out of reach; with none near, it
 // slips away under a gate.
 import { herd } from '../../creatures/rig.js'
+import { mouthful } from '../../creatures/mouth.js'
 import { catSteps, prowlerSteps, walk } from '../../creatures/beasts.js'
 import { rng } from '../../motion.js'
 
@@ -43,6 +44,8 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
       leap: null,
       fleeing: false,
       until: 0,
+      // Some have helped themselves at the fishmonger's.
+      mouth: i % 3 === 1 ? mouthful(rig, prowl.named.head, 'fish', [0, -0.012, 0.06], 0.55) : null,
     })
     yield
   }
@@ -151,6 +154,8 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
       if (c.state === 'off' || c.fleeing) return false
       if (c.state === 'sit' && c.ledge?.high) return false
       const l = refuge(c, ledges, from)
+      // Away without its supper.
+      if (c.body === 'prowl') c.mouth?.drop(t, c.x + sin(c.a) * 0.15, c.y + 0.22, c.z + cos(c.a) * 0.15, c.a, c)
       c.fleeing = true
       c.until = t + 12
       if (l) goTo(c, l, true, t)
@@ -175,7 +180,10 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
       if (!mesh.visible) return
       dt = min(dt, 0.1)
       for (const c of cats) {
-        if (c.state === 'off') continue
+        if (c.state === 'off') {
+          c.mouth?.take()
+          continue
+        }
         if (c.fleeing && t > c.until) c.fleeing = false
         const dw = hypot(will.x - c.x, will.z - c.z)
         if (c.state === 'sit') {

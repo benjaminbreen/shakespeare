@@ -7,6 +7,8 @@ import { oakMaterial, cutBoards, finishVessels } from './oak.js'
 import { mountFittings } from '../things/fittings.js'
 import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
+import { finishBuild } from '../world/build.js'
+import { pack } from '../world/pack.js'
 export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
 
@@ -47,15 +49,22 @@ function wave(r, n, sizes) {
   const v = sizes.map(([a, p]) => ({ a, p, mesh: Float32Array.from({ length: a * a }, () => r() - 0.5) }))
   const ease = (t) => t * t * (3 - 2 * t)
   const mix = (a, b, t) => a + (b - a) * t
+  // A swatch is read once at every whole x and y, so each octave's place in
+  // its grid is worked out once for a column and once for a row.
+  for (const octave of v) {
+    const { a } = octave
+    octave.at = Int32Array.from({ length: n }, (_, x) => floor((a * x) / n))
+    octave.ease = Float64Array.from({ length: n }, (_, x) => ease((a * x) / n - floor((a * x) / n)))
+  }
   return (x, y) => {
     let sum = 0
-    for (const { a, p, mesh } of v) {
-      const u = (a * x) / n,
-        k = (a * y) / n,
-        i = floor(u),
-        j = floor(k),
-        s = ease(u - i),
-        t = ease(k - j),
+    for (let o = 0; o < v.length; o++) {
+      const octave = v[o],
+        { a, p, mesh } = octave,
+        i = octave.at[x],
+        j = octave.at[y],
+        s = octave.ease[x],
+        t = octave.ease[y],
         b = (i + 1) % a,
         c = j * a,
         d = ((j + 1) % a) * a
@@ -446,6 +455,8 @@ export function timber(t, place = 'city', wall = 0xf0dcb8) {
 // there, which the caller may use for puddles. crown is the relief height
 // of a stone, 1 on its top and 0 in the joint. The noise texture is the
 // stock one, which sits about 0.56 with a narrow spread.
+// Bare trodden earth, under the City's houses and along its unpaved lanes.
+export const BARE = 0x8d7b62
 export const muck = `
 float hum(sampler2D n,vec2 q){return (texture2D(n,q).r-.557)*3.6;}
 vec3 muck(vec2 p,vec3 stones,float crown,float dirt,sampler2D n,out float mire){
@@ -492,7 +503,9 @@ vec3 weatherWall(vec3 colour,vec3 p,float ground,sampler2D n,float rain,bool pla
   if(plaster){
     float worn=smoothstep(.16,.32,-.37*run-.6*stain-.53*wash);
     colour=mix(colour,vec3(.64,.41,.22)*(.75+stain),worn*.48);
-    colour*=1.-.21*smoothstep(.52,.98,fract((p.y-.12)*.36));
+    // Soot gathers under each storey and thins out again above it.
+    float storey=fract((p.y-ground-.12)*.36+.25*run);
+    colour*=1.-.19*smoothstep(.45,.82,storey)*(1.-smoothstep(.82,1.,storey));
     // Newer limewash over a repair shows paler than the old coat.
     float mend=smoothstep(.1,.15,texture2D(n,uv*.093+.71).r-.557+.3*stain);
     colour=mix(colour,colour*1.1+.035,mend*.55);
@@ -543,9 +556,19 @@ vec3 weatherRoof(vec3 colour,vec3 p,sampler2D n,vec3 tint){
 // hours and fire; gives flame. Shared with the far houses (west/skyline.js).
 export const candle = `
        float wick=fract(sin(floor(mortar.y/2.89)*37.13+floor((mortar.x+mortar.z)*.156)*11.71)*917.37);
-       vec3 flame=vec3(2.3,1.08,.36)*(.02+hours*(.42+.58*wick));`
+       // Brighter than white paper after dark; the finishing pass has the
+       // range. A room is lit by one or two candles, so the light falls away
+       // across the glass and no two windows match.
+       float near=.5+.5*sin(mortar.y*1.9+wick*17.)*sin((mortar.x+mortar.z)*1.25+wick*31.);
+       vec3 flame=vec3(2.3,.98,.29)*(.02+hours*(.34+.62*wick)*(.62+.85*near))*(1.+.45*hours);`
 let shelf
 export function stocks() {
+  return shelf || finishBuild(prepareStocks())
+}
+
+// Drawing the swatches takes a third of a second, so the game asks for them
+// a few at a time as it opens (game/slices.js).
+export function* prepareStocks() {
   if (shelf) return shelf
   const relief = pavingRelief(384)
   const mats = { relief: relief.map }
@@ -582,6 +605,7 @@ export function stocks() {
       m.bumpScale = wood ? 0.012 : key === 'brick' || key === 'tiles' ? 0.041 : 0.018
     }
     mats[key] = m
+    yield
   }
   mats.glaze = new T.MeshPhongMaterial({
     vertexColors: true, side: T.DoubleSide, specular: 0x9b8969, shininess: 58,
@@ -596,6 +620,7 @@ export function stocks() {
   finishVessels(mats.metal, noise, glow, false)
   finishVessels(mats.glaze, noise, glow, true)
   mats.contactShade = shadeMaterial()
+  yield
   mats.oak = oakMaterial()
   // Limewash inside a dwelling picks up its shade from the joists and
   // fittings. Keep the rain and mud shader on the walls facing the street.
@@ -634,7 +659,7 @@ export function stocks() {
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
     const wall = key === 'stone' || key === 'brick' || key === 'plaster'
-    mat.customProgramCacheKey = () => key + '-october-4'
+    mat.customProgramCacheKey = () => key + '-october-5'
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
       s.vertexShader =
@@ -675,7 +700,7 @@ export function stocks() {
           '#include <opaque_fragment>',
           `
        ${key === 'lattice' ? 'vec3 panes=texture2D(map,vMapUv).rgb;' : ''}
-       float fire=${key === 'glow' ? '1.' : 'step(.64,fract(sin(floor(mortar.y/2.89)*91.8+floor((mortar.x+mortar.z)*.156))*713.39))'};
+       float fire=${key === 'glow' ? '1.+1.2*hours' : 'step(.64,fract(sin(floor(mortar.y/2.89)*91.8+floor((mortar.x+mortar.z)*.156))*713.39))'};
        ${candle}
        ${
          key === 'lattice'
@@ -698,14 +723,14 @@ export function stocks() {
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
   cobble.shininess = 26
-  cobble.customProgramCacheKey = () => 'cobble-street'
+  cobble.customProgramCacheKey = () => 'cobble-street-2'
   cobble.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, hours: glow })
     s.vertexShader =
-      'varying vec3 mortar;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
+      'attribute vec2 verge;\nvarying vec2 vVerge;\nvarying vec3 mortar;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVerge=verge;\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
-      'uniform sampler2D powder; uniform float waterFilm,hours; varying vec3 mortar;\n' +
+      'uniform sampler2D powder; uniform float waterFilm,hours; varying vec3 mortar; varying vec2 vVerge;\n' +
       muck +
       s.fragmentShader
         .replace(
@@ -716,6 +741,10 @@ export function stocks() {
        vec2 st=vMapUv+.018*sin(yard.yx*1.47)+.012*vec2(hollow,hum(powder,yard*.24));
        vec3 crown=texture2D(normalMap,st).rgb;
        vec3 stones=texture2D(map,st).rgb;
+       // Out in the open the paving of a road has no kerb. Its last stones
+       // are lost in the earth, the joints first. Only whole pixels go, since
+       // two roads lie over each other where they meet.
+       if(vVerge.y>0.&&(vVerge.y-abs(vVerge.x))*1.1+.62*hum(powder,yard*.21)+.3*hum(powder,yard*.9+.2)+.55*(crown.b-.6)<.62) discard;
        float mire;
        float dirt=.28*smoothstep(.05,.52,hollow);
        diffuseColor.rgb*=muck(yard,stones,crown.b,dirt,powder,mire)*(1.-.28*waterFilm);`,
@@ -755,14 +784,14 @@ export function stocks() {
   // world axes, and its 2.4 m repeat showed as regular bands across a field
   // at a low angle. The relief below is keyed to the world instead.
   ground.bumpMap = null
-  ground.customProgramCacheKey = () => 'trodden-ground-5'
+  ground.customProgramCacheKey = () => 'trodden-ground-6'
   ground.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet })
+    Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
-      'varying vec3 mortar;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
+      'attribute vec2 verge;\nvarying vec2 vVerge;\nvarying vec3 mortar;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVerge=verge;\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
-      'uniform sampler2D powder; uniform float waterFilm; varying vec3 mortar;\n' +
+      'uniform sampler2D powder; uniform float waterFilm; uniform vec3 bare; varying vec3 mortar; varying vec2 vVerge;\n' +
       muck +
       `
 // The stock noise is value noise on a square grid, and the tile repeats.
@@ -778,6 +807,18 @@ float wide(sampler2D n,vec2 p,float lod){
   vec2 a=vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y);
   vec2 b=vec2(.28*p.x+.96*p.y,-.96*p.x+.28*p.y)*1.37+.31;
   return (textureLod(n,a,lod).r+textureLod(n,b,lod+.5).r-1.114)*2.6;
+}
+// Flints and small stones trodden into the ground, one to a square at
+// most. Gives how much of a stone is here, its height and a number of its
+// own for its colour.
+vec3 flints(vec2 p,float share){
+  vec2 cell=floor(p),h=fract(sin(vec2(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3))))*43758.547);
+  if(h.x>share) return vec3(0.);
+  float own=h.x/share,size=.13+.22*h.y*h.y;
+  vec2 d=fract(p)-(.5+(vec2(h.y,own)-.5)*(1.-2.*size));
+  d=vec2(d.x*cos(own*6.3)-d.y*sin(own*6.3),d.x*sin(own*6.3)+d.y*cos(own*6.3))*vec2(1.,1.35);
+  float r=length(d)/size,soft=1.5*fwidth(p.x+p.y)/size;
+  return vec3(1.-smoothstep(1.-soft,1.,r),sqrt(max(0.,1.-r*r))*size,own);
 }
 // Tilt a normal by a height's slope across the screen (three's bump
 // mapping, which the shader no longer includes now there is no bump map).
@@ -813,10 +854,25 @@ vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
        // grass wanders with the noise instead of following the sheet's grid.
        float turf=smoothstep(.64,.4,vColor.b/max(vColor.g,.001)+.1*broad+.07*blot+.035*fine);
        float damp=smoothstep(.0,.7,broad+.7*blot)*(1.-.6*turf);
-       vec3 soil=diffuseColor.rgb*(1.+.2*broad+.12*fine);
-       soil=mix(soil,soil*vec3(.5,.43,.35),damp*(.7+.3*waterFilm));
-       float litter=smoothstep(.3,.5,fleck)*smoothstep(-.3,.3,blot)*(1.-turf);
-       soil=mix(soil,vec3(.5,.38,.16)*(.8+.3*fine),litter*.55);
+       // An unpaved lane has a colour of its own, which is lost in the
+       // ground on either side before its edge.
+       float lane=vVerge.y>0.?smoothstep(.1,.95,vVerge.y-abs(vVerge.x)+.55*fine+.3*blot):0.;
+       if(vVerge.y>0.) diffuseColor.rgb*=mix(bare/max(vColor.rgb,vec3(.01)),vec3(1.),lane);
+       vec3 soil=diffuseColor.rgb*(1.+.2*broad+.17*fine+.12*fleck);
+       // The middle of a way is trodden darkest. The ruts themselves are
+       // laid by the undergrowth (undergrowth.js).
+       float wander=vVerge.x+.5*blot+.12*fine;
+       float rut=lane*exp(-pow(wander/max(.55*vVerge.y,.4),2.))*(.45+.35*fine);
+       damp=max(damp,rut*(.5+.5*smoothstep(-.5,.4,broad)));
+       soil=mix(soil,soil*vec3(.5,.45,.4),damp*(.7+.3*waterFilm));
+       // Straw lies in single stalks, thickest where it has blown together.
+       float drift=smoothstep(-.3,.45,blot+.4*fine)*(1.-turf);
+       float close=1.-smoothstep(.004,.022,fwidth(yard.x)+fwidth(yard.y));
+       float stalk=smoothstep(.3,.44,max(hum(powder,skew*vec2(.55,7.3)),hum(powder,turn*vec2(6.1,.47)+.3)));
+       float litter=drift*mix(.16,stalk*.85,close);
+       soil=mix(soil,vec3(.36,.27,.12)*(.8+.3*fine),litter);
+       vec3 flint=close>0.?flints(yard*8.5+.3*fine,.34)*close:vec3(0.);
+       soil=mix(soil,mix(vec3(.05,.052,.058),vec3(.32,.28,.22),flint.z*flint.z)*(.85+.3*fleck),flint.x*(1.-turf)*.85);
        float dung=smoothstep(.4,.56,-fleck+.2*fine)*smoothstep(-.1,.4,blot)*(1.-turf);
        soil=mix(soil,vec3(.07,.045,.02),dung*.6);
        // Rough October grass: olive in the damp hollows, yellowing on the
@@ -832,7 +888,7 @@ vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
        float bald=smoothstep(.55,.9,-tuft+.45*fleck-.2*hollow)*.8;
        soil=mix(soil,grass,turf*(.72+.26*blade)*(1.-bald));
        diffuseColor.rgb=soil*(1.-.2*waterFilm);
-       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)+.012*turf*straw-.02*damp;`,
+       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)+.012*turf*straw-.02*damp-.022*rut+.05*flint.y*(1.-turf);`,
         )
         .replace(
           '#include <specularmap_fragment>',
@@ -923,10 +979,17 @@ export class Frame extends Timber {
       if (mats.plaster === shared.plaster) mats.plaster = shared.lime
     }
     for (const k of this.bins.keys()) if (!mats[k]) throw Error('Unknown building material ' + k)
+    // Fittings that open and things that can be picked up are rewritten
+    // later, so the batches they are part of keep their copy in memory.
+    const held = new Set()
+    for (const f of this.looseItems?.rows || []) for (const part of f.parts) held.add(mats[part.key])
+    if (this.looseWood) held.add(mats.wood)
     const n = this.g.children.length
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {
       if (this.boards && o.material === shared.oak) cutBoards(o.geometry, this.boards)
+      // Packed here, before anything keeps hold of its attributes.
+      pack(o.geometry, o.material, !!this.fittings || held.has(o.material))
       // Fill the depth buffer with the room first. The GPU can then
       // reject street fragments hidden behind its walls and floor.
       if (this.boards && !o.material.transparent) o.renderOrder = -1

@@ -13,6 +13,7 @@ import { visit } from './travel.js'
 import { releaseStick } from './input.js'
 import { endRide } from '../places/bankside.js'
 import { lightFingers } from '../play/thief.js'
+import { trouble } from './trouble.js'
 
 export function startWriting() {
   G.writing = installWriting({
@@ -36,6 +37,8 @@ export function startWriting() {
     live: () => ({ district: G.district, p: G.p, mode: G.mode, heard: G.bookOfCheap, city: G.city, seed: G.seed }),
     fromHome: keptVoices,
     fromCity: () => readWalk(G.seed),
+    sought: () => G.trouble?.sought() || '',
   })
+  G.trouble = trouble(G)
   G.thief = lightFingers(G, scene)
 }

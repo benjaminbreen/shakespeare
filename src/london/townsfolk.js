@@ -14,6 +14,8 @@
 import * as T from 'three'
 import { resident, forWork } from '../town/folk.js'
 import { nearest } from '../town/road.js'
+import { follow } from '../town/crowd/company.js'
+import { crowds, streetsOf } from './folk/crowds.js'
 import { streetMemories } from '../town/memory.js'
 import { save } from '../world/save.js'
 import { names, street as book } from '../places/commons.js'
@@ -24,11 +26,13 @@ import { kinds, shops, stalls, standing, walkersFor } from './folk/kinds.js'
 import { groundAreas, groundPosts, inBox, onRange } from './folk/grounds.js'
 import { rules } from './folk/rules.js'
 import { seat, holds, dressOf, recordNote, invented } from './folk/recorded.js'
+import { hornLantern } from './horn-lantern.js'
 import { rng } from '../motion.js'
 
 const { sin, cos, hypot, atan2, floor, min, max, PI } = Math
-// How many may be guests at once, and how many of those drawn in full.
-export const budget = { people: 48, detailed: 6, range: 90 }
+// How many may be guests at once, besides those of the crowd who are near
+// Will (src/town/crowd/throng.js), and how far from him they are kept.
+export const budget = { people: 48, range: 90 }
 const remember = streetMemories(save)
 const pick = (list, u) => list[floor(u * list.length) % list.length]
 
@@ -48,6 +52,7 @@ export function townsfolk(given, options = {}) {
   const same = (x, z) => [x, z]
   const context = bank ? { ...given, toPlace: same, fromPlace: same, turn: 0, lift: 0 } : given
   const { id, plan, solid, toPlace, fromPlace } = context
+  const core = bank ? null : given.heart
   const wardrobe = bank ? 'bank' : null
   // What stands on the ground beyond the plan: the grounds' walls, banks and
   // stalls, the yards' walls, the carts. The quarter's `fenced` (city.js),
@@ -163,13 +168,22 @@ export function townsfolk(given, options = {}) {
     return made
   }
 
+  // The streets of the whole place, those built by hand as well as the
+  // surveyed ones. Where the survey has none, the place's own rule says
+  // where a guest may stand.
+  const streets = streetsOf(id)
+  const open = (x, z, r = 0.3) => surveyed(x, z, r) || (streets.busy(x, z) > 0 && !!host?.town.stands?.(x, z, r))
   // Where a guest may stand, in the place's axes: on a surveyed street,
   // clear of the houses and of anything solid.
   const here = { x: 0, z: 0 }
-  function open(x, z, r = 0.3) {
+  function surveyed(x, z, r) {
     const [u, v] = fromPlace(x, z)
     if (solid(u, v, r)) return false
-    if (!plan.street(u, v, r + 2)) {
+    if (core?.street(u, v, 0)) {
+      // The market and the other streets built by hand (heart.js). Nobody of
+      // the surveyed streets lives there, but an errand may lead through.
+      if (core.obstruction(u, v, r)) return false
+    } else if (!plan.street(u, v, r + 2)) {
       // Off the street only on the grounds' places, and clear of what
       // stands on them.
       if (!inArea(x, z, r) || fenced?.(u, v, r)) return false
@@ -233,7 +247,8 @@ export function townsfolk(given, options = {}) {
       way.gz = goal.z
       const a = graph.nearest(s.x, s.z, 25),
         b = graph.nearest(goal.x, goal.z, 25)
-      const points = a && b && graph.parts.get(a.id) === graph.parts.get(b.id) && graph.path(a, b)
+      // `way.find` may give the points of a longer way than these streets.
+      const points = way.find ? way.find(s, goal) : a && b && graph.parts.get(a.id) === graph.parts.get(b.id) && graph.path(a, b)
       way.path = points ? measured([{ x: s.x, z: s.z, width: 4 }, ...points, { x: goal.x, z: goal.z, width: 4 }]) : null
       way.u = 0
       way.point ??= { x: 0, z: 0 }
@@ -244,12 +259,12 @@ export function townsfolk(given, options = {}) {
     return way.point
   }
   // Whether a straight look from a to b passes no house.
-  function sight(a, b) {
+  function sight(a, b, step = 3) {
     const d = hypot(b.x - a.x, b.z - a.z)
-    const n = min(30, Math.ceil(d / 3))
+    const n = min(30, Math.ceil(d / step))
     for (let i = 1; i < n; i++) {
       const [u, v] = fromPlace(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)
-      if (solid(u, v, 0)) return false
+      if (solid(u, v, 0) || core?.obstruction(u, v, 0)) return false
     }
     return true
   }
@@ -351,16 +366,30 @@ export function townsfolk(given, options = {}) {
       loaded: ['apple', 'bread', 'mercer', 'goldsmith', 'ballad', 'porter', 'water'].includes(job) && extra.loaded !== false,
       carry: false,
       pace: k.pace ? k.pace * (0.92 + 0.16 * unit(seed, 72)) : undefined,
-      detail: 0,
       own: personal,
       street: { kind, shop, recorded: held, rank: own?.rank || k.rank, talk: stall?.talk || k.talk, cry: stall ? stall.cry : trade && kind !== 'journeyman' ? trade.cry : k.cry, seed, ...extra },
     }
-    remember('street-' + id, 1593, [r])
+    // Nobody is remembered for having once gone by.
+    if (!extra.crowd) remember('street-' + id, 1593, [r])
     return r
+  }
+  // The guests who are not of the crowd.
+  let passers = 0,
+    crowd = null
+  const count = () => live.size - passers
+  // One of the crowd has come near Will.
+  function admitPasser(r) {
+    while (zone.named[r.name]) r.profile.name = r.name = pick(r.profile.female ? names.female : names.male, random()) + ' ' + pick(book.surnames, random())
+    const p = host.town.admit(r, zone)
+    passers++
+    live.set(r.id, p)
+    zone.named[p.name] = p
+    p.street.since = host.sim.clock
+    return p
   }
   // Bring a person into the town.
   function admit(r) {
-    if (live.has(r.id) || live.size >= budget.people) return null
+    if (live.has(r.id) || count() >= budget.people) return null
     const p = host.town.admit(r, zone)
     live.set(r.id, p)
     zone.named[p.name] = p
@@ -375,6 +404,7 @@ export function townsfolk(given, options = {}) {
   function dismiss(p) {
     if (!live.has(p.id)) return
     live.delete(p.id)
+    if (p.mind) passers--
     delete zone.named[p.name]
     delete zone.calls[p.name]
     for (let i = zone.pairs.length - 1; i >= 0; i--)
@@ -485,7 +515,7 @@ export function townsfolk(given, options = {}) {
       const key = post.key + '/' + kind
       const rid = 'street/' + id + '/' + key
       keepIds.add(rid)
-      if (live.has(rid) || live.size >= budget.people - 2) continue
+      if (live.has(rid) || count() >= budget.people - 2) continue
       // A householder can step out of the door in view, if not too near.
       const door = post.type === 'shop' || post.type === 'house'
       if (!fresh && !unseen(post.x, post.z) && !(door && d > 24) && !(post.ground && d > 32)) continue
@@ -601,7 +631,7 @@ export function townsfolk(given, options = {}) {
     return { path, home: loaded ? null : home, target: b === a ? null : loaded === false ? null : target, start: a, loaded }
   }
   function castWalker(will) {
-    if (live.size >= budget.people - 1 || walking() >= walkersWanted()) return
+    if (count() >= budget.people - 1 || walking() >= walkersWanted()) return
     const choice = walkerKind(will)
     if (!choice) return
     const { kind } = choice
@@ -649,7 +679,7 @@ export function townsfolk(given, options = {}) {
   // Buyers: to a stall with a keeper, a haggle, perhaps a second stall,
   // then away out of sight.
   function castCustomer(will) {
-    if (hour === 2 || live.size >= budget.people - 1) return
+    if (hour === 2 || count() >= budget.people - 1) return
     const sellers = []
     for (const p of live.values()) if (selling(p) && !/Smithfield/.test(p.street.post.market) && hypot(p.x - will.x, p.z - will.z) < 65) sellers.push(p)
     if (!sellers.length) return
@@ -820,6 +850,7 @@ export function townsfolk(given, options = {}) {
       if (hour && (m.kind === 'watchman' || m.kind === 'bellman')) p.crying = true
       if (law?.plan(s, p, t)) return
       if (s.order?.until > t || s.stay > t) return
+      if (s.mind && !m.home) return follow(s, p)
       if (m.buy) {
         const sh = m.buy
         if (sh.phase === 'buy') {
@@ -955,11 +986,9 @@ export function townsfolk(given, options = {}) {
   // Walkers along their way, those going home, and who is drawn in full.
   function steerWalkers(t) {
     const will = host.will
-    const order = []
     for (const p of live.values()) {
       const m = p.street
       const d = hypot(p.x - will.x, p.z - will.z)
-      order.push([d, p])
       if (m.buy) {
         steerShopper(p, m.buy, d, t)
         continue
@@ -1017,18 +1046,6 @@ export function townsfolk(given, options = {}) {
       m.least = min(m.least ?? d, d)
       if (d > budget.range + 10 || (d > 55 && d > m.least + 12 && unseen(p.x, p.z)) || t - m.since > 240) dismiss(p)
     }
-    // The nearest few in full; the rest as the engine's instanced shapes.
-    order.sort((a, b) => a[0] - b[0])
-    let full = 0
-    for (const [d, p] of order) {
-      const want = full < budget.detailed && d < 21 ? 21 : 0
-      // Keep a figure already in full a little longer, so two people at
-      // the same distance do not swap back and forth.
-      if (want || (p.detail && d < 18 && full < budget.detailed + 1)) {
-        p.detail = 21
-        full++
-      } else p.detail = 0
-    }
   }
   function nearestDoor(p) {
     let best = null,
@@ -1047,11 +1064,7 @@ export function townsfolk(given, options = {}) {
   // Lanterns at the doors after dark and the papers on a shut-up house.
   let marks = null
   function makeMarks(root) {
-    const lantern = new T.InstancedMesh(
-      new T.BoxGeometry(0.16, 0.24, 0.16),
-      new T.MeshBasicMaterial({ color: 0xffc46b }),
-      28,
-    )
+    const lantern = new T.InstancedMesh(hornLantern(), new T.MeshBasicMaterial({ vertexColors: true }), 28)
     lantern.count = 0
     lantern.frustumCulled = false
     lantern.name = 'Door lanterns'
@@ -1081,7 +1094,7 @@ export function townsfolk(given, options = {}) {
         cross.setMatrixAt(cross.count++, m4.compose(v4, q4, s4))
       }
       if (hour > 0 && lantern.count < 28 && unit(post.seed, 131) < 0.55) {
-        q4.identity()
+        q4.setFromAxisAngle(up, post.a)
         v4.set(post.x - sin(post.a) * 0.2, y + 2.35, post.z - cos(post.a) * 0.2)
         lantern.setMatrixAt(lantern.count++, m4.compose(v4, q4, s4))
       }
@@ -1107,6 +1120,29 @@ export function townsfolk(given, options = {}) {
         if (p.street.post?.type === 'shop' && hour === 1) host.world.speak(p, pick(book.shout.shut, 0), 'street', 'call', 2.5, 2)
       }
     }
+  }
+
+  // The streets as the search for Will reads them (src/town/search.js): the
+  // way along them, sight past the houses, and an officer who comes from
+  // out of sight and goes away again. `world.streets` while attached.
+  const ways = {
+    toward,
+    sight,
+    unseen,
+    open,
+    bring(kind, at, seed) {
+      const key = kind + '/' + seed
+      const here = live.get('street/' + id + '/' + key)
+      if (here) return here
+      if (live.size >= budget.people) {
+        // Room is made by putting away whoever is farthest.
+        let far = null
+        for (const p of live.values()) if (!far || hypot(p.x - host.will.x, p.z - host.will.z) > hypot(far.x - host.will.x, far.z - host.will.z)) far = p
+        dismiss(far)
+      }
+      return admit(row({ key, seed: hash(seed, kind.length), kind, x: at.x, z: at.z, a: 0, extra: { goal: { x: at.x, z: at.z } } }))
+    },
+    send: dismiss,
   }
 
   const layer = {
@@ -1182,15 +1218,22 @@ export function townsfolk(given, options = {}) {
         host, zone, live, book, kinds, standing, stir, open, unseen, admit, dismiss, row, nearestDoor, toward,
         posts: () => made, keep: () => keep(), raining, random,
       })
+      host.world.streets = ways
       nextCast = nextLook = 0
       fresh = true
+      crowd = host.town.fill?.(crowds({
+        id, host, streets, plan, heart: given.heart, posts: made.posts, row, admit: admitPasser, dismiss, raining,
+        engaged: (p) => p.street.act || p.street.home,
+      }))
     },
     detach() {
       if (!host) return
+      crowd = host.town.fill?.(null)
       for (const p of [...live.values()]) dismiss(p)
       law?.dispose()
       law = null
       if (zone) host.world.dropZone(zone)
+      host.world.streets = null
       if (marks) {
         for (const mesh of [marks.lantern, marks.cross]) {
           mesh.removeFromParent()
@@ -1215,15 +1258,16 @@ export function townsfolk(given, options = {}) {
       attached: !!host,
       will: host && { x: host.will.x, z: host.will.z, away: !!host.will.away },
       zone,
+      crowd,
       made: prepare(),
       tally,
       hour,
       law,
       put(kind, x0, z0, extra = {}) {
         // Room is made by putting away whoever is farthest.
-        if (live.size >= budget.people) {
+        if (count() >= budget.people) {
           let far = null
-          for (const p of live.values()) if (!far || hypot(p.x - x0, p.z - z0) > hypot(far.x - x0, far.z - z0)) far = p
+          for (const p of live.values()) if (!p.mind && (!far || hypot(p.x - x0, p.z - z0) > hypot(far.x - x0, far.z - z0))) far = p
           dismiss(far)
         }
         const { x, z } = road.outside({ x: x0, z: z0 }, 0.35)

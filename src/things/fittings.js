@@ -1,6 +1,7 @@
 // Keep furniture in the room's existing batches. The record describes a
 // point on the usable surface. The key is stable across streaming visits.
 import { Vector3, Quaternion } from 'three'
+import { read, changed } from '../world/pack.js'
 
 const groups = new Set()
 const { sin, cos, round } = Math
@@ -67,7 +68,7 @@ function hinge(f, geo) {
   const pivot = f.local.clone().add(new Vector3((-sin(a) * f.d) / 2, 0, (-cos(a) * f.d) / 2))
   const q = new Quaternion(),
     v = new Vector3()
-  const originals = [position, normal].map((attr) => attr.array.slice(3 * first, 3 * last))
+  const originals = [position, normal].map((attr) => read(attr, first, last - first))
   return (amount) => {
     // Stop just short of the wall even when the box is against it.
     q.setFromAxisAngle(axis, -1.46 * amount)
@@ -78,10 +79,9 @@ function hinge(f, geo) {
         if (!i) v.sub(pivot)
         v.applyQuaternion(q)
         if (!i) v.add(pivot)
-        v.toArray(attr.array, first * 3 + j)
+        attr.setXYZ(first + j / 3, v.x, v.y, v.z)
       }
-      attr.addUpdateRange(first * 3, src.length)
-      attr.needsUpdate = true
+      changed(attr, first, last - first)
     }
   }
 }
@@ -160,9 +160,6 @@ export function scorch(f, stage) {
       lo = Math.min(lo, i)
       hi = i
     }
-    if (hi >= 0) {
-      color.addUpdateRange(lo * 3, (hi - lo + 1) * 3)
-      color.needsUpdate = true
-    }
+    if (hi >= 0) changed(color, lo, hi - lo + 1)
   }
 }

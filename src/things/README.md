@@ -41,3 +41,30 @@ Registration returns a removal function. A streamed room calls it on geometry di
 [fire-watch.js](fire-watch.js) keeps the surfaces of a burning room in the `embers` save section. When the room leaves view, the same heat and spread rules advance once a second. Travel and sleep also advance the fire and consume fuel in loose logs and fallen candles. Once the room cools, the game drops its fuel records and keeps the scorch marks and chest lids in `rooms`. Run `node tests/road-life.mjs` to check a fire across a river crossing and reload.
 
 Run `npm run check -- world` for placement, contact, sleep, streaming and persistence tests. Use `npm run play -- tests/plays/wharf.play` for a glancing blow and a chain of pushes. The scripts `deliveries.play`, `stools.play` and `carry.play` in the same directory cover outdoor loads, room furniture and a barrel taken through a gate. Compare the same camera positions and settings when measuring draws, triangles or frame time.
+
+## Things people let fall
+
+`src/town/drops.js` serves every place. A knock or fright calls
+`drops.jolt(s, nx, nz, force, speed, by)`: from a bump (`town/index.js`), a
+swung tool or a rolling thing (`play/props.js`), and a crash or a horse close
+by (stir `noise`, `population.fuss`). The chance depends on the force, on what
+is held (the table `odds`) and on whether the person is firm.
+
+What goes is recorded on the person as `s.dropped`. Its `mask` says which hands
+are empty, and both ways of drawing people read it (`town/index.js` `bare`,
+`town/distant.js` `dress`). The shapes are built by the same code that draws
+the things in the hand (`town/drop-shapes.js`). Box-like things fall as the
+`slab` body in `rolling.js`. Nothing about a spill is saved.
+
+Owners gather only what lies on their own level and out of the water. Milk is
+drawn by its own material, which in the City looks up the height of each paving
+stone as the ground does (`places/land.js`), so the joints fill first. If the
+ground’s stone pattern changes there, change it in `milkMaterial` too.
+
+A dog or cat with something in its mouth (`creatures/mouth.js`) and a shying
+pack horse emit a stir `drop`; the town gives the thing a body.
+
+Limits: four spills and 56 pieces at once. A carried lantern has no light, so
+dropping it puts nothing out.
+
+Check: `node tests/world/drops.mjs`.

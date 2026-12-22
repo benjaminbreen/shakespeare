@@ -24,12 +24,18 @@ let header,
 const lessons = { walk: 2.4, look: 260, run: 1.2, jump: 1 }
 const used = { walk: 0, look: 0, run: 0, jump: 0 }
 const learnedKey = 'sit-keys-learned'
+// The other keys go too, once each has been pressed three times. The book
+// stays, since it carries a count. The guide (H) always lists them all, and
+// under a finger they are buttons and stay where they are (style.css).
+const presses = { KeyU: 0, KeyZ: 0, KeyI: 0, KeyX: 0 }
 const learned = new Set()
 let dragged = 0
 
 function teach(name, at) {
   if (learned.has(name)) return
   learned.add(name)
+  if (name in presses) $('legend').dataset.known = Object.keys(presses).filter((k) => learned.has(k)).join(' ')
+  if (at !== undefined) remember()
   const el = document.querySelector('[data-learn=' + name + ']')
   if (!el) return
   if (at === undefined) {
@@ -38,6 +44,8 @@ function teach(name, at) {
   }
   el.classList.add('learned')
   setTimeout(() => (el.hidden = true), 1500)
+}
+function remember() {
   try {
     localStorage.setItem(learnedKey, [...learned].join(' '))
   } catch {
@@ -46,7 +54,7 @@ function teach(name, at) {
 }
 
 function learn(dt) {
-  if (learned.size === 4 || G.mode) return
+  if (G.mode || Object.keys(lessons).every((name) => learned.has(name))) return
   const k = G.keys
   const walking =
     ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].some((c) => k.has(c)) ||
@@ -182,10 +190,14 @@ export function startHud() {
   cameo = $('cameo')
   sitter = likeness($('likeness'))
   try {
-    for (const name of (localStorage.getItem(learnedKey) || '').split(' ')) if (name in lessons) teach(name)
+    for (const name of (localStorage.getItem(learnedKey) || '').split(' ')) if (name in lessons || name in presses) teach(name)
   } catch {
     // Nothing kept.
   }
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || !(e.code in presses) || !G.ready || e.target.closest?.('input, textarea, [contenteditable]')) return
+    if (++presses[e.code] === 3) teach(e.code, G.t)
+  })
   cameo.addEventListener('pointerenter', (e) => {
     if (e.pointerType !== 'touch') hold(true)
   })
@@ -237,11 +249,15 @@ function awareness() {
     marker = $('quarry'),
     pebble = $('pebble')
   const a = G.thief.status
+  // The search for Will, if one is on (src/game/trouble.js).
+  const hunt = G.trouble?.status
   const visible = !G.mode && !G.hidden && !G.ride && !G.composition && !G.place.heist?.done
-  panel.hidden = !visible || !(a.quiet || a.count || a.key || a.exposure)
-  const hot = a.alert || a.exposure > 0.05
+  panel.hidden = !visible || !(a.quiet || a.count || a.key || a.exposure || hunt)
+  const hot = a.alert || a.exposure > 0.05 || !!hunt?.hot
   if (!panel.hidden) {
-    const name = a.hidden
+    const name = hunt && (hunt.hot || !a.exposure)
+      ? hunt.text
+      : a.hidden
       ? 'Under cover'
       : a.watcher
         ? a.watcher.name + ' sees you'
@@ -260,7 +276,7 @@ function awareness() {
     panel.classList.toggle('danger', hot && !a.hidden)
     if ($('attention').textContent !== name) $('attention').textContent = name
     if ($('takings').textContent !== haul) $('takings').textContent = haul
-    panel.style.setProperty('--seen', Math.min(1, a.exposure || a.watcher?.seen * 0.55 || 0))
+    panel.style.setProperty('--seen', Math.min(1, hunt?.sure || a.exposure || a.watcher?.seen * 0.55 || 0))
     pebble.hidden = !G.thief.canToss()
     if (!pebble.hidden) {
       const label = a.cooldown ? 'Ready in ' + Math.ceil(a.cooldown) + 's' : 'Throw pebble'
@@ -306,7 +322,9 @@ function courseHud() {
   const route = active ? G.town.moves.guide() : null
   const courseHint = active && heist ? heist.cue(route) : route
   const grip = G.walker.motion.grip
-  const hint = active && theft && !grip && !heist?.guard.danger ? theft : courseHint
+  // Aboard there is nothing to climb or take, but he is told who he left behind.
+  const ashore = G.ride && !G.mode && !G.hidden && !G.composition && G.trouble?.line
+  const hint = ashore || (active && theft && !grip && !heist?.guard.danger ? theft : courseHint)
   if (errand.hidden !== !heist) errand.hidden = !heist
   if (heist && errand.lastChild.textContent !== heist.objective)
     errand.lastChild.textContent = heist.objective

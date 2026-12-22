@@ -85,7 +85,7 @@ const pushes = [
   ['through the wall beside the Paul’s Head door', [-120, axis], 180, (x, z) => z < fronts.chainEast],
   ['into the Bakehouse', [-120, axis], 0, (x, z) => z > fronts.chainWest],
   ['past the cart in Carter Lane', [-134, -186], 180, (x, z) => z < -180.5],
-  ['past the blind house in Carter Lane', [-134, -208], 0, (x, z) => z > -214.3],
+  ['into the blind house in Carter Lane', [-134, -218.5], -90, (x, z) => x > -136.65],
   ['through the Knightrider Street gate', [-164.5, -186], 180, (x, z) => z < -180],
   ['into Doctors’ Commons', [-185, axis], 0, (x, z) => z > fronts.hillWest],
   ['into Derby House gateway', [-181.5, axis], 180, (x, z) => z < fronts.hillEast + 0.5],
@@ -96,6 +96,27 @@ for (const [name, at, heading, ok] of pushes) {
   await game.hold('w', 3)
   const [x, y, z] = await where()
   check(ok(x, z) && Math.abs(y - ground(x, z)) < 0.04, `cannot go ${name}: stopped at ${n(x)}, ${n(z)}`)
+}
+
+// Past that house Carter Lane is open and runs on west to Blackfriars
+// (london/plan.js).
+await game.at(-134, -208, 0)
+// The streets' animals are made a few milliseconds a frame, so on a fast
+// machine this walk could be over before a cart that should not be there
+// set out. Wait for them, then look for one.
+const animals = (f) => game.page.evaluate(f)
+for (let i = 0; i < 150 && !(await animals(() => window.streetAnimals.city.ready)); i++) await game.steps(20)
+check(await animals(() => window.streetAnimals.city.ready), 'the animals of the streets are made')
+await game.seconds(4)
+const out = await animals(() => window.streetAnimals.city.audit().map((a) => a.kind).filter((k) => /^(team|drove)/.test(k)))
+check(!out.length, `traffic=off leaves the roads empty: ${out.join(', ') || 'none out'}`)
+for (const target of [[-134, -226], [-127, -238], [-98, -269]]) {
+  await game.goto(target, { within: 0.45, limit: 40 })
+  const [x, y, z] = await where()
+  check(
+    Math.hypot(x - target[0], z - target[1]) < 0.9 && Math.abs(y - ground(x, z)) < 0.04,
+    `Carter Lane west: at ${n(x)}, ${n(z)}, height ${n(y)}, ground ${n(ground(x, z))}`,
+  )
 }
 
 // The moored wherry lies off the foot of the stair. Enter the water at

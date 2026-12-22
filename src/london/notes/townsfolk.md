@@ -26,8 +26,8 @@ device with no claim behind it.
   step), the rest walk errands from door to door along the street graph.
   Those Will can see are filled first. People come and go only where Will
   cannot see them, except when he first arrives or is moved.
-- The six nearest people within 21 m are drawn in full; the rest are the
-  town's cheap distant figures.
+- These are the people with a post or an errand. The crowd that fills the
+  streets is counted apart from them; see "The crowd" below.
 - The day has three parts. Morning is busiest. At dusk shops shut ("Shut up
   shop"), the watch comes out and lanterns hang at some doors. At night
   there are only the watch, the bellman and a few late walkers. In rain the
@@ -43,6 +43,31 @@ and Court of Requests suits of the 1590s, placed in the street or parish
 their record names. Their cards cite the record. Everyone else takes a
 name drawn from the London wills of 1593 to 1608. See
 [recorded-people.md](recorded-people.md).
+
+## The crowd
+
+Besides the people above, each street carries passers-by
+(`src/london/folk/crowds.js` and `src/town/crowd/`). The kinds are those of
+the table below, chosen by `walkersFor` for the street and the hour. They
+go alone, in pairs and threes, as a gentleman or gentlewoman with a servant
+behind, or as a woman with a child. About four in ten are standing: at a
+shop window or a stall, talking, waiting, or round a ballad seller.
+
+- The numbers are invented. No count of people in a London street survives
+  from the 1590s that we have used. Cheapside is given most, about 6 or 7
+  people to a hundred square metres, London Bridge a little more for its
+  narrow way, then Bishopsgate Street, Gracechurch Street, New Fish Street
+  and Poultry. Back lanes have less than one.
+- That these were the busy streets is sure for Cheapside and its market,
+  and likely for the others, which carried the road from the Bridge to
+  Bishopsgate.
+- Three in ten of the morning's people are out at dusk and one in fifty at
+  night, half as many in the rain. This is invented. It follows the hours
+  the kinds already keep.
+- 1593 was a plague year. The crowd buys, carries and talks. There are no
+  shows, no dancing and no crowd larger than eight people round a singer.
+  That markets went on through the sickness is likely, and how thin they
+  were is not known to us. The game shows a full market.
 
 ## Trades by street
 

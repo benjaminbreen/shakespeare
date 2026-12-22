@@ -15,7 +15,7 @@ const loop = (count, point) => Array.from({ length: count + 1 }, (_, i) => point
 
 // A low, open marketing basket. Keep the slats in the same mesh as
 // the stock, with the shallow ridges crossing alternate uprights.
-function basket(b, bread, herbs = false) {
+function basket(b, bread, herbs = false, empty = false) {
   const osier = bread ? 0xc88c44 : 0xeab265
   b.kind = F.hoop
   sheet(
@@ -70,6 +70,8 @@ function basket(b, bread, herbs = false) {
       6,
     )
   }
+  // Let fall, the basket goes without its goods (town/drops.js).
+  if (empty) return
   b.ball(0, 0.04, 0, 0.354, 0.072, 0.26, bread ? 0x995822 : 0x785320)
   if (bread) {
     b.kind = F.crust
@@ -460,8 +462,8 @@ function broadside(b) {
 }
 
 const builders = {
-  bread: (b) => basket(b, true),
-  apple: (b, slot, style) => basket(b, false, !!style.herbs),
+  bread: (b, slot, style) => basket(b, true, false, style.empty),
+  apple: (b, slot, style) => basket(b, false, !!style.herbs, style.empty),
   porter: (b, s) => bale(b, false, s),
   carrier: (b, s) => bale(b, true, s),
   mercer: silk,

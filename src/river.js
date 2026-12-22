@@ -12,6 +12,7 @@ import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
 import { birds } from './world/birds.js'
 import { vantage } from './world/vantage.js'
+import { radiance } from './world/radiance.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
 import { westWater, eastWater } from './world/riverways.js'
 import { water as thames, wharfEdge } from './south/plan.js'
@@ -305,6 +306,49 @@ export function day(scene, renderer) {
     shower = rain(scene),
     puffs = dust(scene)
   const quayPositions = lamps.map((l) => l.position.clone())
+  const bounced = radiance(renderer, scene)
+  const given = {
+    sunDir: u.sunDir.value,
+    sun: new T.Color(),
+    sky: new T.Color(),
+    haze: new T.Color(),
+    wet: 0,
+    hours: 0,
+    share: 1,
+    far: 1,
+    lite: false,
+    view: null,
+    tint: 1,
+    lampKey: '',
+    lamps: () => shining,
+  }
+  // The lanterns and hearths near Will, nearest first, as [x, y, z, power].
+  // The four real lamps light what is close to them. All of these light the
+  // air and the walls about them through the stored light.
+  const shining = []
+  let lampTurn = 0
+  const hung = new T.Matrix4()
+  function lanternsNear(eye, district, power) {
+    shining.length = 0
+    if (power < 0.02) return ''
+    const add = (x, y, z, w) => {
+      const d = (x - eye.x) ** 2 + (z - eye.z) ** 2
+      if (d < 85 ** 2) shining.push([x, y, z, w * power, d])
+    }
+    if (district) for (const l of district.light.lanterns || []) add(l.pos.x, l.pos.y, l.pos.z, l.power)
+    else for (const q of quayPositions) add(q.x, q.y, q.z, 1.6)
+    for (const m of bounced.town.lanterns)
+      for (let i = 0; i < m.count; i++) {
+        m.getMatrixAt(i, hung)
+        hung.premultiply(m.matrixWorld)
+        add(hung.elements[12], hung.elements[13], hung.elements[14], 1.7)
+      }
+    shining.sort((a, b) => a[4] - b[4])
+    shining.length = Math.min(shining.length, 24)
+    let key = 0
+    for (const [x, , z] of shining) key = (key + Math.round(x * 13 + z * 7)) | 0
+    return shining.length + ':' + key
+  }
   const gateLight = new T.Vector3()
   let mist = 0,
     shadeInside = 0
@@ -313,7 +357,7 @@ export function day(scene, renderer) {
     previousDusk = 0
   const c = (h) => new T.Color(h)
   const shade = (target, a, b, c2) => target.copy(c(a)).lerp(c(b), dusk).lerp(c(c2), moon)
-  return function draw(
+  function draw(
     t,
     dt,
     cam,
@@ -468,6 +512,18 @@ export function day(scene, renderer) {
     shade(rim.color, 0xb8defa, 0xffc298, 0x89baff)
     rim.intensity =
       (0.86 - 0.28 * dusk - 0.59 * moon) * (1 - 0.83 * shadeInside - 0.13 * wet.value) * L.sky * night * (1 - 0.55 * closed)
+    given.sun.copy(light.color).multiplyScalar(light.intensity)
+    given.sky.copy(dome.color).multiplyScalar(dome.intensity)
+    given.haze.copy(scene.fog.color)
+    given.wet = wet.value
+    given.hours = glow.value
+    given.share = 1 - shadeInside
+    given.lite = lightMode
+    given.view = cam.matrixWorldInverse
+    given.tint = (1 - 0.55 * moon) * (1 - 0.6 * mist) * (1 - 0.75 * wet.value) * (1 - 0.6 * closed)
+    if (++lampTurn % 20 === 1) given.lampKey = lanternsNear(cam.position, district, (0.12 + 0.88 * glow.value) * 2.9 * L.lamps * (1 - 0.6 * shadeInside))
+    bounced.update(cam.position, given)
+    bounced.shine(true)
     u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))
     u.speed.value = speed
     sky.position.copy(cam.position)
@@ -572,9 +628,21 @@ export function day(scene, renderer) {
         u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
     } finally {
       scene.matrixWorldAutoUpdate = update
+      bounced.shine(false)
       // Other views on this renderer keep their own shadows up to date.
       renderer.shadowMap.autoUpdate = true
       casting(true)
     }
   }
+  // Take nothing as drawn already: the mirror in the river, the shadows, the
+  // stored light and the eye's own setting. For the rehearsal in game/warm.js.
+  draw.afresh = () => {
+    reflectedAt = -Infinity
+    lastWater = null
+    shadowAt.set(1e9, 0, 0)
+    sighting.known = sighting.waiting = sighting.open = false
+    bounced.afresh()
+    finish.afresh()
+  }
+  return draw
 }

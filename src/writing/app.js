@@ -1057,7 +1057,7 @@ export function installWriting(host) {
     const meter = (n, v) =>
       `<div class="meter"><span class="cap">${n} &nbsp; ${v}</span><meter min="0" max="100" value="${v}"></meter></div>`
     return `<div class="page"><div class="cap">Will’s day &nbsp; · &nbsp; 1593</div><h1>${timeOf(s)}</h1>
-   <div class="tools">${meter('Energy', s.energy)}${meter('Intoxication', s.intoxication)}${meter('Suspicion', s.heat)}</div>
+   <div class="tools">${meter('Energy', s.energy)}${meter('Intoxication', s.intoxication)}</div>${host.sought?.() ? '<p>' + esc(host.sought()) + '</p>' : ''}
    <p>${s.intoxication >= 90 ? 'Words spill into nonsense.' : s.intoxication >= 68 ? 'Strange things speak.' : s.intoxication >= 35 ? 'Dreams intrude on the page.' : 'A clear head.'} ${s.intoxication >= 50 ? 'Free invention is open.' : 'Free invention opens at 50.'}</p>
    <div class="sample"><h2>At the lodging</h2><p>Typing costs no time. Commit a revision, go visiting or rehearse to move the clock. At zero energy Will falls asleep. Sleep closes the day in the Almanack and carries him through to morning.</p>
    <div class="tools">${button('rest', 'Sleep until morning', 'primary')}${button('almanack', 'Read Almanack')}${button('go:visits', 'Visit someone →')}</div></div>
@@ -1688,6 +1688,12 @@ export function installWriting(host) {
       record(s, event)
       save()
       return { coins, leaves }
+    },
+    // How much is known against Will where he stands (src/game/trouble.js).
+    suspect(heat) {
+      if (s.heat === heat) return
+      s.heat = heat
+      save()
     },
     hasLine: has,
     houseEntry: (e, listening) => collect(e, listening?'listen':'quiet'),

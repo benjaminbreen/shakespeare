@@ -146,6 +146,11 @@ export function sway(t, seed, hinge = origin, axis = east) {
 // What each device shows, by number.
 export const devices = ['Quill', 'Shears', 'Rose', 'Ship', 'Cup', 'Wheatsheaf', 'Half Moon', 'Crown', 'White Greyhound', 'Paul’s Head']
 const turned = new T.Matrix4()
+// The shadow pass draws everything with one shared material, which keeps
+// the picture of the last thing drawn that had one. After a street was let
+// go it drew once more with a painted board's, and so loaded that picture
+// again with nobody left to free it. The boards cast through their own.
+const boardShadow = new T.MeshDepthMaterial()
 export function sign(b, x, device) {
   const skin = 'device' + device
   if (!b.accents[skin]) b.material(skin, signboard(device))
@@ -184,6 +189,7 @@ export function sign(b, x, device) {
     board.name = 'Sign · ' + devices[device]
     mark(b, 0, 0, 0, 0.56, signFor(devices[device]), 0.06)
     board.userData.sign = { device, name: devices[device], width: 0.97, height: 1.08, drop: -drop }
+    board.customDepthMaterial = boardShadow
     board.matrixAutoUpdate = false
     board.matrix.copy(hinge)
     const pivot = new T.Vector3(), axis = new T.Vector3()
@@ -252,7 +258,7 @@ varying float far;
 void main(){
   // ray.x runs across the patch from -1 to 1, ray.y from the wall outward.
   float across=1.-smoothstep(.25,1.,abs(ray.x));
-  float along=smoothstep(0.,.2,ray.y)*pow(1.-ray.y,1.6);
+  float along=smoothstep(0.,.2,ray.y)*pow(max(0.,1.-ray.y),1.6);
   float a=strength*ray.z*across*along*(1.-smoothstep(30.,45.,far));
   gl_FragColor=vec4(vec3(1.,.45,.14)*a,1.);
 }`,
@@ -473,7 +479,7 @@ export function fires(root, smoking, fixtures) {
   // For the playtests: the lights of the district last built.
   if (location.search.includes('check')) window.lightCheck = { points, pools, patches, waver, sway, root }
   // Four fixed light slots shared with the quay, exchanged by distance.
-  return (t, cam, lights) => {
+  const update = (t, cam, lights) => {
     const L = S.light
     // A smaller, fainter halo stays on its flame. At full size it reads as
     // a disc hanging in front of the fire.
@@ -519,6 +525,9 @@ export function fires(root, smoking, fixtures) {
         boost
     })
   }
+  // For the light that bounces about the streets (world/radiance.js).
+  update.lanterns = points
+  return update
 }
 export function rain(scene) {
   const r = rng(922),
