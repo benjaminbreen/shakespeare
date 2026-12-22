@@ -556,7 +556,8 @@ export function town(spec) {
       making = null
       return
     }
-    for (let i = d < 3.5 ? 2 : 1; i > 0; i--) {
+    const began = performance.now()
+    for (let i = d < 3.5 ? 2 : 1; i > 0 && performance.now() - began < 2; i--) {
       const step = making.steps.next()
       if (!step.done) continue
       making = null

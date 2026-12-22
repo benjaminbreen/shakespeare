@@ -11,7 +11,7 @@ const { abs, ceil, floor, hypot, min } = Math
 const side = 32, tileSize = side / 2
 export const square = 8
 // Seconds a tile's answers stand, near Will and farther off.
-const lasting = [5, 18]
+const lasting = [5, 30]
 
 // Offsets of a metre grid by distance, for measuring the room at a point.
 const rings = []

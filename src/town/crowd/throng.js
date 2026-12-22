@@ -12,7 +12,7 @@
 // Nobody comes or goes in Will's sight. They are added and taken away behind
 // him, behind houses, or too far off to make out.
 //
-// `host` is what a place gives (src/london/folk/crowds.js, settle.js):
+// `host` is what a place gives (src/london/folk/crowds.js, src/places/passers.js):
 //   streets             how many people go where (streets.js)
 //   open(x, z)          may a body pass here, with room to spare
 //   fits(x, z)          may a body stand at this very point
@@ -23,13 +23,14 @@
 //   hour(), rain()      the time and the weather
 //   sim                 the town's people and what else moves
 import { rng } from '../../motion.js'
+import { S } from '../../settings.js'
 import { ground, square } from './ground.js'
 
 const { abs, atan2, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math
-// How far off the street is peopled, how many people that may be, and how
-// near one of them must come to be made a guest, and go to be made one no
-// longer.
-export const span = { fill: 126, far: 108, most: 380, near: 16, leave: 20, guests: 22 }
+// How far off the street is peopled, how many people that may be (fewer
+// where the picture is set to light), and how near one of them must come to
+// be made a guest, and go to be made one no longer.
+export const span = { fill: 126, far: 108, most: 380, mostLight: 170, near: 16, leave: 20, guests: 22 }
 // The share of a dry morning's people who are out at dusk and at night.
 export const busyness = [1, 0.3, 0.022]
 export const inRain = 0.5
@@ -110,9 +111,10 @@ export function throng(host, seed = 1593) {
       wanted += p.want = p.people * share
       p.seen = true
     }
-    if (wanted > span.most) {
-      for (const p of list) p.want *= span.most / wanted
-      wanted = span.most
+    const most = S.picture.quality === 'light' ? span.mostLight : span.most
+    if (wanted > most) {
+      for (const p of list) p.want *= most / wanted
+      wanted = most
     }
     const tally = (x, z) => {
       const p = ways.known(floor(x / square), floor(z / square)) && ways.at(floor(x / square), floor(z / square))
