@@ -206,6 +206,8 @@ Object.defineProperty(T.Material.prototype, 'onBeforeCompile', {
     this[own] = patch
   },
 })
+// Whether a material changes its own shader, besides the light added here.
+export const patched = (material) => !!material[own]
 T.Material.prototype.customProgramCacheKey = function () {
   return this[own] ? this[own].toString() : ''
 }
@@ -821,6 +823,10 @@ export function radiance(renderer, scene) {
         renderer.shadowMap.autoUpdate = autoUpdate
         renderer.info.autoReset = reset
       }
+    },
+    afresh() {
+      ready = false
+      job = sweep = null
     },
     // Turn the light on for the views of the town, and off after them.
     shine(on) {

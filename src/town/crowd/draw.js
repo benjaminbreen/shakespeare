@@ -282,7 +282,8 @@ export function drawing(group, capacity) {
   // Three has bound the program, the textures and the mesh. Draw each run.
   function issue(renderer, used, list) {
     const { draws } = list
-    if (!draws.length) return
+    // While its shader is being built the mesh is left out (game/warm.js).
+    if (!draws.length || renderer.leftOut === mesh) return
     const gl = renderer.getContext()
     const program = renderer.properties.get(used).currentProgram
     const first = program?.getUniforms().map.crowdFirst

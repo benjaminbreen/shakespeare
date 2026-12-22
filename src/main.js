@@ -8,7 +8,8 @@ import { params } from './game/session.js'
 import { startInput } from './game/input.js'
 import { startPointer } from './game/pointer.js'
 import { startHooks } from './game/hooks.js'
-import { startLoop } from './game/loop.js'
+import { startLoop, rehearsal } from './game/loop.js'
+import { startRooms } from './game/house-life.js'
 import { startSettings, resume } from './game/panels.js'
 import { startWriting } from './game/writing.js'
 import { startFront } from './game/front.js'
@@ -60,12 +61,14 @@ function* boot() {
   startPointer()
   startHooks()
   yield
-  if (!atOnce) yield* warmUp()
-  startLoop()
+  startRooms()
   startSettings()
   resume()
   startWriting()
-  // The title screen, over the street already drawn behind it.
+  // The title screen, over the street drawn behind it.
   startFront()
+  yield
+  if (!atOnce) yield* warmUp(rehearsal)
+  startLoop()
 }
 drive(boot())

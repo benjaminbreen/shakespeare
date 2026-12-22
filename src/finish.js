@@ -660,7 +660,7 @@ export function finishingPass(renderer, light) {
       }
     },
   }
-  return (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, streetY=0, rain=0, seconds=0, drift, movingShade=0) => {
+  const finish = (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, streetY=0, rain=0, seconds=0, drift, movingShade=0) => {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
       renderer.render(scene, camera)
@@ -826,4 +826,7 @@ export function finishingPass(renderer, light) {
       renderer.info.autoReset = reset
     }
   }
+  // Let the eye settle at once on the next frame.
+  finish.afresh = () => (looked = -1)
+  return finish
 }

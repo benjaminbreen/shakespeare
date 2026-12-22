@@ -18,8 +18,8 @@
 // memory is let go once the graphics card has it. Such a geometry cannot be
 // disposed of and then drawn again, or drawn by a second renderer.
 import * as T from 'three'
+import { patched } from './radiance.js'
 
-const plain = T.Material.prototype.onBeforeCompile
 const maps = ['map', 'bumpMap', 'normalMap', 'alphaMap', 'emissiveMap', 'specularMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'displacementMap']
 const half = T.DataUtils.toHalfFloat, whole = T.DataUtils.fromHalfFloat
 
@@ -128,6 +128,6 @@ export function pack(geometry, material, rewritten = false) {
   if (floats(uv, 2) && !material.isShaderMaterial) {
     const width = texels(material)
     if (width) geometry.setAttribute('uv', coordinates(uv, width, free))
-    else if (material.onBeforeCompile === plain && !maps.some((k) => material[k])) geometry.deleteAttribute('uv')
+    else if (!patched(material) && !maps.some((k) => material[k])) geometry.deleteAttribute('uv')
   }
 }

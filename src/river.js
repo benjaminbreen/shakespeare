@@ -357,7 +357,7 @@ export function day(scene, renderer) {
     previousDusk = 0
   const c = (h) => new T.Color(h)
   const shade = (target, a, b, c2) => target.copy(c(a)).lerp(c(b), dusk).lerp(c(c2), moon)
-  return function draw(
+  function draw(
     t,
     dt,
     cam,
@@ -634,4 +634,15 @@ export function day(scene, renderer) {
       casting(true)
     }
   }
+  // Take nothing as drawn already: the mirror in the river, the shadows, the
+  // stored light and the eye's own setting. For the rehearsal in game/warm.js.
+  draw.afresh = () => {
+    reflectedAt = -Infinity
+    lastWater = null
+    shadowAt.set(1e9, 0, 0)
+    sighting.known = sighting.waiting = sighting.open = false
+    bounced.afresh()
+    finish.afresh()
+  }
+  return draw
 }
