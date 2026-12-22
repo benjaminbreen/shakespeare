@@ -284,6 +284,7 @@ export function* prepareMarket(parent, seed) {
     dispose() {
       life.dispose()
       pup.mesh.skeleton.dispose()
+      tabby.mesh.skeleton.dispose()
       for (const f of [birds, westBirds, yardBirds]) f.mesh.skeleton.dispose()
     },
   }

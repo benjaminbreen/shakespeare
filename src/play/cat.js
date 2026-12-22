@@ -99,5 +99,5 @@ export function* catAtCheap(parent) {
     shade.rotation.y = -c.yaw
     shade.material.opacity = 0.77 / (1 + 3 * c.jump)
   }
-  return { update, c }
+  return { update, c, mesh }
 }
