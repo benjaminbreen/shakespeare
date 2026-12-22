@@ -80,13 +80,46 @@ function surfaces(group,roads,plots) {
     const k=min(1,max(0,(n-.08)/.55))
     return shade.copy(sward).lerp(bare,k*k*(3-2*k)).getHex()
   }
+  // How far a point lies inside the ways, taken together: nought at their
+  // edge and more towards the middle. Where two roads meet, the edge of one
+  // is not an edge at all if it falls inside the other.
+  function reaches(ways) {
+    const cell=16, near=new Map()
+    for(const r of ways){
+      const half=r.width/2+.45
+      for(let i=1;i<r.points.length;i++){
+        const [x,z]=r.points[i-1],[X,Z]=r.points[i]
+        for(let u=floor((min(x,X)-half)/cell);u<=floor((max(x,X)+half)/cell);u++)
+          for(let v=floor((min(z,Z)-half)/cell);v<=floor((max(z,Z)+half)/cell);v++){
+            const k=u*4096+v
+            if(!near.has(k))near.set(k,[])
+            near.get(k).push({r,half,x,z,X,Z})
+          }
+      }
+    }
+    // Give the reach, and the reach into any way but `own`.
+    return (x,z,own)=>{
+      let all=0, other=-9
+      for(const s of near.get(floor(x/cell)*4096+floor(z/cell))||[]){
+        const dx=s.X-s.x, dz=s.Z-s.z
+        const t=min(1,max(0,((x-s.x)*dx+(z-s.z)*dz)/(dx*dx+dz*dz||1)))
+        const in_=s.half-hypot(x-s.x-dx*t,z-s.z-dz*t)
+        all=max(all,in_)
+        if(s.r!==own)other=max(other,in_)
+      }
+      return [all,other]
+    }
+  }
+  const pavings=roads.filter(paved), dirtways=roads.filter(r=>!paved(r))
+  const inPaving=reaches(pavings), inWays=reaches(roads)
   function sheet(name,material,draw) {
     const pos=[],uv=[],color=[],verge=[],indices=[],tint=new T.Color()
-    // `off` is how far a point lies from the middle of a road and `half` how
-    // far the road runs, so its paving can break up along the edge.
-    function vertex(x,z,y,hex,off=0,half=0) {
+    // The verge of a road: how far a point lies from its middle, half its
+    // width, how far in it lies from the edge of all the ways together, and
+    // whether this road has the ground to itself, for its ruts and kennel.
+    function vertex(x,z,y,hex,off=0,half=0,rim=0,alone=0) {
       pos.push(x,fall(x)+y,z)
-      verge.push(off,half)
+      verge.push(off,half,rim,alone)
       uv.push(x/2.4,z/2.4)
       tint.set(hex)
       color.push(tint.r,tint.g,tint.b)
@@ -100,7 +133,7 @@ function surfaces(group,roads,plots) {
         for(let j=0;j<=n;j++) {
           const u=j*length/n+(j===0?-.28:j===n?.28:0)
           const k=pos.length/3
-          for(const v of [-.5,.5])vertex(x+dx*u-dz*v*width,z+dz*u+dx*v*width,y,colour,v*width,width/2)
+          for(const v of [-.5,.5])vertex(x+dx*u-dz*v*width,z+dz*u+dx*v*width,y,colour,v*width,width/2,width/2-abs(v*width))
           if(j)indices.push(k-2,k-1,k,k,k-1,k+1)
         }
       }
@@ -115,21 +148,45 @@ function surfaces(group,roads,plots) {
         if(i&&j)(i+j)&1?indices.push(u-1,u,k-1,k-1,u,k):indices.push(u-1,u,k,u-1,k,k-1)
       }
     }
-    // A round patch closes the notch on the outside of a bend or a corner.
-    function disc(x,z,r,y,colour) {
-      const k=pos.length/3
-      vertex(x,z,y,colour,0,r)
-      for(let i=0;i<12;i++)vertex(x+Math.cos(i*Math.PI/6)*r,z+Math.sin(i*Math.PI/6)*r,y,colour,r,r)
-      for(let i=0;i<12;i++)indices.push(k,k+1+(i+1)%12,k+1+i)
-    }
-    // A way is laid a little under the house fronts on either side.
-    function way(points,width,y,colour) {
-      strip(points,width+.9,y,colour)
-      for(const [x,z] of points)disc(x,z,width/2+.45,y,colour)
+    // A way has a rounded shoulder that goes down into the earth on either
+    // side, a little under the house fronts, so that its edge is hidden.
+    const shoulder=.55
+    function way(r,y,colour,reach) {
+      const half=r.width/2+.45, points=r.points
+      const lay=(x,z,off,lift=0)=>{
+        const [rim,other]=reach(x,z,r)
+        const k=min(1,max(0,rim)/shoulder)
+        vertex(x,z,y+lift-.15*(1-k)**2,colour,off,half,rim,1-min(1,max(0,(other+.9)/.9)))
+      }
+      const across=[-half,shoulder-half,0,half-shoulder,half]
+      for(let i=1;i<points.length;i++) {
+        const [x,z]=points[i-1],[X,Z]=points[i]
+        const length=hypot(X-x,Z-z)
+        if(!length)continue
+        const n=ceil(length/2.5),dx=(X-x)/length,dz=(Z-z)/length
+        for(let j=0;j<=n;j++) {
+          const u=j*length/n
+          const k=pos.length/3
+          for(const off of across)lay(x+dx*u-dz*off,z+dz*u+dx*off,off)
+          if(j)for(let m=0;m<4;m++)indices.push(k-5+m,k-4+m,k+m,k+m,k-4+m,k+m+1)
+        }
+      }
+      // A round patch, a hair lower, closes the notch on the outside of a
+      // bend and rounds off an end.
+      for(const [x,z] of points){
+        const k=pos.length/3
+        lay(x,z,0,-.004)
+        for(const out of [half-shoulder,half])for(let i=0;i<12;i++)
+          lay(x+Math.cos(i*Math.PI/6)*out,z+Math.sin(i*Math.PI/6)*out,out,-.004)
+        for(let i=0;i<12;i++){
+          const a=k+1+i,b=k+1+(i+1)%12
+          indices.push(k,b,a,a,b,a+12,a+12,b,b+12)
+        }
+      }
     }
     draw(strip,field,way)
     const geo=new T.BufferGeometry()
-    for(const [attr,array,n] of [['position',pos,3],['uv',uv,2],['color',color,3],['verge',verge,2]])
+    for(const [attr,array,n] of [['position',pos,3],['uv',uv,2],['color',color,3],['verge',verge,4]])
       geo.setAttribute(attr,new T.Float32BufferAttribute(array,n))
     geo.setIndex(indices)
     geo.computeVertexNormals()
@@ -143,13 +200,13 @@ function surfaces(group,roads,plots) {
     field(wharfEdge,500,207,706)
     field(41,500,-207,207)
     strip([[188,-319],[263,-319]],29,.02,0x85735b)
-    for(const r of roads)if(!paved(r))way(r.points,r.width,.039,r.name==='West Smithfield'?0x85735b:r.width>3.2?0x8f7d64:0x9a876c)
+    for(const r of dirtways)way(r,.039,r.name==='West Smithfield'?0x85735b:r.width>3.2?0x8f7d64:0x9a876c,inWays)
   })
   sheet('Fleet and Tower ditch',channelSurface,strip=>{
     for(const {points,width} of channels)strip(points,width,.008,0xffffff)
   })
   sheet('Public ways',paint.cobble,(strip,field,way)=>{
-    for(const r of roads)if(paved(r))way(r.points,r.width,.05,0xe2d4c2)
+    for(const r of pavings)way(r,.05,0xe2d4c2,inPaving)
   })
 }
 

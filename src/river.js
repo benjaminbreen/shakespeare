@@ -631,9 +631,7 @@ export function day(scene, renderer) {
       if (pond) pond.pond.visible = true
     }
     const air = (1 - moon) * (1 + 0.24 * dusk + 0.36 * mist) * (1 - 0.88 * wet.value)
-    // The two streets stand at different heights in the river's frame.
     const paved = district?.id === 'helen' || london
-    const streetY = london && cam.position.x < midstream ? frame.y - 0.005 : 0
     // The mirror has already updated the world matrices for this frame.
     // Only the camera changes between it and the player's view.
     const update = scene.matrixWorldAutoUpdate
@@ -643,7 +641,7 @@ export function day(scene, renderer) {
     casting(false)
     try {
       finish(scene, cam, room ? 1.05 : 0.94, air * (1 - 0.8 * high), lightMode, paved && !room,
-        (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, streetY, wet.value, t,
+        (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, wet.value, t,
         u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
     } finally {
       scene.matrixWorldAutoUpdate = update

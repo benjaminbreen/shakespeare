@@ -506,6 +506,32 @@ vec3 muck(vec2 p,vec3 stones,float crown,float dirt,sampler2D n,out float mire){
 }
 `
 
+// Tilt a normal by a height's slope across the screen (three's own bump
+// mapping, which a material without a bump map leaves out).
+const rough = `
+vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
+  vec3 sx=normalize(dFdx(at)),sy=normalize(dFdy(at));
+  vec3 r1=cross(sy,n),r2=cross(n,sx);
+  float det=dot(sx,r1)*face;
+  return normalize(abs(det)*n-sign(det)*(slope.x*r1+slope.y*r2));
+}
+`
+// What lies in still water where the picture has nothing to show in it
+// (finish.js): the haze low down, the sky overhead, and less of either
+// between tall houses. `open` is the share of the sky seen from here.
+export const waterLight = `
+vec3 waterLight(vec3 way,float open){
+  vec3 low=vec3(.3,.34,.38),high=vec3(.3,.42,.55);
+  #ifdef USE_FOG
+    low=fogColor;
+  #endif
+  #if NUM_HEMI_LIGHTS > 0
+    high=hemisphereLights[0].skyColor*.3183;
+  #endif
+  return mix(low,high,smoothstep(.05,.8,way.y))*(.16+.84*smoothstep(.15,.9,open+.45*way.y));
+}
+`
+
 // Rain marks run down across courses. Key the broad stains to the building,
 // not the repeating swatch. A second, steeper grain breaks up the wet line.
 export const wallWeather = `
@@ -748,15 +774,15 @@ export function* prepareStocks() {
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
   cobble.shininess = 26
-  cobble.customProgramCacheKey = () => 'cobble-street-2'
+  cobble.customProgramCacheKey = () => 'cobble-street-3'
   cobble.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, hours: glow })
+    Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, soilMap: { value: mats.earth.map }, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
-      'attribute vec2 verge;\nvarying vec2 vVerge;\nvarying vec3 mortar;\n' +
+      'attribute vec4 verge;\nvarying vec4 vVerge;\nvarying vec3 mortar;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVerge=verge;\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
-      'uniform sampler2D powder; uniform float waterFilm,hours; varying vec3 mortar; varying vec2 vVerge;\n' +
-      muck +
+      'uniform sampler2D powder,soilMap; uniform float waterFilm; uniform vec3 bare; varying vec3 mortar; varying vec4 vVerge;\nfloat pool,buried,relief;\n' +
+      muck + rough +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -766,36 +792,61 @@ export function* prepareStocks() {
        vec2 st=vMapUv+.018*sin(yard.yx*1.47)+.012*vec2(hollow,hum(powder,yard*.24));
        vec3 crown=texture2D(normalMap,st).rgb;
        vec3 stones=texture2D(map,st).rgb;
-       // Out in the open the paving of a road has no kerb. Its last stones
-       // are lost in the earth, the joints first. Only whole pixels go, since
-       // two roads lie over each other where they meet.
-       if(vVerge.y>0.&&(vVerge.y-abs(vVerge.x))*1.1+.62*hum(powder,yard*.21)+.3*hum(powder,yard*.9+.2)+.55*(crown.b-.6)<.62) discard;
+       // Every paved way is laid to a kennel: one down the middle, or one
+       // before the houses on each side of a broad street.
+       float bed=0.,worn=0.;
+       if(vVerge.w>0.){
+         float ebb=hum(powder,yard*.19+.7);
+         float off=vVerge.x+.09*ebb+.03*hollow;
+         float broadway=step(4.2,vVerge.y);
+         float line=abs(abs(off)-broadway*(vVerge.y-1.45))/(vVerge.y<2.15?.2:.29);
+         bed=vVerge.w*exp(-line*line);
+         float wheel=abs(off)-.74;
+         worn=vVerge.w*exp(-wheel*wheel*22.);
+       }
        float mire;
-       float dirt=.28*smoothstep(.05,.52,hollow);
-       diffuseColor.rgb*=muck(yard,stones,crown.b,dirt,powder,mire)*(1.-.28*waterFilm);`,
+       float dirt=.28*smoothstep(.05,.52,hollow)+.62*smoothstep(.3,1.,bed)+.1*worn;
+       vec3 street=muck(yard,stones,crown.b,dirt,powder,mire)*(1.-.12*worn);
+       diffuseColor.rgb*=street;
+       // Out in the open the paving has no kerb. Its last stones are lost in
+       // the earth, the joints first and the crowns last.
+       buried=0.;
+       if(vVerge.y>0.){
+         float near=hum(powder,yard*.21),fine=hum(powder,yard*.9+.2);
+         buried=smoothstep(.0,.42,1.02-vVerge.z-.5*near-.24*fine-.75*crown.b+.3);
+         if(buried>0.){
+           vec3 soil=.5*(texture2D(soilMap,vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)*.37).rgb+texture2D(soilMap,vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)*.231+.37).rgb);
+           diffuseColor.rgb=mix(diffuseColor.rgb,bare*soil*(1.+.16*near+.17*fine),buried);
+         }
+       }
+       // Water runs in the kennel, a thread of it in dry weather, and lies in
+       // the joints and shallow hollows after rain.
+       float thread=bed>.1?smoothstep(.0,.13,bed-mix(.86,.5,waterFilm)+.3*hum(powder,yard*.23+.1)+.16*hum(powder,yard*1.3)-.16*crown.b):0.;
+       pool=max(thread*(.8+.2*waterFilm),waterFilm*smoothstep(.3,.55,.5*mire+.32*(1.-crown.b)+.6*hollow+.5*bed))*(1.-.8*buried);
+       relief=-.055*bed;
+       diffuseColor.rgb*=(1.-.28*waterFilm)*(1.-.62*thread);`,
         )
         .replace(
           '#include <specularmap_fragment>',
           `#include <specularmap_fragment>
-       // Joints fill first, then shallow hollows in broad patches.
-       float pool=waterFilm*smoothstep(.3,.55,.5*mire+.32*(1.-crown.b)+.6*hollow);
        specularStrength=.04+waterFilm*.3+.9*pool;`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `// RG stores the shoulders of the stone, B the height above the joint.
        // Use the surface tangent frame so rotated paving and steps shade alike.
-       vec2 slope=(crown.rg*2.-1.)*(1.-.88*pool)*(1.-.53*min(mire,1.));
-       normal=normalize(tbn*vec3(slope,1.));`,
+       vec2 slope=(crown.rg*2.-1.)*(1.-.88*pool)*(1.-.53*min(mire,1.))*(1.-.9*buried);
+       normal=normalize(tbn*vec3(slope,1.));
+       if(bed>0.) normal=rough(-vViewPosition,normal,vec2(dFdx(relief),dFdy(relief))*(1.-pool),faceDirection);`,
         )
+        .replace('void main() {', waterLight + 'void main() {')
         .replace(
           '#include <opaque_fragment>',
           // Leave the wet film in the spare alpha, as the City's ground does,
           // for the reflections on wet paving (finish.js).
-          `float incidence=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-       vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-       vec3 sky=mix(vec3(.11,.13,.16),vec3(.315,.426,.535),smoothstep(.02,.74,reflected.y))*(1.-hours*.84);
-       outgoingLight=mix(outgoingLight,sky,pool*(.16+.46*pow(1.-incidence,2.)));
+          `float glance=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+       vec3 way=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+       outgoingLight=mix(outgoingLight,waterLight(way,airOpen.w),pool*(.05+.62*glance*glance*glance));
        #include <opaque_fragment>
        gl_FragColor.a=1.-min(1.,pool+.1*waterFilm);`,
         )
@@ -809,15 +860,15 @@ export function* prepareStocks() {
   // world axes, and its 2.4 m repeat showed as regular bands across a field
   // at a low angle. The relief below is keyed to the world instead.
   ground.bumpMap = null
-  ground.customProgramCacheKey = () => 'trodden-ground-6'
+  ground.customProgramCacheKey = () => 'trodden-ground-7'
   ground.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
-      'attribute vec2 verge;\nvarying vec2 vVerge;\nvarying vec3 mortar;\n' +
+      'attribute vec4 verge;\nvarying vec4 vVerge;\nvarying vec3 mortar;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVerge=verge;\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
-      'uniform sampler2D powder; uniform float waterFilm; uniform vec3 bare; varying vec3 mortar; varying vec2 vVerge;\n' +
-      muck +
+      'uniform sampler2D powder; uniform float waterFilm; uniform vec3 bare; varying vec3 mortar; varying vec4 vVerge;\nfloat pool,shore;\n' +
+      muck + rough +
       `
 // The stock noise is value noise on a square grid, and the tile repeats.
 // Read once along the world axes, its grid and its repeat showed across a
@@ -844,14 +895,6 @@ vec3 flints(vec2 p,float share){
   d=vec2(d.x*cos(own*6.3)-d.y*sin(own*6.3),d.x*sin(own*6.3)+d.y*cos(own*6.3))*vec2(1.,1.35);
   float r=length(d)/size,soft=1.5*fwidth(p.x+p.y)/size;
   return vec3(1.-smoothstep(1.-soft,1.,r),sqrt(max(0.,1.-r*r))*size,own);
-}
-// Tilt a normal by a height's slope across the screen (three's bump
-// mapping, which the shader no longer includes now there is no bump map).
-vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
-  vec3 sx=normalize(dFdx(at)),sy=normalize(dFdy(at));
-  vec3 r1=cross(sy,n),r2=cross(n,sx);
-  float det=dot(sx,r1)*face;
-  return normalize(abs(det)*n-sign(det)*(slope.x*r1+slope.y*r2));
 }
 ` +
       s.fragmentShader
@@ -881,14 +924,23 @@ vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
        float damp=smoothstep(.0,.7,broad+.7*blot)*(1.-.6*turf);
        // An unpaved lane has a colour of its own, which is lost in the
        // ground on either side before its edge.
-       float lane=vVerge.y>0.?smoothstep(.1,.95,vVerge.y-abs(vVerge.x)+.55*fine+.3*blot):0.;
+       float lane=vVerge.y>0.?smoothstep(.1,.95,vVerge.z+.55*fine+.3*blot):0.;
        if(vVerge.y>0.) diffuseColor.rgb*=mix(bare/max(vColor.rgb,vec3(.01)),vec3(1.),lane);
        vec3 soil=diffuseColor.rgb*(1.+.2*broad+.17*fine+.12*fleck);
-       // The middle of a way is trodden darkest. The ruts themselves are
-       // laid by the undergrowth (undergrowth.js).
-       float wander=vVerge.x+.5*blot+.12*fine;
-       float rut=lane*exp(-pow(wander/max(.55*vVerge.y,.4),2.))*(.45+.35*fine);
-       damp=max(damp,rut*(.5+.5*smoothstep(-.5,.4,broad)));
+       // Carts keep to two ruts, which come and go with the firmness of the
+       // ground. In an alley too narrow for them feet wear one hollow.
+       float cart=smoothstep(1.5,2.1,vVerge.y);
+       float off=vVerge.x+.3*blot+.07*fine;
+       float groove=abs(off)-.72;
+       groove=mix(exp(-off*off*7.)*.6,exp(-groove*groove*34.),cart);
+       float rut=vVerge.y>0.?lane*vVerge.w*groove*(.35+.65*smoothstep(-.55,.45,broad+.6*fine)):0.;
+       // Water stands in the lowest places: the deep ruts, the hollows of a
+       // lane, and in rain any worn ground. Its shore is wet and dark.
+       float low=.55*rut+.42*blot+.2*broad+.17*fine+.05*fleck-.55*turf;
+       float brim=mix(.8,.36,waterFilm)+.34*(1.-lane)*(1.-.5*waterFilm);
+       pool=smoothstep(brim,brim+.035,low);
+       shore=smoothstep(brim-.4,brim-.02,low);
+       damp=max(max(damp,rut*.8),shore);
        soil=mix(soil,soil*vec3(.5,.45,.4),damp*(.7+.3*waterFilm));
        // Straw lies in single stalks, thickest where it has blown together.
        float drift=smoothstep(-.3,.45,blot+.4*fine)*(1.-turf);
@@ -912,20 +964,31 @@ vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
        grass*=.9+.22*fleck;
        float bald=smoothstep(.55,.9,-tuft+.45*fleck-.2*hollow)*.8;
        soil=mix(soil,grass,turf*(.72+.26*blade)*(1.-bald));
-       diffuseColor.rgb=soil*(1.-.2*waterFilm);
-       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)+.012*turf*straw-.02*damp-.022*rut+.05*flint.y*(1.-turf);`,
+       diffuseColor.rgb=mix(soil,soil*vec3(.36,.33,.3),pool)*(1.-.2*waterFilm);
+       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)+.012*turf*straw-.02*damp-.05*rut+.045*rut*(1.-rut)+.05*flint.y*(1.-turf);`,
         )
         .replace(
           '#include <specularmap_fragment>',
           `#include <specularmap_fragment>
-       float pool=damp*smoothstep(.15,.6,blot)*(1.-turf);
-       specularStrength=.03+waterFilm*(.12+.9*pool);`,
+       specularStrength=.03+waterFilm*.12*(1.-turf)+.06*shore+.85*pool;`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
        // Hoof and heel marks; standing water lies flat.
-       normal=rough(-vViewPosition,normal,vec2(dFdx(relief),dFdy(relief))*(1.-waterFilm*pool),faceDirection);`,
+       normal=rough(-vViewPosition,normal,vec2(dFdx(relief),dFdy(relief))*(1.-pool),faceDirection);`,
+        )
+        .replace('void main() {', waterLight + 'void main() {')
+        .replace(
+          '#include <opaque_fragment>',
+          `float film=min(1.,pool+waterFilm*.16*shore*(1.-turf));
+       float glance=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+       vec3 way=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+       outgoingLight=mix(outgoingLight,waterLight(way,airOpen.w),film*(.05+.62*glance*glance*glance));
+       #include <opaque_fragment>
+       #ifdef OPAQUE
+         gl_FragColor.a=1.-film;
+       #endif`,
         )
   }
   ground.specular.set(0x8a8272)

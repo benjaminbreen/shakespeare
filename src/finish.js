@@ -170,7 +170,7 @@ uniform float movingShade;
 uniform vec2 frustum;
 uniform mat3 viewToWorld;
 uniform vec3 eye;
-uniform float street, streetY, rain, seconds;
+uniform float street, rain, seconds;
 uniform vec2 focal;
 uniform highp sampler3D roomField;
 uniform vec3 lowCorner, roomScale;
@@ -204,10 +204,11 @@ vec2 rings(vec2 p, float time) {
 }
 // Trace only damp pavement. If a reflection leaves the picture, keep
 // the diffuse sky already painted by the material. No mirror camera.
-vec3 paving(vec3 colour,vec3 view,float d,float film){
+vec3 paving(vec3 colour,vec3 view,float d,float film,float level){
   vec3 p=view*d;
   vec3 world=eye+viewToWorld*p;
-  if(abs(world.y-streetY)>.025 || d>26.) return colour;
+  // Only level ground holds water, not a wall or the edge of a figure.
+  if(level<.93 || d>26.) return colour;
   vec3 up=vec3(0.,1.,0.)*viewToWorld;
   float glancing=1.-clamp(-dot(normalize(view),up),0.,1.);
   vec2 ripples=.014*vec2(sin(dot(world.xz,vec2(31.,23.))),sin(world.z*54.+.54*sin(28.*world.x)));
@@ -265,7 +266,9 @@ void main(){
   vec3 daylight=sampleColour.rgb;
   if(!(daylight.r+daylight.g+daylight.b<1e4)) daylight=vec3(0.);
   vec3 view=vec3((tex*2.-1.)*frustum,-1.);
-  if(street>.5 && mirror>.5 && sampleColour.a<.96) daylight=paving(daylight,view,d,1.-sampleColour.a);
+  vec3 spot=viewToWorld*(view*d);
+  float level=abs(normalize(cross(dFdx(spot),dFdy(spot))).y);
+  if(street>.5 && mirror>.5 && sampleColour.a<.96) daylight=paving(daylight,view,d,1.-sampleColour.a,level);
   // A single dark neighbour scarcely shifts the mean, even at a hard
   // edge. Limit sharpening by the full contrast across the same taps so
   // a strand of hair against the sky gets no light or dark fringe.
@@ -518,7 +521,6 @@ export function finishingPass(renderer, light) {
     eye: { value: new T.Vector3() },
     viewToWorld: { value: new T.Matrix3() },
     street: { value: 0 },
-    streetY: { value: 0 },
     rain: { value: 0 },
     seconds: { value: 0 },
     roomField: { value: null },
@@ -666,7 +668,7 @@ export function finishingPass(renderer, light) {
       }
     },
   }
-  const finish = (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, streetY=0, rain=0, seconds=0, drift, movingShade=0) => {
+  const finish = (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, rain=0, seconds=0, drift, movingShade=0) => {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
       renderer.render(scene, camera)
@@ -749,7 +751,6 @@ export function finishingPass(renderer, light) {
       uniforms.viewToWorld.value.setFromMatrix4(camera.matrixWorld)
       uniforms.eye.value.setFromMatrixPosition(camera.matrixWorld)
       uniforms.street.value = Number(street)
-      uniforms.streetY.value = streetY
       uniforms.rain.value = rain
       uniforms.seconds.value = seconds
       uniforms.drift.value = drift || null

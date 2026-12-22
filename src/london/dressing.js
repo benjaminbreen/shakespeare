@@ -924,7 +924,8 @@ function kennels(b, segs, houses, ground, inCell, bank, R) {
           p.deep = list === run ? since : min(p.deep, since)
         }
       }
-      for (let i = 1; i < run.length; i++) if (run[i].ok && run[i - 1].ok) strip(b, run[i - 1], run[i], nx, nz, half, ground)
+      // North of the river the paving's own shader draws the channel.
+      if (bank) for (let i = 1; i < run.length; i++) if (run[i].ok && run[i - 1].ok) strip(b, run[i - 1], run[i], nx, nz, half, ground)
     }
     // Plank bridges where side kennels pass a door.
     if (lanes.length === 2)

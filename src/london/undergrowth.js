@@ -674,7 +674,9 @@ export function undergrowth(context) {
           if (plan.street(cx, cz, 0) !== road.name) continue
           const y = base(cx, cz, true) + 0.008
           const wetness = patchy(cx, cz, 9)
-          for (const s of [-1, 1]) {
+          // North of the river the ground's own shader draws the ruts and the
+          // water in them (places/craft.js).
+          for (const s of bank ? [-1, 1] : []) {
             const rx = cx - dz * s * gauge, rz = cz + dx * s * gauge
             // The ruts come and go: deep in the soft places, hardly there
             // where the ground is firm.
@@ -684,7 +686,7 @@ export function undergrowth(context) {
             if (wetness > 0.66 && r() < 0.5) blot(rx, y + 0.003, rz, rnd(0.9, 2.2), rnd(0.35, 0.6), a, 0x2c2a22, 0.92, 2)
           }
           // A broad puddle across the track in the lowest places.
-          if (wetness > 0.78 && r() < 0.12) blot(cx, y + 0.004, cz, rnd(1.8, 3.2), rnd(1.2, 2.0), a + rnd(-0.3, 0.3), 0x2e2b23, 0.9, 2)
+          if (bank && wetness > 0.78 && r() < 0.12) blot(cx, y + 0.004, cz, rnd(1.8, 3.2), rnd(1.2, 2.0), a + rnd(-0.3, 0.3), 0x2e2b23, 0.9, 2)
           if (quiet && wetness < 0.62 && r() < 0.8) {
             const gx = cx + dx * rnd(-0.4, 0.4), gz = cz + dz * rnd(-0.4, 0.4)
             between = true
@@ -699,7 +701,7 @@ export function undergrowth(context) {
           if (!other || other === road.name || r() < 0.4) continue
           const y = base(px, pz, true) + 0.009
           blot(px, y, pz, rnd(3, 5), rnd(2.5, 4), r() * PI, 0x3b2d1f, 0.7, 0)
-          if (r() < 0.6) blot(px + rnd(-1, 1), y + 0.003, pz + rnd(-1, 1), rnd(1, 2), rnd(0.7, 1.4), r() * PI, 0x2c2a22, 0.9, 2)
+          if (bank && r() < 0.6) blot(px + rnd(-1, 1), y + 0.003, pz + rnd(-1, 1), rnd(1, 2), rnd(0.7, 1.4), r() * PI, 0x2c2a22, 0.9, 2)
         }
         yield
       }
