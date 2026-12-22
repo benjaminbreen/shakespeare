@@ -20,6 +20,7 @@
 // alley is dark. A view that does not ask for it (`shine`) is lit as before.
 import * as T from 'three'
 import { heightAt } from './ground.js'
+import { lamplight, lampShading } from './lanterns.js'
 
 const CELL = 1.5, WIDE = 128, HIGH = 20
 const SPAN = CELL * WIDE, RISE = CELL * HIGH
@@ -45,6 +46,8 @@ export const air = {
   airSun: val(new T.Vector4(0, 0, 0, 0)),
   // x: how strongly the far shadow is felt. y: one texel. z: its softness.
   farGrain: val(new T.Vector3(0, 1 / 2048, 1.4)),
+  // The lanterns and lit windows nearest Will (lanterns.js).
+  ...lamplight,
 }
 
 // Read the box at a point. `sky` is the share of the open sky that lights a
@@ -87,7 +90,9 @@ float airSunny(vec3 p){
   vec2 f=abs(q.xy-.5);
   return mix(1.,texture(farSun,q),farGrain.x*(1.-smoothstep(.46,.496,max(f.x,f.y))));
 }
-`
+
+#ifndef NO_LAMPS
+` + lampShading + '#endif\n'
 
 // Alter three's lighting code. The loops keep their marks, which three
 // unrolls before the shader is compiled.
@@ -129,6 +134,33 @@ if(airFelt>0.){
     'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
     'directLight.color *= ( directLight.visible && receiveShadow ) ? airShadow( getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), vDirectionalShadowCoord[ i ], airAt, airFace ) : 1.0;\n\t\tairDirect=directLight.color;',
   )
+  // The four movable lights are for rooms. In the street and by day most of
+  // them are out, and one that is out is passed over.
+  swap(
+    'lights_fragment_begin',
+    'getPointLightInfo( pointLight, geometryPosition, directLight );',
+    'if(pointLight.color.r>.0005){\n\t\tgetPointLightInfo( pointLight, geometryPosition, directLight );',
+  )
+  const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'
+  swap('lights_fragment_begin', call, call + '\n\t\t}')
+  // The lanterns and the lit windows of the street, the nearest dozen.
+  chunk.lights_fragment_begin += `
+#if defined( RE_Direct ) && ! defined( NO_LAMPS )
+if(lampSum.x>0.){
+  for(int i=0;i<12;i++){
+    if(float(i)>=lampSum.x) break;
+    vec3 toward;
+    vec3 give=lampOn(i,airAt+airFace*.012,toward);
+    if(give.r<=0.) continue;
+    if(dot(toward,airFace)>-.25) give*=lampPast(airAt,texelFetch(lampSheet,ivec2(i,0),0).xyz);
+    directLight.color=give;
+    directLight.direction=normalize(mat3(viewMatrix)*toward);
+    directLight.visible=true;
+    ${call}
+  }
+}
+#endif
+`
   // The two directional lights without shadows stand for parts of the sky.
   swap(
     'lights_fragment_begin',
@@ -496,7 +528,9 @@ void main(){
       vec3 q=p+v*(float(k)/7.);
       seen*=smoothstep(-.5,.35,q.y-landAt(q.xz).x+.2);
     }
-    vec3 back=vec3(1.,.55,.215)*(lamps[i].w*seen*.25/(r2+.8)*(1.-smoothstep(200.,420.,r2)));
+    // Near a lantern its own light is worked out at each point
+    // (lanterns.js). This is what the walls about it give back.
+    vec3 back=vec3(1.,.55,.215)*(lamps[i].w*seen*.25/(r2+4.)*(1.-smoothstep(200.,420.,r2)));
     glow+=back;
     way+=v/max(r,.01)*dot(back,LUM);
   }

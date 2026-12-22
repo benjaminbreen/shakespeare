@@ -61,7 +61,7 @@ function plants() {
       )
     // Light the cards by the normal they were given, on both faces.
     s.fragmentShader = s.fragmentShader
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
       // Fine blades thin out in the smaller copies of the atlas and fall
       // under the alpha test. Thicken them by how far down the copies are.
       .replace(

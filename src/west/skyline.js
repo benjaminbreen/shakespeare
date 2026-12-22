@@ -38,7 +38,9 @@ export function skylineMaterial() {
   const surface = new MeshLambertMaterial({
     vertexColors: true, side: DoubleSide, map: stock.glass.map,
   })
-  surface.customProgramCacheKey = () => 'skyline-swatches-2'
+  // Too far off for a lantern to reach, and it needs every texture it has.
+  surface.defines = { NO_LAMPS: '' }
+  surface.customProgramCacheKey = () => 'skyline-swatches-3'
   surface.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       hours: glow, waterFilm: wet, lie, powder: { value: stock.noise },

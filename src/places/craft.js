@@ -9,6 +9,7 @@ import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
 import { finishBuild } from '../world/build.js'
 import { pack } from '../world/pack.js'
+import { abed } from '../world/lanterns.js'
 export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
 
@@ -217,40 +218,60 @@ function surface(key, relief) {
     g.fillStyle = '#e7e1d4'
     g.fillRect(0, 0, n, n)
     if (key === 'wood') {
-      const lines = Array.from({ length: n }, () => r() - 0.5)
+      // Weathered oak seen close: broad bands of fast and slow growth,
+      // fine pores drawn out along the grain, the pale flecks of the rays,
+      // a few knots that the grain flows round, and the long black shakes
+      // that open as a timber dries. No band repeats at a regular distance,
+      // which would read as ridges.
+      const smooth = (step) => {
+        const list = Array.from({ length: Math.round(n / step) }, () => r() - 0.5)
+        return (q) => {
+          const t = (((q / n) % 1) + 1) % 1 * list.length, i = floor(t), f = t - i
+          return list[i] + (list[(i + 1) % list.length] - list[i]) * f * f * (3 - 2 * f)
+        }
+      }
+      const wide = smooth(64), band = smooth(17), ring = smooth(5.5), pore = smooth(1.6)
+      const knots = Array.from({ length: 5 }, () => [r(), r(), 0.012 + 0.02 * r()])
+      const shift = smooth(140)
       pigment(g, n, (x, y) => {
-        const v = x / n,
-          u = y / n,
-          angle = 2 * PI * v
-        const a = sin(angle * 2 + u * 6.28),
-          b = sin(angle + sin(4 * PI * u))
-        const node = Math.hypot((v - 0.36) * 1.8, u - 0.654)
-        const q =
-          y +
-          4 * a +
-          9 * b +
-          sin(4 * angle + u * 12) * 1.17 +
-          26 * Math.exp(-node * 13) * sin((u - 0.65) * 15)
-        return (
-          -8 +
-          28 * lines[(floor(q) + n) % n] +
-          11 * sin(q * 0.638) +
-          6 * sin(q * 1.76) +
-          8 * sin(q * 0.13) +
-          0.65 * tone(x, y) +
-          22 * (r() - 0.5) -
-          Math.exp(-node * 20) * (71 + 65 * sin(node * 314))
-        )
+        const v = x / n, u = y / n
+        let q = y + 11 * sin(2 * PI * v + 9 * shift(y)) + 5 * sin(4 * PI * v + 2 * PI * u)
+        let knot = 0
+        for (const [a, b, size] of knots) {
+          let dx = Math.abs(v - a), dy = u - b
+          if (dx > 0.5) dx = 1 - dx
+          dy -= Math.round(dy)
+          if (dx > 0.3 || dy > 0.13 || dy < -0.13) continue
+          const e = Math.hypot(dx * 0.42, dy) / size
+          q += 900 * size * sin(max(-PI, min(PI, dy / size))) * Math.exp(-e * 0.9)
+          knot = max(knot, Math.exp(-e * e * 1.6) * (1 + 0.35 * sin(e * 13)))
+        }
+        const slow = pore(q + 3 * sin(2 * PI * (3 * v + u)))
+        return 26 * wide(q) + 34 * band(q) + 30 * ring(q) + 22 * slow + 0.75 * tone(x, y) + 13 * (r() - 0.5) - 88 * knot
       })
-      for (let j = 0; j < 625; j++) {
-        const x = r() * n,
-          y = r() * n
-        g.strokeStyle = j % 3 === 0 ? '#8745183b' : '#fff4d642'
-        g.lineWidth = r() * 2 + 0.2
-        g.beginPath()
-        g.moveTo(x, y)
-        g.quadraticCurveTo(x + r() * 130, y + 3, x + r() * 159, y - 2)
-        g.stroke()
+      for (let j = 0; j < 1500; j++) {
+        const x = r() * n, y = r() * n, l = 6 + r() * 46
+        g.strokeStyle = j % 3 ? '#5a412b2e' : '#fff6dd38'
+        g.lineWidth = 0.5 + r() * 1.1
+        for (const e of [0, -n]) {
+          g.beginPath()
+          g.moveTo(x + e, y)
+          g.lineTo(x + e + l, y + r() * 2 - 1)
+          g.stroke()
+        }
+      }
+      for (let j = 0; j < 34; j++) {
+        const y = r() * n, l = 90 + r() * 330, w = 0.8 + 2.3 * r() ** 3
+        let x = r() * n, v = y
+        for (let k = 0; k < 14; k++) {
+          const X = x + l / 14, V = v + r() * 2.6 - 1.3, thick = w * sin((PI * (k + 0.6)) / 14.6)
+          for (const e of [0, -n]) {
+            stroke(g, x + e, v, X + e, V, '#22160ccc', thick)
+            stroke(g, x + e, v + thick * 0.8, X + e, V + thick * 0.8, '#fff3d440', 0.8)
+          }
+          x = X
+          v = V
+        }
       }
     } else if (key === 'plaster' || key === 'earth' || key === 'noise') {
       const lime = key === 'plaster',
@@ -550,17 +571,21 @@ vec3 weatherRoof(vec3 colour,vec3 p,sampler2D n,vec3 tint){
 #endif
 `
 
-// The light of a candle or rush in a room behind the window. Every lit
-// window has its own strength, set by where it is, so a street at night
-// shows a scatter of dim and brighter rooms. Needs mortar (world position),
-// hours and fire; gives flame. Shared with the far houses (west/skyline.js).
+// The light of a candle or rush in a room behind the window. A room is lit
+// by one or two of them on a table, so the glass is brightest a little below
+// its middle and falls away to a deep amber, no two rooms match, and by night
+// half the households are abed. lanterns.js asks the same of `awake` for the
+// light that a window throws on the street. Needs mortar (world position),
+// lie, hours and fire; gives flame. Shared with the far houses
+// (west/skyline.js).
 export const candle = `
-       float wick=fract(sin(floor(mortar.y/2.89)*37.13+floor((mortar.x+mortar.z)*.156)*11.71)*917.37);
-       // Brighter than white paper after dark; the finishing pass has the
-       // range. A room is lit by one or two candles, so the light falls away
-       // across the glass and no two windows match.
-       float near=.5+.5*sin(mortar.y*1.9+wick*17.)*sin((mortar.x+mortar.z)*1.25+wick*31.);
-       vec3 flame=vec3(2.3,.98,.29)*(.02+hours*(.34+.62*wick)*(.62+.85*near))*(1.+.45*hours);`
+       float storey=(mortar.y-texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r+.35)/2.9;
+       float wick=fract(floor(storey)*.618034+floor((mortar.x+mortar.z)*.156)*.754878);
+       float awake=1.-.95*smoothstep(.8,.97,hours)*step(${abed},wick);
+       float table=(fract(storey)-.42)/.3;
+       float near=exp(-table*table)*(.55+.45*sin((mortar.x+mortar.z)*1.25+wick*31.));
+       vec3 flame=mix(vec3(1.,.31,.055),vec3(1.,.56,.19),near)*awake
+         *(.02+hours*(.55+.7*fract(wick*7.31))*(.42+1.75*near));`
 let shelf
 export function stocks() {
   return shelf || finishBuild(prepareStocks())
@@ -942,8 +967,34 @@ export class Frame extends Timber {
   box(x, y, z, w, h, d, c, r, s = 'base', uv) {
     const k = scale[s]
     super.box(x, y, z, w, h, d, c, r, s, uv || (k ? [Math.max(w, d) / k[0], h / k[1]] : undefined))
-    if (this.boards && s === 'wood')
-      this.boards.push(this.bins.get(s).pos.length / 3 - 24, abs(w), abs(h), abs(d))
+    if (s !== 'wood') return
+    if (this.boards) this.boards.push(this.bins.get(s).pos.length / 3 - 24, abs(w), abs(h), abs(d))
+    else if (!uv || this.hewn) this.grain(abs(w), abs(h), abs(d))
+  }
+  beam(p, q, w, d, c, skin = 'wood') {
+    this.hewn = true
+    super.beam(p, q, w, d, c, skin)
+    this.hewn = false
+  }
+  // Oak is sawn and hewn along the tree, so the grain follows the longest
+  // side of a timber, upright in a post and level in a rail, and its cut
+  // ends show rings. Each timber takes its own part of the swatch.
+  grain(w, h, d) {
+    const uv = this.bins.get('wood').uv, start = uv.length - 48
+    const n = start / 48, long = max(w, h, d)
+    const phase = floor(((n * 0.618034) % 1) * 64) / 64, offset = floor(((n * 0.434259) % 1) * 64) / 64
+    for (let side = 0; side < 6; side++) {
+      // The two sides of a face, as the box is laid out: x, y, then z ends.
+      const u = side < 2 ? d : w, v = side === 2 || side === 3 ? d : h
+      const end = max(u, v) < long * 0.75
+      const upright = !end && v > u
+      for (let j = 0; j < 4; j++) {
+        const a = (j % 2) * u, b = (j < 2 ? 1 : 0) * v
+        const along = upright ? b : a, across = upright ? a : b
+        uv[start + 8 * side + 2 * j] = phase + along / (end ? 7 : scale.wood[0])
+        uv[start + 8 * side + 2 * j + 1] = offset + side * 0.171875 + across / scale.wood[1]
+      }
+    }
   }
   face(a, b, c, d, tint, skin = 'wood', uv, shade) {
     const size = scale[skin]

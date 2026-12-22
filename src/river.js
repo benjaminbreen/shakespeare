@@ -13,6 +13,7 @@ import { heightAt } from './world/ground.js'
 import { birds } from './world/birds.js'
 import { vantage } from './world/vantage.js'
 import { radiance } from './world/radiance.js'
+import { survey, kindle } from './world/lanterns.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
 import { westWater, eastWater } from './world/riverways.js'
 import { water as thames, wharfEdge } from './south/plan.js'
@@ -326,7 +327,9 @@ export function day(scene, renderer) {
   // The four real lamps light what is close to them. All of these light the
   // air and the walls about them through the stored light.
   const shining = []
-  let lampTurn = 0
+  // When and where the lamps were last looked over.
+  let lookedAt = Infinity
+  const lookedFrom = new T.Vector3()
   const hung = new T.Matrix4()
   function lanternsNear(eye, district, power) {
     shining.length = 0
@@ -337,12 +340,18 @@ export function day(scene, renderer) {
     }
     if (district) for (const l of district.light.lanterns || []) add(l.pos.x, l.pos.y, l.pos.z, l.power)
     else for (const q of quayPositions) add(q.x, q.y, q.z, 1.6)
+    const doors = []
     for (const m of bounced.town.lanterns)
       for (let i = 0; i < m.count; i++) {
         m.getMatrixAt(i, hung)
-        hung.premultiply(m.matrixWorld)
-        add(hung.elements[12], hung.elements[13], hung.elements[14], 1.7)
+        const e = hung.premultiply(m.matrixWorld).elements
+        add(e[12], e[13], e[14], 1.7)
+        doors.push([e[12], e[13], e[14], e[8], e[10], 1.7])
       }
+    survey(eye, {
+      fixtures: district ? (district.light.fixtures || []).map((l) => [l.pos.x, l.pos.y, l.pos.z, l.power]) : quayPositions.map((q) => [q.x, q.y, q.z, 1.6]),
+      doors, windows: district?.light.windows || [], late: glow.value > 0.9,
+    })
     shining.sort((a, b) => a[4] - b[4])
     shining.length = Math.min(shining.length, 24)
     let key = 0
@@ -414,7 +423,9 @@ export function day(scene, renderer) {
         .set(-0.36 - 0.66 * dusk, 0.87 - 0.58 * dusk - 0.36 * moon, 0.89 - 0.61 * dusk)
         .normalize()
     else if (london)
-      u.sunDir.value.set(-0.363 + 0.052 * dusk, 0.549 - 0.265 * dusk - 0.29 * moon, 0.885 - 1.8 * dusk - 1.41 * moon).normalize()
+      // The moon stands south by west about as high as October's full moon
+      // does at its height, so that it reaches down into the streets.
+      u.sunDir.value.set(-0.363 + 0.052 * dusk - 0.2 * moon, 0.549 - 0.265 * dusk + 0.16 * moon, 0.885 - 1.8 * dusk - 1.33 * moon).normalize()
     else
       u.sunDir.value
         .set(west ? -0.82 + 0.32 * dusk : -0.74, 0.79 - 0.54 * dusk - 0.4 * moon, west ? -0.67 : 0.69 - 0.48 * dusk)
@@ -494,24 +505,24 @@ export function day(scene, renderer) {
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8091a8), wet.value * 0.7)
     shade(light.color, 0xffe2b8, 0xffa669, 0xa4c9ff)
-    shade(dome.color, 0xbad8ff, 0xa4b8e5, 0x6c80a7)
-    shade(dome.groundColor, 0xe2bcaa, 0xc38b77, 0x754e4c)
+    shade(dome.color, 0xbad8ff, 0xa4b8e5, 0x5273b0)
+    shade(dome.groundColor, 0xe2bcaa, 0xc38b77, 0x39435c)
     shade(fill.color, 0xf1e6d5, 0xffcbaf, 0x9caee2)
     // Under a closed sky little light comes straight from the sun. It
     // arrives from the whole sky, so shadows are faint and wide. On a dark
     // night the sky gives less, and lanterns carry the street.
     const night = 1 - L.nightDark * moon * 0.62
     light.intensity =
-      (3.92 - 0.85 * dusk - 2.79 * moon) * (1 - mist * 0.42 - wet.value * 0.52) * L.sun * (1 - 0.62 * closed) * (1 - 0.3 * L.nightDark * moon)
+      (3.92 - 0.85 * dusk - 2.3 * moon) * (1 - mist * 0.42 - wet.value * 0.52) * L.sun * (1 - 0.62 * closed) * (1 - 0.3 * L.nightDark * moon)
     light.shadow.radius = L.shadowSoftness * (1 + 1.9 * closed)
     dome.intensity =
-      (1.57 - 0.12 * dusk - 0.24 * moon + mist * 0.3 + 0.42 * closed * (1 - moon)) * (1 - 0.22 * shadeInside) * L.sky * night
-    fill.intensity = (0.375 - 0.05 * dusk - 0.12 * moon) * (1 - 0.4 * shadeInside) * L.sky * night * (1 - 0.5 * closed)
+      (1.57 - 0.12 * dusk - 0.62 * moon + mist * 0.3 + 0.42 * closed * (1 - moon)) * (1 - 0.22 * shadeInside) * L.sky * night
+    fill.intensity = (0.375 - 0.05 * dusk - 0.22 * moon) * (1 - 0.4 * shadeInside) * L.sky * night * (1 - 0.5 * closed)
     // Broad sky bounce on the faces turned away from the sun.
     rim.position.set(2.7, 3.8, -6.8)
     shade(rim.color, 0xb8defa, 0xffc298, 0x89baff)
     rim.intensity =
-      (0.86 - 0.28 * dusk - 0.59 * moon) * (1 - 0.83 * shadeInside - 0.13 * wet.value) * L.sky * night * (1 - 0.55 * closed)
+      (0.86 - 0.28 * dusk - 0.68 * moon) * (1 - 0.83 * shadeInside - 0.13 * wet.value) * L.sky * night * (1 - 0.55 * closed)
     given.sun.copy(light.color).multiplyScalar(light.intensity)
     given.sky.copy(dome.color).multiplyScalar(dome.intensity)
     given.haze.copy(scene.fog.color)
@@ -521,7 +532,15 @@ export function day(scene, renderer) {
     given.lite = lightMode
     given.view = cam.matrixWorldInverse
     given.tint = (1 - 0.55 * moon) * (1 - 0.6 * mist) * (1 - 0.75 * wet.value) * (1 - 0.6 * closed)
-    if (++lampTurn % 20 === 1) given.lampKey = lanternsNear(cam.position, district, (0.12 + 0.88 * glow.value) * 2.9 * L.lamps * (1 - 0.6 * shadeInside))
+    if (t < lookedAt || t - lookedAt > 0.33 || lookedFrom.distanceToSquared(cam.position) > 16) {
+      lookedAt = t
+      lookedFrom.copy(cam.position)
+      given.lampKey = lanternsNear(cam.position, district, (0.12 + 0.88 * glow.value) * 2.9 * L.lamps * (1 - 0.6 * shadeInside))
+    }
+    // Lanterns come up as the light goes. Indoors the room has lights of
+    // its own.
+    const kindled = T.MathUtils.smoothstep(glow.value, 0.25, 0.95) * (1 - shadeInside)
+    kindle(t, cam.position, kindled * 1.9 * L.lamps * (0.6 + 0.4 * L.pools), kindled * 1.2 * L.windows)
     bounced.update(cam.position, given)
     bounced.shine(true)
     u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))

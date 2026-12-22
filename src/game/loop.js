@@ -16,6 +16,7 @@ import { remember, deadline, shores, onFoot } from './travel.js'
 import { boat } from '../places/bankside.js'
 import { stirAir } from '../world/air.js'
 import { clock } from '../world/clock.js'
+import { shadows } from '../world/lanterns.js'
 import { hud, overheard } from './hud.js'
 import { chart } from './map.js'
 
@@ -166,6 +167,8 @@ function render(now) {
   })
   G.thief.pose()
   finishRooms(dt)
+  // Whose shadows the lanterns throw.
+  shadows(G.ride ? null : G.will.root.position, 1.72, G.town.onStreet)
   if (!params.has('check') || !window.skipDrawing)
     picture(dt)
   afterFrame()

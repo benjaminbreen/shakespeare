@@ -288,7 +288,7 @@ function animated(mat, clock, foliage) {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <normal_fragment_begin>',
-          '#include <normal_fragment_begin>\n normal *= faceDirection;',
+          '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;',
         )
         .replace(
           '#include <map_fragment>',

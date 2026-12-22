@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { S } from './settings.js'
 import { air as far } from './world/radiance.js'
+import { lamplight, lampHaze } from './world/lanterns.js'
 
 // What the picture is focused on. main.js sets both every frame: the distance
 // in metres from the camera to the subject, and how far the lens is open, 0..1.
@@ -139,6 +140,7 @@ void main(){
 
 const shade =
   common +
+  lampHaze +
   `
 uniform sampler2D sunk, aureole;
 uniform float murk;
@@ -361,6 +363,9 @@ void main(){
   float extinction=min(.9,(1.-exp(-path*mix(.0037,.0023,farShare)))*sunPower*falloff*shafts);
   daylight*=1.-extinction;
   daylight+=extinction*(vec3(.057,.106,.204)+sunColour*phase*light.a);
+  // Lanterns glow in the damp air, more in mist, and what stands before
+  // them covers the glow.
+  if(lampSum.x>0.) daylight+=lampAir(eye,normalize(viewToWorld*view),d*length(view))*min(.012,.45*murk);
   vec3 glare=(.066*light.rgb+.043*broad+halo*mix(.09,.5,evening*evening))*bloom;
   daylight+=glare*max(vec3(0.),1.-.62*daylight);
   daylight*=exposure*mix(1.,textureLod(pupil,vec2(.5),0.).r,hdr);
@@ -494,6 +499,7 @@ export function finishingPass(renderer, light) {
   let target, small, mid, hollows, ring
   const size = new T.Vector2()
   const uniforms = {
+    ...lamplight,
     focal: { value: new T.Vector2(1, 0) },
     sharp: { value: null },
     reach: { value: 0 },
@@ -777,8 +783,8 @@ export function finishingPass(renderer, light) {
         open = 1 - open
         uniforms.pupil.value = pupils[open].texture
       }
+      uniforms.murk.value = scene.fog?.density || 0
       if (floats && uniforms.weight.value > 0.001) {
-        uniforms.murk.value = scene.fog?.density || 0
         renderer.setRenderTarget(hollows[0])
         renderer.render(sinking, screen)
         uniforms.sunk.value = hollows[0].texture

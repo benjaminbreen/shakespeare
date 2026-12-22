@@ -3,6 +3,8 @@ import { rng } from '../motion.js'
 import { texture, glow, wet, wind, indoors, breeze, casements, Frame, stocks } from './craft.js'
 import { paneSample } from './glazing.js'
 import { S } from '../settings.js'
+import { waver } from './waver.js'
+export { waver }
 import { mark } from '../things/labels.js'
 import { signFor } from '../things/catalogue.js'
 import { heightAt } from '../world/ground.js'
@@ -216,20 +218,6 @@ function disk(color) {
   })
 }
 const seedAt = (x, z) => fract(sin(x * 12.9898 + z * 78.233) * 43758.5453)
-// The brightness of one flame about 1. Three waves that never line up give
-// a slow waver, and now and then the flame dips for a moment as a draught
-// catches it. Each flame has its own seed, so no two move together.
-export function waver(t, seed) {
-  const k = S.light.flicker
-  if (!k) return 1
-  const a = seed * 61.7
-  const slow = 0.5 * sin(t * 2.3 + a) + 0.3 * sin(t * 5.9 + a * 1.7) + 0.2 * sin(t * 13.1 + a * 2.9)
-  const beat = t * 0.45 + seed * 9,
-    n = floor(beat),
-    chance = fract(sin(n * 127.1 + seed * 311.7) * 43758.5453)
-  const dip = chance > 0.7 ? exp(-((beat - n - 0.5) ** 2) * 90) * (0.4 + 0.7 * fract(chance * 17)) : 0
-  return Math.max(0.3, 1 + k * 0.12 * (0.8 * slow - dip))
-}
 // Tell a frame that it has a lit window, for builders that do not draw
 // their windows through building.js. x, z is where the pane stands on the
 // ground plan in the frame's own space, outX, outZ the way out of the wall,
@@ -237,31 +225,6 @@ export function waver(t, seed) {
 export function casement(b, x, z, outX, outZ, width, upper = false) {
   b.lit = b.lit || []
   b.lit.push([x, z, outX, outZ, width, upper ? 1 : 0])
-}
-// Light thrown on the ground by lit windows. Every patch is a quad in one
-// mesh. The quad starts at the foot of the wall and widens into the street.
-const spill = {
-  vertex: `
-attribute vec3 beam;
-varying vec3 ray;
-varying float far;
-void main(){
-  ray=beam;
-  vec4 p=modelMatrix*vec4(position,1.);
-  far=distance(p.xyz,cameraPosition);
-  gl_Position=projectionMatrix*viewMatrix*p;
-}`,
-  fragment: `
-uniform float strength;
-varying vec3 ray;
-varying float far;
-void main(){
-  // ray.x runs across the patch from -1 to 1, ray.y from the wall outward.
-  float across=1.-smoothstep(.25,1.,abs(ray.x));
-  float along=smoothstep(0.,.2,ray.y)*pow(max(0.,1.-ray.y),1.6);
-  float a=strength*ray.z*across*along*(1.-smoothstep(30.,45.,far));
-  gl_FragColor=vec4(vec3(1.,.45,.14)*a,1.);
-}`,
 }
 // The same six puffs rise from each chimney. Use one draw for the whole
 // district and a fixed set of seeds, even when the player can see the skyline.
@@ -344,92 +307,15 @@ export function fires(root, smoking, fixtures) {
       flame: 1,
     }
   })
-  // Paint a warm pool on the paving under each street lantern. Four real
-  // lights cannot cover a street, and a lamp that lights nothing looks
-  // switched off. Candles and hearths indoors are left out by their height.
-  const lanterns = fixtures.filter(([[, y], power]) => y > 1.9 && y < 3.1 && power > 1)
-  const pools = new T.Mesh(
-    new T.BufferGeometry(),
-    new T.MeshBasicMaterial({
-      map: disk('255,158,74'),
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-      fog: true,
-      vertexColors: true,
-    }),
-  )
-  // Each pool keeps its own corners and its own brightness, so it can
-  // waver with the flame above it.
-  const corners = [-1, -1, 1, -1, 1, 1, -1, 1]
-  const reach = lanterns.map(([[x, , z], power]) => ({
-    x,
-    z,
-    r: 2.7 * Math.sqrt(power / 2.15),
-    seed: seedAt(x, z),
-  }))
-  {
-    const uv = [],
-      index = []
-    reach.forEach((pool, i) => {
-      uv.push(0, 0, 1, 0, 1, 1, 0, 1)
-      index.push(4 * i, 4 * i + 2, 4 * i + 1, 4 * i, 4 * i + 3, 4 * i + 2)
-    })
-    const n = 12 * reach.length
-    pools.geometry.setAttribute('position', new T.Float32BufferAttribute(n, 3).setUsage(T.DynamicDrawUsage))
-    pools.geometry.setAttribute('color', new T.Float32BufferAttribute(n, 3).setUsage(T.DynamicDrawUsage))
-    pools.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-    pools.geometry.setIndex(index)
-    pools.renderOrder = 2
-    pools.visible = false
-    if (lanterns.length) root.add(pools)
-  }
-  function spread(t) {
-    const place = pools.geometry.attributes.position,
-      shade = pools.geometry.attributes.color
-    reach.forEach(({ x, z, r, seed }, i) => {
-      const f = waver(t, seed),
-        s = r * (1 + 0.35 * (f - 1))
-      for (let k = 0; k < 4; k++) {
-        place.setXYZ(4 * i + k, x + corners[2 * k] * s, 0.035, z + corners[2 * k + 1] * s)
-        shade.setXYZ(4 * i + k, f, f, f)
-      }
-    })
-    place.needsUpdate = shade.needsUpdate = true
-  }
-  spread(0)
-  // Window light on the ground. The lit windows are read from the groups
-  // under the root, and read again when a stretch of street is built or
-  // dropped.
-  const patches = new T.Mesh(
-    new T.BufferGeometry(),
-    new T.ShaderMaterial({
-      uniforms: { strength: { value: 0 } },
-      vertexShader: spill.vertex,
-      fragmentShader: spill.fragment,
-      transparent: true,
-      depthWrite: false,
-      blending: T.CustomBlending,
-      blendSrc: T.OneFactor,
-      blendDst: T.OneFactor,
-      blendSrcAlpha: T.ZeroFactor,
-      blendDstAlpha: T.OneFactor,
-      side: T.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    }),
-  )
-  patches.name = 'Window light'
-  patches.renderOrder = 2
-  patches.frustumCulled = false
-  patches.visible = false
-  root.add(patches)
+  // The lamps of the street hang at this height. They light the walls, the
+  // ground and the people through world/lanterns.js. The candles and hearths
+  // of the rooms take the four real lights.
+  const hung = ({ pos, power }) => pos.y > 1.9 && pos.y < 3.1 && power > 1
+  const lanterns = points.filter(hung), inner = points.filter((p) => !hung(p))
+  // The lit windows are read from the groups under the root, and read again
+  // when a stretch of street is built or dropped.
   let sources = [],
+    panes = [],
     counted = -1,
     checked = 0
   const under = (o) => {
@@ -441,43 +327,15 @@ export function fires(root, smoking, fixtures) {
     root.traverse((o) => {
       if (o.userData.casements) sources.push(o)
     })
-    const pos = [],
-      beam = [],
-      index = []
+    root.updateWorldMatrix(true, false)
+    const e = root.matrixWorld.elements
+    panes = []
     for (const g of sources)
-      for (const [x, z, i, k, w, upper] of g.userData.casements) {
-        // A ground-floor window lights the paving at its foot. Light from
-        // the floor above lands further out, wider and fainter.
-        const from = upper ? 0.9 : 0.12,
-          to = upper ? 6.2 : 3.5,
-          a = w * 0.5 + (upper ? 0.5 : 0.15),
-          b = w * 0.5 + (upper ? 1.9 : 1.1),
-          power = upper ? 0.62 : 1,
-          start = pos.length / 3
-        // i, k point out of the wall. -k, i run along it.
-        for (const [u, v, half] of [
-          [-1, 0, a],
-          [1, 0, a],
-          [1, 1, b],
-          [-1, 1, b],
-        ]) {
-          const out = v ? to : from
-          const px = x + i * out - k * u * half,
-            pz = z + k * out + i * u * half
-          pos.push(px, 0.036 + heightAt(px, pz), pz)
-          beam.push(u, v, power)
-        }
-        index.push(start, start + 2, start + 1, start, start + 3, start + 2)
-      }
-    patches.geometry.dispose()
-    patches.geometry = new T.BufferGeometry()
-    patches.geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-    patches.geometry.setAttribute('beam', new T.Float32BufferAttribute(beam, 3))
-    patches.geometry.setIndex(index)
-    patches.userData.windows = index.length / 6
+      for (const [x, z, i, k, w, upper] of g.userData.casements)
+        panes.push([e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14], e[0] * i + e[8] * k, e[2] * i + e[10] * k, w, upper])
   }
   // For the playtests: the lights of the district last built.
-  if (location.search.includes('check')) window.lightCheck = { points, pools, patches, waver, sway, root }
+  if (location.search.includes('check')) window.lightCheck = { points, lanterns, get panes() { return panes }, waver, sway, root }
   // Four fixed light slots shared with the quay, exchanged by distance.
   const update = (t, cam, lights) => {
     const L = S.light
@@ -492,27 +350,21 @@ export function fires(root, smoking, fixtures) {
       pt.mesh.scale.setScalar(pt.size * wide * (1 + 0.4 * (pt.flame - 1)))
       pt.mesh.visible = halo > 0.01
     }
-    const pooled = L.pools * (0.04 + 0.5 * glow.value) * (1 - 0.3 * wet.value)
-    pools.visible = pooled > 0.012
-    pools.material.opacity = Math.min(1, pooled)
-    if (pools.visible && reach.length) spread(t)
     // Window light comes up with the glass as the day goes. Look for new
     // or dropped windows when a frame has been finished, when a group has
     // left the root, and twice a second besides.
-    const lit = L.windows * 0.5 * smooth(glow.value, 0.2, 0.9) * (1 - 0.3 * wet.value)
+    const lit = smooth(glow.value, 0.2, 0.9)
     if (lit > 0.004 && (casements.count !== counted || t - checked > 0.5 || t < checked)) {
       const stale = casements.count !== counted || sources.some((g) => !under(g))
       counted = casements.count
       checked = t
       if (stale) glaze()
     }
-    patches.material.uniforms.strength.value = lit
-    patches.visible = lit > 0.004 && sources.length > 0
     // Lanterns and candles count for more after dark and inside a room.
     const boost = 1 + (L.lamps - 1) * Math.max(glow.value, indoors.value)
-    points.sort((a, b) => a.dist - b.dist)
+    inner.sort((a, b) => a.dist - b.dist)
     lights.forEach((l, i) => {
-      const f = points[i]
+      const f = inner[i]
       l.intensity = 0
       if (!f) return
       l.position.copy(f.pos)
@@ -527,6 +379,8 @@ export function fires(root, smoking, fixtures) {
   }
   // For the light that bounces about the streets (world/radiance.js).
   update.lanterns = points
+  update.fixtures = lanterns
+  Object.defineProperty(update, 'windows', { get: () => panes })
   return update
 }
 export function rain(scene) {

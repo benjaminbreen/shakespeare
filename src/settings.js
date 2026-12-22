@@ -246,10 +246,10 @@ export const groups = [
       range('light.nightDark', 'Darkness at night', 0.45, 0, 0.8, 0.05, 'How far the moonlit street dims.'),
       range('light.lamps', 'Lantern and candle strength', 1.7, 0, 3, 0.1, '', { unit: '×' }),
       range('light.lampReach', 'Lantern reach', 7.5, 3, 12, 0.5, '', { unit: ' m' }),
-      range('light.pools', 'Pools of light on the ground', 1, 0, 1.6, 0.05, 'Painted under each lantern.', { unit: '×' }),
+      range('light.pools', 'Pools of light on the ground', 1, 0, 1.6, 0.05, 'How much of the street the lanterns light.', { unit: '×' }),
       range('light.flare', 'Glow around flames', 0.6, 0, 1.5, 0.05, '', { unit: '×' }),
       range('light.flicker', 'Flicker of flames', 1, 0, 2, 0.05, 'Lanterns and candles waver.', { unit: '×' }),
-      range('light.windows', 'Light from windows at night', 1, 0, 2, 0.05, 'Warm patches on the paving outside lit windows.', {
+      range('light.windows', 'Light from windows at night', 1, 0, 2, 0.05, 'Warm light on the street outside lit windows.', {
         unit: '×',
       }),
     ],
