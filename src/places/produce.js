@@ -36,6 +36,54 @@ const pear = fruit(-0.462, [
   [0.536, 0.236, 0.047, 1.42], [0.727, 0.139, 0.111, 1.53],
 ], 0.731)
 
+// A turnip: a flattened globe on a tapering tail, white below and reddened
+// where its shoulder stood out of the ground, under a tuft of strap leaves.
+function turnip() {
+  const pos = [], index = [], tints = []
+  const white = [1, 0.98, 0.9], red = [0.62, 0.2, 0.3], soil = [0.5, 0.4, 0.28], green = [0.17, 0.33, 0.08]
+  const rows = [
+    [-0.86, 0.006, soil], [-0.62, 0.035, soil], [-0.46, 0.1, white], [-0.36, 0.27, white], [-0.18, 0.44, white],
+    [0.02, 0.5, white], [0.17, 0.465, red], [0.29, 0.34, red], [0.35, 0.16, red], [0.36, 0.05, green],
+  ]
+  const n = 12
+  rows.forEach(([h, r, c], j) => {
+    const lean = j < 3 ? 0.07 * (3 - j) : 0
+    for (let i = 0; i < n; i++) {
+      const a = 2 * PI * i / n, uneven = 1 + 0.035 * sin(2 * a + 1) + 0.02 * sin(5 * a + j)
+      pos.push(r * uneven * sin(a) + lean, h, r * uneven * cos(a))
+      // The red runs down in streaks and stops short on one side.
+      const bare = j === 6 ? 0.5 + 0.4 * sin(3 * a + 0.5) : 0
+      for (let k = 0; k < 3; k++) tints.push(c[k] + (white[k] - c[k]) * bare)
+      if (!j) continue
+      const q = (u, v) => v * n + u % n
+      index.push(q(i, j - 1), q(i + 1, j - 1), q(i + 1, j), q(i, j - 1), q(i + 1, j), q(i, j))
+    }
+  })
+  // Leaves cut short for market, each a stalk that widens and droops.
+  for (let k = 0; k < 6; k++) {
+    const a = k * 2.4, long = 0.72 + 0.22 * sin(k * 3.7), first = pos.length / 3
+    for (let j = 0; j <= 4; j++) {
+      const t = j / 4, out = 0.04 + long * (0.32 * t + 0.42 * t * t), up = 0.34 + long * (1.05 * t - 0.42 * t * t)
+      const w = [0.025, 0.03, 0.1, 0.15, 0.02][j] * (1 + 0.2 * sin(k + j))
+      for (const s of [-1, 0, 1]) {
+        pos.push(out * sin(a) + s * w * cos(a), up - Math.abs(s) * -0.04 * t, out * cos(a) - s * w * sin(a))
+        const light = 0.7 + 0.5 * t + (s ? 0 : 0.45)
+        for (let q = 0; q < 3; q++) tints.push(green[q] * light * (t < 0.3 ? 2 : 1))
+      }
+      if (!j) continue
+      const p = first + j * 3
+      for (const i of [0, 1]) index.push(p - 3 + i, p - 2 + i, p + 1 + i, p - 3 + i, p + 1 + i, p + i)
+    }
+  }
+  return { mesh: raw(pos, new Float32Array(2 * pos.length / 3), index), tints }
+}
+const root = turnip()
+export function turnips(b, x, y, z, size, color, angle, lean) {
+  b.add(root.mesh, x, y, z, size, size, size, color, [lean, angle, 0])
+  const c = b.bins.get('base').color
+  for (let i = 0, k = c.length - root.tints.length; i < root.tints.length; i++, k++) c[k] *= root.tints[i]
+}
+
 // A colewort: a tight head in seven loose leaves, each cupped round it with
 // a pale rib and a frilled, rolled edge.
 function colewort() {
@@ -152,4 +200,21 @@ export function fish(b, smoked = false) {
   }
   b.oval(-0.007, 0.035, 0.19, 0.034, 0.009, 0.034, gleam)
   b.oval(-0.007, 0.038, 0.19, 0.021, 0.008, 0.021, 0x251e18)
+}
+
+// One dry leaf: heart-shaped, folded along the rib, its tip curled down.
+// The stalk is at the origin and the tip lies along z.
+const withered = (() => {
+  const pos = [
+    0, 0, 0, 0, -0.03, 0.42, 0, -0.26, 1,
+    -0.3, 0.13, 0.1, -0.44, 0.15, 0.36, -0.25, 0.0, 0.7,
+    0.3, 0.13, 0.1, 0.44, 0.19, 0.36, 0.25, -0.05, 0.7,
+  ]
+  const face = [0, 3, 1, 3, 4, 1, 4, 5, 1, 5, 2, 1, 0, 1, 6, 6, 1, 7, 7, 1, 8, 8, 1, 2]
+  const back = []
+  for (let i = 0; i < face.length; i += 3) back.push(face[i] + 9, face[i + 2] + 9, face[i + 1] + 9)
+  return raw([...pos, ...pos], new Float32Array(36), [...face, ...back])
+})()
+export function dryLeaf(b, x, y, z, size, color, turn) {
+  b.add(withered, x, y, z, size, size, size, color, turn)
 }

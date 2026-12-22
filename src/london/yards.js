@@ -12,6 +12,7 @@
 import * as T from 'three'
 import { Frame, stocks } from '../places/craft.js'
 import { grove } from '../places/grove.js'
+import { cole, dryLeaf } from '../places/produce.js'
 import { rng } from '../world/random.js'
 import { wind } from '../world/air.js'
 import { margins } from './margins.js'
@@ -406,14 +407,15 @@ export function yards(context) {
         mark(b, 0, 0.3, 0, 1.6, notes.beds)
         for (let i = -1; i <= 1; i++) {
           // A low ridge of dug soil, rounded at the edges.
-          b.ball(i * 1.12, 0.0, 0, 0.92, 0.2, 3.4, 0x6a5540, null, 8)
+          b.ball(i * 1.12, 0.0, 0, 0.92, 0.2, 2.6, 0x6a5540, null, 12)
+          for (const d of [-1, 1]) b.ball(i * 1.12, 0.0, d * 1.12, 0.92, 0.19, 1.14, 0x66523e, null, 12)
           const crop = floor(r() * 5)
           for (let k = 0; k < 9; k++) {
             const zz = -1.45 + k * 0.36, xx = i * 1.12 + (r() - 0.5) * 0.34
             if (crop === 0) {
               // Coleworts: a loose head of blue-green leaves.
-              b.ball(xx, 0.2, zz, 0.3, 0.24, 0.3, 0x6f8f5a, [0, r() * 3, 0], 6)
-              b.ball(xx, 0.14, zz, 0.42, 0.1, 0.42, 0x5c7a4c, [0, r() * 3, 0], 6)
+              const turned = r() * 3, big = 0.42 + 0.06 * (r() * 3 - 1.5)
+              cole(b, xx, 0.12, zz, big, k % 3 ? 0x86a878 : 0x9db37c, turned * 2.1)
             } else if (crop === 1) {
               // Leeks.
               for (const d of [-0.1, 0, 0.1]) b.box(xx + d, 0.3, zz, 0.03, 0.44, 0.012, 0x6e8b45, [0.25 * (r() - 0.5), r() * 3, 0.5 * d], 'base')
@@ -423,7 +425,14 @@ export function yards(context) {
               const top = [xx, 1.85, zz]
               for (const [dx, dz] of [[-0.26, -0.15], [0.26, -0.15], [0, 0.3]]) {
                 b.rod([xx + dx, 0.05, zz + dz], top, 0.013, 0x8c7854, 4)
-                for (const f of [0.3, 0.5, 0.72]) b.ball(xx + dx * (1 - f), 0.05 + 1.8 * f, zz + dz * (1 - f), 0.15, 0.2, 0.15, f > 0.6 ? 0x8a7a4a : 0x7d7a48, [0, r() * 3, 0], 5)
+                // Withered leaves up the winding stem, and a few pods left for seed.
+                const turn = r() * 3 + r() * 3 + r() * 3
+                for (let q = 0; q < 8; q++) {
+                  const f = 0.1 + 0.108 * q, way = turn + q * 2.4, out = 0.05 + 0.025 * sin(q * 5.1 + turn)
+                  const px = xx + dx * (1 - f), py = 0.05 + 1.8 * f, pz = zz + dz * (1 - f)
+                  dryLeaf(b, px + sin(way) * 0.02, py, pz + cos(way) * 0.02, 0.1 + 0.7 * out, [0x7f7a3c, 0x9c8148, 0x6f5c36, 0x8c8a4a][(q + floor(turn * 7)) % 4], [0.75 + 0.45 * sin(q * 3.3), way, 0.5 * sin(q + turn)])
+                  if (q % 4 === 2) b.box(px - sin(way) * 0.045, py - 0.08, pz - cos(way) * 0.045, 0.016, 0.15, 0.01, 0xa8935c, [0.12, way, 0.1], 'base')
+                }
               }
             } else if (crop === 4 && k % 3 === 1) {
               // Pompions, ripe on the trailing vine.

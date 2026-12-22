@@ -856,13 +856,15 @@ function bracket(b, m, X, y, z, over) {
   const inside = z - over
   const x = X,
     yEnd = y - 0.18
-  const trim = m.fine ? m.mould : m.frame
   b.beam([x, y - 0.73, inside + 0.063], [x, yEnd, inside + 0.063], 0.132, 0.119, m.frame)
   b.beam([x, y - 0.633, inside + 0.11], [x, yEnd, z + 0.013], 0.136, 0.133, m.oak)
   b.beam([x, y - 0.221, z + 0.048], [x, y - 0.219, inside - 0.022], 0.129, 0.168, m.oak)
   if (m.fine) {
-    b.box(x, y - 0.193, z + 0.127, 0.187, 0.154, 0.155, trim)
-    b.box(x, y - 0.437, (inside + z) / 2 + 0.105, 0.149, 0.114, 0.109, trim)
+    // The carved end of the beam: a block, a painted fillet and a step.
+    b.box(x, y - 0.165, z + 0.127, 0.187, 0.098, 0.155, m.frame)
+    b.box(x, y - 0.222, z + 0.127, 0.166, 0.018, 0.137, m.mould)
+    b.box(x, y - 0.257, z + 0.119, 0.143, 0.052, 0.114, m.oak)
+    b.box(x, y - 0.437, (inside + z) / 2 + 0.105, 0.149, 0.114, 0.109, m.frame)
   }
 }
 

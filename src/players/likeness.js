@@ -1,5 +1,7 @@
 // Adapted from the Plague Simulator V2 portrait renderer.
 import { Color, DoubleSide } from 'three'
+// The skin and cloth shaders read the sunlight by names this file defines.
+import '../world/radiance.js'
 import { features } from './features.js'
 import { random, pick } from './random.js'
 import { addLook, lookUniforms, clothPatterns, skinPatterns } from './surface.js'
@@ -375,11 +377,11 @@ const strands = `
         float s1=dot(a,hs), s2=dot(b,hs), k1=dot(a,hu), k2=dot(b,hu);
         float faced=smoothstep(-.25,.55,dot(normal,l))*min(1.,size*2.);
         vec3 through=sqrt(max(diffuseColor.rgb,vec3(0.)));
-        vec3 sunny=airDirect*faced*(.05*pow(max(0.,1.-s1*s1),70.)+.16*through*pow(max(0.,1.-s2*s2),16.));
+        vec3 sunny=airDirect*faced*(.035*pow(max(0.,1.-s1*s1),70.)+.13*through*pow(max(0.,1.-s2*s2),16.));
         // The sky does the same, softly, in the shade.
-        vec3 dome=reflectedLight.indirectDiffuse/max(vec3(.02),diffuseColor.rgb);
+        vec3 dome=reflectedLight.indirectDiffuse/max(vec3(.03),diffuseColor.rgb);
         vec3 cool=dome*smoothstep(-.1,.8,dot(normal,viewMatrix[1].xyz))*
-          (.05*pow(max(0.,1.-k1*k1),34.)+.12*through*pow(max(0.,1.-k2*k2),9.));
+          (.012*pow(max(0.,1.-k1*k1),34.)+.09*through*through*pow(max(0.,1.-k2*k2),9.));
         outgoingLight+=lookHairGloss*(sunny+cool);
       }
     }
@@ -417,7 +419,7 @@ export function lockMaterial(mats, player) {
      diffuseColor.rgb*=1.+fibre*mix(.62,1.,min(1.,lookHairGloss))+.08*coarse*sheen*lookHairGloss;
    `,
       ).replace('#include <opaque_fragment>', strands + '\n#include <opaque_fragment>')
-    fibres(shader, 1.12)
+    fibres(shader, 0.7)
   }
   return m
 }

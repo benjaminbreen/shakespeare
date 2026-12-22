@@ -74,8 +74,7 @@ float airShadow(float near,vec4 at,vec3 p,vec3 n){
   vec2 f=abs(q.xy-.5);
   float rim=1.-smoothstep(.46,.496,max(f.x,f.y));
   if(rim<=0.) return mix(near,1.,past);
-  float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853;
-  vec2 a=vec2(cos(turn),sin(turn))*farGrain.y*farGrain.z, b=vec2(-a.y,a.x);
+  vec2 a=vec2(.44,.9)*farGrain.y*farGrain.z, b=vec2(-a.y,a.x);
   float s=.25*(texture(farSun,vec3(q.xy+a,q.z))+texture(farSun,vec3(q.xy-a,q.z))+
     texture(farSun,vec3(q.xy+b*.55,q.z))+texture(farSun,vec3(q.xy-b*.55,q.z)));
   return mix(near,mix(1.,s,rim*farGrain.x),past);
@@ -100,6 +99,10 @@ function alter() {
     chunk[name] = chunk[name].replace(from, to)
   }
   chunk.lights_pars_begin = reading + chunk.lights_pars_begin
+  // Three turns its five shadow samples by a different angle at each pixel.
+  // On anything smooth in the sun that shows as a fixed crosshatch over the
+  // picture. The samples are filtered already, so one angle serves for all.
+  swap('shadowmap_pars_fragment', 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * 6.28318530718;', 'float phi = 0.7854;')
   swap('lights_fragment_begin', 'IncidentLight directLight;', `IncidentLight directLight;
 vec3 airAt=cameraPosition-vViewPosition*mat3(viewMatrix);
 // The wall's own face, and that face with half its painted relief. A relief
@@ -166,7 +169,11 @@ if(airFelt>0.){
     'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
     `float toSun = dot( normalize( vFogRay ), airSun.xyz );
 	vec3 hazeColor = fogColor * mix( vec3( 1.0 ), mix( vec3( .77, .87, 1.0 ), vec3( 1.16, 1.0, .77 ), smoothstep( -.75, .95, toSun ) ), airSun.w );
-	hazeColor *= mix( vec3( 1.0 ), vec3( .74, .88, 1.04 ), airSun.w * smoothstep( .02, .3, dot( normalize( vFogRay ), viewMatrix[ 1 ].xyz ) ) * ( 1.0 - .7 * smoothstep( .3, .95, toSun ) ) );
+	float upward = smoothstep( .02, .3, dot( normalize( vFogRay ), viewMatrix[ 1 ].xyz ) );
+	hazeColor *= mix( vec3( 1.0 ), vec3( .74, .88, 1.04 ), airSun.w * upward * ( 1.0 - .7 * smoothstep( .3, .95, toSun ) ) );
+	// A rain sky darkens quickly above the roofs, and so must the air in
+	// front of a tower, or it stands there white. Mist, which is warm, does not.
+	hazeColor *= 1.0 - .52 * upward * ( 1.0 - airSun.w ) * smoothstep( 1.05, 1.5, fogColor.b / max( fogColor.r, .001 ) );
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeColor, fogFactor );`,
   )
   // A triangle of no area has no normal, and its light is not a number. The
@@ -235,7 +242,9 @@ function gathering(scene) {
         const m = o.material, g = o.geometry
         if (!Array.isArray(m) && !(m.alphaTest > 0) && !m.transparent) {
           if (!g.boundingSphere) g.computeBoundingSphere()
-          if (g.boundingSphere.radius > 2.6 && !o.userData.moves) seen.push(o)
+          // Some geometry is stored small and scaled up by its mesh.
+          const size = g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z)
+          if (size > 2.6 && !o.userData.moves) seen.push(o)
         }
       }
     }

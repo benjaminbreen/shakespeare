@@ -278,13 +278,13 @@ export function gownSleeve(b, d, side, money = 2) {
   const color = d.outerColor
   b.kind = money >= 3 && !d.female ? K.velvet : K.cloth
   // Wide enough to cover a full smock sleeve gathered beneath it.
-  const r = d.female ? 0.104 : 0.088
+  const r = d.female ? 0.106 : 0.102
   rings(
     b,
     30,
     [
-      [-0.2, r * 0.82, r * 0.86, 0, -0.004],
-      [-0.18, r * 0.92, r * 0.97, 0, -0.006],
+      [-0.2, r * 0.88, r * 0.93, 0, -0.004],
+      [-0.18, r * 0.95, r * 1.01, 0, -0.006],
       [-0.09, r, r * 1.06, 0, -0.008],
       [-0.01, r * 0.98, r * 1.05, 0, -0.006],
       [0.04, r * 0.82, r * 0.88, 0, -0.004],

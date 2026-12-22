@@ -33,6 +33,10 @@ The [street builder](../london/city.js) hands every surveyed lot to the same [ho
 
 The houses are taken from what already casts a shadow. Rows built by [fronts.js](../places/fronts.js) are always read from their plain version, so nothing changes in the light as the detailed one replaces it. Set `userData.moves` on a large object that travels, or it will be treated as a building.
 
+Haze thins with height and takes the colour of the sky it is seen against, so a tower stands clear of the street on a fine day and fades into the cloud in rain.
+
+[finish.js](../finish.js) adds the shade in smaller hollows, up to about a metre across: under a stall or a jetty, at the foot of a wall, round people's shoes. It is worked out from the depth of the picture at half size and then smoothed. The setting “Shade in corners” sets its strength. Shadow samples are all taken at one angle, because three's own turning of them from pixel to pixel showed as a crosshatch on smooth surfaces.
+
 The work is spread over many frames: about 1 ms on a frame that needs it, and nothing while Will stands still. The Light setting for graphics turns it off. The strength of the returned light and of the lanterns was set by eye.
 
 ## Checks

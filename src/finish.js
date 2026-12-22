@@ -88,9 +88,73 @@ void main(){
   gl_FragColor=vec4(light,visibility);
 }`
 
+// How much of the sky and the street round it a surface has lost to what
+// stands close by: under a jetty or a stall, behind a post, at the foot of a
+// wall, round a pair of shoes. Worked out at half size from the depth alone.
+// Sixteen neighbouring pixels each look twelve ways of their own, and the
+// next pass averages the sixteen, which leaves no pattern.
+const sink =
+  common +
+  `
+uniform float focus;
+uniform vec2 frustum;
+const float order[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+vec3 viewAt(vec2 p){return vec3((p*2.-1.)*frustum,-1.)*distanceAt(p);}
+void main(){
+  vec2 at=(floor(gl_FragCoord.xy)*2.+.5)*pixel;
+  vec3 p=viewAt(at);
+  float d=-p.z;
+  gl_FragColor=vec4(0.,min(d,6e4),0.,1.);
+  if(d>75.) return;
+  // The nearer neighbour on each side lies on the same surface.
+  vec3 l=p-viewAt(at-vec2(pixel.x,0.)),r=viewAt(at+vec2(pixel.x,0.))-p;
+  vec3 b=p-viewAt(at-vec2(0.,pixel.y)),t=viewAt(at+vec2(0.,pixel.y))-p;
+  vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
+  float wide=min(1.15/(d*focus),.19), metres=wide*d*focus;
+  ivec2 c=ivec2(gl_FragCoord.xy)&3;
+  float k=(order[c.y*4+c.x]+.5)*.0625, sum=0.;
+  for(int i=0;i<12;i++){
+    float far=(float(i)+k)*(1./12.), turn=float(i)*2.39996+k*6.28318;
+    vec2 q=at+vec2(cos(turn)*pixel.x/pixel.y,sin(turn))*far*wide;
+    if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.)))) continue;
+    vec3 v=viewAt(q)-p;
+    float len=dot(v,v);
+    sum+=max(0.,dot(v,n)*inversesqrt(len+1e-5)-.09)*max(0.,1.-len/(metres*metres));
+  }
+  gl_FragColor.r=min(1.,sum*(1./12.)*3.1)*(1.-smoothstep(38.,75.,d));
+}`
+const settleSink = `
+uniform sampler2D sunk;
+void main(){
+  ivec2 at=ivec2(gl_FragCoord.xy), edge=textureSize(sunk,0)-1;
+  float d=texelFetch(sunk,at,0).g, sum=0., all=0.;
+  for(int i=-2;i<2;i++) for(int j=-2;j<2;j++){
+    vec2 s=texelFetch(sunk,clamp(at+ivec2(i,j),ivec2(0),edge),0).rg;
+    float w=max(.0001,1.-abs(s.g-d)/(.02+.06*d));
+    sum+=w*s.r;
+    all+=w;
+  }
+  gl_FragColor=vec4(sum/all,d,0.,1.);
+}`
+
 const shade =
   common +
   `
+uniform sampler2D sunk, aureole;
+uniform float murk;
+// Read the half-sized picture back at full size without crossing an edge.
+float sunkAt(float d){
+  vec2 c=(gl_FragCoord.xy-.5)*.5, f=fract(c);
+  ivec2 at=ivec2(c), edge=textureSize(sunk,0)-1;
+  float sum=0., all=0.;
+  for(int i=0;i<2;i++) for(int j=0;j<2;j++){
+    vec2 s=texelFetch(sunk,min(at+ivec2(i,j),edge),0).rg;
+    float w=(i==0?1.-f.x:f.x)*(j==0?1.-f.y:f.y)*max(.002,1.-abs(s.g-d)/(.02+.06*d))+1e-5;
+    sum+=w*s.r;
+    all+=w;
+  }
+  return sum/all;
+}
 uniform float focus, weight, sunPower, farShare;
 uniform sampler2D pupil;
 uniform float hdr;
@@ -263,20 +327,13 @@ void main(){
   }
   float occlusion=0.;
   if(weight>.001 && d<clipRange.y*.97){
-    float r=clamp(.26/(d*pixel.y*focus),2.3,13.);
-    float angle=fract(dot(floor(gl_FragCoord.xy),vec2(.25,.625)))*.78;
-    vec2 a=vec2(cos(angle),sin(angle));
-    vec2 b=vec2(-a.y,a.x);
-    occlusion=slice(a,d,1.86)+slice(b,d,1.86);
-    // In a dense picture neighbouring pixels already sample several
-    // directions. Combine the two outer rings at their weighted radius.
-    if(dense){
-      occlusion+=1.65*(slice((a+b)*.707,d,r*1.28)+slice((b-a)*.707,d,r*1.28));
-    }else{
-      occlusion+=slice((a+b)*.707,d,r)+slice((b-a)*.707,d,r);
-      occlusion+=.65*(slice(a,d,r*1.72)+slice(b,d,r*1.72));
-    }
-    occlusion=min(.87,occlusion*.205)*(1.-.72*smoothstep(33.,99.,d));
+    // The finest creases, a pixel or two wide, are found at full size.
+    occlusion=slice(vec2(.924,.383),d,1.86)+slice(vec2(-.383,.924),d,1.86);
+    occlusion=min(.6,occlusion*.24)*(1.-.72*smoothstep(33.,99.,d));
+    // Sun reaches into most hollows, and haze lies in front of the far ones.
+    float lit=dot(daylight,vec3(.24,.68,.08));
+    float hollow=sunkAt(d)*(1.-.5*smoothstep(.3,1.1,lit))*exp(-2.*murk*murk*d*d);
+    occlusion=1.-(1.-occlusion)*(1.-hollow);
   }
 
   // Four narrow taps put the shafts in focus. Spread the brightest details
@@ -291,17 +348,7 @@ void main(){
       vec2 u=v*4.7;
       broad=.25*(textureLod(veil,tex+vec2(u.x,0.),0.).rgb+textureLod(veil,tex-vec2(u.x,0.),0.).rgb+
         textureLod(veil,tex+vec2(0.,u.y),0.).rgb+textureLod(veil,tex-vec2(0.,u.y),0.).rgb);
-      // A lantern in damp air wears a halo many times its own width. The
-      // smaller copies of the veil hold it, four taps to each.
-      if(hdr>.5){
-        vec2 grid=1./vec2(textureSize(veil,0));
-        for(int i=0;i<3;i++){
-          float lod=1.7+1.45*float(i);
-          vec2 e=grid*exp2(lod)*.62;
-          halo+=(textureLod(veil,tex+e,lod).rgb+textureLod(veil,tex-e,lod).rgb+
-            textureLod(veil,tex+vec2(e.x,-e.y),lod).rgb+textureLod(veil,tex+vec2(-e.x,e.y),lod).rgb)*(i==0?.10:i==1?.085:.065);
-        }
-      }
+      if(hdr>.5) halo=textureLod(aureole,tex,0.).rgb;
     }
   }
   daylight*=1.-vec3(.91,.837,.74)*occlusion*weight;
@@ -393,6 +440,24 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`
 
+// A lantern in damp air wears a halo many times its own width. The smaller
+// copies of the veil hold it, four taps to each. It is so soft that a
+// picture an eighth of the size is enough.
+const glow = `
+varying vec2 tex;
+uniform sampler2D veil;
+void main(){
+  vec3 halo=vec3(0.);
+  vec2 grid=1./vec2(textureSize(veil,0));
+  for(int i=0;i<3;i++){
+    float lod=1.7+1.45*float(i);
+    vec2 e=grid*exp2(lod)*.62;
+    halo+=(textureLod(veil,tex+e,lod).rgb+textureLod(veil,tex-e,lod).rgb+
+      textureLod(veil,tex+vec2(e.x,-e.y),lod).rgb+textureLod(veil,tex+vec2(-e.x,e.y),lod).rgb)*(i==0?.10:i==1?.085:.065);
+  }
+  gl_FragColor=vec4(halo,1.);
+}`
+
 // The eye opens in an alley and closes in the sun. Sixty-four points of the
 // picture give the brightness it settles to; it moves there over a second or
 // so. The sky counts for less than the street under it.
@@ -410,7 +475,7 @@ void main(){
     n+=w;
   }
   float mean=exp(sum/n)-.012;
-  float want=clamp(pow(.225/max(mean,.01),.6),.82,mix(mix(1.62,1.22,night),1.1,inside));
+  float want=clamp(pow(.225/max(mean,.01),.7),.82,mix(mix(2.05,1.22,night),1.1,inside));
   float was=textureLod(pupil,vec2(.5),0.).r;
   gl_FragColor=vec4(vec3(was>.1 && was<9.?mix(was,want,settle):want),1.);
 }`
@@ -426,7 +491,7 @@ void main(){
 }`
 
 export function finishingPass(renderer, light) {
-  let target, small, mid
+  let target, small, mid, hollows, ring
   const size = new T.Vector2()
   const uniforms = {
     focal: { value: new T.Vector2(1, 0) },
@@ -435,6 +500,9 @@ export function finishingPass(renderer, light) {
     pupil: { value: null },
     settle: { value: 1 },
     inside: { value: 0 },
+    sunk: { value: null },
+    aureole: { value: null },
+    murk: { value: 0 },
     hdr: { value: 0 },
     farSun: far.farSun,
     farShare: { value: 0 },
@@ -499,6 +567,9 @@ export function finishingPass(renderer, light) {
   const haze = makePass(scatter),
     pass = makePass(shade),
     blur = makePass(soften),
+    sinking = makePass(sink),
+    settling = makePass(settleSink),
+    ringing = makePass(glow),
     reader = makePass(sounding),
     metering = makePass(meter)
   const screen = new T.Camera()
@@ -515,7 +586,9 @@ export function finishingPass(renderer, light) {
     target?.dispose()
     small?.dispose()
     mid?.dispose()
-    target = small = mid = null
+    ring?.dispose()
+    hollows?.forEach((t) => t.dispose())
+    target = small = mid = hollows = ring = null
     uniforms.picture.value = uniforms.depth.value = uniforms.veil.value = uniforms.sharp.value = null
   }
   // The camera of the last frame, and one pixel to read a depth back through.
@@ -620,6 +693,11 @@ export function finishingPass(renderer, light) {
         generateMipmaps: floats,
         minFilter: floats ? T.LinearMipmapLinearFilter : T.LinearFilter,
       })
+      hollows = [0, 1].map(() => new T.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), {
+        format: T.RGFormat, type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
+      }))
+      ring = new T.WebGLRenderTarget(Math.ceil(w / 8), Math.ceil(h / 8), { type: small.texture.type, depthBuffer: false })
+      uniforms.aureole.value = ring.texture
       uniforms.picture.value = target.texture
       uniforms.depth.value = target.depthTexture
       uniforms.veil.value = small.texture
@@ -699,9 +777,22 @@ export function finishingPass(renderer, light) {
         open = 1 - open
         uniforms.pupil.value = pupils[open].texture
       }
+      if (floats && uniforms.weight.value > 0.001) {
+        uniforms.murk.value = scene.fog?.density || 0
+        renderer.setRenderTarget(hollows[0])
+        renderer.render(sinking, screen)
+        uniforms.sunk.value = hollows[0].texture
+        renderer.setRenderTarget(hollows[1])
+        renderer.render(settling, screen)
+        uniforms.sunk.value = hollows[1].texture
+      }
       if (air * P.shafts > 0.002 || P.bloom > 0.001) {
         renderer.setRenderTarget(small)
         renderer.render(haze, screen)
+        if (floats && P.bloom > 0.001) {
+          renderer.setRenderTarget(ring)
+          renderer.render(ringing, screen)
+        }
       }
       // In a conversation the graded picture goes to a buffer and a second
       // pass softens what lies off the subject. Otherwise nothing is added.

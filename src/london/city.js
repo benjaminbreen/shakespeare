@@ -9,7 +9,7 @@ import { design } from '../places/building.js'
 import { chimneySmoke } from '../places/effects.js'
 import { frame, toWorld } from '../world/thames.js'
 import { wharfEdge, fall } from '../south/plan.js'
-import { Frame, stocks } from '../places/craft.js'
+import { BARE, Frame, stocks } from '../places/craft.js'
 import { channels, circuit } from './plan.js'
 import { smithfield } from './smithfield.js'
 import { dressing } from './dressing.js'
@@ -48,7 +48,7 @@ function surfaces(group,roads,plots) {
     const n=ceil(hypot(X-x,Z-z)/grain)
     for(let j=0;j<=n;j++)mark(x+(X-x)*j/n,z+(Z-z)*j/n,r.width/2+2)
   }
-  const bare=new T.Color(0xae9674), sward=new T.Color(0x7f8a3c), shade=new T.Color()
+  const bare=new T.Color(BARE), sward=new T.Color(0x7f8a3c), shade=new T.Color()
   // The share of trodden squares round each square, blurred twice, then
   // read between the squares' centres, so the worn ground fades into the
   // grass. Read square by square with a hard threshold, the edge of the
@@ -141,8 +141,8 @@ function surfaces(group,roads,plots) {
     field(wharfEdge,500,-944,-207)
     field(wharfEdge,500,207,706)
     field(41,500,-207,207)
-    strip([[188,-319],[263,-319]],29,.02,0xa48d6c)
-    for(const r of roads)if(!paved(r))way(r.points,r.width,.039,r.name==='West Smithfield'?0xa48d6c:r.width>3.2?0xb39a78:0xc4a985)
+    strip([[188,-319],[263,-319]],29,.02,0x85735b)
+    for(const r of roads)if(!paved(r))way(r.points,r.width,.039,r.name==='West Smithfield'?0x85735b:r.width>3.2?0x8f7d64:0x9a876c)
   })
   sheet('Fleet and Tower ditch',channelSurface,strip=>{
     for(const {points,width} of channels)strip(points,width,.008,0xffffff)

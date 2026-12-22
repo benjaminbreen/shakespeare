@@ -37,10 +37,10 @@ vec3 skinTone(vec3 c){
 export const skinPatterns = `
 vec3 skinLight(vec3 albedo,vec3 n,vec3 v,vec3 l,vec3 sun,vec3 open,vec3 ambient,float oil){
   float ndl=dot(n,l), nv=clamp(dot(n,v),0.,1.);
-  const vec3 w=vec3(.4,.15,.07);
+  const vec3 w=vec3(.32,.15,.09);
   vec3 wrap=clamp((ndl+w)/(1.+w),0.,1.);
   vec3 spread=max(vec3(0.),pow(wrap,vec3(1.5))-max(ndl,0.));
-  vec3 c=albedo*RECIPROCAL_PI*mix(sun,open,.55)*spread;
+  vec3 c=albedo*RECIPROCAL_PI*mix(sun,open,.4)*spread;
   vec3 h=normalize(l+v);
   float f=.04+.96*pow(1.-clamp(dot(v,h),0.,1.),5.);
   c+=sun*max(0.,ndl)*oil*f*(1.9*pow(max(0.,dot(n,h)),46.));

@@ -38,7 +38,7 @@ Confidence: each item is ordinary for a London yard of the 1590s (the viewers' r
 
 ## Ground
 
-The open-ground sheet is now grass wherever no street or house is within a few paces, and trodden earth near them. The ground shader lays its swatch twice at unrelated sizes and angles so that no repeat shows from a height.
+The open-ground sheet is now grass wherever no street or house is within a few paces, and trodden earth near them. The ground shader lays its swatch twice at unrelated sizes and angles so that no repeat shows from a height. All bare earth has one colour (`BARE` in `src/places/craft.js`), a dun brown. Unpaved lanes are a shade darker down the middle and fade into the ground at their edges. Close to, the earth holds flints, small pale stones and single stalks of straw. London stands on gravel and clay, so stones in its trodden earth are to be expected; their number here is a guess.
 
 ## Solid things
 

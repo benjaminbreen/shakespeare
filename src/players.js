@@ -1,6 +1,8 @@
 // Local coordinates in metres, forward +Z. Grade each piece before binding
 // it so a cuff, a wrist and the adjacent sleeve always share a moving joint.
 import * as T from 'three'
+// The skin and cloth shaders read the sunlight by names this file defines.
+import './world/radiance.js'
 import { Batch, group, tau, tint, raw } from './players/geometry.js'
 import { rings, sweep, sheet } from './players/sculpt.js'
 import { makeTraits, lockMaterial } from './players/likeness.js'
@@ -1393,6 +1395,9 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
       // Let the hand hang beside the thigh. The bag needs the most
       // clearance when the arm passes behind the waist on a stride.
       const hang = will ? still * (1 - say) : 0
+      // At rest the upper arm rolls in, so the bent forearm falls towards
+      // the thigh. The wrist gives some of the turn back.
+      const roll = workshop || acting?.reacting ? 0 : (will ? 0.33 : 0.44) * still * (1 - say)
       shoulder.position.y =
         0.45 * torso +
         (workshop
@@ -1416,6 +1421,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
           rowing * (-0.464 - 0.51 * cos(stroke)),
         -d *
           (0.134 +
+            roll +
             0.183 * clear * still +
             (aside ? 0.22 : 0.6) * say +
             0.2 * seated +
@@ -1443,8 +1449,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
           0.032 * rock -
           0.46 * rowing * (1 - cos(stroke)),
         0,
-        // The forearm falls in towards the thigh.
-        workshop || acting?.reacting ? 0 : -d * (will ? 0.09 : 0.12) * still * (1 - say),
+        0,
       )
       const trail = d * cos(phaseArm - 0.46 - run * 0.23 + 0.052 * poise)
       // A walking hand hangs loose with the fingers curled.
@@ -1454,7 +1459,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
       grasp?.(min(1.04, curl + 0.43 * run + 0.6 * rowing), open)
       wrist.rotation.set(
         0.063 + 0.058 * hang + 0.25 * say - 0.36 * open + (0.158 - 0.068 * run) * gait * trail + 0.058 * slow,
-        d * (0.22 + 0.151 * hang + (aside ? 1.15 : 0.73) * open - (0.29 + 0.16 * run) * gait * forward),
+        d * (0.22 + 0.6 * roll + 0.151 * hang + (aside ? 1.15 : 0.73) * open - (0.29 + 0.16 * run) * gait * forward),
         d * (-0.071 + 0.13 * open + 0.046 * gait * trail),
         'XYZ',
       )

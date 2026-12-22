@@ -1324,6 +1324,20 @@ body:has(#scrim.object) #hud {
     0 1px 2px #160d0b,
     0 1px 6px #24110f;
   pointer-events: none;
+  transition: bottom 0.25s;
+}
+/* It moves up when a prompt, a warning or both need its place. */
+#hud:has(#use:not([hidden])) #echo {
+  bottom: calc(max(12.5%, calc(var(--edge) * 0.74 + 80px)) + 58px);
+}
+#hud:has(#houseActions button:not([hidden])) #echo {
+  bottom: calc(var(--house-row) + 58px);
+}
+#hud:has(#cue:not([hidden])) #echo {
+  bottom: calc(max(14%, 96px) + 54px);
+}
+#hud:has(#use:not([hidden])):has(#cue:not([hidden])) #echo {
+  bottom: calc(max(22%, 154px) + 54px);
 }
 #voice {
   display: inline;
@@ -1432,6 +1446,15 @@ body:has(#scrim.playback) #hud {
   #echo {
     font-size: 17px;
     bottom: calc(var(--edge) + 150px);
+  }
+  #hud:has(#use:not([hidden])) #echo {
+    bottom: calc(max(26%, calc(154px + env(safe-area-inset-bottom))) + 54px);
+  }
+  #hud:has(#cue:not([hidden])) #echo {
+    bottom: 226px;
+  }
+  #hud:has(#use:not([hidden])):has(#cue:not([hidden])) #echo {
+    bottom: calc(max(34%, 219px) + 50px);
   }
   .cheap #use {
     font-size: 17px;

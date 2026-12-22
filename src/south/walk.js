@@ -4,7 +4,7 @@
 // district reaches it through `open`, `haze`, `update` and `dispose`.
 import { chunked, inReach } from '../world/chunks.js'
 import * as T from 'three'
-import { Frame, stocks, lie } from '../places/craft.js'
+import { BARE, Frame, stocks, lie } from '../places/craft.js'
 import { lay, lift } from '../world/ground.js'
 import { hillRows, riverHouses, wardRows, carterHouse } from '../world/parcels.js'
 import { streets } from '../west/streets.js'
@@ -62,7 +62,7 @@ function* ground(group, cuts) {
   const rows = [...xs].filter((x) => x <= seam && x >= plan.wharfEdge).sort((a, b) => b - a)
   const m = stocks()
   const pos = [], uv = [], colour = [], index = []
-  const earth = new T.Color(0xc7b392)
+  const earth = new T.Color(BARE)
   // The grade varies only with x. For each strip cut out just the house
   // foundations it crosses. A new doorway need never subdivide a street
   // on the far side of London. Keep the same world UVs between strips.
