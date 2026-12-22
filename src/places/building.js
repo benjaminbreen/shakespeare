@@ -648,10 +648,10 @@ function counter(b, m, r, x, w) {
       for (let j = 0; j < 3; j++) {
         const Y = j === 2 ? 1.652 : low + 0.122
         const z = j === 2 ? -0.14 : 0.043 + 0.262 * j
-        b.ball(X, Y, z, 0.328, 0.193, 0.243, choose(r, [0xa75428, 0xda8637, 0xcc9945, 0x985021]),
-          [0, 0.183 * sin(i), 0], 7)
+        b.ball(X, Y, z, 0.328, 0.193, 0.243, choose(r, [0x84583a, 0x9c7650, 0xa1855c, 0x6b4630]),
+          [0, 0.183 * sin(i), 0], 12)
         for (const k of [-1, 0, 1])
-          b.oval(X + 0.062 * k, Y + 0.091 - 0.009 * abs(k), z, 0.024, 0.015, 0.127, 0xffd28a, [0, 0.228, 0])
+          b.oval(X + 0.062 * k, Y + 0.091 - 0.009 * abs(k), z, 0.024, 0.015, 0.127, 0xcdb084, [0, 0.228, 0])
       }
     }
     for (const side of sides) garland(b, x + side * w * 0.342, 2.304, 0.04, m.seed + side)
