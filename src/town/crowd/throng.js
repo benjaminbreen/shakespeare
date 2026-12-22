@@ -875,7 +875,16 @@ export function throng(host, seed = 1593) {
       if (t < a.next) continue
       const d = hypot(a.x - at.x, a.z - at.z)
       a.next = t + (d < 30 ? 0.09 : d < 70 ? 0.15 : 0.26) * (0.9 + 0.2 * ((a.index * 0.618) % 1))
-      if (!ways.clear(a.x, a.z) || (a.still && t > (a.asked || 0) && ((a.asked = t + 2), !host.fits(a.x, a.z)))) {
+      // Streets go on being built after people are in them, so now and then
+      // each makes sure of the very spot.
+      a.asked ??= t + 2 * ((a.index * 0.618) % 1)
+      let caught = false
+      if (t > a.asked) {
+        a.asked = t + 2
+        caught = !host.fits(a.x, a.z)
+        if (caught) ways.stale(a.x, a.z)
+      }
+      if (caught || !ways.clear(a.x, a.z)) {
         recover(a)
         a.still = false
         if (a.spot) Object.assign(a.spot, { x: a.x + a.tx, z: a.z + a.tz })
