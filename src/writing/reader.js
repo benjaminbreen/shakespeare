@@ -1,4 +1,4 @@
-import { tier, tiers, marks, subjects, categories, cap } from './inspirations.js'
+import { tier, tiers, rankNames, marks, subjects, categories, cap } from './inspirations.js'
 import { advantage } from './advantages.js'
 import { woodcut } from './marks.js'
 import { titleKeys } from './ledger.js'
@@ -43,7 +43,7 @@ const sections = {
   text: 'Texts',
   packet: 'Packets',
   note: 'My notes',
-  rare: 'Rare finds',
+  rare: 'Distinctive',
   ...Object.fromEntries(categories.map((c) => ['subject-' + c, cap(c)])),
   star: 'Favourites',
 }
@@ -315,7 +315,7 @@ export function createReader({
    <div class="cb-controls">${button('settings', svg('sliders'), '', 'title="Settings" aria-label="Settings"')}${button('exit', svg('cross'), '', 'title="Return to London" aria-label="Close commonplace book"')}</div>
   </div>
   <div class="cb-tabs" aria-label="Sections">${tabs}</div>
-  ${isEvidence() ? '' : `<div class="cb-tiers">${tiers.map((t) => `<button data-rank="${t}" aria-pressed="${current.only === t}">${marks[t]} ${cap(t)} <em></em></button>`).join('')}</div>`}
+  ${isEvidence() ? '' : `<div class="cb-tiers">${tiers.map((t) => `<button data-rank="${t}" aria-pressed="${current.only === t}">${marks[t]} ${rankNames[t]} <em></em></button>`).join('')}</div>`}
   <div class="cb-filter">
     <label>${svg('search')}<input type="search" placeholder="Search ${isEvidence() ? 'sources' : 'entries'}" aria-label="Search entries" spellcheck="false" value="${esc(current.search)}"></label>
     <label title="Filter by type or theme">${svg('book')}<select data-field="section" aria-label="Type or theme">${filterOptions()}</select></label>
@@ -341,7 +341,7 @@ export function createReader({
               ? e.source
               : [sections[e.kind], e.title !== e.place ? e.place : ''].filter(Boolean).join(' · ')
     const text = voice ? '“' + e.text + '”' : e.title
-    return `<button class="cb-row" data-level="${tier(e)}" aria-pressed="${show && e.id === chosen}" data-pos="${j}" ${isEvidence() ? '' : 'data-do="memory:' + i + '"'}><small>${e.star ? '★ ' : ''}${tier(e) === 'special' ? '❖ Special · ' : tier(e) === 'rare' ? '✦ Rare · ' : ''}${esc(label)}</small><span>${esc(text)}</span>${svg('next')}</button>`
+    return `<button class="cb-row" data-level="${tier(e)}" aria-pressed="${show && e.id === chosen}" data-pos="${j}" ${isEvidence() ? '' : 'data-do="memory:' + i + '"'}><small>${e.star ? '★ ' : ''}${tier(e) === 'ordinary' ? '' : marks[tier(e)] + ' ' + rankNames[tier(e)] + ' · '}${esc(label)}</small><span>${esc(text)}</span>${svg('next')}</button>`
   }
   function list() {
     const el = $('.cb-list')
@@ -472,7 +472,7 @@ export function createReader({
   </div>
   <article class="cb-text detail" aria-live="polite" tabindex="0">
     <div class="cb-print">${!isEvidence() && getState().settings.learn ? button('read:art', picture, '', 'title="About the illustration" aria-label="About the illustration"') : picture}</div>
-    <div class="cb-kicker">${esc([isEvidence() ? 'Evidence' : marks[tier(e)] + ' ' + cap(tier(e)), isEvidence() ? '' : subjects(e).map(cap).join(' · '), e.place].filter(Boolean).join(' · '))}</div>
+    <div class="cb-kicker">${esc([isEvidence() ? 'Evidence' : marks[tier(e)] + ' ' + rankNames[tier(e)], isEvidence() ? '' : subjects(e).map(cap).join(' · '), e.place].filter(Boolean).join(' · '))}</div>
     <h2>${esc(e.title)}</h2>
     ${e.kind === 'tune' ? button('listen', '▶ Listen', 'cb-listen', 'aria-pressed="false"') : ''}
     ${e.quote ? '<blockquote>' + esc(e.quote) + '</blockquote>' : ''}

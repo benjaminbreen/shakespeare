@@ -27,7 +27,7 @@ const learnedKey = 'sit-keys-learned'
 // The other keys go too, once each has been pressed three times. The book
 // stays, since it carries a count. The guide (H) always lists them all, and
 // under a finger they are buttons and stay where they are (style.css).
-const presses = { KeyU: 0, KeyZ: 0, KeyI: 0, KeyX: 0 }
+const presses = { KeyF: 0, KeyU: 0, KeyZ: 0, KeyI: 0, KeyX: 0 }
 const learned = new Set()
 let dragged = 0
 

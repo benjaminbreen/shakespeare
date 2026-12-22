@@ -10,6 +10,14 @@ speech service. The script and clip timings live in scripts/audio/calls.py
 and src/audio/calls.js. The crowd uses filtered fragments of the same
 voices. Coughs are synthesized in the browser.
 
+The spoken lines in public/voices were made in 2026 with Qwen3-TTS 1.7B,
+run on one computer. Each of the 23 voices was invented from a written
+description. No real person's voice was used. scripts/audio/README.md says
+how they were made and checked.
+Qwen3-TTS, Alibaba Qwen team, Apache 2.0
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+
 Kokoro-82M, hexgrad, Apache 2.0
 https://huggingface.co/hexgrad/Kokoro-82M
 https://www.apache.org/licenses/LICENSE-2.0

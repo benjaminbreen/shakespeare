@@ -30,8 +30,8 @@ function book(name, price, description, memory, skill, further = []) {
     benefit: skill
       ? skills[skill].name + ' +1' + (lessons > 1 ? ' per lesson · ' + lessons + ' lessons' : '')
       : memory.rarity === 'rare'
-        ? 'Rare Inspiration'
-        : 'New Inspiration',
+        ? 'A distinctive idea'
+        : 'A new idea',
     memory,
     skill,
     lessons,
@@ -44,7 +44,7 @@ function provision(kind, name, price, stock, description, energy, intoxication =
   const benefit = [
     energy ? 'Energy ' + signed(energy) : '',
     intoxication ? 'Intoxication ' + signed(intoxication) : '',
-    memory && !energy && !intoxication ? 'New Inspiration' : '',
+    memory && !energy && !intoxication ? 'A new idea' : '',
   ]
     .filter(Boolean)
     .join(' · ')

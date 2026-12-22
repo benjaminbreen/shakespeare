@@ -244,10 +244,11 @@ export function listener({ g, memory, view, keepIdea, speak, attend, prepare, di
     const work = from && (works[from] || elsewhere[from])
     now.title = talk.title
     if (rank === 2) {
-      now.text = '“' + line + '”' + (work ? '  It came back in ' + work[0] + ': “' + quote + '”' : '')
-      now.source = 'Overheard' + (work ? ' · ' + work[0] + ', ' + work[1] : '')
+      now.text = line
+      now.quote = quote
+      now.source = 'Overheard' + (work ? ' · Became ' + work[0] + ', ' + work[1] : '')
     } else {
-      now.text = kept < 0 ? line : '“' + line + '”'
+      now.text = line
       now.source = 'Overheard'
     }
     view.heard({
@@ -273,11 +274,11 @@ export function listener({ g, memory, view, keepIdea, speak, attend, prepare, di
     // Going before the end keeps what he has hold of, if he has anything.
     if (!ended && !lost && was.kept >= 0) {
       const r = was.talk.lines[was.kept][2] || 0
-      Object.assign(was, { rank: r, title: was.talk.title, text: '“' + was.talk.lines[was.kept][1] + '”', source: 'Overheard' })
+      Object.assign(was, { rank: r, title: was.talk.title, text: was.talk.lines[was.kept][1], source: 'Overheard' })
     }
     if (!lost && was.rank !== undefined) {
       kept = keepIdea({
-        id: was.talk.entry || 'talk-' + was.talk.id, kind: 'voice', title: was.title, text: was.text, source: was.source,
+        id: was.talk.entry || 'talk-' + was.talk.id, kind: 'voice', title: was.title, text: was.text, source: was.source, ...(was.quote && { quote: was.quote }),
         witness: was.sides.map((s, i) => was.home?.names?.[i] || was.talk.as?.[i] || s.known || s.name).filter(Boolean).join(' and '),
         tags: ['overheard', ...(was.talk.tags || [])], rarity: ranks[was.rank].rarity,
       })

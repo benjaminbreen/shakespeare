@@ -3,6 +3,7 @@
 //   senses.js   what near him has a thought in it
 //   glow.js     the light round it
 //   observe.js  a close look at one thing      looks.js  what he sees in it
+//   sky.js      the moon, the evening and the rain
 //   listen.js   two people talking             talks.js  what they say
 //   shot.js     where the camera stands
 //   view.js     the words on the screen
@@ -23,6 +24,7 @@ import { observer } from './observe.js'
 import { listener } from './listen.js'
 import { ideasView } from './view.js'
 import { subjectOf } from './looks.js'
+import { skies } from './sky.js'
 
 const calmer = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -52,10 +54,11 @@ export function installIdeas() {
   }
   const keepIdea = (e) => G.writing?.keepIdea({ ...e, place: document.getElementById('place')?.textContent || 'London' })
   const look = observer({ g, memory, view, keepIdea, speak, follow, calm, walled, still: calmer.matches })
-  const sense = senses(g, memory, () => parts.flatMap((p) => p.offers?.() || []), (s) => ear.with(s))
+  const sense = senses(g, memory, () => [...parts.flatMap((p) => p.offers?.() || []), ...sky.offers()], (s) => ear.with(s))
   g.say = say
   const ear = listener({ g, memory, view, keepIdea, speak, attend, prepare, dip, walled, still: calmer.matches, own: () => [...(G.writing?.talks?.() || []), ...(G.place.household?.talks(G) || [])] })
   parts.push(look, ear)
+  const sky = skies({ g, memory, walled })
 
   // The small creatures belong to the place he is in.
   function settle() {
@@ -113,21 +116,23 @@ export function installIdeas() {
     }
     if (wasOn) town.openView?.(null)
     wasOn = false
+    sky.update(dt, free())
     const list = free() ? sense.update(dt) : []
     for (const x of parts) x.idle?.(dt, free())
     // What the button would act on: the nearest within reach that he can see.
     target = null
     for (const q of list) {
       if (q.d > (q.reach || reachOf(q.m))) continue
-      const spot = placeOf(q.m) || (q.home?.sheltered ? { x: 0.5, y: 0.36 } : null)
+      const spot = q.sky || q.home?.sheltered ? { x: 0.5, y: 0.36 } : placeOf(q.m)
       if (!spot) continue
       // Talk is gone in a minute, so it comes before a thing that will keep.
-      const need = q.d - (q.reach || reachOf(q.m)) - (q.talk ? 1.6 : 0)
+      const need = q.d - (q.reach || reachOf(q.m)) - (q.talk ? 1.6 : 0) + (q.sky ? 9 : 0)
       if (!target || need < target.need) target = Object.assign(q, { spot, need })
     }
     view.offer(target && !G.hidden ? { text: target.label || 'Observe ' + target.name, kind: target.kind, shy: target.shy } : null, target?.spot)
     const glowing = []
     for (const q of list) {
+      if (q.sky) continue
       if (glowing.length >= (sense.looking > 0 ? 6 : 4)) break
       // Two who are talking are lit one by one.
       if (q.talk) for (const [i, s] of q.faces.entries()) glowing.push({ key: q.key + i, kind: q.kind, x: s.x, y: s.y - 0.02, z: s.z, r: 0.3, tall: 0.8, strength: strength(q) })
@@ -171,6 +176,6 @@ export function installIdeas() {
       return life
     },
     stands: (x, z) => !!G.town.stands?.(x, z, 0.36),
-    g, memory, sense, view, look, ear, subjectOf,
+    g, memory, sense, sky, view, look, ear, subjectOf,
   }
 }

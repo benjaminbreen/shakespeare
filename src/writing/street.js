@@ -206,9 +206,10 @@ export function street({ host, field, has, collect, open, active, record, save, 
   }
   const echo = byId('echo'),
     add = document.createElement('button')
-  add.textContent = '＋ Keep line'
+  add.textContent = 'Keep'
+  add.title = 'Keep this line in your book'
   add.style.cssText =
-    'display:inline;pointer-events:auto;color:#ffe29e;margin-left:.8em;padding:.2em;font:15px Archivo;text-shadow:none'
+    'display:inline;pointer-events:auto;color:#ffe29e;margin-left:.8em;padding:.2em;font:inherit;font-size:.82em;font-style:italic;opacity:.8'
   add.onclick = () => keep(byId('voice').textContent, byId('words').textContent)
   echo.append(add)
   function cityAction(name, e) {

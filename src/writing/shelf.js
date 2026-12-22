@@ -1,4 +1,4 @@
-import { catalogue, orders, categories, subjects, tier, tiers, cap, marks } from './inspirations.js'
+import { catalogue, orders, categories, subjects, tier, tiers, rankNames, cap, marks } from './inspirations.js'
 import { woodcut, indexArt, motif } from './marks.js'
 import { advantage } from './advantages.js'
 import { specialHints } from './specials.js'
@@ -107,7 +107,7 @@ export function inspirationShelf({
       ${action('help', 'Shortcuts and special finds', '?')}
       ${button('drawer', '×', 'mobile', 'aria-label="Close Inspirations"')}
     </div>
-    <div class="i-tiers" aria-label="Filter by rarity">${tiers.map((t) => `<button data-tier="${t}" aria-pressed="false"><b>${marks[t]}</b>${cap(t)} <em></em></button>`).join('')}</div>
+    <div class="i-tiers" aria-label="Filter by rarity">${tiers.map((t) => `<button data-tier="${t}" aria-pressed="false"><b>${marks[t]}</b>${rankNames[t]} <em></em></button>`).join('')}</div>
     <div class="i-controls">
       <label>${icon('find')}<input id="search" type="search" placeholder="Search" value="${esc(filters.search)}" autocomplete="off" aria-label="Search Inspirations"></label>
       <select id="kind" aria-label="Subject or theme">${subjectsMenu}</select>
@@ -212,7 +212,7 @@ export function inspirationShelf({
       rows = result.rows
       $('.i-head .count').textContent = rows.length
       $('.i-sort').title =
-        'Sort · ' + (result.order === 'first' ? 'Special first, then recent' : orders[result.order])
+        'Sort · ' + (result.order === 'first' ? 'Brilliant first, then recent' : orders[result.order])
       $('.i-sort').classList.toggle('manual', prefs.sort !== 'auto')
       for (const b of aside.querySelectorAll('[data-tier]')) {
         const k = b.dataset.tier

@@ -160,6 +160,9 @@ void main(){
   #include <colorspace_fragment>
 }`)
 
+// The way to the sun or the moon, as it is drawn in the sky.
+export const inTheSky = new T.Vector3(0, 1, 0)
+
 export function day(scene, renderer) {
   const light = new T.DirectionalLight(0xffe6bb, 2.1)
   light.castShadow = true
@@ -441,6 +444,7 @@ export function day(scene, renderer) {
       else gateLight.set(-.74, .79 - .54*dusk - .4*moon, .69 - .48*dusk)
       u.sunDir.value.lerp(gateLight.normalize(), f).normalize()
     }
+    inTheSky.copy(u.sunDir.value)
     // Keep the shadow grid stable in light space, including while Will turns.
     const target = light.target.position
     cam.getWorldDirection(forward)

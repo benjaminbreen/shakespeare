@@ -6,7 +6,7 @@ import { musicians } from './audio/music.js'
 import { materials } from './audio/materials.js'
 import { callers, listener, crowd, cough, chuckle } from './audio/speech.js'
 import { reading, closet } from './audio/reading.js'
-import { S } from './settings.js'
+import { S, settings } from './settings.js'
 import { tunes } from './audio/tunes.js'
 import { performance } from './audio/performance.js'
 import { playhouse } from './audio/playhouse.js'
@@ -232,15 +232,21 @@ export function mixerHTML() {
           '"></label>',
       )
       .join('') +
+    '<label class="aloud"><input type="checkbox" id="mixVoices"' + (S.interface.voices ? ' checked' : '') + '> Spoken voices</label>' +
     '<div><button id="mixToggle"></button><span id="playing"></span><button id="nextAir">Next song</button></div>' +
     '<small>Listen to the singers in Cheapside or ride a wherry. Open <b>N → Tunes</b> to hear the air again or use it in a play.</small>' +
-    '<small>Street voices made with Kokoro. Bass viol by <a href="https://www.orch-idea.org/datasets/" target="_blank" rel="noopener">Kristina Wolfe, Orchidea</a>, edited and retuned under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</small></fieldset>'
+    '<small>The voices are synthetic: spoken lines made with Qwen3-TTS, street calls with Kokoro. Bass viol by <a href="https://www.orch-idea.org/datasets/" target="_blank" rel="noopener">Kristina Wolfe, Orchidea</a>, edited and retuned under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</small></fieldset>'
   )
 }
 export function wireMixer(panel) {
   title = panel.querySelector('#playing')
   nowPlaying()
   panel.querySelector('#mixToggle').onclick = toggleSound
+  panel.querySelector('#mixVoices').onchange = (e) => {
+    settings.set('interface.voices', e.target.checked)
+    if (e.target.checked && !enabled) toggleSound()
+    if (!e.target.checked) stopReading()
+  }
   panel.querySelector('#nextAir').onclick = () => {
     if (!enabled && !toggleSound()) return
     if (!levels.music) {

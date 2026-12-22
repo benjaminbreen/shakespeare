@@ -562,6 +562,7 @@ small,
 /* Keys the player has learned. On a touch screen they stay, since there
    they are the buttons themselves. */
 @media (pointer: fine) and (min-width: 691px) {
+  #legend[data-known~='KeyF'] [data-code='KeyF'],
   #legend[data-known~='KeyU'] [data-code='KeyU'],
   #legend[data-known~='KeyZ'] [data-code='KeyZ'],
   #legend[data-known~='KeyI'] [data-code='KeyI'],
@@ -1745,6 +1746,14 @@ body[data-hold=''] .hasItem {
   padding: 4px 0;
   accent-color: var(--p-accent);
   cursor: pointer;
+}
+.mix .aloud {
+  display: flex;
+  gap: 9px;
+  margin: 6px 0;
+}
+.mix .aloud input {
+  width: auto;
 }
 .mix > div {
   display: flex;

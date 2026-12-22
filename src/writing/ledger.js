@@ -377,6 +377,7 @@ function portableLedger(raw) {
     acquired: optional(text),
     rarity: optional(label),
     star: optional(bool),
+    quote: optional(text),
     packet: optional(packet),
   })
   const people = speakers.map(({ id }) => id)

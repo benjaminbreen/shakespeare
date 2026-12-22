@@ -3,7 +3,7 @@
 // The camera goes in. The first thought comes at once, and anyone might have
 // it. If he stays, a detail shows itself. Then he is asked what it is like,
 // and one of the three answers is where a line of his own comes from.
-import { closeShot } from './shot.js'
+import { closeShot, skyShot } from './shot.js'
 import { subjects, works } from './looks.js'
 import { ranks } from './ranks.js'
 import { glide } from '../game/camera.js'
@@ -45,7 +45,7 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
     now = {
       q, s, i, look, at, stage: 'thought', t: 0, held: 0, rank: fresh ? 0 : -1,
       id: 'look-' + q.key + '-' + (i ?? 0), text: s.first[0], title: capital(s.name), source: 'What anyone would say',
-      shot: closeShot({ at, from: g.p, walled, aspect: g.aspect(), still }),
+      shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still }),
       choice: 1, tried: i === null ? [] : memory.tried(q.key, i), lost: 0,
     }
     if (look) now.order = order(q.key.length * 7 + i * 3 + memory.state.used)

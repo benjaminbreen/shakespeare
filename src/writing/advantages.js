@@ -92,8 +92,12 @@ function talent(entry) {
   return talents.memory
 }
 
+// Ideas that can lift a scene. A packet is a whole plot, and counts by what
+// is taken from it.
+const telling = (entry) => tier(entry) !== 'ordinary' && !entry.packet && entry.kind !== 'packet'
+
 export function advantage(entry) {
-  return tier(entry) === 'rare' ? talent(entry).hint : ''
+  return telling(entry) ? talent(entry).hint : ''
 }
 
 const key = (field, value) => field + '\0' + value.trim().replace(/\s+/g, ' ')
@@ -131,7 +135,7 @@ export function rareAppeal(book, play, scene, pair) {
     for (const source of play.sources) {
       if (!source.value || (source.sceneId && source.sceneId !== scene.id)) continue
       const entry = entries.get(source.id)
-      if (!entry || tier(entry) !== 'rare') continue
+      if (!entry || !telling(entry)) continue
       const id = key(source.field, source.value)
       const players = active.get(id)
       if (!players) continue
@@ -144,7 +148,7 @@ export function rareAppeal(book, play, scene, pair) {
       const fit = rule.fields.test(source.field)
       const genre = fit && rule.genre.test(play.genre)
       const actor = fit && Array.from(players).find((p) => p && rule.skill.test(p.skill))
-      const points = 1 + (fit ? 2 : 0) + (genre ? 1 : 0) + (actor ? 1 : 0)
+      const points = 1 + (fit ? 2 : 0) + (genre ? 1 : 0) + (actor ? 1 : 0) + (tier(entry) === 'special' ? 2 : 0)
       if (points <= item.points) continue
       item.points = points
       const field = source.field === 'What changes?' ? 'Scene' : source.field

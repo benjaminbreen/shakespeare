@@ -341,7 +341,7 @@ export function installWriting(host) {
     }
     save()
     sound('special')
-    notify('❖ Special · ' + earned.at(-1).title, true)
+    notify('❖ Brilliant · ' + earned.at(-1).title, true)
   }
   function collect(e, mode) {
     if (has(e.id)) return false
@@ -362,7 +362,7 @@ export function installWriting(host) {
     }
     save()
     if (mode === 'quiet') {
-      notify((tier(e) === 'special' ? '❖ Special · ' : 'Kept · ') + e.title, true)
+      notify((tier(e) === 'special' ? '❖ Brilliant · ' : 'Kept · ') + e.title, true)
     } else {
       id = e.id
       reader.reveal()
@@ -607,7 +607,7 @@ export function installWriting(host) {
     popup(`<div class="i-hints"><h2>Inspirations</h2><p>Pick a row, then choose Suggest. Drag directly onto a field, or add up to three with + or Shift-click. Click a rarity twice to see everything again.</p>
      <p>Use / to search, ↑ ↓ to browse, ← → to filter and Enter to select. Press Space, double-click or use the eye to inspect.</p>
      <p>Automatic order shows whole plots first. Once the premise is set it follows the field and your play. Choose another order to keep the list steady.</p>
-     <p>✦ Rare material can improve a rehearsal when it suits the scene. ❖ Special entries offer a whole group of ideas to review together.</p>
+     <p>✦ A distinctive idea can improve a rehearsal when it suits the scene, and a ❖ brilliant one more so. Some brilliant entries hold a whole group of ideas to review together.</p>
      ${hints.length ? '<hr><h2>Where to look</h2>' + hints.map((h) => `<h3>${esc(h.title)}</h3><p>${esc(h.hint)}</p>`).join('') : ''}</div>`)
   }
   function enterPlay(index) {
@@ -961,7 +961,7 @@ export function installWriting(host) {
     )
     popup(
       (e.kind === 'packet' ? '<div class="packet-mark">' + woodcut(e) + '</div>' : '') +
-        head(e.kind === 'packet' ? '❖ Special Inspiration' : 'Proposed changes', esc(e.title)) +
+        head(e.kind === 'packet' ? '❖ A brilliant idea' : 'Proposed changes', esc(e.title)) +
         '<p>Only empty fields are selected. Check any existing text you want to replace.</p>' +
         entries
           .map(([k, v]) => {

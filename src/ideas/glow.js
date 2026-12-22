@@ -158,7 +158,8 @@ export function glows() {
       const dot = 0.0042
       u.motes.value.set((w * size.x) / size.y / dot / 2, h / dot / 2)
       u.tint.value = tints[m.kind] || tints.look
-      u.amount.value = s.amount
+      // Someone who walks between him and the camera would fill it with light.
+      u.amount.value = s.amount * T.MathUtils.smoothstep(away, 1.7, 3.4)
       s.mesh.visible = any = true
     }
     if (any) renderer.render(scene, screen)

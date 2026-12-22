@@ -21,7 +21,9 @@ export function closeShot({ at, from, walled, aspect, still }) {
   const wide = aspect < 1 ? 1 / Math.sqrt(aspect) : 1
   const frame = first.frame * wide
   const near = hypot(from.x - first.x, from.z - first.z)
-  const level = first.person ? 0.02 : first.y - first.foot > 0.9 ? 0.06 : clamp(0.42 - 0.12 * frame, 0.13, 0.36)
+  // What hangs above his eyes is seen from below, under whatever it hangs from.
+  const over = first.y - from.y - 1.5
+  const level = first.person ? 0.02 : over > 0 ? -min(0.4, 0.14 + over * 0.3) : first.y - first.foot > 0.9 ? 0.06 : clamp(0.42 - 0.12 * frame, 0.13, 0.36)
   // A long lens, unless Will is too close for it to stand between them.
   let lens = first.person ? 25 : 22
   let away = frame / 2 / Math.tan((lens * PI) / 360)
@@ -65,6 +67,55 @@ export function closeShot({ at, from, walled, aspect, still }) {
         lens: { distance: hypot(eye[0] - middle.x, eye[1] - middle.y, eye[2] - middle.z), open: first.person ? 2 : 2.7, hush: 0.12, lift: first.person ? 0.5 : 1.15 },
         subject: hypot(eye[0] - from.x, eye[2] - from.z) > 0.75,
         open: { eye: { x: eye[0], z: eye[2] }, to: middle, half: frame * 0.6 },
+      }
+    },
+  }
+}
+
+// Will and the sky. For the sun or the moon the camera goes down behind him
+// and looks up, with his head against the light. For the rain it comes round
+// to his face.
+export function skyShot({ at, toward, from, walled, aspect, still }) {
+  const wide = aspect < 1 ? 1 / Math.sqrt(aspect) : 1
+  const head = 1.62
+  let bearing, level, away, eyeY, lens
+  if (toward) {
+    const up = atan2(toward.y, hypot(toward.x, toward.z))
+    bearing = atan2(-toward.x, -toward.z)
+    eyeY = up > 0.4 ? 0.42 : 1.12
+    // His head stands a little below the light and to one side of it.
+    away = clamp((head - eyeY) / Math.tan(max(0.12, up - 0.2)), 1.15, 3.4)
+    away = clear(walled, from.x, from.y + 1, from.z, bearing + 0.16, 0, away)
+    lens = 40 * wide
+    level = up
+  } else {
+    eyeY = 1.5
+    away = 1.75
+    lens = 27 * wide
+    let best = -1
+    for (let i = 0; i < 12; i++) {
+      const a = (i * PI) / 6, d = clear(walled, from.x, from.y + 1.45, from.z, a, 0, away) + 0.3 * cos(wrap(a - at().face - 0.6))
+      if (d > best) (best = d), (bearing = a)
+    }
+    away = max(0.9, min(away, best))
+  }
+  let time = 0
+  return {
+    away,
+    step(dt) {
+      time += dt
+      const drift = still ? 0 : 0.05 * sin(time * 0.19)
+      const a = bearing + (toward ? 0.16 : 0) + drift
+      const d = away * (still ? 1 : 1 - 0.05 * (1 - Math.exp(-time * 0.16)))
+      const eye = [from.x + sin(a) * d, from.y + eyeY, from.z + cos(a) * d]
+      const aim = toward
+        ? [eye[0] + sin(bearing + PI) * cos(level - 0.13), eye[1] + sin(level - 0.13), eye[2] + cos(bearing + PI) * cos(level - 0.13)]
+        : [from.x, from.y + 1.4, from.z]
+      return {
+        eye, aim, fov: lens,
+        lens: { distance: toward ? 240 : d, open: toward ? 0.42 : 2.4, hush: 0.1, lift: 0.8 },
+        subject: true,
+        open: { eye: { x: eye[0], z: eye[2] }, to: from, half: 0.7 },
       }
     },
   }

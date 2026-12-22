@@ -228,14 +228,14 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     $('.r-appeal strong').innerHTML =
       `${score}<small>/100 · ${takes()} ${takes() === 1 ? 'take' : 'takes'}</small>`
     $('.r-basis').textContent =
-      `Forecast for ${play.genre || 'this scene'} based on casting and practice${rare.items.length ? ', with rare material' : ''}.${pair.some((p) => p.id === 'burbage') ? ' Burbage draws a crowd.' : ''}`
+      `Forecast for ${play.genre || 'this scene'} based on casting and practice${rare.items.length ? ', with what you noticed' : ''}.${pair.some((p) => p.id === 'burbage') ? ' Burbage draws a crowd.' : ''}`
     if (lines.some((line) => line.gesture === 'song'))
       $('.r-basis').textContent += bonus ? ' Ned sings your verse · +5.' : ' Give Ned a verse to sing for +5.'
     const details = $('.r-rare')
     details.hidden = !rare.items.length
     if (details.hidden) return
     details.querySelector('summary').textContent =
-      'Rare Inspirations · ' + (rare.bonus >= 0 ? '+' : '') + rare.bonus
+      'What you noticed · ' + (rare.bonus >= 0 ? '+' : '') + rare.bonus
     details.querySelector('ul').innerHTML =
       rare.items
         .map(
