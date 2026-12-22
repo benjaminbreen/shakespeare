@@ -25,13 +25,14 @@ const made = new Map()
 // A kind's skeleton and skin. `def` gives bones as { name: [parent, x, y, z] }
 // in the order they are made, and shapes as for sculpt.js.
 // `coarse` above 1 meshes on a wider grid: fewer triangles for animals seen
-// in numbers or from afar.
+// in numbers or from afar. A kind made from cross-sections (sections.js)
+// brings its own `mesh(coarse)` steps instead of shapes.
 export function* template(key, make, coarse = 1) {
   const id = coarse === 1 ? key : key + '@' + coarse
   if (made.has(id)) return made.get(id)
   const def = make()
-  const f = field(def.shapes, def.k)
-  const body = yield* surfaceSteps(f, def.h * coarse)
+  const f = def.mesh ? null : field(def.shapes, def.k)
+  const body = def.mesh ? yield* def.mesh(coarse) : yield* surfaceSteps(f, def.h * coarse)
   const t = { ...def, f, body }
   made.set(id, t)
   return t
@@ -126,7 +127,9 @@ export function legBones(bonesOut, legs) {
 const beat = { LH: 0, LF: 0.25, RH: 0.5, RF: 0.75 }
 // Move a four-legged animal's legs, back, head and tail. `m.phase` runs on
 // with the distance walked; with `graze` the head goes down to the ground.
+// Dogs and cats bring their own way of going (paws.js).
 export function walk(m, t, dt, speed, graze = 0, look = 0) {
+  if (m.go) return m.go(t, dt, speed, graze, look)
   const g = m.gait
   m.phase = (m.phase + (speed * dt) / (g.stride * m.size)) % 1
   const k = clamp(speed / (0.25 * m.size))

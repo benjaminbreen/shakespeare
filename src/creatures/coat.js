@@ -8,6 +8,16 @@
 //               column and row, counted in feathers, and nothing
 //   nap   vec4  how much it is hair, wool, feather, and how glossy (0 to 1)
 //   flow  vec3  the way the hair lies
+//
+// Markings. A body may also have a second colour, drawn a pixel at a time so
+// that its edge is ragged with hairs however far apart the vertices are.
+// Bodies without these two are not marked.
+//   mark  vec4  the square root of the second colour; and 1 less how strongly
+//               it is laid on in stripes
+//   edge  vec3  where it covers all: 1 on the edge of a patch, more inside,
+//               in centimetres; how far along the stripes, counted in
+//               stripes; and how far the edge is broken into mottling, or
+//               the stripes waver
 import * as T from 'three'
 
 // nap for each kind of part. A Batch says which with its `kind` number.
@@ -106,16 +116,18 @@ export const coatVertexHead = `
 attribute vec3 coat;
 attribute vec4 nap;
 attribute vec3 flow;
-varying vec3 vCoat, vFlow, vRest;
-varying vec4 vNap;
+attribute vec4 mark;
+attribute vec3 edge;
+varying vec3 vCoat, vFlow, vRest, vEdge, vPlace;
+varying vec4 vNap, vMark;
 `
 export const coatVertex = `
-vCoat=coat; vNap=nap; vFlow=flow; vRest=normal;
+vCoat=coat; vNap=nap; vFlow=flow; vRest=normal; vMark=mark; vEdge=edge; vPlace=position;
 `
 export const coatFragmentHead = `
 uniform sampler2D napNoise;
-varying vec3 vCoat, vFlow, vRest;
-varying vec4 vNap;
+varying vec3 vCoat, vFlow, vRest, vEdge, vPlace;
+varying vec4 vNap, vMark;
 float napHeight=.5;
 ${plumage}
 `
@@ -131,6 +143,21 @@ export const coatColour = `
     vec4 n=texture2D(napNoise,q.yz)*side.x+texture2D(napNoise,q.xz+.37)*side.y+texture2D(napNoise,q.xy+.71)*side.z;
     float hair=.45*n.r+.55*n.g;
     napHeight=mix(hair,n.b,vNap.y);
+    if(vMark.a<.995||vEdge.x+vEdge.z>.05){
+      float at=vEdge.x+.9*(hair-.5), wide=.3+fwidth(vEdge.x);
+      vec4 spot=vec4(.5);
+      if(vEdge.z>.01||vMark.a<.995) spot=texture2D(napNoise,vPlace.yz*7.+vPlace.x*vec2(5.,3.));
+      at+=vEdge.z*(spot.g-.5)*2.;
+      float over=smoothstep(1.-wide,1.+wide,at);
+      if(vMark.a<.995){
+        // Stripes waver, thin out and break.
+        float line=abs(fract(vEdge.y+(.5+vEdge.z)*(spot.a-.5)+.3*(hair-.5))-.5)*2.;
+        float thick=.40+(.9+vEdge.z)*(spot.g-.5);
+        float soft=.2+fwidth(vEdge.y)*1.2;
+        over=max(over,(1.-vMark.a)*(1.-smoothstep(thick-soft,thick+soft,line))*(1.-.5*smoothstep(.3,.9,fwidth(vEdge.y))));
+      }
+      diffuseColor.rgb=mix(diffuseColor.rgb,vMark.rgb*vMark.rgb,over);
+    }
     float depth=mix(.62*vNap.x,.62,vNap.y);
     diffuseColor.rgb*=1.+depth*(napHeight-mix(.5,.62,vNap.y))+.14*(n.a-.5);
   }

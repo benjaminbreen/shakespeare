@@ -10,6 +10,14 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
 - `sculpt.js` – smooth bodies: rounded shapes tied to bones, blended into a
   distance field, meshed, and weighted to the bones so joints bend without
   seams.
+- `sections.js` – bodies made as tubes of cross-sections, for dogs and cats:
+  each part is a line of rings with a width, a top and a bottom, and the
+  parts are blended where they meet. One side is worked out and the other
+  copied. Also `sheet`, for ears and eyelids.
+- `paws.js` – how dogs and cats walk, trot, sniff, sit and bark. Each leg has
+  four bones and is bent to reach the place where its foot is put.
+- `coat.js` – hair, wool and feathers in one shader, and markings: a second
+  colour laid on in patches, stripes or mottling, drawn for each pixel.
 - `rig.js` – the skinned-mesh rig: rigid parts as bones (`joint`), skinned
   surfaces in a model frame (`bind`, `skin`), rigid parts on a bound bone
   (`on`); also `loft` and `card`.
@@ -29,8 +37,10 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
   stopping, stepping aside, standing places and sound.
 - `drove.js` – a drover with a few cattle or a small flock of sheep, and his
   dog.
-- `beasts.js` – cattle, sheep, dogs (cur, mastiff, spaniel, hound) and cats,
-  sculpted like the horse; `walk()` moves any four-legged one.
+- `beasts.js` – gives out the cattle, sheep, dogs and cats; `walk()` moves any
+  four-legged one.
+- `dogs-cats.js` – the cur, mastiff, spaniel and hound, the sitting cat and
+  the walking cat, with their coats.
 - `dogs.js` – dogs that nose about a spot or follow an owner, and cats on
   sills or roofs.
 - `livestock.js` – pigs, hens and geese.
@@ -80,7 +90,7 @@ animals.dispose()
 
 ### Building on the approach
 
-The road loader spreads construction across frames while the next street is hidden. A new coat uses the existing body for that build. The first body takes longer, so [sculpt.js](sculpt.js) samples it in strips and caches the template only after it finishes. Horses, cats and dogs share this method. Carts, harnesses and leaders are separate steps. A retired team gets its replacement in stages while it is out of sight.
+The road loader spreads construction across frames while the next street is hidden. A new coat uses the existing body for that build. The first body takes longer, so [sculpt.js](sculpt.js) samples it in strips and [sections.js](sections.js) works a few rings at a time; the template is cached only after it finishes. Carts, harnesses and leaders are separate steps. A retired team gets its replacement in stages while it is out of sight.
 
 Use `node tests/world/horse-steps.mjs` to compare staged and direct construction and `node tests/east.mjs` after a build to time the route through the gates in both directions.
 
@@ -156,10 +166,34 @@ drover with his dog behind. Cattle are small and horned or polled in reds,
 browns, black, dun, brindle and pied; sheep are small, often horned, with
 white, grey, brown or black fleeces and white, dark or speckled faces.
 
-**Dogs** are curs, mastiffs, spaniels and hounds in mixed colours. They nose
-about their spot or follow their owner, and get out of the way of Will, of
-runners and of moving teams. **Cats** sit on a sill or a roof, watch Will go
-by and flick their tails.
+**Dogs** come in four kinds. The numbers are heights at the shoulder.
+
+- *Curs*, 40 to 49 cm: ears pricked, half pricked or tipped over, tail up in a
+  sickle or carried low. Coats are smooth or rough, plain, patched, ticked,
+  brindled, or black and tan.
+- *Mastiffs*, 66 to 74 cm: broad short-muzzled head with loose lips and a
+  creased brow, small drop ears, heavy neck with a dewlap. Fawn or brindle,
+  with a dark mask that fades out below the eyes, and a leather collar.
+- *Spaniels*, 34 to 40 cm: long low-set ears, and longer hair on the chest,
+  belly, legs and tail. Liver, or white with liver or black.
+- *Hounds* of the greyhound kind, 61 to 67 cm: deep narrow chest, tucked-up
+  belly, arched loin, long neck and head, small folded ears, long low tail.
+
+All have a jaw that opens, a wet nose with nostrils, lidded eyes and, on the
+full bodies, toes and claws. They nose about their spot or follow their owner,
+and get out of the way of Will, of runners and of moving teams. A dog that
+carries a bone or a loaf has it between its teeth (`m.mouth`). Patch, the
+piebald dog of Cheapside, is a cur in a coat given by `src/cheap/market.js`;
+it sets `m.sit` and `m.yelp` before `walk()` to make him sit and bark.
+
+**Cats** are small and short-coated: brown or grey tabby, black, black and
+white, sandy red, or tortoiseshell. They sit on a sill or a roof, watch Will
+go by and flick their tails. The walking cat is a second body; the same seed
+gives both the same coat, size and eyes.
+
+Light bodies (`coarse` 3, used on the surveyed streets) have the same shape
+and markings with about a quarter of the triangles. They have no toes, claws
+or whiskers.
 
 **Pigs** are long-legged, long-snouted and bristled; **hens** small and mixed
 in colour; **geese** grey or grey and white. They feed, walk a few steps, and
@@ -188,7 +222,9 @@ scatter from Will, from anyone running and from a moving cart.
   against swine in the streets were repeated, which suggests pigs were still
   kept; they are placed in side lanes.
 - Mastiffs were kept as guard dogs and for baiting on Bankside; curs and
-  spaniels are attested generally. Breed shapes are simplified.
+  spaniels are attested generally. Heights,
+  proportions and coats are a judgement from living dogs of these types; no
+  breed was then kept to a written standard.
 - Water carts: water-bearers more often carried tankards on foot; a cart with
   a water butt is a plausible load, not a documented one.
 - Blinkers, bells and brasses are left out because I could not confirm them
