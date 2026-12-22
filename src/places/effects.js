@@ -146,6 +146,11 @@ export function sway(t, seed, hinge = origin, axis = east) {
 // What each device shows, by number.
 export const devices = ['Quill', 'Shears', 'Rose', 'Ship', 'Cup', 'Wheatsheaf', 'Half Moon', 'Crown', 'White Greyhound', 'Paul’s Head']
 const turned = new T.Matrix4()
+// The shadow pass draws everything with one shared material, which keeps
+// the picture of the last thing drawn that had one. After a street was let
+// go it drew once more with a painted board's, and so loaded that picture
+// again with nobody left to free it. The boards cast through their own.
+const boardShadow = new T.MeshDepthMaterial()
 export function sign(b, x, device) {
   const skin = 'device' + device
   if (!b.accents[skin]) b.material(skin, signboard(device))
@@ -184,6 +189,7 @@ export function sign(b, x, device) {
     board.name = 'Sign · ' + devices[device]
     mark(b, 0, 0, 0, 0.56, signFor(devices[device]), 0.06)
     board.userData.sign = { device, name: devices[device], width: 0.97, height: 1.08, drop: -drop }
+    board.customDepthMaterial = boardShadow
     board.matrixAutoUpdate = false
     board.matrix.copy(hinge)
     const pivot = new T.Vector3(), axis = new T.Vector3()

@@ -214,6 +214,19 @@ export function startHooks() {
     window.houseLife = roomState
     window.streetTools = () => G.props?.debug()
     window.streetMap = () => G.district?.blocks
+    // What the scene still holds of the uploads the renderer counts: each
+    // geometry that has been drawn, and the bone texture of each figure. The
+    // rest of the renderer's count has left the scene and should not grow.
+    window.sceneHolds = () => {
+      const geometries = new Set(), bones = new Set()
+      scene.traverse((o) => {
+        // The renderer listens for the disposal of every geometry it uploads.
+        if (o.geometry?._listeners?.dispose?.length) geometries.add(o.geometry)
+        const bone = o.skeleton?.boneTexture
+        if (bone && renderer.properties.has(bone)) bones.add(bone)
+      })
+      return { geometries: geometries.size, bones: bones.size }
+    }
     window.streetDoors = () => G.place.entries?.lots.map((q) => ({
       id: q.id, trade: q.trade, name: q.name, latch: q.latch, broken: q.broken,
       swing: q.swing, built: !!q.room, yaw: q.yaw, door: q.at(q.doorX, 0),
