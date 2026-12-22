@@ -40,7 +40,7 @@ export function skylineMaterial() {
   })
   // Too far off for a lantern to reach, and it needs every texture it has.
   surface.defines = { NO_LAMPS: '' }
-  surface.customProgramCacheKey = () => 'skyline-swatches-3'
+  surface.customProgramCacheKey = () => 'skyline-swatches-4'
   surface.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       hours: glow, waterFilm: wet, lie, powder: { value: stock.noise },
@@ -54,6 +54,8 @@ export function skylineMaterial() {
     shader.fragmentShader = `
       uniform float hours, waterFilm;
       uniform sampler2D powder, lie, plasterMap, tilesMap, brickMap, stoneMap, woodMap, strawMap, shinglesMap;
+      // The mean of what each brick near by is given in places/craft.js.
+      vec3 brickTone(vec3 c){c*=vec3(.94,.9,.89);return mix(vec3(dot(c,vec3(.3,.55,.15))),c,.76);}
       varying vec3 mortar;
       ${wallWeather}
       ${roofWeather}
@@ -75,7 +77,7 @@ export function skylineMaterial() {
           vec2 sx = dFdx(vMapUv), sy = dFdy(vMapUv);
           vec3 swatch = band < 1.5 ? textureGrad(plasterMap, swatchUV, sx, sy).rgb
             : band < 2.5 ? textureGrad(tilesMap, swatchUV, sx, sy).rgb
-            : band < 3.5 ? textureGrad(brickMap, swatchUV, sx, sy).rgb
+            : band < 3.5 ? brickTone(textureGrad(brickMap, swatchUV, sx, sy).rgb)
             : band < 4.5 ? textureGrad(stoneMap, swatchUV, sx, sy).rgb
             : band < 5.5 ? textureGrad(woodMap, swatchUV, sx, sy).rgb
             : band < 6.5 ? textureGrad(strawMap, swatchUV, sx, sy).rgb

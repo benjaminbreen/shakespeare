@@ -39,7 +39,17 @@ Haze thins with height and takes the colour of the sky it is seen against, so a 
 
 The work is spread over many frames: about 1 ms on a frame that needs it, and nothing while Will stands still. The Light setting for graphics turns it off. The strength of the returned light and of the lanterns was set by eye.
 
+## Lanterns and lit windows
+
+[lanterns.js](lanterns.js) lights the street near Will by up to eight lamps: lanterns, open doors and lit windows, chosen by their distance from a point a few metres ahead of the camera. They light every material and glow in the air around them. The six nearest people throw a shadow from the strongest lamp. About half the lit windows go dark after curfew. The number of lit windows, their brightness and the height of the moon are choices made for looks, not sourced.
+
+## Grass
+
+[sward.js](../london/sward.js) grows blades of grass round the camera on fields, gardens and worn turf, in two draws. It reads the same noise as the ground, so the blades take the colour of the turf they stand on.
+
 ## Keeping the picture quick
+
+A `for` loop in any shader slows the whole program on a Mac in Chrome, even where the loop is skipped. The first version of the lamps cost about 5 ms by day with none lit. [unroll.js](unroll.js) writes each loop out in full before the shader is compiled. Put new shader code through it, or write no loops.
 
 [still.js](still.js) changes how three places objects. An object that has not moved since the last frame, and whose parents have not, is not worked out again. Nothing needs to be marked as still. Code that writes to an object's `matrix` directly must set `matrixAutoUpdate = false`, as three already asks.
 

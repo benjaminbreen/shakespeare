@@ -34,9 +34,11 @@ What the game does.
 - Roofs are clay peg tile in orange-red, brown and soot-darkened tones. Old roofs carry broad darker patches, moss in the damp and a yellow-grey lichen (`roofWeather` in `craft.js`).
 - Plaster carries rain marks below sills and eaves, splash and a little green at the foot, patches where the daub shows through, and paler patches of newer limewash over repairs (`wallWeather`).
 - A flank that stands clear of its neighbours, at a street corner or beside a yard, is framed and glazed like a front. A flank against the next house is left plain. `fronts.js` works this out from the footprints, for every row in every district.
+- Brick is laid in English bond: a course of stretchers, then a course of headers. Each brick within about 15 m has its own tone, and roughly one in ten is burnt to a dark plum. Farther off the wall takes the average.
 
 Basis.
 - Limewash over lath and daub was the ordinary finish. Confident.
+- English bond is the usual bond of Tudor brickwork, and dark overburnt headers are common in it. Confident of both from general knowledge; no source was checked for this change. The share of dark bricks is a guess.
 - Ochre and red-ochre washes were cheap earth pigments and are recorded on English buildings of the period. How common they were in London streets is uncertain; one house in four is our estimate.
 - Blue and green paints needed costly pigments (azurite, verdigris, smalt). An earlier version of the game painted many walls teal and orange; we removed those. Fairly confident that such walls would have been rare.
 - Thatch was forbidden in London by the building assize of 1212 and roofs were tiled from then on. Confident. Thatch stays in the villages.
@@ -53,7 +55,10 @@ What the game does.
 - Earth uses the `ground` stock in `craft.js`: beaten soil with damp hollows that darken and shine in rain, trodden straw and dung, and rough yellowing grass where the sheet is coloured green (fields and the edges of the suburbs).
 - Paved ways are laid a little under the house fronts and rounded at corners, so no bare strip shows between the cobbles and a wall.
 - On the surveyed streets the open sheet is grass wherever no street or house is within a few paces, and trodden earth near them. Back yards and the open ground inside a block get worn turf from the yards layer (`src/london/notes/yards.md`).
-- The ground stock lays its swatch twice, at unrelated sizes and angles, so no repeat shows from a tower or the bridge.
+- The ground stock lays its swatch twice, at unrelated sizes and angles, so no repeat shows from a tower or the bridge. Under full grass it lays it once.
+- An unpaved lane has two cart ruts, or one worn hollow where it is too narrow for a cart. Water stands in the lowest places, with a dark wet shore. Close by there are flints, straw stalks and the prints of heels and hoofs. The layout of all of these is invented.
+- The stones of a paved way sink into the earth at its edge.
+- Straw, flints and prints are worked out only on bare earth and only near the camera. They were a large part of the cost of a field.
 
 Basis.
 - Statutes of the 1530s and 1540s ordered the main streets of the suburbs paved at the cost of the householders. Lesser lanes outside the wall stayed gravel or mud. Fairly confident of the general picture; which of our lanes were paved in 1593 is a judgement from their width.
@@ -79,7 +84,7 @@ What the game does. One street surface for all districts:
 - Stones in a narrow range of dun greys and browns (Kentish ragstone, flint and river pebble in tone), rounded cobbles about 14 by 20 cm rather than squared setts.
 - Silt fills the joints everywhere and spreads over whole stones in broad patches, so the street is never spotless even when dry.
 - More dirt, darker and wetter, gathers at the feet of walls, round stalls and trees (the plan's blue in `land.js`), along Bankside's quay where carts stand, and in the kennels. Straw and dung show where the dirt is heaviest.
-- A kennel (gutter) runs down the middle of Bankside's lane, of Cheapside into the Poultry, and of the lanes behind Cheapside's rows. It is a lower, darker strip of smaller stones; in rain water runs in it.
+- A kennel (gutter) runs down the middle of Bankside's lane, of Cheapside into the Poultry, of the lanes behind Cheapside's rows and of the surveyed streets. It is a lower, darker strip of smaller stones; in rain water runs in it.
 - In rain the ground darkens, puddles form in the ruts, joints and hollows, and wet stone shines, as before.
 
 Basis.
@@ -87,4 +92,4 @@ Basis.
 - Streets carried a central kennel in narrow streets; wide streets may have had channels on each side instead. We are not sure which Cheapside had. We drew one central kennel, interrupted by the Little Conduit, because that was the common London arrangement. Uncertain for Cheapside.
 - Mud, dung, straw and refuse in the streets are well attested by the scavengers' and rakers' duties and repeated orders to clean the streets. Confident in the general point; the amounts drawn are a judgement.
 
-Not done. The plain paving sheets (Paul's hill, Paul's Wharf, courtyards) have no kennel and no wall-foot dirt, because they carry no street plan. The reflections on wet paving (`finish.js`) only work at the City's street height, so Paul's Wharf in rain shows sheen but not mirrored reflections; that is unchanged.
+Not done. The plain paving sheets (Paul's hill, Paul's Wharf, courtyards) have no kennel and no wall-foot dirt, because they carry no street plan. The Light setting for graphics has no mirrored reflections. Puddles there take a plain colour from the sky, darkened as if houses stood round them.
