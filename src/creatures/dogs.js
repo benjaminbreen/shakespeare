@@ -6,7 +6,7 @@
 import { herd } from './rig.js'
 import { dogSteps, catSteps, walk } from './beasts.js'
 import { finishBuild } from '../world/build.js'
-import { blocked } from '../places/place.js'
+import { blocked } from '../world/solids.js'
 import { rng } from '../motion.js'
 
 const { sin, cos, PI, abs, max, min, hypot, atan2 } = Math

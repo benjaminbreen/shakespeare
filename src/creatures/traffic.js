@@ -11,7 +11,7 @@ import { cartHarness, packHarness, ridingHarness } from './harness.js'
 import { leaderSteps } from './carter.js'
 import { distant } from '../town/distant.js'
 import { rng } from '../motion.js'
-import { blocked } from '../places/place.js'
+import { blocked } from '../world/solids.js'
 
 const { sin, cos, abs, max, min, hypot, atan2, ceil, floor, sqrt } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
