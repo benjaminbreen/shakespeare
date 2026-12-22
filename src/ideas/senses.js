@@ -34,6 +34,8 @@ export function senses(g, memory, extra, taken) {
       const s = subjects[key]
       if (m.who && (taken?.(m.who) || m.who.away || (s.person && m.who.speed > 0.35) || m.who.speed > 1.7)) continue
       if (s.person && m.who === undefined && !m.stands) continue
+      // The fish are what is on the board, not the woman who sells them.
+      if (m.aloft || (m.who && !s.person)) continue
       const d = hypot(m.x - p.x, m.z - p.z)
       // Not over his head, and not down on the river from the bridge.
       if (m.y - (m.tall || 0) - p.y > 2.9 || m.y + (m.tall || 0) - p.y < -1.2) continue
@@ -87,7 +89,7 @@ export function senses(g, memory, extra, taken) {
       if (q.m.still) return q.m
       let best = null, gap = 1.6
       for (const m of near(q.m.x, q.m.z, 2)) {
-        if (m.thing !== q.thing || (q.who && m.who !== q.who)) continue
+        if (m.aloft || m.thing !== q.thing || (q.who && m.who !== q.who)) continue
         const d = hypot(m.x - q.m.x, m.z - q.m.z)
         if (d < gap) (best = m), (gap = d)
       }

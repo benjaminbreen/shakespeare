@@ -5,18 +5,45 @@ const probe = vec()
 const wrap = (a) => atan2(sin(a), cos(a))
 
 // How far off the eye may stand on this bearing before something is in the way.
-function clear(walled, x, y, z, a, tilt, want) {
+// A barrel or a stall can be solid itself: up to `thick`, the eye may pass
+// out through it first.
+let passed = 0 // How far the last eye had to go to be out of the thing.
+function clear(walled, x, y, z, a, tilt, want, thick = 0) {
+  passed = 0
   const out = cos(tilt), up = sin(tilt)
+  const solid = (d) => walled(probe.set(x + sin(a) * out * (d + 0.1), y + up * (d + 0.1), z + cos(a) * out * (d + 0.1)))
   let d = min(0.12, want)
-  for (; d < want; d += 0.07)
-    if (walled(probe.set(x + sin(a) * out * (d + 0.1), y + up * (d + 0.1), z + cos(a) * out * (d + 0.1)))) break
+  if (thick && solid(d)) {
+    while (d < thick && solid(d)) d += 0.07
+    if (solid(d)) return 0.12
+    passed = d
+    want = max(want, d + 0.3)
+  }
+  for (; d < want; d += 0.07) if (solid(d)) break
   return min(d, want)
+}
+
+// How far other things (`others`, marks from the register) stand between the
+// thing and a camera at angle `a`: 0 for not at all, 1 for quite hidden. What
+// the thing stands on or in does not count.
+function hidden(to, a, level, d, others) {
+  let most = 0
+  for (const m of others) {
+    const x = m.x - to.x, z = m.z - to.z, r = min(m.r, 1.2)
+    if (hypot(x, z) < r * 0.8) continue
+    const along = min(d + 0.15, x * sin(a) + z * cos(a))
+    if (along < 0) continue
+    const side = hypot(x - sin(a) * along, z - cos(a) * along), up = to.y + sin(level) * along
+    if (Math.abs(up - m.y) > (m.tall || r) + 0.12) continue
+    most = max(most, clamp((r + 0.16 - side) / 0.3, 0, 1))
+  }
+  return most
 }
 
 // A close view of one thing. `at()` gives where it is now: its middle x, y,
 // z, its foot, the width of the view to take in (`frame`, in metres) and
 // the way it faces, if it has a face. `from` is where Will stands.
-export function closeShot({ at, from, walled, aspect, still }) {
+export function closeShot({ at, from, walled, aspect, still, others = [] }) {
   const first = at()
   const wide = aspect < 1 ? 1 / Math.sqrt(aspect) : 1
   const frame = first.frame * wide
@@ -33,11 +60,12 @@ export function closeShot({ at, from, walled, aspect, still }) {
   let best = null
   for (const swing of [0.24, -0.24, 0.55, -0.55, 0.9, -0.9, 1.35, -1.35, 0, ...(first.beast ? [1.8, -1.8, 2.3, -2.3, 2.8, -2.8] : [])]) {
     const a = home + swing
-    const d = clear(walled, first.x, first.y, first.z, a, level, away)
+    const d = clear(walled, first.x, first.y, first.z, a, level, away, first.person || first.beast ? 0 : clamp(frame * 0.65, 1.1, 2.2))
     // A beast is worth walking round for: its face, a little from the side.
     const turn = wrap(a - (first.face ?? a))
     const front = first.beast ? cos(Math.abs(turn) - 0.75) : first.face === undefined ? 0 : 0.5 * cos(turn - 0.5 * Math.sign(swing || 1))
-    const score = d / away + front - (first.beast ? 0.09 : 0.16) * Math.abs(swing)
+    // Out by the short way: the long way may be through a house wall too.
+    const score = min(1, d / away) - 0.5 * passed + front - (first.beast ? 0.09 : 0.16) * Math.abs(swing) - 1.6 * hidden(first, a, level, d, others)
     if (!best || score > best.score) best = { a, d, score }
   }
   away = max(0.24, best.d)
@@ -69,8 +97,9 @@ export function closeShot({ at, from, walled, aspect, still }) {
         eye,
         aim: [middle.x, middle.y - half * low, middle.z],
         fov: lens,
-        // What stands between, a rail or a post, is left out of the picture.
-        near: max(0.03, min((d - frame * 0.55) * 0.85, ground * 0.9)),
+        // A rail between him and a beast is left out of the picture. Only for
+        // beasts: closer in, it would cut the front off the thing itself.
+        near: first.beast ? max(0.03, min((d - frame * 0.55) * 0.85, ground * 0.9)) : 0,
         lens: { distance: hypot(eye[0] - middle.x, eye[1] - middle.y, eye[2] - middle.z), open: first.person ? 2 : 2.7, hush: 0.12, lift: first.person ? 0.5 : 1.15 },
         subject: hypot(eye[0] - from.x, eye[2] - from.z) > 0.75,
         open: { eye: { x: eye[0], z: eye[2] }, to: middle, half: frame * 0.6 },

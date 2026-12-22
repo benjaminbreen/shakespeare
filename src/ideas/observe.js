@@ -7,8 +7,9 @@ import { closeShot, skyShot } from './shot.js'
 import { subjects, works } from './looks.js'
 import { ranks } from './ranks.js'
 import { glide } from '../game/camera.js'
+import { near } from '../things/labels.js'
 
-const { max, min } = Math
+const { max, min, hypot } = Math
 export const DWELL = 3.4
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -27,7 +28,7 @@ function framed(m, s) {
     const e = m.head.matrixWorld.elements, face = Math.atan2(e[12] - m.x, e[14] - m.z), out = m.r * 0.16
     return { x: e[12] + Math.sin(face) * out, y: e[13], z: e[14] + Math.cos(face) * out, foot: m.y - half, frame: 0.42 + m.r * 1.6, face, beast: true }
   }
-  return { x: m.x, y: m.y, z: m.z, foot: m.y - half, frame: s.frame || min(3.4, max(0.34, half * 3)), face: m.face }
+  return { x: m.x, y: m.y + (s.lift || 0), z: m.z, foot: m.y - half, frame: s.frame || min(3.4, max(0.34, half * 3)), face: m.face }
 }
 
 // Shuffle by a number that is the same for this look on this day.
@@ -51,7 +52,7 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
     now = {
       q, s, i, look, at, stage: 'thought', t: 0, held: 0, rank: fresh ? 0 : -1,
       id: 'look-' + q.key + '-' + (i ?? 0), text: s.first[0], title: capital(s.name), source: 'What anyone would say',
-      shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still }),
+      shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still, others: q.sky ? [] : near(q.m.x, q.m.z, 3).filter((m) => !m.who && m.thing.name !== 'William Shakespeare' && hypot(m.x - q.m.x, m.z - q.m.z) > 0.2) }),
       choice: 1, tried: i === null ? [] : memory.tried(q.key, i), lost: 0,
     }
     if (look) now.order = order(q.key.length * 7 + i * 3 + memory.state.used)

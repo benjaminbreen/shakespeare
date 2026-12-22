@@ -598,7 +598,7 @@ export const subjects = {
     ],
   },
   bearer: {
-    is: /water-?bearer|\| (a water butt|water tankard)|conduit/i, name: 'the water-bearer', tags: ['water', 'trade'],
+    is: /water-?bearer|\| (a water butt|water tankard)|conduit/i, name: 'the water', frame: 1.5, tags: ['water', 'trade'],
     first: ['The pot goes so long to the water that it comes home broken.'],
     looks: [
       {
@@ -778,7 +778,7 @@ export const subjects = {
     ],
   },
   butcher: {
-    is: /^butcher|butcher’s standing/i, name: 'the butcher', tags: ['trade', 'blood'],
+    is: /^butcher|butcher’s standing/i, name: 'the butcher', person: true, tags: ['trade', 'blood'],
     first: ['God sends meat, and the devil sends cooks.'],
     looks: [
       {
@@ -1057,7 +1057,7 @@ export const subjects = {
     ],
   },
   marigold: {
-    is: /marigold/i, name: 'the marigolds', frame: 0.6, tags: ['flowers', 'garden'],
+    is: /marigold/i, name: 'the marigolds', frame: 0.62, lift: 0.2, tags: ['flowers', 'garden'],
     first: ['As yellow as gold.'],
     looks: [
       {
@@ -1126,7 +1126,7 @@ export const subjects = {
     ],
   },
   dyer: {
-    is: /dyer|clothworker|bolts of cloth|lengths of silk|weaver/i, name: 'the cloth', tags: ['cloth', 'trade'],
+    is: /dyer|clothworker|bolts of cloth|lengths of silk|weaver/i, name: 'the cloth', frame: 0.85, tags: ['cloth', 'trade'],
     first: ['Cut your coat after your cloth.'],
     looks: [
       {

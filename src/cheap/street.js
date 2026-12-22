@@ -157,7 +157,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
         for (const flock of life.flocks)
           if (flock.mesh.visible)
             for (const o of flock.birds)
-              out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, thing: creatures.pigeon })
+              out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, beast: o, aloft: !!o.flight, thing: creatures.pigeon })
       },
     },
   })

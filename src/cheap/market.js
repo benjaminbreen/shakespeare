@@ -329,6 +329,7 @@ export function flock(root, r, grounds = marketGround, count = 15) {
     const toward = ((bird.x - who.x) * who.vx + (bird.z - who.z) * who.vz) / (d * going)
     return (1.54 + 2.6 * run * unit(toward * 1.5)) * S.motion.birds
   }
+  const nobody = { x: 1e5, z: 1e5, speed: 0 }
   const near = (bird, who, alarm, dog, crowd) => {
     if (alarm && dist(bird, alarm) < 8.2) return alarm
     if (dog && dist(bird, dog) < 1.74) return dog
@@ -382,7 +383,11 @@ export function flock(root, r, grounds = marketGround, count = 15) {
       haste(p) > 0.5 ? birds.filter((o) => !o.flight && t > o.safe && dist(o, p) < fright(o, p)) : []
     const rush = startled.length ? 4.6 * S.motion.birds : 0
     for (const o of birds) {
-      const threat =
+      // One that is being watched (src/ideas/observe.js) stays, unless
+      // something worse than Will comes.
+      const watched = o.heed
+      o.heed = null
+      const threat = watched ? near(o, nobody, alarm, dog, []) :
         near(o, p, alarm, dog, people) ||
         (rush && (dist(o, p) < rush || startled.some((v) => v.home === o.home)) ? p : null)
       if (!o.flight && threat && t > o.safe) depart(o, threat, p, alarm, dog, people, t)
