@@ -12,6 +12,8 @@ import { water } from '../south/plan.js'
 import { streetProps } from '../play/props.js'
 import { castGuide } from '../play/aim.js'
 import { scuffs } from '../play/scuffs.js'
+import { drips } from '../play/drips.js'
+import { soak, soaked } from '../players/wet.js'
 import { blocked } from '../places/place.js'
 import { limitsFor } from '../world/limits.js'
 import { goods as tools } from '../play/street-tools.js'
@@ -28,7 +30,7 @@ import { distant } from './distant.js'
 import { throng, span } from './crowd/throng.js'
 import { measure } from '../players/measure.js'
 export { population } from './population.js'
-const { sin, cos, hypot, max, atan2 } = Math
+const { sin, cos, hypot, min, max, atan2 } = Math
 
 export function town(spec) {
   const {
@@ -306,6 +308,7 @@ export function town(spec) {
     const room = roomAt(x, z)
     return room?.street ? room.baseY + room.floor : (room ? lift : 0.001) + heightAt(x, z)
   }
+  const drops = drips(things, (x, z) => will.storey?.heightAt(x, z) ?? floorAt(x, z, 0.016))
   const river = site?.swimmable && swimming(will, site, floorAt, actor.height, effect, props.warp)
   function releaseAttention() {
     figures[0].nextLook = 0
@@ -404,17 +407,23 @@ export function town(spec) {
     f.shadow.position.y = y + 0.007
     if (s.storey) f.shadow.rotation.set(0, s.angle, 0)
     else lie(f.shadow, s)
-    if (madeStep && !s.index)
+    if (madeStep && !s.index) {
+      if (actor.wet?.shoes) {
+        drops.print(f.body.feet.legs.find((leg) => leg.side === madeStep), actor.wet)
+        if (actor.wet.run > 0.05) effect('squelch', s, 0.2 + 0.5 * actor.wet.run)
+      }
       footfall(
         'step',
         s,
         madeStep,
         f.body.feet.legs.find((leg) => leg.side === madeStep),
       )
+    }
     if (madeStep && s.index && s.speed > 0.22 && distance(s, will) < 4.29) effect('step', s)
     s.feet = f.body.feet
   }
   // Will's bag swings from wherever the whole of his pose has put him.
+  let slap = 0
   function satchel(dt) {
     const m = will.motion, swims = m?.swim && !m.air
     const held = actor.bagHeld || 0
@@ -425,7 +434,23 @@ export function town(spec) {
       water: swims ? water : null,
       hand: max(held, 0.8 * (figures[0].body.pick || 0)),
     })
-    return bag
+    // It is heard when it comes back to his hip from clear of it: at a run,
+    // or after a jump, and hardly ever at a walk.
+    if (bag?.knock > 0.55 && slap > 0.09) effect('satchel', will, min(1, (bag.knock - 0.4) / 1.1))
+    slap = bag?.knock > 0.05 ? 0 : slap + dt
+  }
+  // The river and the rain in his clothes, and what falls from them.
+  function drench(dt, raining) {
+    const m = will.motion, swims = !!m?.swim && !m.air && !m.swim.exit
+    if (!actor.wet && !swims && !raining) return drops.step(dt, actor, will, null)
+    const roof = indoors(will.x, will.z), rain = raining && !roof ? 1 : 0
+    const w = soak(actor, dt, { swims, rain, speed: will.speed, warmth: roof ? 0.6 : 0 })
+    // A number for each soaking, so that people remark on it once.
+    if (soaked(actor)) will.soaked ||= sim.clock + 1
+    else will.soaked = 0
+    const { shake = 0, wring = 0 } = figures[0].body
+    if (wring > 0.5 && Math.random() < 3 * dt) effect('wring', will, 0.5)
+    drops.step(dt, actor, will, w, { shake, wring, rain })
   }
   // A frame with Will on foot here. `mode` is set while a panel is open;
   // in 'speech' the person Will is talking to turns to him and talks.
@@ -498,6 +523,7 @@ export function town(spec) {
       shadow.material.opacity = 0.89 / (1 + max(0, will.y - floor) * 2.47)
       actionPose(actor, will)
       satchel(DT)
+      drench(DT, input.rain)
       props.step()
       trail.update(DT)
       scene.step?.()

@@ -17,7 +17,7 @@ import { gesture, mouthing } from './players/speech.js'
 import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
 import { palm, fingers } from './players/hands.js'
-import { kinds, addLook, lookUniforms, clothPatterns, skinPatterns, fitWear } from './players/surface.js'
+import { kinds, addLook, addDamp, dampPatterns, lookUniforms, clothPatterns, skinPatterns, fitWear } from './players/surface.js'
 
 const { sin, cos, PI, abs, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -72,8 +72,9 @@ import { forGame } from './people.js'
 // kind of cloth shows its own weave up close, gathers at the joints and
 // soils at the hems in proportion to the wear of the outfit.
 dressMaterial.onBeforeRender = (renderer, scene, camera, geometry, object) => fitWear(object)
-dressMaterial.onBeforeCompile = (s) => {
+dressMaterial.onBeforeCompile = function (s) {
   addLook(s)
+  addDamp(s, this)
   s.vertexShader =
     'attribute vec2 surface;\nattribute vec4 worn;\nvarying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\n' +
     s.vertexShader.replace(
@@ -84,6 +85,7 @@ dressMaterial.onBeforeCompile = (s) => {
     'varying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\n' +
     lookUniforms +
     clothPatterns +
+    dampPatterns +
     s.fragmentShader
       .replace('#include <common>', '#include <common>\n' + skinPatterns)
       .replace(
@@ -154,6 +156,15 @@ dressMaterial.onBeforeCompile = (s) => {
    diffuseColor.rgb*=mix(vec3(1.),vec3(1.06,.86,.84),isSkin*vWorn.w*.7);
    diffuseColor.rgb*=1.+isSkin*.06*(clothNoise(fabric.xy*120.+fabric.z*80.)-.5)*coarse;
    diffuseColor.rgb=mix(diffuseColor.rgb,skinTone(diffuseColor.rgb),isSkin);
+   // Out of the river: dark and heavy, the nap laid flat, with water still
+   // running down it.
+   float soaked=dampAt(fabric)*(1.-isMetal), runs=0.;
+   if(soaked>.001){
+     diffuseColor.rgb=dampen(diffuseColor.rgb,soaked,mix(mix(.5,.66,isLinen),mix(.6,.95,isSkin),max(isLeather,isSkin)));
+     diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.93,.86),soaked*isLinen);
+     runs=soaked*(.12+.88*damp.z)*smoothstep(.64,.86,clothNoise(vec2((fabric.x-fabric.z)*118.,fabric.y*7.+damp.w*2.4)));
+     relief=relief*(1.-.4*soaked)+.0011*runs;
+   }
    diffuseColor.rgb*=1.-clamp((1.-vSurface.y)*lookCreases,0.,.85);
  `,
       )
@@ -172,6 +183,8 @@ dressMaterial.onBeforeCompile = (s) => {
    roughnessFactor=mix(roughnessFactor,mix(.86,.6,min(1.,lookLeather)),isLeather*(1.-.4*wear));
    roughnessFactor=mix(roughnessFactor,mix(.8,.3,min(1.,lookMetal)),isMetal);
    roughnessFactor=mix(roughnessFactor,mix(.86,.5,lookSkinGlow),isSkin);
+   roughnessFactor=mix(roughnessFactor,mix(.7,.4,max(isLeather,isSkin)),soaked);
+   roughnessFactor=mix(roughnessFactor,.16,runs);
  `,
       )
       .replace(
@@ -193,15 +206,19 @@ dressMaterial.onBeforeCompile = (s) => {
       float lit=clamp(dot(reflectedLight.directDiffuse,vec3(.4))/max(.03,dot(diffuseColor.rgb,vec3(.33))),0.,1.);
       // Velvet pile is dark face on and pale where it turns from the eye.
       // Where it has been crushed it catches the light at another angle.
-      float pile=isVelvet*lookVelvet*(.75+3.*weave.y);
+      float pile=isVelvet*lookVelvet*(.75+3.*weave.y)*(1.-.8*soaked);
       outgoingLight*=1.-clamp(pile,0.,1.)*.3*facing*facing;
       float sheen=.86*(1.+1.7*pile-.35*isLinen-.6*isLeather-.8*isMetal-.5*isSkin)*(1.-.4*wear*woven);
+      sheen*=1.-.8*soaked;
       outgoingLight+=sheen*grazing*tint*(vec3(.035,.053,.096)*topEdge+keyed*gloss*.21);
       outgoingLight+=pile*tint*keyed*pow(1.-facing,1.6)*(.05+.2*lit);
       // A plain highlight on hide, a tighter one and a share of sky on metal.
       float shine=max(0.,dot(normal,normalize(keyLight+towardEye)));
       outgoingLight+=isLeather*lookLeather*airDirect*lit*(.045*pow(shine,30.)+.02*grazing);
       float sky=smoothstep(-.3,.9,reflect(-towardEye,normal).y);
+      // A film of water takes the sun and a share of the sky.
+      outgoingLight+=soaked*(airDirect*lit*(.022*pow(shine,30.)+.5*runs*pow(shine,70.))+
+        directionalLights[0].color*vec3(.55,.75,1.)*sky*(.002+.03*grazing+.03*runs));
       outgoingLight+=isMetal*lookMetal*(diffuseColor.rgb*(.35*sky+.25*grazing)+directionalLights[0].color*lit*diffuseColor.rgb*1.6*pow(shine,60.));
       // Warm bounce over fingers and forearms matches the light on the face.
       outgoingLight+=isSkin*(diffuseColor.rgb*vec3(.14,.066,.04)*grazing+
@@ -614,7 +631,14 @@ function strap(b, at) {
   loop(0.019, 0.001, 0.004, 0.003, boot, 0.037)
 }
 
-function rig(root, fit) {
+function ownDress(damp) {
+  const m = dressMaterial.clone()
+  m.damp = damp
+  m.onBeforeRender = dressMaterial.onBeforeRender
+  m.onBeforeCompile = dressMaterial.onBeforeCompile
+  return m
+}
+function rig(root, fit, cloth = dressMaterial) {
   const bones = [],
     indices = [],
     weights = [],
@@ -689,7 +713,7 @@ function rig(root, fit) {
     geo.setAttribute('surface', new T.BufferAttribute(surface, 2))
     geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
     geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
-    const mesh = new T.SkinnedMesh(geo, dressMaterial)
+    const mesh = new T.SkinnedMesh(geo, cloth)
     root.add(mesh)
     root.updateMatrixWorld(true)
     mesh.bind(new T.Skeleton(bones))
@@ -876,10 +900,10 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   d.neckScale = 1 + youth * T.MathUtils.clamp(0.4 * (headSize - 1.48), -0.22, 0.055)
   d.neckWidth = 1 + 0.075 * d.weight + 0.37 * traits.faceBreadth + 0.27 * traits.jawAngle - (female ? 0.04 : 0)
   const hatSize = headSize * (1 + 0.21 * traits.faceBreadth + 0.3 * traits.crownWidth)
-  const costume = rig(
-    root,
-    tailor(d, { ...measurements, hatSize }),
-  )
+  // Will can be wet through while everybody round him is dry, so his cloth,
+  // skin and hair are his own.
+  const mats = will ? { base: materials.base, damp: { value: new T.Vector4() } } : materials
+  const costume = rig(root, tailor(d, { ...measurements, hatSize }), will ? ownDress(mats.damp) : dressMaterial)
   const { part, blend, weigh, at, finish } = costume
   const hips = part(root, 0, hip, 0, 'Hips', (b) => {
     b.ball(0, 0.004, 0, 0.351, 0.228, 0.231, colors[2])
@@ -946,7 +970,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   yield
   const express = yield* portraitSteps(
     face,
-    materials,
+    mats,
     traits,
     {
       bare: d.hat === 'none' && (d.under || 'none') === 'none',
@@ -954,7 +978,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
       hat: ['flat', 'felt', 'bonnet', 'copotain', 'square', 'broad'].includes(d.hat),
       veil: ['coif', 'hood', 'rail', 'mantle', 'kerchief'].includes(d.hat) || (d.under || 'none') !== 'none',
       cut: profile.seed % 3,
-      hairMat: lockMaterial(materials, false),
+      hairMat: lockMaterial(mats, false),
       figure: root instanceof Figure ? root : null,
     },
     d.fine,
@@ -1121,7 +1145,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     speakingSince,
     lastYaw,
     turn = 0
-  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, flap, strapEnds, pen, limbs, hip, holds, uprights, say: null }
+  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, flap, strapEnds, pen, limbs, hip, holds, uprights, damp: mats.damp, wet: null, say: null }
   // Each person's own way of walking. Both solvers read it every frame.
   self.eyeHeight = height * (hip + head.position.y + 0.134 * face.scale.y)
   self.bearing = bearing(profile)
@@ -1579,7 +1603,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
         acting?.smile ?? smile,
         true,
         acting?.emotion || '',
-        { run, phase, turn, air, round: said?.round, press: said?.press, bite: said?.bite, preview: acting?.reset, up: eyes.pitch },
+        { run, phase, turn, air, wet: self.wet?.hair, round: said?.round, press: said?.press, bite: said?.bite, preview: acting?.reset, up: eyes.pitch },
         gait,
       )
       nextFace = t + 1 / (will || speech > 0.1 || aim ? 30 : 17)

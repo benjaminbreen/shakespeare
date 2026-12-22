@@ -4,6 +4,7 @@ import { vitality } from '../world/vitality.js'
 // the same in every place. A ride takes him out of it and seats him.
 import { makePerson, personSteps } from '../players.js'
 import { unpack, castFromLink } from '../people.js'
+import { hang } from '../players/satchel.js'
 import { contact } from '../inn.js'
 import { G, PI, sin, cos, hypot, min, max, clamp, vec } from './session.js'
 import { scene } from './stage.js'
@@ -115,7 +116,7 @@ export function walk(dt) {
         : inRoom()
           ? 1.66
           : 2.8) / max(1, hypot(x, f))
-  const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k, time: G.t }
+  const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k, time: G.t, rain: G.weather === 2 }
   // The town poses Will from his own record, so the look goes there.
   const view = regard(),
     ease = 1 - Math.exp(-6 * dt)
@@ -138,5 +139,6 @@ export function pose(dt) {
   if (!ride) return
   will.update(t, dt, 0, 'sit', undefined, { look: regard(), ...G.thief.face })
   ride.seat()
+  hang(will, dt)
   avatarShade.visible = false
 }

@@ -1,6 +1,6 @@
 // Surface finish shared by every figure. The values follow the Skin & cloth
 // settings, so a change in the menu shows on the next frame.
-import { InterleavedBuffer, InterleavedBufferAttribute, ShaderChunk } from 'three'
+import { InterleavedBuffer, InterleavedBufferAttribute, ShaderChunk, Vector4 } from 'three'
 import { S, settings } from '../settings.js'
 
 export const look = Object.fromEntries(Object.entries(S.look).map(([key, value]) => [key, { value }]))
@@ -14,6 +14,29 @@ export const kinds = { cloth: 0, velvet: 1, linen: 2, leather: 3, metal: 4, skin
 // rotation reads as a stationary weave across skin. Keep the same samples
 // at one angle on figures only, leaving the scene's shadow chunk alone.
 const figureShadows = ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', '0.125')
+// How wet a figure is (see wet.js). Everybody is dry but Will, whose
+// materials are his own and carry a `damp` of theirs:
+//   x  how much water is in the cloth, 0 to 1
+//   y  0 if it came from the river, 1 if from the sky
+//   z  how much still runs off
+//   w  a clock for the runs
+// Cloth dries from the shoulders down, for the water sinks to the hems. Rain
+// wets it from the shoulders.
+const dry = { value: new Vector4() }
+export const addDamp = (shader, material) => void (shader.uniforms.damp = material?.damp ?? dry)
+export const dampPatterns = `
+uniform vec4 damp;
+float dampAt(vec3 at){
+  if(damp.x<.001) return 0.;
+  float up=clamp(at.y/1.7,0.,1.);
+  float late=mix(.12+.7*up,.82-.7*up,damp.y)+.3*(clothNoise(at.xy*9.+at.z*7.)-.5);
+  return smoothstep(late-.2,late+.12,damp.x*1.2);
+}
+// Wet cloth lets the light in and gives less of it back.
+vec3 dampen(vec3 c,float much,float dark){
+  return mix(c,max(vec3(0.),mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.22))*dark,much);
+}
+`
 export function addLook(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', figureShadows)
   for (const [key, uniform] of Object.entries(look))

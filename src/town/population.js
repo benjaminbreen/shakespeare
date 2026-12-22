@@ -12,6 +12,18 @@ const { max, floor } = Math
 // How fast each temperament walks, in metres a second.
 export const paces = { proud: 1.01, quick: 1.57, merry: 1.24, bold: 1.09, wry: 1.17 }
 
+// Said to Will when he comes out of the river. The drowned mouse is from the
+// first part of Henry the Sixth (I. ii); the rest are written for the game.
+const dripping = [
+  'You look like a drowned mouse, Will.',
+  'What, did the waterman throw you in?',
+  'Is the Bridge down, that you must swim?',
+  'Get you to a fire, before you take a chill.',
+  'There are boats for that, Will, at a penny a man.',
+  'Stand off a little. You drip.',
+  'Have you walked here along the bottom of the Thames?',
+]
+
 export function population({
   seed,
   player,
@@ -124,6 +136,7 @@ export function population({
     alarm,
     serial = 0,
     greeting = 4,
+    drip = 0,
     eventAt = 26
   const cues = []
 
@@ -296,7 +309,17 @@ export function population({
     if (!(greeting < t)) return
     greeting = t + 1.12
     for (const list of crowds) for (const s of list) {
-      if (s.away || s.busy || s.cool > t || s.greet > t || !audible(s, 3.31)) continue
+      if (s.away || s.busy || s.cool > t || !audible(s, 3.31)) continue
+      // Nobody lets him go by in clothes that stream with river water.
+      if (will.soaked && s.sawWet !== will.soaked) {
+        s.sawWet = will.soaked
+        if (random() < 0.45) continue
+        const line = dripping[drip++ % dripping.length]
+        speak(s, line, voice.source, s.humour === 'merry' ? 'laugh' : 'point', 2.9, 3, will)
+        greeting = t + 8.4
+        return
+      }
+      if (s.greet > t) continue
       if (s.memory.wrong || s.memory.favour || s.memory.visits) {
         const line = (s.own?.voice?.known ?? voice.known)?.(s)
         if (!line) continue

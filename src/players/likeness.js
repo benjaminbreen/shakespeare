@@ -4,7 +4,7 @@ import { Color, DoubleSide } from 'three'
 import '../world/radiance.js'
 import { features } from './features.js'
 import { random, pick } from './random.js'
-import { addLook, lookUniforms, clothPatterns, skinPatterns } from './surface.js'
+import { addLook, lookUniforms, clothPatterns, skinPatterns, addDamp } from './surface.js'
 
 // Kin share a bone structure and colouring. Individual variation never consumes a
 // draw from the simulation or depends on which clothes or mesh resolution we use.
@@ -184,8 +184,10 @@ export function complexion(mats) {
   if (!mats.base || mats.complexion) return mats.complexion
   const m = (mats.complexion = mats.base.clone())
   m.roughness = 0.7
-  m.onBeforeCompile = (shader) => {
+  m.damp = mats.damp
+  m.onBeforeCompile = function (shader) {
     addLook(shader)
+    addDamp(shader, this)
     shader.vertexShader =
       'attribute vec4 eyeRest;\nvarying vec2 vPortrait;\nvarying vec4 vEyeRest;\n' +
       shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvPortrait=uv;vEyeRest=eyeRest;')
@@ -193,6 +195,7 @@ export function complexion(mats) {
       'varying vec2 vPortrait;\nvarying vec4 vEyeRest;\n' +
       lookUniforms +
       clothPatterns +
+      'uniform vec4 damp;\n' +
       shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + skinPatterns)
         .replace(
@@ -285,6 +288,17 @@ export function complexion(mats) {
           float grain=clothNoise(local*vec2(410.,330.))+.6*clothNoise(local*vec2(930.,760.)+9.);
           pores=near*.00016*(grain-.8);
           oil=(.62+.5*clothNoise(local*vec2(38.,30.)))*(1.-.35*near*smoothstep(.75,1.25,grain));
+          if(damp.x>.001){
+            // Water on the face: a film, and beads and runs that go on down
+            // it while his hair still streams.
+            float film=smoothstep(.45,1.,damp.x);
+            float bead=smoothstep(.72,.9,clothNoise(vec2(local.x*150.,local.y*58.+damp.w*1.1)));
+            bead*=film*(.35+.65*damp.z);
+            diffuseColor.rgb*=1.-.07*film;
+            pores=pores*(1.-.6*film)+.0006*bead;
+            oil+=1.1*film+2.4*bead;
+            moisture=max(moisture,max(.6*film,bead));
+          }
         } else if(vPortrait.x<-.5){
           float u=vPortrait.x+2., v=abs(vPortrait.y);
           moisture=(1.-smoothstep(.38,.87,v))*smoothstep(0.,.31,min(u,1.-u));
@@ -382,7 +396,7 @@ const strands = `
         vec3 dome=reflectedLight.indirectDiffuse/max(vec3(.03),diffuseColor.rgb);
         vec3 cool=dome*smoothstep(-.1,.8,dot(normal,viewMatrix[1].xyz))*
           (.012*pow(max(0.,1.-k1*k1),34.)+.09*through*through*pow(max(0.,1.-k2*k2),9.));
-        outgoingLight+=lookHairGloss*(sunny+cool);
+        outgoingLight+=lookHairGloss*(sunny*(1.+.5*drenched)+cool*(1.-.35*drenched));
       }
     }
     #endif`
@@ -396,13 +410,15 @@ export function lockMaterial(mats, player) {
   if (!player) mats.locks = m
   m.roughness = 0.86
   m.side = DoubleSide
-  m.onBeforeCompile = (shader) => {
+  m.damp = mats.damp
+  m.onBeforeCompile = function (shader) {
     addLook(shader)
+    addDamp(shader, this)
     shader.vertexShader =
       'varying vec2 lockUV;\n' +
       shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nlockUV=uv;')
     shader.fragmentShader =
-      'varying vec2 lockUV;\n' +
+      'varying vec2 lockUV;\nuniform vec4 damp;\n' +
       lookUniforms +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
@@ -416,9 +432,13 @@ export function lockMaterial(mats, player) {
      float fibre=coarse*(.18*sin(w*8.-bend)+.14*cos(w*4.+v-.5));
      fibre+=fine*(.21*sin(w*24.+bend)+.14*cos(w*33.+v*2.)+.10*sin(w*51.-4.*bend));
      float sheen=pow(max(0.,sin(8.*v+1.12*sin(w*2.)-.7+bend)),8.);
+     // Wet hair is nearly black and hangs in points.
+     float drenched=smoothstep(.3,.95,damp.x);
+     fibre*=1.+.9*drenched;
      diffuseColor.rgb*=1.+fibre*mix(.62,1.,min(1.,lookHairGloss))+.08*coarse*sheen*lookHairGloss;
+     diffuseColor.rgb*=1.-.7*drenched;
    `,
-      ).replace('#include <opaque_fragment>', strands + '\n#include <opaque_fragment>')
+      ).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.55,drenched);').replace('#include <opaque_fragment>', strands + '\n#include <opaque_fragment>')
     fibres(shader, 0.7)
   }
   return m

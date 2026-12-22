@@ -287,6 +287,15 @@ export function streetSound(name, amount, pan, source) {
   const mix = effect ? stage.input : channels.world
   amount *= effect ? 0.91 : env.room ? 0.29 : 0.84
   if (name === 'swim') return action.play('splash', amount, pan, between(0.7, 0.94))
+  // Water in his shoes, and what he wrings out of his clothes.
+  if (name === 'squelch') return action.play('splash', amount * 0.26, pan, between(1.35, 1.7))
+  if (name === 'wring') return action.play('drop', amount * 0.5, pan, between(0.8, 1.15))
+  // The satchel coming down on his hip, and its buckle.
+  if (name === 'satchel') {
+    action.play('cloth', amount * 0.3, pan, between(0.72, 0.86))
+    if (amount > 0.4) action.play('clink', amount * 0.05, pan, between(1.5, 1.8))
+    return
+  }
   if (name === 'latch') return action.play('door', 0.4, pan, between(0.91, 1.08))
   if (name === 'cup') return action.play('clink', amount * 0.58, pan, between(1.03, 1.19))
   if (name === 'bump') action.play('cloth', amount * 0.33, pan)
