@@ -37,12 +37,14 @@ function watch(seconds) {
       return hid < 2
     }
     const before = new Map(), caught = new Map()
-    let swaps = 0, most = 0, stood = 0, walked = 0
+    let swaps = 0, most = 0, stood = 0, walked = 0, blind = 0, watching = 0, wronged = 0, agreed = 0
     for (let f = 0; f < 60 * seconds; f++) {
       // Will goes a little way up the street and stands again.
       const beat = f % 600
       if (beat === 200) dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW' }))
       if (beat === 440) dispatchEvent(new KeyboardEvent('keyup', { key: 'w', code: 'KeyW' }))
+      // He turns about half-way, so that the street behind him has to fill.
+      if (beat === 320) window.playtest.set({ yaw: G.yaw + Math.PI })
       window.advance()
       const now = new Set(throng.everyone)
       for (const a of now) {
@@ -67,6 +69,13 @@ function watch(seconds) {
       }
       if (f % 20) continue
       most = Math.max(most, now.size)
+      // Whoever stands near Will can see what he does with his hands.
+      const eyes = new Set(G.town.portraits().map((q) => q[3]))
+      // The crowd's own idea of what he sees must agree with the picture.
+      for (const a of now) if (!a.guest && seen(a.x, a.z)) throng.unseen(a.x, a.z) ? wronged++ : agreed++
+      const near = (a) => !a.away && Math.hypot(a.x - sim.people[0].x, a.z - sim.people[0].z) < 7
+      for (const a of now) if (!a.guest && near(a)) blind++
+      for (const s of sim.people) if (s.index && near(s)) eyes.has(s.id) ? watching++ : note('sees nothing', [s.x, s.z, s.name])
       const people = [...[...now].filter((a) => !a.guest), ...sim.people.filter((s) => !s.away)]
       for (const a of people) {
         const p = (a.mind || a).party
@@ -88,6 +97,8 @@ function watch(seconds) {
         }
       }
     }
+    if (wronged > 0.02 * (wronged + agreed)) note('thought hidden', [wronged, agreed])
+    if (blind > 0.1 * (blind + watching)) note('nobody to see', [blind, watching])
     return { most, swaps, share: walked / (walked + stood), faults: Object.fromEntries(Object.entries(faults).map(([k, v]) => [k, { times: v.length, some: v.slice(0, 6) }])) }
   }, seconds)
 }

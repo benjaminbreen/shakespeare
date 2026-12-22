@@ -56,7 +56,7 @@ Run `node tests/world/stride.mjs` to check the walk, sprint, reversal, jump land
 
 ## The crowd
 
-The people who fill a street live in [crowd/throng.js](crowd/throng.js), up to 380 of them within 126 metres of Will. They are moved there by simple rules, and are not in the population. Within 16 metres of Will one of them is made a guest of the town (`admit`), with the same looks, place, pace and errand, and can then be bumped, spoken to and robbed. Beyond 20 metres the guest is put away and goes on as before in the crowd. There are at most 18 such guests, the nearest first.
+The people who fill a street live in [crowd/throng.js](crowd/throng.js), up to 380 of them within 126 metres of Will. They are moved there by simple rules, and are not in the population. Within 16 metres of Will one of them is made a guest of the town (`admit`), with the same looks, place, pace and errand, and can then be bumped, spoken to and robbed. Beyond 20 metres the guest is put away and goes on as before in the crowd. There are at most 22 such guests, the nearest first.
 
 A place asks for a crowd with `town.fill(host)`. The top of throng.js says what the host gives. [src/london/folk/crowds.js](../london/folk/crowds.js) makes one for the City and Southwark and [src/places/passers.js](../places/passers.js) for everywhere else.
 

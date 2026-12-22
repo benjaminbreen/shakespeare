@@ -29,7 +29,7 @@ const { abs, atan2, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math
 // How far off the street is peopled, how many people that may be, and how
 // near one of them must come to be made a guest, and go to be made one no
 // longer.
-export const span = { fill: 126, far: 108, most: 380, near: 16, leave: 20, guests: 18 }
+export const span = { fill: 126, far: 108, most: 380, near: 16, leave: 20, guests: 22 }
 // The share of a dry morning's people who are out at dusk and at night.
 export const busyness = [1, 0.3, 0.022]
 export const inRain = 0.5
@@ -824,7 +824,7 @@ export function throng(host, seed = 1593) {
     near.sort((p, q) => p[0] - q[0])
     // With the guests all taken, somebody much nearer has the place of the
     // one farthest off.
-    if (guests >= span.guests && near.length && last && near[0][0] + 2.5 < lastAt) {
+    if (guests >= span.guests && near.length && last && near[0][0] + 1.5 < lastAt) {
       lower(last)
       guests--
     }
@@ -841,8 +841,8 @@ export function throng(host, seed = 1593) {
     eye.x = at.x
     eye.z = at.z
     if (turned) {
-      eye.dx = turned.x
-      eye.dz = turned.z
+      eye.dx = turned.dx
+      eye.dz = turned.dz
     }
     if (host.hour() !== hour) {
       hour = host.hour()
