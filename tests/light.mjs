@@ -63,7 +63,7 @@ try {
   await page.evaluate(() => document.fonts.ready)
   await steps(5)
   await page.waitForTimeout(631)
-  await key('f')
+  await key('Backslash')
   await steps(6)
   await page.waitForTimeout(379)
   await shot('morning')
@@ -81,7 +81,7 @@ try {
           window.advance()
         }
       })
-      await other.keyboard.press('f')
+      await other.keyboard.press('Backslash')
       entries.push({ page: other, label: 'reference', ms: [] })
     }
     const sample = () => {
@@ -160,7 +160,7 @@ try {
       await key('b')
       await render()
       await page.setViewportSize({ width: 1336, height: 1000 })
-      await key('f')
+      await key('Backslash')
       await move(5.16, -26.5, 0, 0.115)
       await steps(3)
       await key('e')

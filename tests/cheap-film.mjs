@@ -117,7 +117,7 @@ try {
   await page.addStyleTag({ content: '#hud,#wash{transition:none!important}' })
   await key('m')
   await page.waitForTimeout(600)
-  await key('f')
+  await key('Backslash')
   await shot(
     'gather',
     3.25,
@@ -182,13 +182,13 @@ try {
     [1.91, 0.62, -9.14],
     52,
   )
-  await key('f')
+  await key('Backslash')
   await page.evaluate(() => window.inspectView(-0.48, 11.55, -0.38, 0.07))
   await page.keyboard.down('w')
   await shot('walk', 2.33)
   await page.keyboard.up('w')
   await shot('answer', 2.29)
-  await key('f')
+  await key('Backslash')
   await key('t')
   await shot(
     'close',

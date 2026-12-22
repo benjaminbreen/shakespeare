@@ -173,6 +173,7 @@ export function installIdeas() {
       life: life?.about(),
     }),
     offer: (q) => look.start(q),
+    busy: (id) => ear.engaged(id),
     get life() {
       return life
     },

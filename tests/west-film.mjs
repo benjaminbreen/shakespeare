@@ -117,7 +117,7 @@ try {
   await page.addStyleTag({ content: '#hud,#wash{transition:none!important}' })
   await key('m')
   await page.waitForTimeout(600)
-  await key('f')
+  await key('Backslash')
   const move = (...args) => page.evaluate((args) => window.inspectView(...args), args)
   await move(1.7, 5.5, 0, 0)
   await shot('golds', 3, [4.8, 1.92, 14.5], [4.2, 2.32, 9.2], [-4.8, 4.52, -2.3], [-5.9, 4.74, -4.6], 51)

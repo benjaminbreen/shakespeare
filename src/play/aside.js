@@ -59,6 +59,7 @@ export function asides(g, visible) {
         !w.actor.say &&
         w.actor.hips &&
         !w.actor.business &&
+        !g.ideas?.busy(w.id) &&
         !['pump', 'note'].includes(w.actor.story) &&
         distance(w.at, g.p) < 4.15 &&
         Math.abs(w.at.y - g.p.y) < 1.4 &&

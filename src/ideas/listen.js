@@ -41,10 +41,14 @@ export function listener({ g, memory, view, keepIdea, speak, attend, prepare, di
 
   // --- Finding a pair ----------------------------------------------------
   const open = (t) => !memory.resting('talk-' + t.id) && !memory.best(t.id) && !t.by && (!t.hour || t.hour.includes(g.period))
-  const usable = (s) => !s.away && !s.busy && !s.order && !s.story && !s.journey && !s.errand && !s.dropped && !(s.speech?.until > world().sim.clock) && !s.motion?.climb && !s.motion?.swim && !(s.storey || s.y > 0.3)
+  // Nobody is called away from a stall or a piece of work, nor the two
+  // merchants from each other.
+  const usable = (s) => s.action !== 'call' && s.action !== 'work' && !/\.(marco|matteo)$/.test(s.id) && !s.away && !s.busy && !s.order && !s.story && !s.journey && !s.errand && !s.dropped && !(s.speech?.until > world().sim.clock) && !s.motion?.climb && !s.motion?.swim && !(s.storey || s.y > 0.3)
   function find() {
     const w = world(), { p } = g
-    if (!w?.sim || !g.town.stands) return
+    // Someone creeping about is after what people have, or on his way to
+    // listen already. Nobody new is brought together near him.
+    if (!w?.sim || !g.town.stands || g.writing?.field.sneaking()) return
     const near = []
     for (const list of [w.folk, w.guests]) for (const s of list) {
       const d = gap(s, p)
@@ -358,6 +362,7 @@ export function listener({ g, memory, view, keepIdea, speak, attend, prepare, di
     keep: () => now?.sides || [],
     // The two who are talking are not looked at as well.
     with: (s) => !!pair?.two.includes(s),
+    engaged: (id) => [...(pair?.two || []), ...(now?.sides || [])].some((s) => s.id === id),
     offers, idle, start, update, key, finish,
     get on() {
       return !!now

@@ -95,7 +95,7 @@ try {
   await shot(2.45)
   await key('e')
   await key('2')
-  await key('f')
+  await key('Backslash')
   await shot(2.65, 165, 24)
   await key('v')
   await key('3')
@@ -109,7 +109,7 @@ try {
   await key('v')
   await shot(2.6, 183, -27)
   await key('v')
-  await key('f')
+  await key('Backslash')
   await key('t')
   await key('5')
   await page.evaluate(() => {

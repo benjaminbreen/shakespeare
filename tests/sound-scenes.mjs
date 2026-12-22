@@ -73,8 +73,10 @@ try {
   })
   console.log(events.filter(e => ['voice','tune','warning','purse'].includes(e.event)))
   assert.deepEqual(events.filter(e => e.event === 'tune').map(e => e.style), ['ned','rose','reckoning'])
-  assert.deepEqual(events.filter(e => e.event === 'voice' && e.time >= 1.1).map(e => e.line.split(' ')[0]),
-    ['A', 'His', '…his', 'Have', 'My', 'I', 'Whistle'])
+  const lines = events.filter(e => e.event === 'voice' && e.time >= 1.1).map(e => e.line)
+  assert.deepEqual(lines.slice(0, 5).map(e => e.split(' ')[0]), ['A', 'His', '…his', 'Have', 'My'])
+  // What is said after the theft depends on who is standing by.
+  assert(lines.length > 5, 'Nobody has a word to say about the theft')
   assert(events.some(e => e.event === 'warning'))
   assert(events.some(e => e.event === 'purse'))
   assert.equal((await ledgerIn(p)).book.filter(e => e.id === 'tune-pawn').length, 1)

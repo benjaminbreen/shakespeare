@@ -99,7 +99,7 @@ try {
     window.advance()
     window.advance()
   })
-  await key('f')
+  await key('Backslash')
   await page.waitForTimeout(590)
   await shot(
     'chepe',

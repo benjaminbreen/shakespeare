@@ -147,7 +147,7 @@ try {
   await page.addStyleTag({ content: '#hud,#wash{transition:none!important}' })
   await key('m')
   await page.waitForTimeout(600)
-  await key('f')
+  await key('Backslash')
   const move = (...args) => page.evaluate((args) => window.inspectView(...args), args)
   const down = (k) => page.keyboard.down(k),
     up = (k) => page.keyboard.up(k)

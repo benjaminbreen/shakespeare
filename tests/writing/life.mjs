@@ -123,14 +123,19 @@ try {
   console.log('Dress, skills and trade passed.')
   await page.evaluate(() => window.gameSettings.set('interface.theme', 'overlay'))
   await go(-3.52, -34.45, Math.PI)
-  await press('z')
-  await snap('sneak')
-  await page.waitForFunction(
-    (k) => JSON.parse(localStorage.getItem(k)).d.book.some((e) => e.id === 'visit-marco-0'),
-    ledgerKey,
-    { timeout: 25000 },
-  )
-  await press('z')
+  // The two merchants, listened to from the side.
+  const until = (ask, wait = 25000) => page.waitForFunction(ask, null, { timeout: wait })
+  await until(() => window.gameIdeas.state().target === 'talk-ships')
+  await snap('merchants')
+  await press('f')
+  await until(() => window.gameIdeas.ear.state()?.line === 4)
+  await press('f')
+  await until(() => window.gameIdeas.ear.state()?.stage === 'end')
+  assert.equal(await page.evaluate(() => window.gameIdeas.ear.state().rank), 2)
+  await snap('heard')
+  await pause(900)
+  await press('f')
+  assert((await data()).book.some((e) => e.id === 'talk-ships' && e.rarity === 'special'))
   const italian = async () => (await data()).book.find((e) => e.id === 'visit-marco-0')
   const start = (await italian()).text
   assert.equal((await italian()).rarity, 'rare')
