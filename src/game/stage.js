@@ -18,6 +18,7 @@ export const pace = governor({ on: S.picture.steady && !params.has('check') })
 
 function fail(s) {
   $('start').style.opacity = 1
+  $('start').firstElementChild.hidden = false
   $('status').textContent = s
 }
 

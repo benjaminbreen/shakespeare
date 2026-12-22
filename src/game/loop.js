@@ -170,6 +170,8 @@ function render(now) {
   if (!G.ready && ++frames >= 2) {
     G.ready = true
     $('start').style.opacity = '0'
+    // The menu has the title too, so the loading one does not fade over it.
+    if (paused()) $('start').firstElementChild.hidden = true
   }
   requestAnimationFrame(render)
 }
