@@ -35,7 +35,7 @@ const known = {
   'cheap/hill.js hillChat': 'Less than a broken neck at the bridge.',
   'cheap/hill.js hillPairs': 'It takes it. I follow.',
   'cheap/story.js pair': 'God save his stockings!',
-  'cheap/story.js seek': 'A ochre hat. Look for the red purse. Whistle for Patch if you lose the trail.',
+  'cheap/story.js seek': 'An ochre hat. Look for the red purse. Whistle for Patch if you lose the trail.',
   'cheap/story.js speak': 'His cloak bought bread, his crown bought ale…',
   'cheap/street.js buttons': 'Give it back. Why did you change the colour?',
   'cheap/street.js speak': 'A king in his shirt! Wait till I tell Joyce.',
