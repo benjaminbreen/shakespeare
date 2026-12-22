@@ -310,7 +310,9 @@ function courseHud() {
   const route = active ? G.town.moves.guide() : null
   const courseHint = active && heist ? heist.cue(route) : route
   const grip = G.walker.motion.grip
-  const hint = active && theft && !grip && !heist?.guard.danger ? theft : courseHint
+  // Aboard there is nothing to climb or take, but he is told who he left behind.
+  const ashore = G.ride && !G.mode && !G.hidden && !G.composition && G.trouble?.line
+  const hint = ashore || (active && theft && !grip && !heist?.guard.danger ? theft : courseHint)
   if (errand.hidden !== !heist) errand.hidden = !heist
   if (heist && errand.lastChild.textContent !== heist.objective)
     errand.lastChild.textContent = heist.objective
