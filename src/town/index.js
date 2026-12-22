@@ -101,7 +101,7 @@ export function town(spec) {
     // Only someone right beside a commotion jumps enough to lose hold.
     startled(s, at) {
       const dx = s.x - at.x, dz = s.z - at.z, d = hypot(dx, dz)
-      if (d > 0.05 && d < 1.5) drops?.jolt(s, dx / d, dz / d, 0.62, 1.6, 'thing')
+      if (d > 0.05 && d < 1.5) drops?.jolt(s, dx / d, dz / d, 0.8, 1.6, 'thing')
     },
     hit(sim, e) {
       const s = sim.people[e.source]
@@ -867,6 +867,7 @@ export function town(spec) {
     moves,
     props,
     drops,
+    worn: (s) => farPeople.worn(s),
     restored,
     failed,
     groups: { crowd, things },

@@ -119,6 +119,7 @@ export function distant(group, capacity, ground = null) {
     w.stance = stanceOf(d, (w.index * 0.618) % 1)
     w.stride = cut.stride
     w.height = cut.height
+    w.worn = { carry: d.carry || 'none', aid: d.aid || 'none', inHand }
     crowd.dress(w.slot, wardrobe(d, s.job, inHand), cut)
   }
   function draw(s, t, near) {
@@ -212,6 +213,8 @@ export function distant(group, capacity, ground = null) {
     }
   }
   update.crowd = crowd
+  // What someone was last dressed as holding, for the checks.
+  update.worn = (s) => walkers.get(s)?.worn
   update.dispose = () => {
     crowd.dispose()
     shades?.removeFromParent()

@@ -29,15 +29,16 @@ const { sin, cos, hypot, min, max, abs, floor, PI } = Math
 export const HAND = 1, AID = 2, WARE = 4, BOOKS = 8, LOAD = 16
 
 // For each thing carried: the force below which it is never let go, the
-// chance at a hard knock, and what is said over it. A bump at a stroll
-// comes to about 0.35, a bump at a run to 1.
+// chance at a hard knock, and what is said over it. Will walking head-on into
+// someone comes to about 0.7, running into them to 1; a shoulder brushed in
+// passing is under 0.4.
 const odds = {
-  basket: [0.45, 1], books: [0.42, 1], bread: [0.45, 0.95], apple: [0.45, 1],
-  pail: [0.5, 0.95], ballad: [0.42, 0.9], bowl: [0.45, 0.9], mercer: [0.55, 0.7],
-  apothecary: [0.55, 0.7], goldsmith: [0.62, 0.55], book: [0.55, 0.65], lantern: [0.55, 0.7],
-  sweep: [0.62, 0.55], carrier: [0.75, 0.4], porter: [0.85, 0.3], bundle: [0.82, 0.25],
-  tankard: [0.9, 0.2], knot: [0.95, 0.12], stick: [0.82, 0.22], staff: [0.88, 0.15],
-  oar: [0.95, 0.12], bill: [1.05, 0.08],
+  basket: [0.58, 1], books: [0.57, 1], bread: [0.6, 0.95], apple: [0.58, 1],
+  pail: [0.62, 0.95], ballad: [0.55, 0.9], bowl: [0.58, 0.9], mercer: [0.68, 0.7],
+  apothecary: [0.68, 0.7], goldsmith: [0.72, 0.55], book: [0.68, 0.65], lantern: [0.68, 0.7],
+  sweep: [0.72, 0.55], carrier: [0.82, 0.4], porter: [0.9, 0.3], bundle: [0.88, 0.25],
+  tankard: [0.94, 0.2], knot: [0.98, 0.12], stick: [0.88, 0.22], staff: [0.92, 0.15],
+  oar: [0.98, 0.12], bill: [1.08, 0.08],
 }
 const cries = {
   apple: ['My apples! All over the street!', 'There go my apples.'],
@@ -324,7 +325,7 @@ export function dropField({ group, world, ground, free, swimmable, water = 0, ef
       const [what, bit] = list[i]
       const row = odds[what]
       if (!row) continue
-      const p = row[1] * min(1, max(0, (force - row[0]) / 0.25)) * firm
+      const p = row[1] * min(1, max(0, (force - row[0]) / 0.35)) * firm
       if (chance(s.index + 1.3 * i, (s.serial || 0) + 0.17 * (s.d.seed % 101 || 0)) >= p) continue
       if (!spill) {
         if (spills.filter((q) => q.s.dropped === q).length >= SPILLS) return false
@@ -608,7 +609,7 @@ export function dropField({ group, world, ground, free, swimmable, water = 0, ef
       const e = queue.shift()
       for (const s of sim.people) {
         const dx = s.x - e.x, dz = s.z - e.z, d = hypot(dx, dz)
-        if (d < 2.2 && d > 0.05) jolt(s, dx / d, dz / d, 0.66, 1.8, e.by === 'will' ? 'will' : 'thing')
+        if (d < 2.2 && d > 0.05) jolt(s, dx / d, dz / d, 0.82, 1.8, e.by === 'will' ? 'will' : 'thing')
       }
     }
     if (!loose.length && !spills.length && !marks.length) return
