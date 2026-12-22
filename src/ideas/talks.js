@@ -568,7 +568,7 @@ export const talks = [
     lines: [
       [1, 'He has written that her breath is perfume.'],
       [0, 'I have stood next to her.'],
-      [1, 'And?'],
+      [1, 'And was it?'],
       [0, 'It is breath.', 2],
       [1, 'And her hair is gold wires.'],
       [0, 'I would send for a surgeon.', 1],
