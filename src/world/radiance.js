@@ -33,13 +33,19 @@ const box = `vec3(${(1 / SPAN).toFixed(8)},${(1 / RISE).toFixed(8)},${(1 / SPAN)
 // What the materials read. The objects are shared, never copied, so one
 // change here reaches every material.
 const val = (value) => ({ value })
+// Stands in for the far shadow until one is drawn, and for good on the light
+// setting, which has none. The card refuses every draw whose shader names a
+// shadow map and finds none there, even where the shader never reads it.
+const noShadow = new T.DepthTexture(1, 1)
+noShadow.compareFunction = T.LessEqualCompare
+noShadow.needsUpdate = true
 export const air = {
   // xyz: the centre of the box. w: how strongly it is felt, 0 for off.
   airBox: val(new T.Vector4(0, 0, 0, 0)),
   airSky: val(null),
   airGlow: val(null),
   airWay: val(null),
-  farSun: val(null),
+  farSun: val(noShadow),
   farMatrix: val(new T.Matrix4()),
   // The way to the sun or moon, seen from the camera, and how far it
   // colours the haze.
