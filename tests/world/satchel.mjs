@@ -114,6 +114,19 @@ for (const dt of [0.19, 0.4, 0, 0.09]) {
   hang(actor, dt, { ground: 0 })
   assert(actor.satchel.position.distanceTo(rest) < 0.34)
 }
+// A caller may still take the quay he has jumped from for the ground.
+go(40, { speed: 6.3 })
+let still_ = 0
+for (let i = 0; i < 30; i++) {
+  s.x += 6.3 * DT * sin(s.angle)
+  s.z += 6.3 * DT * cos(s.angle)
+  s.clock += DT
+  pose(f, s)
+  const b = hang(actor, DT, { ground: actor.root.position.y + 3 })
+  assert(b.knock < 20, 'the ground does not strike it from above')
+  if (actor.satchel.position.distanceTo(rest) < 1e-3) still_++
+}
+assert(still_ < 4, 'it goes on swinging')
 // The setting for the swing can hold it fast.
 const was = S.motion.satchel
 S.motion.satchel = 0

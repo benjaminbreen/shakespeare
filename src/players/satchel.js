@@ -281,7 +281,8 @@ export function hang(actor, dt, { ground = -1e9, fall = 0, water = null, hand = 
   const wet = water != null && b.x.y < water * f.k + 0.04
   o.g = (wet ? -1.6 : 9.81) * f.k
   o.drag = wet ? 5.5 : 0.55
-  o.ground = ground * f.k
+  // Never above his feet, whatever the caller took for the ground.
+  o.ground = min(ground, actor.root.position.y) * f.k
   // Carry it along with the change in his pace.
   const root = scratch.a.copy(actor.root.position).multiplyScalar(f.k)
   const pace = scratch.b.copy(root).sub(b.rootAt).divideScalar(dt)

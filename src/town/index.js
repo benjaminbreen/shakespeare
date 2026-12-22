@@ -429,7 +429,8 @@ export function town(spec) {
     const held = actor.bagHeld || 0
     actor.bagHeld = 0
     const bag = hang(actor, dt, {
-      ground: shadow.position.y,
+      // Off the edge of a quay the shadow stays on the stones above him.
+      ground: swims ? undefined : min(shadow.position.y, actor.root.position.y),
       fall: m?.air ? 17.8 : 0,
       water: swims ? water : null,
       hand: max(held, 0.8 * (figures[0].body.pick || 0)),
