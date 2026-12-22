@@ -42,6 +42,17 @@ An address that names a place goes straight there without the title screen.
 
 Press **O** and choose **Camera → Camera style**. **Behind Will** follows at street level. **From above** lets you zoom out over the rooftops. **Walks with you** turns as Will changes direction. Press **,** or **.** to cycle through these views. Press **V** or click the eye to toggle first person.
 
+## Gathering ideas
+
+Things with a thought in them glow: a snail, a sheep, a man’s torn glove, the moon when Will stands still under it. Blue light is on people who are talking, and red on people who would stop if they saw him. Stand near and press **F**.
+
+- **A thing.** The camera goes in close. Will has the thought that anyone would have. Stay, and he sees a detail. Then choose what it is like, with **1**, **2** or **3**.
+- **Two people talking.** The street goes quiet and soft behind them. Press **F** on the line you want to keep. Press it on a later one to change your mind. When people with a secret look round, keep still.
+
+An idea is Commonplace, Distinctive or Brilliant. A brilliant one comes with the line of Shakespeare’s it might have become. A thing or a talk that gave less than its best can be tried again another time. Better ideas do more for a scene in rehearsal.
+
+People speak aloud when sound is on. Turn this off with **Spoken voices** under **Settings → Interface**, or in the guide (**H**). The voices are synthetic. They are heard on the web version, and the offline pages show the words only. See [how ideas work](src/ideas/README.md) and [how the voices were made](scripts/audio/README.md).
+
 ## Title, saved games and the clock
 
 The game opens on a title screen over the street: Continue, New game, Saved games and Settings. Press **P** in the game, or click the game’s name, to open it again as a pause screen. The street and the clock stand still while it is open.
@@ -112,7 +123,7 @@ The tax records associate Shakespeare with St Helen’s in 1597–98. His wherea
 
 Open `release/Crosby Place.html` or use **G → St Helen’s → Crosby Place**. Take the arch into the court. Look for the smoking pan beside the coat. **E** handles an object, a door or a conversation. **V** changes the view. Walk through the screen to the high end of the hall.
 
-Use **Z** to creep and stand still to listen. **E** at a loose end lets you peep when you are behind the cloth. Press it again to let the hanging fall. Try listening from the other side of the parlour door. For a second way home, go through the parlour and look for the passage to the Close.
+Use **Z** to creep. Where two people can be heard from behind the cloth, **F** listens to them. **E** at a loose end lets you peep when you are behind the cloth. Press it again to let the hanging fall. Try listening from the other side of the parlour door. For a second way home, go through the parlour and look for the passage to the Close.
 
 Open `release/Windsor Castle.html` or use **G → Windsor Castle**. Travel from London costs four game hours in either direction. At the table by the gate press **E** for the order of the day. This names a person offering an errand and gives the next change of duty. Use **G → The day at court** to consult it anywhere at Windsor. Choose **Wait for Essex** to reach the evening of 13 October.
 
@@ -165,7 +176,7 @@ Ned’s beat changes with the lodgers. The first sound can draw him away. Try th
 
 On [The Western Walk](<release/The Western Walk.html>), press **I** or tap **Will**. Drag to turn the figure. Select an item to wear, study or use it. The left column shows energy, intoxication and skills. On phones choose **Skills** below the portrait. Use **O → Interface** in the street to choose Overlay, Candle or Paper.
 
-Find the letter sign by the fruit cart in Cheapside. Sneak with **Z** and listen from the side. Press **E** to talk to Marco. Learn Italian, keep a line and see it change as you understand more. Look for the mortar for the apothecary, scissors for the clothier, a pear for the grocer, a loaf for the bread seller and a book near St Paul’s. Select **Work** for earnings. Try for a tip by catching three stars with a tap or Space. See [Will and the market](src/writing/README.md#will-and-the-market) for the full route.
+Find the letter sign by the fruit cart in Cheapside. When two merchants there are talking, **F** listens to them. Press **E** to talk to Marco. Learn Italian, keep a line and see it change as you understand more. Look for the mortar for the apothecary, scissors for the clothier, a pear for the grocer, a loaf for the bread seller and a book near St Paul’s. Select **Work** for earnings. Try for a tip by catching three stars with a tap or Space. See [Will and the market](src/writing/README.md#will-and-the-market) for the full route.
 
 ## Commonplace Book and Almanack
 
@@ -453,7 +464,8 @@ At the end of the pier, ask for a wherry. The boat carries you to a second landi
 | T | Cycle afternoon, sunset and moonlight |
 | M | Mute or resume sound |
 | H or Esc | Guide, historical sources and graphics setting |
-| F | Hide or restore the interface |
+| F | Observe what glows, or stop and listen |
+| \\ | Hide or restore the interface |
 | 1–6 | Lane, inn, pier, bridge view, reverse view, Will’s portrait |
 
 On a touch screen use the left stick and drag elsewhere to look. Tap the prompt to interact. Landscape gives the best view.

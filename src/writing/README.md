@@ -9,8 +9,8 @@ Run `npm run build:web` to build the site. Run `node writing-build.mjs` to rebui
 ## Will and the market
 
 1. Open **The Western Walk** during market morning. Press **I** or tap **Will**. Drag his figure, try his cap, and inspect a skill. On a phone the skills sit on their own tab. The street Settings menu controls these screens. Choose **O → Interface** for Overlay, Candle or Paper. Press **I** or **Esc** to leave.
-2. Approach the letter over Marco on the left of the starting view. For the rare version of his opening remark, use **Z** and stand a few paces to the side of his conversation with Matteo until the listening bar fills. Both men can spot you. Talking directly is fine too. Press **E** and choose replies with the mouse, touch or number keys. **K** keeps a line. Use left and right to revisit earlier ones. A poor guess brings a clue. A successful exchange costs ten minutes.
-3. Visit again or study a book. Old entries gain translations in place. Italian at 3/3 opens Marco’s gift. Check for the physical volume under **I → Books** and *The Merchant’s Laurel* under Special in Muse. The volume has its own reading. Colette teaches French near Paul’s Churchyard. Inés teaches Spanish through Visits. The invented dialogue is identified in the source record.
+2. Approach the letter over Marco on the left of the starting view. For the distinctive version of his opening remark, press **F** when he and Matteo are talking and keep a line. They stop if they see you coming, so walk up from the side. Talking directly is fine too. Press **E** and choose replies with the mouse, touch or number keys. **K** keeps a line. Use left and right to revisit earlier ones. A poor guess brings a clue. A successful exchange costs ten minutes.
+3. Visit again or study a book. Old entries gain translations in place. Italian at 3/3 opens Marco’s gift. Check for the physical volume under **I → Books** and *The Merchant’s Laurel* under Brilliant in Muse. The volume has its own reading. Colette teaches French near Paul’s Churchyard. Inés teaches Spanish through Visits. The invented dialogue is identified in the source record.
 4. Look for the signs. Walter carries the apothecary pot on the right as the walk opens. Ellen sells fruit, Nan sells bread and Cicely sells clothes. Ruth sells books near St Paul’s. Get close and face a seller. Press **E** to trade or use the prompt on screen. The arrow keys change tab and selection. **Work** offers one job per seller per day. Try bringing a pear to Walter. Take the normal pay or tap when the star crosses the gold band for up to three extra pennies. With reduced motion the star changes colour in place.
 5. Study a purchased book through the shop or the satchel. Each lesson can grant a new Inspiration. Watch for a skill bonus on a job. Latin helps with copying, Greek with the apothecary, Wooing with calling wares, courtly etiquette with the clothier and fencing with timing. Close the game with a new garment on and reopen to check the outfit and purse.
 
@@ -22,7 +22,7 @@ Open the Commonplace Book with **N** or **L**. It pauses the walk and keeps the 
 
 **All** lists the material Will has collected. **Voices** keeps speech, **Gestures** keeps movements, **World** groups people, places and sights, and **Ideas** groups texts, packets and notes. **Evidence** opens a separate reference list when reading notes are enabled. In Cheapside, select a recorded gesture to replay it or save the whole set from the Gestures tab. The movement frames still live in the original gesture notebook.
 
-Use **/** on desktop to search by word, speaker, place, time, source or tag. The filter includes themes, favourites, rare finds and individual types. Sort by date, title, place, rarity or kind. Each section remembers its query, order and scroll position during this session. **Use in Muse** carries that Inspiration to the next play you open. **Open Muse** takes you to your plays without preselecting a source.
+Use **/** on desktop to search by word, speaker, place, time, source or tag. The filter includes themes, favourites, distinctive ideas and individual types. Sort by date, title, place, rarity or kind. Each section remembers its query, order and scroll position during this session. **Use in Muse** carries that Inspiration to the next play you open. **Open Muse** takes you to your plays without preselecting a source.
 
 ## Tunes
 
@@ -49,11 +49,11 @@ Typing and previewing cost no time. Each confirmed change in the four steps cost
 
 ## The Inspirations panel
 
-Will’s portrait folds into a strip when you click it. The list shows all three rarities together. Tap **Ordinary**, **Rare** or **Special** to isolate one. Tap it again to restore all three. Counts follow the current search, subject and favourite filter. In the Commonplace Book, the same rarity controls work within a section.
+Will’s portrait folds into a strip when you click it. The list shows all three rarities together. Tap **Commonplace**, **Distinctive** or **Brilliant** to isolate one. In the code and in saved games these are still `ordinary`, `rare` and `special`. Tap it again to restore all three. Counts follow the current search, subject and favourite filter. In the Commonplace Book, the same rarity controls work within a section.
 
 Use the subject menu for people, places, secrets, dialogue, gestures, tunes, objects, texts, memories or dreams. Themes from the book’s tags appear below the subjects. A note tagged “dream” will appear under Dreams and Memories. The sort icon offers automatic order, recent, most valuable, most relevant, alphabetical, least used and favourites first. The star above the list shows only favourites. The browser remembers the sort and the portrait position.
 
-Automatic order puts Special entries first, then recent finds. Once the premise is confirmed, it follows the field, subject, words and themes in the draft. Choose another sort to keep a steady order across fields. Ranking runs on the device and costs no time. Least used counts past source credits in this play.
+Automatic order puts Brilliant entries first, then recent finds. Once the premise is confirmed, it follows the field, subject, words and themes in the draft. Choose another sort to keep a steady order across fields. Ranking runs on the device and costs no time. Least used counts past source credits in this play.
 
 | Action | Control |
 | --- | --- |
@@ -64,11 +64,11 @@ Automatic order puts Special entries first, then recent finds. Once the premise 
 | Suggest | Select and tap **Suggest** or drag a chosen row onto the field. The dialogue lists the sources. |
 | On a phone | Open **Inspirations**. Tap or pull the top handle to expand or shrink the drawer. Use **+** and **Done** to combine. |
 
-### Rare and Special entries
+### Distinctive and Brilliant entries
 
-Rare material has a performance effect. In rehearsal an entry counts if the credited text still matches the premise, the current act or the scene being played. The best use earns one point, plus two for a suitable field and up to one each for genre and performer. A second distinct use adds one. Further uses add nothing. The total gain is capped at twelve before a possible one-point risk for each court secret. The forecast explains its contributors. These are experimental rehearsal rules. Public opening night and ticket income still need to be built.
+These have a performance effect. In rehearsal an entry counts if the credited text still matches the premise, the current act or the scene being played. The best use earns one point, plus two for a suitable field and up to one each for genre and performer. A brilliant idea earns two more. A second distinct use adds one. Further uses add nothing. The total gain is capped at twelve before a possible one-point risk for each court secret. The forecast explains its contributors. These are experimental rehearsal rules. Public opening night and ticket income still need to be built.
 
-Special packets supply several ideas. Use the packet preview to accept individual fields and, where supplied, optionally append a new scene in the current act. You can also select a packet for a single suggestion. The invented plots have modern illustrations drawn for the game. They are not historical discoveries.
+Some brilliant entries are packets, which supply several ideas. A packet has no performance effect of its own. Use the packet preview to accept individual fields and, where supplied, optionally append a new scene in the current act. You can also select a packet for a single suggestion. The invented plots have modern illustrations drawn for the game. They are not historical discoveries.
 
 | Find | How to unlock it |
 | --- | --- |
@@ -76,7 +76,7 @@ Special packets supply several ideas. Use the packet preview to accept individua
 | The rival’s unfinished play | Search the locked boxes at the Magpie. A new company moves in after an escape. In the standalone Writing Lab the shortcut is in **Day**. |
 | A dream under London Bridge | Sleep at 50 or more intoxication. |
 | Burbage’s lost play | Befriend him and speak to him a third time. |
-| A letter in the lining | Overhear the secret by the pump and learn French to 3/3 with Colette, in either order. |
+| A letter in the lining | Listen to the two by the pump, keep a line and learn French to 3/3 with Colette, in either order. |
 
 Use **?** on the shelf for clues. The desk sounds use the existing **Footsteps & actions** control and mute. System reduced motion suppresses the panel animations.
 
@@ -96,7 +96,7 @@ The game records selected visits, boat journeys, conversations, discoveries, the
 
 ### A short playtest
 
-1. Close the book with **×**. At the starting point press **P** or **Notice**. Wait for the view to settle on the snail, then click it or press Enter. Its entry has a reading note on *Venus and Adonis*. For a second approach use **Z** to sneak behind the speakers by the pump. Stay close, quiet and out of sight until the line is complete. Try jumping into the parrot’s flight or opening the coffer by the wall. A bright chime marks a rare find. The game respects saved mute and effects volume.
+1. Close the book with **×**. Walk to the green door and press **F** by the snail. Then find the two women by the pump and press **F** to listen. Try jumping into the parrot’s flight or opening the coffer by the wall. A bright chime marks a better find. The game respects saved mute and effects volume.
 2. Press **N** to read the entry. Use **Open Muse** and choose **New play**. The full book is available throughout the editor. Filter Inspirations by type or search for a word.
 3. Drag the knight to the working title. Try the flower seller instead. On a phone, tap **Inspirations**, choose an entry and tap **Suggest**. Edit the suggestion, ask for another or discard it. Accept a title, then confirm it to move to genre.
 4. Open **Plot map** to move a scene between acts and trace a role. Select the source link to see which features of the map have a historical precedent. The five acts, role tracing and editable map are our interpretation. Platt edits are provisional until you set the act.

@@ -155,6 +155,12 @@ export function ideasView({ press, choose }) {
       fade = setTimeout(() => (el.hidden = true), 420)
       if (kept) this.slip(kept)
     },
+    // A panel has opened over the street.
+    quiet() {
+      if (slip.hidden) return
+      clearTimeout(slip.timer)
+      slip.hidden = true
+    },
     // A slip with the title on it goes to the Book.
     slip({ title, rank: r, raised }) {
       slip.innerHTML = `<b>${r.mark}</b><span>${esc(title)}</span><small>${r.name}${raised ? ' · made better' : ''}</small>`

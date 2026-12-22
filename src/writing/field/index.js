@@ -285,7 +285,6 @@ export function installField({
     update,
     key,
     talks,
-    talks,
     crouching: () => !!stance,
     sneaking: () => stance === 'sneak',
     active: () => !!stance,

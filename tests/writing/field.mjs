@@ -1,14 +1,8 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { flight, overheard } from '../../src/writing/field/index.js'
+import { flight } from '../../src/writing/field/index.js'
 assert.deepEqual(flight(0), { x: -27, y: 1.965, z: 1.7, yaw: 0 })
-const near = { x: -23, z: 9.1 },
-  nan = { x: -20.36, z: 10.16 },
-  isabel = { x: -19.56, z: 8.3 }
-assert.equal(overheard(near, nan, isabel, true), 'clear')
-assert.equal(overheard(near, nan, isabel, false), 'noisy')
-assert.equal(overheard({ x: -20.8, z: 8.4 }, nan, isabel, true), 'seen')
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
@@ -112,25 +106,20 @@ try {
     window.test = { frame, field, draw, found }
   })
   if (process.argv.includes('--inspect')) await page.screenshot({ path: 'review/field-bird.png' })
-  await page.evaluate(() => {
-    window.test.field.key('KeyP', true)
-    window.test.draw(90)
-  })
-  if (process.argv.includes('--inspect')) await page.screenshot({ path: 'review/field-snail.png' })
-  await page.locator('.field-specimen').click()
   const collected = await page.evaluate(() => {
     const { field, frame, found, draw } = window.test
+    // The two at the pump are offered to be listened to, and are let go
+    // when it has been heard (src/ideas/listen.js does the listening).
     frame.p.set(-23, 0, 9.1)
     draw(115)
-    if (found.has('whisper')) throw Error('Heard while standing')
-    field.key('KeyZ', true)
-    frame.p.set(-20.8, 0, 8.4)
-    draw(113)
-    if (found.has('whisper')) throw Error('Heard while seen')
-    frame.p.set(-23, 0, 9.1)
-    draw(108)
+    const [talk, ...rest] = field.talks()
+    if (!talk || rest.length || talk.choices[0] !== 'whisper') throw Error('The talk at the pump was not offered')
+    if (talk.two.some((s) => !frame.held.has(s))) throw Error('The two at the pump did not wait')
+    found.set('whisper', {})
+    talk.done()
+    draw(2)
     if (frame.held.size) throw Error('The two at the pump were not let go')
-    field.key('KeyZ', true)
+    if (field.talks().length) throw Error('The talk at the pump was offered twice')
     frame.p.set(-12, 0, -4.3)
     draw(3)
     field.key('Enter', true)
@@ -142,9 +131,9 @@ try {
     field.dispose()
     return [...found.keys()]
   })
-  assert.deepEqual(collected, ['snail', 'whisper', 'chest', 'parrot'])
+  assert.deepEqual(collected, ['whisper', 'chest', 'parrot'])
   assert.deepEqual(errors, [])
-  console.log('Four field encounters passed.')
+  console.log('Three field encounters passed.')
   await page.evaluate(async () => {
     const { initial } = await import('/src/writing/ledger.js')
     const { platt } = await import('/src/writing/platt.js')

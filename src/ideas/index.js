@@ -93,6 +93,7 @@ export function installIdeas() {
 
   function update(dt) {
     settle()
+    if (G.mode) view.quiet()
     const { p } = G
     const act = parts.find((x) => x.on)
     if (life) {

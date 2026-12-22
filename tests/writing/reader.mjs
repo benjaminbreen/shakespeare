@@ -64,7 +64,7 @@ try {
   await el(sort).selectOption('title')
   assert.match(await row.first().textContent(), /A double take/)
   await el(sort).selectOption('rare')
-  assert.match(await row.first().textContent(), /Rare/)
+  assert.match(await row.first().textContent(), /Distinctive/)
   await search.fill('parish    1565')
   assert.equal(await row.count(), 1)
   await search.fill('extra')

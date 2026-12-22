@@ -142,10 +142,12 @@ export function pairShot({ pair, turn, from, walled, aspect, still, dark = 0.8 }
   }
   const away = max(1.15, best.d)
   // How much of the world is in the picture, up and down: both of them, with
-  // room for a hat.
-  const framed = () => max(0.98, (span + 1.06) / max(1, aspect * 1.04))
+  // room for a hat. A tall narrow window has no room for two, and turns from
+  // one to the other as they speak.
+  const narrow = aspect < 0.85
+  const framed = () => (narrow ? 1.5 : max(0.98, (span + 1.06) / max(1, aspect * 1.04)))
   let frame = framed()
-  let time = 0, lean = 0
+  let time = 0, lean = narrow ? -1 : 0
   const middle = mid.clone()
   return {
     away,
@@ -154,8 +156,9 @@ export function pairShot({ pair, turn, from, walled, aspect, still, dark = 0.8 }
       const [a1, b1] = pair()
       const who = turn()
       // It leans towards whoever is speaking.
-      lean = damp(lean, still || who < 0 ? 0 : who ? 1 : -1, 1.7, dt)
-      const t = 0.5 + (0.13 * lean) / max(1, span * 1.15) ** 2
+      if (!narrow) lean = damp(lean, still || who < 0 ? 0 : who ? 1 : -1, 1.7, dt)
+      else if (who >= 0) lean = damp(lean, who ? 1 : -1, still ? 60 : 3.2, dt)
+      const t = 0.5 + (narrow ? 0.44 : 0.13 / max(1, span * 1.15) ** 2) * lean
       middle.x = damp(middle.x, a1.x + (b1.x - a1.x) * t, 5, dt)
       middle.y = damp(middle.y, a1.y + (b1.y - a1.y) * t, 5, dt)
       middle.z = damp(middle.z, a1.z + (b1.z - a1.z) * t, 5, dt)

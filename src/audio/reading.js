@@ -15,6 +15,8 @@ export function reading(ctx, out, inner, scene, folder = 'voices/') {
   const buffers = new Map(), waiting = new Map()
   const ready = import('./spoken.js').then(({ spoken }) => {
     index = new Map()
+    // A page opened from the disk may not fetch a file beside it.
+    if (location.protocol === 'file:') return
     for (const [voice, keys] of Object.entries(spoken)) for (const k of keys.split(' ')) index.set(k, [...(index.get(k) || []), voice])
   })
   // Which reading of a line suits this person, as voice/key, or ''.
