@@ -748,7 +748,7 @@ export function town(spec) {
     x > b.x && x < b.X && z > b.z && z < b.Z && (!b.parts || blocked(b.parts, x, z, 0, 2)))
   function dispose() {
     filled?.clear()
-    farPeople.crowd.dispose()
+    farPeople.dispose()
     props.remember()
     props.dispose()
     for (const s of folk) release(s)

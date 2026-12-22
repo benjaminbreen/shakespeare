@@ -7,6 +7,7 @@
 // a frame. `ground(x, z)` is the height they stand at, where the street is
 // not level. A person who becomes another record, a passer-by made a guest
 // of the town, keeps their place in the drawing through `update.hand`.
+import { contact } from '../inn.js'
 import { forWork } from './folk.js'
 import { look, wardrobe } from './crowd/dress.js'
 import { drawing } from './crowd/draw.js'
@@ -55,6 +56,32 @@ export function distant(group, capacity, ground = null) {
   const walkers = new Map()
   const free = Array.from({ length: capacity }, (_, i) => capacity - 1 - i)
   const now = [0, 0, 0, 0], was = [0, 0, 0, 0]
+  // The soft shade under each of them, the same as the close figures have.
+  // The checks run where there is no page to paint its picture on.
+  const shades = typeof document === 'undefined' ? null : contact(group, 1.04, 0.7, 0, capacity)
+  if (shades) {
+    shades.name = 'Crowd shades'
+    shades.frustumCulled = shades.matrixAutoUpdate = false
+    Object.assign(shades.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  }
+  let shaded = 0
+  function shade(s, y, size) {
+    const m = shades.instanceMatrix.array, k = 16 * shaded++
+    const c = size * Math.cos(s.angle), n = size * Math.sin(s.angle)
+    // Laid along the ground, which may slope either way.
+    const gx = ground ? (ground(s.x + 0.3, s.z) - y) / 0.3 : 0, gz = ground ? (ground(s.x, s.z + 0.3) - y) / 0.3 : 0
+    m[k] = c
+    m[k + 1] = c * gx - n * gz
+    m[k + 2] = -n
+    m[k + 3] = m[k + 7] = m[k + 11] = m[k + 4] = m[k + 6] = 0
+    m[k + 5] = m[k + 15] = 1
+    m[k + 8] = n
+    m[k + 9] = n * gx + c * gz
+    m[k + 10] = c
+    m[k + 12] = s.x
+    m[k + 13] = y + 0.012
+    m[k + 14] = s.z
+  }
 
   // Take the place of whoever has gone longest without being drawn.
   function slotFor(t) {
@@ -89,7 +116,7 @@ export function distant(group, capacity, ground = null) {
     w.height = cut.height
     crowd.dress(w.slot, wardrobe(d, s.job, inHand), cut)
   }
-  function draw(s, t) {
+  function draw(s, t, near) {
     let w = walkers.get(s)
     if (!w) {
       const slot = slotFor(t)
@@ -141,7 +168,9 @@ export function distant(group, capacity, ground = null) {
     const rests = (how) => (how && how.gait < 0 && !w.goods && !actions.has(how.action) ? 1 : 0)
     const resting = rests(w.how) * (1 - ease) + rests(w.old) * ease
     w.time = t
-    crowd.place(w.slot, s.x, (ground ? ground(s.x, s.z) : 0) + (s.lift || 0), s.z, s.angle, now, was, ease, w.yaw, w.nod, gait >= 0 ? 1 - ease : w.old?.gait >= 0 ? ease : 0, s.fade ?? 1, resting)
+    const y = ground ? ground(s.x, s.z) : 0
+    if (near && shades && !s.lift) shade(s, y, (0.58 * w.height + 0.02) * (s.fade ?? 1))
+    crowd.place(w.slot, s.x, y + (s.lift || 0), s.z, s.angle, now, was, ease, w.yaw, w.nod, gait >= 0 ? 1 - ease : w.old?.gait >= 0 ? ease : 0, s.fade ?? 1, resting)
   }
   // `eye` is Will, or whatever the full figures are measured from. `view` is
   // where the picture is taken from and which way, so that nobody behind it
@@ -149,9 +178,16 @@ export function distant(group, capacity, ground = null) {
   // is a second list of people.
   function update(people, eye, t, threshold, { view = null, also = null } = {}) {
     if (!crowd.start()) return
+    shaded = 0
     show(people, eye, t, threshold, view)
     if (also) show(also, eye, t, threshold, view)
     crowd.end()
+    if (!shades) return
+    shades.count = shaded
+    shades.visible = shaded > 0
+    shades.instanceMatrix.clearUpdateRanges()
+    shades.instanceMatrix.addUpdateRange(0, 16 * shaded)
+    shades.instanceMatrix.needsUpdate = shaded > 0
   }
   function show(people, eye, t, threshold, view) {
     for (const p of people) {
@@ -166,10 +202,17 @@ export function distant(group, capacity, ground = null) {
         if (away < 0.75 && abs(view.y - 1.2) < 1.2) continue
         if (away > 24 && x * view.dx + z * view.dz < 0.3 * away) continue
       }
-      draw(p, t)
+      draw(p, t, d < 70)
     }
   }
   update.crowd = crowd
+  update.dispose = () => {
+    crowd.dispose()
+    shades?.removeFromParent()
+    shades?.geometry.dispose()
+    shades?.material.dispose()
+    shades?.dispose()
+  }
   update.forget = (s) => {
     const w = walkers.get(s)
     if (!w) return
