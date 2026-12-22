@@ -19,10 +19,11 @@ const cart = (await teams()).findIndex((t) => t.kind === 'cart')
 const route = await ev(() => window.traffic.route('cheap-west'))
 const s = await ev(([r, x, z]) => window.traffic.along(r, x, z), [route, 3, wz + 16])
 await ev(([i, r, s]) => window.traffic.launch(i, r, s), [cart, route, s])
-// The team can pause farther up the street. Give it time to reach
-// Will and finish braking, then check that it holds its position.
+// The market crowd can hold the team up farther along the street for half a
+// minute and more. Give it time to reach Will and finish braking, then check
+// that it holds its position.
 let t
-for (let i = 0; i < 30; i++) {
+for (let i = 0; i < 100; i++) {
   await g.seconds(1)
   t = (await teams())[cart]
   if (t.why === 'person 0' && t.v < 0.05) break
