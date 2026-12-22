@@ -4,6 +4,9 @@ import { commissions, restoreJob } from './commissions.js'
 import { retinue } from './retinue.js'
 import { observations } from './observe.js'
 import { eyes } from './staff.js'
+import { readAloud } from '../sound.js'
+import { talkOf } from '../ideas/talks.js'
+import { suits } from '../audio/suits.js'
 
 const source = 'https://folgerpedia.folger.edu/images/1/1a/ECDbD_1593.pdf#page=34'
 const names = { queen: 'Elizabeth I', essex: 'Earl of Essex' }
@@ -217,6 +220,50 @@ export function court(district, game, state, store) {
     say('“Stand back.” The watch has seen you.')
     store()
   }
+  // One of the eight speeches goes into the book.
+  function hear(i) {
+    const id = 'audience-' + i
+    if (state.heard[id]) return
+    const [role, line] = audience[i]
+    state.heard[id] = true
+    g.writing.houseEntry(
+      {
+        id: 'house-' + id,
+        kind: 'voice',
+        witness: names[role],
+        title: '13 October · ' + (i + 1) + ' · ' + names[role],
+        text: line,
+        place: 'Windsor · Long Gallery',
+        tags: ['court', 'Bacon', 'overheard'],
+        rarity: i === 7 ? 'rare' : 'common',
+        source: 'Imagined speech after Essex’s account, Lambeth Palace Library 653/172',
+      },
+      i < 7 || !!g.sense,
+    )
+    store()
+  }
+  // What can be overheard here, for src/ideas/listen.js: Essex and the Queen
+  // from behind the hanging, and otherwise any two of the company who stand
+  // together and have not seen Will.
+  const face = (m) => (m.said ??= { name: m.name, actor: m, d: m.card ? { female: ['lady', 'maid'].includes(m.card.role), age: m.card.details?.age || 35 } : m, face3: () => ({ x: m.root.position.x, y: m.root.position.y + 1.54, z: m.root.position.z }), saying: (on, other) => ((m.saying = on), (m.partner = other)) })
+  function talks(hidden) {
+    const p = g?.p
+    if (!p) return []
+    if (privateTalk()) {
+      if (!hidden || lost > 0 || house.perception(eyes(p), eyes(ret.queen.root.position)).sound !== 'clear') return []
+      return [{ choices: ['audience'], two: [face(ret.essex), face(ret.queen)], names: [names.essex, names.queen], sheltered: true, reach: 8.5, ok: privateTalk, said: hear, caught }]
+    }
+    const near = ret.company.filter((m) => m.root.visible && !m.business && hypot(m.root.position.x - p.x, m.root.position.z - p.z) < 8 && abs(m.root.position.y - p.y) < 1.4)
+    for (const a of near) for (const b of near) {
+      if (a === b || hypot(a.root.position.x - b.root.position.x, a.root.position.z - b.root.position.z) > 3.1) continue
+      if (house.perception(eyes(p), eyes(a.root.position)).sound !== 'clear') continue
+      const choices = ['glass', 'ralegh', 'suit', 'letter', 'napkin', 'breath', 'reckoning'].filter((id) => talkOf[id].who.every((v, i) => suits[v][0] === +!![a, b][i].card.role.match(/lady|maid/)))
+      if (!choices.length) continue
+      const two = [face(a), face(b)]
+      return [{ choices, two, said: (i, w) => two.forEach((s, k) => s.saying(k === w, k ? a : b)), stop: () => two.forEach((s) => s.saying(false, null)) }]
+    }
+    return []
+  }
   function listen(dt, hidden, quiet, moving, clue) {
     const p = g.p
     if (!privateTalk()) return false
@@ -233,7 +280,7 @@ export function court(district, game, state, store) {
     if (!hidden || !quiet || moving > 0.2 || lost > 0 || heard !== 'clear') {
       elapsed = 0
       if (lost > 0) clue('They have fallen silent. You can still try the other end of the arras.')
-      else if (hidden) clue('Z · Creep, then stand still to listen.')
+      else if (hidden) clue('They don’t know that you are here.')
       else if (near < 2.5) clue('“Give us leave.” The Queen waits for you to go.')
       else clue('Essex has the Queen’s ear. Slip behind the hanging to hear them.')
       return true
@@ -245,27 +292,12 @@ export function court(district, game, state, store) {
     }
     const [role, line] = audience[i]
     const seconds = 1.4 + line.length * 0.037
+    if (!elapsed) readAloud(line, { voice: role })
     elapsed += dt
     clue(names[role] + '  ·  “' + line + '”', Math.min(1, elapsed / seconds))
     if (elapsed >= seconds) {
       elapsed = 0
-      const id = 'audience-' + i
-      state.heard[id] = true
-      g.writing.houseEntry(
-        {
-          id: 'house-' + id,
-          kind: 'voice',
-          witness: names[role],
-          title: '13 October · ' + (i + 1) + ' · ' + names[role],
-          text: line,
-          place: 'Windsor · Long Gallery',
-          tags: ['court', 'Bacon', 'overheard'],
-          rarity: i === 7 ? 'rare' : 'common',
-          source: 'Imagined speech after Essex’s account, Lambeth Palace Library 653/172',
-        },
-        i < 7,
-      )
-      store()
+      hear(i)
     }
     return true
   }
@@ -274,6 +306,7 @@ export function court(district, game, state, store) {
     offers,
     orders,
     listen,
+    talks,
     caught,
     privateTalk,
     free: ret.free,

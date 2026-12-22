@@ -1,0 +1,396 @@
+/* The look and the listening: words over the picture, and nothing else. */
+#hud {
+  transition: opacity 0.35s;
+}
+body.musing #hud {
+  opacity: 0;
+  pointer-events: none;
+}
+body.musing #alert {
+  visibility: hidden;
+}
+body.musing #hud * {
+  pointer-events: none !important;
+}
+#muse {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  color: var(--milk);
+  font:
+    23px/1.34 Fell,
+    serif;
+  text-align: center;
+  text-shadow:
+    0 1px 2px #160d0b,
+    0 1px 9px #160d0bd0;
+  background: linear-gradient(0deg, #120c0ad1, #120c0a8a 17%, #120c0a38 30%, transparent 43%);
+  opacity: 1;
+  transition: opacity 0.38s;
+  cursor: default;
+}
+#muse[hidden] {
+  display: none;
+}
+#muse.off {
+  opacity: 0;
+  pointer-events: none;
+}
+@starting-style {
+  #muse {
+    opacity: 0;
+  }
+}
+.m-body {
+  position: absolute;
+  left: 50%;
+  bottom: max(13%, 104px);
+  transform: translateX(-50%);
+  width: min(780px, 88vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#muse p,
+#muse blockquote {
+  margin: 0;
+}
+.m-top {
+  display: flex;
+  gap: 1.1em;
+  align-items: baseline;
+  justify-content: center;
+  min-height: 1.5em;
+  margin-bottom: 7px !important;
+  font-size: 14px;
+}
+.m-who {
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.m-words {
+  min-height: 1.4em;
+  text-wrap: balance;
+}
+.m-words span {
+  display: inline-block;
+  animation: m-word 0.5s var(--n, 0s) both ease-out;
+}
+@keyframes m-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.28em);
+    filter: blur(3px);
+  }
+}
+.m-first {
+  font: italic 33px/1.2 Quill, serif;
+  color: #fff8e4;
+}
+.m-line {
+  font: 34px/1.26 Fell, serif;
+  color: #ffe9b4;
+}
+.m-from {
+  font: italic 21px/1.3 Quill, serif;
+  color: #f0dfbe;
+  margin-top: 9px !important;
+}
+.m-rank {
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  color: #e8d9bd;
+}
+.m-rank b {
+  font-weight: normal;
+  margin-right: 0.45em;
+}
+#muse[data-rank='rare'] .m-rank {
+  color: #f6d593;
+}
+#muse[data-rank='special'] .m-rank {
+  color: #ffc27a;
+}
+.m-rank.new {
+  animation: m-rank 0.8s both cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes m-rank {
+  from {
+    opacity: 0;
+    letter-spacing: 0.4em;
+  }
+}
+/* A brilliant one warms the whole picture for a moment. */
+#muse::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 46%, #ffcf7a66, #ff9f4326 38%, transparent 70%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+#muse[data-rank='special']::before {
+  animation: m-warm 2.6s ease-out;
+}
+@keyframes m-warm {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+}
+/* It grows from the middle as he goes on looking. */
+.m-hold {
+  position: absolute;
+  bottom: -12px;
+  width: 210px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  transform: scaleX(0);
+}
+.m-like {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 6px 30px;
+  margin-top: 17px;
+}
+.m-like[hidden] {
+  display: none;
+}
+.m-like > span {
+  flex-basis: 100%;
+  font: italic 23px/1.3 Quill, serif;
+  color: #f0dfbe;
+}
+.m-like button {
+  font: 24px/1.3 Fell, serif;
+  color: var(--milk);
+  padding: 5px 4px 4px;
+  border-bottom: 1px solid transparent;
+  animation: m-word 0.45s var(--n) both ease-out;
+  text-shadow: inherit;
+}
+.m-like button.at,
+.m-like button:hover {
+  color: #ffe2a2;
+  border-color: #d5af69;
+}
+.m-like button:disabled {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+#muse kbd {
+  margin-right: 0.55em;
+}
+.m-keys {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(4.6%, 26px);
+  font-size: 16px;
+  color: #e3d5ba;
+}
+.m-keys button {
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  margin: 0 13px;
+  padding: 6px 4px;
+}
+
+/* Listening. The one who speaks is named over the line. */
+.m-said small {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #bfd8ea;
+  margin-bottom: 3px;
+}
+.m-said {
+  font-size: 29px;
+  line-height: 1.27;
+}
+.m-before {
+  font-size: 19px;
+  opacity: 0.55;
+  margin-bottom: 11px !important;
+}
+.m-said.kept,
+.m-before.kept {
+  color: #ffdf9c;
+  opacity: 1;
+}
+#muse[data-mode='listen'] .m-who {
+  color: #cfe0ec;
+}
+#muse .m-who {
+  transition: color 0.25s;
+}
+#muse.trouble .m-who {
+  color: #ff9d8a;
+}
+#muse.trouble :is(.m-words, .m-ticks) {
+  opacity: 0.22;
+}
+#muse.trouble::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 42%, #3a0f0aa8);
+  animation: m-notice 0.3s both;
+}
+#muse[data-rank] .m-before.kept {
+  font-size: 23px;
+}
+.m-ticks {
+  min-height: 1em;
+  margin-top: 9px !important;
+}
+.m-ticks i {
+  display: inline-block;
+  width: 17px;
+  height: 2px;
+  margin: 0 3px;
+  background: #fff4d73d;
+  vertical-align: middle;
+  transition: background 0.3s;
+}
+.m-ticks i.past {
+  background: #fff4d7c4;
+}
+.m-ticks i.kept {
+  background: #ffc873;
+  height: 4px;
+}
+
+/* What the button would do, standing by the thing itself. */
+#notice {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font: 19px/1 Fell, serif;
+  color: #fff6de;
+  padding: 7px 10px;
+  text-shadow:
+    0 1px 2px #160d0b,
+    0 0 8px #160d0b,
+    0 0 14px #160d0b;
+  background: radial-gradient(closest-side, #160d0b9c, #160d0b66 60%, transparent);
+  will-change: transform;
+  animation: m-notice 0.3s both;
+}
+@keyframes m-notice {
+  from {
+    opacity: 0;
+  }
+}
+#notice kbd {
+  background: var(--gold);
+  color: #271912;
+  text-shadow: none;
+  margin-right: 0.55em;
+}
+#notice[data-kind='listen'] kbd {
+  background: #cfe5f3;
+}
+#notice[data-kind='secret'] kbd {
+  background: #ffc0b2;
+}
+#notice[data-kind='shy'] {
+  color: #ffb9a9;
+  font-size: 17px;
+}
+#notice[data-kind='shy'] kbd {
+  display: none;
+}
+/* The strip's own button lights when there is something to look at. */
+#verbs [data-code='KeyF'].lit {
+  color: var(--gold);
+}
+#slip {
+  position: fixed;
+  z-index: 7;
+  left: 50%;
+  bottom: 31%;
+  transform: translate(-50%, 0);
+  max-width: 82vw;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 1px 10px;
+  align-items: baseline;
+  color: #fff6de;
+  font: 24px/1.2 Fell, serif;
+  text-shadow:
+    0 1px 2px #160d0b,
+    0 1px 9px #160d0b;
+  pointer-events: none;
+  animation: m-notice 0.4s 0.3s both;
+}
+#slip[hidden] {
+  display: none;
+}
+#slip b {
+  font-weight: normal;
+  color: #f6d593;
+}
+#slip small {
+  grid-column: 2;
+  font-size: 15px;
+  color: #ead9b8;
+}
+#slip[data-rank='special'] :is(b, small) {
+  color: #ffc27a;
+}
+#slip.go {
+  transition:
+    transform 0.7s cubic-bezier(0.55, 0, 0.8, 0.4),
+    opacity 0.7s ease-in;
+  opacity: 0;
+}
+@media (max-width: 690px), (max-height: 520px) {
+  #muse {
+    font-size: 19px;
+  }
+  .m-first {
+    font-size: 26px;
+  }
+  .m-line,
+  .m-said {
+    font-size: 24px;
+  }
+  .m-like {
+    gap: 2px 20px;
+    margin-top: 10px;
+  }
+  .m-like button {
+    font-size: 21px;
+    min-height: 40px;
+  }
+  .m-body {
+    bottom: max(12%, 74px);
+  }
+}
+@media (pointer: coarse) {
+  #muse kbd,
+  #notice kbd {
+    display: none;
+  }
+  #notice {
+    padding: 13px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-words span,
+  .m-like button,
+  .m-rank.new {
+    animation: none;
+  }
+}

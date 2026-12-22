@@ -1,0 +1,1452 @@
+// What Will sees when he stops to look at something.
+//
+// Each subject has a first thought, which is what anyone would say, and one
+// or more looks. A look is a detail he sees by staying (`see`) and three
+// things it could be like. One of the three (`best`, always listed first
+// here and shuffled on the page) is where a line of Shakespeare's comes
+// from. The other two still make a better idea than the first thought.
+//
+// The lines in `line` are Shakespeare's own, from the Project Gutenberg text
+// of the complete works, and tests/world/ideas.mjs checks each one against
+// its record there. Everything else is written for the game. The first
+// thoughts are mostly proverbs in use in the sixteenth century. That any
+// line began in a London street in October 1593 is invented.
+
+// The works quoted, and when they are generally thought to have been written.
+export const works = {
+  tgv: ['The Two Gentlemen of Verona', 'an early play'],
+  shr: ['The Taming of the Shrew', 'an early play'],
+  '2h6': ['Henry VI, Part 2', 'by 1592'],
+  '3h6': ['Henry VI, Part 3', 'by 1592'],
+  err: ['The Comedy of Errors', 'by 1594'],
+  r3: ['Richard III', 'about 1593'],
+  ven: ['Venus and Adonis', 'printed this year'],
+  lll: ['Love’s Labour’s Lost', 'about 1595'],
+  r2: ['Richard II', 'about 1595'],
+  rom: ['Romeo and Juliet', 'about 1595'],
+  mnd: ['A Midsummer Night’s Dream', 'about 1595'],
+  jn: ['King John', 'about 1596'],
+  mv: ['The Merchant of Venice', 'about 1597'],
+  '1h4': ['Henry IV, Part 1', 'about 1597'],
+  '2h4': ['Henry IV, Part 2', 'about 1598'],
+  wiv: ['The Merry Wives of Windsor', 'about 1598'],
+  ado: ['Much Ado About Nothing', 'about 1598'],
+  h5: ['Henry V', '1599'],
+  jc: ['Julius Caesar', '1599'],
+  ayl: ['As You Like It', 'about 1599'],
+  ham: ['Hamlet', 'about 1600'],
+  tn: ['Twelfth Night', 'about 1601'],
+  tro: ['Troilus and Cressida', 'about 1602'],
+  mm: ['Measure for Measure', 'about 1604'],
+  oth: ['Othello', 'about 1604'],
+  lr: ['King Lear', 'about 1606'],
+  mac: ['Macbeth', 'about 1606'],
+  ant: ['Antony and Cleopatra', 'about 1607'],
+  per: ['Pericles', 'about 1608'],
+  cor: ['Coriolanus', 'about 1608'],
+  son: ['The Sonnets', 'printed 1609'],
+  cym: ['Cymbeline', 'about 1610'],
+  wt: ['The Winter’s Tale', 'about 1611'],
+  tmp: ['The Tempest', '1611'],
+}
+
+// is: tested against the thing's kind and name, 'kind | name' (things/catalogue.js)
+// name: as the prompt says it, 'Observe a snail'
+// frame: how much of the world to take in round it, in metres, when its own
+//   size would not do
+// hour, rain: when a look can be had. 0 morning, 1 evening, 2 night.
+export const subjects = {
+  snail: {
+    is: /\| a snail/i, name: 'the snail', frame: 0.17, tags: ['snail', 'nature'],
+    first: ['As slow as a snail.', 'You have used the snail’s horns already. They are in Venus and Adonis.'],
+    looks: [
+      {
+        see: 'Touch one horn and he draws in. It is a long while before he trusts the world again.',
+        like: [
+          ['a lover'],
+          ['a debtor', 'A debtor who hears a foot on the stair. He carries his house with him too.'],
+          ['a schoolboy', 'A schoolboy asked for his Latin. In at once, and out by degrees.'],
+        ],
+        line: 'Love’s feeling is more soft and sensible than are the tender horns of cockled snails.', from: 'lll', tags: ['love', 'comedy'],
+      },
+      {
+        see: 'He has a wall to cross before noon. He has stopped to think about it.',
+        like: [
+          ['a schoolboy'],
+          ['an alderman', 'An alderman in procession. He also leaves the road shining.'],
+          ['the Fleet river', 'The Fleet in August. You know it moves by where it has been.'],
+        ],
+        line: 'Then the whining schoolboy, with his satchel and shining morning face, creeping like snail unwillingly to school.', from: 'ayl', tags: ['childhood', 'comedy'],
+      },
+      {
+        see: 'He has a house on his back and nobody can put him out of it.',
+        like: [
+          ['a king with daughters'],
+          ['a tenant', 'The one tenant in the parish who needs no landlord.'],
+          ['a soldier', 'A soldier in full armour. Quite safe, and no use to anyone.'],
+        ],
+        line: 'Why, to put’s head in; not to give it away to his daughters, and leave his horns without a case.', from: 'lr', tags: ['king', 'folly', 'tragedy'],
+      },
+    ],
+  },
+  sheep: {
+    is: /\| (sheep|a sheep)/i, name: 'a sheep', tags: ['sheep', 'pastoral', 'nature'],
+    first: ['One scabbed sheep will mar the whole flock.', 'Great cry and little wool.'],
+    looks: [
+      {
+        see: 'She looks straight at you and goes on chewing. Nothing is wanted of her until tomorrow.',
+        like: [
+          ['what a king envies'],
+          ['a bishop at dinner', 'A bishop at dinner. The same jaw, and the same calm.'],
+          ['a judge', 'A judge hearing a long case. She decided about you some time ago.'],
+        ],
+        line: 'Gives not the hawthorn bush a sweeter shade to shepherds looking on their silly sheep than doth a rich embroidered canopy to kings that fear their subjects’ treachery?', from: '3h6', tags: ['king', 'history'],
+      },
+      {
+        see: 'One stands off from the rest, thin in the leg. The others have not looked round.',
+        like: [
+          ['a merchant past saving'],
+          ['a poet', 'A poet at a drapers’ feast. Nobody is unkind. Nobody looks round.'],
+          ['an unmarried aunt', 'An aunt at a wedding, being told that her turn will come.'],
+        ],
+        line: 'I am a tainted wether of the flock, meetest for death, the weakest kind of fruit drops earliest to the ground.', from: 'mv', tags: ['melancholy', 'death', 'tragedy'],
+      },
+      {
+        see: 'They go where the first one goes. The first one is going where the dog is not.',
+        like: [
+          ['a gentle king'],
+          ['a congregation', 'A congregation. The dog has a pulpit.'],
+          ['the audience', 'The twopenny gallery, leaving. One man had a coach to catch, or said so.'],
+        ],
+        line: 'So first the harmless sheep doth yield his fleece, and next his throat unto the butcher’s knife.', from: '3h6', tags: ['king', 'death', 'history'],
+      },
+    ],
+  },
+  cattle: {
+    is: /\| cattle/i, name: 'the cattle', tags: ['cattle', 'market'],
+    first: ['God sends the curst cow short horns.'],
+    looks: [
+      {
+        see: 'The calf was taken this morning. She has gone up and down the rail ever since, calling the way it went.',
+        like: [
+          ['a king who cannot save a friend'],
+          ['a landlady', 'A landlady whose lodger has left by the window.'],
+          ['a preacher', 'A preacher at the hour’s end. The same word, and louder.'],
+        ],
+        line: 'And as the dam runs lowing up and down, looking the way her harmless young one went, and can do naught but wail her darling’s loss.', from: '2h6', tags: ['grief', 'king', 'tragedy'],
+      },
+      {
+        see: 'He goes through the gate smelling the blood. He stops, and then goes on because the others do.',
+        like: [
+          ['a good duke arrested'],
+          ['a bridegroom', 'A bridegroom. Washed, ribboned, and led in by someone else.'],
+          ['a new clerk', 'A new clerk on his first day at the Exchequer.'],
+        ],
+        line: 'And as the butcher takes away the calf, and binds the wretch, and beats it when it strains, bearing it to the bloody slaughter-house.', from: '2h6', tags: ['death', 'court', 'tragedy'],
+      },
+    ],
+  },
+  pig: {
+    is: /\| (a |the )?(pigs?|sow|swine|hogs?|boar)\b/i, name: 'a pig', tags: ['pig', 'comedy'],
+    first: ['Never buy a pig in a poke.'],
+    looks: [
+      {
+        see: 'Flat on its side in the mud with its mouth open. Its feet are running somewhere.',
+        like: [
+          ['a drunken tinker'],
+          ['a landlord', 'A landlord on quarter day, after dinner.'],
+          ['a baby', 'Any man’s first son. The nurse says he has his father’s chin.'],
+        ],
+        line: 'O monstrous beast! how like a swine he lies!', from: 'shr', tags: ['drink', 'comedy'],
+      },
+      {
+        see: 'It has turned over the whole dunghill for one crust, and is as pleased as if it had made it.',
+        like: [
+          ['a serving-man’s seven sins'],
+          ['a scholar', 'A scholar with another man’s book.'],
+          ['a suitor', 'A suitor at court. Years of it, and then half a promise.'],
+        ],
+        line: 'Hog in sloth, fox in stealth, wolf in greediness, dog in madness, lion in prey.', from: 'lr', tags: ['sin', 'servant', 'tragedy'],
+      },
+    ],
+  },
+  mastiff: {
+    is: /mastiff/i, name: 'the mastiff', tags: ['dog', 'fight'],
+    first: ['A curst dog must be tied short.'],
+    looks: [
+      {
+        see: 'The chain reaches the gate and no farther. He has worn the circle of it into the ground.',
+        like: [
+          ['a tyrant at bay'],
+          ['a clerk', 'A clerk. His circle runs from the bed to the desk.'],
+          ['a jealous husband', 'A jealous husband. He made the chain himself.'],
+        ],
+        line: 'They have tied me to a stake. I cannot fly, but, bear-like I must fight the course.', from: 'mac', tags: ['king', 'war', 'tragedy'],
+      },
+    ],
+  },
+  dog: {
+    is: /^dog \|/i, name: 'the dog', tags: ['dog', 'comedy'],
+    first: ['It is ill waking of a sleeping dog.', 'Love me, love my dog.'],
+    looks: [
+      {
+        see: 'Four people have made a fuss of him. He has smelt all four and thought nothing of any.',
+        like: [
+          ['a dog at a sad parting'],
+          ['a great lord', 'A great lord in his gallery. Everyone bows, and he looks at the wall.'],
+          ['a playgoer', 'A gentleman on a stool at the side of the stage.'],
+        ],
+        line: 'I think Crab my dog be the sourest-natured dog that lives.', from: 'tgv', tags: ['family', 'comedy'],
+      },
+      {
+        see: 'He is half the size of the man he has just barked out of the alley. The alley is his.',
+        like: [
+          ['a beadle'],
+          ['a wife', 'A small wife with a large husband. It is her alley as well.'],
+          ['a player king', 'A player king. All the power is in the noise.'],
+        ],
+        line: 'There thou mightst behold the great image of authority: a dog’s obeyed in office.', from: 'lr', tags: ['law', 'power', 'tragedy'],
+      },
+    ],
+  },
+  cat: {
+    is: /^cat \|/i, name: 'the cat', tags: ['cat'],
+    first: ['A cat may look on a king.'],
+    looks: [
+      {
+        see: 'She wants the fish and will not wet her foot. She has sat all morning between the two.',
+        like: [
+          ['a man with a crown in reach'],
+          ['a buyer at a stall', 'A buyer at a stall. He will come back tomorrow, when it is gone.'],
+          ['a curate in love', 'A curate in love. He has got as far as praising her pew.'],
+        ],
+        line: 'Letting “I dare not” wait upon “I would,” like the poor cat i’ th’ adage?', from: 'mac', tags: ['ambition', 'marriage', 'tragedy'],
+      },
+      {
+        see: 'A man has crossed the road to be farther from her. All she has done is sit.',
+        like: [
+          ['a hatred without a reason'],
+          ['a rumour', 'A rumour. Everyone goes round it, and it has not moved.'],
+          ['a debt', 'A small debt. You begin to use the other side of the street.'],
+        ],
+        line: 'As there is no firm reason to be render’d why he cannot abide a gaping pig, why he a harmless necessary cat.', from: 'mv', tags: ['hatred', 'law', 'comedy'],
+      },
+    ],
+  },
+  cart: {
+    is: /^(vehicle \| cart|horse \| cart horse)/i, name: 'the cart', tags: ['horse', 'street'],
+    first: ['He sets the cart before the horse.'],
+    looks: [
+      {
+        see: 'The boy has hold of the tailboard to steady it. On the hill it will be holding him.',
+        like: [
+          ['a falling lord’s servant'],
+          ['a marriage', 'A marriage. Neither of them can remember who took hold first.'],
+          ['a loan', 'A loan at ten in the hundred.'],
+        ],
+        line: 'Let go thy hold when a great wheel runs down a hill, lest it break thy neck with following it.', from: 'lr', tags: ['loyalty', 'servant', 'tragedy'],
+      },
+      {
+        hour: [1, 2],
+        see: 'The carter wants his supper. He whips them into the sunset as if he could drag the night on.',
+        like: [
+          ['a bride waiting for dark'],
+          ['a schoolboy', 'The last hour of lessons.'],
+          ['a debtor', 'A debtor. The office shuts at dusk.'],
+        ],
+        line: 'Gallop apace, you fiery-footed steeds, towards Phoebus’ lodging.', from: 'rom', tags: ['love', 'night', 'tragedy'],
+      },
+    ],
+  },
+  horse: {
+    is: /^horse \|/i, name: 'the horse', tags: ['horse'],
+    first: ['A man may lead a horse to the water, but he cannot make him drink.', 'Never look a given horse in the mouth.'],
+    looks: [
+      {
+        see: 'A plain beast, worth four pounds. On the wrong day a man would give an estate for him.',
+        like: [
+          ['a king who has lost the field'],
+          ['an old coat', 'An old coat. You notice what it was worth when it snows.'],
+          ['a second son', 'A second son. Nobody asks his name until the first one coughs.'],
+        ],
+        line: 'A horse! A horse! My kingdom for a horse!', from: 'r3', tags: ['king', 'war', 'history'],
+      },
+      {
+        see: 'The fleas have had him all night, and the beans were damp. He tells the ostler so with one ear.',
+        like: [
+          ['a carrier before daybreak'],
+          ['a guest', 'A guest at an inn, reading the bill.'],
+          ['a widow', 'A widow being offered a cheaper funeral.'],
+        ],
+        line: 'Peas and beans are as dank here as a dog, and that is the next way to give poor jades the bots.', from: '1h4', tags: ['inn', 'comedy', 'history'],
+      },
+    ],
+  },
+  swan: {
+    is: /^(bird|animal|swan)s? \| .*swan/i, name: 'the swan', tags: ['swan', 'river', 'nature'],
+    first: ['The swan sings before her death.'],
+    looks: [
+      {
+        see: 'He has not made a sound. Everyone on the bank is waiting for him to.',
+        like: [
+          ['a son at a deathbed'],
+          ['a player who has lost his line', 'A player who has lost his line. The longer it lasts, the better it looks.'],
+          ['a bishop', 'A bishop who has been asked a plain question.'],
+        ],
+        line: 'I am the cygnet to this pale faint swan, who chants a doleful hymn to his own death.', from: 'jn', tags: ['death', 'king', 'history'],
+      },
+      {
+        see: 'One white shape on all that grey water, and nothing near it.',
+        like: [
+          ['an island'],
+          ['a letter', 'A letter on a dark table. Nobody has the courage to open it.'],
+          ['a bride', 'A bride left at the church door.'],
+        ],
+        line: 'I’ th’ world’s volume our Britain seems as of it, but not in’t; in a great pool a swan’s nest.', from: 'cym', tags: ['england', 'solitude'],
+      },
+    ],
+  },
+  goose: {
+    is: /^(bird|animal|creature|fowl|poultry)s? \| .*\b(geese|goose)\b/i, name: 'the geese', tags: ['geese', 'comedy'],
+    first: ['He dares not say bo to a goose.'],
+    looks: [
+      {
+        see: 'One hisses, so they all hiss. Not one of them has seen what at.',
+        like: [
+          ['the citizens of Rome'],
+          ['a jury', 'A jury. The foreman had a letter in his sleeve.'],
+          ['the pit', 'The yard at a new play. Somebody’s cousin did not get in free.'],
+        ],
+        line: 'He that trusts to you, where he should find you lions, finds you hares; where foxes, geese you are.', from: 'cor', tags: ['crowd', 'war', 'tragedy'],
+      },
+    ],
+  },
+  hen: {
+    is: /^(bird|animal|creature|fowl|poultry|yard|market)s? \| .*\b(hens?|hen.?coop|cockerel|poultry|fowls?|chickens?)\b/i, name: 'the hens', tags: ['poultry', 'comedy'],
+    first: ['Every cock is proud on his own dunghill.'],
+    looks: [
+      {
+        see: 'He crows, and then looks about to see who has noticed the sun come up.',
+        like: [
+          ['a trumpet before a ghost'],
+          ['an author', 'An author. He believes the morning is by him.'],
+          ['an usher', 'A gentleman usher. The door would have opened anyway.'],
+        ],
+        line: 'The cock, that is the trumpet to the morn, doth with his lofty and shrill-sounding throat awake the god of day.', from: 'ham', tags: ['ghost', 'morning', 'tragedy'],
+      },
+    ],
+  },
+  pigeon: {
+    is: /\| pigeons?/i, name: 'the pigeons', tags: ['pigeons', 'love', 'comedy'],
+    first: ['Birds of a feather flock together.'],
+    looks: [
+      {
+        see: 'He bows, turns, bows and turns. She goes on eating.',
+        like: [
+          ['a fool’s wedding'],
+          ['an ambassador', 'The ambassador of a small country.'],
+          ['a landlord', 'A mercer with a customer who has come in out of the rain.'],
+        ],
+        line: 'As pigeons bill, so wedlock would be nibbling.', from: 'ayl', tags: ['marriage', 'comedy'],
+      },
+    ],
+  },
+  kite: {
+    is: /\| .*kites?/i, name: 'the kite', tags: ['kite', 'theft'],
+    first: ['A carrion kite will never make a good hawk.'],
+    looks: [
+      {
+        see: 'It drops on the drying ground and is up again with a rag in its claws, for the nest.',
+        like: [
+          ['a thief who loves his trade'],
+          ['a bailiff', 'A bailiff. He also begins with the linen.'],
+          ['a mother-in-law', 'A bride’s mother, furnishing the new house.'],
+        ],
+        line: 'My traffic is sheets; when the kite builds, look to lesser linen.', from: 'wt', tags: ['theft', 'comedy'],
+      },
+    ],
+  },
+  raven: {
+    is: /^(bird|creature)s? \| .*\b(raven|crow|jackdaw|daw)s?\b/i, name: 'the raven', tags: ['raven', 'omen'],
+    first: ['The crow thinks her own bird the fairest.'],
+    looks: [
+      {
+        see: 'It has said one word four times from the gable, and lower each time.',
+        like: [
+          ['a wife with a plan'],
+          ['a creditor', 'A creditor under the window. He has all day.'],
+          ['a bass singer', 'The bass at Paul’s, looking for the note.'],
+        ],
+        line: 'The raven himself is hoarse that croaks the fatal entrance of Duncan under my battlements.', from: 'mac', tags: ['murder', 'omen', 'tragedy'],
+      },
+    ],
+  },
+  gull: {
+    is: /\| .*gulls?/i, name: 'the gulls', tags: ['gull', 'river', 'comedy'],
+    first: ['A gull is a bird, and also a man who has paid too much.'],
+    looks: [
+      {
+        see: 'It has been let have a fish’s head by a smaller gull, and has flown off delighted.',
+        like: [
+          ['a steward who thinks he is loved'],
+          ['a country heir', 'A country heir on his first day in Paul’s Walk.'],
+          ['a poet', 'A poet with his dedication accepted and forty shillings promised.'],
+        ],
+        line: 'And made the most notorious geck and gull that e’er invention played on? Tell me why.', from: 'tn', tags: ['trick', 'love', 'comedy'],
+      },
+    ],
+  },
+  robin: {
+    is: /\| .*robin/i, name: 'the robin', frame: 0.42, tags: ['robin', 'nature'],
+    first: ['A bird in the hand is worth two in the bush.'],
+    looks: [
+      {
+        see: 'They say the robin covers the unburied dead with leaves. This one has found a leaf.',
+        like: [
+          ['a mourner'],
+          ['a housewife', 'A housewife on the eve of a visit.'],
+          ['a sexton', 'A sexton. He is paid by the leaf.'],
+        ],
+        line: 'The ruddock would, with charitable bill … bring thee all this.', from: 'cym', cut: true, tags: ['death', 'grief', 'tragedy'],
+      },
+    ],
+  },
+  spider: {
+    is: /\| .*spider/i, name: 'the spider', frame: 0.3, tags: ['spider', 'nature'],
+    first: ['Where the bee sucks honey, the spider sucks poison.'],
+    looks: [
+      {
+        see: 'Every thread has caught the light. The fly saw the light and not the threads.',
+        like: [
+          ['a painted lady’s hair'],
+          ['a contract', 'A contract. All of it is in plain sight.'],
+          ['a compliment', 'A compliment from a man who needs a hundred pounds.'],
+        ],
+        line: 'A golden mesh t’entrap the hearts of men faster than gnats in cobwebs.', from: 'mv', tags: ['love', 'painting', 'comedy'],
+      },
+      {
+        see: 'Small, hunched and patient. Everything in the corner has been arranged to suit him.',
+        like: [
+          ['a crooked duke'],
+          ['a moneylender', 'A moneylender. He lives well, and at the edge of things.'],
+          ['a prompter', 'The book-keeper at the side of the stage. Every string comes back to him.'],
+        ],
+        line: 'Why strew’st thou sugar on that bottled spider, whose deadly web ensnareth thee about?', from: 'r3', tags: ['king', 'murder', 'history'],
+      },
+    ],
+  },
+  moth: {
+    is: /\| .*\bmoths?\b/i, name: 'the moth', frame: 0.5, tags: ['moth', 'night'],
+    first: ['The fly plays with the candle until she burns her wings.'],
+    looks: [
+      {
+        see: 'It has been burnt once tonight, and has gone back.',
+        like: [
+          ['a suitor'],
+          ['a gambler', 'A gambler. He says the candle owes him.'],
+          ['a playwright', 'A playwright, on the morning after the last one failed.'],
+        ],
+        line: 'Thus hath the candle sing’d the moth. O, these deliberate fools!', from: 'mv', tags: ['love', 'folly', 'comedy'],
+      },
+    ],
+  },
+  beetle: {
+    is: /\| .*beetle/i, name: 'the beetle', frame: 0.2, tags: ['beetle', 'nature'],
+    first: ['As blind as a beetle.'],
+    looks: [
+      {
+        see: 'A boot comes down an inch away. It stops. Then it goes on with the same journey.',
+        like: [
+          ['a condemned man’s sister, comforting him'],
+          ['a carrier', 'A carrier in October. The road was always going to be like this.'],
+          ['a bill in Parliament', 'A bill in Parliament.'],
+        ],
+        line: 'And the poor beetle that we tread upon in corporal sufferance finds a pang as great as when a giant dies.', from: 'mm', tags: ['death', 'mercy', 'tragedy'],
+      },
+      {
+        hour: [1, 2],
+        see: 'It goes over your head with a long low hum, and the whole lane seems to lie down.',
+        like: [
+          ['a bell before a murder'],
+          ['a sermon', 'A sermon in August.'],
+          ['an old man', 'A grandfather, telling it again.'],
+        ],
+        line: 'The shard-born beetle, with his drowsy hums, hath rung night’s yawning peal.', from: 'mac', tags: ['night', 'murder', 'tragedy'],
+      },
+    ],
+  },
+  toad: {
+    is: /\| .*toad/i, name: 'the toad', frame: 0.34, tags: ['toad', 'nature'],
+    first: ['Swollen as a toad.'],
+    looks: [
+      {
+        see: 'Warts, venom, and a mouth like a purse. Then he opens his eye, and it is gold.',
+        like: [
+          ['bad luck'],
+          ['a miser', 'A miser. That is where he keeps it.'],
+          ['an old abbot', 'An old abbot, asked about the Dissolution.'],
+        ],
+        line: 'Sweet are the uses of adversity, which, like the toad, ugly and venomous, wears yet a precious jewel in his head.', from: 'ayl', tags: ['exile', 'fortune', 'comedy'],
+      },
+    ],
+  },
+  wasp: {
+    is: /\| .*(wasp|windfall)/i, name: 'the wasp', frame: 0.24, tags: ['wasp', 'autumn'],
+    first: ['As angry as a wasp.'],
+    looks: [
+      {
+        see: 'It has eaten its way into the apple, and is furious with whoever shut it in.',
+        like: [
+          ['a maid with a quick tongue'],
+          ['an heir', 'An heir who has come to the end of the money.'],
+          ['a theologian', 'A theologian. The apple was a great mistake.'],
+        ],
+        line: 'If I be waspish, best beware my sting.', from: 'shr', tags: ['wit', 'love', 'comedy'],
+      },
+    ],
+  },
+  admiral: {
+    is: /\| .*(butterfly|admiral)/i, name: 'the butterfly', frame: 0.26, tags: ['butterfly', 'nature'],
+    first: ['Here today and gone tomorrow.'],
+    looks: [
+      {
+        see: 'A boy caught one like it at the gate. He let it go, ran after it, caught it, and let it go again.',
+        like: [
+          ['a general’s small son'],
+          ['a patron', 'A patron. You are the butterfly.'],
+          ['a girl with two suitors', 'A girl with two suitors and a wet afternoon.'],
+        ],
+        line: 'I saw him run after a gilded butterfly; and when he caught it he let it go again.', from: 'cor', tags: ['childhood', 'war', 'tragedy'],
+      },
+    ],
+  },
+  rat: {
+    is: /\| .*\brats?\b/i, name: 'the rat', frame: 0.42, tags: ['rat', 'night'],
+    first: ['Rats leave a falling house.'],
+    looks: [
+      {
+        see: 'It has stopped behind the sacking with one foot lifted. It is listening to you.',
+        like: [
+          ['an old counsellor behind a curtain'],
+          ['a playwright', 'You, most evenings.'],
+          ['a maidservant', 'A maidservant with a bowl of soup and no wish to go in yet.'],
+        ],
+        line: 'How now? A rat? … Dead for a ducat, dead!', from: 'ham', cut: true, tags: ['murder', 'secret', 'tragedy'],
+      },
+    ],
+  },
+  bees: {
+    is: /\| bee skeps/i, name: 'the bees', frame: 1.3, tags: ['bees', 'order'],
+    first: ['As busy as a bee.'],
+    looks: [
+      {
+        see: 'Some fetch, some build, and some stand at the door and ask the others their business.',
+        like: [
+          ['a kingdom at war'],
+          ['the Custom House', 'The Custom House. It is all done for the honey.'],
+          ['a playhouse', 'A playhouse at one o’clock.'],
+        ],
+        line: 'For so work the honey-bees, creatures that by a rule in nature teach the act of order to a peopled kingdom.', from: 'h5', tags: ['king', 'england', 'history'],
+      },
+    ],
+  },
+
+  // People at their work. A person's kind is their trade.
+  smith: {
+    is: /^(smith|farrier|founder|cutler|ironmonger|armourer)/i, name: 'the smith', person: true, tags: ['trade', 'news'],
+    first: ['Strike while the iron is hot.'],
+    looks: [
+      {
+        see: 'The iron has gone grey on the anvil. His mouth is open. The neighbour has not finished the story.',
+        like: [
+          ['bad news coming'],
+          ['a deaf husband', 'A husband who has heard his name and hopes it was not.'],
+          ['a statue', 'A carved saint, at the moment the axe came in.'],
+        ],
+        line: 'I saw a smith stand with his hammer, thus, the whilst his iron did on the anvil cool, with open mouth swallowing a tailor’s news.', from: 'jn', tags: ['war', 'rumour', 'history'],
+      },
+    ],
+  },
+  tailor: {
+    is: /tailor|botcher/i, name: 'the tailor', person: true, tags: ['trade', 'clothes', 'comedy'],
+    first: ['The tailor makes the man.'],
+    looks: [
+      {
+        see: 'He ran out to tell it with the shears in his hand. He has his slippers on the wrong feet.',
+        like: [
+          ['a rumour of invasion'],
+          ['a bridegroom', 'A bridegroom who has overslept.'],
+          ['a scholar', 'A scholar. It has been so since Tuesday.'],
+        ],
+        line: 'Standing on slippers, which his nimble haste had falsely thrust upon contrary feet.', from: 'jn', tags: ['war', 'comedy', 'history'],
+      },
+    ],
+  },
+  apothecary: {
+    is: /apothecar|grocer/i, name: 'the apothecary', person: true, tags: ['trade', 'poison'],
+    first: ['Bitter pills may have blessed effects.'],
+    looks: [
+      {
+        see: 'He has four boxes for the whole shelf. He moves them apart so that they fill it.',
+        like: [
+          ['a man who would sell anything'],
+          ['a small army', 'A small army, camped with a great many fires.'],
+          ['an old man’s teeth', 'An old man smiling carefully.'],
+        ],
+        line: 'And about his shelves a beggarly account of empty boxes, green earthen pots, bladders, and musty seeds.', from: 'rom', tags: ['poverty', 'poison', 'tragedy'],
+      },
+    ],
+  },
+  bearer: {
+    is: /water-?bearer|\| (a water butt|water tankard)|conduit/i, name: 'the water-bearer', tags: ['water', 'trade'],
+    first: ['The pot goes so long to the water that it comes home broken.'],
+    looks: [
+      {
+        see: 'A drop falls off the tankard into the basin. He could not find that drop again for a thousand pounds.',
+        like: [
+          ['a man looking for his lost brother'],
+          ['a promise', 'A promise made in Paul’s Walk.'],
+          ['a penny', 'A penny, in the hands of a son.'],
+        ],
+        line: 'I to the world am like a drop of water that in the ocean seeks another drop.', from: 'err', tags: ['twins', 'family', 'comedy'],
+      },
+    ],
+  },
+  beggar: {
+    is: /beggar|poor woman|cripple/i, name: 'the beggar', person: true, tags: ['poverty', 'mercy'],
+    first: ['Beggars should be no choosers.'],
+    looks: [
+      {
+        see: 'No shoes, and the weather turning. The coat is mostly windows.',
+        like: [
+          ['what a king never noticed'],
+          ['a church', 'A church after the reformers. The wind has the use of it.'],
+          ['a rich man', 'A rich man, seen from the far end.'],
+        ],
+        line: 'Poor naked wretches, wheresoe’er you are, that bide the pelting of this pitiless storm.', from: 'lr', tags: ['king', 'storm', 'tragedy'],
+      },
+    ],
+  },
+  soldier: {
+    is: /soldier|gunner|archer/i, name: 'the soldier', person: true, tags: ['war', 'memory'],
+    first: ['War is sweet to those who have not tried it.'],
+    looks: [
+      {
+        see: 'For a penny he will show you the scar. For twopence he will say where he got it.',
+        like: [
+          ['a saint’s day, years after'],
+          ['a relic', 'A saint’s finger. There were eleven, before King Harry.'],
+          ['a gentleman', 'A gentleman with a pedigree. It also cost about twopence.'],
+        ],
+        line: 'Then will he strip his sleeve and show his scars, and say, “These wounds I had on Crispian’s day.”', from: 'h5', tags: ['war', 'england', 'history'],
+      },
+    ],
+  },
+  constable: {
+    is: /constable|watchman|bellman|beadle|warder/i, name: 'the watchman', person: true, tags: ['law', 'comedy'],
+    first: ['Laws are like cobwebs. They catch the small flies.'],
+    looks: [
+      {
+        see: 'If a thief will not stand, he says, let him go, call the rest of the watch together, and thank God.',
+        like: [
+          ['a wise fool with a lantern'],
+          ['a doctor', 'A doctor. He also bows, and leaves the room, and is paid.'],
+          ['the Privy Council', 'The Council on the matter of Spain.'],
+        ],
+        line: 'The most peaceable way for you, if you do take a thief, is to let him show himself what he is and steal out of your company.', from: 'ado', tags: ['law', 'theft', 'comedy'],
+      },
+    ],
+  },
+  sexton: {
+    is: /sexton|searcher|mourner|grave/i, name: 'the sexton', person: true, tags: ['death'],
+    first: ['Death is common to all.'],
+    looks: [
+      {
+        see: 'He sings while he digs, and stands his ale on the last man’s stone.',
+        like: [
+          ['a prince’s first sight of a skull'],
+          ['a gardener', 'A gardener. Nothing he puts in comes up.'],
+          ['an innkeeper', 'An innkeeper. He has a bed for everyone.'],
+        ],
+        line: 'Alas, poor Yorick. I knew him, Horatio, a fellow of infinite jest, of most excellent fancy.', from: 'ham', tags: ['death', 'grief', 'tragedy'],
+      },
+    ],
+  },
+  gallant: {
+    is: /^(gentleman|gallant|rider \| a gentleman|courtier|usher)/i, name: 'the gentleman', person: true, tags: ['clothes', 'court'],
+    first: ['Fine feathers make fine birds.'],
+    looks: [
+      {
+        see: 'He sold a field for the sleeves. The hedge went on the hat.',
+        like: [
+          ['a rich man going to war'],
+          ['a snail', 'The snail again. Everything he owns is on his back.'],
+          ['a map', 'A map of Kent. You could walk from his collar to Dover.'],
+        ],
+        line: 'Bearing their birthrights proudly on their backs, to make a hazard of new fortunes here.', from: 'jn', tags: ['war', 'folly', 'history'],
+      },
+    ],
+  },
+  boy: {
+    is: /^(boy|errand boy|apprentice|prentice|child)/i, name: 'the boy', person: true, tags: ['childhood'],
+    first: ['Children and fools cannot lie.'],
+    looks: [
+      {
+        see: 'He has a fly by one wing. He means it no harm. He wants to see what it will do.',
+        like: [
+          ['the gods'],
+          ['a physician', 'A physician. He also puts it in a jar.'],
+          ['a schoolmaster', 'A schoolmaster and the verb to love.'],
+        ],
+        line: 'As flies to wanton boys are we to the gods, they kill us for their sport.', from: 'lr', tags: ['fate', 'death', 'tragedy'],
+      },
+    ],
+  },
+  girl: {
+    is: /^(girl|milkmaid|maid)/i, name: 'the girl', person: true, tags: ['childhood', 'love'],
+    first: ['Marry in haste and repent at leisure.'],
+    looks: [
+      {
+        see: 'She has asked the older one what love is like. The older one has begun with the neighbour’s curtains.',
+        like: [
+          ['a girl dressed as a boy, answering for herself'],
+          ['a lawyer', 'A lawyer asked a yes or no.'],
+          ['a map', 'An old map. There are monsters at the edges.'],
+        ],
+        line: 'She never told her love, but let concealment, like a worm i’ th’ bud, feed on her damask cheek.', from: 'tn', tags: ['love', 'secret', 'comedy'],
+      },
+    ],
+  },
+  prisoner: {
+    is: /prisoner/i, name: 'the prisoner', person: true, tags: ['prison'],
+    first: ['Hunger breaks stone walls.'],
+    looks: [
+      {
+        see: 'A hand comes through the grate, palm up. The face stays back in the dark.',
+        like: [
+          ['a king in a cell'],
+          ['a priest’s hole', 'A priest behind a chimney. It is the breathing that gives him away.'],
+          ['a plant', 'A thing grown in a cellar. It has found the one light and leans to it.'],
+        ],
+        line: 'I have been studying how I may compare this prison where I live unto the world.', from: 'r2', tags: ['king', 'solitude', 'history'],
+      },
+    ],
+  },
+  merchant: {
+    is: /^(merchant|mercer|goldsmith|vintner|citizen|woolman|draper)/i, name: 'the merchant', person: true, tags: ['money', 'sea'],
+    first: ['All is not gold that glisters.'],
+    looks: [
+      {
+        see: 'He blows on his broth, and thinks of a ship, and puts down the spoon.',
+        like: [
+          ['a storm at sea'],
+          ['a father', 'A father at the window. She said nine o’clock.'],
+          ['a bishop', 'A bishop reading the new list of bishops.'],
+        ],
+        line: 'My wind, cooling my broth, would blow me to an ague when I thought what harm a wind too great might do at sea.', from: 'mv', tags: ['money', 'fear', 'comedy'],
+      },
+    ],
+  },
+  lawyer: {
+    is: /lawyer|scrivener|^clerk/i, name: 'the lawyer', person: true, tags: ['law'],
+    first: ['The law is a bottomless pit.'],
+    looks: [
+      {
+        see: 'Three men at the tavern door are mending the kingdom. They all begin by looking at him.',
+        like: [
+          ['a rebel’s first thought'],
+          ['a fox', 'A fox at a meeting of hens.'],
+          ['a surgeon', 'A surgeon at a quarrel. He holds the coats.'],
+        ],
+        line: 'The first thing we do, let’s kill all the lawyers.', from: '2h6', tags: ['rebellion', 'comedy', 'history'],
+      },
+    ],
+  },
+  ballad: {
+    is: /ballad|singer/i, name: 'the ballad seller', person: true, tags: ['ballad', 'lies', 'comedy'],
+    first: ['A tale never loses in the telling.'],
+    looks: [
+      {
+        see: 'It was a fish, she says, and it sang, and five justices have put their hands to it.',
+        like: [
+          ['a pedlar’s best lie'],
+          ['a history', 'A history of England. It also has woodcuts.'],
+          ['a miracle', 'A miracle, reduced from sixpence.'],
+        ],
+        line: 'Here’s another ballad, of a fish that appeared upon the coast on Wednesday the fourscore of April, forty thousand fathom above water.', from: 'wt', tags: ['trick', 'song', 'comedy'],
+      },
+    ],
+  },
+  butcher: {
+    is: /^butcher|butcher’s standing/i, name: 'the butcher', tags: ['trade', 'blood'],
+    first: ['God sends meat, and the devil sends cooks.'],
+    looks: [
+      {
+        see: 'He wipes his hand before he shakes yours. It is the other hand you remember.',
+        like: [
+          ['honourable murderers'],
+          ['a barber', 'A barber. He also asks after your family.'],
+          ['a diplomat', 'A diplomat. The apron is better cut.'],
+        ],
+        line: 'Let us be sacrificers, but not butchers, Caius.', from: 'jc', tags: ['murder', 'honour', 'tragedy'],
+      },
+    ],
+  },
+  baker: {
+    is: /baker|\| loaves|bread/i, name: 'the bread', tags: ['bread', 'patience'],
+    first: ['Half a loaf is better than no bread.'],
+    looks: [
+      {
+        see: 'First the grinding, then the sifting, then the rising, then the oven. The boy wants it now.',
+        like: [
+          ['a slow courtship'],
+          ['a play', 'A play. The boy is the man who is paying for it.'],
+          ['the law', 'A suit in Chancery. You are not promised a loaf.'],
+        ],
+        line: 'He that will have a cake out of the wheat must tarry the grinding.', from: 'tro', tags: ['love', 'patience', 'comedy'],
+      },
+    ],
+  },
+  fish: {
+    is: /\b(fish|fishwife|fishmonger|oysters?|oyster-?wife|eels?|herrings?)\b/i, name: 'the fish', tags: ['fish', 'market'],
+    first: ['Fish and guests are stale in three days.'],
+    looks: [
+      {
+        see: 'The big one on the slab has a smaller one in its mouth.',
+        like: [
+          ['rich men'],
+          ['a rumour', 'A small rumour, swallowed by a better one.'],
+          ['a school', 'A grammar school, form by form.'],
+        ],
+        line: 'Why, as men do a-land; the great ones eat up the little ones.', from: 'per', tags: ['money', 'power', 'comedy'],
+      },
+    ],
+  },
+  apples: {
+    is: /\| (apples|an apple|a basket of apples|fruit|pears)|apple seller|costermonger|orange-wife/i, name: 'the apples', tags: ['fruit', 'autumn'],
+    first: ['One rotten apple spoils the rest.'],
+    looks: [
+      {
+        see: 'Red on the side she shows you.',
+        like: [
+          ['a villain with a smile'],
+          ['a portrait', 'A portrait by a man who wants to be asked back.'],
+          ['a dedication', 'A dedication to an earl.'],
+        ],
+        line: 'A goodly apple rotten at the heart. O, what a goodly outside falsehood hath!', from: 'mv', tags: ['lies', 'villain', 'comedy'],
+      },
+      {
+        see: 'Hard in August, right last week, and soft by Sunday.',
+        like: [
+          ['all of us'],
+          ['a joke', 'A joke. There was a week when it was funny.'],
+          ['a fashion', 'A fashion in hats.'],
+        ],
+        line: 'And so from hour to hour we ripe and ripe, and then from hour to hour we rot and rot, and thereby hangs a tale.', from: 'ayl', tags: ['time', 'folly', 'comedy'],
+      },
+    ],
+  },
+  herbs: {
+    is: /herbs|herb-wife|rue and wormwood/i, name: 'the herbs', tags: ['herbs', 'memory'],
+    first: ['Rue is a bitter herb.'],
+    looks: [
+      {
+        see: 'Rosemary for weddings and rosemary for burials. It is the same bunch.',
+        like: [
+          ['a girl who has lost her wits'],
+          ['a black doublet', 'A black doublet. You need only change your face.'],
+          ['a fiddler', 'A fiddler. The slow tunes are the quick ones, slowly.'],
+        ],
+        line: 'There’s rosemary, that’s for remembrance; pray love, remember.', from: 'ham', tags: ['grief', 'madness', 'tragedy'],
+      },
+    ],
+  },
+  onions: {
+    is: /onion|garlic/i, name: 'the onions', tags: ['onions', 'grief', 'comedy'],
+    first: ['Onions will make a man’s heir weep.'],
+    looks: [
+      {
+        see: 'She is chopping and crying and telling you her husband is dead. He died at Easter.',
+        like: [
+          ['a great man’s grief for his wife'],
+          ['a player', 'A player with a handkerchief and a long speech.'],
+          ['an heir', 'An heir. He has brought his own onion.'],
+        ],
+        line: 'Indeed the tears live in an onion that should water this sorrow.', from: 'ant', tags: ['marriage', 'death', 'comedy'],
+      },
+    ],
+  },
+  cask: {
+    is: /\| (cask|a butt|a hogshead|a beer barrel|a cask of beer|stoneware jug)|tapster|alehouse/i, name: 'the ale', tags: ['drink', 'comedy'],
+    first: ['When the wine is in, the wit is out.'],
+    looks: [
+      {
+        see: 'A cup gives a man the wish to dance. The next takes away his feet.',
+        like: [
+          ['a bad friend, by a porter who knows him'],
+          ['a patron', 'A patron. He gives you hope, and then a chair to wait in.'],
+          ['the stage', 'The stage. It gives you the voice of a king and the wages of a cook.'],
+        ],
+        line: 'It provokes the desire, but it takes away the performance.', from: 'mac', tags: ['drink', 'comedy', 'tragedy'],
+      },
+    ],
+  },
+  candle: {
+    is: /\| (tallow candle|a?\s?lantern|lantern)/i, name: 'the light', hour: [1, 2], frame: 1.1, tags: ['candle', 'night'],
+    first: ['He that worst may must hold the candle.'],
+    looks: [
+      {
+        see: 'It is the only light in the lane. You could walk to it from here with your eyes half shut.',
+        like: [
+          ['a good deed'],
+          ['an alehouse', 'An alehouse. More men have found their way by it than by the Pole Star.'],
+          ['a wife’s patience', 'A wife who has not gone to bed yet.'],
+        ],
+        line: 'How far that little candle throws his beams! So shines a good deed in a naughty world.', from: 'mv', tags: ['goodness', 'night', 'comedy'],
+      },
+      {
+        see: 'It leans, and catches, and leans again. Somebody ought to shut the door.',
+        like: [
+          ['a player’s hour'],
+          ['an old man', 'An old man telling you he is better.'],
+          ['a secret', 'A secret. It only wants a breath.'],
+        ],
+        line: 'Out, out, brief candle! Life’s but a walking shadow; a poor player, that struts and frets his hour upon the stage, and then is heard no more.', from: 'mac', tags: ['death', 'theatre', 'tragedy'],
+      },
+    ],
+  },
+  moon: {
+    is: /\| the moon/i, name: 'the moon', hour: [2], tags: ['moon', 'night', 'love'],
+    first: ['The moon is made of a green cheese.'],
+    looks: [
+      {
+        see: 'Not the shape she was on Thursday. She will not keep still long enough to be sworn by.',
+        like: [
+          ['a lover’s oath'],
+          ['a fashion', 'The fashion in sleeves.'],
+          ['a theatre company', 'A company of players. Whole at midsummer, and down to a thin edge by winter.'],
+        ],
+        line: 'O swear not by the moon, th’inconstant moon, that monthly changes in her circled orb.', from: 'rom', tags: ['love', 'night', 'tragedy'],
+      },
+    ],
+  },
+  sunset: {
+    is: /\| the sunset/i, name: 'the evening', hour: [1], tags: ['evening', 'time'],
+    first: ['A red evening and a grey morning make a fair day.'],
+    looks: [
+      {
+        see: 'The river is gold for as long as it takes you to say so.',
+        like: [
+          ['a man past his best, to someone young'],
+          ['a full house', 'The last full house in June, before they shut the doors.'],
+          ['a rich uncle', 'A rich uncle. Everyone has come to look.'],
+        ],
+        line: 'In me thou seest the twilight of such day, as after sunset fadeth in the west.', from: 'son', tags: ['love', 'time', 'verse'],
+      },
+    ],
+  },
+  rain: {
+    is: /\| the rain/i, name: 'the rain', rain: true, tags: ['rain', 'weather'],
+    first: ['After rain comes fair weather.'],
+    looks: [
+      {
+        see: 'It comes down on the thief’s roof as softly as on the church.',
+        like: [
+          ['a pardon'],
+          ['gossip', 'Gossip. It gets in at the corners.'],
+          ['a tax', 'A tax, except that it falls on the rich.'],
+        ],
+        line: 'It droppeth as the gentle rain from heaven upon the place beneath.', from: 'mv', tags: ['mercy', 'law', 'comedy'],
+      },
+      {
+        see: 'It rained on the way there and it rained on the way home. A man behind you is singing about it.',
+        like: [
+          ['a fool’s last song'],
+          ['a marriage', 'A long marriage. There were some dry days in August.'],
+          ['a Lent sermon', 'A Lent sermon. It is good for the ground.'],
+        ],
+        line: 'With hey, ho, the wind and the rain … for the rain it raineth every day.', from: 'tn', cut: true, tags: ['song', 'melancholy', 'comedy'],
+      },
+    ],
+  },
+  river: {
+    is: /\| the thames|^boat \|/i, name: 'the tide', frame: 7, tags: ['river', 'fortune'],
+    first: ['Time and tide tarry for no man.'],
+    looks: [
+      {
+        see: 'It would have carried him to Greenwich. He stopped to do up his shoe, and now he must row.',
+        like: [
+          ['a chance in war'],
+          ['a feast', 'A feast. He has come in with the cheese.'],
+          ['a proposal', 'A proposal of marriage. She said yes on Tuesday, to someone else.'],
+        ],
+        line: 'There is a tide in the affairs of men, which, taken at the flood, leads on to fortune.', from: 'jc', tags: ['war', 'fortune', 'tragedy'],
+      },
+      {
+        see: 'Some great person’s barge goes by. For a moment every fishmonger on the wharf smells of roses.',
+        like: [
+          ['a queen of Egypt'],
+          ['a wedding', 'Another family’s wedding, heard through a wall.'],
+          ['a bishop', 'A bishop visiting the poor.'],
+        ],
+        line: 'The barge she sat in, like a burnished throne, burned on the water.', from: 'ant', tags: ['queen', 'love', 'tragedy'],
+      },
+    ],
+  },
+  tree: {
+    is: /^(fruit )?tree \|/i, name: 'the tree', frame: 5, tags: ['tree', 'autumn'],
+    first: ['A tree is known by its fruit.'],
+    looks: [
+      {
+        see: 'A few leaves are left at the top. The boughs are black and shaking, and you can see right through.',
+        like: [
+          ['an abbey after King Harry'],
+          ['a head of hair', 'Your own head, in another ten years.'],
+          ['a playhouse', 'A playhouse in plague time.'],
+        ],
+        line: 'Bare ruined choirs, where late the sweet birds sang.', from: 'son', tags: ['time', 'ruin', 'verse'],
+      },
+    ],
+  },
+  weeds: {
+    is: /nettles and docks|weeds/i, name: 'the weeds', frame: 1.2, tags: ['weeds', 'garden'],
+    first: ['Ill weeds grow apace.'],
+    looks: [
+      {
+        see: 'There was a bed here once, with box round it. You can still find the corner.',
+        like: [
+          ['the world, to a prince in black'],
+          ['a memory', 'Your grandfather, trying for a name.'],
+          ['a play', 'A play after the clown has been at it.'],
+        ],
+        line: '’Tis an unweeded garden that grows to seed; things rank and gross in nature possess it merely.', from: 'ham', tags: ['melancholy', 'court', 'tragedy'],
+      },
+    ],
+  },
+  marigold: {
+    is: /marigold/i, name: 'the marigolds', frame: 0.6, tags: ['flowers', 'garden'],
+    first: ['As yellow as gold.'],
+    looks: [
+      {
+        see: 'It shut last evening with the sun, and has opened this morning with water in it.',
+        like: [
+          ['a shepherdess giving flowers'],
+          ['a shop', 'A shop with a good reason to be shut.'],
+          ['a maid of honour', 'A maid of honour. She was told to look pleased.'],
+        ],
+        line: 'The marigold, that goes to bed with th’ sun and with him rises weeping.', from: 'wt', tags: ['love', 'pastoral', 'comedy'],
+      },
+    ],
+  },
+  washing: {
+    is: /linen drying|\| washing|laundress|whitster/i, name: 'the washing', tags: ['linen', 'comedy'],
+    first: ['As white as snow.'],
+    looks: [
+      {
+        see: 'Two sheets, a shirt and a smock on the hedge, and nobody watching them.',
+        like: [
+          ['a rogue’s holiday'],
+          ['ghosts', 'Ghosts. The smock is the most frightening.'],
+          ['a family', 'A family with nobody in it.'],
+        ],
+        line: 'The white sheet bleaching on the hedge, with, hey! the sweet birds, O, how they sing!', from: 'wt', tags: ['theft', 'song', 'comedy'],
+      },
+      {
+        see: 'Two men go by with the buck-basket between them. It is heavy for linen.',
+        like: [
+          ['a fat lover, escaping'],
+          ['a coffin', 'A coffin, on the way to a cheaper parish.'],
+          ['a Christmas box', 'A present. Nobody will say from whom.'],
+        ],
+        line: 'If he be of any reasonable stature, he may creep in here; and throw foul linen upon him, as if it were going to bucking.', from: 'wiv', tags: ['trick', 'love', 'comedy'],
+      },
+    ],
+  },
+  paper: {
+    is: /^writing \|/i, name: 'the paper', frame: 0.6, tags: ['writing'],
+    first: ['Pens may blot, but they cannot blush.'],
+    looks: [
+      {
+        see: 'A clean sheet. Fourpence a quire, and anything might be on it.',
+        like: [
+          ['a poet’s airy nothing'],
+          ['fresh snow', 'Fresh snow in the yard. You would rather someone else went first.'],
+          ['a witness', 'A witness who has been told to say nothing.'],
+        ],
+        line: 'The poet’s pen turns them to shapes, and gives to airy nothing a local habitation and a name.', from: 'mnd', tags: ['poet', 'dream', 'comedy'],
+      },
+    ],
+  },
+  glove: {
+    is: /glover|leather-seller|haberdasher|shoemaker|cobbler/i, name: 'the leather', person: true, tags: ['trade', 'wit', 'comedy'],
+    first: ['There is nothing like leather.'],
+    looks: [
+      {
+        see: 'It is kidskin. He turns it inside out over his thumb, and the seams are as neat as the front.',
+        like: [
+          ['a sentence, to a good wit'],
+          ['a courtier', 'A courtier. He goes on either hand.'],
+          ['your father', 'Your father at his bench in Henley Street. He never could leave a seam alone.'],
+        ],
+        line: 'A sentence is but a chev’ril glove to a good wit. How quickly the wrong side may be turned outward!', from: 'tn', tags: ['wit', 'comedy'],
+      },
+    ],
+  },
+  dyer: {
+    is: /dyer|clothworker|bolts of cloth|lengths of silk|weaver/i, name: 'the cloth', tags: ['cloth', 'trade'],
+    first: ['Cut your coat after your cloth.'],
+    looks: [
+      {
+        see: 'The dyer who brought it is blue to the elbow. He washes before he eats, and the bread is blue.',
+        like: [
+          ['a player and his trade'],
+          ['a spy', 'A spy who has been too long at it.'],
+          ['a gambler', 'A gambler. It never comes off the fingers.'],
+        ],
+        line: 'My nature is subdued to what it works in, like the dyer’s hand.', from: 'son', tags: ['theatre', 'shame', 'verse'],
+      },
+    ],
+  },
+  stocks: {
+    is: /\| the stocks/i, name: 'the stocks', tags: ['law', 'fortune'],
+    first: ['Pride goes before, and shame comes after.'],
+    looks: [
+      {
+        see: 'There is a place worn in the wood where a hundred heels have been. They all went home afterwards.',
+        like: [
+          ['Fortune’s wheel, at the bottom'],
+          ['a school bench', 'A school bench. The learning goes in at the same end.'],
+          ['a marriage bed', 'A marriage bed, according to the man in the alehouse.'],
+        ],
+        line: 'Fortune, good night: smile once more, turn thy wheel!', from: 'lr', tags: ['fortune', 'servant', 'tragedy'],
+      },
+    ],
+  },
+  shut: {
+    is: /^house.* \| .*(shut.?up|red cross|visited)|\| a shut/i, name: 'the shut-up house', tags: ['plague', 'death'],
+    first: ['Lord have mercy upon us.'],
+    looks: [
+      {
+        see: 'A cross on the door, a watchman on the step, and at the top window a child looking for anyone it knows.',
+        like: [
+          ['a letter that was never delivered'],
+          ['a playhouse', 'A playhouse with the bill still up.'],
+          ['a ship', 'A ship in sight of land that may not come in.'],
+        ],
+        line: 'Where the infectious pestilence did reign, seal’d up the doors, and would not let us forth.', from: 'rom', tags: ['plague', 'fate', 'tragedy'],
+      },
+    ],
+  },
+  football: {
+    is: /\| a football/i, name: 'the football', frame: 1, tags: ['game', 'comedy'],
+    first: ['It is all in the game.'],
+    looks: [
+      {
+        see: 'Kicked by one side and then by the other, and everybody cheering.',
+        like: [
+          ['a servant with two masters'],
+          ['a new play', 'A new play, among friends.'],
+          ['Scotland', 'Scotland, between France and us.'],
+        ],
+        line: 'Am I so round with you, as you with me, that like a football you do spurn me thus?', from: 'err', tags: ['servant', 'twins', 'comedy'],
+      },
+    ],
+  },
+  bowls: {
+    is: /\| (a bowl|the jack|a bowling alley)$/i, name: 'the bowls', frame: 1.4, tags: ['game', 'thought'],
+    first: ['He that bowls must stoop.'],
+    looks: [
+      {
+        see: 'It was running straight for the jack until it met something in the grass too small to see.',
+        like: [
+          ['a thought at midnight'],
+          ['a bill in the Lords', 'A bill in the Lords. Nobody opposed it.'],
+          ['a first line', 'The first line of a play, on the way to the second.'],
+        ],
+        line: 'To sleep, perchance to dream—ay, there’s the rub.', from: 'ham', tags: ['death', 'dream', 'tragedy'],
+      },
+    ],
+  },
+  player: {
+    is: /^(?!player and poet).*\bplayers?\b/i, name: 'the player', person: true, tags: ['theatre'],
+    first: ['All the world is a stage. Everybody says so.'],
+    looks: [
+      {
+        see: 'The playhouses have been shut since summer. He bows to you as the Duke of Milan, and asks for twopence.',
+        like: [
+          ['one man in seven ages'],
+          ['a king in exile', 'A king in exile. The manners are the last thing to go.'],
+          ['a scarecrow', 'A scarecrow in October. The clothes have outlasted the harvest.'],
+        ],
+        line: 'And one man in his time plays many parts, his acts being seven ages.', from: 'ayl', tags: ['theatre', 'time', 'comedy'],
+      },
+    ],
+  },
+  queen: {
+    is: /elizabeth/i, name: 'the Queen', person: true, tags: ['court', 'queen'],
+    first: ['God save the Queen.'],
+    looks: [
+      {
+        see: 'They all kneel, so nobody sees her put her hand to the back of the chair.',
+        like: [
+          ['a king who cannot sleep'],
+          ['a candle at noon', 'A candle at noon. Nobody will be the one to say so.'],
+          ['a painting', 'A painting. There are orders about who may finish it.'],
+        ],
+        line: 'Uneasy lies the head that wears a crown.', from: '2h4', tags: ['king', 'age', 'history'],
+      },
+    ],
+  },
+
+  // Books on the stalls. Each of these is a book he is known or thought to
+  // have used, and it was in print by October 1593.
+  romeus: {
+    is: /romeus and juliet/i, name: 'an old poem of two lovers', frame: 0.5, tags: ['book', 'love'],
+    first: ['An old tale. They die.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'Two lovers at Verona, and a feud. The poem takes the better part of a year over it.',
+        like: [
+          ['Give them less than a week'],
+          ['Let them live', 'Let them live, and marry, and quarrel about money. It is a comedy after all.'],
+          ['Blame the friar', 'Blame the friar, as the poem does. The yard would like that, and it would be a smaller play.'],
+        ],
+        line: 'A pair of star-cross’d lovers take their life.', from: 'rom', tags: ['love', 'fate', 'tragedy'],
+      },
+    ],
+  },
+  holinshed: {
+    is: /holinshed/i, name: 'the Chronicles', frame: 0.6, tags: ['book', 'king', 'history'],
+    first: ['A great many kings, in order.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'A Scottish lord meets three women on the road. They tell him his future, and he believes them. It is half a page.',
+        like: [
+          ['Give him a wife'],
+          ['Cut the women', 'Cut the women. Then he has only himself to blame, and nobody to look at.'],
+          ['Set it in Kent', 'Set it in Kent, where people know the roads.'],
+        ],
+        line: 'Yet do I fear thy nature; it is too full o’ th’ milk of human kindness to catch the nearest way.', from: 'mac', tags: ['marriage', 'murder', 'tragedy'],
+      },
+      {
+        see: 'An old British king divides his land among his daughters. In Holinshed he gets it back.',
+        like: [
+          ['Do not let him get it back'],
+          ['Give him a son', 'Give him a sensible son. It would be over by the second act.'],
+          ['Make him wise', 'Make him wise from the start. Then he would not do it.'],
+        ],
+        line: 'How sharper than a serpent’s tooth it is to have a thankless child!', from: 'lr', tags: ['family', 'king', 'tragedy'],
+      },
+    ],
+  },
+  plutarch: {
+    is: /noble grecians/i, name: 'Plutarch’s Lives', frame: 0.6, tags: ['book', 'rome', 'history'],
+    first: ['Great men, two by two.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'They have stabbed him at the foot of a statue. Then two men make a speech over him, and the city goes with the second.',
+        like: [
+          ['Write both speeches'],
+          ['Begin with the stabbing', 'Begin with the stabbing, and spend four acts being sorry.'],
+          ['Keep them silent', 'Keep them silent and let the statue speak.'],
+        ],
+        line: 'Friends, Romans, countrymen, lend me your ears; I come to bury Caesar, not to praise him.', from: 'jc', tags: ['speech', 'crowd', 'tragedy'],
+      },
+    ],
+  },
+  ovid: {
+    is: /ovid|metamorphos/i, name: 'Golding’s Ovid', frame: 0.5, tags: ['book', 'love'],
+    first: ['Everyone turns into something.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'Two lovers talk through a hole in a wall. Then there is a lion, and a mistake about a veil.',
+        like: [
+          ['Give it to weavers and joiners to act'],
+          ['Play it straight', 'Play it straight. Somebody in the yard will laugh at the wall.'],
+          ['Cut the lion', 'Cut the lion. The ladies would thank you.'],
+        ],
+        line: 'The most lamentable comedy and most cruel death of Pyramus and Thisbe.', from: 'mnd', tags: ['theatre', 'comedy'],
+      },
+    ],
+  },
+  rosalynde: {
+    is: /rosalynde/i, name: 'Lodge’s Rosalynde', frame: 0.5, tags: ['book', 'pastoral'],
+    first: ['Shepherds, sighing in turn.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'A girl in boy’s clothes meets her own lover in a forest, and he does not know her.',
+        like: [
+          ['Let her teach him how to love'],
+          ['Tell him at once', 'Tell him at once, and use the forest for something else.'],
+          ['Add a lion', 'Add a lion. Lodge has one. It does not help.'],
+        ],
+        line: 'Men have died from time to time, and worms have eaten them, but not for love.', from: 'ayl', tags: ['love', 'disguise', 'comedy'],
+      },
+    ],
+  },
+  scot: {
+    is: /discovery of witchcraft/i, name: 'Scot on witchcraft', frame: 0.5, tags: ['book', 'fairies'],
+    first: ['There are no such things. He gives five hundred pages of them.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'Robin Goodfellow, who swept the house at midnight for a bowl of milk. Scot says that nobody fears him now.',
+        like: [
+          ['Let him do the talking'],
+          ['Prove Scot right', 'Prove Scot right. A play in which nothing happens in the night.'],
+          ['Hang the milkmaid', 'Hang the milkmaid. It has been done, and lately.'],
+        ],
+        line: 'Shall we their fond pageant see? Lord, what fools these mortals be!', from: 'mnd', tags: ['dream', 'love', 'comedy'],
+      },
+    ],
+  },
+  bright: {
+    is: /treatise of melancholy/i, name: 'a book on melancholy', frame: 0.5, tags: ['book', 'melancholy'],
+    first: ['It is the black bile.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'The melancholy man, says Bright, is doubtful before he acts, and slow, and afterwards sorry.',
+        like: [
+          ['Make him a prince with something to do'],
+          ['Cure him', 'Cure him in the second act with borage and cheerful company.'],
+          ['Make him the clown', 'Make him the clown. All the good ones are.'],
+        ],
+        line: 'How weary, stale, flat, and unprofitable seem to me all the uses of this world!', from: 'ham', tags: ['court', 'death', 'tragedy'],
+      },
+    ],
+  },
+  arcadia: {
+    is: /arcadia/i, name: 'Sidney’s Arcadia', frame: 0.6, tags: ['book', 'pastoral'],
+    first: ['A gentleman’s book. There is a great deal of it.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'In the middle of it a blind king is led along a cliff in the rain by the son he wronged.',
+        like: [
+          ['Keep it for another old man’s story'],
+          ['Give him back his sight', 'Give him back his sight. Sidney’s sister would prefer it.'],
+          ['Lose the rain', 'Lose the rain. You cannot do rain in the afternoon.'],
+        ],
+        line: 'I have no way, and therefore want no eyes; I stumbled when I saw.', from: 'lr', tags: ['family', 'king', 'tragedy'],
+      },
+    ],
+  },
+  scotland: {
+    is: /news from scotland/i, name: 'the news from Scotland', frame: 0.5, tags: ['book', 'witches'],
+    first: ['Witches. They confessed to all of it.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'Two hundred of them put to sea in sieves, it says, to drown the King of Scots.',
+        like: [
+          ['Give one of them a grudge'],
+          ['Count them again', 'Count them again. It was nearer sixty, and they had wine.'],
+          ['Save the king', 'Save the king. He would like that, if he were ever our king.'],
+        ],
+        line: 'But in a sieve I’ll thither sail, and, like a rat without a tail, I’ll do, I’ll do, and I’ll do.', from: 'mac', tags: ['witch', 'sea', 'tragedy'],
+      },
+    ],
+  },
+  euphues: {
+    is: /euphues/i, name: 'Euphues', frame: 0.5, tags: ['book', 'wit'],
+    first: ['Everybody wrote like this for ten years.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'Every sentence has a weight at each end, and a plant or an animal in the middle.',
+        like: [
+          ['Put it in a fat man’s mouth'],
+          ['Write like it', 'Write like it. It is very good for the arms.'],
+          ['Pity him', 'Pity Lyly. He has been waiting on the Queen for a place since he wrote it.'],
+        ],
+        line: 'For though the camomile, the more it is trodden on, the faster it grows, yet youth, the more it is wasted, the sooner it wears.', from: '1h4', tags: ['drink', 'king', 'comedy'],
+      },
+    ],
+  },
+  groatsworth: {
+    is: /groatsworth/i, name: 'Greene’s last pamphlet', frame: 0.5, tags: ['book', 'envy'],
+    first: ['An upstart crow. That is you.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'An upstart crow, he calls you, beautified with our feathers. He has been dead a year, and it still sells.',
+        like: [
+          ['Remember one word of it'],
+          ['Buy every copy', 'Buy every copy. Then they would print more.'],
+          ['Answer him', 'Answer him. The dead always have the last word, and he has had his.'],
+        ],
+        line: 'That’s an ill phrase, a vile phrase; ‘beautified’ is a vile phrase.', from: 'ham', tags: ['envy', 'wit', 'comedy'],
+      },
+    ],
+  },
+  tamburlaine: {
+    is: /tamburlaine/i, name: 'Tamburlaine', frame: 0.5, tags: ['book', 'marlowe'],
+    first: ['The loudest book on the stall.'],
+    ask: 'What do you owe him?',
+    looks: [
+      {
+        see: 'It does not say who wrote it. Everyone knows. Kit Marlowe has been dead since the end of May.',
+        like: [
+          ['One line, with his own words in it'],
+          ['An elegy', 'An elegy. Somebody better born will want to write that.'],
+          ['Five shillings', 'Five shillings. He would not have paid it either.'],
+        ],
+        line: 'Dead shepherd, now I find thy saw of might: ‘Who ever loved that loved not at first sight?’', from: 'ayl', tags: ['grief', 'love', 'verse'],
+      },
+    ],
+  },
+  essais: {
+    is: /\| essais/i, name: 'Montaigne’s Essays', frame: 0.5, tags: ['book', 'french'],
+    first: ['A Frenchman, on himself.'],
+    ask: 'What would you do with it?',
+    looks: [
+      {
+        see: 'There is a country over the sea, he says, with no magistrates, no riches, no contracts and no work.',
+        like: [
+          ['Strand an old lord there'],
+          ['Move there', 'Move there. There would be nobody to charge for admission.'],
+          ['Show it to the Mayor', 'Show it to the Lord Mayor. He could say which of the four he would miss.'],
+        ],
+        line: 'No kind of traffic would I admit; no name of magistrate; letters should not be known.', from: 'tmp', tags: ['island', 'power', 'comedy'],
+      },
+    ],
+  },
+  venus: {
+    is: /venus and adonis/i, name: 'your own book', frame: 0.5, tags: ['book', 'love'],
+    first: ['Your own. Sixpence.'],
+    looks: [
+      {
+        see: 'A clerk has read eleven pages standing up. He sets it back with the edges straight, so that nobody will know.',
+        like: [
+          ['a first child'],
+          ['a daughter', 'A daughter seen dancing. You would like to know with whom.'],
+          ['a confession', 'A confession, set in a very clear type.'],
+        ],
+        line: 'But if the first heir of my invention prove deformed, I shall be sorry it had so noble a godfather.', from: 'ven', tags: ['writing', 'patron', 'verse'],
+      },
+    ],
+  },
+  book: {
+    is: /^book/i, name: 'the books', frame: 0.7, tags: ['book'],
+    first: ['Of making many books there is no end.'],
+    looks: [],
+  },
+}
+
+// The subject a thing in the world belongs to, or null. `thing` is its card.
+const known = new WeakMap()
+export function subjectOf(thing) {
+  let found = known.get(thing)
+  if (found !== undefined) return found
+  const text = thing.kind + ' | ' + thing.name
+  // A painted Crow over a door is not a crow.
+  found = thing.kind === 'Sign' ? null : Object.keys(subjects).find((key) => subjects[key].is.test(text)) || null
+  known.set(thing, found)
+  return found
+}

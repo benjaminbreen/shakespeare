@@ -9,18 +9,6 @@ const finds = {
     kind: 'observation',
     tags: ['parrot', 'debt', 'comedy', 'voice'],
   },
-  snail: {
-    title: 'A tenant who owns his house',
-    text: 'A snail goes over a leaf, dragging a gleam of silver. The slowest tenant in the parish is the only one who needs no landlord.',
-    kind: 'observation',
-    tags: ['snail', 'home', 'pastoral', 'nature'],
-  },
-  whisper: {
-    title: 'A bridegroom sewn into a coat',
-    text: 'Nan whispered to Isabel at the pump, “She sewed the silver in his lining.” “And did he marry her?” “No, but his brother borrowed the coat.”',
-    kind: 'voice',
-    tags: ['secret', 'disguise', 'marriage', 'comedy', 'silver'],
-  },
   chest: {
     title: 'The wrong twin',
     text: 'In a playbook tucked beneath the linen, the twins exchange caps at a hanging. A hand in the margin asks, “Which of them does the mother kiss?”',
@@ -38,22 +26,6 @@ export function flight(t) {
     z: 1.7 + 1.86 * sin(a),
     yaw: atan2(5.85 * sin(a), 1.86 * cos(a)),
   }
-}
-
-export function overheard(p, a, b, quiet) {
-  const sees = (eye, other) => {
-    const x = p.x - eye.x,
-      z = p.z - eye.z
-    const dx = other.x - eye.x,
-      dz = other.z - eye.z
-    return x * dx + z * dz > 0.62 * hypot(dx, dz) * hypot(x, z)
-  }
-  const range = min(hypot(p.x - a.x, p.z - a.z), hypot(p.x - b.x, p.z - b.z))
-  if (range > 6.25) return ''
-  if (range > 3.85) return 'near'
-  if (!quiet) return 'noisy'
-  if (range < 1.1 || sees(a, b) || sees(b, a)) return 'seen'
-  return 'clear'
 }
 
 function bend(will, amount, time, pace, cover = 0) {
@@ -121,17 +93,14 @@ export function installField({
   openWill,
   market,
   findTone,
+  observe,
 }) {
-  const hud = fieldHud(key)
-  const { root, bird, wings, birdShade, snail, feelers, snailShade, coffer, lid } = makeFinds(T)
+  const hud = fieldHud(key, !!observe)
+  const { root, bird, wings, birdShade, coffer, lid } = makeFinds(T)
   const glint = glints(T, root)
   const birdStar = glint.marker(),
-    shellStar = glint.marker(),
-    chestStar = glint.marker(),
-    whisperStar = glint.marker()
-  const aim = new T.Object3D(),
-    point = new T.Vector3(),
-    whisperer = new T.Vector3()
+    chestStar = glint.marker()
+  const point = new T.Vector3()
   root.name = 'Commonplace encounters'
   root.visible = false
   scene.add(root)
@@ -142,8 +111,6 @@ export function installField({
     blocked = true
   let cover = 0,
     crouch = 0,
-    focus = 0,
-    listen = 0,
     clock = 0,
     opened = has('chest') ? 1 : 0
   let cast, pair
@@ -153,9 +120,9 @@ export function installField({
     if (code === 'KeyL') openBook()
     else if (code === 'KeyU') openDesk()
     else if (code === 'KeyI') openWill()
+    else if (code === 'KeyF' && observe) observe()
     else if (!allowed) return false
     else if (code === 'KeyZ') stance = stance === 'sneak' ? '' : 'sneak'
-    else if (code === 'KeyP' && root.visible) stance = stance === 'look' ? '' : 'look'
     else if (code === 'Escape' && stance) stance = ''
     else if (code === 'Enter' && prompt) keep(prompt)
     else return false
@@ -164,22 +131,18 @@ export function installField({
 
   function keep(id) {
     if (has(id)) return
-    if (id === 'snail') {
-      glint.burst(point.copy(snail.position).setY(0.1), false, 0.18)
-      stance = ''
-    } else if (id === 'parrot') glint.burst(bird.position)
+    if (id === 'parrot') glint.burst(bird.position)
     else if (id === 'chest') glint.burst(point.copy(coffer.position).setY(0.36))
-    else if (id === 'whisper') glint.burst(point.set(pair.a.x, 1.8, pair.a.z))
     prompt = ''
     collect(
       {
         id,
         place: 'St Helen’s',
         source: 'Imagined encounter',
-        rarity: id === 'snail' ? 'common' : 'rare',
+        rarity: 'rare',
         ...finds[id],
       },
-      id === 'parrot' || id === 'whisper' ? 'quiet' : undefined,
+      id === 'parrot' ? 'quiet' : undefined,
     )
   }
 
@@ -190,7 +153,6 @@ export function installField({
       pair.free(pair.b)
     }
     pair = null
-    listen = 0
   }
 
   // Nan at the pump and Isabel beside her whisper until Will overhears
@@ -204,25 +166,14 @@ export function installField({
     frame.hold(b, -19.56, 8.3, a)
   }
 
-  function eavesdrop(p, dt, quiet) {
-    whisperStar(null, 0, clock, 0, false)
-    if (has('whisper')) release()
-    if (!pair) return ''
-    const { a: first, b: second } = pair
-    const d = hypot(first.x - p.x, first.z - p.z)
-    whisperStar(whisperer.set(first.x, 0, first.z), 2.07, clock, 0.59, d < 22)
-    const state = overheard(p, first, second, quiet)
-    listen = state === 'clear' ? listen + dt : 0
-    if (listen >= 1.65) {
-      keep('whisper')
+  // Their talk, for Will to listen to (src/ideas/listen.js).
+  function talks() {
+    if (has('whisper') || !root.visible) return market?.talks() || []
+    if (!pair) return []
+    return [{ choices: ['whisper'], two: [pair.a, pair.b], done: () => {
+      glint.burst(point.set(pair.a.x, 1.8, pair.a.z))
       release()
-      return ''
-    }
-    if (state === 'noisy') return 'They hear you. Sneak up to the pump.'
-    if (state === 'seen') return 'They see you. Slip out to one side.'
-    if (state === 'near') return 'Sneak closer to hear the whisper.'
-    if (listen) return listen < 0.82 ? '“She sewed the silver…”' : '“…in his lining.”'
-    return ''
+    } }]
   }
 
   function update(frame) {
@@ -238,7 +189,6 @@ export function installField({
       cast = residents
       if (helen && cast) stage(frame)
     }
-    const trading = !!frame.city && !district.roomAt(p.x, p.z)
     const household = district?.house?.active
     const close = helen && !household && !district.roomAt(p.x,p.z)
     allowed = !ride && !(helen && district.roomAt(p.x,p.z)?.key === 'chamber')
@@ -247,7 +197,7 @@ export function installField({
     if (!allowed || blocked) {
       if (!allowed || !canHide) {
         stance = ''
-        cover = crouch = focus = listen = 0
+        cover = crouch = 0
       }
       if (blocked) hud.hide()
       else hud.show(false, '')
@@ -255,7 +205,6 @@ export function installField({
     }
 
     if (frame.city) {
-      if (stance === 'look') stance = ''
       const w = frame.city.world.will
       const quiet = !!stance && !w.motion.air && !w.motion.climb
       crouch += ((quiet ? 1 : 0) - crouch) * (1 - Math.exp(-dt * 13))
@@ -263,9 +212,8 @@ export function installField({
         bend(will, crouch, frame.t, w.speed)
         cam.position.y -= 0.21 * crouch
       }
-      const { message, amount } = market.listen(frame, trading && quiet && w.y<.15 && w.speed < 1.45)
       if (hidden) hud.hide()
-      else hud.show(true, stance, frame.filching || (message && frame.city.moves.guide()) ? '' : message, '', false, amount, false)
+      else hud.show(true, stance)
       return
     }
     clock += dt
@@ -278,15 +226,13 @@ export function installField({
       cam.position.y = max(0.18, cam.position.y - 0.24 * crouch)
     }
     if (district?.yard || (!household && !close)) {
-      stance = stance === 'sneak' ? stance : ''
       if (hidden) hud.hide()
-      else hud.show(true, stance, '', '', false, 0, false)
+      else hud.show(true, stance)
       return
     }
     if (household) {
-      if (stance === 'look') stance = ''
       if (hidden) hud.hide()
-      else hud.show(true, stance, frame.filching ? '' : district.house.message, '', false, district.house.progress, false)
+      else hud.show(true, stance, frame.filching ? '' : district.house.message, '', district.house.progress)
       return
     }
     const range = (v) => hypot(p.x - v.x, p.z - v.z)
@@ -310,47 +256,15 @@ export function installField({
     const boxRange = range(coffer.position)
     chestStar(coffer.position, 0.688, clock, 0.45, unopened && boxRange < 5.45)
 
-    snail.position.set(-29 + 0.197 * sin(clock * 0.26), 0.004, 3.3 + 0.04 * sin(clock * 0.74))
-    snail.rotation.y = 0.13 * sin(clock * 0.37)
-    feelers.rotation.z = 0.114 * sin(clock * 2.52)
-    snailShade.position.copy(snail.position).setY(0.008)
-    const looking = stance === 'look' && !air
-    const gap = range(snail.position)
-    const lock = looking && gap < 4.26 && !has('snail') && hypot(traveller.vx, traveller.vz) < 0.3
-    focus += ((lock ? 1 : 0) - focus) * (1 - Math.exp(-dt * 6.5))
-    shellStar(snail.position, 0.38, clock, 0.29, looking && gap < 12 && focus < 0.45 && !has('snail'))
-    if (focus > 0.005) {
-      const close = snail.position
-      const distance = max(0.46, 0.193 / (Math.tan((cam.fov * PI) / 360) * cam.aspect))
-      aim.position.set(close.x + 0.165 * distance, 0.071 + 0.33 * distance, close.z + distance)
-      aim.lookAt(point.set(close.x + 0.019, 0.071, close.z))
-      // A camera points along its local -Z axis.
-      aim.rotateY(PI)
-      cam.position.lerp(aim.position, focus)
-      cam.quaternion.slerp(aim.quaternion, focus)
-      if (focus > 0.12) will.root.visible = false
-    }
-
-    const words = eavesdrop(p, dt, quiet)
+    if (has('whisper')) release()
     let message = '',
       action = ''
-    if (lock && focus > 0.93) {
-      prompt = 'snail'
-      action = 'Keep the snail'
-    } else if (unopened && boxRange < 1.8 && !air) {
+    if (unopened && boxRange < 1.8 && !air) {
       prompt = 'chest'
       action = 'Open the coffer'
-    } else if (words) message = words
-    else if (looking && !lock && !has('snail'))
-      message =
-        gap < 4.26 ? 'Stand still to look closer.' : 'Scan the ground between the green door and the ash.'
-    else if (bird.visible && range(bird.position) < 5.85 && (!looking || has('snail')))
-      message = 'Jump into the parrot’s path.'
-    else if (looking && has('snail') && !has('whisper')) message = 'Voices carry from the parish pump.'
-    else if (looking && has('snail') && unopened) message = 'Something gleams beneath the washing.'
-    else if (looking && has('snail') && !bird.visible) message = 'You have kept all four finds in the close.'
+    } else if (bird.visible && range(bird.position) < 5.85) message = 'Jump into the parrot’s path.'
     if (hidden) hud.hide()
-    else hud.show(true, stance, frame.filching ? '' : message, action, prompt === 'snail', listen / 1.65)
+    else hud.show(true, stance, frame.filching ? '' : message, action)
   }
 
   function dispose() {
@@ -370,6 +284,8 @@ export function installField({
   return {
     update,
     key,
+    talks,
+    talks,
     crouching: () => !!stance,
     sneaking: () => stance === 'sneak',
     active: () => !!stance,

@@ -4,9 +4,12 @@ import { air as far } from './world/radiance.js'
 import { lamplight, lampHaze } from './world/lanterns.js'
 import { unroll } from './world/unroll.js'
 
-// What the picture is focused on. main.js sets both every frame: the distance
-// in metres from the camera to the subject, and how far the lens is open, 0..1.
-export const lens = { distance: 0, amount: 0 }
+// What the picture is focused on. The camera sets these every frame: the
+// distance in metres from it to the subject, how far the lens is open, 0..1
+// for a talk and up to 2 for a close look, and how far the street behind is
+// hushed: darker and less coloured, for listening. `lift` puts more light on
+// what is in focus, for something small in the shade (src/ideas/).
+export const lens = { distance: 0, amount: 0, hush: 0, lift: 0 }
 
 // The last frame drawn, kept so a pointer can ask what lies under it.
 let probe = null
@@ -29,6 +32,11 @@ export function coveredAt(point, margin = 0.5) {
 // How many frames have been drawn. A caller that asks about the last frame
 // can tell from this whether it is a new one.
 export let drawn = 0
+// What draws on top of the finished picture, each fn(renderer, camera), and
+// what it may need to know of the frame beneath: its depth, which is null in
+// light quality, and how to turn that depth into metres (`common`, below).
+export const over = new Set()
+export const under = { depth: null, clipRange: new T.Vector2(), frustum: new T.Vector2(), pixel: new T.Vector2() }
 if (location.search.includes('check')) window.finishCheck = { lens, depthAt, rayAt, coveredAt }
 
 // Perspective depth is the distance along the view axis. The ray for each
@@ -420,7 +428,7 @@ const soften = unroll(`
 varying vec2 tex;
 uniform sampler2D sharp;
 uniform vec2 pixel;
-uniform float reach, grainAmount;
+uniform float reach, grainAmount, hush, lift;
 const int taps=36;
 const mat2 turn=mat2(-.7373688,.6754903,-.6754903,-.7373688);
 float spreadOf(float share){
@@ -451,7 +459,21 @@ void main(){
     float clear=clamp((around-.03125)/max(.001,here.a-.03125),0.,1.);
     light=mix(light,sum/n,smoothstep(.3,1.,clear));
   }
+  if(lift>0.){
+    // More where it is dark, and round the middle of the picture.
+    vec2 q=tex-vec2(.5,.56);
+    float dark=1.-smoothstep(.0,.62,dot(light,vec3(.24,.68,.08)));
+    light*=1.+lift*(.35+.65*dark)*(1.-.6*smoothstep(.05,.8,here.a))*(1.-smoothstep(.04,.42,dot(q,q)));
+  }
   vec3 c=sqrt(light);
+  if(hush>0.){
+    // What is out of focus sinks towards umber, but keeps its lights.
+    float off=hush*smoothstep(.04,.8,here.a);
+    float l=dot(c,vec3(.24,.68,.08));
+    vec3 dim=mix(vec3(l),c,.42)*mix(vec3(.30,.27,.27),vec3(1.04,.90,.70),smoothstep(.45,.98,l));
+    vec2 q=tex-.5;
+    c=mix(c,dim,off)*(1.-hush*.62*smoothstep(.10,.52,dot(q,q)*1.35));
+  }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
   c+=vec3(.011,.010,.009)*grain*grainAmount;
   gl_FragColor=vec4(c,1.);
@@ -515,6 +537,8 @@ export function finishingPass(renderer, light) {
     focal: { value: new T.Vector2(1, 0) },
     sharp: { value: null },
     reach: { value: 0 },
+    hush: { value: 0 },
+    lift: { value: 0 },
     pupil: { value: null },
     settle: { value: 1 },
     inside: { value: 0 },
@@ -677,10 +701,22 @@ export function finishingPass(renderer, light) {
       }
     },
   }
+  // Paint over the finished picture, keeping what is there.
+  function ontop(camera) {
+    if (!over.size) return
+    const clears = renderer.autoClear
+    renderer.autoClear = false
+    try {
+      for (const paint of over) paint(renderer, camera)
+    } finally {
+      renderer.autoClear = clears
+    }
+  }
   const finish = (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, rain=0, seconds=0, drift, movingShade=0) => {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
       renderer.render(scene, camera)
+      under.depth = null
       // The ground leaves its wet film in the alpha for the passes below.
       // None of them runs here, and the page would show through the puddles.
       const gl = renderer.getContext()
@@ -689,6 +725,7 @@ export function finishingPass(renderer, light) {
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.colorMask(true, true, true, true)
       note(camera)
+      ontop(camera)
       return
     }
     renderer.getDrawingBufferSize(size)
@@ -819,7 +856,7 @@ export function finishingPass(renderer, light) {
       }
       // In a conversation the graded picture goes to a buffer and a second
       // pass softens what lies off the subject. Otherwise nothing is added.
-      const apart = Math.min(2, lens.amount * P.focus)
+      const apart = Math.min(3.2, lens.amount * P.focus)
       if (apart > 0.004 && lens.distance > 0 && floats) {
         if (!mid) {
           mid = new T.WebGLRenderTarget(w, h, {
@@ -834,7 +871,9 @@ export function finishingPass(renderer, light) {
         uniforms.grainAmount.value = 0
         renderer.setRenderTarget(mid)
         renderer.render(pass, screen)
-        // The widest blur is a hundredth of the frame height at full strength.
+        // The widest blur for a talk is a hundredth of the frame height.
+        uniforms.hush.value = Math.min(1, lens.hush)
+        uniforms.lift.value = Math.max(0, lens.lift)
         uniforms.reach.value = 0.01 * h * apart
         uniforms.grainAmount.value = P.grain
         renderer.setRenderTarget(null)
@@ -844,6 +883,11 @@ export function finishingPass(renderer, light) {
         renderer.setRenderTarget(null)
         renderer.render(pass, screen)
       }
+      under.depth = target.depthTexture
+      under.clipRange.copy(uniforms.clipRange.value)
+      under.frustum.copy(uniforms.frustum.value)
+      under.pixel.copy(uniforms.pixel.value)
+      ontop(camera)
     } finally {
       renderer.setRenderTarget(null)
       renderer.info.autoReset = reset

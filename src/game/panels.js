@@ -2,7 +2,7 @@
 // the guide, the travel book and the settings menu.
 import { lodgingsNote } from '../helens/home.js'
 import { walks, shops } from '../places/settlements.js'
-import { mixerHTML, wireMixer } from '../sound.js'
+import { mixerHTML, wireMixer, readAloud, stopReading } from '../sound.js'
 import { S, settings } from '../settings.js'
 import { clearing, openSettings } from '../menu.js'
 import { G, $, sin, cos, atan2, max, vec } from './session.js'
@@ -27,7 +27,14 @@ export function voice() {
   if (speaker && speaker !== now) speaker.say = null
   speaker = now
   if (speaker) speaker.say = spoken
+  // Read aloud, if the voices are on (src/audio/reading.js).
+  const line = now ? spoken : null
+  if (line === aloud) return
+  if (aloud) stopReading('talk')
+  aloud = line
+  if (line) line.seconds = readAloud(line.text, { who: now })
 }
+let aloud = null
 
 export function roam() {
   document.body.classList.add('roam')

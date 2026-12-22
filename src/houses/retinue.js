@@ -207,7 +207,7 @@ export function retinue(district, state) {
       const dx = p.x - v.x,
         dz = p.z - v.z,
         d = hypot(dx, dz)
-      const speaking = g.focus === m
+      const speaking = g.focus === m || !!m.saying
       const watching = g.focus?.watch === m
       const route = routeAt(m.card.post, state.round, m.phase)
       const near = d < 1.48 && abs(p.y - v.y) < 1.38 && house.perception(eyes(v), eyes(p)).sight
@@ -222,7 +222,7 @@ export function retinue(district, state) {
       m.root.visible = m.shade.visible = d < 26 && abs(v.y - p.y) < 3.3
       if (!m.root.visible) continue
       const engaged = (near && !g.writing?.field.sneaking()) || speaking || watching
-      faceVisitor(m, engaged ? g.will : null, route.face, dt, speaking)
+      faceVisitor(m, m.partner || (engaged ? g.will : null), route.face, dt, speaking)
       if (m.sheltered == null || speed > 0) {
         const room = house.roomAt(v.x, v.z)
         m.sheltered = !!room && !room.outside

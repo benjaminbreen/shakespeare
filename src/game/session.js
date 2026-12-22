@@ -35,6 +35,11 @@ export const G = {
   target: null,
   composition: null,
 
+  // What Will is attending to: '' or 'look' or 'listen' (src/ideas/). The
+  // street goes on round him while he stands still for it.
+  sense: '',
+  ideas: null,
+
   // The world: hour and weather (each 0 to 2), the street layout number,
   // the place Will is in, the City simulation (only in the City), the
   // townspeople cast here, and the City's street book.

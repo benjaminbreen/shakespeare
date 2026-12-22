@@ -103,7 +103,7 @@ export function walk(dt) {
   const [low, high] = tiltRange()
   G.pitch = clamp(G.pitch + dt * (held('PageDown') - held('PageUp')), max(low, -0.91), min(high, 1.07))
   const { yaw, stickX, stickY } = G
-  const locked = G.place.heist?.locked || G.thief.busy || G.rest || vitality.down
+  const locked = G.sense || G.place.heist?.locked || G.thief.busy || G.rest || vitality.down
   const x = locked ? 0 : held('KeyD') - held('KeyA') + stickX,
     f = locked ? 0 : held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stickY
   // His paces, in metres a second: stooping at the desk's errands, a run,

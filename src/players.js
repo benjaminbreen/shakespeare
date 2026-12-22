@@ -1232,7 +1232,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     const line = M.speech === 'words' ? self.say || self.aside : null
     if (!line) script = null
     else if (script?.line !== line || t < script.from)
-      script = { line, from: t, track: mouthing(line.text, traits.tempo) }
+      script = { line, from: t, track: mouthing(line.text, traits.tempo, line.seconds) }
     const said = script?.track(t - script.from)
     const speakingNow = (action === 'talk' || acting?.speaking || !!line) && !said?.done
     if (speakingNow && (speakingSince == null || t < speakingSince)) speakingSince = t

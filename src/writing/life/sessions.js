@@ -2,11 +2,11 @@ import { candle } from '../../menu.js'
 import { createLifeWorld, services } from './world.js'
 import { conversation } from './conversation.js'
 import { overhear, refreshLanguage } from '../encounters.js'
-import { overheard } from '../field/index.js'
 import { skills } from './goods.js'
 import { dresser, portraitStudio } from './figure.js'
 import { counter } from './panels.js'
 import { ring } from './sound.js'
+import { readAloud, stopReading } from '../../sound.js'
 import styles from './life.css?raw'
 
 // A world resident, a scripted introduction and a counter all refer to
@@ -30,43 +30,19 @@ export function sessions({
   const dress = dresser(host.will),
     show = portraitStudio()
   const pairs = services.filter((q) => q.with)
-  let target,
-    progress = 0,
-    pair
+  let target
   dress(state().life.equipped)
-  function listen({ city, p, dt }, quiet) {
-    let contact
-    for (const entry of pairs) {
-      const q = world.at(entry.id)
-      if (
-        q?.partner &&
-        q.distance < 6.2 &&
-        Math.hypot(q.x - q.partner.x, q.z - q.partner.z) < 3.6 &&
-        (!contact || q.distance < contact.distance)
-      )
-        contact = q
+  // Two who are talking near Will, for him to listen to (src/ideas/listen.js).
+  // What he hears is a first meeting with the one who has the language.
+  function talks() {
+    const p = host.will.root.position
+    for (const { id } of pairs) {
+      const q = world.at(id)
+      if (!q?.partner || q.distance > 12 || has('visit-' + id + '-0') || Math.hypot(q.x - q.partner.x, q.z - q.partner.z) > 3.6) continue
+      if (!host.live().city?.world.road.line(p, q, 0.02)) continue
+      return [{ choices: ['ships'], two: [q.citizen, q.partner.citizen], done: () => overhear({ state: state(), id, place: q.place, collect }) }]
     }
-    if (pair !== contact) progress = 0
-    pair = contact
-    if (!contact || has('visit-' + contact.id + '-0') || !city.world.road.line(p, contact, 0.02)) {
-      progress = 0
-      return {}
-    }
-    const { id, place, partner } = contact
-    const status = overheard(p, contact, partner, quiet)
-    progress = Math.max(0, progress + (status === 'clear' ? 1 : -2) * dt)
-    if (progress >= 1.55) {
-      progress = 0
-      overhear({ state: state(), id, place, collect })
-      return {}
-    }
-    const messages = {
-      clear: 'Listening…',
-      seen: 'Slip out of their sight.',
-      near: 'Two voices · Sneak closer',
-      noisy: 'Sneak to listen · Z',
-    }
-    return { message: !quiet && contact.distance < 2.25 ? '' : messages[status], amount: progress / 1.55 }
+    return []
   }
   function mount(root, view) {
     root.innerHTML = '<style>' + styles + '</style>'
@@ -87,7 +63,11 @@ export function sessions({
     const context = { root, state: s, place, close, collect, save, spend, sound, chime, notify, record }
     const dispose =
       view === 'conversation'
-        ? conversation({ ...context, id: target.id, reaction: model.react, present: model.present, voice: model.say })
+        ? conversation({ ...context, id: target.id, reaction: model.react, present: model.present, voice: (text) => {
+            model.say(text)
+            if (text) readAloud(text, { who: subject })
+            else stopReading('talk')
+          } })
         : counter({
             ...context,
             target: person ? null : target,
@@ -128,6 +108,7 @@ export function sessions({
     return () => {
       window.removeEventListener('keydown', key, true)
       dispose?.()
+      stopReading('talk')
       model.close()
       el.remove()
       root.querySelector('.desk-light')?.remove()
@@ -137,7 +118,7 @@ export function sessions({
     }
   }
   return {
-    listen,
+    talks,
     mount,
     near: world.near,
     restore: () => dress(state().life.equipped),

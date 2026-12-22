@@ -18,13 +18,6 @@ body.cheap .field-tools [data-code=KeyL]{display:none}
 #field-find .field-clue button { font:inherit; color:#ffdf96; border-bottom:1px solid currentColor; }
 #field-find .field-listen { height:2px; position:absolute; bottom:0; left:10%; width:80%;
  transform-origin:left; background:#ffce71; }
-#field-find .field-specimen { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
- width:clamp(94px,69vh,92vw); height:34vh; border-radius:12%; cursor:cell; }
-#field-find .field-specimen:hover { background:radial-gradient(ellipse,#ffe1a02b,transparent 66%); }
-#field-find .field-specimen::before, #field-find .field-specimen::after { content:''; position:absolute;
- top:36%; bottom:36%; width:10px; border:solid #ffebae; filter:drop-shadow(0 1px 2px #1b100b); }
-#field-find .field-specimen::before { left:0; border-width:1px 0 1px 1px; }
-#field-find .field-specimen::after { right:0; border-width:1px 1px 1px 0; }
 @media(min-width:691px) and (pointer:fine){
  #field-find .field-clue button::after {content:' · Enter'}
 }
@@ -45,29 +38,27 @@ body.cheap .field-tools [data-code=KeyL]{display:none}
 }
 `
 
-export function fieldHud(press) {
+export function fieldHud(press, observing) {
   const el = document.createElement('div')
   el.id = 'field-find'
   el.hidden = true
   el.innerHTML = `<style>${style}</style>
   <div class="field-tools" role="group" aria-label="Commonplace book and observation">
+    <button data-code="KeyF" title="Look closely, or listen · F" hidden><kbd>F</kbd>Observe</button>
     <button data-code="KeyU" title="Write with the Muse"><kbd>U</kbd>Muse</button>
     <button data-code="KeyZ" title="Move quietly"><kbd>Z</kbd>Sneak</button>
-    <button data-code="KeyP" title="Perception"><kbd>P</kbd>Notice</button>
     <button data-code="KeyI" title="Inventory, clothing and skills · I"><kbd>I</kbd>Will</button>
     <button data-code="KeyL" title="Commonplace book · N or L"><kbd>N</kbd>Book</button>
   </div>
-  <button class="field-specimen" data-code="Enter" aria-label="Keep the snail in your commonplace book" hidden></button>
   <div class="field-clue" hidden>
     <span aria-live="polite"></span><button data-code="Enter" hidden></button>
     <div class="field-listen"></div>
   </div>`
   ;(document.getElementById('hud') || document.body).append(el)
   const tools = el.querySelector('.field-tools')
-  const sneak = tools.querySelector('[data-code=KeyZ]'),
-    notice = tools.querySelector('[data-code=KeyP]')
-  const specimen = el.querySelector('.field-specimen'),
-    take = el.querySelector('.field-clue button')
+  const sneak = tools.querySelector('[data-code=KeyZ]')
+  tools.querySelector('[data-code=KeyF]').hidden = !observing
+  const take = el.querySelector('.field-clue button')
   const clue = el.querySelector('.field-clue')
   const label = clue.querySelector('span')
   const progress = clue.querySelector('.field-listen')
@@ -99,21 +90,16 @@ export function fieldHud(press) {
     stance,
     message = '',
     action = '',
-    isSnail = false,
     amount = 0,
-    perception = enabled,
   ) {
     hide(el, false)
     hide(tools, false)
     hide(sneak, !enabled)
-    hide(notice, !perception)
     pressed(sneak, stance === 'sneak')
-    pressed(notice, stance === 'look')
     hide(clue, !message && !action)
     if (label.textContent !== message) label.textContent = message
     hide(take, !action)
     if (take.textContent !== action) take.textContent = action
-    hide(specimen, !isSnail)
     hide(progress, !amount)
     if (amount) progress.style.transform = 'scaleX(' + amount + ')'
   }

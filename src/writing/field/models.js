@@ -1,7 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Batch differently coloured parts by joint. Each wing, the lid and the
-// snail's feelers can move independently without a draw call per feather.
+// Batch differently coloured parts by joint. Each wing and the lid can move
+// by itself without a draw call per feather.
 export function makeFinds(T) {
   const group = () => new T.Group()
   const root = group()
@@ -112,54 +112,6 @@ export function makeFinds(T) {
   }
   const birdShade = shadow(0.258, 0.128)
 
-  // Shell aperture and an actual raised spiral along the curved whorl.
-  const snail = part(root)
-  const feelers = part(snail, 0.082, 0.036, 0)
-  batch(snail, (oval, tip, box, add) => {
-    oval(0xb3a759, 0.009, 0.018, 0, 0.131, 0.019, 0.035)
-    oval(0x655126, 0.097, 0.041, 0, 0.026, 0.043, 0.023, 0, 0, -0.598)
-    oval(0x90733d, 0.118, 0.072, 0, 0.027, 0.019, 0.024)
-    oval(0x78351c, -0.012, 0.069, 0, 0.067, 0.066, 0.037)
-    oval(0xce6c2c, -0.019, 0.076, 0, 0.061, 0.059, 0.046)
-    for (const d of [-1, 1]) {
-      const path = []
-      for (let i = 0; i <= 90; i++) {
-        const a = i * 0.171
-        const r = 0.005 + i * 0.000575
-        path.push(
-          v(
-            -0.019 + r * Math.cos(a),
-            0.076 + 0.967 * r * Math.sin(a),
-            d * 0.046 * Math.sqrt(1 - (r / 0.061) ** 2),
-          ),
-        )
-      }
-      const curve = new T.CatmullRomCurve3(path)
-      const band = new T.TubeGeometry(curve, 84, 0.0037, 6, false)
-      add(band, 0xffc054, 0, 0, 0, 1, 1, 1)
-      band.dispose()
-      for (let i = 0; i < 20; i++) {
-        const a = i * 0.314
-        const x = -0.019 + 0.052 * Math.cos(a),
-          y = 0.076 + 0.051 * Math.sin(a)
-        oval(0x9c4e25, x, y, d * 0.0236, 0.0052, 0.0011, 0.003, 0, 0, a + 0.57)
-      }
-      for (let i = 0; i < 7; i++) oval(0xecc478, 0.078 - i * 0.023, 0.022, d * 0.029, 0.004, 0.004, 0.003)
-    }
-    oval(0x9d8761, -0.255, 0.0026, 0, 0.182, 0.001, 0.008)
-    for (let i = 0; i < 7; i++)
-      oval(0xbcbf9b, -0.147 - i * 0.039, 0.0036, Math.sin(i * 3) * 0.006, 0.018, 0.0009, 0.0025)
-  })
-  batch(feelers, (oval) => {
-    for (const d of [-1, 1]) {
-      oval(0x9f7134, 0.056, 0.061, d * 0.02, 0.005, 0.033, 0.005, d * 0.45, 0, -0.49)
-      oval(0xe7b95e, 0.07, 0.084, d * 0.034, 0.008, 0.009, 0.008)
-      oval(dark, 0.073, 0.086, d * 0.034 + 0.004, 0.005, 0.005, 0.005)
-      oval(0xfff5c1, 0.075, 0.088, d * 0.034 + 0.008, 0.0016, 0.0016, 0.0016)
-      oval(0x946c3d, 0.065, 0.028, d * 0.018, 0.021, 0.003, 0.003, 0, -d * 0.32, 0.1)
-    }
-  })
-  const snailShade = shadow(0.129, 0.035)
   const coffer = part(root, -12, 0, -4.75)
   coffer.rotation.y = -0.38
   const brass = 0xd99a37,
@@ -199,7 +151,7 @@ export function makeFinds(T) {
   sphere.dispose()
   cube.dispose()
   plume.dispose()
-  return { root, bird, wings, birdShade, snail, feelers, snailShade, coffer, lid }
+  return { root, bird, wings, birdShade, coffer, lid }
 }
 
 // A pierced gold star. The sprite stays face-on, but its depth is tested

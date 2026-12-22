@@ -1,7 +1,7 @@
 // Two people in earshot can talk about something one of them actually
 // has. Will can stay for the answer or use the turn to reach a pocket.
 import { lot } from './fortunes.js'
-import { deskNoise } from '../sound.js'
+import { deskNoise, readAloud } from '../sound.js'
 
 const exchanges = {
   letter: [
@@ -118,6 +118,10 @@ export function asides(g, visible) {
           ? 'Listening…'
           : pair[i].name + '  “' + lines[i].text + '”',
       meter: Math.max(0, scene.t / 5.6),
+    }
+    if (!seen && scene.t >= 0.34 && scene.said !== i) {
+      scene.said = i
+      readAloud(lines[i].text, { who: pair[i].actor })
     }
     for (let j = 0; j < 2; j++) pair[j].actor.aside = !seen && scene.t >= 0.34 && i === j ? lines[j] : null
     if (scene.t < 5.6) return

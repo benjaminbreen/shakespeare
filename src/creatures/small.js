@@ -142,7 +142,7 @@ export function smallLife({ root, ground, free, lamps, seed = 1593 }) {
         const seen = inView(at.x, at.z, state)
         // The hour changes all at once, so what no longer belongs goes with it.
         // Rain comes on slowly, so there it waits until nobody is looking.
-        if (d > GONE || (!suits(c.kind, state) && (turned || !seen)) || (c.self.gone && !seen)) {
+        if ((d > GONE && !c.stay) || (!c.stay && !suits(c.kind, state) && (turned || !seen)) || (c.self.gone && !seen)) {
           remove(c)
           wait = 2
           continue
@@ -186,7 +186,8 @@ export function smallLife({ root, ground, free, lamps, seed = 1593 }) {
     },
     // For the checks and the stage: what is about, and putting one there.
     about: () => live.map((c) => ({ look: c.kind.look, ...c.self.centre, shown: c.shown })),
-    put(look, x, z, face = 0, lamp = null) {
+    // One put here with `stay` keeps its place whatever the hour.
+    put(look, x, z, face = 0, lamp = null, stay = false) {
       const kind = kinds.find((k) => k.look === look)
       if (!made.has(kind)) {
         const job = kind.build()
@@ -196,7 +197,8 @@ export function smallLife({ root, ground, free, lamps, seed = 1593 }) {
       }
       const self = kind.make(made.get(kind), { x, z, y: ground(x, z), face, lamp: lamp && { ...lamp }, rng: rng(seed), ground, free })
       root.add(self.group)
-      const c = { kind, self, calm: false, shown: true }
+      self.step(0, 0, { will: latest || { x, z, y: 0, speed: 0, yaw: 0 }, calm: false, rain: latest?.rain || 0, hour: latest?.hour || 0, dist: 3 })
+      const c = { kind, self, calm: false, shown: true, stay }
       live.push(c)
       return c
     },

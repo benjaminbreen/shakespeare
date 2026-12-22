@@ -41,7 +41,11 @@ let cramped = false,
   through = 0,
   inside = null
 // 1 while the camera is on a speaker. The background then goes soft.
-let focusPull = 0
+let focusPull = 0,
+  // And how far the street behind is hushed, for listening.
+  hushed = 0,
+  // And how much light falls on what is in focus.
+  lifted = 0
 // The chosen style (camera-styles.js), eased so a change of style or of
 // street moves the camera and does not cut: the tilt it adds, the multiple
 // of the following distance, and the steepest it may look down. Null until
@@ -190,11 +194,34 @@ function mark() {
   pin.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + facing.toFixed(3) + 'rad)'
 }
 
+// Move from the view as it is now to whatever comes next, over so many
+// seconds, where a change of view would otherwise be a cut.
+const passage = { t: 0, for: 0, at: vec(), turn: null, fov: 0 }
+export function glide(seconds) {
+  if (lessMotion.matches) return
+  passage.t = 0
+  passage.for = seconds
+  passage.at.copy(cam.position)
+  passage.turn = cam.quaternion.clone()
+  passage.fov = cam.fov
+}
+function glided(dt) {
+  if (!passage.for) return
+  passage.t += dt
+  const q = min(1, passage.t / passage.for)
+  const k = q * q * q * (q * (q * 6 - 15) + 10)
+  if (q === 1) passage.for = 0
+  cam.quaternion.slerpQuaternions(passage.turn, cam.quaternion, k)
+  cam.position.lerpVectors(passage.at, cam.position, k)
+  cam.fov = passage.fov + (cam.fov - passage.fov) * k
+  cam.updateProjectionMatrix()
+}
 export function camera(dt) {
   accompany(dt)
   surveyed = 0
   cam.up.set(0, 1, 0)
   frame(dt)
+  glided(dt)
   // A hard knock shakes the view he walks in, not a talk, a page or a
   // staged scene. Anyone whose system asks for less motion gets none unless
   // they pick the gentle setting.
@@ -230,7 +257,9 @@ function frame(dt) {
     t,
   } = G
   picture.lens.amount = damp(picture.lens.amount, focusPull, 5, dt)
-  focusPull = 0
+  picture.lens.hush = damp(picture.lens.hush, hushed, 4, dt)
+  picture.lens.lift = damp(picture.lens.lift, lifted, 4, dt)
+  focusPull = hushed = lifted = 0
   const aboveLeaf = !composition && mode === 'object' && focus?.writing && mobilePortrait()
   if (!aboveLeaf && cam.view?.enabled) cam.clearViewOffset()
   const peek = !mode && !composition && (G.place.household?.peek() || (!first && G.place.heist?.peek()))
@@ -244,7 +273,13 @@ function frame(dt) {
   }
   if (composition) {
     if (composition.track) Object.assign(composition, composition.track())
-    const { eye, aim, fov } = composition
+    const { eye, aim, fov, lens } = composition
+    if (lens) {
+      picture.lens.distance = lens.distance
+      focusPull = lens.open
+      hushed = lens.hush
+      lifted = lens.lift || 0
+    }
     will.root.visible = !!composition.subject
     avatarShade.visible = !!composition.subject && !city?.world.will.motion.climb
     cam.position.set(...eye)

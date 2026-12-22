@@ -802,7 +802,13 @@ export function town(spec) {
       voiced.add(s.speech)
       effect('voice', s)
     }
-    if (!shown) return null
+    if (!shown) {
+      if (closeUp && !mode) for (const a of onStreet) {
+        const f = figures[a.index]
+        if (f) f.actor.root.visible = !!a.close && !!f.body.feet && !inTheWay(a, closeUp)
+      }
+      return null
+    }
     for (const a of onStreet) {
       if (!figures[a.index]) continue
       const root = figures[a.index].actor.root
@@ -813,6 +819,16 @@ export function town(spec) {
         (!scene.shown || scene.shown(a, will))
     }
     return s
+  }
+  // A close view of something (src/ideas/shot.js): whoever stands between
+  // the camera and what it looks at is left out of the picture.
+  let closeUp = null
+  function inTheWay(a, { eye, to, half, keep }) {
+    if (keep?.includes(a)) return false
+    const dx = to.x - eye.x, dz = to.z - eye.z, d = hypot(dx, dz) || 1
+    const x = a.x - eye.x, z = a.z - eye.z
+    const along = (x * dx + z * dz) / d, side = Math.abs(x * dz - z * dx) / d
+    return along > -0.7 && along < d - 0.42 && side < 0.42 + (half * max(0, along)) / d
   }
   function debug() {
     return {
@@ -884,7 +900,7 @@ export function town(spec) {
       if (!cards.has(s))
         cards.set(s, s.own?.card?.(s) || card?.(s) || { kind: proper(s.title || s.job || 'passer-by'), name: s.name, note: '' })
       const h = actor.height
-      out.push({ x: s.x, y: actor.root.position.y + 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s) })
+      out.push({ x: s.x, y: actor.root.position.y + 0.86 * h, z: s.z, r: 0.3, tall: 0.82 * h, thing: cards.get(s), who: s, face: s.angle })
     }
     scene.things?.(out)
     props.pointed(out)
@@ -948,6 +964,7 @@ export function town(spec) {
     // The figure of a person, made now if need be, and the one in hand.
     figure: fetchActor,
     drawn: (s) => figures[s.index] || null,
+    openView: (v) => (closeUp = v),
     // Keep one person's own figure on show out to 21 metres.
     favour(s) {
       favoured = s

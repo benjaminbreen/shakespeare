@@ -323,6 +323,8 @@ export const groups = [
         ],
         'Point at a book, a plant, food or a person to see what it is. Click to keep the note open and follow its link.',
       ),
+      range('interface.glow', 'Glow round things worth noticing', 1, 0, 1.4, 0.1, 'The light round what the Observe key would act on. Press F with nothing by you and Will looks about for more.', { unit: '×' }),
+      toggle('interface.voices', 'Spoken voices', true, 'The people of London speak their lines aloud, and so does Will when he has an idea. The words are always shown as well.'),
       range('interface.textSize', 'Text size', 1, 0.85, 1.3, 0.05, '', { unit: '×' }),
       toggle('interface.hints', 'Explain each setting', true, 'Shows a line about the setting under the pointer.'),
     ],

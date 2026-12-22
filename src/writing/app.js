@@ -1,7 +1,7 @@
 import { sessions } from './life/sessions.js'
 import backdrop from './backdrop.css?raw'
 import { inspirationShelf } from './shelf.js'
-import { tier, cap } from './inspirations.js'
+import { tier, tiers, cap } from './inspirations.js'
 import { advantage } from './advantages.js'
 import { discoverSpecials } from './specials.js'
 import { woodcut } from './marks.js'
@@ -368,7 +368,7 @@ export function installWriting(host) {
       reader.reveal()
       open('book')
     }
-    if (e.id === 'whisper') unlock('find')
+    if (/^(whisper|look-|talk-)/.test(e.id)) unlock('find')
     return true
   }
   function edit() {
@@ -1696,6 +1696,22 @@ export function installWriting(host) {
       save()
     },
     hasLine: has,
+    // An idea from a look or a listening (src/ideas/). One that is in the
+    // book already is written over when a better comes. Returns 'new',
+    // 'raised' or false.
+    keepIdea(e) {
+      const old = s.book.find((x) => x.id === e.id)
+      if (old && tiers.indexOf(tier(old)) >= tiers.indexOf(tier(e))) return false
+      if (old) {
+        Object.assign(old, e, { acquired: timeOf(s) })
+        s.book = [old, ...s.book.filter((x) => x !== old)]
+        record(s, findEvent(old))
+        save()
+      } else collect(e, 'listen')
+      if (tier(e) === 'special') sound('special')
+      else field.chime(e.rarity)
+      return old ? 'raised' : 'new'
+    },
     houseEntry: (e, listening) => collect(e, listening?'listen':'quiet'),
     houseLines: () =>
       s.book
@@ -1704,6 +1720,8 @@ export function installWriting(host) {
           (['text', 'packet'].includes(e.kind) && /^(magpie-|lift-|stolen$)/.test(e.id)),
         )
         .map((e) => ({ name: e.kind === 'voice' ? e.witness : e.title, line: e.text })),
+    // Talks to be overheard that belong to this place's own people.
+    talks: field.talks,
     near: market.near,
     meet: market.meet,
     streetUpdate: market.streetUpdate,

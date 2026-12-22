@@ -68,6 +68,36 @@ export function all() {
   for (const fn of sources) for (const m of fn() || []) if (m?.thing) out.push(m)
   return out
 }
+// The same within `reach` metres of a point on the ground, for a caller that
+// asks several times a second. Scenery stands still, so its place in the
+// world is worked out once and kept.
+export function near(x, z, reach, out = []) {
+  const seen = new Map(), far = reach * reach
+  for (const m of marks) {
+    if (m.at === undefined) {
+      if (!shown(m.root, seen)) continue
+      v.set(m.x, m.y, m.z)
+      if (m.root) {
+        m.root.updateWorldMatrix(true, false)
+        v.applyMatrix4(m.root.matrixWorld)
+      }
+      m.at = { x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing, still: true }
+    }
+    const dx = m.at.x - x, dz = m.at.z - z
+    if (dx * dx + dz * dz < far && shown(m.root, seen)) out.push(m.at)
+  }
+  for (const m of moving()) {
+    const dx = m.x - x, dz = m.z - z
+    if (dx * dx + dz * dz < far) out.push(m)
+  }
+  return out
+}
+// Only what moves, where it is now.
+export function moving() {
+  const out = []
+  for (const fn of sources) for (const m of fn() || []) if (m?.thing) out.push(m)
+  return out
+}
 // How far away a thing of this size can still be named.
 const range = (r) => Math.min(70, Math.max(10, r * 55))
 

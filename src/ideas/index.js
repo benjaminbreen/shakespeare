@@ -1,0 +1,176 @@
+// The ideas Will gathers by looking and listening, on one button.
+//
+//   senses.js   what near him has a thought in it
+//   glow.js     the light round it
+//   observe.js  a close look at one thing      looks.js  what he sees in it
+//   listen.js   two people talking             talks.js  what they say
+//   shot.js     where the camera stands
+//   view.js     the words on the screen
+//   memory.js   what he has had already
+import { G, max, min, hypot, vec } from '../game/session.js'
+import { scene, cam } from '../game/stage.js'
+import { walled } from '../game/camera.js'
+import { say } from '../game/panels.js'
+import { smallLife } from '../creatures/small.js'
+import { lanternsNear } from '../world/lanterns.js'
+import { vitality } from '../world/vitality.js'
+import { S } from '../settings.js'
+import { readAloud, stopReading, prepare, attend, deskNoise, streetSound } from '../sound.js'
+import { memory as remembered } from './memory.js'
+import { senses, reachOf } from './senses.js'
+import { glows } from './glow.js'
+import { observer } from './observe.js'
+import { listener } from './listen.js'
+import { ideasView } from './view.js'
+import { subjectOf } from './looks.js'
+
+const calmer = matchMedia('(prefers-reduced-motion: reduce)')
+
+export function installIdeas() {
+  const g = Object.assign(Object.create(G), { aspect: () => cam.aspect })
+  // The parts read the game's state through this, and write to it.
+  Object.defineProperties(g, {
+    sense: { get: () => G.sense, set: (v) => (G.sense = v) },
+    composition: { get: () => G.composition, set: (v) => (G.composition = v) },
+  })
+  const memory = remembered()
+  const glow = glows()
+  const view = ideasView({ press: (code = 'KeyF') => press(code), choose: (n) => look.choose(n) })
+  // Aloud, if the voices are on: a line of someone's, or Will's own thought.
+  // Returns the seconds it takes.
+  const speak = (line, by) => {
+    if (!line) return stopReading('talk'), stopReading('thought'), 0
+    return readAloud(line, by)
+  }
+  const dip = (what) => (what === 'hush' ? streetSound('bump', 0.2, 0) : deskNoise(what === 'keep' ? 'dip' : 'page'))
+  const parts = []
+  let life = null, town = null, target = null, lit = false, snail = false, wasOn = false
+  const follow = (q) => (q.kind === 'look' ? sense.follow(q) : q.m)
+  const calm = (q, on) => {
+    life?.calm(q.thing, on)
+    if (q.who) G.town.world.settle?.(q.who, on)
+  }
+  const keepIdea = (e) => G.writing?.keepIdea({ ...e, place: document.getElementById('place')?.textContent || 'London' })
+  const look = observer({ g, memory, view, keepIdea, speak, follow, calm, walled, still: calmer.matches })
+  const sense = senses(g, memory, () => parts.flatMap((p) => p.offers?.() || []), (s) => ear.with(s))
+  g.say = say
+  const ear = listener({ g, memory, view, keepIdea, speak, attend, prepare, dip, walled, still: calmer.matches, own: () => [...(G.writing?.talks?.() || []), ...(G.place.household?.talks(G) || [])] })
+  parts.push(look, ear)
+
+  // The small creatures belong to the place he is in.
+  function settle() {
+    if (town === G.town) return
+    town = G.town
+    life?.dispose()
+    life = null
+    sense.clear()
+    parts.find((p) => p.on)?.finish({ quick: true })
+    ear.clear()
+    if (!town?.stands) return
+    life = smallLife({
+      root: scene,
+      ground: (x, z) => G.place.groundAt(x, z),
+      free: (x, z, r = 0.1) => town.stands(x, z, r),
+      lamps: () => (G.period === 2 ? lanternsNear(G.p.x, G.p.z, 14) : []),
+      seed: 1593 + (G.place.id?.length || 0) * 31 + Math.floor(G.t),
+    })
+    snail = G.district?.id === 'helen'
+  }
+  const free = () =>
+    !G.mode && !G.ride && !G.mount && !G.rest && !G.thief?.busy && !G.place.heist?.locked && !vitality.down &&
+    !G.walker?.motion.swim && !G.walker?.motion.climb && !G.writing?.active()
+  const at = vec()
+  // Where a thing's label stands in the window, or null.
+  function placeOf(m) {
+    at.set(m.x, m.y + max(m.tall || 0, m.r) + 0.1, m.z).project(cam)
+    if (at.z > 1 || Math.abs(at.x) > 0.94) return null
+    return { x: 0.5 + at.x / 2, y: min(0.74, max(0.15, 0.5 - at.y / 2)) }
+  }
+  const strength = (q) => (sense.looking > 0 ? 0.95 : max(0.3, 1 - max(0, q.d - 3) / 8)) * S.interface.glow
+
+  function update(dt) {
+    settle()
+    const { p } = G
+    const act = parts.find((x) => x.on)
+    if (life) {
+      // There is always a snail by the green door of the close at St Helen's.
+      if (snail && hypot(p.x + 28.6, p.z - 3.3) < 20) {
+        snail = false
+        life.put('snail', -28.6, 3.3, 0.6, null, true)
+      }
+      life.update(G.t, dt, { x: p.x, z: p.z, y: p.y, speed: G.moving || 0, yaw: G.yaw, hour: G.period, rain: G.weather === 2 ? 1 : 0 })
+    }
+    if (act) {
+      wasOn = true
+      if (!free() && !act.sheltered) act.finish({ quick: true })
+      else act.update(dt)
+      const open = act.on && G.composition?.open
+      town.openView?.(open ? Object.assign(open, { keep: act.keep() }) : null)
+      view.offer(null)
+      target = null
+      glow.update(dt, [])
+      return
+    }
+    if (wasOn) town.openView?.(null)
+    wasOn = false
+    const list = free() ? sense.update(dt) : []
+    for (const x of parts) x.idle?.(dt, free())
+    // What the button would act on: the nearest within reach that he can see.
+    target = null
+    for (const q of list) {
+      if (q.d > (q.reach || reachOf(q.m))) continue
+      const spot = placeOf(q.m) || (q.home?.sheltered ? { x: 0.5, y: 0.36 } : null)
+      if (!spot) continue
+      // Talk is gone in a minute, so it comes before a thing that will keep.
+      const need = q.d - (q.reach || reachOf(q.m)) - (q.talk ? 1.6 : 0)
+      if (!target || need < target.need) target = Object.assign(q, { spot, need })
+    }
+    view.offer(target && !G.hidden ? { text: target.label || 'Observe ' + target.name, kind: target.kind, shy: target.shy } : null, target?.spot)
+    const glowing = []
+    for (const q of list) {
+      if (glowing.length >= (sense.looking > 0 ? 6 : 4)) break
+      // Two who are talking are lit one by one.
+      if (q.talk) for (const [i, s] of q.faces.entries()) glowing.push({ key: q.key + i, kind: q.kind, x: s.x, y: s.y - 0.02, z: s.z, r: 0.3, tall: 0.8, strength: strength(q) })
+      else glowing.push({ key: q.key, kind: q.kind, x: q.m.x, y: q.m.y, z: q.m.z, r: q.m.r, tall: q.m.tall, strength: strength(q) })
+    }
+    glow.update(dt, glowing)
+    if (lit !== !!target) {
+      lit = !!target
+      document.querySelector('#verbs [data-code=KeyF]')?.classList.toggle('lit', lit)
+    }
+  }
+  function press(code = 'KeyF') {
+    const act = parts.find((x) => x.on)
+    if (act) return act.key(code)
+    if (code !== 'KeyF' || !free()) return
+    if (target) {
+      memory.use()
+      return (target.part || look).start(target)
+    }
+    // Nothing by him: he looks about.
+    sense.about()
+    sense.update(1)
+    if (!sense.list.length) say('Nothing here he hasn’t noticed.')
+  }
+  return {
+    update,
+    press,
+    key: press,
+    // For the pointer's register.
+    things: (out) => life?.things(out) || out,
+    // For the checks and the console.
+    state: () => ({
+      near: sense.list.map((q) => ({ key: q.key, kind: q.kind, d: +q.d.toFixed(2), who: q.who?.name })),
+      target: target?.key || null,
+      act: parts.find((x) => x.on)?.state() || null,
+      glow: glow.state(),
+      life: life?.about(),
+    }),
+    offer: (q) => look.start(q),
+    get life() {
+      return life
+    },
+    stands: (x, z) => !!G.town.stands?.(x, z, 0.36),
+    g, memory, sense, view, look, ear, subjectOf,
+  }
+}

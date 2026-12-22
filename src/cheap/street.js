@@ -888,8 +888,11 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     meet: people.meet,
     figure: people.figure,
     drawn: people.drawn,
+    openView: people.openView,
     attend: people.attend,
     admit: people.admit,
     dismiss: people.dismiss,
+    stands: people.stands,
+    built: people.built,
   }
 }

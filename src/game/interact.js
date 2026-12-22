@@ -58,6 +58,12 @@ export function nearby() {
 
 export function action(key) {
   if (vitality.down && !G.mode) return
+  // A look or a listening has the keys to itself.
+  if (G.sense && !G.mode) {
+    if (key === 'KeyM') say(toggleSound() ? 'Sound on' : 'Sound off')
+    else G.ideas.key(key)
+    return
+  }
   if (key === 'KeyG') {
     if (G.mode === 'playback') close()
     if (G.mode === 'atlas') close()
@@ -159,7 +165,8 @@ export function action(key) {
     document.body.classList.remove('hide')
     help()
   }
-  if (key === 'KeyF') {
+  if (key === 'KeyF') return G.ideas?.press()
+  if (key === 'Backslash') {
     G.hidden = !G.hidden
     document.body.classList.toggle('hide', G.hidden)
   }

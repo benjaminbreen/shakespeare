@@ -1,7 +1,7 @@
 import { Group } from 'three'
 import { save } from '../world/save.js'
 import { clock } from '../world/clock.js'
-import { streetSound } from '../sound.js'
+import { streetSound, readAloud } from '../sound.js'
 import { doors } from './doors.js'
 import { housePropSteps } from './props.js'
 import { servantSteps, eyes } from './staff.js'
@@ -142,7 +142,7 @@ export function* openHouseSteps(district, game) {
       tags: ['overheard', windsor ? 'court' : 'letter'],
       rarity: index ? 'rare' : 'common',
       source: 'Imagined conversation · October 1593',
-    })
+    }, !!g.sense)
     state.heard[part] = true
     store()
   }
@@ -151,8 +151,44 @@ export function* openHouseSteps(district, game) {
     house.progress = progress
   }
   let last = ''
+  // What can be overheard from behind the hanging, for src/ideas/listen.js:
+  // this house's own talk first, then other secrets, one a visit.
+  let telling = ''
+  const face = (m) => () => ({ x: m.root.position.x, y: m.root.position.y + 1.54, z: m.root.position.z })
+  const seated = (m) => (m.said ??= { name: m.name, d: m.profile, actor: m, face3: face(m) })
+  function talks(g) {
+    const { p } = g
+    if (g.mode || !house.active || lean) return []
+    const hidden = behind(p)
+    if (castle?.privateTalk() || !hidden) return castle?.talks(hidden && pause <= 0) || []
+    const from = eyes(p, 1.4)
+    if (pause > 0 || ['man', 'clerk'].some((k) => cast[k].absent || !cast[k].root.visible || house.perception(from, eyes(cast[k].root.position)).sound !== 'clear')) return []
+    const key = scene()
+    return [{
+      choices: [{ seal: 'seal', bed: 'across', answer: 'place' }[key], 'reckoning', 'napkin', 'forfeit'],
+      two: [seated(cast.man), seated(cast.clerk)],
+      names: ['man', 'clerk'].map((k, i) => (state.known[k] ? cast[k].name : i ? 'A second voice' : 'A voice')),
+      sheltered: true, reach: 5.4, ok: () => behind(p),
+      said(i, w, talk) {
+        telling = w ? 'clerk' : 'man'
+        // The first two lines of the house's own talk are wanted elsewhere.
+        if (i < 2 && talk.by) keep(g, key, i)
+      },
+      caught() {
+        telling = ''
+        state.exposed = true
+        pause = 4
+        store()
+      },
+    }]
+  }
   function listen(g, dt) {
     const { p, moving, yaw } = g
+    if (g.sense) {
+      speaker = telling
+      return true
+    }
+    telling = ''
     const quiet = g.writing?.field.crouching() && moving < 1.25 && !g.walker.motion.air
     const hidden = behind(p)
     house.concealed = hidden
@@ -257,7 +293,7 @@ export function* openHouseSteps(district, game) {
       listener = 0
       clue(
         hidden
-          ? 'Z · Keep still and listen'
+          ? 'They don’t know that you are here.'
           : seen
             ? 'They can see you. One end of the arras hangs loose.'
             : 'Z · Creep around the end of the hanging.',
@@ -278,6 +314,7 @@ export function* openHouseSteps(district, game) {
       return true
     }
     speaker = part ? 'clerk' : 'man'
+    if (listener - dt <= 0 || (part && listener - dt <= 2.65)) readAloud(words[key][part], { voice: part ? 'clerk' : 'gentle' })
     clue('“' + words[key][part] + '”', min(1, listener / 4.8))
     if (listener > (part ? 4.8 : 2.2)) keep(g, key, part)
     return true
@@ -504,6 +541,7 @@ export function* openHouseSteps(district, game) {
       return house.permits(x, z, r) && staff.free(x, z, r) && (!castle || castle.free(x, z, r))
     },
     offers,
+    talks,
     update,
     remember,
     peek,

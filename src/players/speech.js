@@ -2,7 +2,8 @@
 // a rest at each comma and stop, and a closed mouth once the line is said.
 const opening = { a: 1, o: 0.92, e: 0.68, i: 0.5, u: 0.56, y: 0.5 }
 
-export function mouthing(text, tempo = 1) {
+// `seconds` is how long the line takes when it is heard, if it is.
+export function mouthing(text, tempo = 1, seconds = 0) {
   const beats = [],
     accents = []
   const pace = 0.165 / (0.9 + 0.2 * tempo)
@@ -44,7 +45,9 @@ export function mouthing(text, tempo = 1) {
   const end = at + 0.15
   let i = 0,
     accent = 0
+  const quicker = seconds > 0.3 ? end / (seconds + 0.12) : 1
   return (time) => {
+    time *= quicker
     if (!beats.length) return { open: 0, done: true }
     if (beats[i].at > time) i = accent = 0
     while (accent + 1 < accents.length && time >= accents[accent + 1] - 0.53) accent++

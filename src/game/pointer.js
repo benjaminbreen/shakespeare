@@ -32,6 +32,7 @@ export function startPointer() {
     for (const m of G.place.household?.people || []) {
       if (m.root.visible) stand(m.root.position,m.height,{kind:m.trade,name:m.name})
     }
+    G.ideas?.things(out)
     return out.concat(G.town.things())
   })
   tips = tooltips({

@@ -71,21 +71,33 @@ export function sampleVoice(out, samples, line, amount, pan = 0, rate = 1, delay
   return duration
 }
 
-export function callers(ctx, samples, out, scene, log) {
+// `read(line, actor)` finds a recorded reading of the line, if the spoken
+// voices are on, and `readings` plays it (reading.js). The old calls are used
+// where there is none.
+export function callers(ctx, samples, out, scene, log, read = () => '', readings = null) {
   let current, priority = 0, due = 0, quietUntil = 0
   const recent = new Map()
   function stop() {
     current?.stop()
+    readings?.stop('street')
     current = null
     due = priority = 0
   }
   function say(actor, line, rank = 1) {
-    if (!samples.calls || !Object.hasOwn(calls, line)) return
+    const id = actor && read(line, actor)
+    if (!id && (!samples.calls || !Object.hasOwn(calls, line))) return
     const now = ctx.currentTime
     if (now < due && rank <= priority) return
     // Leave the breath between two singers free of short street cries.
     if (rank < 4 && (now < quietUntil || recent.get(line) > now)) return
     stop()
+    if (id) {
+      priority = rank
+      due = now + readings.play(id, line, { actor, gain: rank >= 4 ? 1.35 : 1.15 }) + 0.15
+      recent.set(line, now + 20)
+      log('voice', { line, id })
+      return
+    }
     current = listener(ctx, out, scene)
     if (actor) current.follow(actor)
     priority = rank

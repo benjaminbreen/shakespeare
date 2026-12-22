@@ -5,6 +5,8 @@ import { ambience } from './audio/ambience.js'
 import { musicians } from './audio/music.js'
 import { materials } from './audio/materials.js'
 import { callers, listener, crowd, cough, chuckle } from './audio/speech.js'
+import { reading, closet } from './audio/reading.js'
+import { S } from './settings.js'
 import { tunes } from './audio/tunes.js'
 import { performance } from './audio/performance.js'
 import { playhouse } from './audio/playhouse.js'
@@ -31,6 +33,7 @@ const samples = {}
 const channels = {}, faders = {}
 let material, world, voicesInTown, chatter, local, loading, hushUntil = 0
 let gathered = 0, neighboursAt = 0, patronsAt = 0, quiet = false
+let readings, veil
 const libraries = ['footwork', 'instruments', 'consort', 'london', 'calls']
 let ctx,
   master,
@@ -59,6 +62,24 @@ async function load(name) {
   }
 }
 
+// What the street's sounds pass through, so that they can be muffled.
+function curtain(ctx, out) {
+  const input = ctx.createBiquadFilter(), gain = ctx.createGain()
+  input.type = 'lowpass'
+  input.Q.value = -1
+  input.frequency.value = 20000
+  input.connect(gain).connect(out)
+  return {
+    input,
+    // 0 open, 1 drawn close.
+    draw(k) {
+      const t = ctx.currentTime
+      input.frequency.setTargetAtTime(20000 * (1 - k) ** 2 + 620 * k, t, 0.22)
+      gain.gain.setTargetAtTime(1 - 0.56 * k, t, 0.22)
+    },
+  }
+}
+
 function init() {
   ctx = new AudioContext()
   const limit = ctx.createDynamicsCompressor()
@@ -70,7 +91,7 @@ function init() {
   limit.connect(ctx.destination)
   master = bus(ctx, limit, 0)
   for (const k of Object.keys(levels)) {
-    faders[k] = bus(ctx, master, levels[k] / 75)
+    faders[k] = bus(ctx, k === 'speech' ? master : (veil ??= curtain(ctx, master)).input, levels[k] / 75)
     channels[k] = bus(ctx, faders[k], quiet ? 0 : 1)
   }
   noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 4.71), ctx.sampleRate)
@@ -86,7 +107,8 @@ function init() {
   world = voices(ctx, samples, noise, channels.world)
   material = materials(action, world)
   exterior = ambience(ctx, noise, channels.world, world)
-  voicesInTown = callers(ctx, samples, channels.speech, scene, log)
+  readings = reading(ctx, channels.speech, closet(ctx, channels.speech), scene)
+  voicesInTown = callers(ctx, samples, channels.speech, scene, log, (line, actor) => voicesOn() && readings.find(line, { who: actor }), readings)
   chatter = crowd(ctx, samples, channels.speech)
   score = musicians(ctx, channels.music, samples)
   loading = Object.fromEntries(libraries.map(k => [k, load(k)]))
@@ -143,7 +165,7 @@ export function listen(readScene, debug = false) {
     if (
       e.type === 'keydown' &&
       (e.repeat ||
-        !/^(Key[WASDEGJVTXBHUNLYIZ]|Enter|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Digit[0-9]|Space)$/.test(
+        !/^(Key[WASDEFGJVTXBHUNLYIZ]|Enter|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Digit[0-9]|Space)$/.test(
           e.code,
         ))
     )
@@ -299,8 +321,36 @@ export function stageCue(name) {
 }
 
 export function sayLine(line, actor = null, rank = 4) {
-  if (active()) voicesInTown.say(actor, line, rank)
+  if (active() && !attended) voicesInTown.say(actor, line, rank)
 }
+
+// The recorded voices (audio/reading.js), when they are turned on.
+export const voicesOn = () => !!S.interface.voices && !!ctx && active()
+// Read a line aloud. `voice` names one of the cast, `who` is a person whose
+// voice should be found; with neither it is Will thinking. Returns the
+// seconds it will take, or 0 when it is not heard.
+export function readAloud(line, { voice, who, close, channel = voice || who ? 'talk' : 'thought', gain = 1 } = {}) {
+  if (!voicesOn()) return 0
+  const id = readings.find(line, voice || who ? { voice, who } : { voice: 'will' })
+  if (id) log('reading', { id })
+  return readings.play(id, line, { close: close || (who ? { pan: 0 } : null), channel, gain })
+}
+// Fetch some lines before they are wanted. Each is [line, voice].
+export function prepare(lines) {
+  if (!voicesOn()) return Promise.resolve()
+  return readings.ready.then(() => Promise.all(lines.map(([line, voice]) => {
+    const id = readings.find(line, { voice })
+    return id && readings.load(id)
+  })))
+}
+export const stopReading = (channel) => readings?.stop(channel)
+// Bend an ear to something: the rest of the street sinks behind it.
+export function attend(on) {
+  attended = !!on
+  if (attended) voicesInTown?.stop()
+  veil?.draw(on)
+}
+let attended = false
 
 function people(state, e) {
   const t = ctx.currentTime
@@ -309,6 +359,7 @@ function people(state, e) {
     else if (local.district !== state.district || state.pressure || (local.actor && state.book)) stopTune()
     else local.channel.update()
   }
+  readings.tick()
   if (state.book) voicesInTown.stop()
   else voicesInTown.tick()
   if (t > neighboursAt) {

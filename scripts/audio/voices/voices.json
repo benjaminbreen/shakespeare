@@ -1,0 +1,108 @@
+{
+ "will": {
+  "asked": "A British man of twenty-nine with a warm, light baritone. Close to the microphone, private and unhurried, as if thinking aloud. Dry humour, precise consonants, natural southern English accent with a trace of the Midlands. Intimate, never theatrical.",
+  "said": "I had a wall to look at, and a snail to look at it with. He was in no hurry, and nor was I. That is the whole of my morning, and I would not sell it for a shilling."
+ },
+ "carter": {
+  "asked": "A British working man of about fifty from London, a waterman. Rough, gravelly low voice, broad Cockney accent, hearty and blunt, speaks at a good pace with humour.",
+  "said": "Forty years I have rowed this river, and I never yet saw a gentleman get into a boat without telling it what to do. Mind your foot, sir. That is the wet side.",
+  "loud": "A big rough London waterman of fifty with a broad Cockney accent"
+ },
+ "lad": {
+  "asked": "A British lad of eighteen, a London apprentice. Bright tenor voice, quick, cheeky, London working-class accent, lively rhythm.",
+  "said": "My master says I am idle. I told him I was thinking. He said that was the same thing with a hat on. So now I do my thinking in the cellar, where the cheese is.",
+  "loud": "A cheeky London apprentice of eighteen with a bright voice and a London working-class accent"
+ },
+ "citizen": {
+  "asked": "A British man of forty-five, a prosperous London shopkeeper. Clear mid-range voice, brisk and reasonable, a little self-important, neutral southern English accent.",
+  "said": "I do not say the price is low. I say the cloth is good. If you want low prices you may go to Southwark, and if you want good cloth you will come back again on Thursday.",
+  "loud": "A London shopkeeper of forty-five with a clear southern English accent"
+ },
+ "gentle": {
+  "asked": "A British gentleman of thirty-five, educated and courtly. Smooth resonant baritone, crisp Received Pronunciation, amused and guarded, speaks softly.",
+  "said": "One hears that my lord is out of favour. One heard the same at Easter, and by Whitsun he had two new horses. I should wait a week before I pitied him.",
+  "loud": "An English gentleman of thirty-five with a resonant voice and Received Pronunciation"
+ },
+ "old": {
+  "asked": "A British man of seventy, an old Londoner. Thin, dry, creaking voice, slow, with sly pauses, southern English country accent.",
+  "said": "I buried two wives and a schoolmaster from this parish, and the schoolmaster is the only one who still corrects me. Sit down, boy. You are standing in my light.",
+  "loud": "An old Londoner of seventy with a cracked, reedy voice and a southern English accent"
+ },
+ "old2": {
+  "asked": "A British man of seventy, an old Londoner. Thin, dry, creaking voice, slow, with sly pauses, southern English country accent.",
+  "said": "I buried two wives and a schoolmaster from this parish, and the schoolmaster is the only one who still corrects me. Sit down, boy. You are standing in my light."
+ },
+ "smith": {
+  "asked": "A British man of thirty-five, a London blacksmith. Deep, steady, friendly voice, working-class London accent, plain and direct, dry humour.",
+  "said": "There is nothing wrong with the shoe. There is something wrong with the horse, and I have told him so to his face. Leave him here an hour and I will tell him again.",
+  "loud": "A London blacksmith of thirty-five with a deep voice and a working-class London accent"
+ },
+ "clerk": {
+  "asked": "A British man of twenty-eight, a scrivener. Light, precise, slightly nasal voice, educated southern English accent, fussy, quick and amused.",
+  "said": "It says here that you owe him nine shillings. It does not say that you paid him, because nobody asked me to write that part. I should have remembered. I remember everything.",
+  "loud": "A London scrivener of twenty-eight with a light, precise voice and a southern English accent"
+ },
+ "porter": {
+  "asked": "A British man of forty, a porter from Yorkshire. Slow, warm, broad northern English accent, low voice, patient and wry.",
+  "said": "I carried it up the stairs, and then she said it was the wrong house. So I carried it down again. That is two journeys. I have been paid for half of one.",
+  "loud": "A porter of forty with a broad Yorkshire accent and a warm low voice"
+ },
+ "essex": {
+  "asked": "A British nobleman of twenty-seven, a soldier and courtier. Proud, warm, urgent tenor voice, Received Pronunciation, charming, easily stung.",
+  "said": "I ask nothing for myself. I have never asked anything for myself. I ask it for my friend, and if he is refused, then I shall know what my own service has been worth."
+ },
+ "goodwife": {
+  "asked": "A British woman of forty-five, a London market trader. Strong, warm chest voice, broad London accent, quick, humorous and loud-hearted.",
+  "said": "He asked me was the fish fresh. I said it was fresher than he was, and it had better manners. Threepence, my love, and you can tell your wife you caught it.",
+  "loud": "A London market trader, a woman of forty-five with a strong chest voice and a broad London accent"
+ },
+ "maid": {
+  "asked": "A British young woman of twenty, a London maidservant. Clear bright voice, quick and confiding, light London accent, on the edge of laughing.",
+  "said": "She told me not to tell, so I only told you, and Alice, and the man with the coals. He will not repeat it. He has not understood a word I said since Michaelmas.",
+  "loud": "A London maidservant of twenty with a clear bright voice and a London accent"
+ },
+ "lady": {
+  "asked": "A British gentlewoman of thirty. Low, cool, elegant voice, Received Pronunciation, restrained, with irony under the surface, unhurried.",
+  "said": "I was told that the letter was burnt. I was told so twice, by two people, and neither of them had been asked. I should like very much to see the ashes."
+ },
+ "crone": {
+  "asked": "A British woman of seventy, an old widow of London. Cracked, husky low voice, slow and knowing, strong London accent, wicked humour.",
+  "said": "They all come to me in the end, dear. The young ones want a husband, and the old ones want to know how I got rid of mine. It was an eel pie. He would not wait.",
+  "loud": "An old London widow of seventy with a cracked husky voice and a strong London accent"
+ },
+ "wife": {
+  "asked": "A British woman of thirty-eight, wife of a prosperous London shopkeeper. Clear, brisk, mid-range voice, neutral southern English accent, sharp and sociable.",
+  "said": "I never repeat what I hear in church. I wait until we are outside. Now, you know the house with the green door. Do not look at it. I said do not look.",
+  "loud": "A London shopkeeper’s wife of thirty-eight with a brisk clear voice and a southern English accent"
+ },
+ "wench": {
+  "asked": "A British woman of twenty-four, a London laundress. Low, husky, unhurried voice, working-class London accent, dry and unimpressed.",
+  "said": "He wrote me a poem once. It was about somebody taller. I kept it, though. It is good thick paper, and the window lets in a draught.",
+  "loud": "A London laundress of twenty-four with a low husky voice and a working-class London accent"
+ },
+ "matron": {
+  "asked": "A British woman of fifty-five from the West Country. Round, warm, comfortable voice, soft Somerset accent, unhurried and kind, chuckling.",
+  "said": "Sit you down, my love, and take your boots off. Whatever it is, it will be there after supper. And if it is not there after supper, then it was never worth the worry.",
+  "loud": "A woman of fifty-five from the West Country with a round warm voice and a Somerset accent"
+ },
+ "queen": {
+  "asked": "A British queen of sixty. Commanding, sharp, dry voice with great authority, formal Received Pronunciation, sudden changes from sweetness to steel.",
+  "said": "You have asked me that three times, my lord, and three times I have admired your patience. Pray do not make me admire it again. I am too old to be surprised."
+ },
+ "child": {
+  "asked": "A British boy of ten. High clear child voice, breathless and curious, London accent.",
+  "said": "It went in there, and I saw its tail, and it was as long as my arm. I am not lying. You can put your hand in if you do not believe me. I already did."
+ },
+ "french": {
+  "asked": "A French woman of thirty speaking English with a clear French accent. Warm alto voice, elegant, teasing, exact.",
+  "said": "In my country we say what we mean, and then we apologise. Here you apologise first, and I must wait a week to find out what for. It is very good for my patience."
+ },
+ "spanish": {
+  "asked": "A Spanish woman of thirty-five speaking English with a clear Spanish accent. Dark, rich, calm voice, serious with sudden humour.",
+  "said": "You ask me if I am afraid to live here. I ask you if you have tasted the bread. One of these things is dangerous, and I eat it every morning."
+ },
+ "italian": {
+  "asked": "An Italian man of forty speaking English with a clear Italian accent. Expressive warm baritone, courteous, musical, generous.",
+  "said": "My friend, this is not a colour. This is an argument. In Venice we would sell it to a man who was already losing. Here, I think, you will buy it for the winter."
+ }
+}

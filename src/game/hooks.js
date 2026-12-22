@@ -154,6 +154,8 @@ const world3 = () => G.will.root.getWorldPosition(vec())
 const bankside = (v) => [toLocal(v.x, v.z)[0], v.y - frame.y, toLocal(v.x, v.z)[1]]
 export function startHooks() {
   if (location.search.includes('check') || params.has('hooks')) {
+    // What there is to notice here, and what Will is attending to.
+    Object.defineProperty(window, 'gameIdeas', { get: () => G.ideas, configurable: true })
     window.debugGame = () => ({
       p: G.will.root.getWorldPosition(vec()).toArray(),
       // On Bankside and on the water, where Will is in Bankside's own

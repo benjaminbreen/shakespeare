@@ -132,6 +132,8 @@ export function survey(eye, { fixtures = [], doors = [], windows = [], late = fa
     if (!late || awake(x, z, upper ? 1 : 0)) add(x, heightAt(x, z) + (upper ? 4.2 : 1.55), z, i, k, 1, (upper ? 0.75 : 1) * Math.min(2.4, wide))
 }
 const near = (a, b) => a.far - b.far
+// The lanterns alight within reach of a point, for a moth.
+export const lanternsNear = (x, z, reach) => lit.filter((l) => !l.kind && Math.hypot(l.x - x, l.z - z) < reach && l.y - heightAt(l.x, l.z) < 3.2)
 function put(matrix, column, a, b, c, d) {
   const e = matrix.elements, i = column * 4
   e[i] = a
