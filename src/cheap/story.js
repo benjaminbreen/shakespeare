@@ -7,7 +7,7 @@ import { DT, clamp, delta } from '../lab/encounter.js'
 import { point, distance } from './course.js'
 import { pairs, relay } from './tales.js'
 const { abs, sin, cos, min, max, atan2 } = Math
-const hats = { Robin: 'red bonnet', Dick: 'green cap', Giles: 'ochre hat' }
+const hats = { Robin: 'A red bonnet', Dick: 'A green cap', Giles: 'An ochre hat' }
 // The cutpurse's circuit, west round the conduit and back.
 const flight = [
   [1.56, -6.51],
@@ -323,7 +323,7 @@ export function story(town, announce) {
   function seek() {
     if (!active() || town.period) return
     score.clue = true
-    return 'A ' + score.hat + '. Look for the red purse. Whistle for Patch if you lose the trail.'
+    return score.hat + '. Look for the red purse. Whistle for Patch if you lose the trail.'
   }
   function again() {
     restart()

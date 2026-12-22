@@ -270,7 +270,7 @@ export function search(kit) {
           hunt.walked = 0
           hunt.teller = p
           hunt.ask = t + 1.9
-          speak(s, hunt.asked++ % 2 ? 'Which way?' : 'A man in ' + describe() + '. Did you see him?', 'talk', p, 1.9)
+          speak(s, hunt.asked++ % 2 ? 'Which way?' : (hunt.marks ? 'A man in ' + describe() : cap(describe())) + '. Did you see him?', 'talk', p, 1.9)
           world.order(p, { x: p.x, z: p.z }, c, 'point', t + 2.6)
           return
         }

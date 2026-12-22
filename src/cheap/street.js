@@ -630,7 +630,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
         ? 'The singers have an audience by the stationer’s door. Linger within earshot. Watch the listeners when the chorus comes round.'
         : stage === 'chase'
           ? 'James the clerk has lost a red purse with a gold tassel. Ask a witness or press X to set Patch on the trail. Get close and press E to challenge the carrier. ' +
-            (score.clue ? 'A witness remembers a ' + score.hat + '.' : '')
+            (score.clue ? 'A witness remembers ' + score.hat[0].toLowerCase() + score.hat.slice(1) + '.' : '')
           : stage === 'return'
             ? 'You have the purse. Find James beside the two singers outside the stationer’s door. Press E to return it.'
             : 'James has his purse again. Ask Ned for another performance to try a different chase.'

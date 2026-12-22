@@ -144,7 +144,7 @@ export const chat = {
     'water',
     'We keep our places here by the pails. That cracked one’s mine.',
     'May I go before you?',
-    'Certainly, sir. Just leave your head in the queue.',
+    'Certainly, sir. Leave me your head to keep the place.',
   ],
   Luke: [
     'water',

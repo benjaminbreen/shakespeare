@@ -346,7 +346,7 @@ Object.assign(street.talk, {
   onions: ['Onions from Flanders, sir, the sweetest.'],
   salt: ['Bay salt from France, for your fish and your flesh.'],
   oranges: ['Oranges, come up the river this week, sweet as honey.'],
-  farrier: ['Hold his head, will you? He kicks.', 'Shoe him? Tuppence, and he’ll go to York.'],
+  farrier: ['Hold his head, will you? He kicks.', 'Shoe him? Twopence, and he’ll go to York.'],
   hay: ['Good meadow hay, for your nag or your bed.'],
   customer: ['Too dear, too dear.', 'I came for a capon, not a lecture.', 'My mistress sent me for eggs.'],
   whitster: ['Mind the cloth, sir! Don’t tread on it.', 'Three days in the sun and it comes up white.', 'Fetch the water, Nan, it’s drying in streaks.'],
