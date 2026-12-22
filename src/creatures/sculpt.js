@@ -14,7 +14,7 @@ import { finishBuild } from '../world/build.js'
 
 const { sqrt, exp, log, max, min, abs, floor, ceil, sign } = Math
 
-function prepare(s) {
+export function prepare(s) {
   if (s.type === 'ell') {
     const m = new T.Matrix4().makeRotationFromEuler(new T.Euler(...(s.rot || [0, 0, 0]), 'YXZ')).invert()
     s.m = m.elements
@@ -33,7 +33,7 @@ function prepare(s) {
 }
 
 // Signed distance from (x, y, z) to one shape; negative inside.
-function dist(s, x, y, z) {
+export function dist(s, x, y, z) {
   if (s.type === 'ell') {
     const e = s.m
     const px = x - s.c[0],

@@ -108,7 +108,7 @@ export function pawGait(m) {
   // Which feet are down, for the check of the walk.
   m.planted = {}
   const step = { y: 0, z: 0, heel: 0, toe: 0 }
-  m.go = (t, dt, speed, graze, look) => {
+  m.step = (_, t, dt, speed, graze, look) => {
     const v = speed / m.size
     m.graze += (graze - m.graze) * clamp(dt * 2.5)
     m.trot += (smooth(g.trot[0], g.trot[1], v) - m.trot) * clamp(dt * 4)

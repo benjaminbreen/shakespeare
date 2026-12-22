@@ -1,14 +1,11 @@
-// What the sculpted four-legged animals share: a few dozen rounded shapes
-// tied to bones, blended into one smooth skin (see sculpt.js) and covered in
-// hair or wool (coat.js). A kind's shape is built once and shared; each
-// animal gets its own bones, size and coat. walk() moves any of them. The
-// kinds are in cattle.js and dogs-cats.js; beasts.js gathers them.
+// What the four-legged animals other than horses share: one smooth skin tied
+// to bones and covered in hair or wool (coat.js). A kind's shape is built
+// once and shared; each animal gets its own bones, size and coat. The kinds
+// are in cattle.js, pigs.js and dogs-cats.js; beasts.js gathers them.
 import * as T from 'three'
-import { field, surfaceSteps } from './sculpt.js'
 import { naps } from './coat.js'
 
-const { sin, cos, PI, max, min, floor, hypot } = Math
-const tau = PI * 2
+const { sin, max, min, floor, hypot } = Math
 export const sides = [-1, 1]
 export const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 export const smooth = (a, b, x) => {
@@ -23,17 +20,15 @@ export const wave = (x, y, z, k) => (sin(x * k + sin(z * k * 0.7)) + sin(y * k *
 
 const made = new Map()
 // A kind's skeleton and skin. `def` gives bones as { name: [parent, x, y, z] }
-// in the order they are made, and shapes as for sculpt.js.
-// `coarse` above 1 meshes on a wider grid: fewer triangles for animals seen
-// in numbers or from afar. A kind made from cross-sections (sections.js)
-// brings its own `mesh(coarse)` steps instead of shapes.
+// in the order they are made, and `mesh(def, coarse)`, the steps that make
+// its body: from cross-sections for dogs and cats (sections.js), from
+// blended shapes for the cloven-footed (net.js). `coarse` above 1 asks for
+// fewer triangles, for animals seen in numbers or from afar.
 export function* template(key, make, coarse = 1) {
   const id = coarse === 1 ? key : key + '@' + coarse
   if (made.has(id)) return made.get(id)
   const def = make()
-  const f = def.mesh ? null : field(def.shapes, def.k)
-  const body = def.mesh ? yield* def.mesh(coarse) : yield* surfaceSteps(f, def.h * coarse)
-  const t = { ...def, f, body }
+  const t = { ...def, ...(yield* def.mesh(def, coarse)) }
   made.set(id, t)
   return t
 }
@@ -92,83 +87,14 @@ function lie(B) {
   }
   return flow
 }
-// A point on the surface, cast from `from` along `dir`, in the model frame.
-export const onSkin = (t, from, dir) => t.f.cast(...from, ...dir)
 // Draw rigid parts on a bone, given in the model frame.
 export function attach(rig, bone, draw) {
   rig.on(bone, draw, new T.Matrix4())
 }
-// A tapering tube along points, drawn on a bone in the model frame.
-export function tube(b, pts, r0, r1, color, n = 6) {
-  for (let i = 1; i < pts.length; i++) {
-    const f0 = (i - 1) / (pts.length - 1),
-      f1 = i / (pts.length - 1)
-    b.rod(pts[i - 1], pts[i], r0 + (r1 - r0) * f0, color, n, r0 + (r1 - r0) * f1)
-  }
-}
-export const ellipse = (shapes) => (c, r, bone, tag, rot) => shapes.push({ type: 'ell', c, r, bone, tag, rot })
-export const capsule = (shapes) => (a, b, ra, rb, bone, tag, sx) => shapes.push({ type: 'cone', a, b, ra, rb, bone, tag, sx })
-// A four-legged kind's legs: for each, the top joint, the middle joint
-// (knee or hock) and the foot, left side; the right is the mirror.
-export function legBones(bonesOut, legs) {
-  for (const [name, top, mid] of legs)
-    for (const [s, side] of [
-      [1, 'L'],
-      [-1, 'R'],
-    ]) {
-      bonesOut[side + name + 'u'] = ['trunk', s * top[0], top[1], top[2]]
-      bonesOut[side + name + 'l'] = [side + name + 'u', s * mid[0], mid[1], mid[2]]
-    }
-}
-
-// ---- Walking.
-
-// Footfalls of a walk: left hind, left fore, right hind, right fore.
-const beat = { LH: 0, LF: 0.25, RH: 0.5, RF: 0.75 }
-// Move a four-legged animal's legs, back, head and tail. `m.phase` runs on
-// with the distance walked; with `graze` the head goes down to the ground.
-// Dogs and cats bring their own way of going (paws.js).
-export function walk(m, t, dt, speed, graze = 0, look = 0) {
-  if (m.go) return m.go(t, dt, speed, graze, look)
-  const g = m.gait
-  m.phase = (m.phase + (speed * dt) / (g.stride * m.size)) % 1
-  const k = clamp(speed / (0.25 * m.size))
-  const duty = 0.62
-  // The angle a leg turns through while its foot stands, so it does not slide.
-  const A = ((g.stride * duty) / (2 * g.leg)) * k
-  for (const [name, at] of Object.entries(beat)) {
-    const u = (m.phase - at + 1) % 1
-    const fore = name[1] === 'F'
-    const upper = m.named[name + 'u'],
-      lower = m.named[name + 'l']
-    let swing, flex
-    if (u < duty) {
-      swing = -A + (2 * A * u) / duty
-      flex = 0
-    } else {
-      const v = (u - duty) / (1 - duty)
-      swing = A - 2 * A * (0.5 - 0.5 * cos(PI * v))
-      flex = sin(PI * v) * k
-    }
-    upper.rotation.x = swing + (fore ? 0 : 0.08 * flex)
-    lower.rotation.x = (fore ? 1 : -1) * flex * g.flex
-  }
-  // The back rises and falls twice a stride and rolls with the hind legs.
-  const two = sin(m.phase * tau * 2)
-  m.named.trunk.position.y = m.at.trunk[1] + 0.012 * m.size * k * two
-  m.named.trunk.rotation.z = 0.035 * k * sin(m.phase * tau)
-  // The head nods with the fore feet, or goes down to the grass.
-  m.graze += (graze - m.graze) * clamp(dt * 1.5)
-  const neck = m.named.neck
-  neck.rotation.x = g.carry + 0.06 * k * sin(m.phase * tau * 2 + 1) + m.graze * g.reach
-  neck.rotation.y = look * (1 - m.graze)
-  if (m.named.head) m.named.head.rotation.x = m.graze * 0.25 + 0.05 * sin(t * 0.7 + m.seed * 9) * (1 - k)
-  // The tail swings with the walk and swishes at flies.
-  if (m.named.tail) {
-    m.named.tail.rotation.z = 0.12 * k * sin(m.phase * tau) + 0.25 * sin(t * 1.3 + m.seed * 7) ** 9
-    m.named.tail.rotation.x = g.tail
-  }
-}
+// Move a beast's legs, back, head and tail by the distance walked. Each kind
+// brings its own way of going: paws.js for dogs and cats, hoofed.js for
+// cattle and sheep. `graze` from 0 to 1 puts the head to the ground.
+export const walk = (m, t, dt, speed, graze = 0, look = 0) => m.step(m, t, dt, speed, graze, look)
 
 export function finish(m) {
   m.phase = 0

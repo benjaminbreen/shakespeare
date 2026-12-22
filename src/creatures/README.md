@@ -49,6 +49,13 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
 - `cattle.js` – cattle and sheep; `pigs.js` – pigs; `dogs-cats.js` – the cur,
   mastiff, spaniel and hound, the sitting cat and the walking cat, with their
   coats. `beasts.js` gathers them.
+- `net.js` – the mesher for cattle, sheep and pigs. It uses small cells at the
+  head and feet and large ones on the flanks, then joins vertices until a set
+  number of triangles is left. A shape may have its own blend radius `k`, or
+  be marked `cut` to hollow the body.
+- `hoofed.js` – what cattle, sheep and pigs share: eyes with lids, ears, horns,
+  nostrils, locks of hair, the grazing pose and a gait that bends each leg to
+  put the hoof where it should stand.
 - `coat.js` – the one material for every animal: hair, fur, wool, feathers,
   horn and wet noses, and markings in patches, stripes or mottling. See Coats
   below.
@@ -162,7 +169,9 @@ Each point of an animal carries three things besides its colour, and
   1 in the last number.
 - `nap` (vec4): how much hair, wool and feather there is, and how glossy it
   is. Use the names in `naps`: `hair`, `fur`, `wool`, `feather`, `down`,
-  `quill`, `horn`, `wet`, `eye`, `bare`.
+  `quill`, `horn`, `wet`, `eye`, `bare`, `fleece` (wool in hanging locks) and
+  `brindle` (hair with dark streaks). `fleece` and `brindle` are told apart
+  from feathers by a third number below 0.2, so keep it there.
 - `flow` (vec3): which way the hair or feathers lie.
 
 A geometry without them still draws, as bare skin. Change the material's
@@ -210,9 +219,26 @@ who does not move, but only where that side is clear of the place's solid
 boxes. Carts are led on foot; riders sit astride and go at a walk.
 
 **Droves** are three to six cattle or eight to fourteen sheep, ahead of a
-drover with his dog behind. Cattle are small and horned or polled in reds,
-browns, black, dun, brindle and pied; sheep are small, often horned, with
-white, grey, brown or black fleeces and white, dark or speckled faces.
+drover with his dog behind.
+
+**Cattle** stand about 1.15 to 1.25 m at the withers and are lean: hooks, pins
+and tail head show, the barrel hangs, and there is a deep brisket with a loose
+dewlap. They have cloven hooves with dewclaws, knees and hocks that bend, a wide
+poll, a long straight face and a broad wet muzzle. Horns vary in length and
+sweep and are dark at the tip; some beasts are polled. Cows have a small udder,
+bullocks a sheath. Coats are red, red-brown, black, dun, brindle, pied and
+white-faced, with mud on the lower legs.
+
+**Sheep** stand about 60 cm at the shoulder on long thin legs. The fleece is in
+locks that hang down the sides, with loose ones along the lower edge, and is
+stained below and behind. Faces and legs are bare: white, tan, black or
+speckled. Rams have a ridged spiral horn; ewes have short horns or none. Tails
+are long. The eye has a slit pupil that lies level.
+
+Cattle and sheep have a near body and a far one (`coarse` above 1). The far one
+has about a sixth of the triangles. To graze, the lower neck goes down and the
+head opens forward until the nose reaches the ground. `graze()` in `hoofed.js`
+works out the bends from the skeleton.
 
 **Dogs** come in four kinds. The numbers are heights at the shoulder.
 
@@ -243,10 +269,16 @@ Light bodies (`coarse` 3, used on the surveyed streets) have the same shape
 and markings with about a quarter of the triangles. They have no toes, claws
 or whiskers.
 
-**Pigs** are long-legged, long-snouted and bristled; **hens** small and mixed
-in colour, about one in eight of them a cock; **geese** white, grey or
-saddled. They feed, walk a few steps, and scatter with their wings out from
-Will, from anyone running and from a moving cart.
+**Pigs** stand about 65 to 75 cm at the shoulder, narrow, with an arched back,
+long legs, a long straight snout with a flat disc, pricked or half-fallen ears
+and a mane of bristles from poll to loins. They are rusty, sandy, dark brindle,
+black, dirty white with dark spots, or black with a pale band. The snout goes to
+the ground to root, and they trot when they bolt. All pigs share one body.
+
+**Hens** are small and mixed in colour, about one in eight of them a cock;
+**geese** white, grey or saddled. Pigs, hens and geese feed, walk a few steps,
+and scatter from Will, from anyone running and from a moving cart, the birds
+with their wings out.
 
 **Pigeons** are rock-dove grey with two dark bars, or the mixed colours of
 birds that have long lived near people. They have folded wings for the ground
@@ -279,6 +311,8 @@ script, a few sums a bird. About a third of the gulls are brown young birds.
 - Pre-improvement cattle and sheep were smaller and more varied than modern
   breeds; the colours here are a spread of what is described for the period,
   not a breed list. The pied cattle and belted pigs may be over-represented.
+  The measures, the share of each colour and the share with horns are
+  judgements.
 - Pigs follow descriptions of pre-improvement English pigs. City orders
   against swine in the streets were repeated, which suggests pigs were still
   kept; they are placed in side lanes.

@@ -646,6 +646,12 @@ const mouthAt = (F, jaw) => {
 // A lump given in the head's frame, put into the model's.
 const onHead = (F, b) => ({ ...b, c: F.place(...b.c), rot: [-Math.asin(F.dir[0]), 0, 0] })
 
+// How template() in body.js asks a kind for its body.
+const whole = (steps) =>
+  function* (def, coarse) {
+    return { body: yield* steps(coarse) }
+  }
+
 // The tubes of an animal on its feet. `K` gives the blends where the trunk,
 // neck, tail and legs meet the rest, and how far a part may be sunk in another.
 function standing(o, F, head, K) {
@@ -723,7 +729,7 @@ export function dogShape(kind) {
   b.tail1 = ['tail', 0, T0[1][0], T0[1][1]]
   b.tail2 = ['tail1', 0, T0[2][0], T0[2][1]]
   pawBones(b, o.foreJoints, o.hindJoints)
-  return { bones: b, o, F, mesh: (coarse) => sculpted(dogMesh(o, F), coarse), gait: { leg: o.foreJoints[0][1], ...o.gait } }
+  return { bones: b, o, F, mesh: whole((coarse) => sculpted(dogMesh(o, F), coarse)), gait: { leg: o.foreJoints[0][1], ...o.gait } }
 }
 
 // Coats. `base` the ground colour, `under` the belly and the inside of the
@@ -1253,7 +1259,7 @@ export function catShape() {
     }
     return sculpted({ tubes, lumps: catLumps(F), scale: 0.55 }, coarse)
   }
-  return { bones: b, F, mesh }
+  return { bones: b, F, mesh: whole(mesh) }
 }
 // On its feet: walking, trotting or running, with the tail carried up behind.
 // A separate body, so that a cat can sit on a sill and also cross a street.
@@ -1267,7 +1273,7 @@ export function prowlerShape() {
   b.tail2 = ['tail1', 0, at[2][0], at[2][1]]
   pawBones(b, o.foreJoints, o.hindJoints)
   const mesh = (coarse) => sculpted({ tubes: standing(o, F, catFace(F), { k: [0.013, 0.016, 0.006, 0.011], sink: 0.007, floor: 0.0008, legs: [24, 10], least: [10, 5] }), lumps: catLumps(F), scale: 0.55 }, coarse)
-  return { bones: b, o, F, mesh, gait: { leg: o.foreJoints[0][1], ...o.gait } }
+  return { bones: b, o, F, mesh: whole(mesh), gait: { leg: o.foreJoints[0][1], ...o.gait } }
 }
 
 // Tabby, black, ginger, black and white, grey, or tortoiseshell. The ginger
