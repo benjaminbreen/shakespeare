@@ -125,7 +125,10 @@ export async function start({
     base = null
   if (source === 'dev') {
     const { createServer } = await import('vite')
-    server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr }, logLevel: 'error' })
+    // Copies of the repository that share node_modules would also share, and
+    // upset, one store of prepared packages. VITE_CACHE gives a copy its own.
+    const cacheDir = process.env.VITE_CACHE
+    server = await createServer({ ...(cacheDir && { cacheDir }), server: { host: '127.0.0.1', port: 0, hmr }, logLevel: 'error' })
     await server.listen()
     base = 'http://127.0.0.1:' + server.httpServer.address().port
   } else if (source === 'built') {

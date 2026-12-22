@@ -221,7 +221,10 @@ try {
     console.log('left over [geometries, textures], houses; held [geometries, figures]', JSON.stringify(mem))
     assert.equal(mem[0][2], mem.at(-1)[2])
     assert(mem.at(-1)[0] <= mem[0][0], 'geometries left behind')
-    assert(mem.at(-1)[1] <= mem[0][1] + 2, 'textures left behind')
+    // An animal or a kind of dress seen for the first time brings a few small
+    // tables that every later one shares. One texture lost on each round
+    // would come to seven.
+    assert(mem.at(-1)[1] <= mem[0][1] + 6, 'textures left behind')
     // A figure is at most four pieces: costume, face, hair and doublet.
     const figures = Math.max(0, mem.at(-1)[4] - mem[0][4])
     assert(mem.at(-1)[3] <= mem[0][3] + 8 + 4 * figures, 'the scene keeps growing')
