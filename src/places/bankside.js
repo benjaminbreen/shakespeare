@@ -1,4 +1,4 @@
-import { playTune } from '../sound.js'
+import { playTune, streetSound } from '../sound.js'
 import { bankViews, bankStops } from '../world/sites.js'
 import { undercroft } from '../bankside/undercroft.js'
 import { strand } from '../bankside/strand.js'
@@ -22,7 +22,7 @@ import { floatHull, berths, swing, wherryCourse, rowingAt } from '../thames-wate
 import { prepareReach, makeWherry } from '../reach.js'
 import { prepareLane } from '../lane.js'
 import { quay, inn } from '../inn.js'
-import { G, PI, sin, hypot, abs, min, vec } from '../game/session.js'
+import { G, PI, sin, cos, hypot, abs, min, max, vec } from '../game/session.js'
 import { scene } from '../game/stage.js'
 import { townsperson, place, wardrobe } from '../game/player.js'
 import { bankFolk, borough } from './bankside-folk.js'
@@ -49,6 +49,14 @@ let nearby = () => quayBlocks
 let solids = [],
   solidsFrom = -1
 const eye = vec()
+// Where Will swims, in Bankside's numbers, for the birds on the river, and
+// how a bird's cry reaches him.
+const afloat = { x: 0, z: 0 }
+const cry = (name, at) => {
+  const [x, z] = toWorld(at.x, at.z), dx = x - G.p.x, dz = z - G.p.z
+  const pan = max(-0.9, min(0.9, (dx * cos(G.yaw) + dz * sin(G.yaw)) * 0.22))
+  streetSound(name, 0.8 / (1 + 0.19 * hypot(dx, dz)), pan)
+}
 export let boat, ferryman
 let bankside, reach, lane, room, row, feet, passenger, extension
 // What Will has taken to heart on Bankside: Ned's king, and the book in the inn.
@@ -190,7 +198,13 @@ export const bank = {
     bank.entries.update(t, s.ride ? boat.getWorldPosition(eye) : s.p)
     if (s.ride) lane(t, dt, boat.position.x, boat.position.z)
     else lane(t, dt, ...toLocal(s.p.x, s.p.z))
-    reach(t, dt, s.period, s.ride)
+    // The swans mind Will only when he is in the water with them.
+    let swimmer = null
+    if (!s.ride && G.walker?.motion.swim) {
+      ;[afloat.x, afloat.z] = toLocal(s.p.x, s.p.z)
+      swimmer = afloat
+    }
+    reach(t, dt, s.period, s.ride, swimmer)
   },
   // The fires and candles of the inn, and whether its inside is worth
   // drawing from where the camera stands, in Bankside's own numbers.
@@ -243,7 +257,7 @@ export function openBankside() {
 export function* buildBankside() {
   // The City fills the north bank from the far end of its western river
   // front to the far end of its eastern one (src/south/walk.js).
-  reach = yield* prepareReach(bankside, true)
+  reach = yield* prepareReach(bankside, true, cry)
   yield
   // The sward keeps out of the lane's houses and whatever stands on them.
   extension = yield* prepareQuarter(bankside, 'bank', {

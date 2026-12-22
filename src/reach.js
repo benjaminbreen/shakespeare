@@ -1487,7 +1487,9 @@ export function makeReach(scene, real = false) {
 }
 
 // The same, a part at a time, for the game as it opens.
-export function* prepareReach(scene, real = false) {
+// `call(name, at)` makes a sound for the birds. The update takes Will, when
+// he is in the water, as { x, z } in these numbers.
+export function* prepareReach(scene, real = false, call = null) {
   let seed = 1593
   const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   if (real) yield* londonBridge(scene)
@@ -1533,11 +1535,12 @@ export function* prepareReach(scene, real = false) {
     fleet.settle(0, register)
     const near = positions.filter((b) => b.speed).map((b) => b.mesh.position)
     const movers = () => (hulls[0] ? [...near, hulls[0].position] : near)
-    const birds = wildfowl(scene, movers)
-    life = (t, dt) => {
+    const birds = wildfowl(scene, movers, call)
+    life = (t, dt, will, period) => {
       fleet.settle(t)
-      birds(t, dt)
+      birds(t, dt, will, period)
     }
+    update.birds = birds
   }
 
   // Plan once at embarkation. A straight-line prediction from the moving
@@ -1571,7 +1574,7 @@ export function* prepareReach(scene, real = false) {
       b.resume = eta + (behind ? 2.9 : 0)
     }
   }
-  function update(t, dt, period = 0, ride = null) {
+  function update(t, dt, period = 0, ride = null, swimmer = null) {
     if (crossing !== ride) {
       crossing = ride
       planPass(ride)
@@ -1611,7 +1614,7 @@ export function* prepareReach(scene, real = false) {
       mesh.rotation.z += 0.018 * Math.sin(0.82 * t + p) - 0.026 * drive * Math.sin(a)
       b.wake.set(mesh.position.x, mesh.position.z, drive * Math.sin(mesh.rotation.y), drive * Math.cos(mesh.rotation.y))
     }
-    if (life) life(t, dt || 0)
+    if (life) life(t, dt || 0, swimmer, period)
   }
   update(0)
   return update

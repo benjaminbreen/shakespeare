@@ -442,7 +442,7 @@ export function streetSound(name, amount, pan, source) {
   }
   if (name === 'bump') action.play('cloth', amount * 0.33, pan)
   if (name === 'paper') action.play('page', amount * 0.29, pan)
-  if (['wheel', 'hen', 'goose', 'grunt', 'low'].includes(name)) amount *= 0.55
+  if (['wheel', 'hen', 'goose', 'hiss', 'grunt', 'low'].includes(name)) amount *= 0.55
   log(name)
   if (name === 'cask') {
     // Larger casks sound lower. The hoop rings briefly on a hard knock.
@@ -540,6 +540,11 @@ export function streetSound(name, amount, pan, source) {
       play(between(420, 470), 360, 0.05, 0.18, t, 'sawtooth')
       play(1300, 900, 0.07, 0.16, t, 'noise', 5)
     }
+  } else if (name === 'hiss') {
+    // A swan or a gander warning someone off: breath, and a snort at the end.
+    play(2600, 3300, 0.12, 0.62, 0, 'noise', 1.1)
+    play(5200, 4300, 0.05, 0.5, 0.06, 'noise', 1.6)
+    play(230, 170, 0.03, 0.16, 0.6, 'sawtooth')
   } else if (name === 'grunt') {
     for (const t of [0, between(0.18, 0.3)]) {
       play(between(95, 120), 70, 0.07, 0.16, t, 'sawtooth')
