@@ -1046,14 +1046,17 @@ function poleGeometry() {
 const heaps = []
 function heapGeometry(k) {
   if (heaps[k]) return heaps[k]
-  const n = 11, rand = rng(911 + k * 37)
-  const rings = [[1.34, 0.005], [1.03, 0.11], [0.77, 0.42], [0.5, 0.73], [0.24, 0.93]]
+  // Lime and sand lie at about one in one and a third, hollow towards the
+  // foot. The face is lumpy all over; the foot is nearly round.
+  const n = 15, rand = rng(911 + k * 37)
+  const rings = [[1.2, 0], [1.02, 0.07], [0.84, 0.24], [0.62, 0.5], [0.4, 0.76], [0.2, 0.93]]
   const pos = [], uv = [], index = []
+  const lobe = [rand() * 6, rand() * 6]
   rings.forEach(([r, y], j) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 2 * PI
-      const wide = r * (j ? 0.87 + rand() * 0.22 : 0.8 + rand() * 0.55)
-      pos.push(cos(a) * wide + 0.06 * y, y * (0.9 + rand() * 0.2), sin(a) * wide)
+      const wide = r * (1 + 0.1 * sin(2 * a + lobe[0]) + 0.06 * sin(3 * a + lobe[1]) + (rand() - 0.5) * (j ? 0.13 : 0.07))
+      pos.push(cos(a) * wide + 0.06 * y, y * (0.88 + rand() * 0.24), sin(a) * wide)
       uv.push(i / n, y)
     }
   })
@@ -1077,9 +1080,9 @@ export function heap(b, x, y, z, r, h, c, rand) {
   const k = floor(rand() * 3), turn = (rand() - 0.5) * 0.7
   b.add(heapGeometry(k), x, y - 0.01, z, r, h, r * 0.82, c, [0, turn, 0])
   // Lumps and spilled grains round the foot and on the face.
-  for (let i = 0; i < 4; i++) {
-    const a = rand() * 2 * PI, out = 0.65 + rand() * 0.75
-    const size = 0.03 + rand() * 0.06
+  for (let i = 0; i < 9; i++) {
+    const a = rand() * 2 * PI, out = 0.5 + rand() * 0.95
+    const size = 0.018 + 0.055 * rand() ** 2
     b.oval(x + cos(a) * r * out, y + max(0.01, h * (0.95 - out) * 0.9), z + sin(a) * r * out * 0.82,
       size, size * 0.6, size, i % 3 ? c : mul(c, 0.84), [rand(), rand() * 3, rand()])
   }

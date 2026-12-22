@@ -868,8 +868,8 @@ function scaffold(b, H, y, r) {
   const s = door.x > 0 ? -1 : 1
   const at = (d) => s * (w / 2 - d)
   const g = y(at(0.8), z0 + 0.45)
-  heap(b, at(0.72), g, z0 + 0.44, 0.45, 0.36, 0xbdb49d, r)
-  heap(b, at(1.5), g, z0 + 0.45, 0.43, 0.32, 0x9f8150, r)
+  heap(b, at(0.72), g, z0 + 0.44, 0.42, 0.33, 0xb1a78f, r)
+  heap(b, at(1.5), g, z0 + 0.45, 0.4, 0.29, 0x957a4e, r)
   // A shovel left standing in the sand.
   const sx = at(1.5)
   b.box(sx + s * 0.02, g + 0.3, z0 + 0.46, 0.2, 0.25, 0.022, 0x6f604e, [-0.2, 0.3 * s, 0.22 * s])
