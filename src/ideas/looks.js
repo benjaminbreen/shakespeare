@@ -238,7 +238,7 @@ export const subjects = {
     first: ['He sets the cart before the horse.'],
     looks: [
       {
-        see: 'The boy has hold of the tailboard to steady it. On the hill it will be holding him.',
+        see: 'On the level a boy can steady it by the tailboard. On the hill it will be holding him.',
         like: [
           ['a falling lord’s servant'],
           ['a marriage', 'A marriage. Neither of them can remember who took hold first.'],
@@ -797,7 +797,7 @@ export const subjects = {
     first: ['Half a loaf is better than no bread.'],
     looks: [
       {
-        see: 'First the grinding, then the sifting, then the rising, then the oven. The boy wants it now.',
+        see: 'First the grinding, then the sifting, then the rising, then the oven. A boy sent for a loaf wants it now.',
         like: [
           ['a slow courtship'],
           ['a play', 'A play. The boy is the man who is paying for it.'],
@@ -866,7 +866,7 @@ export const subjects = {
     first: ['Onions will make a man’s heir weep.'],
     looks: [
       {
-        see: 'She is chopping and crying and telling you her husband is dead. He died at Easter.',
+        see: 'Chop one, and you will cry as well as any widow. It is over by dinner time.',
         like: [
           ['a great man’s grief for his wife'],
           ['a player', 'A player with a handkerchief and a long speech.'],
@@ -1076,7 +1076,7 @@ export const subjects = {
     first: ['As white as snow.'],
     looks: [
       {
-        see: 'Two sheets, a shirt and a smock on the hedge, and nobody watching them.',
+        see: 'Two sheets, a shirt and a smock, and nobody watching them.',
         like: [
           ['a rogue’s holiday'],
           ['ghosts', 'Ghosts. The smock is the most frightening.'],
