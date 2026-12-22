@@ -89,9 +89,12 @@ export function reach(m, at) {
   }
 }
 
-// Walking, going over into a trot. In a walk the feet fall left hind, left
-// fore, right hind, right fore; in a trot each hind foot with the fore foot
-// across from it. `g` is the model's gait: see `breeds` in dogs-cats.js.
+// Walking, going over into a trot and then a gallop. In a walk the feet fall
+// left hind, left fore, right hind, right fore; in a trot each hind foot with
+// the fore foot across from it. In a gallop the hind feet drive one just after
+// the other, then the fore feet catch the body, and all four are gathered
+// under it in the air. `g.run` is the speed where that begins and is full,
+// and how far the body rocks and rises. `g` is the model's gait: see `breeds` in dogs-cats.js.
 // A place may also set m.sit and m.yelp, from 0 to 1, before a step: how far
 // the dog has sat down (the breeds with g.sit) and how wide it barks.
 export function pawGait(m) {
@@ -99,6 +102,7 @@ export function pawGait(m) {
   m.phase = 0
   m.graze = 0
   m.trot = 0
+  m.run = 0
   m.sit = 0
   m.yelp = 0
   // Which feet are down, for the check of the walk.
@@ -110,11 +114,13 @@ export function pawGait(m) {
     m.trot += (smooth(g.trot[0], g.trot[1], v) - m.trot) * clamp(dt * 4)
     const k = smooth(0, 0.3, v),
       q = m.trot
-    const stride = g.stride * (1 + 0.5 * q) * (1 + 0.25 * max(0, v - g.trot[1]))
+    if (g.run) m.run += (smooth(g.run[0], g.run[1], v) - m.run) * clamp(dt * 6)
+    const b = m.run
+    const stride = g.stride * (1 + 0.5 * q) * (1 + 0.25 * max(0, v - g.trot[1])) * (1 + 0.45 * b)
     // At a run the feet are down for less of the stride, as far as they reach.
-    const duty = min(mix(0.62, 0.46, q), (2 * g.reach) / stride)
+    const duty = min(mix(mix(0.62, 0.46, q), 0.34, b), (2 * g.reach * (1 + 0.3 * b)) / stride)
     m.phase = (m.phase + (v * dt) / stride) % 1
-    const beat = { LH: 0, LF: mix(0.22, 0.5, q), RH: 0.5, RF: mix(0.72, 1, q) }
+    const beat = { LH: 0, LF: mix(mix(0.22, 0.5, q), 0.47, b), RH: mix(0.5, 0.1, b), RF: mix(mix(0.72, 1, q), 0.59, b) }
     const two = m.phase * tau * 2
     // The back rises and falls twice a stride and rolls a little.
     const trunk = m.named.trunk
@@ -124,6 +130,13 @@ export function pawGait(m) {
     trunk.position.y = m.at.trunk[1] - down + (0.004 + 0.008 * q) * k * sin(two + 0.6)
     trunk.rotation.x = m.graze * g.tip + 0.012 * k * sin(two) - 0.09 * yelp
     trunk.position.z = m.at.trunk[2]
+    // One rock and one leap to a gallop's stride: the fore end up as the hind
+    // feet drive, down as the fore feet land.
+    const rock = b ? -b * g.run[2] * sin(m.phase * tau + 0.35) : 0
+    if (b) {
+      trunk.rotation.x += rock
+      trunk.position.y += b * g.run[3] * cos((m.phase - 0.97) * tau)
+    }
     if (sit > 0) {
       trunk.position.y -= sit * g.sit.drop
       trunk.position.z += sit * g.sit.on
@@ -150,7 +163,7 @@ export function pawGait(m) {
         const f = (u - duty) / (1 - duty)
         z = D * (0.5 - 0.5 * cos(PI * f)) - D * 0.5
         const up = sin(PI * f) ** 1.3
-        y = (g.lift[fore ? 0 : 1] * (1 + 0.4 * q)) * up * (1.15 - 0.3 * f)
+        y = g.lift[fore ? 0 : 1] * (1 + 0.4 * q + 0.9 * b) * up * (1.15 - 0.3 * f)
         const push = g.push[fore ? 0 : 1]
         heel = mix(push, -g.land, smooth(0.45, 1, f)) + g.fold[fore ? 0 : 1] * sin(PI * min(1, f * 1.15)) ** 1.5
         toe = heel * 0.55 * sin(PI * f) ** 0.5
@@ -172,7 +185,8 @@ export function pawGait(m) {
     const neck = m.named.neck,
       head = m.named.head
     neck.rotation.x = g.carry * k + 0.045 * k * sin(two + 1) + m.graze * g.bow + 0.02 * still * sin(t * 0.6 + m.seed * 5)
-    neck.rotation.x += sit * (g.sit?.neck || 0) - 0.16 * yelp
+    // A running dog holds its head level while the body rocks.
+    neck.rotation.x += sit * (g.sit?.neck || 0) - 0.16 * yelp - 0.75 * rock + 0.12 * b
     neck.rotation.y = look * (1 - m.graze) + m.graze * 0.18 * sin(t * 1.7 + m.seed * 8)
     head.rotation.x = m.graze * g.nod - 0.03 * k * sin(two + 1) + 0.05 * sin(t * 0.7 + m.seed * 9) * still * (1 - m.graze)
     head.rotation.y = 0.12 * sin(t * 0.43 + m.seed * 11) ** 3 * still
@@ -181,7 +195,7 @@ export function pawGait(m) {
     // The tail swings from its root to its tip.
     const beatT = m.phase * tau
     const c = m.curl || [0, 0, 0]
-    m.named.tail.rotation.set(c[0] + 0.05 * k * sin(two) + sit * (g.sit?.tail || 0), 0.14 * k * sin(beatT), 0)
+    m.named.tail.rotation.set(c[0] * (1 - 0.6 * b) + 0.05 * k * sin(two) - rock + sit * (g.sit?.tail || 0), 0.14 * k * (1 - 0.7 * b) * sin(beatT), 0)
     if (m.named.tail1) m.named.tail1.rotation.set(c[1], 0.16 * k * sin(beatT - 0.7) + 0.05 * sin(t * 1.1 + m.seed * 7), 0)
     if (m.named.tail2) m.named.tail2.rotation.set(c[2], 0.2 * k * sin(beatT - 1.4) + 0.12 * sin(t * 1.1 + m.seed * 7 - 0.8), 0)
     if (m.named.earL)

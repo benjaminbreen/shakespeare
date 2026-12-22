@@ -322,7 +322,7 @@ const breeds = {
       return { base: [0.032, 0.034, 0.012], up: [0.42, 0.9, -0.12], face: [0.5, 0, 0.86], long: 0.072, wide: 0.0225, cup: 0.012, fold: v < 0.3 ? [1, 1, 0] : v < 0.75 ? [0.42, 0.28, 2.1] : [0.1, 0.4, 2.4] }
     },
     curl: (r) => pick(r, [[0.75, 0.75, 0.7], [0.75, 0.75, 0.7], [0.3, 0.35, 0.4], [0, 0.1, 0.2]]),
-    gait: { stride: 0.56, down: 0.016, slide: 0.2, reach: 0.17, lift: [0.05, 0.045], set: [-0.03, 0.03], push: [0.55, 0.6], land: 0.14, fold: [0.8, 0.65], stand: 0.018, trot: [1.1, 1.9], carry: 0.1, bow: 1.72, nod: -0.95, stoop: 0.05, tip: 0.16, pant: 0.2, sit: { drop: 0.148, on: 0.022, tip: -0.82, slide: 0.075, foot: 0.225, heel: -1.265, neck: 0.55, head: 0.2, tail: 0.85 } },
+    gait: { stride: 0.56, down: 0.016, slide: 0.2, reach: 0.17, lift: [0.05, 0.045], set: [-0.03, 0.03], push: [0.55, 0.6], land: 0.14, fold: [0.8, 0.65], stand: 0.018, trot: [1.1, 1.9], run: [2.5, 3.3, 0.13, 0.04], carry: 0.1, bow: 1.72, nod: -0.95, stoop: 0.05, tip: 0.16, pant: 0.2, sit: { drop: 0.148, on: 0.022, tip: -0.82, slide: 0.075, foot: 0.225, heel: -1.265, neck: 0.55, head: 0.2, tail: 0.85 } },
   },
   mastiff: {
     size: [1.32, 1.48],
@@ -435,7 +435,7 @@ const breeds = {
     tailJoints: [1, 3, 4],
     ears: () => ({ base: [0.05, 0.047, 0.012], up: [0.85, 0.42, -0.05], face: [0.4, -0.85, 0.35], long: 0.082, wide: 0.029, cup: 0.004, fold: [0.02, 0.34, 1.75], shape: (v) => (0.95 + 0.25 * v) * (1 - v ** 2.6) ** 0.75 }),
     curl: () => [0.05, 0.12, 0.2],
-    gait: { stride: 0.58, down: 0.014, slide: 0.2, reach: 0.17, lift: [0.045, 0.04], set: [-0.03, 0.03], push: [0.5, 0.55], land: 0.12, fold: [0.7, 0.55], stand: 0.02, trot: [1, 1.8], carry: 0.14, bow: 1.62, nod: -0.75, stoop: 0.06, tip: 0.2, pant: 0.18 },
+    gait: { stride: 0.58, down: 0.014, slide: 0.2, reach: 0.17, lift: [0.045, 0.04], set: [-0.03, 0.03], push: [0.5, 0.55], land: 0.12, fold: [0.7, 0.55], stand: 0.02, trot: [1, 1.8], run: [2.6, 3.4, 0.1, 0.035], carry: 0.14, bow: 1.62, nod: -0.75, stoop: 0.06, tip: 0.2, pant: 0.18 },
   },
   spaniel: {
     size: [0.8, 0.92],
@@ -506,7 +506,7 @@ const breeds = {
     ears: () => ({ base: [0.04, 0.012, 0.01], up: [0.9, 0.12, -0.1], face: [0.1, -0.95, 0.12], long: 0.145, wide: 0.036, cup: -0.006, fold: [-0.08, 0.2, 1.72], wave: 0.0035, nu: 5, nv: 9, shape: (v) => (0.5 + 1.1 * v ** 0.7) * (1 - v ** 5) ** 0.6 * (1 - 0.12 * v) }),
     curl: () => [0.25, 0.2, 0.1],
     feathered: true,
-    gait: { stride: 0.5, down: 0.014, slide: 0.2, reach: 0.15, lift: [0.042, 0.038], set: [-0.03, 0.03], push: [0.55, 0.6], land: 0.14, fold: [0.8, 0.6], stand: 0.014, trot: [1, 1.7], carry: 0.1, bow: 1.6, nod: -0.8, stoop: 0.04, tip: 0.16, pant: 0.2 },
+    gait: { stride: 0.5, down: 0.014, slide: 0.2, reach: 0.15, lift: [0.042, 0.038], set: [-0.03, 0.03], push: [0.55, 0.6], land: 0.14, fold: [0.8, 0.6], stand: 0.014, trot: [1, 1.7], run: [2.3, 3, 0.13, 0.035], carry: 0.1, bow: 1.6, nod: -0.8, stoop: 0.04, tip: 0.16, pant: 0.2 },
   },
   hound: {
     size: [1.15, 1.26],
@@ -615,7 +615,7 @@ const breeds = {
     tailJoints: [1, 3, 4],
     ears: () => ({ base: [0.026, 0.026, 0.004], up: [0.45, 0.3, -0.84], face: [0.78, 0.2, 0.5], long: 0.052, wide: 0.0135, cup: 0.007, fold: [0.45, 0.3, 0.9] }),
     curl: () => [0, 0.05, 0.12],
-    gait: { stride: 0.68, down: 0.02, slide: 0.2, reach: 0.21, lift: [0.055, 0.05], set: [-0.03, 0.03], push: [0.5, 0.6], land: 0.14, fold: [0.8, 0.7], stand: 0.02, trot: [1.1, 1.9], carry: 0.12, bow: 1.72, nod: -0.9, stoop: 0.06, tip: 0.18, pant: 0.15 },
+    gait: { stride: 0.68, down: 0.02, slide: 0.2, reach: 0.21, lift: [0.055, 0.05], set: [-0.03, 0.03], push: [0.5, 0.6], land: 0.14, fold: [0.8, 0.7], stand: 0.02, trot: [1.1, 1.9], run: [2.7, 3.5, 0.15, 0.05], carry: 0.12, bow: 1.72, nod: -0.9, stoop: 0.06, tip: 0.18, pant: 0.15 },
   },
 }
 
@@ -1154,7 +1154,7 @@ const stood = {
     [0.395, -0.236, 0.0026],
   ],
   tailJoints: [1, 3, 4],
-  gait: { stride: 0.33, down: 0.012, slide: 0.32, reach: 0.092, lift: [0.026, 0.024], set: [-0.012, 0.016], push: [0.55, 0.62], land: 0.12, fold: [0.75, 0.6], stand: 0.008, trot: [1.1, 2.2], carry: 0.16, bow: 1.6, nod: -0.75, stoop: 0.03, tip: 0.16, pant: 0 },
+  gait: { stride: 0.33, down: 0.012, slide: 0.32, reach: 0.092, lift: [0.026, 0.024], set: [-0.012, 0.016], push: [0.55, 0.62], land: 0.12, fold: [0.75, 0.6], stand: 0.008, trot: [1.1, 2.2], run: [2.1, 2.9, 0.17, 0.03], carry: 0.16, bow: 1.6, nod: -0.75, stoop: 0.03, tip: 0.16, pant: 0 },
 }
 // Sitting: the trunk rises from the rump, the fore legs are straight, and the
 // thigh is folded with the long hind foot flat under it.

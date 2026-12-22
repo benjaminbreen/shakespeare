@@ -62,7 +62,7 @@
         const mesh = rig.bake()
         mesh.frustumCulled = false
         for (const m of all) if (m.gait) for (let k = 0; k < 40; k++) walk(m, k / 30, 1 / 30, speed * (m.size || 1), m.wantGraze || 0)
-        return { size: gap * n, mesh }
+        return { size: gap * n, mesh, all }
       }
       function yard(s, kind, n, gap) {
         const l = livestock(s, { seed: 5, ground: () => 0, flocks: [{ kind, n, area: [-1, 1, -1, 1] }] })
@@ -120,6 +120,18 @@
             for (let k = 0; k < 20; k++) pose(o, 2 + i * 0.23 + k / 60, air ? [0.15, 0.5, 0.88][i - 4] : 0)
           })
           return { size: 1.7, h: 0.3 }
+        },
+        // One dog or cat of each kind, running, each further on in its stride.
+        run: (s) => {
+          const o = row(s, 6, 0.95, (r, i) => (i > 3 ? finishBuild(prowlerSteps(r, r.top, seedAt(i))) : dog(r, r.top, seedAt(i), ['cur', 'mastiff', 'spaniel', 'hound'][i])))
+          o.all.forEach((m, i) => { for (let k = 0; k < 60 + i * 4; k++) walk(m, k / 30, 1 / 30, 3.8, 0) })
+          return { ...o, h: 0.7 }
+        },
+        // A greyhound through one stride.
+        stride: (s) => {
+          const o = row(s, 7, 1.1, (r) => dog(r, r.top, seedAt(2), 'hound'))
+          o.all.forEach((m, i) => { for (let k = 0; k < 60; k++) walk(m, k / 30, 1 / 30, 4.5 * m.size, 0); let n = 0; while (Math.abs(m.phase - i / 7) > 0.012 && n++ < 400) walk(m, 2 + n / 240, 1 / 240, 4.5 * m.size, 0) })
+          return { ...o, h: 0.7 }
         },
         bolt: (s) => {
           const l = livestock(s, { seed: 8, ground: () => 0, flocks: [{ kind: 'hen', n: 3, area: [-1, 1, -1, 1] }, { kind: 'goose', n: 2, area: [-1, 1, -1, 1] }] })
