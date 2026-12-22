@@ -13,7 +13,9 @@
 // Every hull is registered for the swimmer and the camera.
 import * as T from 'three'
 import { toLocal } from '../world/thames.js'
-import { surfaceAt, registerHull, hulls, level } from '../thames-water.js'
+import { surfaceAt, registerHull, hulls, level, bands } from '../thames-water.js'
+import { waterfowl } from '../creatures/waterfowl.js'
+import { glow } from '../places/craft.js'
 import { bridgeZ } from '../bridge/plan.js'
 import {
   Batch, vessel, roughly, wherry, westernBarge, lighter, peterBoat, privateBarge, hoy, shipsBoat, tiltBoat, ship,
@@ -221,126 +223,87 @@ export function moorings(group) {
 }
 
 // ---------------------------------------------------------------------------
-// Swans. Visitors in the 1590s remarked on the number of swans on the
-// Thames at London. Mute swans in pairs with their grey cygnets of the
-// year, and small flocks of adults, near both banks and by the starlings.
-const swanTime = { value: 0 }
-function featherMaterial() {
-  const m = new T.MeshLambertMaterial({ vertexColors: true })
-  m.onBeforeCompile = (s) => {
-    s.uniforms.swanTime = swanTime
-    s.vertexShader = `
-      uniform float swanTime;
-      attribute vec2 rig;
-      attribute vec2 bird;
-      varying float hen;
-    ` + s.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      // bird.x: phase; bird.y: 1 for a mallard duck. rig.x: weight of
-      // the neck's bend, rig.y: 1 on the bill.
-      hen = bird.y * (1. - rig.y);
-      float feed = smoothstep(.82, .97, sin(swanTime * .19 + bird.x * 6.283));
-      float a = rig.x * (feed * 2.05 + .12 * sin(swanTime * .7 + bird.x * 9.));
-      vec2 q = transformed.yz - vec2(.17, .3);
-      transformed.yz = vec2(.17, .3) + vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
-      float turn = rig.x * .35 * sin(swanTime * .23 + bird.x * 4.);
-      transformed.x += turn * (transformed.z - .3) * .6;
-    `)
-    s.fragmentShader = 'varying float hen;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-      #include <color_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .27, .18), hen * .9);
-    `)
-  }
-  return m
-}
+// Swans and mallard. Visitors in the 1590s remarked on the number of swans
+// on the Thames at London. Mute swans in pairs with their grey-brown cygnets
+// of the year, and small flocks of adults, keep near both banks and by the
+// starlings. creatures/waterfowl.js draws them; this decides where they go
+// and what they do.
 
-// Built with the bow towards +z and the waterline at y = 0.
-function swanBody(m) {
-  const white = 0xeeeae0
-  const n = 9, around = 8
-  const ring = (k) => {
-    const t = k / (n - 1)
-    const z = -0.56 + t * 0.98
-    const w = 0.235 * Math.max(0.12, sin(PI * (0.06 + 0.86 * t))) ** 0.7
-    const h = 0.25 * Math.max(0.16, sin(PI * (0.08 + 0.84 * t))) ** 0.8
-    const c = 0.05 + 0.15 * (1 - t) ** 3 + 0.04 * sin(PI * min(1, t * 1.3))
-    return Array.from({ length: around }, (_, i) => {
-      const a = (i / around) * 2 * PI
-      const up = sin(a) > 0 ? 1 + 0.18 * sin(PI * t) : 1
-      return [w * cos(a), c + h * sin(a) * up * 0.62, z]
-    })
-  }
-  const rings = Array.from({ length: n }, (_, k) => ring(k))
-  m.tag = 0
-  for (let k = 0; k < n - 1; k++)
-    for (let i = 0; i < around; i++) {
-      const j = (i + 1) % around
-      m.quad(rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i], white)
-    }
-  // Folded wings, a little raised over the back.
-  for (const s of [-1, 1]) {
-    m.tri([s * 0.05, 0.25, 0.2], [s * 0.21, 0.2, -0.05], [s * 0.04, 0.27, -0.42], 0xf3f0e8)
-    m.tri([s * 0.21, 0.2, -0.05], [s * 0.12, 0.2, -0.44], [s * 0.04, 0.27, -0.42], 0xe2ddd2)
-  }
-  // The neck in its S, the head and the bill.
-  const neck = [[0, 0.16, 0.3], [0, 0.32, 0.39], [0, 0.47, 0.4], [0, 0.58, 0.36], [0, 0.645, 0.37]]
-  for (let i = 0; i < neck.length - 1; i++) {
-    m.tag = (i + 1) / neck.length
-    m.rod(neck[i], neck[i + 1], 0.06 - i * 0.006, white, 0.054 - i * 0.006, 6)
-  }
-  m.tag = 1
-  m.rod([0, 0.64, 0.33], [0, 0.625, 0.47], 0.045, white, 0.036, 6, true)
-  m.rod([0, 0.632, 0.43], [0, 0.618, 0.485], 0.03, 0x1c1816, 0.026, 5, true)
-  m.pivot = 1
-  m.rod([0, 0.615, 0.47], [0, 0.565, 0.6], 0.027, 0xc8602c, 0.01, 5, true)
-  m.rod([0, 0.575, 0.575], [0, 0.563, 0.603], 0.012, 0x1c1816, 0.006, 4)
-  m.pivot = 0
-  m.tag = 1
-  for (const s of [-1, 1]) m.rod([s * 0.03, 0.63, 0.44], [s * 0.032, 0.63, 0.45], 0.008, 0x1c1816, 0.008, 3)
-  m.tag = 0
+// How a bird holds itself: the four bends of the neck from the breast up,
+// then its turn, the head's turn, wings raised, bow down, and how low it
+// floats.
+const holds = {
+  swan: {
+    glide: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    low: [-0.42, 0.3, 0.42, 0.05, 0, 0, 0, 0, 0],
+    alert: [0.08, -0.14, -0.14, 0.1, 0, 0, 0, 0, 0],
+    feed: [1.2, 0.92, 0.42, 0.05, 0, 0, 0, 0.1, 0],
+    upend: [1.0, 0.45, 0.1, 0, 0, 0, 0, 1.32, 0.05],
+    preen: [-0.5, -0.25, 1.35, 1.25, 1.9, 0.5, 0.12, 0, 0],
+    sleep: [-0.95, -0.95, 0.62, 1.2, 0.35, 2.5, 0, -0.02, 0],
+    busk: [-0.72, -0.32, 0.62, 0.38, 0, 0, 1, -0.05, 0],
+    strike: [0.62, 0.18, -0.35, -0.3, 0, 0, 0.9, 0.04, 0],
+  },
+  duck: {
+    glide: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    low: [-0.3, 0.1, 0.2, 0, 0, 0, 0, 0, 0],
+    alert: [0.1, -0.1, -0.1, 0, 0, 0, 0, 0, 0],
+    feed: [1.0, 0.7, 0.4, 0.1, 0, 0, 0, 0.12, 0],
+    upend: [0.9, 0.5, 0.2, 0, 0, 0, 0, 1.4, 0.01],
+    preen: [-0.3, -0.2, 0.9, 0.9, 1.9, 0.6, 0, 0, 0],
+    sleep: [-0.8, -0.7, 0.4, 0.8, 0.3, 2.6, 0, 0, 0],
+    busk: [0.1, -0.1, -0.1, 0, 0, 0, 0, 0, 0],
+    strike: [0.1, -0.1, -0.1, 0, 0, 0, 0, 0, 0],
+  },
 }
+// What a bird turns to next, how likely each is and how long it lasts.
+const byDay = [['glide', 0.42, 9, 14], ['low', 0.16, 8, 14], ['feed', 0.2, 3, 5], ['preen', 0.1, 5, 9], ['upend', 0.06, 3, 4], ['alert', 0.06, 2, 4]]
+const byNight = [['sleep', 0.8, 40, 60], ['low', 0.14, 8, 14], ['preen', 0.06, 4, 6]]
 
-function duckBody(m) {
-  const n = 6, around = 7
-  const rings = Array.from({ length: n }, (_, k) => {
-    const t = k / (n - 1)
-    const z = -0.24 + t * 0.44
-    const w = 0.11 * Math.max(0.15, sin(PI * (0.05 + 0.9 * t))) ** 0.7
-    const h = 0.1 * Math.max(0.2, sin(PI * (0.08 + 0.84 * t)))
-    return Array.from({ length: around }, (_, i) => {
-      const a = (i / around) * 2 * PI
-      return [w * cos(a), 0.04 + 0.05 * (1 - t) ** 3 + h * sin(a) * 0.7, z]
-    })
-  })
-  for (let k = 0; k < n - 1; k++)
-    for (let i = 0; i < around; i++) {
-      const j = (i + 1) % around
-      const tone = k === 0 ? 0x2a2624 : k === n - 2 ? 0x6a3a2a : 0x948e84
-      m.quad(rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i], tone)
-    }
-  m.rod([0, 0.1, 0.17], [0, 0.2, 0.19], 0.04, 0xe8e4da, 0.04, 5)
-  m.rod([0, 0.19, 0.17], [0, 0.26, 0.21], 0.045, 0x2a5236, 0.04, 6, true)
-  m.pivot = 1
-  m.rod([0, 0.24, 0.24], [0, 0.225, 0.31], 0.017, 0xb8a03a, 0.012, 4, true)
-  m.pivot = 0
-}
-
-function flock(group, build, birds, name) {
-  const m = new Batch(true)
-  build(m)
-  const geometry = m.geometry()
-  const mesh = new T.InstancedMesh(geometry, featherMaterial(), birds.length)
-  mesh.name = name
-  mesh.frustumCulled = false
-  const phase = new Float32Array(birds.length * 2)
-  birds.forEach((b, i) => {
-    phase[2 * i] = b.phase
-    phase[2 * i + 1] = b.hen ? 1 : 0
-    mesh.setColorAt(i, new T.Color(b.tint ?? 0xffffff))
-  })
-  geometry.setAttribute('bird', new T.InstancedBufferAttribute(phase, 2))
-  group.add(mesh)
-  return mesh
+// The water round a bird: darker against its side, a small wash spreading
+// from the breast as it swims, and a ring where a head or a tail goes under.
+const wash = {
+  vertexShader: `
+    attribute vec3 mark;   // speed, size, and the age of the ring
+    uniform float time;
+    varying vec2 at;
+    varying vec3 vMark;
+    void main(){
+      at=position.xz; vMark=mark;
+      vec3 p=(instanceMatrix*vec4(position.x,0.,position.z,1.)).xyz;
+      p.y=${level.toFixed(3)}+.006${bands.map((b) => `+${b.z}*sin(${b.x.toFixed(3)}*p.x+${b.y.toFixed(3)}*p.z+${b.w.toFixed(3)}*time)`).join('')};
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    }`,
+  fragmentShader: `
+    uniform float time, hours;
+    varying vec2 at;
+    varying vec3 vMark;
+    void main(){
+      vec2 q=at/vMark.y;
+      float speed=clamp(vMark.x*3.2,0.,1.);
+      // The dark of the body against the water.
+      float hull=length(q*vec2(2.05,1.06)-vec2(0.,-.03));
+      float dark=.62*(1.-smoothstep(.42,.92,hull));
+      // Two arms opening behind the breast, broken by the ripples.
+      float back=.34-q.y;
+      float bent=back+.05*sin(q.x*11.+time*1.7)+.03*sin(q.x*23.-time*2.3);
+      float arm=abs(q.x)-.06-.36*bent;
+      float fade=smoothstep(.02,.3,back)*(1.-smoothstep(.35,1.55,back))*speed*(.62+.38*sin(back*13.-time*3.4));
+      float wide=20.-9.*clamp(back,0.,1.4);
+      float light=fade*(.34*exp(-abs(arm)*wide)-.30*exp(-abs(arm+.10)*wide)+.16*exp(-abs(arm+.20)*wide));
+      // A ring from a dip.
+      float r=length(q-vec2(0.,.42)), front=vMark.z*.42;
+      light+=.5*exp(-abs(r-front)*26.)*(1.-smoothstep(.3,2.2,vMark.z))*step(.01,vMark.z);
+      light-=.3*exp(-abs(r-front+.06)*26.)*(1.-smoothstep(.3,2.2,vMark.z))*step(.01,vMark.z);
+      float day=mix(1.,.16,hours);
+      vec3 hue=light>0.?vec3(.74,.80,.84)*day:vec3(.02,.05,.06);
+      float a=clamp(abs(light),0.,.7);
+      // Lay the dark first and the light over it.
+      float both=a+dark*(1.-a);
+      gl_FragColor=vec4((hue*a+vec3(.015,.035,.04)*dark*(1.-a))/max(.001,both),both);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
 }
 
 // Homes of the groups in Bankside's numbers, with how many adults and
@@ -362,83 +325,215 @@ function birdsFor(homes, r, duck) {
   const out = []
   homes.forEach(([home, adults, young = 0], g) => {
     for (let i = 0; i < adults + young; i++) {
+      const cygnet = i >= adults
       out.push({
-        home, group: g, x: home[0] + (r() - 0.5) * 5, z: home[1] + (r() - 0.5) * 3, heading: r() * 2 * PI,
-        phase: r(), speed: (duck ? 0.18 : 0.12) + r() * 0.08, young: i >= adults, hen: duck && i % 2 === 1,
-        tint: i >= adults ? 0x8e8a84 : 0xffffff, scale: duck ? 1 : i >= adults ? 0.9 : 0.96 + r() * 0.1, vx: 0, vz: 0,
+        home, group: g, x: home[0] + (r() - 0.5) * 5, y: level, z: home[1] + (r() - 0.5) * 3, heading: r() * 2 * PI,
+        phase: r(), speed: (duck ? 0.18 : 0.12) + r() * 0.08, young: cygnet, vx: 0, vz: 0,
+        // The cob of a family guards it. A duck wears the second plumage.
+        cob: !duck && young > 0 && i === 0, other: duck ? i % 2 === 1 : cygnet,
+        scale: duck ? 0.98 + 0.08 * r() : cygnet ? 0.9 + 0.06 * r() : i % 2 ? 0.95 + 0.04 * r() : 1.02 + 0.06 * r(),
+        act: 'glide', until: r() * 12, side: r() < 0.5 ? -1 : 1,
+        now: new Float32Array(9), neck: [0, 0, 0, 0], turn: 0, look: 0, wings: 0, pitch: 0, roll: 0, ring: 0,
       })
     }
   })
   return out
 }
 
-export function wildfowl(group, movers) {
+// `movers()` gives the boats under way. `call(name, at)` makes a sound.
+export function wildfowl(group, movers, call = null) {
   const r = seeded(1066)
-  const swans = birdsFor(swanHomes, r, false)
-  const ducks = birdsFor(duckHomes, r, true)
-  const swanMesh = flock(group, swanBody, swans, 'Mute swans')
-  // The swans are always drawn when the river is, so they note the eye.
-  swanMesh.onBeforeRender = (renderer, scene, camera) => {
-    eye.setFromMatrixPosition(camera.matrixWorld)
-    group.worldToLocal(eye)
+  const chance = Math.random
+  const flocks = [
+    { kind: 'swan', birds: birdsFor(swanHomes, r, false), room: 1.35, shy: 3.4 },
+    { kind: 'duck', birds: birdsFor(duckHomes, r, true), room: 0.55, shy: 4.6 },
+  ]
+  for (const f of flocks) f.draw = waterfowl(group, f.kind, f.birds.length)
+
+  const most = 24
+  const sheet = new T.PlaneGeometry(1, 1, 4, 6).rotateX(-PI / 2)
+  // From ahead of the breast to where the wash dies away.
+  for (let i = 0, p = sheet.attributes.position; i < p.count; i++) p.setXYZ(i, p.getX(i) * 2.3, 0, 0.95 - (0.5 - p.getZ(i)) * 3)
+  const marks = new T.InstancedBufferAttribute(new Float32Array(most * 3), 3).setUsage(T.DynamicDrawUsage)
+  sheet.setAttribute('mark', marks)
+  const time = { value: 0 }
+  const water = new T.InstancedMesh(sheet, new T.ShaderMaterial({ ...wash, uniforms: { time, hours: glow }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), most)
+  water.name = 'Water round the birds'
+  water.frustumCulled = false
+  water.renderOrder = 1
+  water.count = 0
+  group.add(water)
+  // This one is always drawn when the river is, so it notes the eye. The
+  // mirrored view from under the water is left out.
+  const facing = new T.Vector3(), probe = new T.Vector3()
+  water.onBeforeRender = (renderer, scene, camera) => {
+    if (!camera.isPerspectiveCamera) return
+    probe.setFromMatrixPosition(camera.matrixWorld)
+    group.worldToLocal(probe)
+    if (probe.y < level) return
+    eye.copy(probe)
+    camera.getWorldDirection(facing).transformDirection(turned.copy(group.matrixWorld).invert())
   }
-  const duckMesh = flock(group, duckBody, ducks, 'Mallard')
-  const o = new T.Object3D()
-  o.rotation.order = 'YXZ'
-  function step(list, mesh, t, dt) {
+  const turned = new T.Matrix4(), o = new T.Object3D()
+  let lastCall = -10
+
+  // Choose what to do next.
+  function think(b, t, night, kind) {
+    let k = chance()
+    const list = night ? byNight : byDay
+    let next = list[0]
+    for (const e of list) if ((k -= e[1]) <= 0) { next = e; break }
+    b.act = next[0]
+    b.until = t + next[2] + chance() * next[3]
+    b.side = chance() < 0.5 ? -1 : 1
+    if (b.act === 'feed' || b.act === 'upend') b.ring = 0.02
+    if (kind === 'duck' && b.act === 'preen' && chance() < 0.5) b.act = 'feed'
+  }
+
+  function step(f, t, dt, will, night, boats) {
+    const list = f.birds
+    // A family whose cob is facing Will draws off behind him.
+    const guarded = new Set()
     for (let i = 0; i < list.length; i++) {
       const b = list[i]
       // Each group wanders slowly about its home; the young keep close.
-      const g = b.group * 1.7 + (list === ducks ? 40 : 0)
+      const g = b.group * 1.7 + (f.kind === 'duck' ? 40 : 0)
       const tx = b.home[0] + 6 * sin(t * 0.017 + g) + 2.2 * sin(t * 0.041 + g * 3) + (i % 3) * 1.1 - 1.1
       const tz = b.home[1] + 1.6 * sin(t * 0.023 + g * 2) + ((i % 2) - 0.5) * 1.3
       let ax = tx - b.x, az = tz - b.z
       const d = hypot(ax, az)
-      const want = min(b.speed, d * 0.08)
+      let want = min(b.speed, d * 0.08)
+      if (b.act === 'sleep' || b.act === 'preen') want *= 0.15
+      if (b.act === 'feed' || b.act === 'upend') want *= 0.3
       ax = d > 0.01 ? (ax / d) * want : 0
       az = d > 0.01 ? (az / d) * want : 0
+      let face = null, quick = 0.8
+
+      // Will in the water, or his boat close by.
+      const wx = will ? b.x - will.x : 99, wz = will ? b.z - will.z : 99, dw = hypot(wx, wz)
+      if (b.cob && will && dw < (b.act === 'busk' || b.act === 'strike' ? 8.5 : 6)) {
+        // He comes at whoever swims near his cygnets, in surges, wings up,
+        // and stops short; now and then he strikes at the air.
+        guarded.add(b.group)
+        if (b.act !== 'busk' && b.act !== 'strike') {
+          b.act = 'busk'
+          b.until = t + 1.5
+          if (call && t - lastCall > 1.5) call('hiss', b, (lastCall = t))
+        } else if (t > b.until) {
+          b.act = b.act === 'busk' && dw < 2.6 ? 'strike' : 'busk'
+          b.until = t + (b.act === 'strike' ? 0.35 : 1.1 + chance() * 1.6)
+          if (b.act === 'strike' && call) call('hiss', b, (lastCall = t))
+        }
+        face = atan2(-wx, -wz)
+        const push = dw > 1.75 ? 0.62 + 0.5 * sin(t * 4.2) : dw < 1.35 ? -0.7 : 0
+        ax = (-wx / dw) * push
+        az = (-wz / dw) * push
+        quick = 2.6
+      } else if (will && (guarded.has(b.group) || dw < f.shy)) {
+        // The rest draw away and watch him.
+        if (!guarded.has(b.group) || dw < 7) {
+          const k = (guarded.has(b.group) ? 0.42 : 0.34 + 0.5 * (1 - dw / f.shy)) / max(0.2, dw)
+          ax = wx * k
+          az = wz * k
+          quick = 1.6
+        }
+        b.act = 'alert'
+        b.until = t + 1.5 + chance()
+      } else if (t > b.until) think(b, t, night, f.kind)
+
       // Give way to boats under way, and to one another.
-      for (const m of movers()) {
+      for (const m of boats) {
         const dx = b.x - m.x, dz = b.z - m.z, q = dx * dx + dz * dz
         if (q > 100 || q < 1e-4) continue
         const k = (1 - Math.sqrt(q) / 10) * 1.1 / Math.sqrt(q)
         ax += dx * k
         az += dz * k
+        if (q < 36 && !b.cob) b.act = 'alert'
       }
+      const room = f.room * f.room
       for (let j = Math.max(0, i - 6); j < min(list.length, i + 6); j++) {
         if (j === i) continue
         const dx = b.x - list[j].x, dz = b.z - list[j].z, q = dx * dx + dz * dz
-        if (q < 1.4 && q > 1e-4) {
-          ax += (dx / q) * 0.05
-          az += (dz / q) * 0.05
+        if (q < room && q > 1e-4) {
+          const k = (0.1 * (1 - q / room)) / Math.sqrt(q)
+          ax += dx * k
+          az += dz * k
         }
       }
-      const k = 1 - Math.exp(-dt * 0.8)
+      const k = 1 - Math.exp(-dt * quick)
       b.vx += (ax - b.vx) * k
       b.vz += (az - b.vz) * k
       b.x += b.vx * dt
       b.z += b.vz * dt
       const v = hypot(b.vx, b.vz)
-      if (v > 0.03) {
-        const a = atan2(b.vx, b.vz)
-        b.heading += atan2(sin(a - b.heading), cos(a - b.heading)) * min(1, dt * 1.2)
+      const before = b.heading
+      if (face !== null || v > 0.03) {
+        const a = face ?? atan2(b.vx, b.vz)
+        b.heading += atan2(sin(a - b.heading), cos(a - b.heading)) * min(1, dt * (face === null ? 1.2 : 3))
       } else b.heading += 0.02 * dt * sin(t * 0.1 + b.phase * 7)
-      const y = surfaceAt(b.x, b.z, t)
+
+      // Ease into the way it holds itself. A strike is quick, sleep slow.
+      const hold = holds[f.kind][b.act]
+      const ease = 1 - Math.exp(-dt * (b.act === 'strike' ? 14 : b.act === 'busk' || b.act === 'alert' ? 3.4 : 1.7))
+      for (let j = 0; j < 9; j++) {
+        const m = j === 4 || j === 5 ? b.side : 1
+        b.now[j] += (hold[j] * m - b.now[j]) * ease
+      }
+      const n = b.now, calm = b.act === 'glide' || b.act === 'low' || b.act === 'alert' ? 1 : 0
+      const beat = sin(t * 0.7 + b.phase * 9)
+      b.neck[0] = n[0] + 0.03 * beat + calm * 0.05 * min(1, v * 4) * sin(t * 3.4 + b.phase * 20)
+      b.neck[1] = n[1] - 0.03 * beat
+      b.neck[2] = n[2] + 0.02 * sin(t * 0.43 + b.phase * 5)
+      // Working under water, and nibbling along the wing.
+      b.neck[3] = n[3] + (b.act === 'feed' || b.act === 'upend' ? 0.16 * sin(t * 5 + b.phase * 9) : b.act === 'preen' ? 0.13 * sin(t * 9) : 0)
+      b.turn = n[4] + calm * 0.22 * sin(t * 0.23 + b.phase * 14) ** 3
+      b.look = n[5] + calm * 0.7 * sin(t * 0.31 + b.phase * 23) ** 5
+      if (will && calm && dw < 12) {
+        // It turns its head to keep an eye on him.
+        const a = atan2(-wx, -wz) - b.heading
+        b.look += (max(-1.3, min(1.3, atan2(sin(a), cos(a)))) * (1 - dw / 12) * 1.4 - b.look) * 0.8
+      }
+      b.wings = n[6]
       const fx = sin(b.heading), fz = cos(b.heading)
-      o.position.set(b.x, y - 0.03, b.z)
-      o.rotation.set((surfaceAt(b.x - fx * 0.4, b.z - fz * 0.4, t) - surfaceAt(b.x + fx * 0.4, b.z + fz * 0.4, t)) * 1.2, b.heading, 0)
-      o.scale.setScalar(b.scale)
-      o.updateMatrix()
-      mesh.setMatrixAt(i, o.matrix)
+      b.y = surfaceAt(b.x, b.z, t) - 0.012 - n[8] + (b.act === 'upend' ? 0.02 * sin(t * 3.1) : 0)
+      b.pitch = n[7] + (surfaceAt(b.x - fx * 0.4, b.z - fz * 0.4, t) - surfaceAt(b.x + fx * 0.4, b.z + fz * 0.4, t)) * 1.2
+      b.roll = max(-0.12, min(0.12, (before - b.heading) * 2.5)) + 0.015 * sin(t * 2.1 + b.phase * 30)
+      if (b.ring) b.ring = b.ring > 2.4 ? (b.act === 'feed' || b.act === 'upend' ? 0.02 : 0) : b.ring + dt
+      b.v = v
     }
-    mesh.instanceMatrix.needsUpdate = true
   }
-  return function update(t, dt) {
-    swanTime.value = t
-    const step0 = Math.min(0.1, dt || 0)
-    step(swans, swanMesh, t, step0)
-    step(ducks, duckMesh, t, step0)
+
+  function draw() {
+    let n = 0
+    for (const f of flocks) {
+      f.draw.draw(f.birds, eye, facing)
+      const size = f.kind === 'duck' ? 0.46 : 1
+      for (const b of f.birds) {
+        if (n >= most) break
+        const dx = b.x - eye.x, dz = b.z - eye.z, d = hypot(dx, dz)
+        if (d > (f.kind === 'duck' ? 22 : 48) || (d > 5 && dx * facing.x + dz * facing.z < 0)) continue
+        o.position.set(b.x, 0, b.z)
+        o.rotation.set(0, b.heading, 0)
+        o.scale.setScalar(size * b.scale)
+        o.updateMatrix()
+        water.setMatrixAt(n, o.matrix)
+        marks.setXYZ(n++, b.v / size, 1, b.ring)
+      }
+    }
+    water.count = n
+    if (n) water.instanceMatrix.needsUpdate = marks.needsUpdate = true
   }
+  const birds = (t, dt, will = null, period = 0) => {
+    time.value = t
+    const step0 = Math.min(0.1, dt || 0), boats = movers()
+    for (const f of flocks) step(f, t, step0, will, period === 2, boats)
+    draw()
+  }
+  birds.flocks = flocks
+  birds.water = water
+  // For the playtests.
+  if (typeof location !== 'undefined' && /[?&](check|hooks)/.test(location.search)) window.riverBirds = birds
+  return birds
 }
 
 export { hulls }

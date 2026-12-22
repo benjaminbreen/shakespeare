@@ -8,6 +8,8 @@ import { mark } from '../things/labels.js'
 import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
 import { prepareCreatures } from '../creatures/index.js'
+import { herd } from '../creatures/rig.js'
+import { pigeon } from '../creatures/pigeons.js'
 import { finishBuild } from '../world/build.js'
 
 const { sin, cos, PI, abs, max, min, sqrt, exp, hypot, atan2, floor } = Math
@@ -586,120 +588,6 @@ export function* prepareMarket(parent, seed) {
   }
 }
 
-// A shoulder turns each wing out from a narrow, swept-back fold. The
-// two slate bars stay on the wing as the bird spreads its primaries.
-function wing(b, s, pale, light, dark) {
-  const sections = [
-    [0, -0.043, 0.012, 0],
-    [0.057, -0.064, 0.032, 0.006],
-    [0.103, -0.074, 0.033, 0.006],
-    [0.117, -0.078, 0.03, 0.006],
-    [0.148, -0.082, 0.03, 0.004],
-    [0.159, -0.081, 0.027, 0.004],
-    [0.19, -0.078, 0.025, 0],
-    [0.223, -0.061, 0.016, -0.008],
-  ]
-  for (let i = 1; i < sections.length; i++) {
-    const [x, l, h, y] = sections[i - 1],
-      [X, L, H, Y] = sections[i]
-    const points = [x * s, y, l, x * s, y, h, X * s, Y, H, X * s, Y, L]
-    const face = raw(points, [0, 0, 0, 1, 1, 1, 1, 0], [0, 1, 2, 0, 2, 3])
-    b.add(face, 0, 0, 0, 1, 1, 1, i === 3 || i === 5 ? dark : i === 1 ? pale : light)
-    face.dispose()
-  }
-  for (let i = 0; i < 7; i++) {
-    const a = i / 6,
-      w = 0.023
-    const x = lerp(0.162, 0.175, a),
-      X = lerp(0.228, 0.295, a) + 0.016 * sin(a * PI)
-    const z = lerp(-0.061, 0.019, a),
-      Z = lerp(-0.076, -0.007, a)
-    const face = raw(
-      [s * x, -0.005, z - w, s * x, -0.005, z, s * X, -0.027, Z, s * X, -0.026, Z - w * 0.73],
-      [0, 0, 0, 1, 1, 1, 1, 0],
-      [0, 1, 2, 0, 2, 3],
-    )
-    b.add(face, 0, 0, 0, 1, 1, 1, tint(dark, 0.96 + 0.12 * (i % 3)))
-    face.dispose()
-  }
-}
-function rockDove(rig, r) {
-  const { top, joint } = rig
-  const base = joint(top)
-  const tone = r(),
-    light = tone > 0.91 ? 0xc2b9ae : tone > 0.71 ? 0x8e7164 : tone > 0.22 ? 0x8d9ba6 : 0x606675
-  const dark = tone > 0.91 ? 0x706459 : tone > 0.71 ? 0x523b34 : 0x2c303d
-  const plum = 0x68476d,
-    leg = 0xb05846
-  const body = joint(base, 0, 0.119, 0, (b) => {
-    b.ball(0, 0, 0, 0.114, 0.12, 0.217, light, [-0.28, 0, 0], 8)
-    b.oval(0, 0.021, 0.039, 0.113, 0.117, 0.118, tint(plum, 0.79))
-    b.oval(0, -0.006, -0.048, 0.102, 0.074, 0.112, tint(light, 1.35))
-    b.box(0, -0.028, -0.116, 0.068, 0.015, 0.123, dark, [0.07, 0, 0])
-    b.box(0, -0.021, -0.113, 0.069, 0.005, 0.091, tint(light, 0.69), [0.07, 0, 0])
-  })
-  const crown = joint(body, 0, 0.025, 0.047, (b) => {
-    b.ball(0, 0.023, 0.012, 0.086, 0.109, 0.094, 0x386a65, [0.38, 0, 0], 7)
-    b.ball(0, 0.042, 0.023, 0.069, 0.078, 0.079, 0x476375, null, 6)
-    b.ball(0, 0.071, 0.034, 0.069, 0.069, 0.08, dark, null, 8)
-    b.rod([0, 0.066, 0.068], [0, 0.057, 0.106], 0.011, 0x4d3d38, 5, 0.002)
-    b.oval(0, 0.071, 0.075, 0.021, 0.014, 0.021, 0xf1d9b9)
-    for (const s of sides) {
-      b.oval(0.03 * s, 0.073, 0.047, 0.011, 0.017, 0.016, 0xff9d3b)
-      b.oval(0.034 * s, 0.073, 0.047, 0.006, 0.009, 0.009, 0x161922)
-      b.oval(0.033 * s, 0.025, 0.031, 0.017, 0.054, 0.048, 0x309085, [0.37, 0, s * 0.23])
-    }
-  })
-  const wings = sides.map((s) =>
-    joint(body, s * 0.051, 0.019, 0.048, (b) => wing(b, s, tint(light, 1.11), light, dark)),
-  )
-  const legs = sides.map((s) =>
-    joint(base, s * 0.019, 0.061, -0.003, (b) => {
-      b.rod([0, 0, 0], [0, -0.028, -0.017], 0.005, leg, 4, 0.0035)
-      b.rod([0, -0.028, -0.017], [0, -0.06, 0.002], 0.004, leg, 4, 0.003)
-      for (const k of [-1, 0, 1])
-        b.rod([0, -0.058, 0.002], [k * 0.016, -0.059, 0.03 - 0.008 * abs(k)], 0.0027, leg, 4, 0.0008)
-    }),
-  )
-  const freq = 5.25 + r() * 0.93,
-    phase = r() * tau
-  base.scale.setScalar(0.97 + r() * 0.21)
-  function pose(o, t, u) {
-    const airborne = o.flight !== null
-    const lift = airborne ? ease(u * 13) * ease((1 - u) * 9) : 0
-    const span = airborne ? ease(u * 27) * ease((1 - u) * 22) : 0
-    const amble = airborne ? 0 : unit(o.speed * 7)
-    const peck = airborne
-      ? 0
-      : max(0, sin(t * 3.6 + phase)) ** 5 * ease(2.18 * sin(1.31 * t + phase)) * (1 - amble)
-    const beat = sin(tau * freq * t + phase),
-      sway = 0.5 + 0.5 * cos(t * 9 + phase)
-    const walk = tau * o.step
-    const bob = 0.01 * (1 - abs(cos(walk))) * amble
-    base.position.set(o.x, o.y, o.z)
-    base.rotation.set(0, o.a, airborne ? lift * sin(t * 3.9 + phase) * 0.25 : 0, 'YXZ')
-    body.position.y = 0.119 + bob - peck * 0.006 + lift * 0.012 * beat
-    body.rotation.x = 0.25 * peck + lift * (0.174 - 0.44 * cos(PI * u) - 0.561 * ease(12 * (u - 0.85)))
-    crown.rotation.x = 1.548 * peck + 0.89 * lift + 0.137 * amble * sin(walk * 2) - 0.073 * sway
-    crown.rotation.y = (1 - lift) * (1 - peck) * (sin(t * 2.36 + phase) * 0.38 + 0.31 * sin(t * 3.91))
-    crown.position.z = 0.047 + lift * 0.013 + amble * 0.021 * cos(walk * 2)
-    for (let j = 0; j < 2; j++) {
-      const s = sides[j]
-      const flap = beat * (1 - 0.75 * ease(4.3 * (u - 0.25)) * ease(6 * (0.68 - u)))
-      wings[j].rotation.set(
-        -1.523 * (1 - span),
-        1.432 * s * (1 - span),
-        s * (0.28 + flap * 0.895) * span,
-        'ZYX',
-      )
-      wings[j].scale.x = 0.695 + 0.305 * span
-      wings[j].scale.z = 0.72 + 0.28 * span
-      legs[j].rotation.x = lift * 1.32 - 0.49 * amble * s * sin(walk)
-      legs[j].position.y = 0.061 + 0.014 * amble * max(0, s * cos(walk))
-    }
-  }
-  return pose
-}
 const marketGround = [
   [3.23, 9.31],
   [-2.94, -3.18],
@@ -709,8 +597,8 @@ const marketGround = [
   [2.35, 21.1],
   [-2.83, 4.71],
 ]
-function flock(root, r, grounds = marketGround, count = 15) {
-  const model = rig(root, 'Cheapside • pigeons', 32)
+export function flock(root, r, grounds = marketGround, count = 15) {
+  const model = herd(root, 'Cheapside • pigeons')
   const birds = Array.from({ length: count }, (_, i) => {
     const j = count !== 15 ? (i % 2 === 0 ? 0 : 1) : i < 6 ? 0 : i < 10 ? 1 : i < 13 ? 3 : 4
     const [x, z] = grounds[j],
@@ -726,10 +614,10 @@ function flock(root, r, grounds = marketGround, count = 15) {
       speed: 0,
       flight: null,
       safe: -1,
-      pose: rockDove(model, r),
+      pose: pigeon(model, r),
     }
   })
-  const mesh = model.bake()
+  const mesh = model.bake(32)
   // For the playtests: each flock's birds, under its first ground.
   if (location.search.includes('check')) (window.pigeons = window.pigeons || {})[grounds[0].join()] = birds
   // How fast Will is going, from 0 at a walk (2.1 m/s) to 1 at a run (5.2 m/s).

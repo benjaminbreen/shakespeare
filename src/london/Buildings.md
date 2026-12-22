@@ -89,7 +89,7 @@ The optional tiered cross takes its form from the [London Museum engraving](http
 
 ## Kites and ravens
 
-[birds.js](../world/birds.js) flies red kites and ravens over every outdoor place. Foreign visitors from about 1500 onward reported both in great numbers in London, protected because they cleared the streets of offal, and kites bold enough to snatch food from the hand. Fairly confident. The numbers, heights and circling flight are our choice. They roost at dusk and half sit out the rain.
+[flying.js](../creatures/flying.js) flies red kites and ravens over every outdoor place. Foreign visitors from about 1500 onward reported both in great numbers in London, protected because they cleared the streets of offal, and kites bold enough to snatch food from the hand. Fairly confident. The numbers, heights and circling flight are our choice. They roost at dusk and half sit out the rain.
 
 ## Street life
 

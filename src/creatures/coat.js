@@ -5,7 +5,8 @@
 //
 // Vertex attributes, all in the animal's own frame at rest:
 //   coat  vec3  where the point is, in metres; on feathers, the feather's
-//               column and row, counted in feathers, and nothing
+//               column and row, counted in feathers, and 0; on a feather
+//               modelled by itself, across it, along it, and 1
 //   nap   vec4  how much it is hair, wool, feather, and how glossy (0 to 1)
 //   flow  vec3  the way the hair lies
 import * as T from 'three'
@@ -17,6 +18,7 @@ export const naps = {
   fur: [1, 0, 0, 0.14], // longer: cats, spaniels, rough curs, manes
   wool: [0, 1, 0, 0],
   feather: [0, 0, 1, 0.12],
+  down: [0, 0, 0.72, 0.08], // feathers so close that they hardly part: a swan
   quill: [0, 0, 0.35, 0.2], // a feather modelled as its own blade
   horn: [0, 0, 0, 0.5], // hoof, horn, bill, claw
   wet: [0, 0, 0, 0.75], // noses
@@ -84,24 +86,19 @@ function noise() {
 // along it towards the tail. Returns the shade and, in y, the height.
 export const plumage = `
 vec2 plumage(vec2 q){
+  // The row in front lies over the one behind it. Each tip is a round arc.
   float row=floor(q.y*2.);
-  vec2 best=vec2(1.,0.);
-  // The row in front lies over the one behind it.
-  float over=row-1.;
-  vec2 a=vec2(fract(q.x+.5*mod(over,2.))-.5,q.y-over*.5);
-  float tip=1.-1.5*a.x*a.x-.9*abs(a.x)*a.x*a.x;
-  vec2 f;
-  if(a.y<tip){ f=vec2(a.x,a.y/tip); }
-  else{
-    a=vec2(fract(q.x+.5*mod(row,2.))-.5,q.y-row*.5);
-    tip=1.-1.5*a.x*a.x;
-    f=vec2(a.x,a.y/tip);
-    best.x-=.30*(1.-smoothstep(0.,.22,a.y+.5-(1.-1.5*(.5-abs(a.x))*(.5-abs(a.x)))));
-  }
-  best.x*=.88+.17*smoothstep(.3,.95,f.y);
-  best.x-=.06*(1.-smoothstep(.0,.07,abs(f.x)))*(1.-smoothstep(.6,.9,f.y));
-  best.y=f.y;
-  return best;
+  vec2 a=vec2(fract(q.x+.5*mod(row-1.,2.))-.5,q.y*2.-row+1.);
+  float tip=2.02-3.4*a.x*a.x;
+  float past=a.y-tip;
+  vec2 b=vec2(fract(q.x+.5*mod(row,2.))-.5,q.y*2.-row);
+  float under=step(0.,past);
+  float x=mix(a.x,b.x,under), y=mix(a.y,b.y,under)*.5;
+  // A soft shadow just behind a tip, a pale fringe just before it.
+  float shade=1.-.20*under*(1.-smoothstep(0.,.55,past));
+  shade+=.09*(1.-under)*smoothstep(-.5,-.08,past)-.05*(1.-smoothstep(.2,.9,y));
+  shade-=.035*(1.-smoothstep(0.,.09,abs(x)))*(1.-smoothstep(.5,.85,y));
+  return vec2(shade,y);
 }`
 
 export const coatVertexHead = `
@@ -143,11 +140,20 @@ export const coatColour = `
       diffuseColor.rgb*=1.-2.9*vNap.z*smoothstep(.38,.68,streak);
     }
   }
-  if(vNap.z>.5){
+  if(vNap.z>.4&&vCoat.z<.9){
     vec2 f=plumage(vCoat.xy);
     float far=1.-smoothstep(.25,.7,max(fwidth(vCoat.x),fwidth(vCoat.y)));
-    diffuseColor.rgb*=mix(1.,f.x,vNap.z*far);
-    napHeight=mix(.5,f.y,far*.55);
+    float parted=far*smoothstep(.4,1.,vNap.z);
+    diffuseColor.rgb*=mix(1.,f.x,parted);
+    napHeight=mix(.5,f.y,parted*.55);
+  }
+  // A feather modelled by itself: x runs across it from -1 to 1, y from the
+  // root to the tip. A pale shaft, fine barbs, and a shaded edge.
+  else if(vNap.z>.2&&vCoat.z>.9){
+    float x=abs(vCoat.x);
+    float shaft=1.-smoothstep(.03,.03+max(.05,2.*fwidth(vCoat.x)),x);
+    diffuseColor.rgb*=1.+.10*shaft-.16*smoothstep(.62,1.,x)-.16*(1.-smoothstep(.0,.5,vCoat.y));
+    napHeight=.5-.25*x;
   }
 }
 `
@@ -159,7 +165,9 @@ export const coatNormal = `
     vec3 across=dFdx(-vViewPosition), down=dFdy(-vViewPosition);
     vec3 r1=cross(down,normal), r2=cross(normal,across);
     float det=dot(across,r1);
-    vec3 slope=sign(det)*(dFdx(napHeight)*r1+dFdy(napHeight)*r2);
+    // Held back where a tip ends, or the edge would glint in dots.
+    vec2 rise=clamp(vec2(dFdx(napHeight),dFdy(napHeight)),-.22,.22);
+    vec3 slope=sign(det)*(rise.x*r1+rise.y*r2);
     float deep=.0022*vNap.x+.0085*vNap.y+.0030*vNap.z;
     normal=normalize(abs(det)*normal-slope*deep);
     float rim=1.-abs(dot(normal,normalize(vViewPosition)));
@@ -171,15 +179,16 @@ const gloss = `
 #include <lights_phong_fragment>
 {
   float g=vNap.w;
-  material.specularStrength=.25+7.*g*g*g+.8*g;
-  material.specularShininess=mix(9.,95.,g*g);
+  material.specularStrength=.25+4.*g*g*g+.8*g;
+  material.specularShininess=mix(9.,140.,g*g*g);
 }
 `
-// An eye reflects the sky even in shade.
+// An eye reflects a point of sky even in shade, as bright as the day is.
 const glint = `
 if(vNap.w>.93){
   vec3 seen=reflect(-normalize(vViewPosition),normal);
-  outgoingLight+=vec3(.55,.6,.68)*smoothstep(.72,.93,dot(seen,vec3(-.30,.86,.40)))*max(.08,1.-exp(-3.*dot(reflectedLight.indirectDiffuse+reflectedLight.directDiffuse,vec3(6.))));
+  float day=dot(reflectedLight.indirectDiffuse,vec3(.33))/max(.004,dot(diffuseColor.rgb,vec3(.33)));
+  outgoingLight+=vec3(.5,.55,.62)*min(1.,day*1.6)*smoothstep(.90,.985,dot(seen,vec3(-.30,.86,.40)));
 }
 #include <opaque_fragment>
 `
@@ -198,7 +207,7 @@ export function coatMaterial() {
       .replace('#include <lights_phong_fragment>', gloss)
       .replace('#include <opaque_fragment>', glint)
   }
-  m.customProgramCacheKey = () => 'animal-coat-2'
+  m.customProgramCacheKey = () => 'animal-coat-5'
   return m
 }
 export const coatNoise = () => (shared ??= { value: noise() })

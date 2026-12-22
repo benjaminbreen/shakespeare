@@ -2,7 +2,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeLane } from '../lane.js'
 import { makeReach } from '../reach.js'
-import { ripples, rng, seabirds } from '../motion.js'
+import { ripples, rng } from '../motion.js'
+import { seabirds } from '../creatures/flying.js'
 import { skyFragment } from '../sky.js'
 
 const { PI, sin, cos, abs, floor, exp } = Math
