@@ -17,6 +17,10 @@ const { sin, cos, abs, max, min, hypot, atan2, ceil, floor, sqrt } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 const angle = (a) => atan2(sin(a), cos(a))
 
+// Checks that walk Will on fixed routes can ask for empty roads (README.md).
+// The surveyed streets (london/animals/street.js) ask here too.
+export const quiet = () => typeof location !== 'undefined' && /[?&]traffic=off/.test(location.search)
+
 // A route as a smooth line, measured along its length.
 export function course(points) {
   const dense = []
