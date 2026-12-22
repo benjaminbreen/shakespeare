@@ -14,7 +14,7 @@ import * as T from 'three'
 import { prepareTraffic, course, quiet } from '../../creatures/traffic.js'
 import { droves as makeDroves } from '../../creatures/drove.js'
 import { preparePets } from '../../creatures/dogs.js'
-import { livestock } from '../../creatures/livestock.js'
+import { livestockSteps } from '../../creatures/livestock.js'
 import { warm } from '../../creatures/beasts.js'
 import { blocked } from '../../world/solids.js'
 import { rng } from '../../motion.js'
@@ -93,11 +93,9 @@ export function streetAnimals(ctx, map, host) {
   const dogKinds = ['cur', 'cur', 'mastiff', 'spaniel', 'cur', 'cur']
   const away = [1e5, 1e5]
   function* build() {
-    // Bodies first, a strip at a time, so no one animal stalls a frame.
+    // Bodies first, a strip at a time, so no one animal stalls a frame. A
+    // drove makes its own when it sets out.
     for (const [k, c] of [
-      ['sheep', coarse.beast],
-      ['cow', coarse.beast],
-      ['pig', 1],
       ['dog-cur', coarse.dog],
       ['dog-mastiff', coarse.dog],
       ['dog-spaniel', coarse.dog],
@@ -135,7 +133,8 @@ export function streetAnimals(ctx, map, host) {
     pets.dogs[3].card = 'spaniel'
     cats = yield* prepareCats(group, { seed, n: 6, coarse: coarse.cat, ground, open })
     yield
-    stock = livestock(group, {
+    yield* warm('pig')
+    stock = yield* livestockSteps(group, {
       seed,
       ground,
       free: (x, z) => !map.solid(x, z, 0.2),

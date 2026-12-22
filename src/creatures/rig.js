@@ -5,6 +5,7 @@
 import * as T from 'three'
 import { Batch, raw, tint } from '../players/geometry.js'
 import { coatMaterial, naps, kinds } from './coat.js'
+import { thinning } from './thin.js'
 
 const { sin, cos, PI, max, pow, abs } = Math
 const tau = PI * 2
@@ -40,12 +41,17 @@ export function herd(root, name) {
   }
   const top = new T.Bone()
   let total = 0
+  // Each bone set on `top` begins an animal; what is added until the next is
+  // that animal's. See thin.js.
+  const bodies = []
+  let thin = null
   // A bone under `parent` at (x, y, z). `draw(b)` fills a Batch in the
   // bone's own frame. Every bin of the batch goes into the one mesh.
   function joint(parent, x = 0, y = 0, z = 0, draw = null) {
     const bone = new T.Bone()
     parent.add(bone)
     bone.position.set(x, y, z)
+    if (parent === top) bodies.push({ root: bone, from: idx.length })
     if (!draw) return bone
     const b = new Batch()
     draw(b)
@@ -162,7 +168,10 @@ export function herd(root, name) {
     for (const list of [pos, norm, col, idx, joints, weights, coat, nap, flow, marks, dapple]) list.length = 0
     return mesh
   }
-  return { top, joint, bind, skin, on, bake, count: () => total || pos.length / 3 }
+  // Draw the animals as they need to be for someone at (x, z), in the numbers
+  // the roots stand in.
+  const near = (x, z) => (thin ??= thinning(top.parent, top, bodies))(x, z)
+  return { top, joint, bind, skin, on, bake, near, count: () => total || pos.length / 3 }
 }
 
 // A body drawn from cross-sections along +Z. Each ring is [z, y, w, h, k],

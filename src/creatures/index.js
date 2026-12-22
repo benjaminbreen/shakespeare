@@ -4,7 +4,7 @@
 // in the same shape and gets back the same object; see README.md.
 import { prepareTraffic, quiet } from './traffic.js'
 import { finishBuild } from '../world/build.js'
-import { livestock } from './livestock.js'
+import { livestockSteps } from './livestock.js'
 import { droves } from './drove.js'
 import { preparePets } from './dogs.js'
 import { creatures as catalogue, foods, wares } from '../things/catalogue.js'
@@ -53,7 +53,7 @@ export function* prepareCreatures(root, plan) {
           extra: () => [...(stock?.movers || []), ...(drove?.movers || [])],
         })
       : null
-  stock = plan.stock?.length ? livestock(root, { seed, ground, flocks: plan.stock }) : null
+  stock = plan.stock?.length ? yield* livestockSteps(root, { seed, ground, flocks: plan.stock }) : null
   drove = droveRoads.length ? droves(root, { seed, ground, routes: droveRoads }) : null
   yield
   const animals = yield* preparePets(root, { seed, ground, dogs: plan.dogs || [], cats: plan.cats || [], followers: drove ? [drove.owner] : [] })

@@ -6,7 +6,7 @@
 // put away when he has gone.
 import * as T from 'three'
 import { herd } from '../../creatures/rig.js'
-import { sheep, cow, walk } from '../../creatures/beasts.js'
+import { sheep, cow, walk, warm } from '../../creatures/beasts.js'
 import { horseKind, horseSteps, rider, bridle } from '../../creatures/horse.js'
 import { halter } from '../../creatures/harness.js'
 import { leaderSteps } from '../../creatures/carter.js'
@@ -20,6 +20,8 @@ export const centre = [228, -315]
 const pen = 3.4,
   x0 = 214,
   z0 = -326
+// The size of the beasts' grid: the droves' own, so that the bodies are shared.
+const coarse = 3
 const penAt = (i, row, k) => [x0 + i * pen, z0 + row * (2 * pen + 3) + k * pen]
 // The horse rail, the trough and the line horses are shown along.
 export const rail = [196, -309, 210, -307]
@@ -42,6 +44,8 @@ export function* prepareSmithfield(root, { seed, ground }) {
   group.name = 'Smithfield stock'
   root.add(group)
   // Sheep and cattle in one mesh, sculpted coarse: there are many.
+  yield* warm('sheep', coarse)
+  yield* warm('cow', coarse)
   const rig = herd(group, 'Smithfield sheep and cattle')
   const flock = []
   const pens = []
@@ -51,7 +55,7 @@ export function* prepareSmithfield(root, { seed, ground }) {
     if (r() > 0.32 || flock.length > 17) continue
     const n = 2 + floor(r() * 2)
     for (let j = 0; j < n; j++) {
-      const m = sheep(rig, rig.top, seed * 7 + flock.length * 31, 3.4)
+      const m = sheep(rig, rig.top, seed * 7 + flock.length * 31, coarse)
       flock.push({ m, kind: 'sheep', pen: [px + 0.5, px + pen - 0.5, pz + 0.5, pz + pen - 0.5], x: px + 0.6 + r() * (pen - 1.2), z: pz + 0.6 + r() * (pen - 1.2), a: r() * PI * 2, v: 0, graze: r() < 0.5 ? 1 : 0, goal: null, until: r() * 6, kick: r() * 10 })
       if (flock.length % 6 === 0) yield
     }
@@ -61,7 +65,7 @@ export function* prepareSmithfield(root, { seed, ground }) {
     const cx = (ax + bx) / 2,
       cz = (az + bz) / 2
     for (let j = 0; j < n; j++) {
-      const m = cow(rig, rig.top, seed * 13 + j * 17 + (ax | 0), 3.4)
+      const m = cow(rig, rig.top, seed * 13 + j * 17 + (ax | 0), coarse)
       // Standing loosely in a group, most facing the same way.
       const x = cx + (r() - 0.5) * (bx - ax) * 0.7,
         z = cz + (r() - 0.5) * (bz - az) * 0.7
@@ -256,6 +260,8 @@ export function* prepareSmithfield(root, { seed, ground }) {
         drover.update(t, dt, 252, ground(252, -306), -306, PI, 0, null, null)
       }
       movers.push({ x: groomAt.x, z: groomAt.z, a: led.a, w: 0.2, l: 0.2, room: 0.05, speed: led.v, top: 2 })
+      rig.near(will.x, will.z)
+      hrig.near(will.x, will.z)
     },
     things(cards) {
       if (!group.visible) return []

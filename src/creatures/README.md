@@ -49,6 +49,10 @@ drawing. The City is the first user (`cityAnimals` in `src/cheap/market.js`).
 - `cattle.js` – cattle and sheep; `pigs.js` – pigs; `dogs-cats.js` – the cur,
   mastiff, spaniel and hound, the sitting cat and the walking cat, with their
   coats. `beasts.js` gathers them.
+- `thin.js` – what a herd draws of each animal: whole when near Will, with its
+  corners gathered into fewer when more than fourteen lengths off, and nothing
+  when it is hidden. A herd's `update()` ends with `rig.near(will.x, will.z)`.
+  An animal must hang from `rig.top`, and is hidden by shrinking its root.
 - `net.js` – the mesher for cattle, sheep and pigs. It uses small cells at the
   head and feet and large ones on the flanks, then joins vertices until a set
   number of triangles is left. A shape may have its own blend radius `k`, or

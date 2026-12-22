@@ -321,6 +321,15 @@ export function* prepareTraffic(root, plan) {
     }
     return false
   }
+  // The same for stepping round someone, `o` to one side. A team held up asks
+  // this at every frame from the same spot, so the answer is kept until it has
+  // moved a hand's breadth, or for half a second.
+  function shut(t, o) {
+    const was = (t.sides ??= {})[o]
+    if (was && abs(t.s - was.s) < 0.1 && t.route === was.route && clock - was.at < 0.5 && clock >= was.at) return was.shut
+    t.sides[o] = { s: t.s, route: t.route, at: clock, shut: walled(t, o) }
+    return t.sides[o].shut
+  }
   // Wait outside a narrow place while a team coming the other way is in it.
   // How far (x, z) lies from a lane's middle line.
   function offLane(q, x, z) {
@@ -396,7 +405,7 @@ export function* prepareTraffic(root, plan) {
       aim = t.off
       let best = clear
       for (const o of [0, -1.2, 1.2]) {
-        if (o && walled(t, o)) continue
+        if (o && shut(t, o)) continue
         const c = clearAhead(t, people, dog, o - t.off)
         if (c > best + 0.5 || (c > 3 && abs(o) < abs(aim))) {
           best = c

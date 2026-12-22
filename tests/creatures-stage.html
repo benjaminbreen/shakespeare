@@ -79,6 +79,8 @@
           a.area = [a.x, a.x, 0, 0]
         })
         for (let k = 0; k < 60; k++) l.update(k / 30, 1 / 30, { x: 50, z: 50, speed: 0 })
+        // Will comes by at the end: from afar they are drawn with fewer triangles.
+        l.update(2, 0, { x: 3, z: 3, speed: 0 })
         return { size: gap * n, mesh: l.mesh }
       }
       // Swans or duck afloat, each holding its neck another way.
@@ -148,6 +150,7 @@
           const l = livestock(s, { seed: 8, ground: () => 0, flocks: [{ kind: 'hen', n: 3, area: [-1, 1, -1, 1] }, { kind: 'goose', n: 2, area: [-1, 1, -1, 1] }] })
           l.animals.forEach((a, i) => Object.assign(a, { x: (i - 2) * 0.6, z: 0, a: 0, mode: 'flee', until: 1e9, area: [-50, 50, -50, 50], goal: [(i - 2) * 0.6, 40] }))
           for (let k = 0; k < 24; k++) l.update(k / 30, 1 / 30, { x: 50, z: -50, speed: 0 })
+          l.update(0.8, 0, { x: 3, z: 3, speed: 0 })
           for (const a of l.animals) a.root.position.z = 0
           return { size: 3, h: 0.6 }
         },

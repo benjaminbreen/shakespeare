@@ -260,6 +260,7 @@ export function* preparePets(root, plan) {
         c.m.named.head.rotation.x = 0.08 * sin(t * 0.4 + c.m.seed * 3)
         c.m.named.tail.rotation.y = 0.12 * sin(t * 2.3 + c.m.seed * 7) ** 7
       }
+      rig.near(will.x, will.z)
     },
     things(cards) {
       if (!mesh?.visible) return []

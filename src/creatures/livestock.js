@@ -18,7 +18,15 @@ const makers = { pig, hen, goose }
 // A flock may give a spot instead of an area: at: [x, z] and r, its reach.
 // A place may move an animal to another area (set a.area, a.x, a.z), hide
 // it with a.off, or draw it to food with a.lure = { x, z, until }.
+// Built an animal at a step; livestock() makes them all at once.
 export function livestock(root, plan) {
+  const steps = livestockSteps(root, plan)
+  for (;;) {
+    const { done, value } = steps.next()
+    if (done) return value
+  }
+}
+export function* livestockSteps(root, plan) {
   const r = rng(plan.seed ^ 913)
   const rig = herd(root, 'Livestock')
   const animals = []
@@ -44,6 +52,7 @@ export function livestock(root, plan) {
         box: { x: 0, z: 0, a: 0, w: 0.17 * m.size, l: 0.36 * m.size, room: 0.05, speed: 0, top: 0.8 },
       }
       animals.push(a)
+      yield
     }
   const mesh = rig.bake(1000)
   mesh.frustumCulled = false
@@ -186,6 +195,7 @@ export function livestock(root, plan) {
           movers.push(a.box)
         }
       }
+      rig.near(will.x, will.z)
     },
     things(cards) {
       if (!mesh.visible) return []

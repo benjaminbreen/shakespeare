@@ -256,6 +256,7 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
         }
         pose(c, t, dt)
       }
+      rig.near(will.x, will.z)
     },
     things(card) {
       if (!mesh.visible) return []

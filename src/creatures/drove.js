@@ -71,7 +71,7 @@ export function droves(root, plan) {
     end()
     const mesh = rig.bake(6)
     mesh.frustumCulled = true
-    out = { route, kind, beasts, mesh, man, s: at, v: 0, wait: 0, spread: 1, seed }
+    out = { route, kind, beasts, mesh, near: rig.near, man, s: at, v: 0, wait: 0, spread: 1, seed }
     // Lay the drove out along the road ahead of the drover.
     for (const b of beasts) {
       const p = route.line.at(at + b.ahead)
@@ -193,6 +193,7 @@ export function droves(root, plan) {
     }
     out.mesh.boundingSphere.center.set(lead.x * 0.5 + me.x * 0.5, plan.ground(me.x, me.z) + 0.8, lead.z * 0.5 + me.z * 0.5)
     out.mesh.boundingSphere.radius = front / 2 + 3
+    out.near(will.x, will.z)
     // Gone once the last beast is past the end of the road and Will is not by.
     if (out.s > line.length + 2) {
       const last = line.at(line.length)
