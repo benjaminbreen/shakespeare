@@ -199,6 +199,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
   // The purse goes with whoever has it: James, the thief, then Will.
   function equip() {
     const carrier = score.stage === 'chase' ? score.thief : score.stage === 'return' ? will : sim.byName.James
+    people.favour(carrier === will ? null : carrier)
     const f = people.drawn(carrier)
     if (!f) {
       coin.visible = false

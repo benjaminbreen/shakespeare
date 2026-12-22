@@ -25,6 +25,7 @@ import { distance } from './road.js'
 import { travellers, greetTraveller, approachTraveller, departTraveller, recall } from './journeys.js'
 import { distant } from './distant.js'
 import { throng, span } from './crowd/throng.js'
+import { measure } from '../players/measure.js'
 export { population } from './population.js'
 const { sin, cos, hypot, max, atan2 } = Math
 
@@ -237,6 +238,10 @@ export function town(spec) {
   const visibleFolk = () => [...folk, ...passing, ...guests].filter((s) => !s.away)
   let onStreet = visibleFolk()
   const ranks = []
+  // One person the place wants drawn in full from farther off, because of
+  // something they carry (`favour`).
+  let favoured = null
+  const favouredAt = 21
   function crowdChanged() {
     onStreet = visibleFolk()
   }
@@ -498,7 +503,7 @@ export function town(spec) {
     ranks.length = 0
     for (const s of onStreet) {
       const d = distance(s, eye)
-      s.off = d > 3 && d < detail + 4 && behind(s)
+      s.off = d > 3 && d < (s === favoured ? favouredAt + 2 : detail + 4) && behind(s)
       if (d < detail && !s.off) ranks.push(d)
     }
     if (ranks.length > full) ranks.sort((a, b) => a - b)
@@ -511,14 +516,15 @@ export function town(spec) {
     for (const s of onStreet) {
       const d = distance(s, eye)
       const f = figures[s.index]
-      if (!f && !s.off && d < within + 2 && d < nextAt && !(d > 3 && parting(s, eye, d))) {
+      const reach = s === favoured ? favouredAt : within
+      if (!f && !s.off && d < reach + 2 && d < nextAt && (s === favoured || !(d > 3 && parting(s, eye, d)))) {
         next = s
         nextAt = d
       }
-      if (!f || s.off || d >= within + (s.close ? 1.2 : 0)) {
+      if (!f || s.off || d >= reach + (s.close ? 1.2 : 0)) {
         if (s.close && f) tuck(f)
         s.close = false
-        if (d > 20) park(s)
+        if (d > reach + 13) park(s)
         continue
       }
       if (!s.close) {
@@ -546,7 +552,7 @@ export function town(spec) {
     if (!making) return
     const s = making.s,
       d = distance(s, eye)
-    if (s.away || figures[s.index] || d > within + 8) {
+    if (s.away || figures[s.index] || d > (s === favoured ? favouredAt : within) + 8) {
       making = null
       return
     }
@@ -708,7 +714,9 @@ export function town(spec) {
         x: s.x,
         z: s.z,
         // Where the figure is drawn, if it is drawn, and its zone.
-        y: figures[s.index]?.actor.root.visible ? figures[s.index].actor.root.position.y : null,
+        y: s.close && figures[s.index].actor.root.visible
+          ? figures[s.index].actor.root.position.y
+          : distance(s, will) < 21 ? standIn(s).root.position.y : null,
         zone: (s.zone || world.ground).id,
         speech: s.speech?.until > sim.clock ? s.speech.line : null,
         a: s.angle,
@@ -719,9 +727,32 @@ export function town(spec) {
       })),
     }
   }
-  // The detailed figures now in view, for playtest cameras.
-  const portraits = () =>
-    onStreet.filter((s) => s.close).map((s) => [figures[s.index].actor, s.name, s.job, s.id])
+  // Everyone near Will, as [figure, name, trade, id]: for the eyes that may
+  // see him steal, and for playtest cameras. Someone the crowd's drawing has
+  // in hand is given a plain stand-in that has their place, heading and eye
+  // and a belt for a purse to hang from, but no limbs.
+  const plain = new WeakMap()
+  function standIn(s) {
+    let q = plain.get(s)
+    if (!q) {
+      const { height, hip } = measure(s.d)
+      const root = new T.Object3D(), hips = new T.Object3D()
+      root.add(hips)
+      hips.position.y = hip * height
+      hips.scale.setScalar(height)
+      plain.set(s, (q = { root, hips, profile: s.d, height, eye: 0.93 * height }))
+    }
+    q.root.position.set(s.x, (heightAt?.(s.x, s.z) || 0) + (s.lift || 0), s.z)
+    q.root.rotation.y = s.angle
+    return q
+  }
+  const portraits = (reach = 21) => {
+    const out = []
+    for (const s of onStreet)
+      if (s.close) out.push([figures[s.index].actor, s.name, s.job, s.id])
+      else if (distance(s, will) < reach) out.push([standIn(s), s.name, s.job, s.id])
+    return out
+  }
   // What the pointer can name here that moves: the people, the place's
   // own creatures (`scene.things`) and the things Will can pick up.
   const cards = new WeakMap()
@@ -729,8 +760,9 @@ export function town(spec) {
   function pointed() {
     const out = []
     for (const s of onStreet) {
-      const actor = figures[s.index]?.actor
-      if (!actor?.root.visible || s.away) continue
+      if (s.away || (!s.close && distance(s, will) > 21)) continue
+      const actor = s.close ? figures[s.index].actor : standIn(s)
+      if (!actor.root.visible) continue
       if (!cards.has(s))
         cards.set(s, s.own?.card?.(s) || card?.(s) || { kind: proper(s.title || s.job || 'passer-by'), name: s.name, note: '' })
       const h = actor.height
@@ -795,6 +827,10 @@ export function town(spec) {
     // The figure of a person, made now if need be, and the one in hand.
     figure: fetchActor,
     drawn: (s) => figures[s.index] || null,
+    // Keep one person's own figure on show out to 21 metres.
+    favour(s) {
+      favoured = s
+    },
     // The person Will is talking to, posed facing him until the talk ends.
     attend(s) {
       focus = s
