@@ -1,3 +1,4 @@
+import { unroll } from './unroll.js'
 // The weather pass sets these once per frame. The same gust travels across
 // the street at about 4 m/s, reaching loose linen before the heavier boards.
 export const wind = { value: 0 }, breeze = { value: 0.3 }, indoors = { value: 0 }
@@ -85,7 +86,7 @@ export function stirAir(p, walker, folk, dt, staff) {
   }
 }
 
-export const wakeGLSL = `
+export const wakeGLSL = unroll(`
 uniform vec4 wakes[4];
 uniform float wakeLevel;
 vec2 draught(vec3 p) {
@@ -95,4 +96,4 @@ vec2 draught(vec3 p) {
     v += wakes[i].zw * (1.-smoothstep(.08,2.8,dot(d,d)));
   }
   return v * (1.-smoothstep(1.15,1.85,abs(p.y-wakeLevel-1.))) / (1.8+length(v));
-}`
+}`)

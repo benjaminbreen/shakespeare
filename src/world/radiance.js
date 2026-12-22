@@ -143,22 +143,10 @@ if(airFelt>0.){
   )
   const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'
   swap('lights_fragment_begin', call, call + '\n\t\t}')
-  // The lanterns and the lit windows of the street, the nearest dozen.
+  // The lanterns and the lit windows of the street, the nearest eight.
   chunk.lights_fragment_begin += `
 #if defined( RE_Direct ) && ! defined( NO_LAMPS )
-if(lampSum.x>0.){
-  for(int i=0;i<12;i++){
-    if(float(i)>=lampSum.x) break;
-    vec3 toward;
-    vec3 give=lampOn(i,airAt+airFace*.012,toward);
-    if(give.r<=0.) continue;
-    if(dot(toward,airFace)>-.25) give*=lampPast(airAt,texelFetch(lampSheet,ivec2(i,0),0).xyz);
-    directLight.color=give;
-    directLight.direction=normalize(mat3(viewMatrix)*toward);
-    directLight.visible=true;
-    ${call}
-  }
-}
+if(lampSum.x>0.) reflectedLight.directDiffuse+=lampsOn(airAt+airFace*.012,geometryNormal*mat3(viewMatrix))*diffuseColor.rgb;
 #endif
 `
   // The two directional lights without shadows stand for parts of the sky.

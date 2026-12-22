@@ -2,6 +2,7 @@ import * as T from 'three'
 import { S } from './settings.js'
 import { air as far } from './world/radiance.js'
 import { lamplight, lampHaze } from './world/lanterns.js'
+import { unroll } from './world/unroll.js'
 
 // What the picture is focused on. main.js sets both every frame: the distance
 // in metres from the camera to the subject, and how far the lens is open, 0..1.
@@ -45,7 +46,7 @@ float distanceAt(vec2 p){
 // A single small buffer carries light scattered along the line of sight (A)
 // and the soft sources of glare (RGB). Reuse the sun's PCF comparison map.
 // No second view of the street or floating transparent planes.
-const scatter =
+const scatter = unroll(
   common +
   `
 uniform highp sampler2DShadow sunDepth, farSun;
@@ -87,14 +88,14 @@ void main(){
     visibility*=1./20.;
   }
   gl_FragColor=vec4(light,visibility);
-}`
+}`)
 
 // How much of the sky and the street round it a surface has lost to what
 // stands close by: under a jetty or a stall, behind a post, at the foot of a
 // wall, round a pair of shoes. Worked out at half size from the depth alone.
 // Sixteen neighbouring pixels each look twelve ways of their own, and the
 // next pass averages the sixteen, which leaves no pattern.
-const sink =
+const sink = unroll(
   common +
   `
 uniform float focus;
@@ -123,8 +124,8 @@ void main(){
     sum+=max(0.,dot(v,n)*inversesqrt(len+1e-5)-.09)*max(0.,1.-len/(metres*metres));
   }
   gl_FragColor.r=min(1.,sum*(1./12.)*3.1)*(1.-smoothstep(38.,75.,d));
-}`
-const settleSink = `
+}`)
+const settleSink = unroll(`
 uniform sampler2D sunk;
 void main(){
   ivec2 at=ivec2(gl_FragCoord.xy), edge=textureSize(sunk,0)-1;
@@ -136,9 +137,35 @@ void main(){
     all+=w;
   }
   gl_FragColor=vec4(sum/all,d,0.,1.);
-}`
+}`)
 
-const shade =
+// One step of a reflected ray (paving, below).
+const step = `
+  {
+    vec3 q=p+r*high;
+    vec2 uv=projected(q);
+    float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+    if(q.z>-.1||edge>.498) return colour;
+    if(distanceAt(uv)<-q.z){
+      ${`{
+        float mid=.5*(high+low);
+        vec3 hit=p+r*mid;
+        if(distanceAt(projected(hit))<-hit.z) high=mid;
+        else low=mid;
+      }`.repeat(3)}
+      q=p+r*high;
+      uv=projected(q);
+      float gap=abs(distanceAt(uv)+q.z);
+      float valid=(1.-smoothstep(.22,1.7+high*.17,gap))*(1.-smoothstep(.42,.5,edge));
+      float amount=(.13+.51*glancing*glancing)*film*valid*(1.-smoothstep(15.,26.,d));
+      vec2 dy=vec2(0.,pixel.y*1.56);
+      vec3 bounce=(texture2D(picture,uv).rgb*2.+texture2D(picture,uv-dy).rgb+texture2D(picture,uv+dy).rgb)*.25;
+      return mix(colour,bounce,amount);
+    }
+    low=high;
+    high=high*1.67+.095;
+  }`
+const shade = unroll(
   common +
   lampHaze +
   `
@@ -221,30 +248,9 @@ vec3 paving(vec3 colour,vec3 view,float d,float film,float level){
   vec2 tilt=ripples*(1.-.64*film)+drop*.071;
   vec3 r=reflect(view,normalize(up+vec3(tilt.x,0.,tilt.y)*viewToWorld));
   float low=0., high=.21;
-  for(int j=0;j<10;j++){
-    vec3 q=p+r*high;
-    vec2 uv=projected(q);
-    float edge=max(abs(uv.x-.5),abs(uv.y-.5));
-    if(q.z>-.1||edge>.498)break;
-    if(distanceAt(uv)<-q.z){
-      for(int i=0;i<3;i++){
-        float mid=.5*(high+low);
-        vec3 hit=p+r*mid;
-        if(distanceAt(projected(hit))<-hit.z) high=mid;
-        else low=mid;
-      }
-      q=p+r*high;
-      uv=projected(q);
-      float gap=abs(distanceAt(uv)+q.z);
-      float valid=(1.-smoothstep(.22,1.7+high*.17,gap))*(1.-smoothstep(.42,.5,edge));
-      float amount=(.13+.51*glancing*glancing)*film*valid*(1.-smoothstep(15.,26.,d));
-      vec2 dy=vec2(0.,pixel.y*1.56);
-      vec3 bounce=(texture2D(picture,uv).rgb*2.+texture2D(picture,uv-dy).rgb+texture2D(picture,uv+dy).rgb)*.25;
-      return mix(colour,bounce,amount);
-    }
-    low=high;
-    high=high*1.67+.095;
-  }
+  // Each step looks further than the last. At the first thing met, halve the
+  // last step three times to find its edge.
+  ${step.repeat(10)}
   return colour;
 }
 // On a tilted surface the two slopes cancel. A foreground silhouette
@@ -386,7 +392,7 @@ void main(){
   vec3 c=sRGBTransferOETF(vec4(max(daylight,vec3(0.)),1.)).rgb;
   float l=dot(c,vec3(.24,.68,.08));
   c+=vec3(.012,.022,.041)*(1.-smoothstep(.06,.43,l));
-  c+=.53*contrast*c*(1.-c)*(c-.40);
+  c+=.72*contrast*c*(1.-c)*(c-.41);
   c=max(vec3(0.),mix(vec3(dot(c,vec3(.24,.68,.08))),c,saturation));
   vec2 q=tex-.5;
   c*=1.-min(1.,.39*vignette*dot(q,q)*dot(q,q));
@@ -400,14 +406,14 @@ void main(){
     float share=mix(.03125,1.,blurAt(d*length(view)));
     gl_FragColor=vec4(c*c*share,share);
   } else gl_FragColor=vec4(c,1.);
-}`
+}`)
 
 // One gathering pass over the graded picture. A pixel looks no further than
 // its own blur, so the street does not smear over a sharp figure. A tap
 // counts only as far as its own blur reaches, and the weighted buffer keeps
 // the figure out of the taps, so the figure does not leak into the street.
 // Taps read a smaller copy of the buffer when they stand far apart.
-const soften = `
+const soften = unroll(`
 varying vec2 tex;
 uniform sampler2D sharp;
 uniform vec2 pixel;
@@ -426,7 +432,7 @@ void main(){
     float n=1.;
     float lod=max(0.,log2(size*.295));
     vec2 dir=vec2(1.,0.);
-    for(int i=1;i<taps;i++){
+    for(int i=1;i<36;i++){
       float r=sqrt(float(i)/float(taps))*size;
       dir=turn*dir;
       vec4 tap=textureLod(sharp,tex+dir*r*pixel,lod);
@@ -446,12 +452,12 @@ void main(){
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
   c+=vec3(.011,.010,.009)*grain*grainAmount;
   gl_FragColor=vec4(c,1.);
-}`
+}`)
 
 // A lantern in damp air wears a halo many times its own width. The smaller
 // copies of the veil hold it, four taps to each. It is so soft that a
 // picture an eighth of the size is enough.
-const glow = `
+const glow = unroll(`
 varying vec2 tex;
 uniform sampler2D veil;
 void main(){
@@ -464,12 +470,12 @@ void main(){
       textureLod(veil,tex+vec2(e.x,-e.y),lod).rgb+textureLod(veil,tex+vec2(-e.x,e.y),lod).rgb)*(i==0?.10:i==1?.085:.065);
   }
   gl_FragColor=vec4(halo,1.);
-}`
+}`)
 
 // The eye opens in an alley and closes in the sun. Sixty-four points of the
 // picture give the brightness it settles to; it moves there over a second or
 // so. The sky counts for less than the street under it.
-const meter = common + `
+const meter = unroll(common + `
 uniform sampler2D pupil;
 uniform float settle, night, inside;
 void main(){
@@ -486,7 +492,7 @@ void main(){
   float want=clamp(pow(.225/max(mean,.01),.7),.82,mix(mix(2.05,1.22,night),1.1,inside));
   float was=textureLod(pupil,vec2(.5),0.).r;
   gl_FragColor=vec4(vec3(was>.1 && was<9.?mix(was,want,settle):want),1.);
-}`
+}`)
 
 // Write the 24 bits of one depth sample into three bytes. The far plane
 // would round up past the last whole number a float holds, so cap it.

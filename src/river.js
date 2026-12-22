@@ -14,6 +14,7 @@ import { birds } from './world/birds.js'
 import { vantage } from './world/vantage.js'
 import { radiance } from './world/radiance.js'
 import { survey, kindle } from './world/lanterns.js'
+import { unroll } from './world/unroll.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
 import { westWater, eastWater } from './world/riverways.js'
 import { water as thames, wharfEdge } from './south/plan.js'
@@ -28,7 +29,7 @@ const vec = (x, y, z) => new T.Vector3(x, y, z)
 // `here` is a point of the water in the reach's own numbers, and `world`
 // the same point in the world's. `turn` takes a direction of the world
 // into the reach's numbers.
-const vertex = `
+const vertex = unroll(`
 varying vec3 world, here;
 varying vec2 slope;
 uniform float time;
@@ -48,8 +49,8 @@ void main(){
   vec4 w=modelMatrix*vec4(position.x,position.y+swell,position.z,1.);
   world=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w;
-}`
-const waterShader = `
+}`)
+const waterShader = unroll(`
 varying vec3 world, here; varying vec2 slope;
 uniform sampler2D reflection, chop;
 uniform mat4 reflectMatrix;
@@ -157,7 +158,7 @@ void main(){
   color=mix(color,haze,smoothstep(56.,210.,d)*.89);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
-}`
+}`)
 
 export function day(scene, renderer) {
   const light = new T.DirectionalLight(0xffe6bb, 2.1)
@@ -492,7 +493,7 @@ export function day(scene, renderer) {
     // the same air from the rooftops would hide the streets, most of all
     // in mist.
     scene.fog.density =
-      ((town ? 0.00735 : 0.0097) * (1 - 0.5 * high) + mist * 0.022 * (1 - 0.75 * high) + wet.value * 0.002) *
+      ((town ? 0.0049 : 0.0072) * (1 - 0.5 * high) + mist * 0.022 * (1 - 0.75 * high) + wet.value * 0.002) *
       L.haze *
       (london ? londonHaze(cam.position.x) : 1)
     shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
@@ -540,7 +541,7 @@ export function day(scene, renderer) {
     // Lanterns come up as the light goes. Indoors the room has lights of
     // its own.
     const kindled = T.MathUtils.smoothstep(glow.value, 0.25, 0.95) * (1 - shadeInside)
-    kindle(t, cam.position, kindled * 1.9 * L.lamps * (0.6 + 0.4 * L.pools), kindled * 1.2 * L.windows)
+    kindle(t, cam.position, forward, kindled * 1.9 * L.lamps * (0.6 + 0.4 * L.pools), kindled * 1.2 * L.windows)
     bounced.update(cam.position, given)
     bounced.shine(true)
     u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))

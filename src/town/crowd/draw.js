@@ -12,6 +12,7 @@ import * as T from 'three'
 import { dressMaterial } from '../../players.js'
 import { lookTexels } from './dress.js'
 import { begin, stock, work } from './store.js'
+import { unroll } from '../../world/unroll.js'
 
 const { ceil } = Math
 export const stanceTexels = 5
@@ -27,7 +28,7 @@ const f = (x) => (Number.isInteger(x) ? x + '.' : String(+x.toFixed(5)))
 function vertexCode() {
   const { joints, boneCount, table, man } = stock
   const at = (i) => 'vec3(' + joints[i].map(f).join() + ')'
-  return `
+  return unroll(`
 attribute vec4 bone, paint, stuff;
 uniform highp sampler2D crowdMoves, crowdLooks, crowdStances, crowdList;
 uniform int crowdFirst;
@@ -152,7 +153,7 @@ void crowdStand(){
   vec3 tone=paint.rgb/255.;
   crowdTint=vec4(2.*tone*tone*(region>0?crowdLook(region).rgb:vec3(1.)),1.);
 }
-`
+`)
 }
 function uniformsOf(owner, list) {
   return {

@@ -710,7 +710,7 @@ export function* prepareStocks() {
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
     const wall = key === 'stone' || key === 'brick' || key === 'plaster'
-    mat.customProgramCacheKey = () => key + '-october-5'
+    mat.customProgramCacheKey = () => key + '-october-6'
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
       s.vertexShader =
@@ -721,12 +721,29 @@ export function* prepareStocks() {
         )
       s.fragmentShader =
         'uniform sampler2D powder,lie; uniform float hours,waterFilm; varying vec3 mortar;\n' +
+        (key === 'plaster' ? 'float coat;\n' + rough : '') +
         (wall ? wallWeather : key === 'tiles' || key === 'straw' ? roofWeather : '') +
         s.fragmentShader.replace(
           '#include <map_fragment>',
           wall ? `#include <map_fragment>
        float ground=texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r;
-       diffuseColor.rgb=weatherWall(diffuseColor.rgb,mortar,ground,powder,waterFilm,${key === 'plaster'});` : `
+       diffuseColor.rgb=weatherWall(diffuseColor.rgb,mortar,ground,powder,waterFilm,${key === 'plaster'});
+       ${key === 'plaster' ? `
+       // Close by, the coat shows the sweep of the trowel, chopped straw in
+       // the daub and hair cracks where a panel has shrunk.
+       float close=1.-smoothstep(.003,.014,fwidth(mortar.x)+fwidth(mortar.y)+fwidth(mortar.z));
+       coat=0.;
+       if(close>0.){
+         vec2 lay=vec2(mortar.x+mortar.z,mortar.y);
+         vec2 swirl=lay+.11*sin(lay.yx*3.1+2.*sin(lay*1.3));
+         float sweep=texture2D(powder,swirl*vec2(1.1,3.7)).r-.557;
+         float chaff=texture2D(powder,vec2(.8*lay.x-.6*lay.y,.6*lay.x+.8*lay.y)*vec2(3.1,11.3)).r-.557;
+         float rent=abs(texture2D(powder,lay*.83+.27).r-.557+.2*sweep);
+         float crack=(1.-smoothstep(.002,.011,rent))*smoothstep(.02,.1,texture2D(powder,lay*.19+.6).r-.557);
+         diffuseColor.rgb*=1.+close*(.34*sweep+.3*max(0.,chaff)-.5*crack);
+         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,.68,.44),close*smoothstep(.15,.21,chaff));
+         coat=close*(.05*sweep-.012*crack);
+       }` : ''}` : `
        ${key === 'glass' || key === 'glow' ? paneSample + 'diffuseColor.rgb *= panes;' : '#include <map_fragment>'}
        vec2 strokeUV=vec2(mortar.x+mortar.z,mortar.y);
        float patchy=texture2D(powder,strokeUV*.163).r-.5;
@@ -746,6 +763,9 @@ export function* prepareStocks() {
        ${key === 'tiles' || key === 'straw' ? 'diffuseColor.rgb=weatherRoof(diffuseColor.rgb,mortar,powder,ROOF_TINT);' : ''}
      `,
         )
+      if (key === 'plaster')
+        s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+       if(close>0.) normal=rough(-vViewPosition,normal,vec2(dFdx(coat),dFdy(coat)),faceDirection);`)
       if (key === 'glass' || key === 'glow' || key === 'lattice')
         s.fragmentShader = s.fragmentShader.replace(
           '#include <opaque_fragment>',
@@ -774,7 +794,7 @@ export function* prepareStocks() {
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
   cobble.shininess = 26
-  cobble.customProgramCacheKey = () => 'cobble-street-3'
+  cobble.customProgramCacheKey = () => 'cobble-street-4'
   cobble.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, soilMap: { value: mats.earth.map }, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
@@ -816,7 +836,7 @@ export function* prepareStocks() {
          buried=smoothstep(.0,.42,1.02-vVerge.z-.5*near-.24*fine-.75*crown.b+.3);
          if(buried>0.){
            vec3 soil=.5*(texture2D(soilMap,vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)*.37).rgb+texture2D(soilMap,vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)*.231+.37).rgb);
-           diffuseColor.rgb=mix(diffuseColor.rgb,bare*soil*(1.+.16*near+.17*fine),buried);
+           diffuseColor.rgb=mix(diffuseColor.rgb,bare*soil*vec3(.88,.87,.85)*(1.+.16*near+.17*fine),buried);
          }
        }
        // Water runs in the kennel, a thread of it in dry weather, and lies in
@@ -860,7 +880,7 @@ export function* prepareStocks() {
   // world axes, and its 2.4 m repeat showed as regular bands across a field
   // at a low angle. The relief below is keyed to the world instead.
   ground.bumpMap = null
-  ground.customProgramCacheKey = () => 'trodden-ground-7'
+  ground.customProgramCacheKey = () => 'trodden-ground-8'
   ground.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
@@ -927,6 +947,9 @@ vec3 flints(vec2 p,float share){
        float lane=vVerge.y>0.?smoothstep(.1,.95,vVerge.z+.55*fine+.3*blot):0.;
        if(vVerge.y>0.) diffuseColor.rgb*=mix(bare/max(vColor.rgb,vec3(.01)),vec3(1.),lane);
        vec3 soil=diffuseColor.rgb*(1.+.2*broad+.17*fine+.12*fleck);
+       // London stands on gravel and brickearth: greyer on the one, redder
+       // on the other.
+       soil*=mix(vec3(.8,.84,.9),vec3(.98,.9,.8),smoothstep(-.6,.6,broad-.5*blot));
        // Carts keep to two ruts, which come and go with the firmness of the
        // ground. In an alley too narrow for them feet wear one hollow.
        float cart=smoothstep(1.5,2.1,vVerge.y);
@@ -950,6 +973,15 @@ vec3 flints(vec2 p,float share){
        soil=mix(soil,vec3(.36,.27,.12)*(.8+.3*fine),litter);
        vec3 flint=close>0.?flints(yard*8.5+.3*fine,.34)*close:vec3(0.);
        soil=mix(soil,mix(vec3(.05,.052,.058),vec3(.32,.28,.22),flint.z*flint.z)*(.85+.3*fleck),flint.x*(1.-turf)*.85);
+       // Close by, the crumb of the earth and the prints of heels and hoofs,
+       // thickest where the ground is soft.
+       float crumb=0.,print=0.;
+       if(close>0.){
+         crumb=hum(powder,skew*5.3)*close;
+         vec3 tread=flints(turn*2.3+.2*fine,.3+.34*damp);
+         print=tread.x*(.4+.6*smoothstep(.0,.13,tread.y))*close*(1.-turf);
+       }
+       soil*=(1.+.3*crumb*(1.-.6*turf))*(1.-.3*print);
        float dung=smoothstep(.4,.56,-fleck+.2*fine)*smoothstep(-.1,.4,blot)*(1.-turf);
        soil=mix(soil,vec3(.07,.045,.02),dung*.6);
        // Rough October grass: olive in the damp hollows, yellowing on the
@@ -965,7 +997,7 @@ vec3 flints(vec2 p,float share){
        float bald=smoothstep(.55,.9,-tuft+.45*fleck-.2*hollow)*.8;
        soil=mix(soil,grass,turf*(.72+.26*blade)*(1.-bald));
        diffuseColor.rgb=mix(soil,soil*vec3(.36,.33,.3),pool)*(1.-.2*waterFilm);
-       float relief=(.016*fine+.011*fleck)*(1.-.5*turf)+.012*turf*straw-.02*damp-.05*rut+.045*rut*(1.-rut)+.05*flint.y*(1.-turf);`,
+       float relief=(.016*fine+.011*fleck+.006*crumb)*(1.-.5*turf)-.014*print+.012*turf*straw-.02*damp-.05*rut+.045*rut*(1.-rut)+.05*flint.y*(1.-turf);`,
         )
         .replace(
           '#include <specularmap_fragment>',

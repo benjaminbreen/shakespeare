@@ -1,17 +1,18 @@
 // Light after dark that comes from the houses: horn lanterns at the doors,
 // the lamps of the hand-built streets and the windows of lit rooms. The
-// nearest dozen are worked out at every point they reach, so a lantern lights
+// nearest eight are worked out at every point they reach, so a lantern lights
 // the wall it hangs on, the paving, the underside of a jetty and whoever
 // walks by, and people throw long shadows as they pass. Those further off
 // are left to the stored light (radiance.js), which holds two dozen.
 //
-// The materials read all of this from one small sheet, a texel to a lamp:
-//   row 0   place x, y, z and power
-//   row 1   the way out of the wall x, z, the kind (0 lantern, 1 window),
-//           and one over the square of its reach
-//   row 2   people near Will: x, the height of their feet, z, their height
-// By day nothing is lit, and the loop is not entered.
-import { DataTexture, FloatType, NearestFilter, RGBAFormat, Vector2 } from 'three'
+// The materials read all of this as four columns of a matrix to two lamps,
+// which costs the card far less than a texture would:
+//   first    place x, y, z and power
+//   second   the way out of the wall x, z, the kind (0 lantern, 1 window),
+//            and one over the square of its reach
+// and four people to a matrix: x, the height of their feet, z, their height.
+// By day nothing is lit, and all of it is passed over.
+import { Matrix4, Vector2 } from 'three'
 import { heightAt } from './ground.js'
 import { waver } from '../places/waver.js'
 
@@ -19,21 +20,22 @@ import { waver } from '../places/waver.js'
 export const abed = 0.52
 const awake = (x, z, storey) => (((storey * 0.618034 + Math.floor((x + z) * 0.156) * 0.754878) % 1) + 1) % 1 < abed
 
-const LAMPS = 12, BODIES = 6, WIDE = 16
-const sheet = new Float32Array(WIDE * 3 * 4)
-const map = new DataTexture(sheet, WIDE, 3, RGBAFormat, FloatType)
-map.minFilter = map.magFilter = NearestFilter
-map.needsUpdate = true
+const LAMPS = 8, BODIES = 6
+const lamps = [0, 1, 2, 3].map(() => new Matrix4()), folk = [0, 1].map(() => new Matrix4())
 
 // Shared by every lit material (radiance.js) and the last pass (finish.js).
 export const lamplight = {
-  lampSheet: { value: map },
+  ...Object.fromEntries(lamps.map((value, i) => ['lampPair' + i, { value }])),
+  ...Object.fromEntries(folk.map((value, i) => ['lampFolk' + i, { value }])),
   // How many lamps are lit, and how many people stand near.
   lampSum: { value: new Vector2() },
 }
+// No loops: see unroll.js. Each lamp and each person is written out in turn.
+const each = (n, line) => Array.from({ length: n }, (_, i) => line(i)).join('\n  ')
+const place = (i) => `lampPair${i >> 1}[${(i & 1) * 2}]`, manner = (i) => `lampPair${i >> 1}[${(i & 1) * 2 + 1}]`
 
 export const lampReading = `
-uniform highp sampler2D lampSheet;
+uniform mat4 lampPair0,lampPair1,lampPair2,lampPair3,lampFolk0,lampFolk1;
 uniform vec2 lampSum;
 const vec3 LAMP_HUE=vec3(1.,.47,.155), PANE_HUE=vec3(1.,.56,.235);
 `
@@ -41,66 +43,78 @@ const vec3 LAMP_HUE=vec3(1.,.47,.155), PANE_HUE=vec3(1.,.56,.235);
 // the eye rests on: the sum of its light over the line, in closed form, and
 // drawn in close about the flame.
 export const lampHaze = lampReading + `
+// An arctangent near enough for a glow.
+float turned(float x){return x/(.64+abs(x));}
+float lampGlow(vec4 at,float kind,vec3 from,vec3 ray,float reach){
+  vec3 v=at.xyz-from;
+  float along=dot(v,ray);
+  float off2=dot(v,v)-along*along+.012;
+  if(off2>16.||kind>.5) return 0.;
+  float off=sqrt(off2);
+  return at.w*1.57*(turned((reach-along)/off)+turned(along/off))/(off*(1.+1.6*off2));
+}
 vec3 lampAir(vec3 from,vec3 ray,float reach){
-  vec3 sum=vec3(0.);
-  for(int i=0;i<${LAMPS};i++){
-    if(float(i)>=lampSum.x) break;
-    vec4 at=texelFetch(lampSheet,ivec2(i,0),0);
-    float kind=texelFetch(lampSheet,ivec2(i,1),0).z;
-    vec3 v=at.xyz-from;
-    float along=dot(v,ray);
-    float off=sqrt(max(0.,dot(v,v)-along*along)+(kind>.5?.6:.012));
-    sum+=(kind>.5?.12*PANE_HUE:LAMP_HUE)*at.w*(atan((reach-along)/off)+atan(along/off))/(off*(1.+1.6*off*off));
-  }
-  return sum;
+  float sum=0.;
+  ${each(LAMPS, (i) => `if(lampSum.x>${i}.) sum+=lampGlow(${place(i)},${manner(i)}.z,from,ray,reach);`)}
+  return sum*LAMP_HUE;
 }
 `
-// How much of a lamp reaches p past the people near Will. Each is a figure
-// of standing height: shoes and calves apart, hips, shoulders, neck, head.
+// All the lamps at p on a surface facing n. The sum is taken as plain light,
+// without the gloss of each lamp: asking three's own lighting for a dozen
+// more lights doubled the graphics time, by day as well as by night. People
+// stand in the way of the strongest lamp here, and of that one only as far
+// as it outshines the next, so no shadow ends at a line.
 export const lampShading = lampReading + `
+float lampBehind(vec4 who,vec3 p,vec3 l,vec2 d,float len){
+  vec2 c=who.xz-p.xz;
+  float t=dot(c,d)/len;
+  float h=(p.y+(l.y-p.y)*t-who.y)/who.w;
+  // Nobody stands in their own shadow.
+  if(t<=0.||t>=.97||h>1.04||h<-.08||(dot(c,c)<.2&&p.y>who.y+.07)) return 1.;
+  // A figure of standing height: shoes and calves apart, hips, shoulders,
+  // neck, head.
+  float off=length(c-d*t);
+  float q=(h-.945)*10.;
+  float girth=h<.45 ? .085 : h<.83 ? mix(.19,.25,smoothstep(.5,.76,h)) : h<.87 ? .1 : .115*sqrt(max(0.,1.-q*q));
+  float across=h<.45 ? abs(off-.13+.1*h) : off;
+  float soft=.012+.11*t/max(.12,1.-t);
+  return mix(1.,smoothstep(girth-soft,girth+soft,across),min(1.,girth/soft));
+}
 float lampPast(vec3 p,vec3 l){
-  float s=1.;
   vec2 d=l.xz-p.xz;
-  float len=dot(d,d)+1e-4;
-  for(int i=0;i<${BODIES};i++){
-    if(float(i)>=lampSum.y) break;
-    vec4 who=texelFetch(lampSheet,ivec2(i,2),0);
-    vec2 c=who.xz-p.xz;
-    float t=dot(c,d)/len;
-    if(t<=0.||t>=.97) continue;
-    float h=(p.y+(l.y-p.y)*t-who.y)/who.w;
-    if(h>1.04||h<-.08) continue;
-    // Nobody stands in their own shadow.
-    if(dot(c,c)<.2&&p.y>who.y+.07) continue;
-    float off=length(c-d*t);
-    float girth=h<.45 ? .085 : h<.83 ? mix(.19,.25,smoothstep(.5,.76,h)) : h<.87 ? .1 : .115*sqrt(max(0.,1.-pow((h-.945)/.1,2.)));
-    float across=h<.45 ? abs(off-mix(.13,.085,h/.45)) : off;
-    float soft=.012+.11*t/max(.12,1.-t);
-    s*=mix(1.,smoothstep(girth-soft,girth+soft,across),min(1.,girth/soft));
-  }
+  float len=dot(d,d)+1e-4, s=1.;
+  ${each(BODIES, (i) => `if(lampSum.y>${i}.) s*=lampBehind(lampFolk${i >> 2}[${i & 3}],p,l,d,len);`)}
   return s;
 }
-// One lamp at p: rgb is its light and l is set to the way toward it.
-vec3 lampOn(int i,vec3 p,out vec3 l){
-  vec4 at=texelFetch(lampSheet,ivec2(i,0),0), way=texelFetch(lampSheet,ivec2(i,1),0);
+// Add one lamp's light to the sum, and keep the strongest and the next.
+void lampAdd(vec4 at,vec4 way,vec3 p,vec3 n,inout vec2 sum,inout vec4 first,inout float next){
   vec3 v=at.xyz-p;
-  float r2=dot(v,v), rim=1.-r2*way.w;
-  l=vec3(0.,1.,0.);
-  if(rim<=0.) return vec3(0.);
-  l=v*inversesqrt(r2+1e-4);
-  // Nothing passes back through the wall it hangs on or is set in.
-  float out_=dot(-v.xz,way.xy);
-  float give;
-  if(way.z>.5) give=smoothstep(-.02,.1,out_)*max(0.,dot(-l.xz,way.xy)+.12);
-  else{
-    // The wall is half a metre behind a door lantern. Its tin cap and
-    // floor hold back the light straight above and below.
-    give=dot(way.xy,way.xy)>.1 ? smoothstep(-.6,-.5,out_) : 1.;
-    give*=(1.-.8*smoothstep(.35,.82,-l.y))*(1.-.62*smoothstep(.945,.985,l.y));
+  float r2=dot(v,v);
+  if(r2>81.) return;
+  float rim=max(0.,1.-r2*way.w);
+  v*=inversesqrt(r2+1e-4);
+  float from=dot(-v.xz,way.xy), kind=way.z;
+  // Nothing passes back through the wall a lamp hangs on or is set in. The
+  // wall is half a metre behind a door lantern, whose tin cap and floor
+  // hold back the light straight above and below.
+  float back=from*sqrt(r2);
+  float give=kind>.5 ? smoothstep(-.02,.1,back)*max(0.,from+.12)
+    : smoothstep(-.6,-.5,back)*(1.-.8*smoothstep(.35,.82,-v.y))*(1.-.62*smoothstep(.945,.985,v.y));
+  give*=at.w*rim*rim/(r2+.3+kind)*max(0.,dot(v,n));
+  sum+=give*vec2(1.-kind,kind);
+  if(give>first.w){ next=first.w; first=vec4(at.xyz,give); }
+  else next=max(next,give);
+}
+vec3 lampsOn(vec3 p,vec3 n){
+  vec2 sum=vec2(0.);
+  vec4 first=vec4(0.);
+  float next=0.;
+  ${each(LAMPS, (i) => `if(lampSum.x>${i}.) lampAdd(${place(i)},${manner(i)},p,n,sum,first,next);`)}
+  if(first.w>.004&&lampSum.y>0.){
+    float past=lampPast(p,first.xyz);
+    sum*=1.-(1.-past)*first.w/(sum.x+sum.y)*smoothstep(0.,.4,1.-next/first.w);
   }
-  float power=at.w*give*rim*rim/(r2+(way.z>.5?1.3:.3));
-  if(power<.002) return vec3(0.);
-  return (way.z>.5?PANE_HUE:LAMP_HUE)*power;
+  return sum.x*LAMP_HUE+sum.y*PANE_HUE;
 }
 `
 
@@ -118,19 +132,28 @@ export function survey(eye, { fixtures = [], doors = [], windows = [], late = fa
     if (!late || awake(x, z, upper ? 1 : 0)) add(x, heightAt(x, z) + (upper ? 4.2 : 1.55), z, i, k, 1, (upper ? 0.75 : 1) * Math.min(2.4, wide))
 }
 const near = (a, b) => a.far - b.far
+function put(matrix, column, a, b, c, d) {
+  const e = matrix.elements, i = column * 4
+  e[i] = a
+  e[i + 1] = b
+  e[i + 2] = c
+  e[i + 3] = d
+}
 const smooth = (x, a, b) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 // Each frame: the nearest of them, wavering, and fading at the edge of the
-// dozen so that none comes on or goes out at a step.
-export function kindle(t, eye, lanterns, panes) {
+// eight so that none comes on or goes out at a step.
+export function kindle(t, eye, look, lanterns, panes) {
   const sum = lamplight.lampSum.value
   if (lanterns < 0.01 && panes < 0.01) {
     sum.set(0, 0)
     return
   }
-  for (const l of lit) l.far = Math.hypot(l.x - eye.x, l.z - eye.z) * (l.kind ? 1.3 : 1)
+  // Those before the lens count for more than those behind it.
+  const x = eye.x + 6.5 * look.x, z = eye.z + 6.5 * look.z
+  for (const l of lit) l.far = Math.hypot(l.x - x, l.z - z) * (l.kind ? 1.3 : 1)
   lit.sort(near)
   const edge = Math.min(40, lit.length > LAMPS ? lit[LAMPS].far : 40)
   let n = 0
@@ -139,17 +162,17 @@ export function kindle(t, eye, lanterns, panes) {
     const power = l.power * (l.kind ? panes : lanterns * waver(t, l.seed)) * (1 - smooth(l.far, edge * 0.78, edge))
     if (power < 0.004) continue
     const reach = l.kind ? 7 : 9
-    sheet.set([l.x, l.y, l.z, power], n * 4)
-    sheet.set([l.i, l.k, l.kind, 1 / (reach * reach)], (WIDE + n) * 4)
+    put(lamps[n >> 1], (n & 1) * 2, l.x, l.y, l.z, power)
+    put(lamps[n >> 1], (n & 1) * 2 + 1, l.i, l.k, l.kind, 1 / (reach * reach))
     n++
   }
   let m = 0
   for (const p of list) {
     if (m === BODIES) break
-    sheet.set(p, (2 * WIDE + m++) * 4)
+    put(folk[m >> 2], m & 3, ...p)
+    m++
   }
   sum.set(n, n ? m : 0)
-  map.needsUpdate = true
 }
 // The people whose shadows show: Will, then whoever is nearest to him.
 const list = []
