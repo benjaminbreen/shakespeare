@@ -23,6 +23,7 @@ import { population } from './population.js'
 import { streetProfile } from './folk.js'
 import { distance } from './road.js'
 import { travellers, greetTraveller, approachTraveller, departTraveller, recall } from './journeys.js'
+import { hang } from '../players/satchel.js'
 import { distant } from './distant.js'
 import { throng, span } from './crowd/throng.js'
 import { measure } from '../players/measure.js'
@@ -413,6 +414,19 @@ export function town(spec) {
     if (madeStep && s.index && s.speed > 0.22 && distance(s, will) < 4.29) effect('step', s)
     s.feet = f.body.feet
   }
+  // Will's bag swings from wherever the whole of his pose has put him.
+  function satchel(dt) {
+    const m = will.motion, swims = m?.swim && !m.air
+    const held = actor.bagHeld || 0
+    actor.bagHeld = 0
+    const bag = hang(actor, dt, {
+      ground: shadow.position.y,
+      fall: m?.air ? 17.8 : 0,
+      water: swims ? water : null,
+      hand: max(held, 0.8 * (figures[0].body.pick || 0)),
+    })
+    return bag
+  }
   // A frame with Will on foot here. `mode` is set while a panel is open;
   // in 'speech' the person Will is talking to turns to him and talks.
   function run(dt, input, mode) {
@@ -425,6 +439,7 @@ export function town(spec) {
         dress(figures[0], listener, 'idle', uiTime, dt)
         actor.root.position.y += will.y
         shadow.position.y += moves.floor()
+        satchel(dt)
       }
       if (mode === 'speech' && focus) {
         const s = focus
@@ -482,6 +497,7 @@ export function town(spec) {
       shadow.visible = !will.motion.climb && !will.motion.grip && !will.motion.swim
       shadow.material.opacity = 0.89 / (1 + max(0, will.y - floor) * 2.47)
       actionPose(actor, will)
+      satchel(DT)
       props.step()
       trail.update(DT)
       scene.step?.()

@@ -263,7 +263,7 @@ export function listenIn(will, progress) {
   right.grasp?.(0.48 - 0.22 * weight, weight * 0.35)
 }
 
-function toss({ limbs: [right, left], spine, head, satchel }, q) {
+function toss({ limbs: [right, left], spine, head }, q) {
   const w = pulse(q, 0, 0.22, 0.68, 1)
   const wind = pulse(q, 0, 0.21, 0.26, 0.46)
   const fling = pulse(q, 0.29, 0.52, 0.56, 0.86)
@@ -273,7 +273,6 @@ function toss({ limbs: [right, left], spine, head, satchel }, q) {
   spine.rotation.y += twist
   head.rotation.y -= twist + 0.31 * wind
   head.rotation.x -= 0.22 * fling
-  if (satchel) satchel.rotation.z += 0.24 * wind - 0.21 * fling
   pose(left.shoulder, w, 0.5 * fling - 0.68 * wind, -0.23, 0.32)
   pose(left.elbow, w, -0.66, 0, 0)
   pose(right.shoulder, w, 0.29 + 0.47 * wind - 2.41 * fling, 0.04, -0.45 + 0.26 * fling)
@@ -344,6 +343,8 @@ export function filch(will, target, prop, q, variant = 'lift') {
   if (satchel) {
     satchel.rotation.x += 0.19 * lean - 0.14 * turn
     satchel.rotation.z -= 0.2 * turn
+    // The other hand has it by the strap while something goes in.
+    will.bagHeld = pulse(q, 0.5, 0.66, 0.9, 1)
   }
 
   // The spare hand parts the hanging, lifts the lid or balances the

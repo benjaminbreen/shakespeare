@@ -11,8 +11,7 @@ const dt = 1 / 60
 const point = new Vector3()
 let lowest = Infinity,
   tail = 0,
-  skirts = 0,
-  bag = 0
+  skirts = 0
 const cast = roll.concat(roll.map((d, i) => redraw(d, 'all', 2223 + i)))
 for (const d of cast) {
   const actor = makePerson(d.kind, d.slot, d)
@@ -61,7 +60,6 @@ for (const d of cast) {
       if (frame === 62) start = position.getZ(hem[0])
       if (frame === 73) tail = Math.max(tail, Math.abs(position.getZ(hem[0]) - start))
     }
-    if (actor.satchel && frame >= 62) bag = Math.max(bag, Math.abs(state.cloth.bagBack.x))
   }
   if (hem.length) skirts++
   assert(Math.abs(state.cloth.spin.x) < 0.002, d.name + ' twist settled')
@@ -71,7 +69,7 @@ for (const d of cast) {
   assert(position.array.every((x, i) => x === raw[i]))
   assert(normal.array.every((x, i) => x === norm[i]))
 }
-assert(tail > 0.025 && bag > 0.08)
+assert(tail > 0.025)
 console.log({
   figures: cast.length,
   skirts,

@@ -12,6 +12,7 @@ import { Figure, streetPattern } from './players/detail.js'
 import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
 import { followThrough } from './players/drape.js'
+import { strapWeights } from './players/satchel.js'
 import { gesture, mouthing } from './players/speech.js'
 import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, restingLead, restingStance } from './players/footing.js'
 import { S } from './settings.js'
@@ -396,8 +397,10 @@ export function shoe(b, style) {
   b.ball(0, 0.007, 0.076, 0.019, 0.019, 0.02, 0xb98946)
 }
 
+// Where the flap is sewn to the bag, in the bag's own measure.
+const hinge = [0, 0.094, -0.026]
 function bag(b) {
-  // Saddle leather, a pressed flap, brass rivets, papers and a cut goose quill.
+  // Saddle leather, papers and a cut goose quill. The flap has its own bone.
   b.kind = kinds.leather
   const corner = (v) => Math.sign(v) * abs(v) ** 0.38
   rings(
@@ -429,6 +432,9 @@ function bag(b) {
       0,
       (i - 1.5) * 0.048,
     ])
+}
+// A pressed flap with brass rivets, a buckle and its tongue.
+function bagFlap(b) {
   b.kind = kinds.leather
   const flap = (u, v) => {
     const x = 2 * u - 1
@@ -513,6 +519,7 @@ function quill(b, q) {
 
 // Follow the cut of the doublet all the way from the front of the bag,
 // over the shoulder and back down. The belt and buttons stand proud of it.
+const ribbon = { rows: 97, columns: 14, points: 25, legs: [4.5, 4.5] }
 function strap(b, at) {
   const path = [],
     facing = []
@@ -651,6 +658,24 @@ function rig(root, fit) {
       weights[4 * i] = 1 - w
     }
   }
+  // The same with up to three joints, chosen for each vertex in the order
+  // it was drawn. `at` reads a drawn vertex back, from its bone.
+  function weigh(piece, share) {
+    const { first, count } = ranges.get(piece)
+    for (let i = first; i < count; i++) {
+      let own = 1
+      share(i - first)?.forEach(([joint, w], j) => {
+        indices[4 * i + 1 + j] = bones.indexOf(joint)
+        weights[4 * i + 1 + j] = w
+        own -= w
+      })
+      weights[4 * i] = own
+    }
+  }
+  function at(piece, i) {
+    const { first, pos } = ranges.get(piece)
+    return new T.Vector3().fromArray(b.bins.get('base').pos, 3 * (first + i)).sub(pos)
+  }
   function finish() {
     const bin = b.bins.get('base')
     const geo = raw(bin.pos, bin.uv, bin.index, bin.norm)
@@ -677,7 +702,7 @@ function rig(root, fit) {
     indices.length = weights.length = 0
   }
   if (root instanceof Figure) b.panels = []
-  return { part, blend, finish }
+  return { part, blend, weigh, at, finish }
 }
 
 // Shade the places light does not reach: under the jaw, the armpit, the
@@ -855,7 +880,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     root,
     tailor(d, { ...measurements, hatSize }),
   )
-  const { part, blend, finish } = costume
+  const { part, blend, weigh, at, finish } = costume
   const hips = part(root, 0, hip, 0, 'Hips', (b) => {
     b.ball(0, 0.004, 0, 0.351, 0.228, 0.231, colors[2])
   })
@@ -864,13 +889,34 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     jacket = top(b, d)
   })
   const satchel = will && !workshop && part(hips, -0.091 * hipSpan, 0.018, -0.175 * hipSpan, 'Satchel', bag)
-  let pen
+  const bagAt = satchel && satchel.position.clone()
+  let pen, flap, strapEnds
   if (satchel) {
+    flap = part(satchel, ...hinge, 'Flap', (b) => b.local(-hinge[0], -hinge[1], -hinge[2], 0, () => bagFlap(b)))
     const q = S.figures.build === 'tailored' ? 0.66 : 1
     pen = part(satchel, 0.034, 0.061, -0.007, 'Quill', (b) => quill(b, q))
     blend(pen, satchel, (y) => 1 - T.MathUtils.clamp(y / (0.387 * q), 0, 1))
     const leather = part(spine, 0, 0, 0, 'Strap', (b) => strap(b, jacket))
-    blend(leather, satchel, (y) => 1 - T.MathUtils.smoothstep(y, 0.083 * torso, 0.134 * torso))
+    // Between the waist and the bag the strap hangs free on either side.
+    // Each of these two legs is drawn along by a bone at the bag and bows
+    // out by another (see satchel.js, which moves them).
+    const row = (k) => at(leather, k * ribbon.columns + 6)
+    const last = ribbon.rows - 1, free = Math.round((last * ribbon.legs[0]) / (ribbon.points - 1))
+    strapEnds = [[0, free], [last, last - free]].map(([tip, off], i) => {
+      const from = row(tip), base = row(off), middle = from.clone().add(base).multiplyScalar(0.5)
+      const side = i ? 'back' : 'front'
+      return {
+        end: part(spine, from.x, from.y, from.z, 'Strap end ' + side),
+        bow: part(spine, middle.x, middle.y, middle.z, 'Strap bow ' + side),
+        bowHome: middle, ring: from.clone().sub(bagAt), root: base,
+        belly: row((tip + off) / 2).sub(middle),
+      }
+    })
+    const share = strapWeights(ribbon)
+    weigh(leather, (i) => {
+      const w = share(i)
+      return w && [[strapEnds[w.leg].end, w.end], [strapEnds[w.leg].bow, w.bow]]
+    })
   }
   // Rank sets the cloth of the outer layer and its guards.
   const money = { poor: 0, apprentice: 1, servant: 1, artisan: 1, clergy: 2, citizen: 2, merchant: 3, gentry: 4 }[d.rank] ?? 2
@@ -1075,7 +1121,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     speakingSince,
     lastYaw,
     turn = 0
-  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, pen, limbs, hip, holds, uprights, say: null }
+  const self = { root, head, profile, L, height, drop, hips, spine, gown, satchel, flap, strapEnds, pen, limbs, hip, holds, uprights, say: null }
   // Each person's own way of walking. Both solvers read it every frame.
   self.eyeHeight = height * (hip + head.position.y + 0.134 * face.scale.y)
   self.bearing = bearing(profile)
@@ -1324,12 +1370,14 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
       previous && !acting?.reset && dt < 0.2
         ? T.MathUtils.clamp(turn * Math.exp(-10 * dt) + Math.atan2(sin(delta), cos(delta)), -0.65, 0.65)
         : 0
-    if (satchel)
-      satchel.rotation.set(
-        0.02 + 0.07 * gait * hop,
-        0.334 - 0.066 * gait * swing,
-        -0.117 + 0.067 * rock + 0.105 * gait * step,
-      )
+    // Where the bag rests against the hip. In the street its weight carries
+    // it on from here (satchel.js).
+    if (satchel) {
+      satchel.position.copy(bagAt)
+      satchel.rotation.set(0.02, 0.334, -0.117)
+      flap.rotation.x = 0
+      strapEnds.forEach((e) => e.end.position.copy(e.ring).applyQuaternion(satchel.quaternion).add(bagAt))
+    }
     if (gown) {
       gown.rotation.set(0.049 * gait * step - seated * 0.95, swing * gait * 0.065, -0.034 * gait * step)
       if (female) {
