@@ -187,6 +187,7 @@ export function* prepareTraffic(root, plan) {
       spec,
       model,
       load,
+      goods: rig.goods,
       gait: rider(model),
       wagon,
       man,
@@ -674,9 +675,11 @@ export function* prepareTraffic(root, plan) {
         t.spilt = clock + 30
         const panniers = t.load === 'panniers'
         const x = t.x - cos(t.a) * 0.45 * side, z = t.z + sin(t.a) * 0.45 * side
-        const items = panniers ? ['onion', 'onion', 'apple', 'onion'] : ['load:knot:0']
+        // What the pannier on that side holds (harness.js).
+        const goods = t.goods?.[side > 0 ? -1 : 1] || 'cabbage'
+        const items = panniers ? [goods, goods, goods] : ['load:knot:0']
         stir.emit({ kind: 'drop', x, y: ground(t.x, t.z) + 1.05 * t.size, z, a: t.a, t: clock, items, size: panniers ? 1 : 1.3, vx: -cos(t.a) * 0.8 * side, vz: sin(t.a) * 0.8 * side, by: t, r: 10 })
-        if (panniers) stir.emit({ kind: 'spill', x, z, t: clock, food: 'onions', until: clock + 30, r: 12, by: 'drop' })
+        if (panniers) stir.emit({ kind: 'spill', x, z, t: clock, food: goods + 's', until: clock + 30, r: 12, by: 'drop' })
       }
       t.gait.toss?.(clock)
       if (emit) emit('snort', { x: t.x + sin(t.a) * t.model.nose * t.size, z: t.z + cos(t.a) * t.model.nose * t.size })

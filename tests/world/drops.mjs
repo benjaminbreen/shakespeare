@@ -8,6 +8,8 @@ import * as T from 'three'
 import { start } from '../kit.mjs'
 import { pets } from '../../src/creatures/dogs.js'
 import { stir } from '../../src/london/stir.js'
+import { landings } from '../../src/bridge/plan.js'
+import { frame } from '../../src/world/thames.js'
 
 // ---- A dog and its bone ------------------------------------------------------
 {
@@ -193,6 +195,33 @@ for (const place of places.length ? places : ['city', 'bank']) {
   assert.ok(seen.close && seen.mask, place + ': given a model while the basket is down, ' + JSON.stringify(seen))
   assert.ok(seen.bone < 0.01, place + ': nor close to')
   console.log(place + ': drawn empty-handed far off and near')
+}
+
+// At the edge of a quay a basket goes into the river. It floats, and its
+// owner stays on the stones.
+if (!places.length || places.includes('bank')) {
+  const quay = { x: frame.x - 0.5, z: landings[0].z }
+  await game.at(quay.x - 3.5, quay.z, 90, 0.15)
+  await admit('basket', quay, 'quay')
+  await game.steps(5)
+  const went = await inGame((G) => {
+    const s = window.one
+    for (let k = 0; k < 40; k++) {
+      s.serial = k
+      if (G.town.drops.jolt(s, 1, 0, 1.3, 5, 'thing')) return true
+    }
+  })
+  assert.ok(went, 'the basket goes')
+  let out = -Infinity
+  for (let i = 0; i < 12; i++) {
+    await game.steps(40)
+    out = Math.max(out, await inGame(() => window.one.x))
+  }
+  const afloat = (await drops()).pieces.filter((p) => p.mode === 'float')
+  assert.ok(afloat.length > 3, 'it floats, with what was in it')
+  assert.ok(out < frame.x + 0.1, 'nobody walks out after it: ' + (out - frame.x).toFixed(2))
+  await inGame((G) => G.town.dismiss(window.one))
+  console.log('bank: a basket knocked into the river floats off, and its owner stays on the quay')
 }
 
 // Nothing down, nothing spent.

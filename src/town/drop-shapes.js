@@ -71,6 +71,22 @@ const onion = (b) => {
   b.ball(0, 0, 0, 0.074, 0.066, 0.074, 0xc08a3e, null, 10)
   b.rod([0, 0.028, 0], [0.004, 0.056, 0], 0.008, 0xd8c08a, 5, 0.001)
 }
+// A small open cabbage of the time, its outer leaves loose about it.
+const cabbage = (b) => {
+  b.kind = F.plain
+  b.ball(0, 0, 0, 0.13, 0.12, 0.13, 0x8aa257, null, 10)
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * tau + 0.3
+    b.ball(0.034 * sin(a), -0.012 + 0.008 * (i % 2), 0.034 * cos(a), 0.115, 0.115, 0.035, i % 2 ? 0x5f7d38 : 0x6d8a3c, [0.32, a, 0], 8)
+  }
+  b.rod([0, -0.05, 0], [0, -0.078, 0], 0.014, 0xc9c79a, 6)
+}
+const turnip = (b) => {
+  b.kind = F.plain
+  b.ball(0, 0, 0, 0.098, 0.082, 0.098, 0xd9cfae, null, 10)
+  b.rod([0, -0.036, 0], [0.004, -0.075, 0], 0.01, 0xcfc39c, 5, 0.001)
+  for (const a of [0.4, 2.4, 4.5]) b.rod([0, 0.034, 0], [0.03 * sin(a), 0.08, 0.03 * cos(a)], 0.006, 0x7f9448, 4, 0.003)
+}
 const egg = (b) => {
   b.kind = F.plain
   b.ball(0, 0, 0, 0.046, 0.044, 0.058, 0xead9b8, null, 9)
@@ -218,6 +234,8 @@ const builders = {
   sheet: () => [bake(sheetOfVerse), 'dropPaper'],
   apple: () => [bake(apple), 'apple'],
   onion: () => [bake(onion), 'onion'],
+  cabbage: () => [bake(cabbage), 'cabbage'],
+  turnip: () => [bake(turnip), 'turnip'],
   egg: () => [bake(egg), 'egg'],
   loaf: () => [bake(loaf), 'dropLoaf'],
   fish: () => [bake(fish), 'dropFish'],

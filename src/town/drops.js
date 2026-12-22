@@ -432,7 +432,8 @@ export function dropField({ group, world, ground, free, swimmable, water = 0, pa
     if (p.main && p.full) draw.get(p.shape).give(p)
     remove(p)
   }
-  const wanted = (p) => !p.gone && !p.collected && !p.skip && !p.held && p.mode !== 'sink' && p.mode !== 'float'
+  // Nobody goes into the river after a thing, or down to the foot of a quay.
+  const wanted = (p) => !p.gone && !swimmable?.(p.x, p.z) && abs(ground(p.x, p.z) - ground(p.spill.s.x, p.spill.s.z)) < 0.7 && !p.collected && !p.skip && !p.held && p.mode !== 'sink' && p.mode !== 'float'
   // The vessel or the thing itself first, then whatever is nearest.
   function choose(spill) {
     const { s } = spill

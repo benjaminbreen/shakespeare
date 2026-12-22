@@ -56,6 +56,11 @@ are empty, and both ways of drawing people read it (`town/index.js` `bare`,
 the things in the hand (`town/drop-shapes.js`). Box-like things fall as the
 `slab` body in `rolling.js`. Nothing about a spill is saved.
 
+Owners gather only what lies on their own level and out of the water. Milk is
+drawn by its own material, which in the City looks up the height of each paving
+stone as the ground does (`places/land.js`), so the joints fill first. If the
+ground’s stone pattern changes there, change it in `milkMaterial` too.
+
 A dog or cat with something in its mouth (`creatures/mouth.js`) and a shying
 pack horse emit a stir `drop`; the town gives the thing a body.
 

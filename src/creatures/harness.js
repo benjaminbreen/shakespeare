@@ -238,6 +238,7 @@ export function packHarness(rig, model, seed, load = 'panniers') {
           b.box(x, y + 0.225, 0.12, 0.29, 0.04, 0.56, tint(wicker, 1.1), [0, 0, s * 0.08])
           // What is in them: cabbages, turnips or apples.
           const goods = pick(r, [0x6d8a3c, 0xd9cfae, 0xc33b27])
+          ;(rig.goods ??= {})[s] = { 0x6d8a3c: 'cabbage', 0xd9cfae: 'turnip', 0xc33b27: 'apple' }[goods]
           for (let k = 0; k < 5; k++) b.ball(x + (r() - 0.5) * 0.14, y + 0.25, 0.12 + (k - 2) * 0.1, 0.12, 0.1, 0.12, tint(goods, 0.85 + r() * 0.25), null, 7)
           b.rod([p[0], top[1] + 0.12, 0.32], [x, y + 0.22, 0.32], 0.012, 0xc2975d, 4)
           b.rod([p[0], top[1] + 0.12, -0.06], [x, y + 0.22, -0.06], 0.012, 0xc2975d, 4)

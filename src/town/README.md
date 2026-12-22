@@ -18,6 +18,8 @@ Will is always on the town of the place he is in (`G.town`, and his own record `
 - [distant.js](distant.js) draws everyone who has no figure of their own at the moment, from the files in [crowd/](crowd/). See "The crowd" below.
 - [settle.js](settle.js) builds a town for a place outside the City from its ground, its climbing and its people.
 - [folk.js](folk.js) draws a resident’s appearance from their trade and district. It also assigns names, friends, stops and dialogue to the generated streets.
+- [drops.js](drops.js) holds what people and animals let fall. See [the notes on things](../things/README.md).
+- Will's satchel is moved by [satchel.js](../players/satchel.js). How wet he is, is kept in [wet.js](../players/wet.js), and the drops and damp ground are drawn by [drips.js](../play/drips.js). The drying times are the game's own.
 - [memory.js](memory.js) stores what the people of Bankside and the generated streets remember about Will.
 - [deeds.js](deeds.js), [word.js](word.js) and [search.js](search.js) keep what Will has been seen to do, how word of it spreads and the constable's search. See [how trouble works](trouble.md).
 - [trade.js](trade.js) and [wares.js](wares.js) give a figure its work pose and the goods it carries, by job.

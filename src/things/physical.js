@@ -106,6 +106,8 @@ const bounces = (name, more) => ({
 })
 Object.assign(physical, {
   onion: bounces('the onion'),
+  cabbage: bounces('the cabbage', { bounce: 0.14, rolling: 1.9 }),
+  turnip: bounces('the turnip', { rolling: 1.6 }),
   egg: bounces('the egg', { bounce: 0, rolling: 1.8, floats: false }),
   dropBasket: tumbles('the basket', { bounce: 0.3, sound: 'crate', handle: true }),
   dropPail: tumbles('the pail', { rolling: 0.7, bounce: 0.3, handle: true }),
