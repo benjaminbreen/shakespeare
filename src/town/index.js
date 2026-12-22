@@ -43,8 +43,8 @@ export function town(spec) {
     card,
     talk,
     scene = {},
-    detail = 8.5,
-    full = 9,
+    detail = 6.5,
+    full = 6,
   } = spec
   const heightAt = ground.height || (() => 0),
     roomAt = ground.room || (() => null)
@@ -161,6 +161,9 @@ export function town(spec) {
   // case the same person comes back: `parked`, ten at most.
   const parked = new Map()
   let making = null
+  // In a full street there is always someone coming into range. Unless they
+  // are close by, there is a pause between one figure and the next.
+  let rested = 0
   // An imported Character Lab outfit stays intact on the record. On
   // duty it yields the hands to the job's tools.
   const begin = (s) => performerSteps(crowd, streetProfile(s.d, s.job, s.carry), s.carry, fineFaces)
@@ -508,7 +511,7 @@ export function town(spec) {
     for (const s of onStreet) {
       const d = distance(s, eye)
       const f = figures[s.index]
-      if (!f && !s.off && d < within + 3 && d < nextAt) {
+      if (!f && !s.off && d < within + 2 && d < nextAt && !(d > 3 && parting(s, eye, d))) {
         next = s
         nextAt = d
       }
@@ -525,7 +528,7 @@ export function town(spec) {
       // Keep passing figures and their shadows moving every tick even
       // where the more expensive bone solve runs at a lower frequency.
       const root = f.actor.root
-      if (d > 7 && root.visible && f.body.feet && Math.round(sim.clock / DT) % 2 !== s.index % 2) {
+      if (d > 5 && root.visible && f.body.feet && Math.round(sim.clock / DT) % 2 !== s.index % 2) {
         root.position.x = f.shadow.position.x = s.x
         root.position.z = f.shadow.position.z = s.z
         root.rotation.y = f.shadow.rotation.y = s.angle
@@ -539,7 +542,7 @@ export function town(spec) {
     // is begun once the one in hand is done, and the one in hand gets a
     // step of its making, or two when its person is at arm's length.
     if (next && parked.has(next.index)) fetchActor(next)
-    else if (next && !making) making = { s: next, steps: begin(next) }
+    else if (next && !making && (nextAt < 3.2 || sim.clock > rested)) making = { s: next, steps: begin(next) }
     if (!making) return
     const s = making.s,
       d = distance(s, eye)
@@ -551,6 +554,7 @@ export function town(spec) {
       const step = making.steps.next()
       if (!step.done) continue
       making = null
+      rested = sim.clock + 0.9
       built(step.value, s)
       break
     }
@@ -565,6 +569,9 @@ export function town(spec) {
     s.unseen = ahead < 0.62
     return ahead < (s.close ? 0.4 : 0.52)
   }
+  // Drawing away from the eye, so that a figure begun now would hardly be
+  // done before they were out of range.
+  const parting = (s, eye, d) => (s.x - eye.x) * ((s.vx || 0) - (eye.vx || 0)) + (s.z - eye.z) * ((s.vz || 0) - (eye.vz || 0)) > 0.35 * d
   // Someone walking changes from the crowd's drawing to a figure of their
   // own as a foot comes down, so that the stride goes on: footing.js starts
   // a walker on that beat when told which foot has landed (`landing`).

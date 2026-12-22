@@ -7,10 +7,11 @@
 // room, set where there is most room, with links to the points beside it
 // that can be walked to. A crowd finds its way along the net, so any
 // ground at all can hold one: a street, a market, a churchyard, a bridge.
-const { ceil, floor, hypot, min } = Math
+const { abs, ceil, floor, hypot, min } = Math
 const side = 32, tileSize = side / 2
 export const square = 8
-const lasting = 4
+// Seconds a tile's answers stand, near Will and farther off.
+const lasting = [5, 18]
 
 // Offsets of a metre grid by distance, for measuring the room at a point.
 const rings = []
@@ -22,15 +23,15 @@ rings.sort((a, b) => a[2] - b[2])
 
 export function ground({ open, busy }) {
   const tiles = new Map(), squares = new Map()
-  let now = 0
+  let now = 0, midX = 0, midZ = 0
   function clear(x, z) {
     const i = floor(2 * x), j = floor(2 * z)
     const key = (i >> 5) * 131072 + (j >> 5)
     let tile = tiles.get(key)
-    if (!tile) tiles.set(key, (tile = { cells: new Uint8Array(side * side), until: now + lasting }))
+    if (!tile) tiles.set(key, (tile = { cells: new Uint8Array(side * side), until: now + lasting[0] }))
     else if (tile.until < now) {
       tile.cells.fill(0)
-      tile.until = now + lasting + (key & 3)
+      tile.until = now + lasting[abs(x - midX) + abs(z - midZ) < 45 ? 0 : 1] + (key & 3)
     }
     const k = (i & 31) * side + (j & 31)
     if (!tile.cells[k]) tile.cells[k] = open((i + 0.5) / 2, (j + 0.5) / 2) ? 1 : 2
@@ -106,9 +107,11 @@ export function ground({ open, busy }) {
       return squares.size
     },
     known: (i, j) => squares.has(i * 65536 + j),
-    // The clock, for how old an answer is.
-    tick(t) {
+    // The clock, for how old an answer is, and where Will is.
+    tick(t, x, z) {
       now = t
+      midX = x
+      midZ = z
     },
     // The hour has changed what stands in the street.
     forget() {

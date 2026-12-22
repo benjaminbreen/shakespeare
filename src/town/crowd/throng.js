@@ -29,7 +29,7 @@ const { abs, atan2, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math
 // How far off the street is peopled, how many people that may be, and how
 // near one of them must come to be made a guest, and go to be made one no
 // longer.
-export const span = { fill: 126, far: 108, most: 380, near: 16, leave: 21, guests: 26 }
+export const span = { fill: 126, far: 108, most: 380, near: 16, leave: 20, guests: 18 }
 // The share of a dry morning's people who are out at dusk and at night.
 export const busyness = [1, 0.3, 0.022]
 export const inRain = 0.5
@@ -793,7 +793,7 @@ export function throng(host, seed = 1593) {
   const engaged = (g) => g.order || g.react || g.stay > sim.clock || g.speech?.until > sim.clock || g.shock || host.engaged?.(g)
   function exchange(limit) {
     const will = sim.people[0]
-    let guests = 0
+    let guests = 0, last = null, lastAt = 0
     for (const a of [...all]) {
       if (!a.guest) continue
       if (a.guest.gone) {
@@ -805,16 +805,29 @@ export function throng(host, seed = 1593) {
         else if (a.party.mode === 'stand' && a.party.kind !== 'ring') a.party.until = min(a.party.until, t + 4)
         continue
       }
-      if ((will.away || hypot(a.guest.x - will.x, a.guest.z - will.z) > span.leave) && !engaged(a.guest)) lower(a)
-      else guests++
+      const d = hypot(a.guest.x - will.x, a.guest.z - will.z), held = engaged(a.guest)
+      if ((will.away || d > span.leave) && !held) lower(a)
+      else {
+        guests++
+        if (!held && d > lastAt) {
+          last = a
+          lastAt = d
+        }
+      }
     }
-    if (will.away || guests >= span.guests) return
+    if (will.away) return
     const near = []
     for (const a of light) {
       const d = hypot(a.x - will.x, a.z - will.z)
       if (d < span.near) near.push([d, a])
     }
     near.sort((p, q) => p[0] - q[0])
+    // With the guests all taken, somebody much nearer has the place of the
+    // one farthest off.
+    if (guests >= span.guests && near.length && last && near[0][0] + 2.5 < lastAt) {
+      lower(last)
+      guests--
+    }
     for (const [, a] of near.slice(0, min(limit, span.guests - guests))) if (!raise(a)) return
   }
 
@@ -824,7 +837,7 @@ export function throng(host, seed = 1593) {
   function update(dt, at, turned) {
     dt = min(dt, 0.1)
     t += dt
-    ways.tick(t)
+    ways.tick(t, at.x, at.z)
     eye.x = at.x
     eye.z = at.z
     if (turned) {

@@ -50,13 +50,13 @@ Run `node tests/world/journeys.mjs` for the daily rounds and `node tests/road-li
 
 ## Movement
 
-[footing.js](../players/footing.js) keeps nearby shoes on the ground. The nine people nearest to Will, of those in the picture and within 8.5 metres, have figures of their own. Those beyond 7 metres move every tick while their bones update every second tick. Everyone else is drawn with the crowd. Someone walking changes from one drawing to the other as a foot comes down (`inStep` in [index.js](index.js)), so the stride goes on.
+[footing.js](../players/footing.js) keeps nearby shoes on the ground. The six people nearest to Will, of those in the picture and within 6.5 metres, have figures of their own. Those beyond 5 metres move every tick while their bones update every second tick. Everyone else is drawn with the crowd. Someone walking changes from one drawing to the other as a foot comes down (`inStep` in [index.js](index.js)), so the stride goes on.
 
 Run `node tests/world/stride.mjs` to check the walk, sprint, reversal, jump landing and distant feet. `node tests/world/detour.mjs` checks blocked streets, moving cargo and shared stops.
 
 ## The crowd
 
-The people who fill a street live in [crowd/throng.js](crowd/throng.js), up to 380 of them within 126 metres of Will. They are moved there by simple rules, and are not in the population. Within 16 metres of Will one of them is made a guest of the town (`admit`), with the same looks, place, pace and errand, and can then be bumped, spoken to and robbed. Beyond 21 metres the guest is put away and the rest of him goes on as before. There are at most 26 such guests.
+The people who fill a street live in [crowd/throng.js](crowd/throng.js), up to 380 of them within 126 metres of Will. They are moved there by simple rules, and are not in the population. Within 16 metres of Will one of them is made a guest of the town (`admit`), with the same looks, place, pace and errand, and can then be bumped, spoken to and robbed. Beyond 20 metres the guest is put away and goes on as before in the crowd. There are at most 18 such guests, the nearest first.
 
 A place asks for a crowd with `town.fill(host)`. The top of throng.js says what the host gives. [src/london/folk/crowds.js](../london/folk/crowds.js) makes one for the City and Southwark and [src/places/passers.js](../places/passers.js) for everywhere else.
 
@@ -65,7 +65,7 @@ A place asks for a crowd with `town.fill(host)`. The top of throng.js says what 
 - [crowd/company.js](crowd/company.js) says who goes about with whom.
 - People come and go behind Will, behind houses or more than 108 metres off. When the hour changes, those in sight walk home first.
 
-The drawing shares one set of clothes and movements between all places. Both are made from the close figures' own code when the first place opens, in a worker where there is one, in about two seconds.
+The drawing shares one set of clothes and movements between all places. Both are made from the close figures' own code when the first place opens, in a worker where there is one, and take a few seconds.
 
 - [crowd/cut.js](crowd/cut.js) sews each garment, head, hat, hand and load once, on a plain man and a plain woman, with the builders in `src/players/`, and thins each to three weights.
 - [crowd/moves.js](crowd/moves.js) sets the same man and woman walking, talking and working, and keeps the places of their bones in a table. [crowd/stance.js](crowd/stance.js) names the ways of standing at rest.
@@ -147,7 +147,7 @@ town({
   talk(s),              // opens a conversation; without it, no one offers talk
   scene: { ... },       // optional drawing hooks (below)
   saved,                // optional: a snapshot to restore
-  detail,               // metres within which people are modelled; default 8.5
+  detail,               // metres within which people are modelled; default 6.5
 })
 ```
 
