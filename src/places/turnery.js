@@ -158,7 +158,7 @@ const crust = [[0,0.74,0.37],[0.09,0.91,0.69],[0.29,1,0.91],[0.6,0.939,1],
 export function splitLoaf(b, x, y, z, r, small = false) {
   b.local(x, y, z, 0.16 * sin(x * 11 + z * 7), () => {
     const color = 0xb5632d
-    turned(b, 0, 0, 0, crust, color, 'base', small ? 8 : 14, r)
+    turned(b, 0, 0, 0, crust, color, 'base', small ? 13 : 18, r)
     for (const i of [-1,0,1]) {
       const cut = (a, side) => {
         const w = 0.078 * (1 - a * a)
