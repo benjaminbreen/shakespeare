@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Animals on a bare floor</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #9aa3a8; overflow: hidden }
+      canvas { display: block }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      // Every animal in the game on a plain floor in one light, for looking
+      // at the models by themselves. tests/creatures-stage.mjs takes the
+      // pictures. window.stage.show(name, turn, close) draws one picture.
+      import * as T from 'three'
+      import { herd } from '/src/creatures/rig.js'
+      import { cow, sheep, dog, cat, prowlerSteps, walk } from '/src/creatures/beasts.js'
+      import { finishBuild } from '/src/world/build.js'
+      import { livestock } from '/src/creatures/livestock.js'
+      import { horse, horseKind, rider } from '/src/creatures/horse.js'
+
+      const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+      renderer.toneMapping = T.ACESFilmicToneMapping
+      renderer.toneMappingExposure = 1
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = T.PCFSoftShadowMap
+      renderer.setPixelRatio(1)
+      renderer.setSize(innerWidth, innerHeight)
+      document.body.append(renderer.domElement)
+      const camera = new T.PerspectiveCamera(28, innerWidth / innerHeight, 0.02, 200)
+      const seedAt = (i) => 11 + i * 37
+
+      function scene() {
+        const s = new T.Scene()
+        s.background = new T.Color(0xa9b2b6)
+        s.add(new T.HemisphereLight(0xcfe0f0, 0x8a7a64, 1.6))
+        const sun = new T.DirectionalLight(0xffeed2, 3.2)
+        sun.position.set(4, 7, 5)
+        sun.castShadow = true
+        sun.shadow.mapSize.set(2048, 2048)
+        Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 })
+        sun.shadow.bias = -0.0004
+        sun.shadow.normalBias = 0.01
+        s.add(sun, sun.target)
+        const floor = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: 0x8a7f70 }))
+        floor.receiveShadow = true
+        s.add(floor)
+        return s
+      }
+      // A row of beasts of one kind, `gap` apart, walking at `speed`.
+      function row(s, n, gap, make, speed = 0) {
+        const rig = herd(s, 'stage')
+        const all = Array.from({ length: n }, (_, i) => {
+          const m = make(rig, i)
+          m.root.position.x = (i - (n - 1) / 2) * gap
+          return m
+        })
+        const mesh = rig.bake()
+        mesh.frustumCulled = false
+        for (const m of all) if (m.gait) for (let k = 0; k < 40; k++) walk(m, k / 30, 1 / 30, speed * (m.size || 1), m.wantGraze || 0)
+        return { size: gap * n, mesh }
+      }
+      function yard(s, kind, n, gap) {
+        const l = livestock(s, { seed: 5, ground: () => 0, flocks: [{ kind, n, area: [-1, 1, -1, 1] }] })
+        l.animals.forEach((a, i) => {
+          a.x = (i - (n - 1) / 2) * gap
+          a.z = 0
+          a.a = 0
+          a.until = 1e9
+          a.goal = null
+          a.mode = i % 3 === 1 ? 'feed' : 'walk'
+          a.area = [a.x, a.x, 0, 0]
+        })
+        for (let k = 0; k < 60; k++) l.update(k / 30, 1 / 30, { x: 50, z: 50, speed: 0 })
+        return { size: gap * n, mesh: l.mesh }
+      }
+      const kinds = {
+        cow: (s) => ({ ...row(s, 3, 1.5, (r, i) => cow(r, r.top, seedAt(i)), 0.6), h: 1.2 }),
+        sheep: (s) => ({ ...row(s, 4, 0.7, (r, i) => sheep(r, r.top, seedAt(i)), 0.4), h: 0.7 }),
+        cur: (s) => ({ ...row(s, 4, 0.5, (r, i) => dog(r, r.top, seedAt(i), 'cur'), 0.5), h: 0.55 }),
+        mastiff: (s) => ({ ...row(s, 3, 0.7, (r, i) => dog(r, r.top, seedAt(i), 'mastiff'), 0.5), h: 0.8 }),
+        spaniel: (s) => ({ ...row(s, 4, 0.5, (r, i) => dog(r, r.top, seedAt(i), 'spaniel'), 0.5), h: 0.5 }),
+        hound: (s) => ({ ...row(s, 4, 0.55, (r, i) => dog(r, r.top, seedAt(i), 'hound'), 0.5), h: 0.8 }),
+        cat: (s) => ({ ...row(s, 5, 0.26, (r, i) => cat(r, r.top, seedAt(i))), h: 0.3 }),
+        prowler: (s) => ({ ...row(s, 5, 0.26, (r, i) => finishBuild(prowlerSteps(r, r.top, seedAt(i))), 0.5), h: 0.4 }),
+        pig: (s) => ({ ...yard(s, 'pig', 4, 0.75), h: 0.65 }),
+        hen: (s) => ({ ...yard(s, 'hen', 6, 0.32), h: 0.35 }),
+        goose: (s) => ({ ...yard(s, 'goose', 4, 0.5), h: 0.6 }),
+        horse: (s) => {
+          const rig = herd(s, 'stage')
+          const all = ['cart', 'pack', 'riding'].map((use, i) => {
+            const m = horse(rig, rig.top, horseKind(seedAt(i), use))
+            const gait = rider(m)
+            for (let k = 0; k < 40; k++) gait.update(k / 30, 1 / 30, { x: (i - 1) * 1.5, z: 0, a: 0, speed: 0, ground: () => 0 })
+            return m
+          })
+          rig.bake().frustumCulled = false
+          return { size: 4.5, h: 1.6, all }
+        },
+      }
+      const built = new Map()
+      window.stage = {
+        kinds: Object.keys(kinds),
+        // turn: radians round the row; close: 1 fits the row, 2 is twice as near.
+        show(name, turn = 0.7, close = 1, lift = 0.35, aim = 0) {
+          if (!built.has(name)) {
+            const s = scene()
+            built.set(name, { s, ...kinds[name](s) })
+          }
+          const { s, size, h } = built.get(name)
+          const wide = Math.max(size * 0.5, h * 0.9)
+          const d = (wide / Math.tan((camera.fov * Math.PI) / 360) / camera.aspect) * 1.25 / close + 0.3 * size
+          camera.position.set(aim + Math.sin(turn) * d, h * 0.5 + d * lift, Math.cos(turn) * d)
+          camera.lookAt(aim, h * 0.45, 0)
+          renderer.render(s, camera)
+          return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
+        },
+      }
+      window.ready = true
+    </script>
+  </body>
+</html>

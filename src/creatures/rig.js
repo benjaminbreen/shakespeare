@@ -4,6 +4,7 @@
 // draw. The same idea draws the dog and the pigeons in src/cheap/market.js.
 import * as T from 'three'
 import { Batch, raw, tint } from '../players/geometry.js'
+import { coatMaterial, naps, kinds } from './coat.js'
 
 const { sin, cos, PI, max, pow, abs } = Math
 const tau = PI * 2
@@ -16,7 +17,22 @@ export function herd(root, name) {
     bones = [],
     weights = [],
     joints = [],
-    inverses = []
+    inverses = [],
+    // What each vertex is covered in: see coat.js.
+    coat = [],
+    nap = [],
+    flow = []
+  // Rigid parts take their covering from the Batch's kind number.
+  const cover = (data) => {
+    for (const v of data.coat || data.pos) coat.push(v)
+    const n = data.pos.length / 3
+    for (let i = 0; i < n; i++) {
+      if (data.nap) nap.push(data.nap[i * 4], data.nap[i * 4 + 1], data.nap[i * 4 + 2], data.nap[i * 4 + 3])
+      else nap.push(...(naps[kinds[data.kind?.[i] || 0]] || naps.bare))
+      if (data.flow) flow.push(data.flow[i * 3], data.flow[i * 3 + 1], data.flow[i * 3 + 2])
+      else flow.push(0, 0, 0)
+    }
+  }
   const top = new T.Bone()
   let total = 0
   // A bone under `parent` at (x, y, z). `draw(b)` fills a Batch in the
@@ -37,6 +53,7 @@ export function herd(root, name) {
       pos.push(...data.pos)
       norm.push(...data.norm)
       col.push(...data.color)
+      cover(data)
       for (const i of data.index) idx.push(i + offset)
       for (let i = 0; i < data.pos.length; i += 3) {
         weights.push(1, 0, 0, 0)
@@ -63,12 +80,14 @@ export function herd(root, name) {
     return index
   }
   // Add a skinned surface: positions in the model frame, up to four
-  // [bone, weight] pairs a vertex. The bones must have been bound.
+  // [bone, weight] pairs a vertex. The bones must have been bound. `coat`,
+  // `nap` and `flow` say what covers it (coat.js); left out, it is bare.
   function skin(data) {
     const offset = pos.length / 3
-    pos.push(...data.pos)
-    norm.push(...data.norm)
-    col.push(...data.color)
+    for (const v of data.pos) pos.push(v)
+    for (const v of data.norm) norm.push(v)
+    for (const v of data.color) col.push(v)
+    cover(data)
     for (const i of data.index) idx.push(i + offset)
     for (let v = 0; v < data.pos.length / 3; v++) {
       for (let k = 0; k < 4; k++) {
@@ -96,12 +115,13 @@ export function herd(root, name) {
     geometry.setAttribute('color', new T.Float32BufferAttribute(col, 3))
     geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4))
     geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
-    const mat = new T.MeshPhongMaterial({
-      side: T.DoubleSide,
-      vertexColors: true,
-      specular: 0x18120e,
-      shininess: 14,
-    })
+    geometry.setAttribute('coat', new T.Float32BufferAttribute(coat, 3))
+    geometry.setAttribute('nap', new T.BufferAttribute(Uint8Array.from(nap, (v) => 255 * v), 4, true))
+    // Four bytes to a vertex, the last unused, as cards want them aligned.
+    const lie = new Int8Array((flow.length / 3) * 4)
+    for (let i = 0; i < flow.length / 3; i++) for (let k = 0; k < 3; k++) lie[i * 4 + k] = 127 * flow[i * 3 + k]
+    geometry.setAttribute('flow', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(lie, 4), 3, 0, true))
+    const mat = coatMaterial()
     const mesh = new T.SkinnedMesh(geometry, mat)
     mesh.name = name
     mesh.castShadow = mesh.receiveShadow = true
@@ -116,7 +136,7 @@ export function herd(root, name) {
     // The buffers hold copies. These lists live as long as the mesh (the
     // closure above keeps them), and were fifty megabytes among the herds.
     total = pos.length / 3
-    for (const list of [pos, norm, col, idx, joints, weights]) list.length = 0
+    for (const list of [pos, norm, col, idx, joints, weights, coat, nap, flow]) list.length = 0
     return mesh
   }
   return { top, joint, bind, skin, on, bake, count: () => total || pos.length / 3 }
@@ -127,7 +147,7 @@ export function herd(root, name) {
 // k (1 round, 0.6 boxy). `paint(z, x, y)` colours a quad from where it lies,
 // with x and y the unit position round the ring (y up).
 export function loft(b, rings, paint, n = 16, axis = 'z') {
-  const bucket = b.bins.get('base') || { pos: [], norm: [], color: [], uv: [], index: [] }
+  const bucket = b.bins.get('base') || { pos: [], norm: [], color: [], uv: [], index: [], kind: [], shade: [] }
   b.bins.set('base', bucket)
   const ring = (j) => {
     const [z, y, w, h, k = 1, x0 = 0] = rings[j]
@@ -188,6 +208,8 @@ export function loft(b, rings, paint, n = 16, axis = 'z') {
         bucket.norm.push(nn.x, nn.y, nn.z)
         bucket.color.push(c.r * shade, c.g * shade, c.b * shade)
         bucket.uv.push(0, 0)
+        bucket.kind?.push(b.kind || 0)
+        bucket.shade?.push(1)
       }
       bucket.index.push(offset, offset + 1, offset + 2, offset, offset + 2, offset + 3)
     }
