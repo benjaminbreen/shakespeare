@@ -203,6 +203,76 @@ body.musing #hud * {
   padding: 6px 4px;
 }
 
+/* On a wide screen the thing is to the left and the words to the right, so
+   that nothing is written over what they tell of. */
+#muse.beside {
+  text-align: left;
+  background: linear-gradient(270deg, #120c0ac7, #120c0a9e 26%, #120c0a3d 44%, transparent 58%);
+}
+#muse.beside .m-body {
+  left: auto;
+  right: max(4.5vw, 34px);
+  top: 40%;
+  bottom: auto;
+  transform: translateY(-34%);
+  width: min(540px, 38vw);
+  align-items: flex-start;
+}
+#muse.beside .m-top,
+#muse.beside .m-like {
+  justify-content: flex-start;
+}
+#muse.beside .m-top {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+#muse.beside .m-top > * {
+  white-space: nowrap;
+}
+#muse.beside .m-words {
+  text-wrap: pretty;
+}
+#muse.beside .m-like {
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 24px;
+}
+#muse.beside .m-like > span {
+  flex-basis: auto;
+}
+#muse.beside .m-like button {
+  display: flex;
+  align-items: baseline;
+  text-align: left;
+}
+#muse.beside .m-hold {
+  left: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+#muse.beside .m-keys {
+  left: auto;
+  right: max(4.5vw, 34px);
+  width: min(540px, 38vw);
+}
+#muse.beside .m-keys button {
+  margin: 0 22px 0 0;
+}
+
+/* In a low window the answers would run into the keys. */
+@media (max-height: 620px) {
+  #muse.beside .m-body {
+    top: 12px;
+    bottom: max(calc(4.6% + 46px), 72px);
+    transform: none;
+    justify-content: center;
+  }
+  #muse.beside .m-like {
+    gap: 2px;
+    margin-top: 12px;
+  }
+}
+
 /* Listening. The one who speaks is named over the line. */
 .m-said small {
   display: block;
@@ -332,6 +402,39 @@ body.musing #hud * {
   }
   .m-body {
     bottom: max(12%, 74px);
+  }
+}
+/* A phone on its side. */
+@media (max-height: 460px) {
+  #muse.beside {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  #muse.beside .m-first {
+    font-size: 22px;
+  }
+  #muse.beside .m-line {
+    font-size: 20px;
+  }
+  #muse.beside .m-like > span {
+    font-size: 17px;
+  }
+  #muse.beside .m-like button {
+    font-size: 18px;
+    line-height: 1.2;
+    min-height: 0;
+    padding: 3px 4px;
+  }
+  #muse.beside .m-keys {
+    bottom: 14px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  #muse.beside .m-keys button {
+    margin-right: 10px;
+  }
+  #muse.beside .m-body {
+    bottom: 56px;
   }
 }
 @media (pointer: coarse) {

@@ -14,7 +14,10 @@
 import * as T from 'three'
 import { toLocal } from '../world/thames.js'
 import { surfaceAt, registerHull, hulls, level, bands } from '../thames-water.js'
-import { waterfowl } from '../creatures/waterfowl.js'
+import { waterfowl, swanLine } from '../creatures/waterfowl.js'
+import { swanNear } from '../creatures/fowl.js'
+import { watch } from '../things/labels.js'
+import { creatures } from '../things/catalogue.js'
 import { glow } from '../places/craft.js'
 import { bridgeZ } from '../bridge/plan.js'
 import {
@@ -407,11 +410,33 @@ export function wildfowl(group, movers, call = null) {
       if (b.act === 'feed' || b.act === 'upend') want *= 0.3
       ax = d > 0.01 ? (ax / d) * want : 0
       az = d > 0.01 ? (az / d) * want : 0
-      let face = null, quick = 0.8
+      let face = null, quick = 0.8, spun = false
 
       // Will in the water, or his boat close by.
       const wx = will ? b.x - will.x : 99, wz = will ? b.z - will.z : 99, dw = hypot(wx, wz)
-      if (b.cob && will && dw < (b.act === 'busk' || b.act === 'strike' ? 8.5 : 6)) {
+      const seen = b.heed
+      b.heed = null
+      if (seen || b.cue) {
+        // Looked at closely, it stays where it is and holds up its head; or
+        // it does what the close look asks (src/ideas/stages/beasts.js).
+        const { face: to, away } = b.cue || {}
+        b.act = away ? 'glide' : 'alert'
+        b.until = t + 1
+        if (away) {
+          const off = hypot(b.x - away[0], b.z - away[1]) || 1, go = off < away[2] ? 0.75 : 0
+          ax = ((b.x - away[0]) / off) * go
+          az = ((b.z - away[1]) / off) * go
+          quick = 1.6
+        } else {
+          ax = az = 0
+          quick = 2.4
+          if (to != null) {
+            const turn = atan2(sin(to - b.heading), cos(to - b.heading))
+            b.heading += max(-1.5, min(1.5, turn * 2.2)) * dt
+          }
+          spun = true
+        }
+      } else if (b.cob && will && dw < (b.act === 'busk' || b.act === 'strike' ? 8.5 : 6)) {
         // He comes at whoever swims near his cygnets, in surges, wings up,
         // and stops short; now and then he strikes at the air.
         guarded.add(b.group)
@@ -442,7 +467,7 @@ export function wildfowl(group, movers, call = null) {
       } else if (t > b.until) think(b, t, night, f.kind)
 
       // Give way to boats under way, and to one another.
-      for (const m of boats) {
+      if (!spun) for (const m of boats) {
         const dx = b.x - m.x, dz = b.z - m.z, q = dx * dx + dz * dz
         if (q > 100 || q < 1e-4) continue
         const k = (1 - Math.sqrt(q) / 10) * 1.1 / Math.sqrt(q)
@@ -451,7 +476,7 @@ export function wildfowl(group, movers, call = null) {
         if (q < 36 && !b.cob) b.act = 'alert'
       }
       const room = f.room * f.room
-      for (let j = Math.max(0, i - 6); j < min(list.length, i + 6); j++) {
+      if (!spun) for (let j = Math.max(0, i - 6); j < min(list.length, i + 6); j++) {
         if (j === i) continue
         const dx = b.x - list[j].x, dz = b.z - list[j].z, q = dx * dx + dz * dz
         if (q < room && q > 1e-4) {
@@ -467,7 +492,9 @@ export function wildfowl(group, movers, call = null) {
       b.z += b.vz * dt
       const v = hypot(b.vx, b.vz)
       const before = b.heading
-      if (face !== null || v > 0.03) {
+      if (spun) {
+        // It turns as it was asked to.
+      } else if (face !== null || v > 0.03) {
         const a = face ?? atan2(b.vx, b.vz)
         b.heading += atan2(sin(a - b.heading), cos(a - b.heading)) * min(1, dt * (face === null ? 1.2 : 3))
       } else b.heading += 0.02 * dt * sin(t * 0.1 + b.phase * 7)
@@ -500,8 +527,47 @@ export function wildfowl(group, movers, call = null) {
       b.roll = max(-0.12, min(0.12, (before - b.heading) * 2.5)) + 0.015 * sin(t * 2.1 + b.phase * 30)
       if (b.ring) b.ring = b.ring > 2.4 ? (b.act === 'feed' || b.act === 'upend' ? 0.02 : 0) : b.ring + dt
       b.v = v
+      if (b.body) {
+        // Where it is in the world, for the one that stands in for it.
+        const { root } = b.body
+        probe.set(b.x, b.y, b.z).applyMatrix4(group.matrixWorld)
+        root.position.copy(probe)
+        root.rotation.set(b.pitch, b.heading + bearing(), b.roll)
+        root.scale.setScalar(b.scale)
+      }
     }
   }
+  // How far round the group stands in the world.
+  const bearing = () => atan2(group.matrixWorld.elements[8], group.matrixWorld.elements[10])
+
+  // What can be looked at: the grown swans. `cue.face` and `cue.away`
+  // are in the numbers of this group, and `local` turns the world's into them.
+  const local = { bearing, point: (x, z) => (probe.set(x, 0, z).applyMatrix4(turned.copy(group.matrixWorld).invert()), [probe.x, probe.z]) }
+  const near = new T.Vector3()
+  let stood = false
+  const off = watch(() => {
+    let top = group
+    while (top.parent) top = top.parent
+    if (!top.isScene) {
+      if (stood) off()
+      return []
+    }
+    stood = true
+    const out = []
+    for (const b of flocks[0].birds) {
+      if (b.young) continue
+      if (!b.body) {
+        const root = new T.Object3D()
+        root.rotation.order = 'YXZ'
+        b.body = { kind: 'swan', root, named: {}, size: b.scale, again: (rig) => swanNear(rig, { line: swanLine, size: b.scale, seed: Math.floor(b.phase * 90) }) }
+        b.mates = flocks[0].birds
+        b.local = local
+      }
+      near.set(b.x, b.y + 0.34, b.z).applyMatrix4(group.matrixWorld)
+      out.push({ x: near.x, y: near.y, z: near.z, r: 0.42, tall: 0.4, reach: 8.5, afloat: true, beast: b, body: b.body, thing: creatures.swan })
+    }
+    return out
+  })
 
   function draw() {
     let n = 0

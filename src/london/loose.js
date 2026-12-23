@@ -185,8 +185,15 @@ export function loose(context) {
     else if (p.kind === 'ball') spots.push({ kind: 'pitch', x: p.x, z: p.z, a: 0, r: 24 })
   const solids = places.flatMap((p) => p.plan.solids)
   const greens = []
+  // How far the rolled turf of an alley stands above the ground here.
+  const turf = (x, z, kind) => {
+    // The streets of the City are laid a hand’s breadth above the earth.
+    if (kind === 'ball') return bank ? 0 : 0.042
+    for (const q of greens) if (q.level && insideRect(q, x, z, 0)) return max(0, heightAt(q.x, q.z) + 0.04 - heightAt(x, z))
+    return 0
+  }
   for (const p of places)
-    if (p.kind === 'alley') greens.push({ ...rect(p.x, p.z, p.angle, p.width / 2, p.length / 2), rough: 0 })
+    if (p.kind === 'alley') greens.push({ ...rect(p.x, p.z, p.angle, p.width / 2, p.length / 2), rough: 0, level: true })
     else if (p.kind === 'pins') greens.push({ ...rect(p.x, p.z, p.angle, 1, p.length / 2), rough: 0.05 })
 
   // --- Pieces, cells and registration ----------------------------------------
@@ -232,9 +239,10 @@ export function loose(context) {
         qa.multiply(qc.setFromAxisAngle(X, p.roll))
       } else qa.set(p.q[0], p.q[1], p.q[2], p.q[3])
       const sx = kind === 'bowl' ? p.r * 0.82 : p.r
-      pool.set(e, p.x, p.y + p.r * (kind === 'bowl' ? 0.95 : 1), p.z, qa, kind === 'bowl' ? p.r : sx, p.r, p.r)
+      p.bed = kind === 'bowl' || kind === 'jack' || kind === 'ball' ? turf(p.x, p.z, kind) : 0
+      pool.set(e, p.x, p.y + p.r * (kind === 'bowl' ? 0.95 : 1) + p.bed, p.z, qa, kind === 'bowl' ? p.r : sx, p.r, p.r)
       const up = max(0, p.y - ground)
-      pool.shadow(e, p.x, ground, p.z, 0, p.r * 2.6, p.r * 2.6, 1 / (1 + up * 1.5))
+      pool.shadow(e, p.x, ground + p.bed, p.z, 0, p.r * 2.6, p.r * 2.6, 1 / (1 + up * 1.5))
       return
     }
     if (roll && (p.mode === 'tip' || p.mode === 'lie' || p.mode === 'float' || p.mode === 'sink')) {

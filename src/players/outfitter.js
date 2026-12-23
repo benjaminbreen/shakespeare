@@ -238,7 +238,7 @@ export function dressFor(d, rnd, context = {}) {
       : one(dyes)
     // A jerkin goes over a doublet of a second colour; at work the doublet
     // comes off and the shirt sleeves are rolled.
-    if (cut === 'jerkin' || cut === 'shirt') out.sleeves = cut === 'shirt' || (work && chance(0.6)) ? 'rolled' : 'full'
+    if (cut === 'jerkin' || cut === 'shirt') out.sleeves = cut === 'shirt' || rule.soldier || (work && chance(0.6)) ? 'rolled' : 'full'
     const linen = ragged ? one(['#bdb294', '#c4b998']) : one(linens)
     const sleeve =
       cut === 'shirt' ? linen
@@ -280,14 +280,14 @@ export function dressFor(d, rnd, context = {}) {
         ? w(rule.hats)
         : {
             vagrant: w({ bonnet: 40, felt: 45, flat: 15 }),
-            poor: w({ bonnet: 34, flat: 22, felt: 30, copotain: 6, broad: 4 }),
+            poor: w({ bonnet: 38, flat: 26, felt: 32, broad: 3 }),
             apprentice: 'flat',
-            servant: w({ flat: 45, felt: 40, copotain: 15 }),
-            artisan: w({ flat: 30, felt: 40, copotain: 15, bonnet: 15 }),
-            citizen: w({ flat: 25, felt: 40, copotain: 35 }),
-            clergy: w({ square: 60, flat: 25, copotain: 15 }),
-            merchant: w({ copotain: 45, felt: 35, flat: 20 }),
-            gentry: w({ copotain: 45, felt: 50, flat: 5 }),
+            servant: w({ flat: 52, felt: 42, copotain: 3 }),
+            artisan: w({ flat: 36, felt: 40, copotain: 3, bonnet: 20 }),
+            citizen: w({ flat: 36, felt: 48, copotain: 14 }),
+            clergy: w({ square: 62, flat: 30, felt: 8 }),
+            merchant: w({ copotain: 28, felt: 46, flat: 26 }),
+            gentry: w({ copotain: 30, felt: 62, flat: 8 }),
           }[rank]
     out.hatColor =
       rank === 'apprentice' ? one([c.black, c.blue, c.sad, c.black])
@@ -382,16 +382,16 @@ export function dressFor(d, rnd, context = {}) {
         ? { ...rule.hats, hood: (rule.hats.hood || 0) + 6 * wet, kerchief: (rule.hats.kerchief || 0) + 4 * wet }
         : {
             vagrant: { coif: 30, kerchief: 30, hood: 10 + 6 * wet, felt: 10, none: 10 },
-            poor: { coif: 34, felt: 20 + 8 * wet, hood, kerchief: 8 + 10 * wet, copotain: 4, broad: 4, rail: 2 + 5 * wet, none: girl ? 25 : 0 },
+            poor: { coif: 34, felt: 20 + 8 * wet, hood, kerchief: 10 + 10 * wet, broad: 3, rail: 2 + 5 * wet, none: girl ? 25 : 0 },
             apprentice: { coif: 40, felt: 25, none: 25 },
             servant: { coif: 50, felt: 16 + 8 * wet, hood, kerchief: 6 + 8 * wet, rail: 3 + 4 * wet, none: girl ? 25 : 0 },
-            artisan: { coif: 28, felt: 30 + 8 * wet, copotain: 14, hood, kerchief: 4 + 6 * wet, rail: 4 + 5 * wet },
-            citizen: { coif: 14, felt: 28 + 8 * wet, copotain: 36, hood, rail: 4 + 4 * wet },
-            clergy: { coif: 30, felt: 40, copotain: 30 },
-            merchant: { felt: 30 + 6 * wet, copotain: 46, hood, coif: 10 },
+            artisan: { coif: 28, felt: 28 + 8 * wet, copotain: 3, hood, kerchief: 8 + 6 * wet, rail: 4 + 5 * wet },
+            citizen: { coif: 14, felt: 34 + 8 * wet, copotain: 14, hood, rail: 4 + 4 * wet },
+            clergy: { coif: 40, felt: 44, copotain: 10 },
+            merchant: { felt: 38 + 6 * wet, copotain: 28, hood, coif: 18 },
             gentry: { felt: 40, copotain: 30, none: 30 * (1 - wet) },
           }[rank]
-    if (rule.widow) Object.assign(hatTable, { hood: 20, felt: 30, copotain: 10, coif: 25, kerchief: 0, broad: 0 })
+    if (rule.widow) Object.assign(hatTable, { hood: 20, felt: 30, copotain: 4, coif: 25, kerchief: 0, broad: 0 })
     if (out.outer === 'longcloak' && !indoors) hatTable.mantle = 14 * wet + 2
     out.hat = w(hatTable)
     if (['felt', 'copotain', 'broad', 'kerchief', 'mantle'].includes(out.hat))

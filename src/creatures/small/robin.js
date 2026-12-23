@@ -162,6 +162,7 @@ export default {
     let hop = 1, rest = 1 + ctx.rng() * 2, gaze = 0, tilt = 0, look = 1, puff = 0, puffAt = 4, bob = 0, flick = 0
     const self = {
       group,
+      head: bone.head,
       bodies: [creature],
       centre: { x: 0, y: 0, z: 0 },
       face: ctx.face,

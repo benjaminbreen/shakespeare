@@ -7,6 +7,9 @@
 // Round those pixels the glow is drawn. It follows a sheep's own outline and
 // goes behind whatever stands in front of it.
 //
+// That is to catch his eye. Once he is looking there is nothing left to
+// find, and only a thin faint line is kept round the thing (`quiet`).
+//
 // Gold is for something to look at, pale blue for two people to listen to,
 // and rose for two who would rather not be heard. Light quality keeps no
 // depth, so there the glow is a soft round light and no outline.
@@ -35,7 +38,7 @@ varying vec2 tex, spot;
 uniform highp sampler2D depth;
 uniform vec2 clipRange, frustum, pixel, body, reach;
 uniform vec3 base, up, tint;
-uniform float amount, seconds, traced, seed;
+uniform float amount, seconds, traced, seed, quiet;
 float inside(vec2 p){
   float d=textureLod(depth,p,0.).x;
   float z=clipRange.x/(1.-d*(1.-clipRange.x/clipRange.y));
@@ -62,6 +65,7 @@ void main(){
     float halo=(1.-here)*(.95*smoothstep(0.,.62,near)+.5*smoothstep(0.,.6,wide));
     // Inside, a rim of light, and a very little over the whole.
     light=halo+here*(.52*(1.-smoothstep(.55,1.,near))+.10);
+    light=mix(light,(1.-here)*(.8*smoothstep(.02,.5,near)+.3*smoothstep(.0,.5,wide)),quiet);
   }
   float r=dot(spot,spot);
   light+=(1.-traced)*.62*exp(-3.4*r)*smoothstep(1.,.5,r);
@@ -70,9 +74,9 @@ void main(){
     float k=float(i), age=fract(seconds*(.13+.05*grain(k))+grain(k+7.));
     vec2 at=vec2((grain(k+floor(seconds*(.13+.05*grain(k))+grain(k+7.)))*2.-1.)*.62+.06*sin(seconds*1.3+k*2.),-.55+1.35*age);
     vec2 off=(spot-at)*frameScale;
-    light+=.85*smoothstep(.0,.2,age)*(1.-smoothstep(.55,1.,age))*exp(-dot(off,off)*2.6);
+    light+=(1.-quiet)*.85*smoothstep(.0,.2,age)*(1.-smoothstep(.55,1.,age))*exp(-dot(off,off)*2.6);
   }
-  light*=amount*breath;
+  light*=amount*mix(breath,1.,quiet);
   gl_FragColor=vec4(tint*light,1.);
 }`.replace('frameScale', 'motes').replace('uniform float amount', 'uniform vec2 motes;\nuniform float amount'))
 
@@ -87,7 +91,7 @@ export function glows() {
     const uniforms = {
       ...shared,
       frame: { value: new T.Vector4() }, body: { value: new T.Vector2() }, reach: { value: new T.Vector2() }, motes: { value: new T.Vector2() },
-      base: { value: new T.Vector3() }, up: { value: new T.Vector3() }, tint: { value: tints.look }, amount: { value: 0 }, seed: { value: i * 2.4 },
+      base: { value: new T.Vector3() }, up: { value: new T.Vector3() }, tint: { value: tints.look }, amount: { value: 0 }, quiet: { value: 0 }, seed: { value: i * 2.4 },
     }
     const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
       uniforms, vertexShader: vertex, fragmentShader: fragment, transparent: true, depthTest: false, depthWrite: false,
@@ -100,7 +104,7 @@ export function glows() {
   })
   const v = new T.Vector3(), size = new T.Vector2()
   let time = 0, alight = 0
-  // items: what glows now, each { key, kind, x, y, z, r, tall, strength }.
+  // items: what glows now, each { key, kind, x, y, z, r, tall, strength, quiet }.
   // A thing that leaves the list fades where it was.
   function update(dt, items) {
     time += dt
@@ -152,14 +156,15 @@ export function glows() {
       u.base.value.set(m.x, foot, m.z).applyMatrix4(camera.matrixWorldInverse)
       u.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse)
       // The width of the halo: about a fiftieth of the picture close to, less far off.
-      const wing = spill * 0.36
+      const wing = m.quiet ? 0.0075 : spill * 0.36
       u.reach.value.set(wing * (size.y / size.x) * 0.5, wing * 0.5)
       // A mote is a point of light a few pixels across, whatever its frame.
       const dot = 0.0042
       u.motes.value.set((w * size.x) / size.y / dot / 2, h / dot / 2)
       u.tint.value = tints[m.kind] || tints.look
       // Someone who walks between him and the camera would fill it with light.
-      u.amount.value = s.amount * T.MathUtils.smoothstep(away, 1.7, 3.4)
+      u.amount.value = s.amount * (m.quiet ? Number(traced) : T.MathUtils.smoothstep(away, 1.7, 3.4))
+      u.quiet.value = Number(!!m.quiet)
       s.mesh.visible = any = true
     }
     if (any) renderer.render(scene, screen)

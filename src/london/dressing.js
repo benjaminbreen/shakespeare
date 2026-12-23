@@ -16,7 +16,8 @@ import { sign, devices } from '../places/effects.js'
 import { ivyBush } from '../places/goods.js'
 import { castAsOne } from '../world/chunks.js'
 import { rng } from '../world/random.js'
-import { mark } from '../things/labels.js'
+import { mark, fronted } from '../things/labels.js'
+import { stocks } from '../things/stocks.js'
 import { wares, foods } from '../things/catalogue.js'
 import { circuit, monuments } from './plan.js'
 import { boroughBuildings } from './borough.js'
@@ -500,8 +501,11 @@ function house(b, H, local, R) {
 
 function shutUp(b, H, y) {
   const { front: z0, door } = H
-  const x = door.x, z = z0 + 0.04
-  mark(b, x, 1.6, z + 0.1, 0.5, things.shut, 0.5)
+  // On the face of the boards, in front of the seams.
+  const x = door.x, z = z0 + 0.082, half = door.w / 2 - 0.03
+  fronted(b, mark(b, x, 1.6, z + 0.1, 0.5, things.shut, 0.5))
+  // Bare oak, whatever colour the doors either side are painted.
+  for (let i = 0; i < 6; i++) b.box(x + half * ((i + 0.5) / 3 - 1), 1.055, z, half / 3 - 0.008, 2.08, 0.008, [0x8a7c68, 0x94866f, 0x837561, 0x8f806c, 0x887a64, 0x978974][i], null, 'wood')
   // The cross in red oil paint, a foot or more long, a little rough.
   b.box(x, 1.47, z + 0.012, 0.085, 0.38, 0.006, plagueRed, null, 'base')
   b.box(x, 1.53, z + 0.013, 0.27, 0.08, 0.006, plagueRed, null, 'base')
@@ -542,7 +546,7 @@ function rue(b, x, y, z) {
 
 function lantern(b, x, z0) {
   const z = z0 + 0.42, y = 2.32
-  mark(b, x, y, z, 0.25, wares.lantern)
+  fronted(b, mark(b, x, y, z, 0.25, wares.lantern))
   b.box(x, 2.62, z0 + 0.03, 0.06, 0.22, 0.05, iron, null, 'base')
   b.beam([x, 2.62, z0 + 0.04], [x, 2.6, z + 0.03], 0.025, 0.02, iron, 'base')
   b.beam([x, 2.5, z0 + 0.04], [x, 2.6, z - 0.1], 0.018, 0.018, iron, 'base')
@@ -1264,16 +1268,8 @@ function whippingPost(b, x, g, z) {
 }
 
 function stocksAt(b, u, g, z, whip) {
-  mark(b, u, g + 0.4, z, 0.8, things.stocks)
-  const c = 0x6e6152
-  for (const s of sides) b.box(u + s * 0.75, g + 0.35, z, 0.14, 0.85, 0.14, c)
-  b.box(u, g + 0.22, z, 1.6, 0.18, 0.08, c)
-  b.box(u, g + 0.42, z, 1.6, 0.18, 0.08, 0x7a6c5b)
-  for (const k of [-0.42, -0.18, 0.18, 0.42]) b.box(u + k, g + 0.32, z + 0.045, 0.09, 0.08, 0.01, 0x2b2420, null, 'base')
-  b.box(u + 0.79, g + 0.43, z + 0.05, 0.04, 0.12, 0.04, iron, null, 'base')
-  // A low bench behind for the sitter.
-  b.box(u, g + 0.24, z - 0.42, 1.4, 0.05, 0.26, c)
-  for (const s of sides) b.box(u + s * 0.6, g + 0.1, z - 0.42, 0.06, 0.26, 0.22, c)
+  fronted(b, mark(b, u, g + 0.35, z, 0.8, things.stocks))
+  b.local(u, g, z, 0, () => stocks(b))
   if (whip) {
     mark(b, u + 1.25, g + 1.2, z, 0.3, things.whip, 1)
     whippingPost(b, u + 1.25, g, z)

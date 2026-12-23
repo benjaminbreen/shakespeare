@@ -30,7 +30,13 @@ export function startPointer() {
     const stand = (o, h, thing) => out.push({ x: o.x, y: o.y + 0.86 * h, z: o.z, r: 0.3, tall: 0.82 * h, thing })
     if (will.root.visible && !G.first && !G.ride) stand(p, will.height, willCard)
     for (const m of G.place.household?.people || []) {
-      if (m.root.visible) stand(m.root.position,m.height,{kind:m.trade,name:m.name})
+      if (m.root.visible) {
+        // One card each, so that whoever is being watched can be followed.
+        if (m.plate?.name !== m.name || m.plate.kind !== m.trade) m.plate = { kind: m.trade, name: m.name }
+        stand(m.root.position, m.height, m.plate)
+        // The Queen herself may be looked at closely (src/ideas/looks.js).
+        if (m.kind === 'queen') Object.assign(out.at(-1), { stands: true, face: m.root.rotation.y })
+      }
     }
     G.ideas?.things(out)
     return out.concat(G.town.things())

@@ -1,34 +1,43 @@
 // A close look at one thing, from the first thought to what it is like.
 //
 // The camera goes in. The first thought comes at once, and anyone might have
-// it. If he stays, a detail shows itself. Then he is asked what it is like,
-// and one of the three answers is where a line of his own comes from.
+// it. If he stays, a detail shows itself, and the camera moves nearer to it.
+// Then he is asked what it is like, and one of the three answers is where a
+// line of his own comes from. What the words say must be there to be seen:
+// a look can name a scene (stages/), which puts it in the picture.
 import { closeShot, skyShot } from './shot.js'
 import { subjects, works } from './looks.js'
 import { ranks } from './ranks.js'
 import { glide } from '../game/camera.js'
 import { near } from '../things/labels.js'
+import { stage } from './stages/index.js'
 
 const { max, min, hypot } = Math
 export const DWELL = 3.4
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
 // The middle of the view, and how much of the world it takes in, for a mark
-// from the register. A person is looked at from the chest up, hands and all.
-function framed(m, s) {
-  const person = !!s.person && m.tall > 0.5
+// from the register. `close` is 0 at first and 1 once he has seen the detail.
+// `s` is the subject and `look` the look he is having, either of which may
+// give a frame of its own.
+export function framed(m, s, look, close = 0) {
+  const person = !!s.person && (!!m.who || m.tall > 0.5)
   const half = max(m.tall || 0, m.r)
   if (person) {
-    const foot = m.y - m.tall * 1.05
-    return { x: m.x, y: foot + m.tall * 1.62, z: m.z, foot, frame: s.frame || 1.12, face: m.face, person }
+    // All but the feet to begin with, then from the hat to below the waist.
+    // The head is kept near the top of the picture, with room for a hat.
+    const foot = m.y - m.tall * 1.05, height = m.tall * 2.165
+    const frame = height * (close ? look?.frame || s.frame || 0.76 : 1.02)
+    return { x: m.x, y: foot + height + 0.13 - frame * (look?.sit ?? 0.35), z: m.z, foot, frame, face: m.face, person }
   }
+  const own = (close && look?.frame) || s.frame
   // A beast is looked at in the face.
   if (m.head) {
     m.head.updateWorldMatrix(true, false)
     const e = m.head.matrixWorld.elements, face = Math.atan2(e[12] - m.x, e[14] - m.z), out = m.r * 0.16
-    return { x: e[12] + Math.sin(face) * out, y: e[13], z: e[14] + Math.cos(face) * out, foot: m.y - half, frame: 0.42 + m.r * 1.6, face, beast: true }
+    return { x: e[12] + Math.sin(face) * out, y: e[13], z: e[14] + Math.cos(face) * out, foot: m.y - half, frame: own || (0.5 + m.r * 2) * (close ? 1 : 1.35), face, beast: true }
   }
-  return { x: m.x, y: m.y + (s.lift || 0), z: m.z, foot: m.y - half, frame: s.frame || min(3.4, max(0.34, half * 3)), face: m.face }
+  return { x: m.x, y: m.y + (look?.lift ?? s.lift ?? 0), z: m.z, foot: m.y - half, frame: own || min(3.8, max(0.46, half * 3.9)) * (close ? 1 : 1.2), face: m.face, both: m.both, flat: s.flat }
 }
 
 // Shuffle by a number that is the same for this look on this day.
@@ -41,25 +50,33 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
   let now = null
   const rankOf = (i) => ranks[i]
 
+  // On a wide screen the words stand beside the thing and not over it.
+  const beside = (q) => !q.sky && g.aspect() > 1.25
   function start(q) {
     const s = subjects[q.key]
-    const i = memory.look(q.key, g)
+    const i = memory.look(q.key, g, q.m)
     const fresh = !memory.seen(q.key)
     const look = i === null ? null : s.looks[i]
     glide(0.95)
     calm(q, true)
-    const at = () => framed(follow(q) || q.m, s)
+    const scene = look && stage(look.show, q, g)
+    const at = () => {
+      const v = scene?.view?.(now?.stage || 'thought') || framed(follow(q) || q.m, s, look, now && now.stage !== 'thought' ? 1 : 0)
+      if (scene?.face !== undefined) v.face = scene.face
+      if (scene?.side) v.side = scene.side
+      return v
+    }
     now = {
-      q, s, i, look, at, stage: 'thought', t: 0, held: 0, rank: fresh ? 0 : -1,
+      q, s, i, look, at, scene, stage: 'thought', t: 0, held: 0, rank: fresh ? 0 : -1,
       id: 'look-' + q.key + '-' + (i ?? 0), text: s.first[0], title: capital(s.name), source: 'What anyone would say',
-      shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still, others: q.sky ? [] : near(q.m.x, q.m.z, 3).filter((m) => !m.who && m.thing.name !== 'William Shakespeare' && hypot(m.x - q.m.x, m.z - q.m.z) > 0.2) }),
+      shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still, beside: beside(q), others: q.sky ? [] : near(q.m.x, q.m.z, 3).filter((m) => !m.who && m.thing.name !== 'William Shakespeare' && hypot(m.x - q.m.x, m.z - q.m.z) > 0.2) }),
       choice: 1, tried: i === null ? [] : memory.tried(q.key, i), lost: 0,
     }
     if (look) now.order = order(q.key.length * 7 + i * 3 + memory.state.used)
     g.sense = 'look'
     step(0)
     const thought = fresh || !s.first[1] ? s.first[0] : s.first[1]
-    view.look({ title: capital(s.name), thought, rank: fresh ? ranks[0] : null })
+    view.look({ title: capital(s.name), thought, rank: fresh ? ranks[0] : null, beside: beside(q) })
     now.voice = speak(thought)
   }
   function detail() {
@@ -110,6 +127,7 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
     const { q, s, rank } = now
     const was = now
     now = null
+    was.scene?.dispose?.()
     calm(q, false)
     memory.think(q.key)
     if (was.stage === 'like' && was.look) memory.looked(q.key, was.i, null)
@@ -132,6 +150,7 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
     const beast = (follow(now.q) || now.q.m)?.beast
     if (beast) beast.heed = pose.eye
     g.composition = pose
+    now.scene?.step?.(dt, { stage: now.stage, since: now.t, eye: pose.eye, bearing: pose.bearing })
   }
   function update(dt) {
     if (!now) return
@@ -182,6 +201,10 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
   }
   return {
     keep: () => (now?.q.who ? [now.q.who] : []),
+    // What he is looking at, as it is now: for the faint light round it.
+    get at() {
+      return now && !now.q.sky && !now.scene?.hidden ? { m: follow(now.q) || now.q.m, line: now.stage === 'thought' ? 0.42 * min(1, max(0, 1.9 - now.t) / 1.2) : 0 } : null
+    },
     start, update, key, next, finish, choose,
     get on() {
       return !!now

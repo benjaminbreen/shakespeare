@@ -7,6 +7,7 @@ import { naps, part } from './coat.js'
 import { card } from './rig.js'
 import { sculpted, sheet, bothSides, mirrored } from './sections.js'
 import { pawBones, pawGait } from './paws.js'
+import { lid as eyelid } from './near.js'
 import { sides, clamp, smooth, pick, wave, template, bones, attach, finish } from './body.js'
 
 const { sin, cos, PI, abs, max, min, hypot, atan2, sqrt, floor, round, sign } = Math
@@ -76,7 +77,9 @@ function dress(rig, t, named, { base, second = null, patch = null, stripe = null
 // An eye in its lids. `o.at` is the middle of the ball in the head's frame,
 // `o.out` the way it looks, `o.r` its size; `wide`, `up` and `low` how far the
 // lids open (radians); `tilt` raises the outer corner.
-function eye(rig, bone, F, s, o, { iris, pupil = 0x0b0807, rim, fur, slit = 0, light }) {
+// `near` is for a close look (near.js): rounder, and with a lid that shuts,
+// which is returned.
+function eye(rig, bone, F, s, o, { iris, pupil = 0x0b0807, rim, fur, slit = 0, light, near = null }) {
   const c = new T.Vector3(...F.place(s * o.at[0], o.at[1], o.at[2]))
   const out = new T.Vector3(...F.turn(s * o.out[0], o.out[1], o.out[2])).normalize()
   const side = new T.Vector3(...F.turn(s, 0, 0))
@@ -92,11 +95,11 @@ function eye(rig, bone, F, s, o, { iris, pupil = 0x0b0807, rim, fur, slit = 0, l
     return [v.x, v.y, v.z]
   }
   // A far eye must keep its colour through a few pixels.
-  const I = rgb(iris).multiplyScalar(slit && light ? 1.7 : 1.15),
+  const I = rgb(iris).multiplyScalar(slit && light ? 1.7 : near && !slit ? 1.9 : 1.15),
     P = rgb(pupil),
     D = rgb(0x120d0a)
-  const nu = !light ? 10 : slit ? 5 : 6,
-    nv = light ? 2 : 4
+  const nu = near ? 20 : !light ? 10 : slit ? 5 : 6,
+    nv = near ? 9 : light ? 2 : 4
   sheet(
     rig,
     bone,
@@ -107,7 +110,7 @@ function eye(rig, bone, F, s, o, { iris, pupil = 0x0b0807, rim, fur, slit = 0, l
     { nap: naps.eye, round: true, flip: s < 0 },
   )
   if (slit)
-    sheet(rig, bone, 2, light ? 2 : 4, (u, w) => on((u - 0.5) * slit * sin(PI * clamp(w, 0.02, 0.98)), (w - 0.5) * 1.5, o.r * 1.012), () => P, { nap: naps.eye, flip: s < 0 })
+    sheet(rig, bone, near ? 4 : 2, near ? 12 : light ? 2 : 4, (u, w) => on((u - 0.5) * slit * (near ? 1.25 : 1) * sin(PI * clamp(w, 0.02, 0.98)), (w - 0.5) * 1.5, o.r * (near ? 1.02 : 1.012)), () => P, { nap: naps.eye, flip: s < 0 })
   // The lids: from the opening out into the skull.
   const R = rgb(rim)
   const open = (a, k) => {
@@ -129,7 +132,7 @@ function eye(rig, bone, F, s, o, { iris, pupil = 0x0b0807, rim, fur, slit = 0, l
   sheet(
     rig,
     bone,
-    light ? 6 : 12,
+    near ? 24 : light ? 6 : 12,
     rows,
     (u, w) => {
       const f = clamp(w) * 3,
@@ -142,6 +145,10 @@ function eye(rig, bone, F, s, o, { iris, pupil = 0x0b0807, rim, fur, slit = 0, l
     (u, w) => blend(R, typeof fur === 'function' ? fur(sin(u * 2 * PI)) : fur, smooth(0.12, 0.45, w)),
     { nap: naps.hair, round: true, flip: s < 0 },
   )
+  if (!near) return null
+  const t = o.tilt || 0
+  const inner = side.clone().multiplyScalar(-cos(t)).addScaledVector(up, -sin(t))
+  return eyelid(rig, bone, near.head, [c.x, c.y, c.z], out.toArray(), inner.toArray(), o.r, { color: blend(R, typeof fur === 'function' ? fur(0.8) : fur, 0.5), wide: o.wide * 1.12, open: o.up * 1.12, reach: 1.03 })
 }
 
 // An ear as a leaf of two faces. `o.base` where it is set on the head, `o.up`
@@ -771,9 +778,11 @@ export function dog(rig, parent, seed, kind = null, coarse = 1) {
 
 export function* dogSteps(rig, parent, seed, kind = null, coarse = 1, coat = null) {
   const r = rng(seed * 71 + 13)
+  const asked = kind
   r()
   kind ??= r() < 0.6 ? 'cur' : r() < 0.55 ? 'mastiff' : r() < 0.6 ? 'spaniel' : 'hound'
-  const t = yield* template('dog-' + kind, () => dogShape(kind), coarse)
+  const near = coarse === 0
+  const t = yield* template('dog-' + kind, () => dogShape(kind), near ? 0.65 : coarse)
   const { o, F } = t
   const light = coarse > 1.5
   const c = { ...pick(r, dogCoats[kind]), ...coat }
@@ -882,10 +891,11 @@ export function* dogSteps(rig, parent, seed, kind = null, coarse = 1, coat = nul
     return k
   }
   const set = o.ears(r)
+  const lids = []
   for (const s of sides) {
     const E = o.eye
     const lid = tone(...F.place(s * E.at[0] * 1.05, E.at[1] + 0.008, E.at[2]))
-    eye(rig, named.head, F, s, E, { iris: 0x6a4526, rim: 0x15100e, fur: lid, light })
+    lids.push(eye(rig, named.head, F, s, E, { iris: 0x6a4526, rim: 0x15100e, fur: lid, light, near: near && at }))
     const pink = blend(rgb(0x7d5f52), earC, 0.45)
     ear(rig, named[s > 0 ? 'earL' : 'earR'], F, s, { ...set, fold: [set.fold[0], set.fold[1], set.fold[2] * (0.92 + 0.16 * r())] }, { back: (u, v) => earC.clone().multiplyScalar(1.12 - 0.2 * v), inside: (u, v) => blend(pink, earC, clamp(smooth(0.1, 0.7, abs(2 * u - 1)) * 0.8 + 0.3 * v)), cover: fur, light })
     yield
@@ -896,10 +906,15 @@ export function* dogSteps(rig, parent, seed, kind = null, coarse = 1, coat = nul
   yield
   if (o.feathered) feathers(rig, named, o, tone, light)
   if (c.rough) whiskers(rig, named, o, tone, light, F)
-  if (kind === 'mastiff') collar(rig, named, o, light)
   const m = finish({ kind: 'dog', breed: kind, root, named, at, size, gait: { ...t.gait } })
   m.curl = o.curl(r)
+  // The ring on his collar, in the neck's own frame.
+  if (kind === 'mastiff') m.ring = collar(rig, named, o, light, near).map((v, i) => v - at.neck[i])
   m.mouth = mouthAt(F, o.jaw)
+  // The tip of the nose, in the head's own frame.
+  m.nose = F.turn(0, o.nose.y, o.nose.at)
+  if (near) m.lids = lids
+  m.again = (rig) => dogSteps(rig, rig.top, seed, asked, 0, coat)
   return pawGait(m)
 }
 
@@ -979,7 +994,7 @@ function whiskers(rig, named, o, tone, light, F) {
   fringe(rig, named.trunk, light ? 4 : 10, keel, () => [0, -0.018, -0.012], (u) => tone(...keel(u), 'body'), [0.014, 0, 0])
 }
 // A leather collar with an iron ring.
-function collar(rig, named, o, light) {
+function collar(rig, named, o, light, near) {
   const row = along(o.neck.map(([y, z, w, a, c]) => [y, z, w, a, c]))
   const mid = 0.52
   const [y, z, w, a, c] = row(mid)
@@ -1002,15 +1017,17 @@ function collar(rig, named, o, light) {
   attach(rig, named.neck, (b) => {
     const p = at(0.5, 0.4, 0.07)
     b.kind = part('horn')
-    const m = light ? 5 : 9
+    const m = near ? 18 : light ? 5 : 9
     for (let i = 0; i < m; i++) {
       const g = (i / m) * 2 * PI,
         h = ((i + 1) / m) * 2 * PI
       const q = (e) => [p[0] + 0.014 * sin(e), p[1] - 0.013 + 0.014 * cos(e), p[2] + 0.004]
-      b.rod(q(g), q(h), 0.0024, 0x4a4744, light ? 3 : 4)
+      b.rod(q(g), q(h), 0.0024, 0x4a4744, near ? 8 : light ? 3 : 4)
     }
     b.kind = 0
   })
+  const p = at(0.5, 0.4, 0.07)
+  return [p[0], p[1] - 0.027, p[2] + 0.004]
 }
 // The tongue lies in the lower jaw and the long teeth in both. All of it is
 // inside the lips until the mouth opens.
@@ -1240,9 +1257,22 @@ const catFace = (F) => [
 ]
 const catLumps = (F) => bothSides(catHead.lumps.map((b) => onHead(F, b)))
 
-export function catShape() {
+// `near`: with joints in the fore legs and the ears, for a close look.
+export function catShape(near = false) {
   const F = headFrame([0, ...sat.head], sat.tilt)
   const b = { trunk: [null, 0, 0.08, 0], neck: ['trunk', 0, 0.18, 0.012], head: ['neck', 0, ...sat.head], tail: ['trunk', 0, 0.02, -0.095] }
+  if (near) {
+    earBones(b, F)
+    for (const [s, side] of [
+      [1, 'L'],
+      [-1, 'R'],
+    ]) {
+      b[side + 'Fu'] = ['trunk', s * 0.0325, 0.158, 0.02]
+      b[side + 'Fl'] = [side + 'Fu', s * 0.028, 0.1, 0.034]
+      b[side + 'Fp'] = [side + 'Fl', s * 0.0205, 0.04, 0.049]
+    }
+  }
+  const sway = near ? [{ trunk: 0.9, LFu: 0.1 }, { trunk: 0.5, LFu: 0.5 }, 'LFu', { LFu: 0.5, LFl: 0.5 }, 'LFl', { LFl: 0.5, LFp: 0.5 }, 'LFp', 'LFp', 'LFp', 'LFp'] : null
   const mesh = (coarse) => {
     const tubes = [
       { name: 'trunk', tag: 'body', lie: -1, k: 0.014, rings: 20, sides: 20, least: [8, 7], thrift: 0.95, stations: sat.trunk.map(([y, z, w, a, c]) => ({ p: [0, y, z], w, a, c, b: 'trunk' })) },
@@ -1254,16 +1284,20 @@ export function catShape() {
       ['Lh', 'haunch', sat.thigh, 0.008, 13, 13, [5, 5]],
       ['Lp', 'foot', sat.foot, 0.005, 10, 9, [4, 5]],
     ]) {
-      const t = { name, tag, limb: true, k, sink: 0.007, floor: 0.0008, rings, sides, least, thrift: 0.72, lie: 1, stations: limb(rows.map((r) => [...r, 'trunk'])) }
+      const t = { name, tag, limb: true, k, sink: 0.007, floor: 0.0008, rings, sides, least, thrift: 0.72, lie: 1, stations: limb(rows.map((r, i) => [...r, (sway && tag === 'fore' && sway[i]) || 'trunk'])) }
       tubes.push(t, mirrored(t))
     }
     return sculpted({ tubes, lumps: catLumps(F), scale: 0.55 }, coarse)
   }
   return { bones: b, F, mesh: whole(mesh) }
 }
+const earBones = (b, F) => {
+  b.earL = ['head', ...F.place(...catHead.ear.base)]
+  b.earR = ['head', ...F.place(-catHead.ear.base[0], catHead.ear.base[1], catHead.ear.base[2])]
+}
 // On its feet: walking, trotting or running, with the tail carried up behind.
 // A separate body, so that a cat can sit on a sill and also cross a street.
-export function prowlerShape() {
+export function prowlerShape(near = false) {
   const o = stood
   const F = headFrame([0, ...o.head], o.tilt)
   const b = { trunk: [null, 0, 0.2, 0], neck: ['trunk', 0, 0.2, 0.078], head: ['neck', 0, ...o.head] }
@@ -1272,6 +1306,7 @@ export function prowlerShape() {
   b.tail1 = ['tail', 0, at[1][0], at[1][1]]
   b.tail2 = ['tail1', 0, at[2][0], at[2][1]]
   pawBones(b, o.foreJoints, o.hindJoints)
+  if (near) earBones(b, F)
   const mesh = (coarse) => sculpted({ tubes: standing(o, F, catFace(F), { k: [0.013, 0.016, 0.006, 0.011], sink: 0.007, floor: 0.0008, legs: [24, 10], least: [10, 5] }), lumps: catLumps(F), scale: 0.55 }, coarse)
   return { bones: b, o, F, mesh: whole(mesh), gait: { leg: o.foreJoints[0][1], ...o.gait } }
 }
@@ -1373,7 +1408,8 @@ function dressCat(rig, t, named, look, { hub, front, belly }) {
   })
   return { ground, second, patch }
 }
-function catFeatures(rig, t, named, look, light) {
+function catFeatures(rig, t, named, look, light, near = null) {
+  const lids = []
   const { c } = look
   const { F } = t
   const base = rgb(c.base),
@@ -1381,12 +1417,12 @@ function catFeatures(rig, t, named, look, light) {
     under = rgb(c.under)
   const ears = c.tortie ? [rgb(c.second), rgb(c.base)] : [0, 1].map(() => blend(base, dark, c.stripe ? 0.35 : 0.6))
   for (const s of sides) {
-    eye(rig, named.head, F, s, catHead.eye, { iris: look.eyes, rim: light ? 0x3a2f28 : 0x17110e, fur: (up) => (up > 0 ? blend(base, dark, 0.45 * up) : blend(base, under, -0.6 * up)), slit: light ? 0.26 : 0.34, light })
+    lids.push(eye(rig, named.head, F, s, catHead.eye, { iris: look.eyes, rim: light ? 0x3a2f28 : 0x17110e, fur: (up) => (up > 0 ? blend(base, dark, 0.45 * up) : blend(base, under, -0.6 * up)), slit: light ? 0.26 : 0.34, light, near }))
     const set = ears[s > 0 ? 0 : 1]
     const pink = blend(rgb(0x8d7066), base, 0.3)
-    ear(rig, named.head, F, s, catHead.ear, { back: (u, v) => blend(set, dark, 0.6 * v), inside: (u, v) => blend(pink, blend(base, under, 0.5), clamp(smooth(0.35, 0.95, abs(2 * u - 1)) + 0.35 * v * v)), cover: 'fur', light, thick: 0.0009 })
+    ear(rig, named[s > 0 ? 'earL' : 'earR'] || named.head, F, s, catHead.ear, { back: (u, v) => blend(set, dark, 0.6 * v), inside: (u, v) => blend(pink, blend(base, under, 0.5), clamp(smooth(0.35, 0.95, abs(2 * u - 1)) + 0.35 * v * v)), cover: 'fur', light, thick: 0.0009 })
   }
-  if (light) return
+  if (light) return lids
   attach(rig, named.head, (b) => {
     b.kind = part('horn')
     for (const s of sides)
@@ -1397,13 +1433,15 @@ function catFeatures(rig, t, named, look, light) {
       }
     b.kind = 0
   })
+  return lids
 }
 export function cat(rig, parent, seed, coarse = 1) {
   return finishBuild(catSteps(rig, parent, seed, coarse))
 }
 
 export function* catSteps(rig, parent, seed, coarse = 1, coat = null) {
-  const t = yield* template('cat', catShape, coarse)
+  const near = coarse === 0
+  const t = near ? yield* template('cat, near', () => catShape(true), 0.65) : yield* template('cat', () => catShape(), coarse)
   t.sits = true
   const look = catLook(seed, coat)
   const { c } = look
@@ -1412,7 +1450,7 @@ export function* catSteps(rig, parent, seed, coarse = 1, coat = null) {
   root.scale.setScalar(look.size)
   dressCat(rig, t, named, look, { hub: [0.06, 0.035, 6.6], front: 0.05, belly: 0.02 })
   yield
-  catFeatures(rig, t, named, look, light)
+  const lids = catFeatures(rig, t, named, look, light, near && at)
   yield
   // The tail comes round the right side to lie over the fore feet.
   const line = []
@@ -1454,18 +1492,19 @@ export function* catSteps(rig, parent, seed, coarse = 1, coat = null) {
       marks: second && ((u, v) => ({ mark: [255 * sqrt(second.r * 0.9), 255 * sqrt(second.g * 0.9), 255 * sqrt(second.b * 0.9), c.stripe ? 255 * (1 - c.stripe) : 255], edge: [c.white ? (v > 0.86 ? 3 : 0) : c.tortie ? 0.9 + 0.8 * sin(v * 17 + look.off) : c.stripe && v > 0.94 ? 3 : 0, (v * 0.26) / 0.027, c.tortie ? 1.2 : 0] })),
     },
   )
-  return { kind: 'cat', root, named, at, size: look.size, seed: look.seed, look: 0, mouth: mouthAt(t.F, catHead.jaw) }
+  return { kind: 'cat', sits: true, root, named, at, size: look.size, seed: look.seed, look: 0, mouth: mouthAt(t.F, catHead.jaw), ...(near ? { lids } : {}), again: (rig) => catSteps(rig, rig.top, seed, 0, coat) }
 }
 
 export function* prowlerSteps(rig, parent, seed, coarse = 1, coat = null) {
-  const t = yield* template('prowler', prowlerShape, coarse)
+  const near = coarse === 0
+  const t = near ? yield* template('prowler, near', () => prowlerShape(true), 0.65) : yield* template('prowler', () => prowlerShape(), coarse)
   const look = catLook(seed, coat)
   const light = coarse > 1.5
   const { root, named, at } = bones(rig, parent, t)
   root.scale.setScalar(look.size)
   const { ground, second, patch } = dressCat(rig, t, named, look, { hub: [0.1, -0.02, 7], front: 0.135, belly: 0.156 })
   yield
-  catFeatures(rig, t, named, look, light)
+  const lids = catFeatures(rig, t, named, look, light, near && at)
   yield
   if (!light)
     toes(rig, named, t.o, (x, y, z, tag) => {
@@ -1475,5 +1514,7 @@ export function* prowlerSteps(rig, parent, seed, coarse = 1, coat = null) {
     }, 0)
   const m = finish({ kind: 'cat', root, named, at, size: look.size, gait: { ...t.gait } })
   m.mouth = mouthAt(t.F, catHead.jaw)
+  if (near) m.lids = lids
+  m.again = (rig) => prowlerSteps(rig, rig.top, seed, 0, coat)
   return pawGait(m)
 }

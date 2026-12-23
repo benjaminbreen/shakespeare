@@ -52,6 +52,12 @@ function rows(out, w, how, t) {
   if (arms[0] === 'knot') out[1] = at('knot' + does)
 }
 
+// Who is left out of a close view because they stand before it. There may be
+// more than one crowd about, and it holds for them all.
+let barred = null
+export const leaveOut = (fn) => (barred = fn)
+export const leftOut = (p) => !!barred?.(p)
+
 export function distant(group, capacity, ground = null) {
   const crowd = drawing(group, capacity)
   const walkers = new Map()
@@ -202,7 +208,7 @@ export function distant(group, capacity, ground = null) {
       // Those with a figure of their own on show are `close`, where the place
       // keeps count of that; elsewhere they are all within the threshold.
       const d = hypot(eye.x - p.x, eye.z - p.z)
-      if (d >= furthest || (p.close ?? d < threshold)) continue
+      if (d >= furthest || (p.close ?? d < threshold) || (d < 9 && leftOut(p))) continue
       if (view?.known) {
         const x = p.x - view.x, z = p.z - view.z, away = hypot(x, z)
         // Nor anyone the eye is all but touching.

@@ -73,6 +73,8 @@ export function* prepareSmithfield(root, { seed, ground }) {
     }
     yield
   }
+  // Those that share a pen, or a piece of ground.
+  for (const b of flock) b.mates = flock.filter((o) => o.pen[0] === b.pen[0] && o.pen[2] === b.pen[2])
   const herdMesh = rig.bake(60)
   herdMesh.frustumCulled = true
   herdMesh.boundingSphere.center.set(centre[0], 1, centre[1])
@@ -95,6 +97,12 @@ export function* prepareSmithfield(root, { seed, ground }) {
     const model = yield* horseSteps(hrig, hrig.top, spec)
     yield
     halter(hrig, model, spec.seed)
+    const plain = model.again
+    model.again = function* (near) {
+      const other = yield* plain(near)
+      halter(near, other, spec.seed)
+      return other
+    }
     const size = spec.height / 1.55
     model.root.scale.setScalar(size)
     horses.push({ ...s, spec, model, size, gait: rider(model), v: 0, s: 0, dir: 1, wait: 0, fresh: true, shyUntil: 0, box: { x: 0, z: 0, a: 0, w: 0.4 * size, l: 1.25 * size, room: 0.3, speed: 0, top: 2 } })
@@ -142,7 +150,17 @@ export function* prepareSmithfield(root, { seed, ground }) {
       b.goal = null
       b.until = max(b.until, t + 2)
     }
-    let want = 0
+    // `cue` is what a close look asks of it (src/ideas/stages/beasts.js): to
+    // stand as it is, to turn about where it stands, or to walk to a place.
+    if (b.cue?.still) b.goal = null
+    if (b.cue?.to) b.goal = hypot(b.cue.to[0] - b.x, b.cue.to[1] - b.z) < 0.22 ? null : b.cue.to
+    let want = 0,
+      shift = 0
+    if (b.cue?.face !== undefined) {
+      const turn = atan2(sin(b.cue.face - b.a), cos(b.cue.face - b.a))
+      b.a += clamp(turn * 3, -1.3, 1.3) * dt
+      shift = 0.22 * clamp(abs(turn) * 4)
+    }
     if (b.goal) {
       const dx = b.goal[0] - b.x,
         dz = b.goal[1] - b.z
@@ -150,8 +168,9 @@ export function* prepareSmithfield(root, { seed, ground }) {
       if (d < 0.2) b.goal = null
       else {
         const turn = atan2(sin(atan2(dx, dz) - b.a), cos(atan2(dx, dz) - b.a))
-        b.a += clamp(turn, -dt * 1.5, dt * 1.5)
-        want = 0.4 * clamp(1 - abs(turn) / 2)
+        const brisk = b.cue?.to ? 2 : 1
+        b.a += clamp(turn, -dt * 1.5 * brisk, dt * 1.5 * brisk)
+        want = 0.4 * brisk * clamp(1 - abs(turn) / 2)
       }
     }
     b.v += (want - b.v) * clamp(dt * 2)
@@ -166,7 +185,7 @@ export function* prepareSmithfield(root, { seed, ground }) {
     const to = eye ? atan2(eye[0] - b.x, eye[2] - b.z) - b.a : 0
     const look = eye ? clamp(atan2(sin(to), cos(to)), -0.8, 0.8) : 0.3 * sin(t * 0.3 + b.kick) ** 5
     b.look = (b.look || 0) + (look - (b.look || 0)) * clamp(dt * 3)
-    if (live || eye) walk(m, t, dt, b.v, b.v > 0.05 || eye ? 0 : b.graze, b.look)
+    if (live || eye) walk(m, t, dt, max(b.v, shift), b.v > 0.05 || eye ? 0 : b.graze, b.look)
   }
   // Lay everything out once, legs and all.
   for (const b of flock) moveBeast(b, 0, 0.016, { x: 1e5, z: 1e5 }, true)
@@ -181,7 +200,7 @@ export function* prepareSmithfield(root, { seed, ground }) {
       } else {
         const end = h.dir > 0 ? lineLength : 0
         const left = abs(end - h.s)
-        const target = min(1.75, Math.sqrt(2 * 0.8 * left))
+        const target = h.heed ? 0 : min(1.75, Math.sqrt(2 * 0.8 * left))
         h.v += clamp(target - h.v, -2 * dt, 0.8 * dt)
         h.s = clamp(h.s + h.dir * h.v * dt, 0, lineLength)
         if (left < 0.05) h.wait = 4 + r() * 5
@@ -202,7 +221,8 @@ export function* prepareSmithfield(root, { seed, ground }) {
       h.z += (h.home[1] - h.z) * clamp(dt * 0.5)
     }
     if (h.fresh) h.gait.reset()
-    if (live || h.fresh) h.gait.update(t, dt, { x: h.x, z: h.z, a: h.a, speed: h.kind === 'led' ? h.v : 0, ground }, 1)
+    if (live || h.fresh) h.gait.update(t, dt, { x: h.x, z: h.z, a: h.a, speed: h.kind === 'led' ? h.v : 0, ground, watched: !!h.heed }, 1)
+    h.heed = null
     h.fresh = false
     Object.assign(h.box, { x: h.x + sin(h.a) * 0.25 * h.size, z: h.z + cos(h.a) * 0.25 * h.size, a: h.a, speed: h.v })
     movers.push(h.box)
@@ -250,6 +270,8 @@ export function* prepareSmithfield(root, { seed, ground }) {
           Object.assign(b.box, { x: b.x, z: b.z, a: b.a, speed: b.v })
           movers.push(b.box)
         }
+        if (b.cue?.sound && emit) emit(b.cue.sound, { x: b.x, z: b.z })
+        if (b.cue) b.cue.sound = null
         if (emit && dw < 16 && r() < dt * (b.kind === 'cattle' ? 0.01 : 0.025)) emit(b.kind === 'cattle' ? 'low' : 'bleat', { x: b.x, z: b.z })
       }
       for (const h of horses) moveHorse(h, t, dt, will, d < 60)
@@ -276,8 +298,8 @@ export function* prepareSmithfield(root, { seed, ground }) {
     things(cards) {
       if (!group.visible) return []
       const out = []
-      for (const b of flock) out.push({ x: b.x, y: (b.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: b.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, beast: b, thing: b.kind === 'cattle' ? cards.cattle : cards.sheep })
-      for (const h of horses) out.push({ x: h.x, y: 1.25 * h.size, z: h.z, r: 0.75 * h.size, tall: 0.45, head: h.model.head, thing: h.kind === 'led' ? cards.shown : h.kind === 'drink' ? cards.drinking : cards.forSale })
+      for (const b of flock) out.push({ x: b.x, y: (b.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: b.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, body: b.m, beast: b, thing: b.kind === 'cattle' ? cards.cattle : cards.sheep })
+      for (const h of horses) out.push({ x: h.x, y: 1.25 * h.size, z: h.z, r: 0.75 * h.size, tall: 0.45, head: h.model.head, body: h.model, beast: h, thing: h.kind === 'led' ? cards.shown : h.kind === 'drink' ? cards.drinking : cards.forSale })
       if (groom.visible) out.push({ x: groomAt.x, y: 1, z: groomAt.z, r: 0.3, tall: 0.75, thing: cards.groom })
       if (dealer.visible) out.push({ x: 199, y: 1, z: -305.6, r: 0.3, tall: 0.75, thing: cards.dealer })
       if (drover.visible) out.push({ x: 252, y: 1, z: -306, r: 0.3, tall: 0.75, thing: cards.drover })

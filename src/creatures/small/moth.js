@@ -7,12 +7,15 @@ const { sin, cos, PI, max, min, hypot, abs, atan2 } = Math
 // The wings of the right side, seen from above, x out and z forward.
 const fore = [[0.001, 0.0055], [0.008, 0.0095], [0.0165, 0.0105], [0.0212, 0.0088], [0.0195, 0.0035], [0.014, -0.0028], [0.006, -0.0025], [0.0012, -0.0005]]
 const hind = [[0.001, 0.0015], [0.007, 0.0012], [0.0135, -0.0025], [0.0128, -0.0085], [0.0075, -0.0118], [0.0028, -0.0095], [0.001, -0.0045]]
+// The same fore wing after the candle: the tip gone and the edge eaten in.
+const burnt = [[0.001, 0.0055], [0.008, 0.0095], [0.0132, 0.0103], [0.0141, 0.0082], [0.0128, 0.0066], [0.0149, 0.0052], [0.0138, 0.0036], [0.0158, 0.0021], [0.0146, -0.0002], [0.014, -0.0028], [0.006, -0.0025], [0.0012, -0.0005]]
 const BOX = [0, -0.013, 0.023, 0.012]
 
 const DARK = new T.Color(0x34261a), PALE = new T.Color(0xe6dcc4)
 
 // A soft brown and grey: wavy lines across, a dot, and a pale fringe.
-function* paint(edge) {
+// `singed` is the place where the flame has had it.
+function* paint(edge, singed) {
   const rim = [...edge, edge[0]]
   return yield* pictureSteps(128, (u, v) => {
     const x = lerp(BOX[0], BOX[2], u), z = lerp(BOX[1], BOX[3], v)
@@ -26,6 +29,11 @@ function* paint(edge) {
     c.lerp(DARK, ease(0.0012, 0.0006, hypot(x - 0.0112, z - (z > 0 ? 0.0055 : -0.0045))))
     const d = fromLine(x, z, rim)
     c.lerp(mix(0xcdbd9c, 0x6a5640, step(sin(atan2(z, x) * 90))), ease(0.0016, 0.0008, d))
+    if (singed) {
+      const burn = min(...singed.map(([a, b]) => hypot(x - a, z - b))) + 0.0014 * (lumps(u * 24, v * 24, 6) - 0.5)
+      c.lerp(new T.Color(0x6a3c16), 0.85 * ease(0.0058, 0.0028, burn))
+      c.lerp(new T.Color(0x0b0705), ease(0.0036, 0.0015, burn))
+    }
     c.multiplyScalar(0.82 + 0.36 * grain)
     c.convertLinearToSRGB()
     return [c.r * 255, c.g * 255, c.b * 255]
@@ -73,9 +81,9 @@ export default {
     const made = body()
     yield
     const wings = []
-    for (const edge of [fore, hind]) {
-      const map = yield* paint(edge)
-      wings.push({ geometry: blade(edge, edge === fore ? [0.001, 0.003] : [0.001, -0.001], BOX, { camber: 0.0007 }), map, material: new T.MeshPhongMaterial({ map, side: T.DoubleSide, shininess: 6, specular: 0x222222, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.06 }) })
+    for (const edge of [fore, hind, burnt]) {
+      const map = yield* paint(edge, edge === burnt ? burnt.slice(2, 9) : null)
+      wings.push({ geometry: blade(edge, edge === hind ? [0.001, -0.001] : [0.001, 0.003], BOX, { camber: 0.0007 }), map, material: new T.MeshPhongMaterial({ map, side: T.DoubleSide, shininess: 6, specular: 0x222222, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.06 }) })
     }
     return { body: made, wings }
   },
@@ -87,7 +95,7 @@ export default {
     moth.add(skinned(made.body).mesh)
     const wings = []
     for (const d of [-1, 1])
-      made.wings.forEach((w, i) => {
+      [d > 0 ? made.wings[2] : made.wings[0], made.wings[1]].forEach((w, i) => {
         const hinge = new T.Group()
         hinge.position.set(d * 0.001, 0.0012 - i * 0.0004, 0.0035)
         const mesh = new T.Mesh(w.geometry, w.material)
@@ -107,13 +115,14 @@ export default {
       doing: 'circling the lantern',
       step(t, dt, env) {
         // Quick ragged rounds, or a slow beat in one place to be looked at.
-        const speed = env.calm ? 0.12 : 2.4 + 1.6 * sin(t * 1.3) * sin(t * 0.47)
+        const cue = this.cue, speed = cue ? 0 : env.calm ? 0.12 : 2.4 + 1.6 * sin(t * 1.3) * sin(t * 0.47)
         around += way * speed * dt
-        const out = env.calm ? 0.2 : 0.2 + 0.07 * sin(t * 2.3) + 0.03 * sin(t * 7.1)
+        if (cue) around += Math.atan2(sin(cue.at - around), cos(cue.at - around)) * (1 - Math.exp(-dt * 6))
+        const out = cue ? 0.15 + 0.012 * sin(t * 1.9) : env.calm ? 0.2 : 0.2 + 0.07 * sin(t * 2.3) + 0.03 * sin(t * 7.1)
         const high = env.calm ? 0.004 * sin(t * 3) : 0.06 * sin(t * 1.7) + 0.02 * sin(t * 5.3)
         moth.position.set(sin(around) * out, high, cos(around) * out)
-        const heading = around + (way * PI) / 2
-        moth.rotation.set(env.calm ? -0.25 : -0.15 + 0.2 * sin(t * 4), heading, way * (env.calm ? 0 : -0.35), 'YXZ')
+        const heading = cue ? cue.at + 0.35 + 0.12 * sin(t * 1.3) : around + (way * PI) / 2
+        moth.rotation.set(cue ? -0.95 + 0.06 * sin(t * 2.1) : env.calm ? -0.25 : -0.15 + 0.2 * sin(t * 4), heading, way * (env.calm ? 0 : -0.35), 'YXZ')
         const beat = env.calm ? 0.12 + 0.34 * sin(t * 8) : 0.15 + 0.95 * sin(t * 58)
         for (const w of wings) w.hinge.rotation.z = w.d * (beat - w.i * 0.08)
         this.doing = env.calm ? 'beating slowly by the glass' : 'circling the lantern'

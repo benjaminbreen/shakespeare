@@ -80,8 +80,9 @@ export function ideasView({ press, choose }) {
       const to = `translate(-50%,-100%) translate(${(at.x * innerWidth).toFixed(1)}px,${(at.y * innerHeight).toFixed(1)}px)`
       if (to !== shownAt) label.style.transform = shownAt = to
     },
-    look({ title, thought, rank: r }) {
+    look({ title, thought, rank: r, beside }) {
       open('look')
+      el.classList.toggle('beside', !!beside)
       who.textContent = title
       text.innerHTML = `<p class="m-first">${words(thought, 0.45)}</p>`
       standing(r)
@@ -115,6 +116,7 @@ export function ideasView({ press, choose }) {
     // Two people talking. `kept` marks the line he has hold of.
     talk({ title, first = 9 }) {
       open('listen')
+      el.classList.remove('beside')
       who.textContent = shownTitle = ''
       standing(null)
       hint([['F', first < 3 ? 'Keep a line when it is a good one' : 'Keep this line', 'KeyF'], ['Esc', 'Leave', 'Escape']])

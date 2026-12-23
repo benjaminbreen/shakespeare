@@ -241,7 +241,7 @@ export function generated(district, game, preparedHouse) {
     walled: (e, p) => district.entries.wall(e) ?? (
       (city && (bridgeScreen(e.x, e.y, e.z) || !!expansion.obstruction(e.x,e.z,.15) || quarterOf('city')?.screens(e.x, e.y, e.z))) || e.y < place.groundAt(e.x, e.z) + 0.14 ||
       underRoof(place, e, heist ? e : p) ||
-      house?.screens(e) ||
+      house?.screens(e) || household?.veiled?.(e, p) ||
       screened(nearby(e.x,e.z), e.x, e.y, e.z)),
     shown: () => true,
     placeName: (p) =>

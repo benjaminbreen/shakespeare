@@ -32,7 +32,9 @@ export function* livestockSteps(root, plan) {
   const animals = []
   for (const f of plan.flocks)
     for (let i = 0; i < f.n; i++) {
-      const m = makers[f.kind](rig, r)
+      // Every few hens have a cock among them (`cock`, how many), or the flock
+      // has one.
+      const m = makers[f.kind](rig, r, f.kind === 'hen' ? i % (f.cock || f.n) === 0 && f.n > 2 : undefined)
       const area = f.area || [f.at[0] - (f.r || 2), f.at[0] + (f.r || 2), f.at[1] - (f.r || 2), f.at[1] + (f.r || 2)]
       const [x0, x1, z0, z1] = area
       const a = {
@@ -54,6 +56,8 @@ export function* livestockSteps(root, plan) {
       animals.push(a)
       yield
     }
+  // Any of them near one another, for a close look at one.
+  for (const a of animals) a.mates = animals.filter((b) => b.kind === a.kind)
   const mesh = rig.bake(1000)
   mesh.frustumCulled = false
   let emit = null
@@ -64,12 +68,14 @@ export function* livestockSteps(root, plan) {
   }
   function think(a, t, threats) {
     if (a.lure && t > a.lure.until) a.lure = null
-    // Scatter from the nearest threat close enough to matter.
+    // Scatter from the nearest threat close enough to matter. In a close view
+    // it stands its ground until a thing is all but on it.
+    const bold = a.heed || a.cue ? 0.45 : 1
     let near = null,
       worst = 0
     for (const p of threats) {
       const d = hypot(p.x - a.x, p.z - a.z)
-      const fear = (p.reach + a.reach) / max(0.2, d)
+      const fear = ((p.reach + a.reach) * bold) / max(0.2, d)
       if (fear > 1 && fear > worst) {
         worst = fear
         near = p
@@ -99,7 +105,7 @@ export function* livestockSteps(root, plan) {
       }
       return
     }
-    if (t < a.until) return
+    if (t < a.until || a.cue?.still || a.cue?.to) return
     // Between flights, feed in one spot for a while, then walk a few steps.
     if (a.mode === 'feed' || a.mode === 'flee') {
       a.mode = 'walk'
@@ -118,11 +124,27 @@ export function* livestockSteps(root, plan) {
     // Watched closely (src/ideas/observe.js), it stands with its head up.
     const watched = !!a.heed
     a.heed = null
+    if (a.cue?.still) a.goal = null
     if (watched && a.mode !== 'flee') {
       a.goal = null
       a.mode = 'feed'
       a.until = Math.max(a.until, t + 2)
     }
+    // What a close look asks of it, or of one beside it: to walk out of the
+    // way, to turn about on the spot, or to make its noise (src/ideas/stages/beasts.js).
+    const sent = a.mode !== 'flee' && a.cue?.to
+    if (sent) {
+      const there = hypot(sent[0] - a.x, sent[1] - a.z) < 0.3
+      a.goal = there ? null : sent
+      a.mode = there ? 'feed' : 'walk'
+    }
+    if (a.cue?.face !== undefined) {
+      const turn = clamp(angle(a.cue.face - a.a) * 3, -1, 1) * (a.cue.quick || 0.8) * dt
+      a.a += turn
+      a.phase += abs(turn) * (a.bird ? 1.6 : 0.7)
+    }
+    if (a.cue?.sound && emit) emit(a.cue.sound, { x: a.x, z: a.z })
+    if (a.cue) a.cue.sound = null
     if (a.goal && a.mode !== 'feed') {
       const dx = a.goal[0] - a.x,
         dz = a.goal[1] - a.z
@@ -133,7 +155,7 @@ export function* livestockSteps(root, plan) {
       } else {
         const turn = angle(atan2(dx, dz) - a.a)
         a.a += clamp(turn, -dt * 5, dt * 5)
-        want = (a.mode === 'flee' ? a.run : a.speed) * clamp(1 - abs(turn) / 2) * clamp(d / 0.4, 0.3, 1)
+        want = (a.mode === 'flee' ? a.run : sent ? a.speed * 1.8 : a.speed) * clamp(1 - abs(turn) / 2) * clamp(d / 0.4, 0.3, 1)
       }
     }
     a.v += (want - a.v) * clamp(dt * (a.mode === 'flee' ? 8 : 3))
@@ -141,11 +163,12 @@ export function* livestockSteps(root, plan) {
       wasZ = a.z
     a.x += sin(a.a) * a.v * dt
     a.z += cos(a.a) * a.v * dt
-    // Stay in the patch, unless drawn out of it to food or put to flight.
+    // Stay in the patch, unless drawn out of it to food or put to flight. One
+    // that has been out walks back: it goes no farther, and is not put back.
     const [x0, x1, z0, z1] = a.area
     const slack = a.lure || a.mode === 'flee' ? a.slack || 0 : 0
-    a.x = clamp(a.x, x0 - slack, x1 + slack)
-    a.z = clamp(a.z, z0 - slack, z1 + slack)
+    a.x = clamp(a.x, min(x0 - slack, wasX), max(x1 + slack, wasX))
+    a.z = clamp(a.z, min(z0 - slack, wasZ), max(z1 + slack, wasZ))
     // With plan.free(x, z), never into a wall: stop and choose again.
     if (plan.free && (a.x !== wasX || a.z !== wasZ) && !plan.free(a.x, a.z)) {
       a.x = wasX
@@ -157,15 +180,16 @@ export function* livestockSteps(root, plan) {
     const fly = a.bird && a.mode === 'flee' && a.v > 1
     a.flap += ((fly ? 1 : 0) - a.flap) * clamp(dt * 10)
     a.phase += (a.v * dt) / (a.bird ? 0.09 : 0.32) / a.size
-    const dip = a.mode === 'feed' && !watched ? 1 : 0
+    const dip = watched || a.cue?.dip !== undefined ? a.cue?.dip || 0 : a.mode === 'feed' ? 1 : 0
     a.dip += (dip - a.dip) * clamp(dt * 4)
   }
   function pose(a, t) {
     const g = plan.ground(a.x, a.z)
     a.root.position.set(a.x, g + (a.flap ? a.flap * 0.12 * abs(sin(t * 9)) : 0), a.z)
     a.root.rotation.y = a.a
-    const swing = a.v > 0.02 ? sin(a.phase * PI * 2) : 0
-    const k = clamp(a.v / a.speed)
+    const round = a.cue?.face !== undefined ? clamp(abs(angle(a.cue.face - a.a)) * 2) * 0.55 : 0
+    const swing = a.v > 0.02 || round > 0.02 ? sin(a.phase * PI * 2) : 0
+    const k = clamp(max(a.v / a.speed, round))
     a.pose(a, t, swing, k)
   }
   return {
@@ -207,7 +231,7 @@ export function* livestockSteps(root, plan) {
     },
     things(cards) {
       if (!mesh.visible) return []
-      return animals.filter((a) => !a.off).map((a) => ({ x: a.x, y: a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, head: a.kind === 'pig' ? a.named?.head : null, beast: a, thing: cards[a.kind] }))
+      return animals.filter((a) => !a.off).map((a) => ({ x: a.x, y: a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, head: a.kind === 'pig' ? a.named?.head : null, body: a.again ? a : null, beast: a, thing: cards[a.kind] }))
     },
     dispose() {
       mesh.skeleton.dispose()

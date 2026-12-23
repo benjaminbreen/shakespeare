@@ -320,6 +320,8 @@ export function flock(root, r, grounds = marketGround, count = 15) {
     }
   })
   const mesh = model.bake(32)
+  let thinned = false
+  for (const o of birds) o.mates = birds
   // For the playtests: each flock's birds, under its first ground.
   if (location.search.includes('check')) (window.pigeons = window.pigeons || {})[grounds[0].join()] = birds
   // How fast Will is going, from 0 at a walk (2.1 m/s) to 1 at a run (5.2 m/s).
@@ -392,7 +394,7 @@ export function flock(root, r, grounds = marketGround, count = 15) {
       // something worse than Will comes.
       const watched = o.heed
       o.heed = null
-      const threat = watched ? near(o, nobody, alarm, dog, []) :
+      const threat = o.cue ? null : watched ? near(o, nobody, alarm, dog, []) :
         near(o, p, alarm, dog, people) ||
         (rush && (dist(o, p) < rush || startled.some((v) => v.home === o.home)) ? p : null)
       if (!o.flight && threat && t > o.safe) depart(o, threat, p, alarm, dog, people, t)
@@ -416,7 +418,22 @@ export function flock(root, r, grounds = marketGround, count = 15) {
           o.y = 0
           o.safe = t + 0.53
         }
+      } else if (o.cue) {
+        // As a close look asks (src/ideas/stages/beasts.js): to walk to a
+        // place, to turn about on the spot, or to stay where it is.
+        const { to, face, quick = 5 } = o.cue
+        const far = to ? hypot(to[0] - o.x, to[1] - o.z) : 0
+        const way = far > 0.03 ? atan2(to[0] - o.x, to[1] - o.z) : face ?? o.a, turn = atan2(sin(way - o.a), cos(way - o.a))
+        const by = abs(turn) < 1e-4 ? 0 : Math.sign(turn) * min(abs(turn), quick * dt * min(1, 0.15 + abs(turn) * 2))
+        o.a += by
+        o.goal = o.a
+        o.speed = far > 0.03 && abs(turn) < 0.6 ? min(0.34, 0.05 + far * 2) : 0
+        o.spin = dt ? min(0.3, (abs(by) / dt) * 0.06) : 0
+        o.x += o.speed * dt * sin(o.a)
+        o.z += o.speed * dt * cos(o.a)
+        o.step = (o.step + (o.speed * dt + abs(by) * 0.04) * 5.9) % 1
       } else {
+        o.spin = 0
         if (r() < 0.88 * dt) {
           const [X, Z] = grounds[o.home]
           const crowded = birds.some((v) => v !== o && !v.flight && dist(v, o) < 0.358)
@@ -443,7 +460,10 @@ export function flock(root, r, grounds = marketGround, count = 15) {
         }
       }
       o.pose(o, t, u)
+      if (o.pose.body.root.userData.out) thinned = true
     }
+    // Another stands in for one of them (thin.js).
+    if (thinned) model.near(p.x, p.z)
   }
   return { mesh, move, birds }
 }
@@ -665,7 +685,8 @@ function contact(root, birds) {
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const f = unit(1 - hypot(i / n - 0.5, j / n - 0.5) * 2)
-      data.push(29, 14, 7, Math.round(f * f * 206))
+      // Darker than any paving in shade, or it would glow there.
+      data.push(7, 4, 3, Math.round(f * f * 170))
     }
   const tex = new T.DataTexture(new Uint8Array(data), n, n)
   tex.magFilter = T.LinearFilter

@@ -20,6 +20,13 @@ export function mark(b, x, y, z, r, thing, tall = 0) {
   marks.push(m)
   return m
 }
+// Its front is the +z side of the frame it was built in, for whoever looks
+// at it closely. A thing with two sides is seen as well from the back.
+export function fronted(b, m, both = false) {
+  if (m && b?.frame) m.face = Math.atan2(b.frame.elements[8], b.frame.elements[10])
+  if (m && both) m.both = true
+  return m
+}
 // A piece that leaves a static batch gets its label from watch() instead.
 export function unmark(m) {
   const i = marks.indexOf(m)
@@ -54,6 +61,19 @@ export function prune() {
     else if (marks[i].stood) marks.splice(i, 1)
   }
 }
+// A mark where it is in the world.
+function placed(m) {
+  v.set(m.x, m.y, m.z)
+  if (m.root) v.applyMatrix4(m.root.matrixWorld)
+  const out = { x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing }
+  if (m.face !== undefined) {
+    v.set(Math.sin(m.face), 0, Math.cos(m.face))
+    if (m.root) v.transformDirection(m.root.matrixWorld)
+    out.face = Math.atan2(v.x, v.z)
+    if (m.both) out.both = true
+  }
+  return out
+}
 // Everything now in the world, in world coordinates.
 export function all() {
   const seen = new Map()
@@ -61,9 +81,7 @@ export function all() {
   for (const m of marks) {
     if (!shown(m.root, seen)) continue
     m.stood = true
-    v.set(m.x, m.y, m.z)
-    if (m.root) v.applyMatrix4(m.root.matrixWorld)
-    out.push({ x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing })
+    out.push(placed(m))
   }
   for (const fn of sources) for (const m of fn() || []) if (m?.thing) out.push(m)
   return out
@@ -76,12 +94,8 @@ export function near(x, z, reach, out = []) {
   for (const m of marks) {
     if (m.at === undefined) {
       if (!shown(m.root, seen)) continue
-      v.set(m.x, m.y, m.z)
-      if (m.root) {
-        m.root.updateWorldMatrix(true, false)
-        v.applyMatrix4(m.root.matrixWorld)
-      }
-      m.at = { x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing, still: true }
+      m.root?.updateWorldMatrix(true, false)
+      m.at = Object.assign(placed(m), { still: true })
     }
     const dx = m.at.x - x, dz = m.at.z - z
     if (dx * dx + dz * dz < far && shown(m.root, seen)) out.push(m.at)

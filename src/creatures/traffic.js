@@ -173,6 +173,15 @@ export function* prepareTraffic(root, plan) {
     if (kind === 'cart') cartHarness(rig, model, seed)
     else if (kind === 'pack') packHarness(rig, model, seed, load)
     else saddle = ridingHarness(rig, model, seed)
+    const plain = model.again
+    model.again = function* (near) {
+      const other = yield* plain(near)
+      yield
+      if (kind === 'cart') cartHarness(near, other, seed)
+      else if (kind === 'pack') packHarness(near, other, seed, load)
+      else ridingHarness(near, other, seed).reins(t.held)
+      return other
+    }
     yield
     const wagon = kind === 'cart' ? buildCart(rig, rig.top, seed, load, spec) : null
     yield
@@ -181,6 +190,7 @@ export function* prepareTraffic(root, plan) {
     const who = kind === 'rider' ? pick(tr, riders) : { who: kind === 'pack' ? 'packman' : 'carter', kind: kind === 'pack' ? pick(tr, ['porter', 'player']) : 'porter', where: { rank: pick(tr, ['poor', 'servant', 'artisan']) } }
     const man = yield* leaderSteps(group, seed, who.kind, who.where)
     const mesh = rig.bake(5)
+    const thin = rig.near
     // The mesh's bounds follow the team, so a team out of view is not drawn.
     mesh.frustumCulled = true
     Object.assign(t, {
@@ -188,6 +198,8 @@ export function* prepareTraffic(root, plan) {
       model,
       load,
       goods: rig.goods,
+      thin,
+      thinned: false,
       gait: rider(model),
       wagon,
       man,
@@ -369,7 +381,7 @@ export function* prepareTraffic(root, plan) {
     const line = route.line
     // Stand to load or unload where the route says.
     const stand = t.stands.find((q) => !q.done && q.at > t.s - 0.2)
-    let target = t.cruise
+    let target = t.heed ? 0 : t.cruise
     if (t.state === 'stand') {
       target = 0
       if (clock > t.until) {
@@ -453,7 +465,8 @@ export function* prepareTraffic(root, plan) {
     return out
   }
   function place(t, dt, will, detail) {
-    const body = { x: t.x, z: t.z, a: t.a, speed: t.v, ground }
+    const body = { x: t.x, z: t.z, a: t.a, speed: t.v, ground, watched: !!t.heed }
+    t.heed = null
     if (t.fresh) t.gait.reset()
     const steps = t.gait.update(clock, dt, body, detail)
     // Shafts ride in the tugs of the cart saddle.
@@ -469,7 +482,13 @@ export function* prepareTraffic(root, plan) {
     const d = hypot(will.x - t.x, will.z - t.z)
     // A rider sits his horse, unless it stands at a door and he has got down.
     const mounted = t.kind === 'rider' && !(t.state === 'parked' && !t.spot?.mounted)
-    t.saddle?.reins(mounted ? t.state !== 'left' : false)
+    t.held = mounted && t.state !== 'left'
+    t.saddle?.reins(t.held)
+    // Another horse stands in for it in a close look (thin.js).
+    if (t.model.root.userData.out || t.thinned) {
+      t.thinned = true
+      t.thin(will.x, will.z)
+    }
     if (kept(t)) {
       // Will rides it, or has left it standing: its own rider is not by.
       t.man.visible = false
@@ -627,7 +646,7 @@ export function* prepareTraffic(root, plan) {
       for (const t of teams) {
         if (t.hide) continue
         const c = t.size
-        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, head: t.model.head, thing: cards[t.kind === 'cart' ? 'carthorse' : t.kind === 'pack' ? 'packhorse' : 'ridinghorse'] })
+        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, head: t.model.head, body: t.model, beast: t, thing: cards[t.kind === 'cart' ? 'carthorse' : t.kind === 'pack' ? 'packhorse' : 'ridinghorse'] })
         if (t.wagon) {
           const p = t.wagon.point(0, 0.6, -0.1)
           out.push({ x: p.x, y: p.y, z: p.z, r: 1.0, thing: cards[t.load] || cards.cart })

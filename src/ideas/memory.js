@@ -25,12 +25,14 @@ export function memory(store = save.section('ideas'), time = clock) {
       return true
     },
     // The look he would have now, by its number, or null. One that has not
-    // given its line is offered again on another day.
-    look(key, { period = 0, weather = 0 } = {}) {
+    // given its line is offered again on another day. `m` is the very thing
+    // before him: a look can be true of one apple and not of the next.
+    look(key, { period = 0, weather = 0 } = {}, m = null) {
       const day = time.day()
       let again = null
       for (const [i, q] of subjects[key].looks.entries()) {
         if ((q.hour && !q.hour.includes(period)) || (q.rain && weather !== 2)) continue
+        if (m && q.fits && !q.fits(m)) continue
         const was = state.looks[key + '-' + i]
         if (!was) return i
         if (was.best || was.day === day) continue

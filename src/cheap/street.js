@@ -144,13 +144,13 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       things(out) {
         if (world.active() && !world.period)
           out.push({ x: world.dog.x, y: 0.3, z: world.dog.z, r: 0.34, thing: creatures.dog })
-        if (tabby.c) out.push({ x: tabby.c.x, y: tabby.c.y + 0.16, z: tabby.c.z, r: 0.22, beast: tabby.c, thing: creatures.cat })
+        if (tabby.c) out.push({ x: tabby.c.x, y: tabby.c.y + 0.16, z: tabby.c.z, r: 0.22, beast: tabby.c, body: tabby.c.body, head: tabby.c.body.named.head, thing: creatures.cat })
         out.push(...life.things())
         quarterOf('city')?.things(out)
         for (const flock of life.flocks)
           if (flock.mesh.visible)
             for (const o of flock.birds)
-              out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, beast: o, aloft: !!o.flight, thing: creatures.pigeon })
+              out.push({ x: o.x, y: (o.y || 0) + 0.09, z: o.z, r: 0.17, beast: o, body: o.pose.body, aloft: !!o.flight, thing: creatures.pigeon })
       },
     },
   })

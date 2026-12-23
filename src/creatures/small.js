@@ -169,6 +169,9 @@ export function smallLife({ root, ground, free, lamps, seed = 1593 }) {
           x: s.centre.x, y: s.centre.y, z: s.centre.z,
           r: c.kind.r, tall: c.kind.tall,
           face: s.face, doing: s.doing, look: c.kind.look, thing: c.kind.thing,
+          // The creature itself, for a close view that asks something of it
+          // (`self.cue`, read in its step; src/ideas/stages/beasts.js).
+          self: s,
         })
       }
       return out

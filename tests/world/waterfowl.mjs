@@ -2,7 +2,9 @@
 // their homes, sleep at night, that a cob with cygnets faces a swimmer and
 // the others draw off, and that no pose or place is ever broken.
 import assert from 'node:assert/strict'
-import { Group } from 'three'
+import { Group, Scene } from 'three'
+import { moving } from '../../src/things/labels.js'
+import { subjectOf } from '../../src/ideas/looks.js'
 import { wildfowl } from '../../src/london/river-life.js'
 import { level } from '../../src/thames-water.js'
 
@@ -46,6 +48,26 @@ family.forEach((b, i) => assert.ok(Math.hypot(b.x - will.x, b.z - will.z) > Math
 // He leaves off when Will has gone.
 run(14)
 assert.ok(cob.wings < 0.2, 'still busking')
+
+// The grown ones can be looked at. The one that is stays where it is, though
+// Will is in the water by it, and turns as it is asked.
+assert.equal(moving().length, 0, 'marks of a river that is not in the scene')
+new Scene().add(root)
+const marks = moving(), seen = marks[0].beast
+assert.equal(marks.length, swans.filter((b) => !b.young).length)
+assert.ok(marks.every((m) => subjectOf(m.thing) === 'swan'))
+const from = [seen.x, seen.z]
+seen.cue = { face: seen.heading + 1.5 }
+const want = seen.cue.face
+for (let i = 0; i < 100; i++) {
+  seen.heed = [seen.x + 2, 0, seen.z]
+  birds((t += 0.05), 0.05, { x: seen.x + 2, z: seen.z }, 0)
+}
+assert.ok(Math.hypot(seen.x - from[0], seen.z - from[1]) < 0.4, 'it swam off')
+assert.ok(Math.cos(seen.heading - want) > 0.97, 'it did not turn')
+assert.ok(Math.abs(seen.body.root.position.x - seen.x) < 0.01)
+seen.cue = null
+run(20)
 
 // At night most sleep.
 run(60, null, 2)

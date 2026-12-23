@@ -11,6 +11,7 @@
 // its record there. Everything else is written for the game. The first
 // thoughts are mostly proverbs in use in the sixteenth century. That any
 // line began in a London street in October 1593 is invented.
+import { among, inTheOpen } from './stages/pen.js'
 
 // The works quoted, and when they are generally thought to have been written.
 export const works = {
@@ -61,6 +62,7 @@ export const subjects = {
     first: ['As slow as a snail.', 'You have used the snail’s horns already. They are in Venus and Adonis.'],
     looks: [
       {
+        show: 'snailTouch', frame: 0.2,
         see: 'Touch one horn and he draws in. It is a long while before he trusts the world again.',
         like: [
           ['a lover'],
@@ -70,7 +72,8 @@ export const subjects = {
         line: 'Love’s feeling is more soft and sensible than are the tender horns of cockled snails.', from: 'lll', tags: ['love', 'comedy'],
       },
       {
-        see: 'He has a wall to cross before noon. He has stopped to think about it.',
+        show: 'snailRest', frame: 0.22,
+        see: 'He has crossed half a leaf since you came, and it shines behind him. He has stopped to think about it.',
         like: [
           ['a schoolboy'],
           ['an alderman', 'An alderman in procession. He also leaves the road shining.'],
@@ -79,6 +82,7 @@ export const subjects = {
         line: 'Then the whining schoolboy, with his satchel and shining morning face, creeping like snail unwillingly to school.', from: 'ayl', tags: ['childhood', 'comedy'],
       },
       {
+        frame: 0.19,
         see: 'He has a house on his back and nobody can put him out of it.',
         like: [
           ['a king with daughters'],
@@ -94,6 +98,7 @@ export const subjects = {
     first: ['One scabbed sheep will mar the whole flock.', 'Great cry and little wool.'],
     looks: [
       {
+        show: 'chewing',
         see: 'She looks straight at you and goes on chewing. Nothing is wanted of her until tomorrow.',
         like: [
           ['what a king envies'],
@@ -103,7 +108,8 @@ export const subjects = {
         line: 'Gives not the hawthorn bush a sweeter shade to shepherds looking on their silly sheep than doth a rich embroidered canopy to kings that fear their subjects’ treachery?', from: '3h6', tags: ['king', 'history'],
       },
       {
-        see: 'One stands off from the rest, thin in the leg. The others have not looked round.',
+        show: 'unbought', fits: among,
+        see: 'Thin in the leg, and nobody has bid for her. The others have not looked round.',
         like: [
           ['a merchant past saving'],
           ['a poet', 'A poet at a drapers’ feast. Nobody is unkind. Nobody looks round.'],
@@ -112,11 +118,12 @@ export const subjects = {
         line: 'I am a tainted wether of the flock, meetest for death, the weakest kind of fruit drops earliest to the ground.', from: 'mv', tags: ['melancholy', 'death', 'tragedy'],
       },
       {
-        see: 'They go where the first one goes. The first one is going where the dog is not.',
+        show: 'fleece',
+        see: 'It has grown back since June, deep enough to lose a finger in. It is not her wool they mean to sell.',
         like: [
           ['a gentle king'],
-          ['a congregation', 'A congregation. The dog has a pulpit.'],
-          ['the audience', 'The twopenny gallery, leaving. One man had a boat to catch, or said so.'],
+          ['a congregation', 'A congregation. The parson had a tenth of it in June.'],
+          ['the audience', 'The twopenny gallery. Shorn at the door on Monday, and back on Thursday with more.'],
         ],
         line: 'So first the harmless sheep doth yield his fleece, and next his throat unto the butcher’s knife.', from: '3h6', tags: ['king', 'death', 'history'],
       },
@@ -127,7 +134,8 @@ export const subjects = {
     first: ['God sends the curst cow short horns.'],
     looks: [
       {
-        see: 'The calf was taken this morning. She has gone up and down the rail ever since, calling the way it went.',
+        show: 'lowing', fits: (m) => m.body?.female === true,
+        see: 'The calf was taken this morning. She puts up her head and calls, looking the way it went.',
         like: [
           ['a king who cannot save a friend'],
           ['a landlady', 'A landlady whose lodger has left by the window.'],
@@ -136,7 +144,8 @@ export const subjects = {
         line: 'And as the dam runs lowing up and down, looking the way her harmless young one went, and can do naught but wail her darling’s loss.', from: '2h6', tags: ['grief', 'king', 'tragedy'],
       },
       {
-        see: 'He goes through the gate smelling the blood. He stops, and then goes on because the others do.',
+        show: 'stopped', fits: (m) => m.body?.female === false,
+        see: 'He has stopped with his head low and his nostrils working. He can smell where the others went, and he will not go on.',
         like: [
           ['a good duke arrested'],
           ['a bridegroom', 'A bridegroom. Washed, ribboned, and led in by someone else.'],
@@ -151,7 +160,8 @@ export const subjects = {
     first: ['Never buy a pig in a poke.'],
     looks: [
       {
-        see: 'It has slept on one side in the mud. From the left it is a pig, and from the right it is the road.',
+        show: 'muddy', fits: (m) => !!m.beast?.lain,
+        see: 'It has slept on one side in the mud. From one side it is a pig, and from the other it is the road.',
         like: [
           ['a drunken tinker'],
           ['a landlord', 'A landlord on quarter day, after dinner.'],
@@ -160,7 +170,8 @@ export const subjects = {
         line: 'O monstrous beast! how like a swine he lies!', from: 'shr', tags: ['drink', 'comedy'],
       },
       {
-        see: 'It has turned over the whole dunghill for one crust, and is as pleased as if it had made it.',
+        show: 'crusty',
+        see: 'It has nosed one crust out of the dirt, and is as pleased as if it had baked it.',
         like: [
           ['a serving-man’s seven sins'],
           ['a scholar', 'A scholar with another man’s book.'],
@@ -175,7 +186,8 @@ export const subjects = {
     first: ['A curst dog must be tied short.'],
     looks: [
       {
-        see: 'The chain reaches the gate and no farther. He has worn the circle of it into the ground.',
+        show: 'chained',
+        see: 'The chain lets him go so far and no farther. He has worn the circle of it into the ground.',
         like: [
           ['a tyrant at bay'],
           ['a clerk', 'A clerk. His circle runs from the bed to the desk.'],
@@ -190,7 +202,8 @@ export const subjects = {
     first: ['It is ill waking of a sleeping dog.', 'Love me, love my dog.'],
     looks: [
       {
-        see: 'Four people have made a fuss of him. He has smelt all four and thought nothing of any.',
+        show: 'sniffing',
+        see: 'You hold out your hand. He smells it, and thinks nothing of it.',
         like: [
           ['a dog at a sad parting'],
           ['a great lord', 'A great lord in his gallery. Everyone bows, and he looks at the wall.'],
@@ -199,11 +212,12 @@ export const subjects = {
         line: 'I think Crab my dog be the sourest-natured dog that lives.', from: 'tgv', tags: ['family', 'comedy'],
       },
       {
-        see: 'He is half the size of the man he has just barked out of the alley. The alley is his.',
+        show: 'warder', fits: inTheOpen,
+        see: 'He comes up to your knee, and he looks at you as if you had come without leave.',
         like: [
           ['a beadle'],
-          ['a wife', 'A small wife with a large husband. It is her alley as well.'],
-          ['a player king', 'A player king. All the power is in the noise.'],
+          ['a wife', 'A small wife with a large husband. It is her house as well.'],
+          ['a player king', 'A player king. All the power is in how he stands.'],
         ],
         line: 'There thou mightst behold the great image of authority: a dog’s obeyed in office.', from: 'lr', tags: ['law', 'power', 'tragedy'],
       },
@@ -214,7 +228,8 @@ export const subjects = {
     first: ['A cat may look on a king.'],
     looks: [
       {
-        see: 'She wants the fish and will not wet her foot. She has sat all morning between the two.',
+        show: 'fishing', fits: (m) => !!m.body?.sits && m.beast?.ledge?.kind === 'board',
+        see: 'She puts a paw out to the fish, and takes it back. She wants it, and will not wet her foot.',
         like: [
           ['a man with a crown in reach'],
           ['a buyer at a stall', 'A buyer at a stall. He will come back tomorrow, when it is gone.'],
@@ -223,7 +238,8 @@ export const subjects = {
         line: 'Letting “I dare not” wait upon “I would,” like the poor cat i’ th’ adage?', from: 'mac', tags: ['ambition', 'marriage', 'tragedy'],
       },
       {
-        see: 'A man has crossed the road to be farther from her. All she has done is sit.',
+        show: 'sitting', fits: (m) => !!m.body?.sits,
+        see: 'All she has done is sit there. There are men who would cross the road to be farther from her.',
         like: [
           ['a hatred without a reason'],
           ['a rumour', 'A rumour. Everyone goes round it, and it has not moved.'],
@@ -238,7 +254,8 @@ export const subjects = {
     first: ['He sets the cart before the horse.'],
     looks: [
       {
-        see: 'On the level a boy can steady it by the tailboard. On the hill it will be holding him.',
+        fits: (m) => !m.head,
+        see: 'A wheel as high as your chest. On the level a boy could hold it with one hand. On the hill it would be holding him.',
         like: [
           ['a falling lord’s servant'],
           ['a marriage', 'A marriage. Neither of them can remember who took hold first.'],
@@ -247,8 +264,9 @@ export const subjects = {
         line: 'Let go thy hold when a great wheel runs down a hill, lest it break thy neck with following it.', from: 'lr', tags: ['loyalty', 'servant', 'tragedy'],
       },
       {
-        hour: [1, 2],
-        see: 'The carter wants his supper. He whips them into the sunset as if he could drag the night on.',
+        hour: [1],
+        fits: (m) => !!m.head,
+        see: 'He has had enough of the day. He would go into the sunset at a gallop and drag the night on after him, if the load would let him.',
         like: [
           ['a bride waiting for dark'],
           ['a schoolboy', 'The last hour of lessons.'],
@@ -272,7 +290,9 @@ export const subjects = {
         line: 'A horse! A horse! My kingdom for a horse!', from: 'r3', tags: ['king', 'war', 'history'],
       },
       {
-        see: 'The fleas have had him all night, and the beans were damp. He tells the ostler so with one ear.',
+        // One that is standing, and nobody on his back.
+        show: 'oneEar', fits: (m) => !!m.body?.again && (m.beast?.state === 'parked' && !m.beast.spot?.mounted || m.beast?.kind === 'tied'),
+        see: 'The fleas have had him all night, and the beans were damp. One ear is forward, for company. The other is back, for the ostler.',
         like: [
           ['a carrier before daybreak'],
           ['a guest', 'A guest at an inn, reading the bill.'],
@@ -287,7 +307,8 @@ export const subjects = {
     first: ['The swan sings before her death.'],
     looks: [
       {
-        see: 'He has not made a sound. Everyone on the bank is waiting for him to.',
+        show: 'mute',
+        see: 'You wait for him to sing. He opens his bill, looks at you, and shuts it again.',
         like: [
           ['a son at a deathbed'],
           ['a player who has lost his line', 'A player who has lost his line. The longer it lasts, the better it looks.'],
@@ -296,7 +317,8 @@ export const subjects = {
         line: 'I am the cygnet to this pale faint swan, who chants a doleful hymn to his own death.', from: 'jn', tags: ['death', 'king', 'history'],
       },
       {
-        see: 'One white shape on all that grey water, and nothing near it.',
+        show: 'afloat',
+        see: 'One white shape on all that water, and nothing near it.',
         like: [
           ['an island'],
           ['a letter', 'A letter on a dark table. Nobody has the courage to open it.'],
@@ -311,6 +333,7 @@ export const subjects = {
     first: ['He dares not say bo to a goose.'],
     looks: [
       {
+        show: 'hissing', fits: (m) => among(m, 'left'),
         see: 'One hisses, so they all hiss. Not one of them has seen what at.',
         like: [
           ['the citizens of Rome'],
@@ -322,10 +345,13 @@ export const subjects = {
     ],
   },
   hen: {
-    is: /^(bird|animal|creature|fowl|poultry|yard|market)s? \| .*\b(hens?|hen.?coop|cockerel|poultry|fowls?|chickens?)\b/i, name: 'the hens', tags: ['poultry', 'comedy'],
+    is: /^(bird|animal|creature|fowl|poultry|yard|market)s? \| .*\b(hens?|hen.?coop|cockerel|poultry|fowls?|chickens?)\b/i, name: 'the cock', tags: ['poultry', 'comedy'],
+    // The cock of the flock: not his hens, nor a coop, nor birds on a stall.
+    fits: (m) => !!m.beast?.cock, hour: [0],
     first: ['Every cock is proud on his own dunghill.'],
     looks: [
       {
+        show: 'crowing',
         see: 'He crows, and then looks about to see who has noticed the sun come up.',
         like: [
           ['a trumpet before a ghost'],
@@ -341,6 +367,8 @@ export const subjects = {
     first: ['Birds of a feather flock together.'],
     looks: [
       {
+        // There is another near enough to be bowed to.
+        show: 'courting', fits: (m) => !!m.body && !m.aloft && !!m.beast?.mates?.some((b) => b !== m.beast && !b.flight && Math.hypot(b.x - m.beast.x, b.z - m.beast.z) < 2.5),
         see: 'He bows, turns, bows and turns. She goes on eating.',
         like: [
           ['a fool’s wedding'],
@@ -401,6 +429,7 @@ export const subjects = {
     first: ['A bird in the hand is worth two in the bush.'],
     looks: [
       {
+        show: 'robinLeaf', frame: 0.34,
         see: 'They say the robin covers the unburied dead with leaves. This one has found a leaf.',
         like: [
           ['a mourner'],
@@ -416,6 +445,7 @@ export const subjects = {
     first: ['Where the bee sucks honey, the spider sucks poison.'],
     looks: [
       {
+        show: 'webFly', hour: [0, 1],
         see: 'Every thread has caught the light. The fly saw the light and not the threads.',
         like: [
           ['a painted lady’s hair'],
@@ -425,7 +455,7 @@ export const subjects = {
         line: 'A golden mesh t’entrap the hearts of men faster than gnats in cobwebs.', from: 'mv', tags: ['love', 'painting', 'comedy'],
       },
       {
-        see: 'Small, hunched and patient. Everything in the corner has been arranged to suit him.',
+        see: 'Small, hunched and patient. Every thread round him has been arranged to suit him.',
         like: [
           ['a crooked duke'],
           ['a moneylender', 'A moneylender. He lives well, and at the edge of things.'],
@@ -440,7 +470,8 @@ export const subjects = {
     first: ['The fly plays with the candle until she burns her wings.'],
     looks: [
       {
-        see: 'It has been burnt once tonight, and has gone back.',
+        show: 'mothBurnt',
+        see: 'One wing has been burnt already tonight, and it has gone back.',
         like: [
           ['a suitor'],
           ['a gambler', 'A gambler. He says the candle owes him.'],
@@ -455,7 +486,8 @@ export const subjects = {
     first: ['As blind as a beetle.'],
     looks: [
       {
-        see: 'A boot comes down an inch away. It stops. Then it goes on with the same journey.',
+        show: 'beetleFoot',
+        see: 'Your own foot comes down an inch away. It stops. Then it goes on with the same journey.',
         like: [
           ['a condemned man’s sister, comforting him'],
           ['a carrier', 'A carrier in October. The road was always going to be like this.'],
@@ -465,7 +497,8 @@ export const subjects = {
       },
       {
         hour: [1, 2],
-        see: 'It goes over your head with a long low hum, and the whole lane seems to lie down.',
+        show: 'beetleHum',
+        see: 'It lifts two black shards, and there are wings under them. It hums, long and low, and the whole lane seems to lie down.',
         like: [
           ['a bell before a murder'],
           ['a sermon', 'A sermon in August.'],
@@ -480,6 +513,7 @@ export const subjects = {
     first: ['Swollen as a toad.'],
     looks: [
       {
+        show: 'toadEye',
         see: 'Warts, venom, and a mouth like a purse. Then he opens his eye, and it is gold.',
         like: [
           ['bad luck'],
@@ -510,7 +544,8 @@ export const subjects = {
     first: ['Here today and gone tomorrow.'],
     looks: [
       {
-        see: 'A boy caught one like it at the gate. He let it go, ran after it, caught it, and let it go again.',
+        show: 'toHand',
+        see: 'It has come to your hand. You could shut your fingers on it. You let it be, and it opens and shuts, and stays.',
         like: [
           ['a general’s small son'],
           ['a patron', 'A patron. You are the butterfly.'],
@@ -525,7 +560,8 @@ export const subjects = {
     first: ['Rats leave a falling house.'],
     looks: [
       {
-        see: 'It has stopped behind the sacking with one foot lifted. It is listening to you.',
+        show: 'ratStill',
+        see: 'It has stopped behind the sack with one foot lifted. It is listening to you.',
         like: [
           ['an old counsellor behind a curtain'],
           ['a playwright', 'You, most evenings.'],
@@ -536,11 +572,12 @@ export const subjects = {
     ],
   },
   bees: {
-    is: /\| bee skeps/i, name: 'the bees', frame: 1.3, tags: ['bees', 'order'],
+    is: /\| bee skeps/i, name: 'the bees', hour: [0, 1], frame: 1.3, tags: ['bees', 'order'],
     first: ['As busy as a bee.'],
     looks: [
       {
-        see: 'Some fetch, some build, and some stand at the door and ask the others their business.',
+        show: 'hive',
+        see: 'Some go out, some come home, and some stand at the door and ask the others their business.',
         like: [
           ['a kingdom at war'],
           ['the Custom House', 'The Custom House. It is all done for the honey.'],
@@ -553,11 +590,12 @@ export const subjects = {
 
   // People at their work. A person's kind is their trade.
   smith: {
-    is: /^(smith|farrier|founder|cutler|ironmonger|armourer)/i, name: 'the smith', person: true, tags: ['trade', 'news'],
+    is: /^(smith|farrier|founder|ironmonger|armourer)/i, name: 'the smith', person: true, tags: ['trade', 'news'],
     first: ['Strike while the iron is hot.'],
     looks: [
       {
-        see: 'The iron has gone grey on the anvil. His mouth is open. The neighbour has not finished the story.',
+        show: 'smith', frame: 1.06, sit: 0.4,
+        see: 'The hammer has stopped halfway. The iron in his tongs is going grey. The neighbour has not finished the story.',
         like: [
           ['bad news coming'],
           ['a deaf husband', 'A husband who has heard his name and hopes it was not.'],
@@ -572,7 +610,8 @@ export const subjects = {
     first: ['The tailor makes the man.'],
     looks: [
       {
-        see: 'He ran out to tell it with the shears in his hand. He has his slippers on the wrong feet.',
+        show: 'tailor', frame: 1.3, sit: 0.42,
+        see: 'He ran out to tell it with the shears still in his hand. He has his slippers on the wrong feet.',
         like: [
           ['a rumour of invasion'],
           ['a bridegroom', 'A bridegroom who has overslept.'],
@@ -587,11 +626,12 @@ export const subjects = {
     first: ['Bitter pills may have blessed effects.'],
     looks: [
       {
-        see: 'He has four boxes for the whole shelf. He moves them apart so that they fill it.',
+        show: 'apothecary', frame: 0.66,
+        see: 'He tips up the box to let you see how much is left. There is nothing left. He taps the bottom of it.',
         like: [
           ['a man who would sell anything'],
-          ['a small army', 'A small army, camped with a great many fires.'],
-          ['an old man’s teeth', 'An old man smiling carefully.'],
+          ['a courtier’s promise', 'A courtier’s promise. The lid fits beautifully.'],
+          ['a purse', 'Your purse, since the playhouses shut.'],
         ],
         line: 'And about his shelves a beggarly account of empty boxes, green earthen pots, bladders, and musty seeds.', from: 'rom', tags: ['poverty', 'poison', 'tragedy'],
       },
@@ -602,7 +642,8 @@ export const subjects = {
     first: ['The pot goes so long to the water that it comes home broken.'],
     looks: [
       {
-        see: 'A drop falls off the tankard into the basin. He could not find that drop again for a thousand pounds.',
+        show: 'drop',
+        see: 'A drop falls off your finger into the pail. You could not find that drop again for a thousand pounds.',
         like: [
           ['a man looking for his lost brother'],
           ['a promise', 'A promise made in Paul’s Walk.'],
@@ -613,11 +654,12 @@ export const subjects = {
     ],
   },
   beggar: {
-    is: /beggar|poor woman|cripple/i, name: 'the beggar', person: true, tags: ['poverty', 'mercy'],
+    is: /^(beggar|poor widow|cripple)/i, name: 'the beggar', person: true, tags: ['poverty', 'mercy'],
     first: ['Beggars should be no choosers.'],
     looks: [
       {
-        see: 'No shoes, and the weather turning. The coat is mostly windows.',
+        show: 'beggar', frame: 0.8,
+        see: 'Both arms are wrapped round what there is of the coat. It does not stop the shaking.',
         like: [
           ['what a king never noticed'],
           ['a church', 'A church after the reformers. The wind has the use of it.'],
@@ -628,10 +670,11 @@ export const subjects = {
     ],
   },
   soldier: {
-    is: /soldier|gunner|archer/i, name: 'the soldier', person: true, tags: ['war', 'memory'],
+    is: /^old soldier/i, name: 'the soldier', person: true, tags: ['war', 'memory'],
     first: ['War is sweet to those who have not tried it.'],
     looks: [
       {
+        show: 'soldier', frame: 0.66,
         see: 'For a penny he will show you the scar. For twopence he will say where he got it.',
         like: [
           ['a saint’s day, years after'],
@@ -643,10 +686,11 @@ export const subjects = {
     ],
   },
   constable: {
-    is: /constable|watchman|bellman|beadle|warder/i, name: 'the watchman', person: true, tags: ['law', 'comedy'],
+    is: /^(constable|watchman|bellman|beadle|warder)/i, name: 'the watchman', person: true, tags: ['law', 'comedy'],
     first: ['Laws are like cobwebs. They catch the small flies.'],
     looks: [
       {
+        show: 'constable', frame: 0.76,
         see: 'If a thief will not stand, he says, let him go, call the rest of the watch together, and thank God.',
         like: [
           ['a wise fool with a lantern'],
@@ -658,11 +702,12 @@ export const subjects = {
     ],
   },
   sexton: {
-    is: /sexton|searcher|mourner|grave/i, name: 'the sexton', person: true, tags: ['death'],
+    is: /^(sexton|gravedigger)/i, name: 'the sexton', person: true, tags: ['death'],
     first: ['Death is common to all.'],
     looks: [
       {
-        see: 'He sings while he digs, and stands his ale on the last man’s stone.',
+        show: 'sexton', frame: 0.84,
+        see: 'He has dug up somebody’s skull. He goes on with his song, and cleans off the earth with his thumb.',
         like: [
           ['a prince’s first sight of a skull'],
           ['a gardener', 'A gardener. Nothing he puts in comes up.'],
@@ -673,11 +718,12 @@ export const subjects = {
     ],
   },
   gallant: {
-    is: /^(gentleman|gallant|rider \| a gentleman|courtier|usher)/i, name: 'the gentleman', person: true, tags: ['clothes', 'court'],
+    is: /^(gentleman|gallant|courtier|usher)/i, name: 'the gentleman', person: true, tags: ['clothes', 'court'],
     first: ['Fine feathers make fine birds.'],
     looks: [
       {
-        see: 'He sold a field for the sleeves. The hedge went on the hat.',
+        show: 'gallant', frame: 0.74,
+        see: 'He sold a field for the sleeves. The hedge went on the hat. He looks to see that both are still there.',
         like: [
           ['a rich man going to war'],
           ['a snail', 'The snail again. Everything he owns is on his back.'],
@@ -688,10 +734,11 @@ export const subjects = {
     ],
   },
   boy: {
-    is: /^(boy|errand boy|apprentice|prentice|child)/i, name: 'the boy', person: true, tags: ['childhood'],
+    is: /^(boy|errand boy|beggar child|schoolboy|child)$/i, name: 'the boy', person: true, tags: ['childhood'],
     first: ['Children and fools cannot lie.'],
     looks: [
       {
+        show: 'boy', frame: 0.6,
         see: 'He has a fly by one wing. He means it no harm. He wants to see what it will do.',
         like: [
           ['the gods'],
@@ -703,15 +750,16 @@ export const subjects = {
     ],
   },
   girl: {
-    is: /^(girl|milkmaid|maid)/i, name: 'the girl', person: true, tags: ['childhood', 'love'],
+    is: /^(girl|milkmaid|dairymaid|maidservant)$/i, name: 'the girl', person: true, tags: ['childhood', 'love'],
     first: ['Marry in haste and repent at leisure.'],
     looks: [
       {
-        see: 'She has asked the older one what love is like. The older one has begun with the neighbour’s curtains.',
+        show: 'girl', frame: 0.6,
+        see: 'It is the last bud of the year, and it will not open now. Something has eaten its way in at the side.',
         like: [
-          ['a girl dressed as a boy, answering for herself'],
-          ['a lawyer', 'A lawyer asked a yes or no.'],
-          ['a map', 'An old map. There are monsters at the edges.'],
+          ['a girl dressed as a boy, who cannot say whom she loves'],
+          ['a letter', 'A letter, opened by somebody and closed up again.'],
+          ['a great house', 'A great house in the country. The family has not been told.'],
         ],
         line: 'She never told her love, but let concealment, like a worm i’ th’ bud, feed on her damask cheek.', from: 'tn', tags: ['love', 'secret', 'comedy'],
       },
@@ -722,21 +770,23 @@ export const subjects = {
     first: ['Hunger breaks stone walls.'],
     looks: [
       {
-        see: 'A hand comes through the grate, palm up. The face stays back in the dark.',
+        show: 'prisoner', frame: 0.8,
+        see: 'One is let out to beg for all the rest, as far as the gate and no farther. The box has a lock on it, and somebody else has the key.',
         like: [
           ['a king in a cell'],
-          ['a priest’s hole', 'A priest behind a chimney. It is the breathing that gives him away.'],
-          ['a plant', 'A thing grown in a cellar. It has found the one light and leans to it.'],
+          ['an apprentice', 'An apprentice in his first year. He can tell you how many days are left.'],
+          ['a bird in a shop', 'A bird in a cage at a shop door. It can see the whole street.'],
         ],
         line: 'I have been studying how I may compare this prison where I live unto the world.', from: 'r2', tags: ['king', 'solitude', 'history'],
       },
     ],
   },
   merchant: {
-    is: /^(merchant|mercer|goldsmith|vintner|citizen|woolman|draper)/i, name: 'the merchant', person: true, tags: ['money', 'sea'],
+    is: /^(merchant|mercer|goldsmith|vintner|citizen|woolman|draper|alderman)( stranger)?$/i, name: 'the merchant', person: true, tags: ['money', 'sea'],
     first: ['All is not gold that glisters.'],
     looks: [
       {
+        show: 'merchant', frame: 0.7,
         see: 'He blows on his broth, and thinks of a ship, and puts down the spoon.',
         like: [
           ['a storm at sea'],
@@ -748,26 +798,28 @@ export const subjects = {
     ],
   },
   lawyer: {
-    is: /lawyer|scrivener|^clerk/i, name: 'the lawyer', person: true, tags: ['law'],
+    is: /^(lawyer|scrivener|clerk|attorney)/i, name: 'the lawyer', person: true, tags: ['law'],
     first: ['The law is a bottomless pit.'],
     looks: [
       {
-        see: 'Three men at the tavern door are mending the kingdom. They all begin by looking at him.',
+        show: 'lawyer', frame: 0.7,
+        see: 'It is the skin of one lamb, with writing on it. He runs his finger under the line that takes the house.',
         like: [
           ['a rebel’s first thought'],
-          ['a fox', 'A fox at a meeting of hens.'],
-          ['a surgeon', 'A surgeon at a quarrel. He holds the coats.'],
+          ['a wolf', 'A wolf. He has been through the whole lamb and has started on the shepherd.'],
+          ['a surgeon', 'A surgeon. He shows you where before he does it.'],
         ],
         line: 'The first thing we do, let’s kill all the lawyers.', from: '2h6', tags: ['rebellion', 'comedy', 'history'],
       },
     ],
   },
   ballad: {
-    is: /ballad|singer/i, name: 'the ballad seller', person: true, tags: ['ballad', 'lies', 'comedy'],
+    is: /^(ballad|singer)/i, name: 'the ballad seller', person: true, tags: ['ballad', 'lies', 'comedy'],
     first: ['A tale never loses in the telling.'],
     looks: [
       {
-        see: 'It was a fish, she says, and it sang, and five justices have put their hands to it.',
+        show: 'ballad', frame: 0.68,
+        see: 'This is the fish, in the woodcut. It came ashore and sang, and five justices have put their hands to it.',
         like: [
           ['a pedlar’s best lie'],
           ['a history', 'A history of England. It also has woodcuts.'],
@@ -778,10 +830,11 @@ export const subjects = {
     ],
   },
   butcher: {
-    is: /^butcher|butcher’s standing/i, name: 'the butcher', person: true, tags: ['trade', 'blood'],
+    is: /^butcher$/i, name: 'the butcher', person: true, tags: ['trade', 'blood'],
     first: ['God sends meat, and the devil sends cooks.'],
     looks: [
       {
+        show: 'butcher', frame: 0.8,
         see: 'He wipes his hand before he shakes yours. It is the other hand you remember.',
         like: [
           ['honourable murderers'],
@@ -797,7 +850,8 @@ export const subjects = {
     first: ['Half a loaf is better than no bread.'],
     looks: [
       {
-        see: 'First the grinding, then the sifting, then the rising, then the oven. A boy sent for a loaf wants it now.',
+        show: 'bread',
+        see: 'It is still hot where you broke it. First the grinding, then the sifting, then the rising, then the oven, and a boy sent for one wants it now.',
         like: [
           ['a slow courtship'],
           ['a play', 'A play. The boy is the man who is paying for it.'],
@@ -812,6 +866,7 @@ export const subjects = {
     first: ['Fish and guests are stale in three days.'],
     looks: [
       {
+        show: 'slab',
         see: 'The big one on the slab has a smaller one in its mouth.',
         like: [
           ['rich men'],
@@ -827,7 +882,8 @@ export const subjects = {
     first: ['One rotten apple spoils the rest.'],
     looks: [
       {
-        see: 'Red on the side she shows you.',
+        show: 'apple', fits: (m) => /apple|fruit/i.test(m.thing.name + m.thing.kind),
+        see: 'Red on the side that faces the street. Then you turn it round.',
         like: [
           ['a villain with a smile'],
           ['a portrait', 'A portrait by a man who wants to be asked back.'],
@@ -836,6 +892,7 @@ export const subjects = {
         line: 'A goodly apple rotten at the heart. O, what a goodly outside falsehood hath!', from: 'mv', tags: ['lies', 'villain', 'comedy'],
       },
       {
+        show: 'seasons',
         see: 'Hard in August, right last week, and soft by Sunday.',
         like: [
           ['all of us'],
@@ -851,6 +908,7 @@ export const subjects = {
     first: ['Rue is a bitter herb.'],
     looks: [
       {
+        show: 'herbs',
         see: 'Rosemary for weddings and rosemary for burials. It is the same bunch.',
         like: [
           ['a girl who has lost her wits'],
@@ -866,7 +924,8 @@ export const subjects = {
     first: ['Onions will make a man’s heir weep.'],
     looks: [
       {
-        see: 'Chop one, and you will cry as well as any widow. It is over by dinner time.',
+        show: 'onion',
+        see: 'Cut one in half and hold it up, and you will cry as well as any widow. It is over by dinner time.',
         like: [
           ['a great man’s grief for his wife'],
           ['a player', 'A player with a handkerchief and a long speech.'],
@@ -881,7 +940,8 @@ export const subjects = {
     first: ['When the wine is in, the wit is out.'],
     looks: [
       {
-        see: 'A cup gives a man the wish to dance. The next takes away his feet.',
+        show: 'ale',
+        see: 'This cup gives a man the wish to dance. The next takes away his feet.',
         like: [
           ['a bad friend, by a porter who knows him'],
           ['a patron', 'A patron. He gives you hope, and then a chair to wait in.'],
@@ -896,7 +956,8 @@ export const subjects = {
     first: ['He that worst may must hold the candle.'],
     looks: [
       {
-        see: 'It is the only light in the lane. You could walk to it from here with your eyes half shut.',
+        show: 'horn', fits: (m) => m.face !== undefined,
+        see: 'Such a small flame, and you could walk to it from the far end of the lane with your eyes half shut.',
         like: [
           ['a good deed'],
           ['an alehouse', 'An alehouse. More men have found their way by it than by the Pole Star.'],
@@ -905,7 +966,8 @@ export const subjects = {
         line: 'How far that little candle throws his beams! So shines a good deed in a naughty world.', from: 'mv', tags: ['goodness', 'night', 'comedy'],
       },
       {
-        see: 'It leans, and catches, and leans again. Somebody ought to shut the door.',
+        show: 'light',
+        see: 'You light an end of tallow at it. It leans, and catches, and leans again.',
         like: [
           ['a player’s hour'],
           ['an old man', 'An old man telling you he is better.'],
@@ -935,6 +997,7 @@ export const subjects = {
     first: ['After black clouds, clear weather.'],
     looks: [
       {
+        show: 'camel',
         see: 'That one has a hump. A moment ago it had two, and a neck.',
         like: [
           ['a camel'],
@@ -944,6 +1007,7 @@ export const subjects = {
         line: 'Do you see yonder cloud that’s almost in shape of a camel?', from: 'ham', tags: ['prince', 'madness', 'comedy'],
       },
       {
+        show: 'castle',
         see: 'It was a castle with a gate. The wind has had the gate and most of the wall.',
         like: [
           ['a general who has lost'],
@@ -953,6 +1017,7 @@ export const subjects = {
         line: 'Sometime we see a cloud that’s dragonish, a vapour sometime like a bear or lion.', from: 'ant', tags: ['war', 'loss', 'tragedy'],
       },
       {
+        show: 'city',
         see: 'There was a whole city up there when you stopped. Now it is only sky.',
         like: [
           ['a play when the house has gone home'],
@@ -968,7 +1033,7 @@ export const subjects = {
     first: ['A red evening and a grey morning make a fair day.'],
     looks: [
       {
-        see: 'The river is gold for as long as it takes you to say so.',
+        see: 'The whole of the west is gold for as long as it takes you to say so.',
         like: [
           ['a man past his best, to someone young'],
           ['a full house', 'The last full house in June, before they shut the doors.'],
@@ -983,7 +1048,7 @@ export const subjects = {
     first: ['After rain comes fair weather.'],
     looks: [
       {
-        see: 'It comes down on the thief’s roof as softly as on the church.',
+        see: 'It comes down on your head as softly as it would on the Queen’s.',
         like: [
           ['a pardon'],
           ['gossip', 'Gossip. It gets in at the corners.'],
@@ -992,7 +1057,7 @@ export const subjects = {
         line: 'It droppeth as the gentle rain from heaven upon the place beneath.', from: 'mv', tags: ['mercy', 'law', 'comedy'],
       },
       {
-        see: 'It rained on the way there and it rained on the way home. A man behind you is singing about it.',
+        see: 'It rained on the way here and it will rain on the way home. There is a tune in it, if you walk in time.',
         like: [
           ['a fool’s last song'],
           ['a marriage', 'A long marriage. There were some dry days in August.'],
@@ -1003,11 +1068,11 @@ export const subjects = {
     ],
   },
   river: {
-    is: /\| the thames|^boat \|/i, name: 'the tide', frame: 7, tags: ['river', 'fortune'],
+    is: /^boat \|/i, name: 'the tide', frame: 6, tags: ['river', 'fortune'],
     first: ['Time and tide tarry for no man.'],
     looks: [
       {
-        see: 'It would have carried him to Greenwich. He stopped to do up his shoe, and now he must row.',
+        see: 'An hour ago it would have carried him to Greenwich for nothing. Now he must row.',
         like: [
           ['a chance in war'],
           ['a feast', 'A feast. He has come in with the cheese.'],
@@ -1016,7 +1081,8 @@ export const subjects = {
         line: 'There is a tide in the affairs of men, which, taken at the flood, leads on to fortune.', from: 'jc', tags: ['war', 'fortune', 'tragedy'],
       },
       {
-        see: 'Some great person’s barge goes by. For a moment every fishmonger on the wharf smells of roses.',
+        hour: [1],
+        see: 'The sun gets under her oars, and for a moment a sixpenny wherry is gilded from end to end.',
         like: [
           ['a queen of Egypt'],
           ['a wedding', 'Another family’s wedding, heard through a wall.'],
@@ -1031,7 +1097,8 @@ export const subjects = {
     first: ['A tree is known by its fruit.'],
     looks: [
       {
-        see: 'A few leaves are left at the top. The boughs are black and shaking, and you can see right through.',
+        show: 'fall',
+        see: 'They are coming down one at a time. By All Hallows the boughs will be bare, and you will see right through.',
         like: [
           ['an abbey after King Harry'],
           ['a head of hair', 'Your own head, in another ten years.'],
@@ -1046,7 +1113,8 @@ export const subjects = {
     first: ['Ill weeds grow apace.'],
     looks: [
       {
-        see: 'There was a bed here once, with box round it. You can still find the corner.',
+        show: 'corner',
+        see: 'There was a bed here once, with brick round it. You can still find the corner.',
         like: [
           ['the world, to a prince in black'],
           ['a memory', 'Your grandfather, trying for a name.'],
@@ -1061,7 +1129,8 @@ export const subjects = {
     first: ['As yellow as gold.'],
     looks: [
       {
-        see: 'It shut last evening with the sun, and has opened this morning with water in it.',
+        show: 'opening', hour: [0],
+        see: 'It shut last evening with the sun. Now it opens, and there is water in it.',
         like: [
           ['a shepherdess giving flowers'],
           ['a shop', 'A shop with a good reason to be shut.'],
@@ -1076,7 +1145,7 @@ export const subjects = {
     first: ['As white as snow.'],
     looks: [
       {
-        see: 'Two sheets, a shirt and a smock, and nobody watching them.',
+        see: 'Sheets and shirts and somebody’s smock, and nobody watching them.',
         like: [
           ['a rogue’s holiday'],
           ['ghosts', 'Ghosts. The smock is the most frightening.'],
@@ -1085,7 +1154,8 @@ export const subjects = {
         line: 'The white sheet bleaching on the hedge, with, hey! the sweet birds, O, how they sing!', from: 'wt', tags: ['theft', 'song', 'comedy'],
       },
       {
-        see: 'Two men go by with the buck-basket between them. It is heavy for linen.',
+        show: 'buck',
+        see: 'The buck-basket has its pole through it, ready for two men to lift. It would hold a third.',
         like: [
           ['a fat lover, escaping'],
           ['a coffin', 'A coffin, on the way to a cheaper parish.'],
@@ -1100,6 +1170,7 @@ export const subjects = {
     first: ['Pens may blot, but they cannot blush.'],
     looks: [
       {
+        show: 'sheet',
         see: 'A clean sheet. Fourpence a quire, and anything might be on it.',
         like: [
           ['a poet’s airy nothing'],
@@ -1111,10 +1182,11 @@ export const subjects = {
     ],
   },
   glove: {
-    is: /glover|leather-seller|haberdasher|shoemaker|cobbler/i, name: 'the leather', person: true, tags: ['trade', 'wit', 'comedy'],
+    is: /^(glover|leather-seller|haberdasher)/i, name: 'the glove', person: true, tags: ['trade', 'wit', 'comedy'],
     first: ['There is nothing like leather.'],
     looks: [
       {
+        show: 'glover', frame: 0.6,
         see: 'It is kidskin. He turns it inside out over his thumb, and the seams are as neat as the front.',
         like: [
           ['a sentence, to a good wit'],
@@ -1130,7 +1202,8 @@ export const subjects = {
     first: ['Cut your coat after your cloth.'],
     looks: [
       {
-        see: 'The dyer who brought it is blue to the elbow. He washes before he eats, and the bread is blue.',
+        show: 'cloth',
+        see: 'That is the dyer’s thumb, on the white, where he took hold of it. He washes before he eats, and the bread is blue.',
         like: [
           ['a player and his trade'],
           ['a spy', 'A spy who has been too long at it.'],
@@ -1145,7 +1218,8 @@ export const subjects = {
     first: ['Pride goes before, and shame comes after.'],
     looks: [
       {
-        see: 'There is a place worn in the wood where a hundred heels have been. They all went home afterwards.',
+        frame: 1.1,
+        see: 'The holes are worn smooth where a hundred ankles have been. They all went home afterwards.',
         like: [
           ['Fortune’s wheel, at the bottom'],
           ['a school bench', 'A school bench. The learning goes in at the same end.'],
@@ -1156,11 +1230,12 @@ export const subjects = {
     ],
   },
   shut: {
-    is: /^house.* \| .*(shut.?up|red cross|visited)|\| a shut/i, name: 'the shut-up house', tags: ['plague', 'death'],
+    is: /^house.* \| .*(shut.?up|red cross|visited)|\| a shut/i, name: 'the shut-up house', flat: true, tags: ['plague', 'death'],
     first: ['Lord have mercy upon us.'],
     looks: [
       {
-        see: 'A cross on the door, a watchman on the step, and at the top window a child looking for anyone it knows.',
+        frame: 1.5,
+        see: 'The cross is in red oil, a foot high, and the lock is on the outside. The paper asks the Lord for mercy, since nobody else is coming in.',
         like: [
           ['a letter that was never delivered'],
           ['a playhouse', 'A playhouse with the bill still up.'],
@@ -1175,7 +1250,8 @@ export const subjects = {
     first: ['It is all in the game.'],
     looks: [
       {
-        see: 'Kicked by one side and then by the other, and everybody cheering.',
+        frame: 0.5,
+        see: 'There is the print of one side’s boot on it, and the print of the other’s. It has done nothing to either of them.',
         like: [
           ['a servant with two masters'],
           ['a new play', 'A new play, among friends.'],
@@ -1186,11 +1262,12 @@ export const subjects = {
     ],
   },
   bowls: {
-    is: /\| (a bowl|the jack|a bowling alley)$/i, name: 'the bowls', frame: 1.4, tags: ['game', 'thought'],
+    is: /\| a bowl$/i, name: 'the bowls', frame: 1.4, tags: ['game', 'thought'],
     first: ['He that bowls must stoop.'],
     looks: [
       {
-        see: 'It was running straight for the jack until it met something in the grass too small to see.',
+        show: 'pebble',
+        see: 'It was running straight for the jack until it met this pebble, which is no bigger than a pea.',
         like: [
           ['a thought at midnight'],
           ['a bill in the Lords', 'A bill in the Lords. Nobody opposed it.'],
@@ -1205,6 +1282,7 @@ export const subjects = {
     first: ['All the world is a stage. Everybody says so.'],
     looks: [
       {
+        show: 'player', frame: 0.8,
         see: 'The playhouses have been shut since summer. He bows to you as the Duke of Milan, and asks for twopence.',
         like: [
           ['one man in seven ages'],
@@ -1216,11 +1294,12 @@ export const subjects = {
     ],
   },
   queen: {
-    is: /elizabeth/i, name: 'the Queen', person: true, tags: ['court', 'queen'],
+    is: /queen of england/i, name: 'the Queen', person: true, tags: ['court', 'queen'],
     first: ['God save the Queen.'],
     looks: [
       {
-        see: 'They all kneel, so nobody sees her put her hand to the back of the chair.',
+        frame: 0.8,
+        see: 'She is sixty, and she stands under the weight of all that gold and pearl. Nobody else may look tired before she does.',
         like: [
           ['a king who cannot sleep'],
           ['a candle at noon', 'A candle at noon. Nobody will be the one to say so.'],
@@ -1239,7 +1318,8 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
-        see: 'Two lovers at Verona, and a feud. The poem takes the better part of a year over it.',
+        show: 'romeus',
+        see: 'They are married by counsel of a friar, and have three months together before anything goes wrong.',
         like: [
           ['Give them less than a week'],
           ['Let them live', 'Let them live, and marry, and quarrel about money. It is a comedy after all.'],
@@ -1255,6 +1335,7 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
+        show: 'holinshed',
         see: 'A Scottish lord meets three women on the road. They tell him his future, and he believes them. It is half a page.',
         like: [
           ['Give him a wife'],
@@ -1264,7 +1345,8 @@ export const subjects = {
         line: 'Yet do I fear thy nature; it is too full o’ th’ milk of human kindness to catch the nearest way.', from: 'mac', tags: ['marriage', 'murder', 'tragedy'],
       },
       {
-        see: 'An old British king divides his land among his daughters. In Holinshed he gets it back.',
+        show: 'leir',
+        see: 'An old British king has three daughters, and will ask which of them loves him best. He loses his land by it, and over the leaf he gets it back.',
         like: [
           ['Do not let him get it back'],
           ['Give him a son', 'Give him a sensible son. It would be over by the second act.'],
@@ -1280,7 +1362,8 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
-        see: 'They have stabbed him at the foot of a statue. Then two men make a speech over him, and the city goes with the second.',
+        show: 'plutarch',
+        see: 'They have stabbed him at the foot of a statue, in three and twenty places. Over the leaf two men make speeches about it.',
         like: [
           ['Write both speeches'],
           ['Begin with the stabbing', 'Begin with the stabbing, and spend four acts being sorry.'],
@@ -1296,7 +1379,8 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
-        see: 'Two lovers talk through a hole in a wall. Then there is a lion, and a mistake about a veil.',
+        show: 'ovid',
+        see: 'Two lovers whisper through a crack in a wall. Over the leaf there is a lion, and a mistake about a veil.',
         like: [
           ['Give it to weavers and joiners to act'],
           ['Play it straight', 'Play it straight. Somebody in the yard will laugh at the wall.'],
@@ -1312,7 +1396,8 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
-        see: 'A girl in boy’s clothes meets her own lover in a forest, and he does not know her.',
+        show: 'rosalynde',
+        see: 'She will dress as a page, she says, with a rapier at her side, and nobody will know her. Her own lover is waiting in the forest.',
         like: [
           ['Let her teach him how to love'],
           ['Tell him at once', 'Tell him at once, and use the forest for something else.'],
@@ -1328,6 +1413,7 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
+        show: 'scot',
         see: 'Robin Goodfellow, who swept the house at midnight for a bowl of milk. Scot says that nobody fears him now.',
         like: [
           ['Let him do the talking'],
@@ -1344,7 +1430,8 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
-        see: 'The melancholy man, says Bright, is doubtful before he acts, and slow, and afterwards sorry.',
+        show: 'bright',
+        see: 'The melancholy man, says Bright, is doubtful before he acts, and long about it, and has terrible dreams.',
         like: [
           ['Make him a prince with something to do'],
           ['Cure him', 'Cure him in the second act with borage and cheerful company.'],
@@ -1360,7 +1447,8 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
-        see: 'In the middle of it a blind king is led along a cliff in the rain by the son he wronged.',
+        show: 'arcadia',
+        see: 'In the middle of it, in a storm, a blind king is led out by the son he wronged.',
         like: [
           ['Keep it for another old man’s story'],
           ['Give him back his sight', 'Give him back his sight. Sidney’s sister would prefer it.'],
@@ -1376,6 +1464,7 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
+        show: 'scotland',
         see: 'Two hundred of them put to sea in sieves, it says, to drown the King of Scots.',
         like: [
           ['Give one of them a grudge'],
@@ -1392,7 +1481,8 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
-        see: 'Every sentence has a weight at each end, and a plant or an animal in the middle.',
+        show: 'euphues',
+        see: 'Every sentence has a weight at each end. The finest cloth is soonest eaten by moths, and so on, for two hundred pages.',
         like: [
           ['Put it in a fat man’s mouth'],
           ['Write like it', 'Write like it. It is very good for the arms.'],
@@ -1408,6 +1498,7 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
+        show: 'groatsworth',
         see: 'An upstart crow, he calls you, beautified with our feathers. He has been dead a year, and it still sells.',
         like: [
           ['Remember one word of it'],
@@ -1424,6 +1515,7 @@ export const subjects = {
     ask: 'What do you owe him?',
     looks: [
       {
+        show: 'tamburlaine',
         see: 'It does not say who wrote it. Everyone knows. Kit Marlowe has been dead since the end of May.',
         like: [
           ['One line, with his own words in it'],
@@ -1440,6 +1532,7 @@ export const subjects = {
     ask: 'What would you do with it?',
     looks: [
       {
+        show: 'essais',
         see: 'There is a country over the sea, he says, with no magistrates, no riches, no contracts and no work.',
         like: [
           ['Strand an old lord there'],
@@ -1455,7 +1548,8 @@ export const subjects = {
     first: ['Your own. Sixpence.'],
     looks: [
       {
-        see: 'A clerk has read eleven pages standing up. He sets it back with the edges straight, so that nobody will know.',
+        show: 'venus',
+        see: 'Somebody has read it standing up, as far as the straw. They have set it back with the edges straight, so that nobody will know.',
         like: [
           ['a first child'],
           ['a daughter', 'A daughter seen dancing. You would like to know with whom.'],
@@ -1478,8 +1572,9 @@ export function subjectOf(thing) {
   let found = known.get(thing)
   if (found !== undefined) return found
   const text = thing.kind + ' | ' + thing.name
-  // A painted Crow over a door is not a crow.
-  found = thing.kind === 'Sign' ? null : Object.keys(subjects).find((key) => subjects[key].is.test(text)) || null
+  // A painted Crow over a door is not a crow, and a person is known by the
+  // calling and not by the name.
+  found = thing.kind === 'Sign' ? null : Object.keys(subjects).find((key) => subjects[key].is.test(subjects[key].person ? thing.kind : text)) || null
   known.set(thing, found)
   return found
 }

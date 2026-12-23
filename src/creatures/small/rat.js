@@ -197,6 +197,9 @@ export default {
               this.gone = true
             }
           }
+        } else if (this.cue) {
+          mode = 'listening'
+          left = 1
         } else if (env.calm) {
           mode = 'washing'
           left = 1
@@ -228,10 +231,18 @@ export default {
         bone.head.rotation.x = sit * (0.95 + 0.14 * wash * sin(t * 8.5)) + (1 - sit) * (walking ? 0.08 : 0.18 * max(0, sin(t * 2.3)))
         bone.head.rotation.y = (1 - sit) * 0.35 * sin(t * 1.1) + 0.1 * wash * sin(t * 4)
         bone.head.position.z = bone.head.rest.z + (1 - sit) * 0.0007 * sin(t * 40)
+        // Stopped, up on its toes, with one forefoot lifted and its head round.
+        const still = this.cue ? (this.still = min(1, (this.still || 0) + dt * 4)) : (this.still = max(0, (this.still || 0) - dt * 3))
+        if (still) {
+          bone.fore.rotation.x -= 0.16 * still
+          bone.head.rotation.x += (-0.12 - bone.head.rotation.x) * still
+          bone.head.rotation.y += (clamp(this.cue?.turn ?? 0, -0.8, 0.8) - bone.head.rotation.y) * still
+        }
         for (const s of [-1, 1]) {
           const swing = walking || running ? sin(stride + (s > 0 ? 0 : running ? 0.4 : PI)) : 0
           bone['arm' + s].rotation.x = -sit * 0.75 - wash * (0.45 + 0.32 * rub) + swing * (running ? 0.8 : 0.4)
           bone['arm' + s].rotation.z = -s * wash * 0.32
+          if (still && s === (this.cue?.foot ?? 1)) bone['arm' + s].rotation.x += -0.95 * still + 0.03 * still * sin(t * 6)
           bone['leg' + s].rotation.x = -swing * (running ? 0.6 : 0.28)
         }
         for (let i = 0; i < 5; i++) bone['tail' + i].rotation.y = (running ? 0.25 * sin(stride - i) : 0.07 * sin(t * 0.8 - i * 0.9)) - (running ? [0, 0.1, 0.2, 0.25, 0.25][i] : 0)

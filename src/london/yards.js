@@ -17,7 +17,7 @@ import { rng } from '../world/random.js'
 import { wind } from '../world/air.js'
 import { margins } from './margins.js'
 import { whole, inHeart } from './heart.js'
-import { mark } from '../things/labels.js'
+import { mark, fronted } from '../things/labels.js'
 import { castAsOne } from '../world/chunks.js'
 
 const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, PI } = Math
@@ -506,13 +506,13 @@ export function yards(context) {
     }
     // One fall of a washed piece: pinned near its corners and sagging
     // between, with folds that open towards the loose hem.
-    function hung(u, w, d, tone, line, side, sag, phase, skew, cols) {
+    function hung(u, w, d, tone, line, side, sag, phase, skew, cols, flare = 0) {
       const rows = [0, 0.34, 0.68, 1]
       const at = (i, t) => {
         const k = i / cols
         const dip = sag * 4 * k * (1 - k)
         const fold = sin(k * 9 + phase) * 0.042 * t + sin(k * 4 + phase * 2) * 0.02 * t
-        return [u + w * (k + (0.5 - k) * 0.09 * t * (1 - t * 0.5)) + skew * t,
+        return [u + w * (k + (0.5 - k) * 0.09 * t * (1 - t * 0.5) + (k - 0.5) * flare * t) + skew * t,
           line(u + w * k) - dip - d * t + 0.035 * sin(k * 5 + phase) * t + 0.02 * (k - 0.5) * t,
           side * (0.006 + 0.045 * t) + fold]
       }
@@ -524,16 +524,36 @@ export function yards(context) {
             [shade(i, c), shade(i + 1, c), shade(i + 1, a), shade(i, a)])
         }
     }
+    // A shirt or a smock, pegged at the shoulders, with its sleeves hanging.
+    function worn(u, tone, line, long, phase) {
+      const body = long ? 0.44 : 0.46, arm = 0.125, d = long ? 1.14 : 0.74, dark = 0x8d8470
+      for (const s of [0, 1]) {
+        const x = u + s * (arm + body + 0.02)
+        hung(x, arm, long ? 0.5 : 0.56, tone, line, 1, 0.004, phase + s, s ? 0.03 : -0.03, 3)
+        b.box(x + arm / 2 + (s ? 0.03 : -0.03), line(x) - (long ? 0.5 : 0.56), 0.05, arm * 0.86, 0.035, 0.03, tone, null, 'base')
+      }
+      hung(u + arm + 0.01, body, d, tone, line, 1, 0.012, phase, 0, 6, long ? 0.34 : 0.1)
+      hung(u + arm + 0.01, body, d * 0.96, tone, line, -1, 0.012, phase + 2, 0, 4, long ? 0.34 : 0.1)
+      // The neck, open to the breast, and its band.
+      const c = u + arm + 0.01 + body / 2, y = line(c) - 0.012
+      b.face([c - 0.004, y - 0.21, 0.036], [c + 0.004, y - 0.21, 0.036], [c + 0.075, y, 0.022], [c - 0.075, y, 0.022], dark, 'base')
+      for (const s of [-1, 1]) b.rod([c + s * 0.078, y, 0.026], [c + s * 0.006, y - 0.21, 0.04], 0.007, tone, 4)
+      for (const k of [0.1, 0.9]) b.box(u + arm + body * k, line(u + arm + body * k) - 0.005, 0, 0.03, 0.11, 0.05, 0x9a7a52, [0, 0, (k - 0.5) * 0.3], 'wood')
+      return arm * 2 + body + 0.03
+    }
     function washing(x, y, z, turn) {
       b.local(x, y, z, turn, () => {
-        mark(b, 0, 1.3, 0, 1.5, notes.wash)
+        fronted(b, mark(b, 0, 1.3, 0, 1.5, notes.wash), true)
         const l = 3.2 + r() * 1.2
         for (const s of [-1, 1]) b.box((s * l) / 2, 0.98, 0, 0.08, 2.05, 0.08, 0x7d735f, [0, 0, s * 0.04], 'wood')
         b.rod([-l / 2, 1.96, 0], [0, 1.86, 0], 0.008, 0x8a7f66, 4)
         b.rod([0, 1.86, 0], [l / 2, 1.96, 0], 0.008, 0x8a7f66, 4)
         const line = (u) => 1.86 + 0.1 * abs(u) / (l / 2)
-        for (let u = -l / 2 + 0.4; u < l / 2 - 0.5; ) {
-          const w = 0.34 + r() * 0.5, d = 0.45 + r() * 0.65
+        // A shirt and a smock on every line, then sheets, bands and clouts.
+        let u = -l / 2 + 0.3
+        for (const long of r() < 0.5 ? [false, true] : [true, false]) u += worn(u, pick(linen), line, long, r() * 6) + 0.07
+        for (let first = true; u < l / 2 - 0.5; first = false) {
+          const w = min(l / 2 - 0.15 - u, first ? 0.7 + r() * 0.2 : 0.34 + r() * 0.5), d = first ? 1 + r() * 0.2 : 0.45 + r() * 0.65
           // Each piece hangs doubled over the line, the back fall shorter.
           const tone = pick(linen), back = d * (0.35 + 0.5 * r())
           const phase = r() * 6, sag = 0.035 + r() * 0.04, skew = (r() - 0.5) * 0.1
@@ -566,12 +586,24 @@ export function yards(context) {
     }
     function skeps(x, y, z, turn) {
       b.local(x, y, z, turn, () => {
-        mark(b, 0, 0.7, 0, 0.9, notes.skeps)
+        fronted(b, mark(b, 0, 0.7, 0, 0.9, notes.skeps))
         b.box(0, 0.45, 0, 1.7, 0.06, 0.42, 0x7d735f, null, 'wood')
         for (const s of [-1, 1]) b.box(s * 0.7, 0.21, 0, 0.07, 0.44, 0.36, 0x6d6251, null, 'wood')
         for (let i = -1; i <= 1; i++) {
-          b.ball(i * 0.52, 0.66, 0, 0.4, 0.4, 0.4, i ? 0xc9aa5e : 0xb99a52, null, 7)
-          b.box(i * 0.52, 0.52, 0.19, 0.07, 0.04, 0.03, 0x2a2118, null, 'base')
+          // Coils of straw, one on another, bound with split bramble.
+          const rows = 9, form = []
+          for (let k = 0; k < rows; k++) {
+            const v = (k + 0.5) / rows, w = 0.205 * Math.sqrt(Math.max(0.02, 1 - v ** 2.6))
+            for (const [t, out] of [[0.03, -0.012], [0.22, 0.001], [0.5, 0.006], [0.78, 0.001], [0.97, -0.012]]) form.push([(k + t) * 0.042, w + out])
+          }
+          b.lathe(i * 0.52, 0.48, 0, [...form, [rows * 0.042 + 0.006, 0]], i ? 0xb8975a : 0xa98a4e, 22)
+          for (let k = 0; k < 14; k++) {
+            const a = k * 0.449 + i, q = 0.202
+            b.rod([i * 0.52 + q * sin(a), 0.5, q * cos(a)], [i * 0.52 + q * 0.93 * sin(a + 0.05), 0.68, q * 0.93 * cos(a + 0.05)], 0.004, 0x7d6236, 4)
+          }
+          // The door is a gap in the lowest coil, over a sill.
+          b.box(i * 0.52, 0.505, 0.2, 0.085, 0.035, 0.035, 0x1c140d, null, 'base')
+          b.box(i * 0.52, 0.483, 0.25, 0.2, 0.012, 0.1, 0x8a7a62, null, 'wood')
         }
         for (const s of [-1, 1]) b.box(s * 0.85, 0.7, -0.28, 0.07, 1.45, 0.07, 0x6d6251, null, 'wood')
         b.box(0, 1.38, -0.02, 2.0, 0.04, 0.85, 0x75695a, [0.3, 0, 0], 'wood')

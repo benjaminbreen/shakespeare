@@ -57,7 +57,7 @@ export function clothe(rig, t, named, paint, cover = () => 'hair') {
   const nap = new Float32Array(B.count * 4)
   const flow = t.flow || (t.flow = lie(B))
   for (let i = 0; i < B.count; i++) {
-    nap.set(naps[bare[B.tags[i]] || cover(B.tags[i], B.pos[i * 3 + 1])], i * 4)
+    nap.set(naps[bare[B.tags[i]] || cover(B.tags[i], B.pos[i * 3 + 1], B.pos[i * 3], B.pos[i * 3 + 2])], i * 4)
     const c = paint(B.pos[i * 3], B.pos[i * 3 + 1], B.pos[i * 3 + 2], B.tags[i], B.norm[i * 3], B.norm[i * 3 + 1], B.norm[i * 3 + 2])
     // Darker in the creases and underneath, lighter along the back.
     const ao = 0.6 + 0.4 * B.ao[i]

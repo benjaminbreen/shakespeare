@@ -24,7 +24,7 @@ export function* catAtCheap(parent) {
   mesh.frustumCulled = false
   const shade = contact(parent, 0.2, 0.3)
   const [X, Z, , , height] = chests[0]
-  const c = { x: X + 0.28, y: height, z: Z + 0.04, yaw: 1.54, state: 'rest', jump: 0, look: 0, heed: null }
+  const c = { x: X + 0.28, y: height, z: Z + 0.04, yaw: 1.54, state: 'rest', jump: 0, look: 0, heed: null, body: sit }
   const perch = [c.x, c.z, height],
     off = [-2.04, Z - 0.17, 0]
   const route = [perch, off, [0.26, -30.34, 0], [1.54, -31.25, 0], [-0.83, -32.01, 0], off, perch]
@@ -78,6 +78,7 @@ export function* catAtCheap(parent) {
     c.state = !active ? (i === 2 ? 'stalk' : 'rest') : i === 3 || alert ? 'flee' : 'creep'
     const floor = active ? from[2] * (1 - progress) + y * progress : y
     c.y = floor + (flight ? progress * (1 - progress) * 1.3 : 0)
+    c.body = active ? prowl : sit
     sit.root.scale.setScalar(active ? tiny : sit.size)
     prowl.root.scale.setScalar(active ? prowl.size : tiny)
     if (active) {

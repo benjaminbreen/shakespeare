@@ -188,7 +188,7 @@ export default {
         bone.throat.position.y = bone.throat.rest.y - 0.0009 * beat
         blink -= dt
         if (blink < -0.45) blink = env.calm ? 1.6 + ctx.rng() : 3 + ctx.rng() * 5
-        const shut = blink < 0 ? sin(clamp(-blink / 0.45) * PI) : 0
+        const shut = this.cue ? this.cue.shut : blink < 0 ? sin(clamp(-blink / 0.45) * PI) : 0
         for (const d of [-1, 1]) {
           bone['lid' + d].rotation.z = -d * 1.05 * shut
           bone['lid' + d].position.y = bone['lid' + d].rest.y - 0.0014 * shut

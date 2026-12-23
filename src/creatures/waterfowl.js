@@ -15,7 +15,7 @@ const sides = [-1, 1]
 // ---- The mute swan.
 
 // [y, z, half width, height above, depth below] from the tail to the bill.
-const swanLine = [
+export const swanLine = [
   [0.115, -0.5, 0.012, 0.01, 0.012],
   [0.098, -0.42, 0.075, 0.045, 0.05],
   [0.072, -0.3, 0.138, 0.098, 0.115],
@@ -319,6 +319,8 @@ export function waterfowl(root, kind, most) {
     draw(birds, eye, facing = null) {
       let near = 0, far = 0
       for (const b of birds) {
+        // Another stands in for it (src/ideas/stages/understudy.js).
+        if (b.body?.root.userData.out) continue
         const dx = b.x - eye.x, dy = b.y - eye.y, dz = b.z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz)
         if (d > 170 || (facing && d > 6 && dx * facing.x + dy * facing.y + dz * facing.z < d * 0.2)) continue
         const fine = d < k.near

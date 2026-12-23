@@ -71,6 +71,7 @@ export function droves(root, plan) {
     end()
     const mesh = rig.bake(6)
     mesh.frustumCulled = true
+    for (const b of beasts) b.mates = beasts
     out = { route, kind, beasts, mesh, near: rig.near, man, s: at, v: 0, wait: 0, spread: 1, seed }
     // Lay the drove out along the road ahead of the drover.
     for (const b of beasts) {
@@ -112,6 +113,9 @@ export function droves(root, plan) {
     // the beasts go round it (below). Nor does someone standing in the way
     // for long: the drove edges on and people give way to beasts.
     for (const b of others) if (ahead(b.x, b.z, b.l) && !(plan.pass && b.speed < 0.05)) blocked = true
+    // Will is looking closely at one of them: they all stand.
+    const watched = beasts.some((b) => b.heed)
+    if (watched) blocked = true
     out.held = byPeople && !blocked ? (out.held || 0) + dt : 0
     out.why = blocked ? 'team' : byPeople ? 'person' : ''
     const pace = cattle ? 0.8 : 0.7
@@ -168,17 +172,29 @@ export function droves(root, plan) {
         dz = gz - b.z
       const d = hypot(dx, dz)
       const turn = angle(atan2(dx, dz) - b.a)
-      const want = d < 0.25 ? 0 : clamp(d * 0.9, 0, pace * (b.hurry || 1.6)) * clamp(1 - abs(turn) / 2.2)
-      if (d > 0.25) b.a += clamp(turn, -dt * 2, dt * 2)
+      const eye = b.heed
+      b.heed = null
+      let shift = 0
+      if (b.cue?.face !== undefined) {
+        const round = angle(b.cue.face - b.a)
+        b.a += clamp(round * 3, -1.3, 1.3) * dt
+        shift = 0.22 * clamp(abs(round) * 4)
+      }
+      const want = d < 0.25 || watched ? 0 : clamp(d * 0.9, 0, pace * (b.hurry || 1.6)) * clamp(1 - abs(turn) / 2.2)
+      if (d > 0.25 && !watched) b.a += clamp(turn, -dt * 2, dt * 2)
       b.v += (want - b.v) * clamp(dt * 2)
       b.x += sin(b.a) * b.v * dt
       b.z += cos(b.a) * b.v * dt
       // A beast left standing puts its head down to graze.
-      b.graze = b.v < 0.1 && out.v < 0.1 ? 1 : 0
+      b.graze = b.v < 0.1 && out.v < 0.1 && !eye ? 1 : 0
       const m = b.m
       m.root.position.set(b.x, plan.ground(b.x, b.z), b.z)
       m.root.rotation.y = b.a
-      walk(m, t, dt, b.v, b.graze, 0.3 * sin(t * 0.3 + b.kick) ** 5)
+      const look = eye ? clamp(angle(atan2(eye[0] - b.x, eye[2] - b.z) - b.a), -0.8, 0.8) : 0.3 * sin(t * 0.3 + b.kick) ** 5
+      b.look = (b.look || 0) + (look - (b.look || 0)) * clamp(dt * 3)
+      walk(m, t, dt, max(b.v, shift), b.graze, b.look)
+      if (b.cue?.sound && emit) emit(b.cue.sound, { x: b.x, z: b.z })
+      if (b.cue) b.cue.sound = null
       Object.assign(b.box, { x: b.x, z: b.z, a: b.a, w: (cattle ? 0.3 : 0.2) * m.size, l: (cattle ? 0.85 : 0.42) * m.size, speed: b.v })
       movers.push(b.box)
       if (emit && hypot(b.x - will.x, b.z - will.z) < 18 && r() < dt * (cattle ? 0.02 : 0.06)) emit(cattle ? 'low' : 'bleat', { x: b.x, z: b.z })
@@ -242,7 +258,7 @@ export function droves(root, plan) {
     },
     things(cards) {
       if (!out) return []
-      const list = out.beasts.map((b) => ({ x: b.x, y: (out.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: out.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, thing: out.kind === 'cattle' ? cards.cattle : cards.sheep }))
+      const list = out.beasts.map((b) => ({ x: b.x, y: (out.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: out.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, body: b.m, beast: b, thing: out.kind === 'cattle' ? cards.cattle : cards.sheep }))
       if (out.man.visible) list.push({ x: owner.x, y: 1.0, z: owner.z, r: 0.3, tall: 0.75, thing: cards.drover })
       return list
     },

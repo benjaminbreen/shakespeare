@@ -4,7 +4,8 @@
 // them.
 import * as T from 'three'
 
-import { Skin, sweep, hug, patch, feather, bead, mix, chance, smooth, lerp } from './plumage.js'
+import { Skin, sweep, hug, patch, feather, bead, lay, mix, chance, smooth, lerp } from './plumage.js'
+import { henNear, gooseNear } from './fowl.js'
 
 const { sin, cos, PI, max, min, abs, floor } = Math
 const sides = [-1, 1]
@@ -58,7 +59,7 @@ const henCoats = [
   { body: 0x84654c, dark: 0x33261d, hackle: 0xa0824f, tail: 0x1c1816, speckle: 0x3a2c22 },
 ]
 // [y, z, half width, height above, depth below], standing.
-const henLine = [
+export const henLine = [
   [0.225, -0.115, 0.006, 0.006, 0.008],
   [0.215, -0.1, 0.03, 0.024, 0.03],
   [0.193, -0.066, 0.056, 0.04, 0.062],
@@ -183,8 +184,9 @@ function once(key, make) {
   return shared.get(key)
 }
 
-export function hen(rig, r) {
-  const which = floor(r() * henCoats.length), cock = chance(r() * 97) < 0.12
+// `lead` makes it the cock of its flock, or not; left out, one in eight is.
+export function hen(rig, r, lead = null) {
+  const which = floor(r() * henCoats.length), odds = chance(r() * 97) < 0.12, cock = lead ?? odds
   const size = (cock ? 1.22 : 1) * (0.92 + r() * 0.18)
   const look = floor(r() * 3)
   const k = once('hen' + which + cock + look, () => henBody(henCoats[which], cock, look * 31))
@@ -201,7 +203,9 @@ export function hen(rig, r) {
     leg(rig, hip, s, { x: 0.027, y: 0.12, z: -0.004, r: 0.0052, color: which === 2 ? 0x6a665c : 0xb39a5a, toe: 0.036 })
     return hip
   })
-  return { kind: 'hen', pose: birdPose, root, body, neck, head, legs, wings, size, low: 0.17, speed: 0.35, run: 2.6, reach: 0.25, bird: true }
+  // The same bird made with more care, for a close look: see fowl.js.
+  const again = (rig) => henNear(rig, { coat: henCoats[which], black: which === 2, cock, size, seed: look * 31 + which })
+  return { kind: 'hen', cock, again, named: { body, neck, head, wingR: wings[0], wingL: wings[1], legR: legs[0], legL: legs[1] }, pose: birdPose, root, body, neck, head, legs, wings, size, low: 0.17, speed: 0.35, run: 2.6, reach: 0.25, bird: true }
 }
 
 // ---- Geese.
@@ -213,7 +217,7 @@ const gooseCoats = [
   { back: 0x857d71, edge: 0xcfc7b8, body: 0xe5dfd3, neck: 0xe2dbcd, belly: 0xece7dc, saddle: true },
   { back: 0x746c61, edge: 0xb9b1a3, body: 0x9a9286, neck: 0x7d7469, belly: 0xddd7ca },
 ]
-const gooseLine = [
+export const gooseLine = [
   [0.315, -0.29, 0.008, 0.008, 0.01],
   [0.302, -0.25, 0.05, 0.034, 0.042],
   [0.282, -0.17, 0.092, 0.066, 0.085],
@@ -292,7 +296,8 @@ export function goose(rig, r) {
     leg(rig, hip, s, { x: 0.052, y: 0.18, z: -0.01, r: 0.0092, color: 0xa5643c, toe: 0.066, web: true })
     return hip
   })
-  return { kind: 'goose', pose: birdPose, root, body, neck, upper, head, legs, wings, size, low: 0.26, speed: 0.4, run: 1.8, reach: 0.35, bird: true }
+  const again = (rig) => gooseNear(rig, { coat: gooseCoats[which], size, seed: look * 17 + which })
+  return { kind: 'goose', again, named: { body, neck, upper, head, wingR: wings[0], wingL: wings[1], legR: legs[0], legL: legs[1] }, pose: birdPose, root, body, neck, upper, head, legs, wings, size, low: 0.26, speed: 0.4, run: 1.8, reach: 0.35, bird: true }
 }
 
 // ---- Moving.

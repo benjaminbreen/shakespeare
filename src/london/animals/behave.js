@@ -287,7 +287,7 @@ export function behaviour({ map, traffic, droves, pets, cats, stock, smith, emit
       const dw = hypot(will.x - hx, will.z - hz)
       if (mastiff.roused && dw > 4.6) {
         mastiff.roused = false
-        task(mastiff, [hx, hz], 0.8, 3, 'settle', { near: 0.3 })
+        task(mastiff, [hx, hz], 0.8, 3, 'settle', { near: 0.95 })
         note('mastiff quiet')
       }
       if (dw < 3.8 && !(mastiff.task && mastiff.task.mode === 'guard' && t < mastiff.task.until)) {

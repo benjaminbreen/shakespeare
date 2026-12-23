@@ -99,7 +99,9 @@ export function sheets(rig) {
 // Eyes with their lids, nostrils, and the line of the mouth, on the head
 // bone. `f` is the body's field, `toHead` and `headRest` the head's frame,
 // `s` its size, `look(x, y, z)` the coat's colour at a point of the model.
+// Returns what lids(), below, needs to know of each eye.
 export function face(sheet, { f, head, headRest, s, skin, look, light }) {
+  const eyes = []
   const v = new T.Vector3()
   const H = (x, y, z) => v.set(x * s, y * s, z * s).applyMatrix4(headRest).toArray()
   const way = (x, y, z) => v.set(x, y, z).transformDirection(headRest).toArray()
@@ -132,6 +134,7 @@ export function face(sheet, { f, head, headRest, s, skin, look, light }) {
     // corner drawn down.
     const upper = (t) => (0.0118 * pow(1 - t * t, 0.62) + 0.0015 * t) * s
     const lower = (t) => (-0.0074 * pow(1 - t * t, 0.8) + 0.0015 * t) * s
+    eyes.push({ c: eye, u, w, n, r, long, upper, lower, coat: blend(skin, coat, 0.55) })
     const ball = [0, 0.3, 0.62, 1].map((g) =>
       cols.map((t) => {
         const c = lerp(lower(t), upper(t), g)
@@ -151,7 +154,8 @@ export function face(sheet, { f, head, headRest, s, skin, look, light }) {
         cols.map((t) => ({ p: place(t * long * 1.12, edge(t) + top * 0.0085 * s, 0.0036 * s), c: blend(skin, coat, 0.7), b })),
         cols.map((t) => {
           const from = place(t * long * 1.38, edge(t) + top * wide * s, 0)
-          return { p: add(cast(add(from, n, -0.03), n), n, -0.0035), c: coat, b }
+          const p = add(cast(add(from, n, -0.03), n), n, -0.0035)
+          return { p, c: light ? coat : look(...p), b }
         }),
       ]
       sheet.grid(rows, { nap: 'bare', out: n })
@@ -202,6 +206,38 @@ export function face(sheet, { f, head, headRest, s, skin, look, light }) {
     [1, -1].map((g) => line.map(({ p, d, thin }) => ({ p: p.map((x, i) => x + up[i] * g * 0.0022 * s * (1.1 - 0.7 * thin) + d[i] * 0.0022), c: dark, b, n: d }))),
     { nap: 'bare' },
   )
+  return eyes
+}
+
+// Upper lids that come down, for a horse seen close (src/ideas/stages/). Each
+// is a piece of the ball of the eye, a little larger, that turns about the
+// line from corner to corner; open, it lies under the fold of the brow.
+// Returns one shut(k) for each eye: 0 open, 1 closed.
+export function lids(rig, sheet, eyes, head, headRest) {
+  const back = headRest.clone().invert()
+  return eyes.map(({ c, u, w, n, r, long, upper, lower, coat }) => {
+    const bone = new T.Bone()
+    head.add(bone)
+    bone.position.set(...c).applyMatrix4(back)
+    rig.bind(bone, new T.Matrix4().makeTranslation(...c).multiply(new T.Matrix4().extractRotation(headRest)))
+    const cols = Array.from({ length: 11 }, (_, k) => (k / 10) * 2 - 1), R = r + 0.0004
+    sheet.grid(
+      [0, 0.12, 0.4, 0.7, 1].map((g) => cols.map((t) => {
+        const a = t * long, y = lerp(lower(t) - 0.0006, upper(t), g), d = sqrt(max(0, R * R - a * a - y * y))
+        return { p: c.map((x, i) => x + u[i] * a + w[i] * y + n[i] * d), c: shade(coat, g === 0 ? 0.45 : g < 0.2 ? 0.8 : 1), b: [[bone, 1]], n: c.map((_, i) => u[i] * a + w[i] * y + n[i] * d) }
+      })),
+      { nap: 'bare', out: n },
+    )
+    const axis = new T.Vector3(...u).transformDirection(back), up = new T.Vector3(...n).cross(new T.Vector3(...w)).dot(new T.Vector3(...u)) > 0 ? 1 : -1
+    const far = (upper(0) - lower(0)) / r
+    const shut = (k) => {
+      bone.quaternion.setFromAxisAngle(axis, up * far * (1 - k))
+      // Quite open, it is not there: the brow is too thin to hide it.
+      bone.scale.setScalar(k < 0.35 ? 1e-4 : 1)
+    }
+    shut(0)
+    return shut
+  })
 }
 
 // An ear: a leaf rolled into a cup, open to the front, closed at the base,

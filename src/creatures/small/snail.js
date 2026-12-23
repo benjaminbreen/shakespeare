@@ -175,8 +175,9 @@ export default {
       doing: 'crawling',
       step(t, dt, env) {
         // About a millimetre a second, turning round at the end of the leaf.
-        const turning = abs(heading - (way > 0 ? 0 : PI)) > 0.01
-        if (turning) heading = clamp(heading + way * -dt * 0.16, 0, PI)
+        const turning = abs(heading - (way > 0 ? 0 : PI)) > 0.01, cue = this.cue
+        if (cue && !turning) z += 0
+        else if (turning) heading = clamp(heading + way * -dt * 0.16, 0, PI)
         else {
           z += way * dt * (env.calm ? 0.0006 : 0.0012)
           if (z * way > 0.038) way = -way
@@ -194,8 +195,14 @@ export default {
           next = t + (env.calm ? 5 : 9) + ctx.rng() * 6
           out = ctx.rng() < 0.5 ? -1 : 1
         }
-        drawn = max(0, drawn - dt)
+        drawn = cue ? 0 : max(0, drawn - dt)
+        // Touched, all four go in at once and he shrinks into his shell.
+        const touched = cue?.pull || 0
         const pull = drawn > 0 ? ease(2.4, 1.7, drawn) * ease(0, 1.1, drawn) : 0
+        bone.body.scale.z *= 1 - 0.13 * touched
+        bone.body.scale.x = 1 + 0.05 * touched
+        bone.shell.position.y = bone.shell.rest.y - 0.0022 * touched
+        bone.shell.position.z = bone.shell.rest.z + 0.004 * touched
         const feel = env.calm ? 1.8 : 1
         for (const h of made.horns) {
           const a = bone[h.name + 'a'], b = bone[h.name + 'b']
@@ -204,13 +211,19 @@ export default {
           a.rotation.x = feel * 0.14 * sin(p * 1.3 + h.side)
           b.rotation.y = feel * 0.16 * sin(p * 1.9)
           b.rotation.x = feel * 0.2 * sin(p * 1.1 + 2)
-          const k = h.side === out ? pull * (h.long ? 1 : 0.6) : env.calm ? pull * 0.5 : 0
+          const k = max(touched, h.side === out ? pull * (h.long ? 1 : 0.6) : env.calm ? pull * 0.5 : 0)
           a.scale.setScalar(1 - 0.82 * k)
           b.scale.setScalar(1 - 0.5 * k)
         }
         this.doing = turning ? 'turning round' : pull > 0.3 ? 'drawing in a horn' : env.calm ? 'feeling about' : 'crawling'
         placed(group, [0, 0.016, z], this.centre)
         this.face = group.rotation.y + heading
+      },
+      // Where the tip of one of the long horns is.
+      horn(side, to) {
+        const b = bone['up' + side + 'b']
+        b.updateWorldMatrix(true, false)
+        return to.set(side * 0.0024, 0.0055, 0.006).applyMatrix4(b.matrixWorld)
       },
       dispose: () => trail.dispose(),
     }

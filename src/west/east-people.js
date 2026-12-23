@@ -4,7 +4,7 @@ import { bridgeZ } from '../bridge/plan.js'
 // A small company for the lanes beyond the old market. These routes
 // leave the centres of the three long streets and the gateway free.
 import { Group, MathUtils } from 'three'
-import { distant } from '../town/distant.js'
+import { distant, leftOut } from '../town/distant.js'
 import { makePerson } from '../players.js'
 import { resident } from '../town/folk.js'
 import { contact } from '../inn.js'
@@ -184,7 +184,7 @@ export function eastPeople(root, seed) {
     for (const s of company) {
       if (!s.open) continue
       const near = s.actor && s.dist < 12.5
-      if (s.actor) s.actor.root.visible = s.shade.visible = !!near
+      if (s.actor) s.actor.root.visible = s.shade.visible = !!near && !leftOut(s)
       if (!near) {
         if (s.dist < 58) far.push(s)
         continue

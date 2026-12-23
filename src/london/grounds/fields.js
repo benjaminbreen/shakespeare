@@ -7,6 +7,7 @@
 // the archers shot, the tenters stood and the windmills turned on the
 // mounds.
 import { linen } from '../../places/line-cloth.js'
+import { fronted } from '../../things/labels.js'
 import { colour, note, patch, blot, mound, post, railing, hedge, laid, tub, cord, shed, sides, shade, basket } from './kit.js'
 
 const { sin, cos, PI, floor, hypot, atan2, abs } = Math
@@ -147,18 +148,20 @@ function* bleachGround(S, r) {
           return [last[0] + (top[0] - last[0]) * f, last[1] + (top[1] - last[1]) * f - sin(PI * f) * 0.12, last[2] + (top[2] - last[2]) * f]
         }
         const span = hypot(top[0] - last[0], top[2] - last[2])
-        for (let t = 0.3; t < span - 0.9; t += 1.1 + r() * 0.4) {
-          const shirt = r() < 0.4
+        // By turns a sheet, a shirt and a smock.
+        let turn = i
+        for (let t = 0.3; t < span - 0.9; t += 0.25 + r() * 0.3) {
+          const kind = turn++ % 3, shirt = kind > 0
           const w = shirt ? 0.8 : 0.7 + r() * 0.5
           if (t + w > span - 0.2) break
-          linen(S.b, curve, t, w, shirt ? 0.75 : 0.9 + r() * 0.4, r() < 0.8 ? colour.linen : colour.holland, colour.lockram, shirt)
+          linen(S.b, curve, t, w, kind === 2 ? 1.12 : shirt ? 0.78 : 1 + r() * 0.3, r() < 0.8 ? colour.linen : colour.holland, colour.lockram, shirt)
           t += w
         }
       }
       last = top
     }
   }
-  S.mark(0, S.y(0, D / 2 - 2) + 1.5, D / 2 - 2, 2.5, notes.lines)
+  for (const s of [-1, 1]) fronted(S.b, S.mark((s * W) / 3.4, S.y((s * W) / 3.4, D / 2 - 1.5) + 1.35, D / 2 - 1.5, 1.5, notes.lines), true)
   yield
   // The laundresses' gear: a buck tub, a basket and a beetle.
   const u = W / 2 - 1.5, v = -D / 2 + 1.5, y = S.y(u, v)

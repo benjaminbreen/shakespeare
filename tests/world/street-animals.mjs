@@ -166,6 +166,36 @@ try {
   assert.ok(away > 1, `Will could not walk after getting down (${away.toFixed(2)} m)`)
   game.log(`walked ${walked.toFixed(2)} m/s, rode 30 m in ${took} s, at most ${fastest.toFixed(2)} m/s`)
 
+  // Hens, geese and pigs put out of their yard by a fright walk back to it:
+  // none is ever farther on, from one frame to the next, than it can run.
+  await game.at(162, -127, 0)
+  await game.seconds(1)
+  const leaps = await game.page.evaluate(async () => {
+    const stock = window.streetAnimals.city.parts.stock.animals.filter((a) => !a.off), out = []
+    let strayed = 0
+    for (const a of stock) {
+      const [x0, x1, z0, z1] = a.area, way = Math.atan2(x1 - x0, 0)
+      a.x = x1
+      a.goal = [x1 + 2 * Math.sin(way), a.z + 2 * Math.cos(way)]
+      a.mode = 'flee'
+      a.until = 1e9
+    }
+    for (let f = 0; f < 240; f++) {
+      if (f === 90) for (const a of stock) a.until = 0
+      const was = stock.map((a) => [a.x, a.z])
+      window.advance()
+      stock.forEach((a, i) => {
+        if (a.x > a.area[1] + 0.4) strayed++
+        const d = Math.hypot(a.x - was[i][0], a.z - was[i][1])
+        if (d > 0.2) out.push(a.kind + ' went ' + d.toFixed(2) + ' m in a frame')
+      })
+      if (f % 40 === 0) await new Promise((r) => setTimeout(r, 0))
+    }
+    return { out, strayed, n: stock.length }
+  })
+  assert(leaps.n > 3 && leaps.strayed > 0, 'No animal was put out of its yard: ' + JSON.stringify(leaps).slice(0, 200))
+  assert.deepEqual(leaps.out.slice(0, 5), [])
+
   assert.deepEqual(problems, [], problems.slice(0, 12).join('\n'))
   game.log(`seen near Will at most: ${JSON.stringify(seen)}`)
   console.log('Street animals appear near Will, keep off walls, keep within budget and are let go when he leaves.')

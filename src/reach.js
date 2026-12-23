@@ -1486,6 +1486,10 @@ export function makeReach(scene, real = false) {
   return finishBuild(prepareReach(scene, real))
 }
 
+// The wherries under way, each with its waterman and his fare, for whoever
+// stops on the bank to watch one (src/ideas/sky.js).
+export const underWay = []
+
 // The same, a part at a time, for the game as it opens.
 // `call(name, at)` makes a sound for the birds. The update takes Will, when
 // he is in the water, as { x, z } in these numbers.
@@ -1530,6 +1534,7 @@ export function* prepareReach(scene, real = false, call = null) {
   // The craft at the stairs and in the Pool, and the birds.
   let life = null
   if (real) {
+    underWay.splice(0, 9, ...positions.filter((b) => b.speed && b.lane !== 1).map((b) => b.mesh))
     const fleet = moorings(scene)
     const register = { next: positions.length + 1 }
     fleet.settle(0, register)

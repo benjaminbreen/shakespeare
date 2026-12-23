@@ -1,7 +1,7 @@
 // A dor beetle walking: black with a blue sheen, grooved wing cases that it
 // lifts now and then.
 import * as T from 'three'
-import { Model, skinned, surf, rod, ball, limb, shade, mix, chance, lumps, ease, clamp, lerp, wander, placed, tau } from './kit.js'
+import { Model, blade, pictureSteps, fromLine, skinned, surf, rod, ball, limb, shade, mix, chance, lumps, ease, clamp, lerp, wander, placed, tau } from './kit.js'
 
 const { sin, cos, PI, max, min, hypot, abs } = Math
 
@@ -89,6 +89,15 @@ function* beetle() {
   return { ...m.done(), legs }
 }
 
+// Brown glass, with a few strong veins that fork.
+function* wingPicture() {
+  const veins = [[[0, 0.8], [0.3, 0.92], [0.72, 0.84], [0.98, 0.45]], [[0, 0.78], [0.35, 0.72], [0.7, 0.5], [0.86, 0.14]], [[0.2, 0.75], [0.45, 0.45], [0.56, 0.12]], [[0.05, 0.75], [0.24, 0.45], [0.3, 0.22]], [[0.52, 0.86], [0.7, 0.66], [0.94, 0.4]]]
+  return yield* pictureSteps(96, (u, v) => {
+    const d = min(...veins.map((p) => fromLine(u, v, p))), k = ease(0.024, 0.008, d)
+    return [150 - 84 * k, 104 - 62 * k, 58 - 34 * k, 86 + 130 * k + 24 * lumps(u * 9, v * 9, 2)]
+  })
+}
+
 export default {
   look: 'beetle',
   thing: {
@@ -105,14 +114,26 @@ export default {
   *build() {
     const made = yield* beetle()
     yield
-    return { beetle: made, sheen: new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, specular: 0x5a74e0, shininess: 38, emissive: 0x030308 }) }
+    const wing = blade([[0.0006, 0], [0.008, 0.0024], [0.019, 0.0004], [0.0262, -0.0065], [0.022, -0.0122], [0.011, -0.0098], [0.002, -0.0042]].map(([x, z]) => [x * BIG, z * BIG]), [0.0008, 0], [0, -0.013 * BIG, 0.027 * BIG, 0.003 * BIG], { camber: 0.0014 })
+    const map = yield* wingPicture()
+    return { beetle: made, wing, map, glass: new T.MeshPhongMaterial({ map, transparent: true, depthWrite: false, side: T.DoubleSide, specular: 0xb89a70, shininess: 60 }), sheen: new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, specular: 0x46549a, shininess: 34, emissive: 0x030308 }) }
   },
   make(made, ctx) {
     const group = new T.Group()
     group.position.set(ctx.x, ctx.y, ctx.z)
     const { mesh, bone } = skinned(made.beetle, made.sheen)
     const creature = new T.Group()
-    creature.add(mesh, shade(0.016, 0.022, 0.0005))
+    const under = shade(0.016, 0.022, 0.0005)
+    creature.add(mesh, under)
+    const wings = [-1, 1].map((d) => {
+      const hinge = new T.Group(), w = new T.Mesh(made.wing, made.glass)
+      hinge.position.set(...at([d * 0.0016, 0.0088, 0.0012]))
+      w.scale.x = d
+      hinge.add(w)
+      hinge.visible = false
+      creature.add(hinge)
+      return { hinge, d }
+    })
     group.add(creature)
     const w = wander(ctx, 0.35, { turn: 2, rest: [0.8, 4] })
     let lift = 0, next = 3 + ctx.rng() * 5
@@ -128,10 +149,23 @@ export default {
           lift = 2.2
           next = t + (env.calm ? 4 : 8) + ctx.rng() * 7
         }
+        const cue = this.cue
         lift = max(0, lift - dt)
-        const open = lift ? ease(2.2, 1.7, lift) * ease(0, 0.6, lift) : 0
-        w.go(dt, open || env.calm ? 0 : 0.016)
-        creature.position.set(w.x, w.y, w.z)
+        const open = cue ? cue.open || 0 : lift ? ease(2.2, 1.7, lift) * ease(0, 0.6, lift) : 0
+        w.go(dt, cue ? (cue.walk ? 0.016 : 0) : open || env.calm ? 0 : 0.016)
+        // Up off the ground, when it is to be seen to fly.
+        const up = cue?.up || 0, sway = up * 0.1
+        creature.position.set(w.x + 0.004 * up * sin(t * 1.9), w.y + 0.055 * up + 0.004 * up * sin(t * 2.7), w.z)
+        creature.rotation.x = -0.35 * up
+        creature.rotation.z = sway * sin(t * 2.3)
+        under.position.y = 0.0005 - 0.05 * up
+        for (const { hinge, d } of wings) {
+          hinge.visible = open > 0.2
+          // Unfolded from behind, then beating too fast to follow.
+          const out = ease(0.2, 0.95, open), beat = ease(0.7, 1, open)
+          hinge.scale.setScalar(0.45 + 0.55 * out)
+          hinge.rotation.set(0.12 * out, d * 1.25 * (1 - out), d * (0.25 + beat * 0.62 * sin(t * 61 + d * 0.3)), 'YXZ')
+        }
         creature.rotation.y = w.a
         const buzz = open > 0.8 ? 0.02 * sin(t * 50) : 0
         for (const d of [-1, 1]) bone['case' + d].rotation.set(-0.3 * open, -d * 0.25 * open, -d * (0.55 * open + buzz))

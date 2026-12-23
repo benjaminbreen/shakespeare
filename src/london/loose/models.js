@@ -8,7 +8,7 @@ import { Frame, stocks, mul } from '../../places/craft.js'
 import { baleModel, caskModel, crateModel } from '../../places/street-cargo.js'
 import { contact } from '../../inn.js'
 
-const { sin, cos, PI, floor } = Math
+const { sin, cos, PI, floor, abs, hypot, max, round } = Math
 const sides = [-1, 1]
 
 // Bake a Frame into one geometry with vertex colours. Pieces made in any
@@ -100,11 +100,35 @@ function football(b) {
   for (let i = 0; i < 4; i++)
     b.cyl(0, 0, 0, 1.012, 1.012, 0.035, 0x4a3220, 16, [PI / 2, (i * PI) / 4, 0], 'base')
   for (let i = -2; i <= 2; i++) b.box(i * 0.11, 0.99, 0, 0.04, 0.05, 0.28, 0xd8c49c, null, 'base')
+  // Prints in dried mud, a sole and a heel, from both sides’ boots.
+  // Each is laid on the leather in small pieces, so that it is flat to it.
+  const inSole = (x, y) => (y > -0.16 ? hypot(x / (0.2 + 0.05 * sin((y + 0.16) * 3.4)), (y - 0.2) / 0.38) < 1 : y < -0.24 && hypot(x / 0.17, (y + 0.36) / 0.13) < 1)
+  const step = 0.026
+  for (let i = 0; i < 5; i++) {
+    const turn = i * 1.257 + 0.4, up = [0.3, -0.2, 0.12, 0, 0.42][i], lean = [0.35, -0.5, 0.2, 2.8, -0.2][i], tone = i % 2 ? 0x9c8660 : 0x3a2a1c
+    const at = (x, y) => {
+      const p = x * cos(lean) - y * sin(lean), q = x * sin(lean) + y * cos(lean) + up, a = turn + p / max(0.4, cos(q))
+      return [1.012 * cos(q) * sin(a), 1.012 * sin(q), 1.012 * cos(q) * cos(a)]
+    }
+    for (let x = -0.27; x < 0.27; x += step)
+      for (let y = -0.52; y < 0.6; y += step) {
+        // Bare lines where the hobnails and the welt kept the mud off.
+        const n = round((y + 0.6) / step)
+        if (!inSole(x + step / 2, y + step / 2) || (n % 4 === 0 && abs(x) < 0.12)) continue
+        b.face(at(x, y), at(x + step, y), at(x + step, y + step), at(x, y + step), mul(tone, 0.9 + 0.2 * abs(sin(x * 91 + y * 57))), 'base')
+      }
+  }
 }
 // A bowl turned flatter on its sides. Its axis is local x.
 function bowl(b) {
-  b.ball(0, 0, 0, 1.62, 2, 2, 0xffffff, null, 12)
-  for (const s of sides) b.cyl(s * 0.8, 0, 0, 0.22, 0.22, 0.03, 0xe8d8b0, 10, [0, 0, PI / 2], 'wood')
+  b.ball(0, 0, 0, 1.72, 2, 2, 0xffffff, null, 20)
+  // The flat on each side, two turned rings, and a disc of bone let in.
+  for (const s of sides) {
+    b.cyl(s * 0.79, 0, 0, 0.42, 0.42, 0.05, 0xd8d0c4, 20, [0, 0, PI / 2])
+    b.cyl(s * 0.8, 0, 0, 0.33, 0.33, 0.05, 0x4a3a2c, 20, [0, 0, PI / 2])
+    b.cyl(s * 0.81, 0, 0, 0.29, 0.29, 0.05, 0xd8d0c4, 20, [0, 0, PI / 2])
+    b.cyl(s * 0.82, 0, 0, 0.13, 0.13, 0.05, 0xf4ecd6, 14, [0, 0, PI / 2], 'base')
+  }
 }
 function jack(b) {
   b.ball(0, 0, 0, 2, 2, 2, 0xf0e8d4, null, 10)

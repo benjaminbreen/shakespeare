@@ -460,10 +460,11 @@ void main(){
     light=mix(light,sum/n,smoothstep(.3,1.,clear));
   }
   if(lift>0.){
-    // More where it is dark, and round the middle of the picture.
+    // Only where it is dark, and round the middle of the picture. What is
+    // lit already is left as it is, or a face by a lantern would shine.
     vec2 q=tex-vec2(.5,.56);
-    float dark=1.-smoothstep(.0,.62,dot(light,vec3(.24,.68,.08)));
-    light*=1.+lift*(.35+.65*dark)*(1.-.6*smoothstep(.05,.8,here.a))*(1.-smoothstep(.04,.42,dot(q,q)));
+    float dark=1.-smoothstep(.0,.2,dot(light,vec3(.24,.68,.08)));
+    light*=1.+lift*dark*(1.-.6*smoothstep(.05,.8,here.a))*(1.-smoothstep(.04,.42,dot(q,q)));
   }
   vec3 c=sqrt(light);
   if(hush>0.){

@@ -283,7 +283,8 @@ export function survey(ctx) {
     const door = doorway(lot.model)
     const across = [cos(f.a), -sin(f.a)]
     const put = (u, y, out, high, kind) =>
-      list.push({ x: f.x + sin(f.a) * out + across[0] * u, z: f.z + cos(f.a) * out + across[1] * u, y: f.y + y, a: f.a, high, kind, lot })
+      // `free` is the way along it that has room, for something beside a cat.
+      list.push({ free: lot.seed & 1 ? [across[0], across[1]] : [-across[0], -across[1]], x: f.x + sin(f.a) * out + across[0] * u, z: f.z + cos(f.a) * out + across[1] * u, y: f.y + y, a: f.a, high, kind, lot })
     if (door.shop && door.end - door.start > 1.2) {
       const end = lot.seed & 1 ? door.start + 0.1 : door.end - 0.1
       put(end, 1.05, 0.44, false, 'board')

@@ -106,7 +106,8 @@ export function thinning(mesh, top, bodies) {
       const d = hypot(root.position.x - x, root.position.z - z) / max(0.01, long * root.scale.x)
       // 0 not drawn, 1 whole, 2 gathered. A little give at each border, so
       // that an animal standing on one does not change to and fro.
-      let level = root.scale.x < 1e-3 || d > GONE * (b.level ? 1.05 : 0.95) ? 0 : d > FAR * (b.level === 2 ? 0.9 : 1.1) ? 2 : 1
+      // `out`: another stands in for it (src/ideas/stages/understudy.js).
+      let level = root.userData.out || root.scale.x < 1e-3 || d > GONE * (b.level ? 1.05 : 0.95) ? 0 : d > FAR * (b.level === 2 ? 0.9 : 1.1) ? 2 : 1
       if (level === 2 && !b.few) {
         // One in a frame, so that no frame is held up.
         if (made) level = 1

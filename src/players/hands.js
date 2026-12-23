@@ -132,6 +132,12 @@ export function fingers(rig, wrist, side, skin, scale, fine) {
   })
   blend(thumb, wrist, (y) => ramp(y, -0.018, 0.009))
 
+  return grasping(joints, thumb, side)
+}
+
+// How a hand closes: `curl` bends the fingers, `spread` parts them and
+// `paper` lays them flat to hold a sheet.
+export function grasping(joints, thumb, side) {
   // Across a sheet the fingertips must lie in one plane. The short
   // outside finger extends a little further and the thumb opposes them.
   const flat = [0.363, 0.404, 0.36, 0.16]

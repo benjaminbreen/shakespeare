@@ -17,7 +17,7 @@ const across = new Vector3(1, 0, 0)
 // way the elbow points, `fingers` where the hand points and `palm` which
 // way its inside faces, all for the right-hand side and mirrored for the
 // left. The pose is blended over whatever the arm was doing.
-function place(limb, amount, at, out, fingers, palm) {
+export function place(limb, amount, at, out, fingers, palm) {
   const { shoulder, elbow, wrist, d } = limb
   const a = elbow.position.length(), b = wrist.position.length()
   aim.set(at[0] * d, at[1], at[2]).sub(shoulder.position)

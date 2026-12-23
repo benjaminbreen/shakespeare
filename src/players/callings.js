@@ -51,7 +51,7 @@ export const callings = [
   // Selling in the street.
   ['Huckster', 'f', 'poor', { city: 5, east: 4, bank: 5 }, [18, 34, 64], { gear: 'purse', carry: { basket: 4 }, apron: 'linen' }],
   ['Fishwife', 'f', 'poor', { bank: 5, city: 3, east: 3 }, [20, 36, 62], { gear: 'knife', carry: { basket: 3 }, apron: 'linen', work: true, hour: { morning: 2, night: 0.2 } }],
-  ['Countrywoman', 'f', 'poor', { city: 5, east: 3, bank: 2, village: 6 }, [18, 34, 62], { gear: 'purse', carry: { basket: 4 }, hats: { broad: 6, felt: 2, kerchief: 2 }, hour: { morning: 2.5, evening: 0.6, night: 0.05 } }],
+  ['Countrywoman', 'f', 'poor', { city: 5, east: 3, bank: 2, village: 6 }, [18, 34, 62], { gear: 'purse', carry: { basket: 4 }, hats: { broad: 3, felt: 2, kerchief: 4, coif: 2 }, hour: { morning: 2.5, evening: 0.6, night: 0.05 } }],
   ['Milkmaid', 'f', 'poor', { village: 6, city: 2, east: 2, bank: 1 }, [15, 20, 32], { carry: { pail: 1 }, apron: 'linen', hats: { kerchief: 3, coif: 3, broad: 2 }, hour: { morning: 3, noon: 0.5, night: 0 } }],
   // The river side.
   ['Waterman', 'm', 'poor', { bank: 14, city: 2, east: 1 }, [17, 30, 60], { kind: 'waterman', work: true, gear: 'knife', carry: { oar: 1, none: 3 }, hats: { bonnet: 5, felt: 3, flat: 1 } }],
@@ -66,9 +66,9 @@ export const callings = [
   ['Ostler', 'm', 'poor', { bank: 3, east: 2, village: 1, city: 1 }, [16, 28, 55], { kind: 'porter', work: true, gear: 'knife', apron: 'leather' }],
   // Church, law, physic and learning.
   ['Minister', 'm', 'clergy', { city: 2, east: 1, bank: 1, helens: 2, village: 1, court: 2 }, [28, 46, 72], { gown: true, gear: 'purse', carry: { book: 1, none: 3 }, hats: { square: 6, flat: 2 } }],
-  ['Lawyer', 'm', 'merchant', { city: 2, helens: 2, court: 1 }, [28, 46, 70], { gown: true, gear: 'purse', carry: { book: 1, none: 2 }, hats: { flat: 4, copotain: 2, felt: 1 } }],
+  ['Lawyer', 'm', 'merchant', { city: 2, helens: 2, court: 1 }, [28, 46, 70], { gown: true, gear: 'purse', carry: { book: 1, none: 2 }, hats: { flat: 5, copotain: 1, felt: 1 } }],
   ['Lawyer’s clerk', 'm', 'citizen', { city: 3, helens: 2, east: 1 }, [17, 24, 45], { gear: 'penner', carry: { book: 1, bundle: 1, none: 3 } }],
-  ['Physician', 'm', 'merchant', { city: 1, helens: 2, court: 1 }, [32, 50, 72], { gown: true, gear: 'purse', hats: { flat: 3, copotain: 2 } }],
+  ['Physician', 'm', 'merchant', { city: 1, helens: 2, court: 1 }, [32, 50, 72], { gown: true, gear: 'purse', hats: { flat: 4, copotain: 1 } }],
   ['Schoolmaster', 'm', 'citizen', { city: 1, east: 1, village: 1, helens: 1 }, [26, 42, 66], { gown: true, gear: 'penner', carry: { book: 2, none: 1 }, hats: { flat: 4, felt: 1 } }],
   ['Scrivener', 'm', 'citizen', { city: 2, helens: 1, east: 1 }, [24, 40, 64], { gear: 'penner' }],
   // Gentry and their followers.
@@ -91,7 +91,7 @@ export const callings = [
   // The village.
   ['Husbandman', 'm', 'poor', { village: 12 }, [18, 36, 70], { kind: 'porter', work: true, gear: 'knife', aid: { staff: 1, none: 3 }, hats: { felt: 5, bonnet: 3, broad: 2 } }],
   ['Husbandman’s wife', 'f', 'poor', { village: 10 }, [18, 34, 68], { apron: 'linen', carry: { basket: 2, pail: 1, none: 2 }, hats: { kerchief: 3, coif: 4, broad: 3 } }],
-  ['Yeoman', 'm', 'citizen', { village: 4 }, [26, 44, 70], { gear: 'purse', hats: { felt: 5, copotain: 3 } }],
+  ['Yeoman', 'm', 'citizen', { village: 4 }, [26, 44, 70], { gear: 'purse', hats: { felt: 6, copotain: 1 } }],
   // Children, about one in seven of those in the street by day: at play,
   // on errands, minding a stall or begging. Fewer after dark.
   ['Boy', 'm', 'poor', { city: 6, east: 7, bank: 8, village: 5, helens: 2 }, [4, 8, 13], { child: true, carry: { none: 6, basket: 1, bundle: 1 }, hour: { evening: 0.7, night: 0.1 } }],

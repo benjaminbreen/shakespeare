@@ -122,6 +122,7 @@ export const loose = {
 }
 
 export const creatures = {
+  swan: entry('Bird', 'Mute swan', 'Cygnus olor', 'Swans are the Queen’s, except those of a few owners who have her leave. The Vintners and the Dyers nick the bills of theirs.'),
   pigeon: entry('Bird', 'Pigeons', 'Columba livia', 'Dovecote birds gone wild. They had lived about London’s churches since the Middle Ages.'),
   dog: entry('Dog', 'Patch', '', 'A piebald cur. “Cur” was the plain word for a mongrel or working dog.'),
   cat: entry('Cat', 'A tabby cat', '', 'Kept against rats and mice, and left to feed itself.'),

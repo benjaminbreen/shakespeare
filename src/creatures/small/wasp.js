@@ -47,7 +47,7 @@ function* apple() {
         if (hole < 1.13) return [0x6a3c10, 'bare']
         const flush = ease(0.35, 0.7, lumps(d.x * 2.2 + 3, d.y * 2.2, d.z * 2.2))
         const streak = lumps(atan2(d.z, d.x) * 14, d.y * 2, 5)
-        const c = mix(0xb8a832, 0xa8381a, flush * (0.55 + 0.75 * streak))
+        const c = mix(0x928638, 0x7a2616, flush * (0.55 + 0.75 * streak))
         if (chance(Math.round(p[0] * 2600) * 7 + Math.round(p[1] * 2600) * 13 + Math.round(p[2] * 2600)) > 0.965) c.lerp(new T.Color(0xe8d8a0), 0.55)
         // Russet about the stalk and a bruise from the fall.
         c.lerp(new T.Color(0x8a6a34), ease(0.9, 0.99, d.y))

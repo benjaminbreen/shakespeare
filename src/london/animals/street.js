@@ -19,6 +19,7 @@ import { warm } from '../../creatures/beasts.js'
 import { blocked } from '../../world/solids.js'
 import { rng } from '../../motion.js'
 import { prepareCats } from './cats.js'
+import { tether, track } from '../../creatures/tether.js'
 import { prepareSmithfield, centre as smithCentre, rail } from './smithfield.js'
 import { stables } from '../../creatures/mounts.js'
 import { behaviour } from './behave.js'
@@ -130,16 +131,20 @@ export function streetAnimals(ctx, map, host) {
     pets.dogs[5].off = true
     pets.dogs[5].card = 'droverDog'
     pets.dogs[2].card = 'mastiff'
+    // The stones of a street are laid a little above its ground (city.js).
+    pets.dogs[2].tether = tether(group, (x, z) => ground(x, z) + 0.052)
     pets.dogs[3].card = 'spaniel'
     cats = yield* prepareCats(group, { seed, n: 6, coarse: coarse.cat, ground, open })
     yield
     yield* warm('pig')
     stock = yield* livestockSteps(group, {
       seed,
-      ground,
+      // On the surface of the way, which lies a little over the ground: small
+      // feet would be under it.
+      ground: (x, z) => ground(x, z) + 0.04,
       free: (x, z) => !map.solid(x, z, 0.2),
       flocks: [
-        { kind: 'hen', n: 12, at: away, r: 1 },
+        { kind: 'hen', n: 12, cock: 4, at: away, r: 1 },
         { kind: 'goose', n: 8, at: away, r: 1 },
         { kind: 'pig', n: 8, at: away, r: 1 },
       ],
@@ -365,7 +370,12 @@ export function streetAnimals(ctx, map, host) {
       d.card = i === 2 ? 'mastiff' : i === 3 ? 'spaniel' : spot.road && flesh.includes(spot) ? 'butcherDog' : 'stray'
       // A chained mastiff keeps to its chain's length by the gate.
       const back = i === 2 ? 1.2 : 0
-      const at = clearOf(spot.x - sin(spot.a + PI / 2) * back, spot.z - cos(spot.a + PI / 2) * back)
+      // The inn's saddle horse stands at the spot itself, so he is behind it.
+      const behind = i === 2 ? 4.1 : 0
+      const hx = spot.x - sin(spot.a + PI / 2) * back - sin(spot.a) * behind,
+        hz = spot.z - cos(spot.a + PI / 2) * back - cos(spot.a) * behind
+      // With room to go all round his stake, if there is any.
+      const at = (i === 2 && (clearOf(hx, hz, 1.6) || clearOf(hx, hz, 1.1))) || clearOf(hx, hz)
       if (!at) {
         d.home = null
         d.off = true
@@ -377,6 +387,13 @@ export function streetAnimals(ctx, map, host) {
       d.z = at[1]
       d.v = 0
       d.goal = null
+      if (i === 2) {
+        d.tether.set(...at, (px, pz) => !map.solid(px, pz, 0.15))
+        const a = (max(0, d.tether.open.indexOf(true)) / 36) * 2 * PI
+        d.x += sin(a) * track
+        d.z += cos(a) * track
+        d.a = a + PI / 2
+      }
     }
     // The drovers' dogs go with their droves.
     for (const [k, drove] of [droveOut, droveBack].entries()) {
@@ -752,6 +769,10 @@ export function streetAnimals(ctx, map, host) {
       if (pending) fill(hour)
       const threats = behave.threats(will, crowd, traffic.teams)
       pets.update(t, dt, will, threats)
+      const kept = pets.dogs[2]
+      kept.tether.root.visible = !kept.off && !!kept.spot && hypot(kept.x - will.x, kept.z - will.z) < 45
+      // A close look has a finer dog on the end of it (src/ideas/stages/beasts.js).
+      if (!kept.shown) kept.tether.step(dt, kept.m)
       cats.update(t, dt, will, hour, (c) => map.ledgesNear(c.x, c.z, 18))
       behave.update(t, dt, will, hour)
       // The sim keeps people out of the teams and beasts, alongside the
@@ -822,6 +843,7 @@ export function streetAnimals(ctx, map, host) {
       traffic?.dispose()
       droveOut?.dispose()
       droveBack?.dispose()
+      pets?.dogs[2].tether?.dispose()
       pets?.dispose()
       cats?.dispose()
       stock?.dispose()

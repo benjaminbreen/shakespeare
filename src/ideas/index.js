@@ -24,7 +24,9 @@ import { glows } from './glow.js'
 import { observer } from './observe.js'
 import { listener } from './listen.js'
 import { ideasView } from './view.js'
-import { subjectOf } from './looks.js'
+import { subjects, subjectOf } from './looks.js'
+import { tend } from './stages/index.js'
+import { expect } from './stages/understudy.js'
 import { skies } from './sky.js'
 
 const calmer = matchMedia('(prefers-reduced-motion: reduce)')
@@ -49,10 +51,7 @@ export function installIdeas() {
   const parts = []
   let life = null, town = null, target = null, snail = false, wasOn = false
   const follow = (q) => (q.kind === 'look' ? sense.follow(q) : q.m)
-  const calm = (q, on) => {
-    life?.calm(q.thing, on)
-    if (q.who) G.town.world.settle?.(q.who, on)
-  }
+  const calm = (q, on) => life?.calm(q.thing, on)
   const keepIdea = (e) => G.writing?.keepIdea({ ...e, place: document.getElementById('place')?.textContent || 'London' })
   const look = observer({ g, memory, view, keepIdea, speak, follow, calm, walled, still: calmer.matches })
   const sense = senses(g, memory, () => [...parts.flatMap((p) => p.offers?.() || []), ...(G.writing?.field?.offers?.() || []), ...tunes(), ...sky.offers()], (s) => ear.with(s))
@@ -80,9 +79,11 @@ export function installIdeas() {
     })
     snail = G.district?.id === 'helen'
   }
-  const free = () =>
+  // In the water there is nothing to be had but what floats by him.
+  const swims = () => !!G.walker?.motion.swim
+  const free = (afloat = false) =>
     !G.mode && !G.ride && !G.mount && !G.rest && !G.thief?.busy && !G.place.heist?.locked && !vitality.down &&
-    !G.walker?.motion.swim && !G.walker?.motion.climb && !G.writing?.active()
+    (afloat || !swims()) && !G.walker?.motion.climb && !G.writing?.active()
   const at = vec()
   // Where a thing's label stands in the window, or null.
   function placeOf(m) {
@@ -106,45 +107,51 @@ export function installIdeas() {
     }
     if (act) {
       wasOn = true
-      if (!free() && !act.sheltered) act.finish({ quick: true })
+      if (!free(act.at?.m.afloat) && !act.sheltered) act.finish({ quick: true })
       else act.update(dt)
       const open = act.on && G.composition?.open
       town.openView?.(open ? Object.assign(open, { keep: act.keep() }) : null)
       view.offer(null)
       target = null
-      glow.update(dt, [])
+      // The light that drew him goes, and a thin line stays for a while.
+      const seen = act.on && act.at
+      glow.update(dt, seen ? [{ key: 'seen', kind: 'look', x: seen.m.x, y: seen.m.y, z: seen.m.z, r: seen.m.r, tall: seen.m.tall, strength: seen.line * S.interface.glow, quiet: true }] : [])
+      tend([], g)
       return
     }
     if (wasOn) town.openView?.(null)
     wasOn = false
     sky.update(dt, free())
     // In a wherry there is only the waterman's whistling to be had.
-    const list = free() ? sense.update(dt) : G.ride && !G.mode ? tunes() : []
+    const list = free() ? sense.update(dt) : free(true) ? sense.update(dt).filter((q) => q.m?.afloat) : G.ride && !G.mode ? tunes() : []
     for (const x of parts) x.idle?.(dt, free())
     // What the button would act on: the nearest within reach that he can see.
     target = null
     for (const q of list) {
       if (q.d > (q.reach || reachOf(q.m))) continue
-      const spot = q.sky || q.home?.sheltered ? { x: 0.5, y: 0.36 } : placeOf(q.m)
+      const spot = q.sky || q.far || q.home?.sheltered ? { x: 0.5, y: 0.36 } : placeOf(q.m)
       if (!spot) continue
       // Talk is gone in a minute, so it comes before a thing that will keep.
-      const need = q.d - (q.reach || reachOf(q.m)) - (q.talk ? 1.6 : 0) + (q.sky ? 9 : 0)
+      const need = q.d - (q.reach || reachOf(q.m)) - (q.talk ? 1.6 : 0) + (q.sky || q.far ? 9 + (q.reach || 0) : 0)
       if (!target || need < target.need) target = Object.assign(q, { spot, need })
     }
+    // An animal he may look at next is got ready.
+    expect(target?.m?.body)
     const glowing = []
     for (const q of list) {
-      if (q.sky) continue
+      if (q.sky || q.far) continue
       if (glowing.length >= (sense.looking > 0 ? 6 : 4)) break
       // Two who are talking are lit one by one.
       if (q.talk) for (const [i, s] of q.faces.entries()) glowing.push({ key: q.key + i, kind: q.kind, x: s.x, y: s.y - 0.02, z: s.z, r: 0.3, tall: 0.8, strength: strength(q) })
       else glowing.push({ key: q.key, kind: q.kind, x: q.m.x, y: q.m.y, z: q.m.z, r: q.m.r, tall: q.m.tall, strength: strength(q) })
     }
     glow.update(dt, glowing)
+    tend(list.filter((q) => q.who && q.kind === 'look' && !q.part).map((q) => ({ who: q.who, name: subjects[q.key].looks[memory.look(q.key, g, q.m)]?.show })), g)
   }
   function press(code = 'KeyF') {
     const act = parts.find((x) => x.on)
     if (act) return act.key(code)
-    if (code !== 'KeyF' || !(free() || (G.ride && target))) return
+    if (code !== 'KeyF' || !(free() || (target && (G.ride || (target.m?.afloat && free(true)))))) return
     if (target) {
       memory.use()
       return (target.part || look).start(target)

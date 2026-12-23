@@ -228,7 +228,7 @@ export default {
     const M = new T.Matrix4()
     let shake = 0.2, next = 3 + ctx.rng() * 5, shown = null
     const self = {
-      group,
+      group, hub,
       bodies: [body, web, dew],
       centre: { x: 0, y: 0, z: 0 },
       face: ctx.face,
@@ -242,7 +242,7 @@ export default {
           shake = 1
           next = t + 5 + ctx.rng() * 9
         }
-        shake *= Math.exp(-dt * 1.3)
+        shake = max(shake * Math.exp(-dt * 1.3), this.cue?.shake || 0)
         const amp = 0.0009 * sin(t * 2.1) + 0.0004 * sin(t * 3.7 + 1) + 0.0022 * shake * sin(t * 17) * (env.calm ? 0.25 : 1)
         const drift = env.calm ? 0.4 : 1
         threads.forEach(([a, b], i) => {

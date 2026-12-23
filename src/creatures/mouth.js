@@ -41,6 +41,10 @@ export function mouthful(rig, head, kind, at, size) {
       piece = null
       part.scale.setScalar(size)
     },
+    // Out of the way for a while, if there was nowhere to let it fall.
+    hide() {
+      part.scale.setScalar(1e-5)
+    },
     get since() {
       return since
     },

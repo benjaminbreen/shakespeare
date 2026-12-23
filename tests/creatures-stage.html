@@ -188,6 +188,9 @@
         return { size: 1.5 * list.length, h: 1.6, all }
       }
       window.addHorses = (name, list) => (kinds[name] = (s) => horses(s, list))
+      // Any other group: make(scene, row) returns { size, h, all }.
+      window.addStage = (name, make) => (kinds[name] = (s) => make(s, row))
+      window.stageOf = (name) => built.get(name)
       const built = new Map()
       window.stage = {
         kinds: Object.keys(kinds),

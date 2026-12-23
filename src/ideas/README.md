@@ -7,8 +7,9 @@ Will gathers ideas by looking at things and by listening to people, all on one b
 | `senses.js` | Finds what near Will has a thought in it, four times a second |
 | `glow.js` | Draws the light round it, following its outline |
 | `looks.js` | What he sees in each thing |
+| `stages/` | What a close look puts in the picture: poses, props, small animations |
 | `observe.js` | The close look |
-| `sky.js` | The moon, the evening and the rain, offered when he stands still out of doors |
+| `sky.js` | The moon, clouds, the evening, the rain and boats on the river, offered when he stands still out of doors |
 | `talks.js` | What people say |
 | `listen.js` | Finds two people for a talk, brings them together and runs the listening |
 | `shot.js` | Where the camera stands |
@@ -22,6 +23,19 @@ A thing is known by its card in `src/things/`: its kind and name are tested agai
 
 Signs over doors are left out, so that a painted crow is not a crow.
 
+### The picture must show what the words say
+
+If the detail says a boy has a fly by one wing, the boy on the screen has a fly by one wing. A look can ask for four things to make this so:
+
+- `show` names a scene in `stages/`. The scene poses the person, puts the thing in a hand, or builds what is not otherwise there. `stages/index.js` lists the files and what a scene may return.
+- `fits(m)` turns down a thing the words would be untrue of, such as a cart with no horse for the look about the horse.
+- `hour` lists the times of day it is true at: 0 for the morning, 1 for the evening, 2 for the night.
+- `frame` is the height of the picture in metres for things, and a share of the person’s height for people.
+
+A look with none of these must be true of the thing as it always stands. `is` can match several builders of the same thing, so look at each of them.
+
+The glow is for finding a thing. Once he is looking at it, only a thin outline is left, and that goes within two seconds.
+
 ## Listening
 
 Every so often `listen.js` picks two people near Will who are free and whose sex and age suit the voices of a talk he has not had. They walk together and talk whether or not he listens. If nobody suits, nothing is offered. A talk has six to eight lines. One is the line to keep, and one or more are good.
@@ -34,8 +48,9 @@ Some talks belong to a place, and are marked `by`. The pump at St Helen’s, the
 
 1. Add the subject to `looks.js` or the talk to `talks.js`.
 2. A line given as Shakespeare’s needs its passage in `tests/world/ideas-sources.json`, under the short name of the play.
-3. Run `node tests/world/ideas.mjs`.
-4. To have it spoken, see `scripts/audio/README.md`. Until then it is only shown.
+3. Take a picture of the close view by day and at night, and read the words against it.
+4. Run `node tests/world/ideas.mjs`.
+5. To have it spoken, see `scripts/audio/README.md`. Until then it is only shown.
 
 ## What is invented
 

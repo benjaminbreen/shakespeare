@@ -8,7 +8,7 @@
 import * as T from 'three'
 import { builds, form, condition } from './horse-form.js'
 import { coatOf, dress, white } from './horse-coat.js'
-import { sheets, face, ear, hoof, feather, mane, forelock, tail, flecks, blend, shade } from './horse-hair.js'
+import { sheets, face, lids, ear, hoof, feather, mane, forelock, tail, flecks, blend, shade } from './horse-hair.js'
 import { hang } from './sculpt.js'
 import { rng } from '../motion.js'
 import { finishBuild } from '../world/build.js'
@@ -298,7 +298,8 @@ export function* horseSteps(rig, parent, spec) {
   const sheet = sheets(rig)
   const g = [0, 0, 0]
   const look = (x, y, z) => coat.colour(x, y, z, ...f.grad(x, y, z, g), 'head').clone()
-  face(sheet, { f, head, headRest: t.headRest, s, skin, look, light })
+  const eyes = face(sheet, { f, head, headRest: t.headRest, s, skin, look, light })
+  const shut = spec.near ? lids(rig, sheet, eyes, head, t.headRest) : []
   ears.forEach((bone, i) =>
     ear(sheet, bone, {
       side: i ? 1 : -1,
@@ -331,6 +332,13 @@ export function* horseSteps(rig, parent, spec) {
   if (coat.c.flecks) flecks(sheet, B, named, light ? 130 : 320, new T.Color(0x5e4335), r)
   sheet.done()
   return {
+    kind: 'horse',
+    named,
+    size: spec.height / 1.55,
+    lids: shut,
+    // The same horse made with more care, for a close look. Whoever puts
+    // harness on it puts the same on the other (traffic.js, smithfield.js).
+    again: (rig) => horseSteps(rig, rig.top, { ...spec, coarse: 1, near: true }),
     root,
     trunk,
     neck1,
@@ -383,7 +391,7 @@ function turn(bone, x, y, z) {
   bone.quaternion.copy(bone.userData.q0).multiply(qd)
 }
 
-// Moves one horse. `body` is { x, z, a, speed, ground(x, z) } and the
+// Moves one horse. `body` is { x, z, a, speed, ground(x, z), watched } and the
 // horse keeps its own state for the gait and for what it does at rest.
 export function rider(model) {
   const { root, trunk, neck1, neck2, head, ears, maneA, maneB, dock, tail1, tail2, tail3, legs, spec } = model
@@ -448,7 +456,7 @@ export function rider(model) {
     cycle += (dt * speed) / stride
     if (speed < 0.05) stood += dt
     else stood = 0
-    behave(t, dt, speed)
+    behave(t, dt, speed, body.watched)
     // The barrel swings from side to side and rises twice a stride, as each
     // hind leg drives; it rolls towards the leg that stands.
     const gait = tau * cycle
@@ -563,7 +571,7 @@ export function rider(model) {
   const restOf = (l) => (!l.fore && l.side === act.restSide && want.rest ? 1 : 0)
   const restReach = (l) => (restOf(l) ? 0.06 : 0)
   let bodyGround = () => 0
-  function behave(t, dt, speed) {
+  function behave(t, dt, speed, watched = false) {
     const still = speed < 0.05 && stood > 1.2
     if (!still) {
       want.rest = 0
@@ -599,6 +607,12 @@ export function rider(model) {
       const i = r() < 0.5 ? 0 : 1
       flickAt[i] = t
       timers.flick = t + 0.8 + r() * 3.5
+    }
+    // Watched closely, it leaves off feeding and stands (src/ideas/observe.js).
+    if (watched) {
+      if (timers.lower < Infinity) want.lower = 0
+      want.look = 0
+      timers.toss = max(timers.toss, t + 2)
     }
     act.rest = lerp(act.rest, want.rest, 1 - exp(-dt * 1.6))
     act.lower = lerp(act.lower, want.lower, 1 - exp(-dt * 1.1))

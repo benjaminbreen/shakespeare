@@ -7,7 +7,7 @@ import { Frame, wet, mul } from '../places/craft.js'
 import { fabric, linen } from '../places/line-cloth.js'
 import { rng } from '../motion.js'
 import { streetGust } from '../world/air.js'
-import { mark } from '../things/labels.js'
+import { mark, fronted } from '../things/labels.js'
 import { plants, wares } from '../things/catalogue.js'
 
 const { sin, cos, PI, abs, max, min } = Math
@@ -26,7 +26,7 @@ const sides = [-1, 1]
 function lantern(b, x, lamps) {
   b.local(x, 0, 0, 0, () => {
     const z = 0.89
-    mark(b, 0, 2.42, z - 0.33, 0.27, wares.lantern)
+    fronted(b, mark(b, 0, 2.354, z, 0.27, wares.lantern))
     b.box(0, 2.69, 0.09, 0.119, 0.606, 0.21, oak)
     b.beam([0, 2.5, 0], [0, 2.93, 0.565], 0.072, 0.081, iron, 'base')
     b.box(0, 2.936, 0.465, 0.092, 0.083, 1.19, iron)
@@ -231,7 +231,10 @@ function garland(b, x, r) {
 // Items hung to air over the alley. Use loose hems and uneven widths.
 function washing(b, x, z, X, Z, height, r) {
   const l = Math.hypot(X - x, Z - z)
-  for (const u of [0.25, 0.5, 0.75]) mark(b, x + (X - x) * u, height - 0.4, z + (Z - z) * u, 0.5, wares.washing)
+  for (const u of [0.25, 0.5, 0.75]) {
+    const m = mark(b, x + (X - x) * u, height - 0.4, z + (Z - z) * u, 0.5, wares.washing)
+    if (m) Object.assign(m, { face: Math.atan2(z - Z, X - x), both: true })
+  }
   const p = (u) => [x + (X - x) * u, height - 0.054 * l * sin(PI * u), z + (Z - z) * u]
   for (let i = 0; i < 14; i++) b.rod(p(i / 14), p((i + 1) / 14), 0.016, cord, 5)
   for (let i = 0; i < 4; i++) {
@@ -240,7 +243,7 @@ function washing(b, x, z, X, Z, height, r) {
     const h = 0.414 + r() * 0.546
     const shirt = i === 1 || i === 3
     const dye = i === 2 ? 0xba5e38 : i === 0 ? 0xf0d8a8 : 0xffeed0
-    linen(b, p, k, min(w / l, 0.163), h + (shirt ? 0.14 : 0.062),
+    linen(b, p, k, min(w / l, 0.163), i === 3 ? 1.1 : h + (shirt ? 0.14 : 0.062),
       dye, i ? mul(dye, 0.58) : 0x8f3f31, shirt)
   }
 }

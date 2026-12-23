@@ -4,6 +4,7 @@ import * as T from 'three'
 import { finishBuild } from '../world/build.js'
 import { sides, smooth, clamp, wave, template, bones, clothe } from './body.js'
 import { mesh } from './net.js'
+import { jawed, lining, chinned, lid } from './near.js'
 import { along, chance, weighted, clay, limbs, stem, eye, ear, lock, nostril, mark, graze, legs, vectors } from './hoofed.js'
 
 const { sin, cos, PI, max, abs, floor } = Math
@@ -23,7 +24,8 @@ const pigCoats = [
 ]
 
 const pigHead = along([0, 0.622, 0.355], 0.5)
-export function pigShape() {
+// `near`: with a mouth that opens, for a close look (near.js).
+export function pigShape(near = false) {
   const { shapes, ell, cone } = clay()
   const b = {
     trunk: [null, 0, 0.44, 0],
@@ -33,6 +35,7 @@ export function pigShape() {
     earL: ['head', 0.04, 0.6, 0.38],
     earR: ['head', -0.04, 0.6, 0.38],
   }
+  if (near) b.jaw = ['head', ...pigHead.at(0, -0.1, 0.06)]
   limbs(b, [
     ['F', [0.075, 0.51, 0.16], [0.07, 0.2, 0.188], [0.07, 0.072, 0.178]],
     ['H', [0.075, 0.51, -0.27], [0.072, 0.253, -0.372], [0.072, 0.074, -0.348]],
@@ -59,9 +62,16 @@ export function pigShape() {
   h([0, -0.03, 0.085], [0.04, 0.026, 0.055], 'head')
   hc([0, -0.062, 0.09], [0, -0.066, 0.25], 0.051, 0.0345, 'face', { sx: 0.88 })
   hc([0, -0.043, 0.12], [0, -0.05, 0.275], 0.024, 0.02, 'face', { k: 0.008 })
+  // The cheek comes forward over the hinge of the jaw.
+  if (near) for (const s of sides) h([s * 0.031, -0.1, 0.1], [0.02, 0.036, 0.05], 'cheek')
   hc([0, -0.067, 0.25], [0, -0.066, 0.292], 0.0335, 0.034, 'muzzle', { k: 0.006 })
   h([0, -0.064, 0.306], [0.04, 0.0365, 0.0095], 'nose', { k: 0.003, rot: [H.rot[0] - 0.12, 0, 0] }) // the disc
-  hc([0, -0.127, 0.08], [0, -0.108, 0.24], 0.033, 0.0155, 'jaw', { k: 0.007 })
+  if (!near) hc([0, -0.127, 0.08], [0, -0.108, 0.24], 0.033, 0.0155, 'jaw', { k: 0.007 })
+  else {
+    cone(H.at(0, -0.128, 0.09), H.at(0, -0.1175, 0.235), 0.027, 0.0165, 'jaw', 'jaw', { k: 0.008, sx: 1.05 })
+    ell(H.at(0, -0.1135, 0.238), [0.0175, 0.0125, 0.024], 'jaw', 'jaw', { rot: H.rot, k: 0.006 })
+    for (const s of sides) ell(H.at(s * 0.018, -0.12, 0.125), [0.012, 0.02, 0.05], 'jaw', 'jaw', { rot: H.rot, k: 0.01 })
+  }
   for (const s of sides) {
     h([s * 0.034, -0.092, 0.055], [0.028, 0.052, 0.064], 'cheek')
     h([s * 0.038, -0.028, 0.115], [0.015, 0.013, 0.026], 'head', { k: 0.006 }) // brow
@@ -112,22 +122,26 @@ export function pigShape() {
     bones: b,
     shapes,
     k: 0.022,
-    mesh,
+    mesh: near ? jawed : mesh,
+    jaw: { most: [1300], cell: () => 0.0052, finest: 0.0052 },
     finest: 0.0066,
     cell: (x, y, z) => (y < 0.09 ? 0.0066 : z > 0.43 ? 0.0066 : y < 0.32 || z > 0.36 ? 0.0132 : 0.0264),
     care: (x, y, z) => (z > 0.36 ? 7 : y < 0.3 ? 4 : 1),
-    most: [1950, 1950],
+    most: near ? [5200] : [1950, 1950],
     soft: (x, y) => (y > 0.36 ? 0.022 : 0.011),
     head: H,
     gait: { stride: 0.7, duty: 0.6, lift: 0.045, foot: 0.7, root: graze(b, snout, [1.4, -0.62], 0.004) },
   }
 }
 
-export function pig(rig, r) {
-  const t = finishBuild(template('pig', pigShape))
-  // Two numbers from the flock's own run of chance, whatever the pig needs, so
-  // that a change here does not move the rest of the flock.
-  r = chance(floor((r() + r()) * 5e8), 3)
+// Two numbers from the flock's own run of chance, whatever the pig needs, so
+// that a change here does not move the rest of the flock.
+export const pig = (rig, r) => finishBuild(pigSteps(rig, floor((r() + r()) * 5e8)))
+export function* pigSteps(rig, seed, near = false) {
+  const t = near ? yield* template('pig, near', () => pigShape(true)) : yield* template('pig', () => pigShape())
+  const r = chance(seed, 3), other = chance(seed, 11)
+  // Two in three have slept in the road, all on the one side.
+  const lain = other() < 0.66 ? (other() < 0.5 ? 1 : -1) : 0
   const c = weighted(r, pigCoats)
   // About 0.65 to 0.75 m at the shoulder.
   const size = 0.93 + r() * 0.14
@@ -148,11 +162,15 @@ export function pig(rig, r) {
   const from = 0.0 + 0.05 * r(),
     wide = 0.1 + 0.08 * r()
   const H = t.head
-  clothe(
-    rig,
-    t,
-    named,
-    (x, y, z, tag, nx, ny) => {
+  // How thick the road lies on it here: over the whole of that side, with a
+  // broken edge along the back and down the middle of its face.
+  const caked = (x, y, z) => {
+    if (!lain) return 0
+    const m = wave(x * 0.6 + off, y, z, 26), n = wave(x + off, y, z, 90)
+    return smooth(-0.004, 0.012, lain * x - (z > 0.36 ? 0.004 : 0.012) + 0.011 * m + 0.006 * n) * smooth(0.69, 0.655, y + 0.02 * m + 0.008 * n)
+  }
+  const road = C(0x7d6a50), wet = C(0x4d3f2e)
+  const paint = (x, y, z, tag, nx, ny) => {
       if (tag === 'hoof') return col.copy(horn).lerp(mud, 0.5 * smooth(0.03, 0, y))
       if (tag === 'nose') return col.copy(disc)
       const m = wave(x + off, y, z, 17)
@@ -166,19 +184,31 @@ export function pig(rig, r) {
       col.lerp(skin, 0.45 * smooth(-0.1, -0.8, ny) + (tag === 'muzzle' ? 0.5 : tag === 'face' ? 0.2 : 0))
       const low = smooth(0.36, 0.08, y + 0.04 * m) + 0.5 * smooth(0.45, 0.34, y + 0.03 * m)
       col.lerp(mud, clamp(low * mucky) * 0.85)
+      const k = caked(x, y, z)
+      if (k > 0.01) {
+        const thick = wave(x + 3, y + off, z, 21) + 0.5 * wave(x, y + 1, z + off, 52), fine = wave(x, y, z + off, 150)
+        // Close to, the mud itself lies over this (pelt.js), and this is what
+        // shows in the cracks.
+        col.lerp(near ? wet : road.clone().lerp(wet, clamp(0.4 + 0.5 * thick + 0.12 * fine)), k * (tag === 'nose' ? 0.5 : 0.97))
+      }
       return col
-    },
-    (tag, y) => (tag === 'nose' ? 'wet' : c.brindle && y > 0.3 && tag !== 'muzzle' ? 'brindle' : tag === 'back' || tag === 'neck' ? 'fur' : 'hair'),
-  )
+    }
+  const cover = (tag, y, x, z) => (tag === 'nose' ? 'wet' : caked(x, y, z) > 0.5 ? 'bare' : c.brindle && y > 0.3 && tag !== 'muzzle' ? 'brindle' : tag === 'back' || tag === 'neck' ? 'fur' : 'hair')
+  const maw = near && { H, v: -0.1, half: 0.0225, from: 0.1, to: 0.262 }
+  const inside = near && lining(H, maw)
+  clothe(rig, t, named, near ? inside.lined(paint) : paint, cover)
+  if (near) chinned(rig, t, named, paint, cover, { ...maw, ...inside, tongue: { wide: 0.0125, high: 0.007, to: 0.245, color: c.pink ? 0xa5645a : 0x7a4d48 }, teeth: { n: 6, half: 0.0115, tall: 0.0085, back: 0.006, round: 0.006, color: 0xb7a274 } })
+  const lids = []
   const black = C(0x0c0807)
   // Pricked or half falling, both ears much the same.
   const fall = r() < 0.55 ? 0.05 + 0.15 * r() : 0.5 + 0.35 * r()
   for (const s of sides) {
     nostril(rig, named.head, t, H.at(s * 0.0145, -0.06, 0.318), H.way(0, 0.12, 1), H.way(s * 0.2, 1, 0), 0.0102, 0.0062, black)
-    ear(rig, named[s > 0 ? 'earL' : 'earR'], H.at(s * 0.036, -0.006, 0.015), H.way(s * 0.62, 0.95 - 0.55 * fall, 0.18 + 0.75 * fall), H.way(s * 0.45, -0.25 - fall, 0.85 - 0.4 * fall), { long: 0.115 + 0.03 * fall, wide: 0.04, cup: 0.55, hang: 0.55 * fall, back: body.clone().lerp(dark, 0.45), inside: skin, pointed: 1.15, kind: 'hair' })
-    eye(rig, named.head, H.at(s * 0.037, -0.043, 0.128), H.way(s, 0.26, 0.14), H.way(0, -0.1, 1), 0.0112, { wide: 0.95, iris: C(0x2a1a10), lid: body.clone().lerp(dark, 0.5).lerp(skin, 0.3), open: 0.5, fine: false })
+    ear(rig, named[s > 0 ? 'earL' : 'earR'], H.at(s * 0.036, -0.006, 0.015), H.way(s * 0.62, 0.95 - 0.55 * fall, 0.18 + 0.75 * fall), H.way(s * 0.45, -0.25 - fall, 0.85 - 0.4 * fall), { long: 0.115 + 0.03 * fall, wide: 0.04, cup: 0.55, hang: 0.55 * fall, back: s === lain ? road.clone().lerp(wet, 0.6) : body.clone().lerp(dark, 0.45), inside: skin, pointed: 1.15, kind: 'hair' })
+    eye(rig, named.head, H.at(s * 0.037, -0.043, 0.128), H.way(s, 0.26, 0.14), H.way(0, -0.1, 1), 0.0112, { wide: 0.95, iris: C(near ? 0x6b4425 : 0x2a1a10), pupil: near ? C(0x070504) : null, lid: caked(s, 0.5, 0.42) > 0.5 ? wet : body.clone().lerp(dark, 0.5).lerp(skin, 0.3), open: near ? 0.62 : 0.5, fine: near })
+    if (near) lids.push(lid(rig, named.head, at.head, H.at(s * 0.037, -0.043, 0.128), H.way(s, 0.26, 0.14), H.way(0, -0.1, 1), 0.0112, { color: caked(s, 0.5, 0.42) > 0.5 ? wet : body.clone().lerp(dark, 0.4).lerp(skin, 0.3), wide: 1.05, open: 0.62, reach: 1.09 }))
     const line = [0.278, 0.238, 0.198, 0.16].map((u, i) => [u, -0.1 + 0.001 * i])
-    mark(rig, named.head, t, [0.0016, -0.0016].map((q) => line.map(([u, v]) => H.at(s * 0.075, v + q, u))), H.way(-s, 0, 0), black.clone().lerp(dark, 0.4), { kind: 'bare', flip: s > 0 })
+    if (!near) mark(rig, named.head, t, [0.0016, -0.0016].map((q) => line.map(([u, v]) => H.at(s * 0.075, v + q, u))), H.way(-s, 0, 0), black.clone().lerp(dark, 0.4), { kind: 'bare', flip: s > 0 })
   }
   // The mane: bristles from the poll to the loins, each row lying back over
   // the next. They bend with the neck.
@@ -230,6 +260,14 @@ export function pig(rig, r) {
     speed: 0.45,
     run: 2.2,
     reach: 0.5,
+    // Which side the mud is on: 1 its left, -1 its right, 0 neither.
+    lain,
+    mud: lain ? caked : null,
+    // In the head's own frame: the disc of its snout, and between its lips.
+    nose: H.at(0, -0.066, 0.318).map((v, i) => v - at.head[i]),
+    lips: H.at(0, -0.106, 0.25).map((v, i) => v - at.head[i]),
+    lids,
+    again: (rig) => pigSteps(rig, seed, true),
   }
 }
 

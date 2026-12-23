@@ -22,8 +22,8 @@ import { measure } from '../players/measure.js'
 // under the belt, against the skirts of the doublet.
 function hangs(actor) {
   const d = actor.profile
-  if (!d || d.female || d.gown || d.outer === 'gown' || d.outfit === 'coat') return [0.233, -0.084, -0.114]
-  return [0.172 * measure(d).hipSpan + 0.052, -0.028, -0.085]
+  if (!d || d.female || d.gown || d.outer === 'gown') return [0.233, -0.084, -0.114]
+  return [0.172 * measure(d).hipSpan + (d.outfit === 'coat' ? 0.03 : 0.052), -0.028, -0.085]
 }
 
 const { abs, min, max, hypot, sin, cos, atan2, PI, exp } = Math

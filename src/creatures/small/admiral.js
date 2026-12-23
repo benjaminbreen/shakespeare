@@ -200,8 +200,21 @@ export default {
         turn += clamp(to - turn, -dt * 0.6, dt * 0.6)
         for (const w of hinges) w.hinge.rotation.z = w.d * (open - w.i * 0.02)
         creature.rotation.set(-0.12, turn, 0.04 * sin(t * 1.3), 'YXZ')
+        // To a hand held out to it, in a flutter.
+        const go = this.cue?.k || 0
+        creature.position.set(...top)
+        if (go) {
+          creature.position.lerp(group.worldToLocal(this.cue.to), go)
+          creature.position.y += 0.05 * sin(PI * go)
+          if (go < 1) {
+            creature.position.x += 0.012 * sin(t * 13) * sin(PI * go)
+            creature.position.y += 0.008 * sin(t * 31) * sin(PI * go)
+            for (const w of hinges) w.hinge.rotation.z = w.d * (0.55 + 0.75 * sin(t * 43) - w.i * 0.02)
+          }
+          creature.rotation.y = lerp(turn, this.cue.turn - group.rotation.y, go)
+        }
         this.doing = open > 1.1 ? 'closing its wings' : open < 0.5 ? 'spreading its wings' : 'feeding'
-        placed(group, [top[0], top[1] + 0.012, top[2]], this.centre)
+        placed(group, [creature.position.x, creature.position.y + 0.012, creature.position.z], this.centre)
         this.face = group.rotation.y + turn
       },
     }

@@ -5,6 +5,7 @@ import { finishBuild } from '../world/build.js'
 import { sides, smooth, clamp, wave, template, bones, clothe, finish } from './body.js'
 import { mesh } from './net.js'
 import { along, chance, weighted, clay, limbs, sheet, stem, eye, ear, lock, mark, nostril, graze, step, vectors } from './hoofed.js'
+import { jawed, lining, chinned, lid, spare } from './near.js'
 
 const { sin, cos, PI, max, min, abs, sqrt, hypot, round } = Math
 const { unit, plus, sub } = vectors
@@ -28,7 +29,8 @@ const cattleCoats = [
 
 // The head: poll at `poll`, face sloping down at `slope`.
 const cowHead = along([0, 1.195, 0.975], 0.86)
-export function cowShape() {
+// `near`: with a mouth that opens, for a close look (near.js).
+export function cowShape(near = false) {
   const { shapes, ell, cone } = clay()
   const b = {
     trunk: [null, 0, 0.95, 0],
@@ -39,6 +41,11 @@ export function cowShape() {
     dock: ['tail', 0, 0.8, -0.87],
     earL: ['head', 0.076, 1.12, 0.96],
     earR: ['head', -0.076, 1.12, 0.96],
+  }
+  if (near) {
+    b.jaw = ['head', ...cowHead.at(0, -0.085, 0.085)]
+    // The skin at the corners of the mouth goes half as far as the jaw.
+    b.gape = ['head', ...cowHead.at(0, -0.085, 0.085)]
   }
   limbs(b, [
     ['F', [0.16, 0.99, 0.4], [0.158, 0.36, 0.445], [0.16, 0.1, 0.43]],
@@ -94,13 +101,23 @@ export function cowShape() {
   hc([0, -0.022, 0.18], [0, -0.02, 0.4], 0.03, 0.026, 'face')
   h([0, -0.055, 0.405], [0.07, 0.046, 0.05], 'muzzle')
   h([0, -0.052, 0.44], [0.062, 0.039, 0.028], 'muzzle', { k: 0.008 })
-  h([0, -0.11, 0.39], [0.044, 0.021, 0.055], 'lip', { k: 0.006 })
+  if (!near) h([0, -0.11, 0.39], [0.044, 0.021, 0.055], 'lip', { k: 0.006 })
+  else {
+    const j = (c, r, tag, o = {}) => ell(H.at(...c), r, 'jaw', tag, { rot: H.rot, k: 0.008, ...o })
+    j([0, -0.115, 0.4], [0.045, 0.02, 0.036], 'lip')
+    j([0, -0.131, 0.375], [0.037, 0.025, 0.05], 'lip')
+    j([0, -0.141, 0.27], [0.036, 0.029, 0.11], 'jaw')
+    for (const s of sides) {
+      cone(H.at(s * 0.044, -0.155, 0.12), H.at(s * 0.03, -0.128, 0.36), 0.031, 0.024, 'jaw', 'jaw', { k: 0.012 })
+      ell(H.at(s * 0.046, -0.13, 0.225), [0.016, 0.047, 0.105], 'gape', 'cheek', { rot: H.rot, k: 0.012 })
+    }
+  }
   for (const s of sides) {
     h([s * 0.07, -0.036, 0.148], [0.031, 0.026, 0.044], 'head', { k: 0.01 }) // brow
     h([s * 0.099, -0.062, 0.164], [0.018, 0.017, 0.022], 'head', { k: 0.006, cut: true }) // socket
     hc([s * 0.062, -0.1, 0.17], [s * 0.05, -0.075, 0.3], 0.018, 0.012, 'face', { k: 0.012 }) // cheek bone
     h([s * 0.045, -0.13, 0.11], [0.032, 0.062, 0.075], 'cheek', { k: 0.014 })
-    hc([s * 0.042, -0.165, 0.13], [s * 0.022, -0.112, 0.37], 0.026, 0.017, 'jaw', { k: 0.014 })
+    if (!near) hc([s * 0.042, -0.165, 0.13], [s * 0.022, -0.112, 0.37], 0.026, 0.017, 'jaw', { k: 0.014 })
     h([s * 0.048, -0.04, 0.45], [0.02, 0.019, 0.02], 'muzzle', { k: 0.006 }) // wing of the nostril
   }
   // Tail: a thin rope from between the pins.
@@ -163,7 +180,8 @@ export function cowShape() {
     bones: b,
     shapes,
     k: 0.034,
-    mesh,
+    mesh: near ? jawed : mesh,
+    jaw: { most: [1500] },
     finest: 0.0088,
     // Small cells for the feet and the head, middling for the legs.
     cell: (x, y, z) => (y < 0.13 ? 0.01 : z > 0.98 && y > 0.7 ? 0.01 : z < -0.82 ? 0.013 : y < 0.62 ? 0.02 : z > 0.88 || z < -0.78 ? 0.02 : 0.036),
@@ -179,8 +197,11 @@ export function cowShape() {
 // `coarse` above 1 gives the lighter body used for the many beasts of the
 // streets and of Smithfield.
 export function cow(rig, parent, seed, coarse = 1) {
-  const fine = coarse <= 1
-  const t = finishBuild(template('cow', cowShape, fine ? 1 : 3))
+  return finishBuild(cowSteps(rig, parent, seed, coarse))
+}
+export function* cowSteps(rig, parent, seed, coarse = 1) {
+  const fine = coarse <= 1, near = coarse === 0
+  const t = near ? yield* template('cow, near', () => cowShape(true)) : yield* template('cow', cowShape, fine ? 1 : 3)
   const r = chance(seed, 1)
   const c = weighted(r, cattleCoats)
   // About 1.14 to 1.26 m at the withers.
@@ -203,11 +224,7 @@ export function cow(rig, parent, seed, coarse = 1) {
   const off = r() * 10
   const wet = 0.4 + 0.6 * r()
   const H = t.head
-  clothe(
-    rig,
-    t,
-    named,
-    (x, y, z, tag, nx, ny) => {
+  const paint = (x, y, z, tag, nx, ny) => {
       const m = wave(x + off, y, z, 9)
       if (tag === 'hoof') return col.copy(hoof).lerp(mud, 0.35 * smooth(0.05, 0, y))
       col.copy(body)
@@ -240,19 +257,24 @@ export function cow(rig, parent, seed, coarse = 1) {
       // the belly and the backs of the thighs.
       const splash = smooth(0.6, 0.16, y + 0.12 * m) + 0.35 * smooth(0.75, 0.6, y) * smooth(-0.3, -0.7, ny)
       return col.lerp(mud, clamp(splash * wet) * 0.8)
-    },
-    // The front of the muzzle is wet skin.
-    (tag, y) => (tag === 'muzzle' && y < H.at(0, -0.045, 0.45)[1] ? 'wet' : c.brindle && tag !== 'muzzle' && tag !== 'lip' ? 'brindle' : 'hair'),
-  )
+    }
+  // The front of the muzzle is wet skin.
+  const cover = (tag, y) => (tag === 'muzzle' && y < H.at(0, -0.045, 0.45)[1] ? 'wet' : c.brindle && tag !== 'muzzle' && tag !== 'lip' ? 'brindle' : 'hair')
+  const maw = near && { H, v: -0.1, half: 0.04, from: 0.17, to: 0.43 }
+  const inside = near && lining(H, maw)
+  clothe(rig, t, named, near ? inside.lined(paint) : paint, cover)
+  if (near) chinned(rig, t, named, paint, cover, { ...maw, ...inside, tongue: { wide: 0.024, high: 0.012, to: 0.408, color: pink ? 0x9d6660 : 0x6a4a4a }, teeth: { n: 8, half: 0.026, tall: 0.012, back: 0.014, round: 0.016 } })
   const black = C(0x0d0908)
   for (const s of sides) {
-    nostril(rig, named.head, t, H.at(s * 0.046, -0.036, 0.462), H.way(s * 0.42, 0.12, 0.9), H.way(s * 0.75, 0.6, -0.3), 0.019, 0.0105, black, fine)
+    const nose = near ? (named[s > 0 ? 'noseL' : 'noseR'] = spare(rig, named.head, H.at(s * 0.046, -0.038, 0.455), at.head)) : named.head
+    nostril(rig, nose, t, H.at(s * 0.046, -0.036, 0.462), H.way(s * 0.42, 0.12, 0.9), H.way(s * 0.75, 0.6, -0.3), 0.019, 0.0105, black, fine)
     // The line of the mouth, back from under the nose.
     const lipLine = [0.44, 0.41, 0.375, 0.335, 0.3].map((u, i) => [u, -0.096 + 0.004 * i])
     const strip = [0.0025, -0.0025].map((w) => lipLine.map(([u, v]) => H.at(s * 0.11, v + w, u)))
-    mark(rig, named.head, t, strip, H.way(-s, 0, 0), black.clone().lerp(dark, 0.4), { kind: 'bare', flip: s > 0, rise: fine ? 0.0012 : 0.005 })
+    if (!near) mark(rig, named.head, t, strip, H.way(-s, 0, 0), black.clone().lerp(dark, 0.4), { kind: 'bare', flip: s > 0, rise: fine ? 0.0012 : 0.005 })
   }
 
+  const lids = []
   // Horns: the old cattle carried both long and short ones, and some none.
   const horned = r()
   const long = horned < 0.1 ? 0 : horned < 0.5 ? 0.3 + r() * 0.12 : 0.15 + r() * 0.1
@@ -263,7 +285,7 @@ export function cow(rig, parent, seed, coarse = 1) {
     tip = C(0x221c18)
   for (const s of sides) {
     if (long) {
-      const N = fine ? 9 : 5
+      const N = near ? 20 : fine ? 9 : 5
       const pts = []
       let p = H.at(s * 0.06, -0.022, 0.01)
       for (let i = 0; i <= N; i++) {
@@ -273,11 +295,12 @@ export function cow(rig, parent, seed, coarse = 1) {
         const d = unit([s * cos(1.35 * f * (0.7 + lift)), 0.02 + (0.15 + lift) * f * 1.5, -0.25 + sweep * sin(PI * min(1, f * 1.1)) * 1.3 - 0.2 * f])
         p = plus(p, d, long / N)
       }
-      stem(rig, named.head, pts, (f) => (0.026 - 0.021 * f ** 1.15) * (0.75 + long) + 0.0015, (f) => col.copy(base).lerp(pale, smooth(0, 0.25, f)).lerp(tip, smooth(0.62, 0.95, f)), { n: fine ? 8 : 5 })
+      stem(rig, named.head, pts, (f) => (0.026 - 0.021 * f ** 1.15) * (0.75 + long) + 0.0015, (f) => col.copy(base).lerp(pale, smooth(0, 0.25, f)).lerp(tip, smooth(0.62, 0.95, f)).multiplyScalar(near ? 1 - 0.1 * (round(f * N) % 2) * (1 - f) : 1), { n: near ? 14 : fine ? 8 : 5 })
     }
     const inner = C(pink ? 0xa98a78 : 0x6d5648).lerp(light, 0.35)
     ear(rig, named[s > 0 ? 'earL' : 'earR'], H.at(s * 0.076, -0.06, 0.05), H.way(s, -0.16, -0.05), H.way(s * 0.25, 0.1, 1), { long: 0.2, wide: 0.056, cup: 0.75, hang: 0.2, back: body.clone().lerp(dark, 0.3), inside: inner, tip: dark, fine })
     eye(rig, named.head, H.at(s * 0.0785, -0.062, 0.164), H.way(s, 0.22, 0.3), H.way(0, -0.25, 1), 0.0215, { iris: C(0x1d120c), lid: body.clone().lerp(dark, 0.55), open: 0.62, fine })
+    if (near) lids.push(lid(rig, named.head, at.head, H.at(s * 0.0785, -0.062, 0.164), H.way(s, 0.22, 0.3), H.way(0, -0.25, 1), 0.0215, { color: body.clone().lerp(dark, 0.5), open: 0.62 }))
   }
   // The tuft of the tail, and rough hair on the poll.
   const tuft = C(c.dark).lerp(mud, 0.2)
@@ -296,7 +319,7 @@ export function cow(rig, parent, seed, coarse = 1) {
   udder(rig, named.trunk, female, skin, body.clone().lerp(dark, 0.4), fine)
   const stand = {}
   for (const n of ['LF', 'RF', 'LH', 'RH']) stand[n] = (r() - 0.5) * (n[1] === 'F' ? 0.12 : 0.16)
-  return finish({ kind: 'cow', root, named, at, size, gait: t.gait, coat: c, step, stand })
+  return finish({ kind: 'cow', root, named, at, size, gait: t.gait, coat: c, step, stand, female, lids, again: (rig) => cowSteps(rig, rig.top, seed, 0) })
 }
 
 // A small bag with four teats between the thighs, or a tuft under the belly.
@@ -347,7 +370,7 @@ function locks(x, y, z) {
   const thin = smooth(0.2, 0.34, y) * 0.6 + 0.4
   return thin * (0.003 * rope + 0.0042 * lump - 0.009 * part)
 }
-export function sheepShape() {
+export function sheepShape(near = false) {
   const { shapes, ell, cone } = clay()
   const b = {
     trunk: [null, 0, 0.46, 0],
@@ -359,6 +382,7 @@ export function sheepShape() {
     earL: ['head', 0.03, 0.715, 0.4],
     earR: ['head', -0.03, 0.715, 0.4],
   }
+  if (near) b.jaw = b.gape = ['head', ...sheepHead.at(0, -0.045, 0.045)]
   limbs(b, [
     ['F', [0.075, 0.5, 0.17], [0.07, 0.17, 0.2], [0.07, 0.052, 0.194]],
     ['H', [0.08, 0.48, -0.24], [0.074, 0.232, -0.335], [0.074, 0.054, -0.317]],
@@ -390,12 +414,21 @@ export function sheepShape() {
   // The nose, a little arched.
   h([0, -0.02, 0.118], [0.0165, 0.017, 0.062], 'face')
   h([0, -0.041, 0.178], [0.0185, 0.0165, 0.02], 'muzzle')
-  h([0, -0.062, 0.165], [0.0125, 0.0085, 0.022], 'lip', { k: 0.004 })
+  if (!near) h([0, -0.062, 0.165], [0.0125, 0.0085, 0.022], 'lip', { k: 0.004 })
+  else {
+    ell(H.at(0, -0.0635, 0.174), [0.0122, 0.0062, 0.0155], 'jaw', 'lip', { rot: H.rot, k: 0.003 })
+    ell(H.at(0, -0.0685, 0.155), [0.0095, 0.0085, 0.026], 'jaw', 'lip', { rot: H.rot, k: 0.004 })
+    ell(H.at(0, -0.0735, 0.115), [0.0115, 0.009, 0.045], 'jaw', 'jaw', { rot: H.rot, k: 0.005 })
+  }
   for (const s of sides) {
     h([s * 0.031, -0.02, 0.07], [0.0125, 0.011, 0.02], 'head', { k: 0.005 })
     h([s * 0.0425, -0.031, 0.077], [0.0085, 0.008, 0.011], 'head', { k: 0.003, cut: true })
     h([s * 0.02, -0.055, 0.05], [0.014, 0.026, 0.034], 'cheek')
-    hc([s * 0.017, -0.072, 0.06], [s * 0.007, -0.06, 0.155], 0.0125, 0.0085, 'jaw')
+    if (!near) hc([s * 0.017, -0.072, 0.06], [s * 0.007, -0.06, 0.155], 0.0125, 0.0085, 'jaw')
+    else {
+      cone(H.at(s * 0.0165, -0.076, 0.055), H.at(s * 0.0075, -0.069, 0.15), 0.0115, 0.0075, 'jaw', 'jaw', { k: 0.0055 })
+      ell(H.at(s * 0.0165, -0.067, 0.098), [0.0062, 0.0195, 0.036], 'gape', 'cheek', { rot: H.rot, k: 0.005 })
+    }
   }
   for (const [s, side] of [
     [1, 'L'],
@@ -441,7 +474,8 @@ export function sheepShape() {
     bones: b,
     shapes,
     k: 0.026,
-    mesh,
+    mesh: near ? jawed : mesh,
+    jaw: { most: [1500], rough: null, cell: () => 0.0052, finest: 0.0052 },
     finest: 0.0052,
     cell: (x, y, z) => (y < 0.07 ? 0.0052 : z > 0.41 && y > 0.52 ? 0.0052 : y < 0.27 ? 0.0104 : 0.0208),
     care: (x, y, z) => (z > 0.39 && y > 0.52 ? 14 : y < 0.27 ? 7 : 1),
@@ -459,8 +493,11 @@ export function sheepShape() {
 }
 
 export function sheep(rig, parent, seed, coarse = 1) {
-  const fine = coarse <= 1
-  const t = finishBuild(template('sheep', sheepShape, fine ? 1 : 3))
+  return finishBuild(sheepSteps(rig, parent, seed, coarse))
+}
+export function* sheepSteps(rig, parent, seed, coarse = 1) {
+  const fine = coarse <= 1, near = coarse === 0
+  const t = near ? yield* template('sheep, near', () => sheepShape(true)) : yield* template('sheep', sheepShape, fine ? 1 : 3)
   const r = chance(seed, 2)
   const c = weighted(r, fleeces)
   const f = weighted(r, faces)
@@ -480,11 +517,7 @@ export function sheep(rig, parent, seed, coarse = 1) {
   const mucky = 0.5 + 0.5 * r()
   const H = t.head
   const hoof = C(0x2c2620)
-  clothe(
-    rig,
-    t,
-    named,
-    (x, y, z, tag, nx, ny) => {
+  const paint = (x, y, z, tag, nx, ny) => {
       if (tag === 'hoof') return col.copy(hoof).lerp(grime, 0.4 * smooth(0.02, 0, y))
       const m = wave(x + off, y, z, 14)
       if (tag !== 'wool' && tag !== 'poll') {
@@ -502,19 +535,24 @@ export function sheep(rig, parent, seed, coarse = 1) {
       const under = smooth(0.42, 0.28, y + 0.035 * m) + 0.8 * smooth(-0.27, -0.38, z) * smooth(0.52, 0.4, y)
       col.lerp(grime, clamp(under) * 0.62 * mucky)
       return col
-    },
-    (tag) => (tag === 'wool' || tag === 'poll' ? 'fleece' : 'hair'),
-  )
+    }
+  const cover = (tag) => (tag === 'wool' || tag === 'poll' ? 'fleece' : 'hair')
+  const maw = near && { H, v: -0.058, half: 0.0135, from: 0.09, to: 0.186 }
+  const inside = near && lining(H, maw)
+  clothe(rig, t, named, near ? inside.lined(paint) : paint, cover)
+  if (near) chinned(rig, t, named, paint, cover, { ...maw, ...inside, tongue: { wide: 0.0075, high: 0.004, to: 0.176 }, teeth: { n: 8, half: 0.0092, tall: 0.0048, back: 0.0045, round: 0.006 } })
+  const lids = []
   const black = C(0x0d0908)
   const amber = C(0x7a612f)
   for (const s of sides) {
     nostril(rig, named.head, t, H.at(s * 0.0115, -0.036, 0.192), H.way(s * 0.6, 0.15, 0.8), H.way(s * 0.6, 0.75, -0.3), 0.0085, 0.0024, black, fine)
-    if (fine) {
+    if (fine && !near) {
       const line = [0.186, 0.172, 0.155, 0.138].map((u, i) => [u, -0.054 + 0.001 * i])
       mark(rig, named.head, t, [0.0012, -0.0012].map((w) => line.map(([u, v]) => H.at(s * 0.05, v + w, u))), H.way(-s, 0, 0), black.clone().lerp(dark, 0.3), { kind: 'bare', flip: s > 0, rise: fine ? 0.0008 : 0.003 })
     }
     ear(rig, named[s > 0 ? 'earL' : 'earR'], H.at(s * 0.029, -0.03, 0.022), H.way(s, -0.3, -0.05), H.way(s * 0.2, -0.25, 1), { long: 0.098, wide: 0.0265, cup: 0.8, hang: 0.3, pointed: 1.7, back: face.clone().lerp(dark, 0.15), inside: face.clone().lerp(C(0x9b7867), 0.4), fine })
     eye(rig, named.head, H.at(s * 0.0322, -0.031, 0.077), H.way(s, 0.2, 0.28), [0, -0.22, 1], 0.0112, { iris: amber, pupil: black, slit: true, lid: face.clone().lerp(dark, 0.45), open: 0.56, fine })
+    if (near) lids.push(lid(rig, named.head, at.head, H.at(s * 0.0322, -0.031, 0.077), H.way(s, 0.2, 0.28), [0, -0.22, 1], 0.0112, { color: face.clone().lerp(dark, 0.4), open: 0.56, reach: 1.1 }))
     if (horn) {
       // Up out of the poll, back, down and round to the front again, each
       // turn wider than the last.
@@ -560,5 +598,5 @@ export function sheep(rig, parent, seed, coarse = 1) {
     }
   const stand = {}
   for (const n of ['LF', 'RF', 'LH', 'RH']) stand[n] = (r() - 0.5) * (n[1] === 'F' ? 0.06 : 0.08)
-  return finish({ kind: 'sheep', root, named, at, size, gait: t.gait, step, stand })
+  return finish({ kind: 'sheep', root, named, at, size, gait: t.gait, step, stand, lids, female: horn !== 1, again: (rig) => sheepSteps(rig, rig.top, seed, 0) })
 }

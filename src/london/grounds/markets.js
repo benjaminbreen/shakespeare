@@ -2,6 +2,8 @@
 // market is a cluster of stalls set in the gaps between the houses nearest
 // its historic place, each facing the nearest street. See notes/grounds.md.
 import { cart } from '../../places/goods.js'
+import { mark, fronted } from '../../things/labels.js'
+import { stocks } from '../../things/stocks.js'
 import { colour, note, patch, blot, trestle, penthouse, basket, tub, sackUp, cord, shade, sides, mound, post, railing } from './kit.js'
 
 const { sin, cos, PI, floor, hypot, atan2, abs, sqrt, min } = Math
@@ -152,7 +154,7 @@ function* market(S, r) {
   }
   for (const e of s.extras) {
     const u = e.x - s.x, v = e.z - s.z
-    if (e.kind === 'stocks') stocks(S, u, v, e.a, r)
+    if (e.kind === 'stocks') wardStocks(S, u, v, e.a)
     if (e.kind === 'pillory') pillory(S, u, v, e.a, r)
     if (e.kind === 'cage') cage(S, u, v, e.a, r)
     if (e.kind === 'pump') pump(S, u, v, e.a, r)
@@ -466,16 +468,12 @@ function farrier(S, u, v, a, r) {
   S.mark(u, y + 0.8, v, 1.2, notes.farrier)
 }
 
-function stocks(S, u, v, a, r) {
+function wardStocks(S, u, v, a) {
   const b = S.b, y = S.y(u, v)
   b.local(u, y, v, a, () => {
-    for (const x of [-1, 1]) b.box(x, 0.45, 0, 0.18, 0.9, 0.18, colour.oakGrey, null, 'wood')
-    b.box(0, 0.3, 0, 2.1, 0.22, 0.1, colour.oakGrey, null, 'wood')
-    b.box(0, 0.52, 0, 2.1, 0.2, 0.1, shade(colour.oakGrey, 0.9), null, 'wood')
-    for (const x of [-0.6, -0.25, 0.25, 0.6]) b.cyl(x, 0.41, 0, 0.06, 0.06, 0.12, 0x1e1914, 8, [PI / 2, 0, 0])
-    b.box(0, 0.22, -0.4, 2.0, 0.08, 0.3, colour.oakGrey, null, 'wood')
+    stocks(b, { wide: 2, tone: colour.oakGrey })
+    fronted(b, mark(b, 0, 0.35, 0, 1, notes.stocks))
   })
-  S.mark(u, y + 0.5, v, 1.1, notes.stocks)
 }
 function pillory(S, u, v, a, r) {
   const b = S.b, y = S.y(u, v)

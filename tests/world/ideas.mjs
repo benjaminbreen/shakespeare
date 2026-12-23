@@ -33,6 +33,24 @@ for (const [key, s] of Object.entries(subjects)) {
   }
 }
 
+// Every scene a look asks for is there (src/ideas/stages/), and none is left
+// that nothing asks for. The files are read and not run, for some of them
+// need a page.
+const stages = new URL('../../src/ideas/stages/', import.meta.url)
+const scenes = new Set()
+for (const file of ['beasts', 'small', 'heavens', 'places', 'things', 'books', 'people']) {
+  const text = readFileSync(new URL(file + '.js', stages), 'utf8')
+  const list = new RegExp('export const ' + file + ' = \\{([^}]*)\\}').exec(text)?.[1]
+  for (const name of list?.matchAll(/(\w+)\s*(?=[,:\n]|$)/g) || []) scenes.add(name[1])
+  if (file === 'people') for (const [, name] of text.matchAll(/^ {2}(\w+): \{$/gm)) scenes.add(name)
+  if (file === 'books') for (const name of Object.keys((await import(new URL('books.js', stages))).books)) scenes.add(name)
+}
+const asked = new Set()
+for (const [key, s] of Object.entries(subjects)) for (const look of [s, ...s.looks]) if (look.show) {
+  assert(scenes.has(look.show), key + ' asks for a scene that is not there: ' + look.show)
+  asked.add(look.show)
+}
+
 assert.equal(Object.keys(talkOf).length, talks.length, 'Two talks share a name')
 for (const t of talks) {
   assert.equal(t.who.length, 2, t.id)
@@ -81,4 +99,6 @@ for (const [voice, keys] of Object.entries(spoken)) {
 assert(bytes < 70e6, 'The recordings are too large to serve: ' + Math.round(bytes / 1e6) + ' MB')
 if (files) for (const t of talks.slice(0, 20)) for (const [who, line] of t.lines)
   assert(spoken[t.who[who]]?.split(' ').includes(keyOf(line)), t.id + ' is not all recorded: ' + line)
+const idle = [...scenes].filter((name) => !asked.has(name))
+assert(!idle.length, 'Nothing asks for these scenes: ' + idle.join(', '))
 console.log(`${Object.keys(subjects).length} things to look at and ${talks.length} talks. ${quoted} quotations match their sources. ${files} recordings, ${Math.round(bytes / 1e6)} MB.`)

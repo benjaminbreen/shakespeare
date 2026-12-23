@@ -499,7 +499,7 @@ export function streetSound(name, amount, pan, source) {
   }
   if (name === 'bump') action.play('cloth', amount * 0.33, pan)
   if (name === 'paper') action.play('page', amount * 0.29, pan)
-  if (['wheel', 'hen', 'goose', 'hiss', 'grunt', 'low'].includes(name)) amount *= 0.55
+  if (['wheel', 'hen', 'crow', 'goose', 'hiss', 'grunt', 'low'].includes(name)) amount *= 0.55
   log(name)
   if (name === 'cask') {
     // Larger casks sound lower. The hoop rings briefly on a hard knock.
@@ -592,6 +592,13 @@ export function streetSound(name, amount, pan, source) {
   } else if (name === 'hen') {
     for (let i = 0; i < 4; i++) play(between(780, 950), between(600, 700), 0.035, 0.07, i * 0.11, 'triangle')
     play(1100, 620, 0.03, 0.26, 0.46, 'triangle')
+  } else if (name === 'crow') {
+    // A cock: two short notes, a longer one, and the last held and let fall.
+    for (const [f, to, len, delay] of [[430, 620, 0.2, 0], [690, 640, 0.15, 0.26], [720, 900, 0.32, 0.46], [960, 830, 0.5, 0.82], [830, 440, 0.55, 1.26]]) {
+      play(f, to, 0.05, len, delay, 'sawtooth')
+      play(f * 2, to * 2, 0.045, len, delay, 'triangle')
+      play(f * 3.1, to * 3.1, 0.09, len, delay, 'noise', 7)
+    }
   } else if (name === 'goose') {
     for (const t of [0, 0.24]) {
       play(between(420, 470), 360, 0.05, 0.18, t, 'sawtooth')

@@ -186,14 +186,18 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
         }
         if (c.fleeing && t > c.until) c.fleeing = false
         const dw = hypot(will.x - c.x, will.z - c.z)
+        // Set each frame by whoever is watching it closely.
+        const eye = c.heed
+        c.heed = null
         if (c.state === 'sit') {
           // Watch Will while he is near; otherwise look about now and then.
-          const turn = angle(atan2(will.x - c.x, will.z - c.z) - c.a)
-          const want = dw < 9 && abs(turn) < 1.8 ? clamp(turn, -1.1, 1.1) : 0.6 * sin(t * 0.13 + c.sit.seed * 9) ** 5
+          const turn = angle(atan2((eye ? eye[0] : will.x) - c.x, (eye ? eye[2] : will.z) - c.z) - c.a)
+          if (eye) c.next = max(c.next, t + 4)
+          const want = eye || (dw < 9 && abs(turn) < 1.8) ? clamp(turn, -1.1, 1.1) : 0.6 * sin(t * 0.13 + c.sit.seed * 9) ** 5
           c.look += (want - c.look) * clamp(dt * 2.5)
           // A cat on a low sill gets down when Will comes running at it.
           // Or is shooed: Will walking right up to it.
-          if (!c.ledge.high && ((dw < 1.6 && (will.speed || 0) > 2.2) || dw < 0.9)) {
+          if (!eye && !c.ledge.high && ((dw < 1.6 && (will.speed || 0) > 2.2) || dw < 0.9)) {
             const l = refuge(c, ledges(c), will)
             if (l) goTo(c, l, true, t)
           } else if (t > c.next && dw > 5 && !c.ledge.high) {
@@ -240,8 +244,9 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
             jump(c, l.x, l.y, l.z, 'sit', t)
           } else {
             const turn = angle(atan2(dx, dz) - c.a)
-            c.a += clamp(turn, -dt * 7, dt * 7)
-            const pace = c.run ? 3.6 : 0.65
+            if (!eye) c.a += clamp(turn, -dt * 7, dt * 7)
+            const pace = c.run ? 3.6 : eye ? 0 : 0.65
+            if (eye) c.look += (clamp(angle(atan2(eye[0] - c.x, eye[2] - c.z) - c.a), -1.1, 1.1) - c.look) * clamp(dt * 3)
             const want = pace * clamp(1 - abs(turn) / 2) * clamp(d / 0.4, 0.3, 1)
             c.v += (want - c.v) * clamp(dt * (c.run ? 8 : 3))
             const nx = c.x + sin(c.a) * c.v * dt,
@@ -261,7 +266,7 @@ export function* prepareCats(root, { seed, n, coarse, ground, open }) {
     things(card) {
       if (!mesh.visible) return []
       const out = []
-      for (const c of cats) if (c.state !== 'off') out.push({ x: c.x, y: c.y + 0.15, z: c.z, r: 0.22, thing: card })
+      for (const c of cats) if (c.state !== 'off') out.push({ x: c.x, y: c.y + 0.15, z: c.z, r: 0.22, head: c[c.body].named.head, body: c[c.body], beast: c, thing: card })
       return out
     },
     dispose() {

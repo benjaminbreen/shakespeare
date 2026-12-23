@@ -545,6 +545,8 @@ export function* openHouseSteps(district, game) {
     update,
     remember,
     peek,
+    // The back of the hanging, for a camera looking at Will before it.
+    veiled: (e, p) => behind({ x: e.x, y: ay, z: e.z }) && e.y > ay - 0.1 && e.y < ay + height && !behind(p),
     get people() {
       if (castle) {
         const roster = castle.people

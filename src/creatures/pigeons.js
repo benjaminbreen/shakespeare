@@ -1,9 +1,11 @@
 // Town pigeons, built like the other birds (plumage.js). Each has two pairs
 // of wings on their own bones: folded ones for the ground and open ones for
 // the air, and only one pair is shown. The flock's movements are in
-// src/cheap/market.js, which calls the pose returned here.
+// src/cheap/market.js, which calls the pose returned here; pose.body is the
+// model itself.
 import { Skin, sweep, hug, patch, feather, bead, mix, chance, smooth, lerp } from './plumage.js'
 import { bone, mount, leg } from './poultry.js'
+import { pigeonNear } from './fowl.js'
 
 const { sin, cos, PI, max, abs, floor, round } = Math
 const tau = PI * 2
@@ -118,14 +120,15 @@ export function pigeon(rig, r) {
     return hip
   })
   const freq = 5.25 + r() * 0.93, phase = r() * tau
-  base.scale.setScalar(0.97 + r() * 0.16)
+  const size = 0.97 + r() * 0.16
+  base.scale.setScalar(size)
   // o: { x, y, z, a, speed, step, flight }; u: how far through its flight.
-  return (o, t, u) => {
+  function pose(o, t, u) {
     const air = o.flight !== null
     const lift = air ? ease(u * 13) * ease((1 - u) * 9) : 0
     const open = air ? ease(u * 27) * ease((1 - u) * 22) : 0
-    const amble = air ? 0 : unit(o.speed * 7)
-    const peck = air ? 0 : max(0, sin(t * 3.6 + phase)) ** 5 * ease(2.18 * sin(1.31 * t + phase)) * (1 - amble)
+    const amble = air ? 0 : unit(max(o.speed, o.spin || 0) * 7)
+    const peck = air ? 0 : o.cue?.peck ? max(0, sin(t * 5 + phase)) ** 3 * ease(3 * sin(0.9 * t + phase) + 1.6) * (1 - amble) : max(0, sin(t * 3.6 + phase)) ** 5 * ease(2.18 * sin(1.31 * t + phase)) * (1 - amble)
     const walk = tau * o.step
     base.position.set(o.x, o.y, o.z)
     base.rotation.set(0, o.a, air ? lift * sin(t * 3.9 + phase) * 0.22 : 0, 'YXZ')
@@ -157,4 +160,11 @@ export function pigeon(rig, r) {
       l.position.y = 0.07 + 0.012 * amble * max(0, s * cos(walk))
     }
   }
+  // The model, for a close look, and the steps that make it with more care.
+  pose.body = {
+    kind: 'pigeon', root: base, size,
+    named: { body: trunk, neck, head, tail, wingL: folded[0], wingR: folded[1], legR: legs[0], legL: legs[1] },
+    again: (rig) => pigeonNear(rig, { line, coat: coats[which], size, seed: which * 9 }),
+  }
+  return pose
 }

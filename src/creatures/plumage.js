@@ -33,7 +33,7 @@ export class Skin {
     this.c.set(other ?? color)
     this.other.push(this.c.r, this.c.g, this.c.b)
     this.coat.push(...coat)
-    this.nap.push(...(naps[nap] || naps.bare))
+    this.nap.push(...(Array.isArray(nap) ? nap : naps[nap] || naps.bare))
     this.flow.push(...flow)
     this.s.push(s)
     this.part.push(part)
@@ -63,8 +63,9 @@ export function along(table, u) {
 // line, depth below it]. `fine` says how many rings to put between one
 // station and the next; `around` how many points to a ring. `paint(s, up,
 // side, p)` gives { color, other, nap } for a point: up runs from 1 on the
-// back to -1 underneath.
-export function sweep(skin, stations, { around = 20, fine = () => 2, feathers = 34, paint, part = 0 }) {
+// back to -1 underneath. `s` sets how far along the bird all of it counts as,
+// for a part with a line of its own, such as a bill.
+export function sweep(skin, stations, { around = 20, fine = () => 2, feathers = 34, paint, part = 0, s = null }) {
   const us = []
   for (let i = 0; i < stations.length - 1; i++) {
     const n = fine(i)
@@ -108,7 +109,7 @@ export function sweep(skin, stations, { around = 20, fine = () => 2, feathers = 
       N.normalize()
       const l = B.length() || 1
       const k = paint(r.u, cos(f), sin(f), p)
-      skin.point(p, [N.x, N.y, N.z], k.color, k.other, [(i / around) * feathers, whole - run[j], 0], k.nap || 'feather', [-B.x / l, -B.y / l, -B.z / l], r.u, part)
+      skin.point(p, [N.x, N.y, N.z], k.color, k.other, [(i / around) * feathers, whole - run[j], 0], k.nap || 'feather', [-B.x / l, -B.y / l, -B.z / l], s ?? r.u, part)
     }
   })
   skin.weave(at, rings.length - 1, around, true)
@@ -171,6 +172,38 @@ export function feather(skin, { root, tip, up = [0, 1, 0], width, camber = 0.25,
     }
   }
   skin.weave(at, long, 2, side < 0)
+}
+
+// Single feathers over a swept body, for a bird seen close: rows from the tail
+// (`from`) to the head (`to`), each lying back over the one behind it.
+// `size(u)` gives how long and how wide they are there, in metres, and
+// `paint(u, up, side, n)` { color, end } or null for a bare place.
+export function lay(skin, stations, { from, to, size, paint, lift = 0.0022, off = 0.0006, part = 0, seed = 0, long = 3, sag = 0.04 }) {
+  const run = (u) => {
+    const a = along(stations, max(0, u - 0.25)), b = along(stations, min(stations.length - 1, u + 0.25))
+    return hypot(b[0] - a[0], b[1] - a[1]) / (min(stations.length - 1, u + 0.25) - max(0, u - 0.25))
+  }
+  let row = 0
+  for (let u = from; u < to; row++) {
+    const [length, width] = size(u)
+    const c = along(stations, u), girth = PI * (c[2] + (c[3] + c[4]) / 2)
+    const n = max(5, Math.round((girth / width) * 1.25))
+    for (let i = 0; i < n; i++) {
+      const k = chance(row * 71 + i * 3 + seed), j = chance(row * 13 + i * 7 + seed + 5)
+      const a = ((i + (row % 2) * 0.5 + (k - 0.5) * 0.35) / n) * tau
+      const look = paint(u, cos(a), sin(a), row * 97 + i)
+      if (!look) continue
+      const root = hug(stations, u, a, off)
+      // Back along the body by the feather's own length.
+      let v = u
+      for (let q = 0; q < 4; q++) v = max(0, v - (length * (0.88 + 0.24 * j)) / 4 / max(1e-4, run(v)))
+      // Over the swell of the body it would run under the skin between its ends.
+      const clear = (length * length) / (7 * max(0.03, girth / tau)) + sag * length
+      const tip = hug(stations, v, a + (j - 0.5) * 0.12, off + clear + lift * (0.8 + 0.6 * k)), above = hug(stations, u, a, off + 0.01)
+      feather(skin, { root, tip, up: above.map((x, q) => x - root[q]), width: width * 1.5, camber: 0.3, sag, color: look.color, end: look.end ?? null, s: u, part, long, blunt: look.blunt ?? 0.5 })
+    }
+    u += (length * 0.34) / max(1e-4, run(u))
+  }
 }
 
 // A small rounded part: an eye, the knob on a swan's bill, a wattle.

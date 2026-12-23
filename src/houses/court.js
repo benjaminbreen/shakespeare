@@ -179,7 +179,7 @@ export function court(district, game, state, store) {
     if (ret.queen.root.visible && !hidden && house.perception(eyes(p), eyes(ret.queen.root.position)).sight) {
       add(
         ret.queen.root.position.toArray(),
-        privateTalk() ? 'Read about this audience' : 'Observe the Queen',
+        privateTalk() ? 'Read about this audience' : 'Read about the Queen',
         inspect,
         3.5,
         1.12,

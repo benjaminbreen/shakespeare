@@ -17,6 +17,8 @@ import { greenery } from './green.js'
 import { edges } from './margins.js'
 import { whole, inHeart } from './heart.js'
 import { sward } from './sward.js'
+import { watch } from '../things/labels.js'
+import { plants as named } from '../things/catalogue.js'
 import { plantAtlas, tileUV, tiles } from './undergrowth-atlas.js'
 
 const { abs, atan2, cos, floor, hypot, max, min, sin, sqrt, PI } = Math
@@ -787,7 +789,13 @@ export function undergrowth(context) {
           blot(x + hx * 0.15, y + 0.012, z + hz * 0.15, rnd(1.4, 2), rnd(0.9, 1.3), a + PI / 2, 0x2b2419, 0.34 + 0.2 * small, 0)
           const roll = r()
           if (roll < 0.14 && big > 0.45) against('ivy', x, y, z, a)
-          else if (roll < 0.27 && (big > 0.55 || small > 0.7)) plant('nettle', x, y, z)
+          else if (roll < 0.27 && (big > 0.55 || small > 0.7)) {
+            plant('nettle', x, y, z)
+            // The rankest corner of each square, away from the feet, can be
+            // looked at closely (src/ideas/looks.js).
+            const rank = big + small
+            if (!foot && rank > (c.corner?.rank || 0) && !plan.street(x, z, 2.5)) c.corner = { rank, x, y: y + 0.3, z, r: 0.55, tall: 0.35, face: atan2(-hx, -hz), thing: named.weeds }
+          }
           else if (roll < 0.33) plant('dock', x, y, z)
           else if (roll < 0.38 && suburb) plant(pick(['burdock', 'umbel', 'mallow']), x, y, z)
           else if (roll < 0.43 && big < 0.35) {
@@ -850,7 +858,7 @@ export function undergrowth(context) {
     c.job = null
     c.data = null
     if (c.slots) for (const [key, pool] of Object.entries(pools)) pool.drop(c.slots[key])
-    c.slots = null
+    c.slots = c.corner = null
     c.shown = false
   }
   function square(i, j) {
@@ -860,6 +868,7 @@ export function undergrowth(context) {
   }
   // From Will to the nearest point of a square.
   const reach = (c, p) => hypot(max(0, abs(p.x - c.x) - side / 2), max(0, abs(p.z - c.z) - side / 2))
+  const unwatch = watch(() => [...squares.values()].filter((c) => c.shown && c.corner).map((c) => c.corner))
   let working = null
   function start(c) {
     const job = build(c)
@@ -913,6 +922,7 @@ export function undergrowth(context) {
       return { squares: out, draws: Object.fromEntries(Object.entries(pools).map(([k, p]) => [k, p.mesh.geometry.drawRange.count / 3])) }
     },
     dispose() {
+      unwatch()
       for (const c of squares.values()) retire(c)
       working = null
       for (const p of Object.values(pools)) p.dispose()

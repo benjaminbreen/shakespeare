@@ -126,7 +126,7 @@ export const kinds = {
   beggar: { title: 'Beggar', dress: 'Beggar', rank: 'vagrant', cry: 'beggar', talk: 'beggar', until: 1 },
   beggarwoman: { title: 'Beggar woman', dress: 'Beggar woman', rank: 'vagrant', kind: 'woman', cry: 'beggar', talk: 'beggar', until: 1 },
   soldier: { title: 'Old soldier', dress: 'Old soldier', rank: 'vagrant', cry: 'beggar', talk: 'beggar', until: 1 },
-  prisoner: { title: 'Prisoner of Ludgate', dress: 'Poor widow', rank: 'vagrant', cry: 'prisoner', talk: 'prisoner', until: 1 },
+  prisoner: { title: 'Prisoner of Ludgate', dress: 'Beggar', rank: 'vagrant', cry: 'prisoner', talk: 'prisoner', until: 1 },
   searcher: { title: 'Searcher of the dead', dress: 'Poor widow', rank: 'poor', kind: 'woman', talk: 'searcher', until: 0 },
   warder: { title: 'Warder of a shut-up house', dress: 'Watchman', rank: 'poor', talk: 'searcher', until: 2 },
   boy: { title: 'Boy', dress: 'Boy', rank: 'poor', talk: 'child', until: 1, pace: 1.9 },

@@ -26,7 +26,7 @@ import { streetProfile } from './folk.js'
 import { distance } from './road.js'
 import { travellers, greetTraveller, approachTraveller, departTraveller, recall } from './journeys.js'
 import { hang } from '../players/satchel.js'
-import { distant } from './distant.js'
+import { distant, leaveOut } from './distant.js'
 import { throng, span } from './crowd/throng.js'
 import { measure } from '../players/measure.js'
 import { dropField, HAND, AID, WARE, BOOKS, LOAD } from './drops.js'
@@ -254,6 +254,9 @@ export function town(spec) {
   // One person the place wants drawn in full from farther off, because of
   // something they carry (`favour`).
   let favoured = null
+  // And the one Will is looking at closely, whoever else is about.
+  let watched = null
+  const kept = (s) => s === favoured || s === watched
   const favouredAt = 21
   function crowdChanged() {
     onStreet = visibleFolk()
@@ -401,15 +404,18 @@ export function town(spec) {
   function dress(f, s, act, clock, elapsed, level = 1) {
     if (s.index && !f.actor.root.parent) crowd.add(f.actor.root)
     let phase = clock - (s.since || 0)
-    s.face = f.task?.face(clock, act, phase)
+    // What Will is watching them do, if anything (src/ideas/stages/people.js).
+    const deed = s.act?.f === f ? s.act : null
+    s.face = deed?.face || f.task?.face(clock, act, phase)
     // Each shoe is set on the ground under it, so feet meet a slope.
     f.body.ground = s.storey?.heightAt ?? heightAt
     if (s.index && (f.actor.sheltered == null || clock >= f.checkRoof || clock < f.checkRoof - 0.5)) {
       f.actor.sheltered = indoors(s.x, s.z)
       f.checkRoof = clock + 0.25 + (s.index % 7) * 0.03
     }
-    attend(f, s, clock, elapsed, focus ? figures[focus.index]?.actor : spec.household?.speaker)
-    const mask = s.dropped?.mask || 0
+    if (deed?.face) f.actor.attention = f.partner = null
+    else attend(f, s, clock, elapsed, focus ? figures[focus.index]?.actor : spec.household?.speaker)
+    const mask = (s.dropped?.mask || 0) | (deed?.empties || 0)
     if (mask !== (f.bare || 0)) bare(f, mask)
     const madeStep = pose(f, s)
     if (f.task) {
@@ -421,11 +427,12 @@ export function town(spec) {
         s.speed,
         act,
         phase,
-        level * clamp((age - 0.76) * 1.59) * (1 - s.prep),
+        level * clamp((age - 0.76) * 1.59) * (1 - s.prep) * (1 - (deed?.w || 0)),
         s.index % 2 ? 1 : -1,
         f.body.feet,
       )
     }
+    deed?.pose(s, clock, elapsed)
     if (s.dropped) drops.stoop(f, s)
     if (s.motion?.swim && !s.motion.swim.exit) {
       // The same coordinates can carry a pedestrian on the bridge above.
@@ -603,7 +610,7 @@ export function town(spec) {
     ranks.length = 0
     for (const s of onStreet) {
       const d = distance(s, eye)
-      s.off = d > 3 && d < (s === favoured ? favouredAt + 2 : detail + 4) && behind(s)
+      s.off = d > 3 && d < (kept(s) ? favouredAt + 2 : detail + 4) && behind(s)
       if (d < detail && !s.off) ranks.push(d)
     }
     if (ranks.length > full) ranks.sort((a, b) => a - b)
@@ -616,8 +623,8 @@ export function town(spec) {
     for (const s of onStreet) {
       const d = distance(s, eye)
       const f = figures[s.index]
-      const reach = s === favoured ? favouredAt : within
-      if (!f && !s.off && d < reach + 2 && d < nextAt && (s === favoured || !(d > 3 && parting(s, eye, d)))) {
+      const reach = kept(s) ? favouredAt : within
+      if (!f && !s.off && d < reach + 2 && d < nextAt && (kept(s) || !(d > 3 && parting(s, eye, d)))) {
         next = s
         nextAt = d
       }
@@ -652,7 +659,7 @@ export function town(spec) {
     if (!making) return
     const s = making.s,
       d = distance(s, eye)
-    if (s.away || figures[s.index] || d > (s === favoured ? favouredAt : within) + 8) {
+    if (s.away || figures[s.index] || d > (kept(s) ? favouredAt : within) + 8) {
       making = null
       return
     }
@@ -816,19 +823,21 @@ export function town(spec) {
         !!a.close &&
         !!figures[a.index].body.feet &&
         hypot(a.x - cam.position.x, a.z - cam.position.z) > 0.59 &&
-        (!scene.shown || scene.shown(a, will))
+        (!scene.shown || scene.shown(a, will)) &&
+        !(closeUp && !mode && inTheWay(a, closeUp))
     }
     return s
   }
   // A close view of something (src/ideas/shot.js): whoever stands between
   // the camera and what it looks at is left out of the picture.
   let closeUp = null
-  function inTheWay(a, { eye, to, half, keep }) {
+  const barred = (a) => inTheWay(a, closeUp)
+  function inTheWay(a, { eye, to, half, keep, wide = 0, deep = -0.42 }) {
     if (keep?.includes(a)) return false
     const dx = to.x - eye.x, dz = to.z - eye.z, d = hypot(dx, dz) || 1
     const x = a.x - eye.x, z = a.z - eye.z
     const along = (x * dx + z * dz) / d, side = Math.abs(x * dz - z * dx) / d
-    return along > -0.7 && along < d - 0.42 && side < 0.42 + (half * max(0, along)) / d
+    return along > -0.7 && along < d + deep && side < max(wide, 0.42) + (half * max(0, along)) / d
   }
   function debug() {
     return {
@@ -964,13 +973,20 @@ export function town(spec) {
     // The figure of a person, made now if need be, and the one in hand.
     figure: fetchActor,
     drawn: (s) => figures[s.index] || null,
-    openView: (v) => (closeUp = v),
+    openView(v) {
+      closeUp = v
+      leaveOut(v ? barred : null)
+    },
     // Whether someone standing here is left out of the picture, and so what he carries.
     leftOut: (at) => !!closeUp && inTheWay(at, closeUp),
     // Keep one person's own figure on show out to 21 metres.
     favour(s) {
       favoured = s
     },
+    watch(s) {
+      watched = s
+    },
+    watching: () => watched,
     // The person Will is talking to, posed facing him until the talk ends.
     attend(s) {
       focus = s

@@ -301,7 +301,7 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
     for (const p of byId.values()) {
       if (p.held || p.gone) continue
       const mid = p.h / 2
-      out.push({ x: p.x + mid * p.leanX, y: p.y + mid, z: p.z + mid * p.leanZ,
+      out.push({ x: p.x + mid * p.leanX, y: p.y + mid + (p.bed || 0), z: p.z + mid * p.leanZ,
         r: (p.type.roll ? p.round : p.r) + 0.045, tall: max(0, mid - p.r), thing: p.card ?? physical[p.kind].card })
     }
   }
