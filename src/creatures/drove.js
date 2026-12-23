@@ -258,8 +258,8 @@ export function droves(root, plan) {
     },
     things(cards) {
       if (!out) return []
-      const list = out.beasts.map((b) => ({ x: b.x, y: (out.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: out.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, body: b.m, beast: b, thing: out.kind === 'cattle' ? cards.cattle : cards.sheep }))
-      if (out.man.visible) list.push({ x: owner.x, y: 1.0, z: owner.z, r: 0.3, tall: 0.75, thing: cards.drover })
+      const list = out.beasts.map((b) => ({ x: b.x, y: plan.ground(b.x, b.z) + (out.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: out.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, body: b.m, beast: b, thing: out.kind === 'cattle' ? cards.cattle : cards.sheep }))
+      if (out.man.visible) list.push({ x: owner.x, y: plan.ground(owner.x, owner.z) + 1, z: owner.z, r: 0.3, tall: 0.75, thing: cards.drover })
       return list
     },
     // For the checks and the review stills: a drove on road i, the drover

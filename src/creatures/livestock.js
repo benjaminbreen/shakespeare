@@ -231,7 +231,7 @@ export function* livestockSteps(root, plan) {
     },
     things(cards) {
       if (!mesh.visible) return []
-      return animals.filter((a) => !a.off).map((a) => ({ x: a.x, y: a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, head: a.kind === 'pig' ? a.named?.head : null, body: a.again ? a : null, beast: a, thing: cards[a.kind] }))
+      return animals.filter((a) => !a.off).map((a) => ({ x: a.x, y: plan.ground(a.x, a.z) + a.low * a.size, z: a.z, r: a.kind === 'pig' ? 0.35 : 0.2, head: a.kind === 'pig' ? a.named?.head : null, body: a.again ? a : null, beast: a, thing: cards[a.kind] }))
     },
     dispose() {
       mesh.skeleton.dispose()

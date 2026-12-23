@@ -62,6 +62,19 @@ try {
   await game.key('Escape', 6)
   assert.equal((await game.state()).mode, '')
 
+  // Horses, beasts and dogs are looked for where they stand, not at the height
+  // they would have on level ground at zero. The road by Islington is busy.
+  await game.at(567, -305, 90)
+  await game.seconds(8)
+  const astray = await game.page.evaluate(async () => {
+    const { G } = await import('/src/game/session.js'), out = G.town.things()
+    const beasts = out.filter((q) => q.beast && q.body && !q.afloat && !q.aloft).map((q) => ({ name: q.thing?.name, up: q.y - G.place.groundAt(q.x, q.z), ground: G.place.groundAt(q.x, q.z) }))
+    return { n: beasts.length, high: Math.max(...beasts.map((q) => Math.abs(q.ground))), wrong: beasts.filter((q) => q.up < 0 || q.up > 2.4) }
+  })
+  console.log('beasts', astray.n, 'on ground up to', astray.high.toFixed(2), 'from zero')
+  assert(astray.n > 0, 'no beasts on the road by Islington')
+  assert.deepEqual(astray.wrong, [], 'beasts looked for away from where they stand')
+
   // A fence can be jumped. Take one that stands clear of hedge and trees.
   const g = growth(-1250, -350, -750, 150)
   const clear = (f) => ![...g.trees, ...g.hedges].some((q) => Math.hypot(q.x - f.x, q.z - f.z) < 5)

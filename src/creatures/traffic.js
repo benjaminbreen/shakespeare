@@ -646,14 +646,14 @@ export function* prepareTraffic(root, plan) {
       for (const t of teams) {
         if (t.hide) continue
         const c = t.size
-        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, head: t.model.head, body: t.model, beast: t, thing: cards[t.kind === 'cart' ? 'carthorse' : t.kind === 'pack' ? 'packhorse' : 'ridinghorse'] })
+        out.push({ x: t.x + sin(t.a) * 0.2 * c, y: ground(t.x, t.z) + 1.25 * c, z: t.z + cos(t.a) * 0.2 * c, r: 0.75 * c, tall: 0.45, head: t.model.head, body: t.model, beast: t, thing: cards[t.kind === 'cart' ? 'carthorse' : t.kind === 'pack' ? 'packhorse' : 'ridinghorse'] })
         if (t.wagon) {
           const p = t.wagon.point(0, 0.6, -0.1)
           out.push({ x: p.x, y: p.y, z: p.z, r: 1.0, thing: cards[t.load] || cards.cart })
         }
         if (t.man.visible) {
-          const up = t.kind === 'rider' && t.man.person.root.position.y > ground(t.man_.x, t.man_.z) + 0.5
-          out.push({ x: t.man_.x, y: up ? 1.9 * c : 1.0, z: t.man_.z, r: 0.3, tall: 0.75, thing: cards[t.who] })
+          const floor = ground(t.man_.x, t.man_.z), up = t.kind === 'rider' && t.man.person.root.position.y > floor + 0.5
+          out.push({ x: t.man_.x, y: floor + (up ? 1.9 * c : 1), z: t.man_.z, r: 0.3, tall: 0.75, thing: cards[t.who] })
         }
       }
       return out

@@ -37,8 +37,9 @@ const fragment = unroll(`
 varying vec2 tex, spot;
 uniform highp sampler2D depth;
 uniform vec2 clipRange, frustum, pixel, body, reach;
-uniform vec3 base, up, tint;
+uniform vec3 base, up, lean, tint;
 uniform vec4 him;
+uniform float soil;
 uniform float amount, seconds, traced, seed, quiet;
 float inside(vec2 p){
   float d=textureLod(depth,p,0.).x;
@@ -51,7 +52,7 @@ float inside(vec2 p){
   vec3 w=q+base-him.xyz;
   float a=dot(w,up);
   if(him.w>.5 && a<2.05 && length(w-up*a)<.5) return 0.;
-  return (1.-smoothstep(.86,1.,r))*smoothstep(.012,.05,h/body.y)*(1.-smoothstep(.96,1.,h/body.y));
+  return (1.-smoothstep(.86,1.,r))*smoothstep(.03,.09,dot(q,lean)-soil)*(1.-smoothstep(.96,1.,h/body.y));
 }
 float grain(float n){return fract(sin(n*12.9898+seed)*43758.5453);}
 void main(){
@@ -85,7 +86,8 @@ void main(){
   gl_FragColor=vec4(tint*light,1.);
 }`.replace('frameScale', 'motes').replace('uniform float amount', 'uniform vec2 motes;\nuniform float amount'))
 
-export function glows() {
+// `ground` gives the height of the ground at a point.
+export function glows(ground = null) {
   const blank = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   blank.needsUpdate = true
   const shared = { depth: { value: blank }, clipRange: { value: under.clipRange }, frustum: { value: under.frustum }, seconds: { value: 0 }, traced: { value: 0 }, him: { value: new T.Vector4() } }
@@ -96,7 +98,7 @@ export function glows() {
     const uniforms = {
       ...shared,
       frame: { value: new T.Vector4() }, body: { value: new T.Vector2() }, reach: { value: new T.Vector2() }, motes: { value: new T.Vector2() },
-      base: { value: new T.Vector3() }, up: { value: new T.Vector3() }, tint: { value: tints.look }, amount: { value: 0 }, quiet: { value: 0 }, seed: { value: i * 2.4 },
+      base: { value: new T.Vector3() }, up: { value: new T.Vector3() }, lean: { value: new T.Vector3() }, soil: { value: 0 }, tint: { value: tints.look }, amount: { value: 0 }, quiet: { value: 0 }, seed: { value: i * 2.4 },
     }
     const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
       uniforms, vertexShader: vertex, fragmentShader: fragment, transparent: true, depthTest: false, depthWrite: false,
@@ -163,6 +165,15 @@ export function glows() {
       u.body.value.set(wide, half * 2 + 0.08)
       u.base.value.set(m.x, foot, m.z).applyMatrix4(camera.matrixWorldInverse)
       u.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse)
+      // The ground is no part of it, though it stands higher than the foot of
+      // the cylinder, or slopes.
+      const land = ground ? ground(m.x, m.z) - foot : 0
+      u.soil.value = land > 0 && land < half ? land : 0
+      const k = wide * 0.7, a = ground ? (ground(m.x + k, m.z) - ground(m.x - k, m.z)) / (2 * k) : 0, b = ground ? (ground(m.x, m.z + k) - ground(m.x, m.z - k)) / (2 * k) : 0
+      if (Math.hypot(a, b) < 0.6) {
+        const e = camera.matrixWorldInverse.elements
+        u.lean.value.copy(u.up.value).addScaledVector(v.set(e[0], e[1], e[2]), -a).addScaledVector(v.set(e[8], e[9], e[10]), -b)
+      } else u.lean.value.copy(u.up.value)
       // The width of the halo: about a fiftieth of the picture close to, less far off.
       const wing = m.quiet ? 0.0075 : spill * 0.36
       u.reach.value.set(wing * (size.y / size.x) * 0.5, wing * 0.5)

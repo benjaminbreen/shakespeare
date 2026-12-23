@@ -39,7 +39,7 @@ export function installIdeas() {
     composition: { get: () => G.composition, set: (v) => (G.composition = v) },
   })
   const memory = remembered()
-  const glow = glows()
+  const glow = glows((x, z) => G.place.groundAt(x, z))
   const view = ideasView({ press: (code = 'KeyF') => press(code), choose: (n) => look.choose(n) })
   // Aloud, if the voices are on: a line of someone's, or Will's own thought.
   // Returns the seconds it takes.

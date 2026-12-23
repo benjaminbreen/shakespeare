@@ -298,11 +298,11 @@ export function* prepareSmithfield(root, { seed, ground }) {
     things(cards) {
       if (!group.visible) return []
       const out = []
-      for (const b of flock) out.push({ x: b.x, y: (b.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: b.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, body: b.m, beast: b, thing: b.kind === 'cattle' ? cards.cattle : cards.sheep })
-      for (const h of horses) out.push({ x: h.x, y: 1.25 * h.size, z: h.z, r: 0.75 * h.size, tall: 0.45, head: h.model.head, body: h.model, beast: h, thing: h.kind === 'led' ? cards.shown : h.kind === 'drink' ? cards.drinking : cards.forSale })
-      if (groom.visible) out.push({ x: groomAt.x, y: 1, z: groomAt.z, r: 0.3, tall: 0.75, thing: cards.groom })
-      if (dealer.visible) out.push({ x: 199, y: 1, z: -305.6, r: 0.3, tall: 0.75, thing: cards.dealer })
-      if (drover.visible) out.push({ x: 252, y: 1, z: -306, r: 0.3, tall: 0.75, thing: cards.drover })
+      for (const b of flock) out.push({ x: b.x, y: ground(b.x, b.z) + (b.kind === 'cattle' ? 0.9 : 0.5) * b.m.size, z: b.z, r: b.kind === 'cattle' ? 0.6 : 0.35, head: b.m.named?.head, body: b.m, beast: b, thing: b.kind === 'cattle' ? cards.cattle : cards.sheep })
+      for (const h of horses) out.push({ x: h.x, y: ground(h.x, h.z) + 1.25 * h.size, z: h.z, r: 0.75 * h.size, tall: 0.45, head: h.model.head, body: h.model, beast: h, thing: h.kind === 'led' ? cards.shown : h.kind === 'drink' ? cards.drinking : cards.forSale })
+      if (groom.visible) out.push({ x: groomAt.x, y: ground(groomAt.x, groomAt.z) + 1, z: groomAt.z, r: 0.3, tall: 0.75, thing: cards.groom })
+      if (dealer.visible) out.push({ x: 199, y: ground(199, -305.6) + 1, z: -305.6, r: 0.3, tall: 0.75, thing: cards.dealer })
+      if (drover.visible) out.push({ x: 252, y: ground(252, -306) + 1, z: -306, r: 0.3, tall: 0.75, thing: cards.drover })
       return out
     },
     dispose() {

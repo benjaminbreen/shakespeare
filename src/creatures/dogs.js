@@ -329,7 +329,7 @@ export function* preparePets(root, plan) {
     things(cards) {
       if (!mesh?.visible) return []
       return [
-        ...dogs.filter((d) => !d.owner?.away && !d.off).map((d) => ({ x: d.x, y: 0.45 * d.m.size, z: d.z, r: 0.35, head: d.m.named?.head, body: d.m, beast: d, thing: cards[d.card] || cards.cur })),
+        ...dogs.filter((d) => !d.owner?.away && !d.off).map((d) => ({ x: d.x, y: plan.ground(d.x, d.z) + 0.45 * d.m.size, z: d.z, r: 0.35, head: d.m.named?.head, body: d.m, beast: d, thing: cards[d.card] || cards.cur })),
         ...cats.map((c) => ({ x: c.spot.at[0], y: c.spot.at[1] + 0.15, z: c.spot.at[2], r: 0.2, head: c.m.named.head, body: c.m, beast: c, thing: cards.cat })),
       ]
     },
