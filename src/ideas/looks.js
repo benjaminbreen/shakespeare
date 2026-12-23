@@ -199,6 +199,8 @@ export const subjects = {
   },
   dog: {
     is: /^dog \|/i, name: 'the dog', tags: ['dog', 'comedy'],
+    // Not the thief's dog, which will not stop.
+    fits: (m) => !!m.beast,
     first: ['It is ill waking of a sleeping dog.', 'Love me, love my dog.'],
     looks: [
       {

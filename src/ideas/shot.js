@@ -159,7 +159,9 @@ export function closeShot({ at, from, walled, aspect, still, others = [], beside
         // A rail between him and a beast is left out of the picture. Only for
         // beasts: closer in, it would cut the front off the thing itself. Nor
         // for one that walks about in the picture (`whole`).
-        near: first.beast && !now.whole ? max(0.03, min((d - width * 0.55) * 0.85, ground * 0.9)) : 0,
+        // `cut` is how far before the thing the picture begins, for a small
+        // thing with leaves or a stall about it.
+        near: now.near ? now.near : now.cut ? max(0.12, d - now.cut) : first.beast && !now.whole ? max(0.03, min((d - width * 0.55) * 0.85, ground * 0.9)) : 0,
         lens: { distance: now.sharp ? hypot(eye[0] - now.sharp.x, eye[1] - now.sharp.y, eye[2] - now.sharp.z) : hypot(eye[0] - middle.x, eye[1] - middle.y, eye[2] - middle.z), open: first.person ? 1.5 : 2.2, hush: 0.12, lift: first.person ? 0.75 : 1 },
         subject: hypot(eye[0] - from.x, eye[2] - from.z) > 0.75 && !between(from, eye, middle, half * (beside ? aspect * 1.3 : aspect) + 0.4),
         open: { eye: { x: eye[0], z: eye[2] }, to: middle, half: max(0.42, width * 0.6), deep: now.deep ?? (first.person ? 0.65 : -0.42) },

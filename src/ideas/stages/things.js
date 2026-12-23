@@ -204,7 +204,7 @@ const beside = (build) => (q) => {
   let t = 0
   made.step?.(0, { t: 0, stage: 'thought', since: 0 })
   return {
-    hidden: made.hidden, face: made.flat ? yaw : undefined,
+    hidden: made.hidden, face: made.flat ? yaw : undefined, cut: made.cut, deep: made.deep,
     step(dt, now) {
       t += dt
       made.step?.(dt, { t, ...now })
@@ -218,7 +218,7 @@ const opening = beside(() => {
   const plant = marigold(), group = new T.Group()
   group.add(plant)
   return {
-    group, near: 0.3, hidden: true, flat: true,
+    group, near: 0.3, hidden: true, flat: true, cut: 0.07, deep: 0.3,
     step(dt, { t, stage, since }) {
       plant.open(ease(0.2, 3.4, on(stage, since)))
       plant.rotation.z = 0.02 * sin(t * 1.1)
@@ -249,8 +249,12 @@ const fall = ({ m, g, root }) => {
   group.visible = false
   // Each has its own way down, some close to the eye and some by the tree.
   const lay = group.leaves.map((_, i) => ({ from: (i * 0.618) % 1, side: (i * 0.755) % 1, deep: ((i * 0.381) % 1) ** 1.4, pace: 0.075 + 0.04 * ((i * 0.47) % 1) }))
+  const foot = g.place.groundAt?.(m.x, m.z) ?? 0
   let t = 7
   return {
+    // From under the boughs, at the trunk. The nearest twigs are let go by.
+    near: 1.35,
+    view: (stage) => ({ x: m.x, y: foot + (stage === 'thought' ? 2.1 : 1.8), z: m.z, foot, frame: stage === 'thought' ? 4 : 3.4, level: 0.02 }),
     step(dt, { eye }) {
       if (!eye) return
       t += dt
@@ -259,7 +263,7 @@ const fall = ({ m, g, root }) => {
       for (const [i, leaf] of group.leaves.entries()) {
         // Down through the picture from above the top of it.
         const a = lay[i], s = t * a.pace + a.from, k = s % 1, turn = Math.floor(s), away = lerp(1.5, d * 0.8, a.deep), half = away * 0.42
-        const across = (((a.side + turn * 0.618) % 1) * 2 - 1.25) * half * 1.15 + 0.12 * sin(s * 46 + i) , y = eye[1] + ((m.y - eye[1]) * away) / d + half * (1.25 - 2.5 * k) + 0.05 * sin(s * 80 + i)
+        const across = (((a.side + turn * 0.618) % 1) * 2 - 1.25) * half * 1.15 + 0.12 * sin(s * 46 + i) , y = eye[1] + ((foot + 1.9 - eye[1]) * away) / d + half * (1.25 - 2.5 * k) + 0.05 * sin(s * 80 + i)
         const x = eye[0] + (dx / d) * away - (dz / d) * across, z = eye[2] + (dz / d) * away + (dx / d) * across
         const low = (g.place.groundAt?.(x, z) ?? 0) + 0.012, down = y < low
         leaf.position.set(x, max(low, y), z)

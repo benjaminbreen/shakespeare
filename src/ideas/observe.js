@@ -64,6 +64,11 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
       const v = scene?.view?.(now?.stage || 'thought') || framed(follow(q) || q.m, s, look, now && now.stage !== 'thought' ? 1 : 0)
       if (scene?.face !== undefined) v.face = scene.face
       if (scene?.side) v.side = scene.side
+      // Nothing nearer the eye than this is in the picture (shot.js), and
+      // nobody who stands about.
+      if (scene?.cut) v.cut = scene.cut
+      if (scene?.near) v.near = scene.near
+      if (scene?.deep) v.deep = scene.deep
       return v
     }
     now = {

@@ -226,7 +226,7 @@ body.musing #hud * {
   flex-wrap: wrap;
   row-gap: 2px;
 }
-#muse.beside .m-top > * {
+#muse.beside .m-rank {
   white-space: nowrap;
 }
 #muse.beside .m-words {

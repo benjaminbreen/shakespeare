@@ -196,6 +196,8 @@ export const held = (build) => (q) => {
   return {
     hidden: true,
     face: yaw,
+    // He may stand hard against a stall, with its keeper at his elbow.
+    cut: made.low ? 0 : 0.4, deep: made.low ? undefined : 0.35,
     step,
     view: (stage) => ({ x: X, y: Y, z: Z, foot: Y - 0.3, frame: stage === 'thought' ? made.frame * (made.first ?? 1.25) : made.frame, face: yaw, level: made.level ?? 0.32, flat: true }),
     dispose() {

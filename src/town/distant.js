@@ -208,7 +208,7 @@ export function distant(group, capacity, ground = null) {
       // Those with a figure of their own on show are `close`, where the place
       // keeps count of that; elsewhere they are all within the threshold.
       const d = hypot(eye.x - p.x, eye.z - p.z)
-      if (d >= furthest || (p.close ?? d < threshold) || (d < 9 && leftOut(p))) continue
+      if (d >= furthest || (p.close ?? d < threshold) || leftOut(p)) continue
       if (view?.known) {
         const x = p.x - view.x, z = p.z - view.z, away = hypot(x, z)
         // Nor anyone the eye is all but touching.

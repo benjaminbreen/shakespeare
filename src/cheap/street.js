@@ -837,6 +837,8 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     meet: people.meet,
     figure: people.figure,
     drawn: people.drawn,
+    watch: people.watch,
+    watching: people.watching,
     openView: people.openView,
     leftOut: people.leftOut,
     attend: people.attend,
