@@ -7,7 +7,7 @@ export const tuneOf = (e) => e?.kind === 'tune' && e.id.startsWith('tune-') && t
 export const airs = (book) => book.map(tuneOf).filter(Boolean)
 export const music = { song: 'Song', entrance: 'Entrance', dance: 'Dance' }
 export const sings = (line) => line.gesture === 'song'
-export const spoken = (line) => sings(line) || line.gesture === 'speak'
+export const spoken = (line) => sings(line) || line.gesture === 'speak' || line.gesture === 'aside'
 export const arrangement = (gesture) => (gesture === 'song' ? 'air' : gesture)
 
 export function tuneEntry(id, place, origin) {

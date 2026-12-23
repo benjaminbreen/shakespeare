@@ -199,6 +199,7 @@ function compose(parts, sit, turn) {
     // Nothing to talk about if both ideas were the people themselves.
     if (beats.length) say(row.slice(1))
   })
+  const opening = lines.length
   const order = { move: 0, person: 1, saying: 2, song: 3, thing: 4, line: 5 }
   const weight = (p) => order[p.kind] + (p.own ? 1 : 0)
   for (let i = 1; i < beats.length; i++) cost += Math.max(0, weight(beats[i - 1]) - weight(beats[i])) * 0.7
@@ -232,6 +233,7 @@ function compose(parts, sit, turn) {
   const first = close[0][0]
   if (last() === first) cost += beats.at(-1)?.own ? 0 : 1
   if (last() === first) add(other[first], beats.at(-1)?.own ? praise[sit.genre] : ['And that is all you have to say?', 'I never thought of that.'])
+  const ending = lines.length
   close.forEach(say)
 
   const persons = [got.a, got.b].filter(Boolean)
@@ -239,6 +241,7 @@ function compose(parts, sit, turn) {
     persons.length > 1 ? `The ${names.a} and the ${names.b}` : persons.length ? capital(sit.named.replace('{P}', 'the ' + persons[0].part)) : sit.title
   return {
     cost,
+    ends: [opening, ending],
     title,
     names,
     action: fill(sit.action),
@@ -273,5 +276,6 @@ export function draftScene(ideas, { situationIndex = 0, situationId = null, frie
   play.acts[0].scenes.push(scene)
   for (const e of list)
     play.sources.push({ id: e.id, sceneId: scene.id, title: e.title, field: 'Scene', source: e.source || 'Notebook', engine: 'Scene' })
-  return { play, scene, situation: sit }
+  // `ends` marks where the ideas begin and end among the lines.
+  return { play, scene, situation: sit, ends: made.ends }
 }

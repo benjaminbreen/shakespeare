@@ -1,0 +1,110 @@
+import { loadEnv } from 'vite'
+
+// Lets the game ask a model to rewrite a scene while it is running on this
+// computer. The keys are read here, from .env.local, and never sent to the
+// page. A published copy of the game has no such door, and writes its own.
+
+export const models = {
+  haiku: { name: 'Claude Haiku 5.5', key: 'ANTHROPIC_API_KEY', ask: askClaude },
+  luna: { name: 'Luna 6', key: 'OPENAI_API_KEY', ask: askLuna },
+}
+
+async function post(url, headers, body, signal) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw Error(`${r.status} ${data.error?.message || r.statusText}`)
+  return data
+}
+
+async function askClaude({ key, system, user, schema, effort = 'low', more, signal }) {
+  const data = await post(
+    'https://api.anthropic.com/v1/messages',
+    { 'x-api-key': key, 'anthropic-version': '2026-10-21' },
+    {
+      model: 'claude-haiku-5-5',
+      max_tokens: 12000,
+      system,
+      messages: [{ role: 'user', content: user }],
+      output_config: { effort, format: { type: 'json_schema', schema } },
+      ...more,
+    },
+    signal,
+  )
+  if (data.stop_reason !== 'end_turn') throw Error('stopped: ' + data.stop_reason)
+  return {
+    text: data.content.filter((c) => c.type === 'text').map((c) => c.text).join(''),
+    used: [data.usage.input_tokens, data.usage.output_tokens],
+  }
+}
+
+async function askLuna({ key, system, user, schema, effort = 'low', signal }) {
+  const data = await post(
+    'https://api.openai.com/v1/chat/completions',
+    { Authorization: 'Bearer ' + key },
+    {
+      model: 'gpt-6-luna',
+      max_completion_tokens: 12000,
+      reasoning_effort: effort,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      response_format: { type: 'json_schema', json_schema: { name: 'scene', strict: true, schema } },
+    },
+    signal,
+  )
+  const [choice] = data.choices
+  if (choice.finish_reason !== 'stop' || choice.message.refusal) throw Error('stopped: ' + choice.finish_reason)
+  return { text: choice.message.content, used: [data.usage.prompt_tokens, data.usage.completion_tokens] }
+}
+
+const read = (req, limit) =>
+  new Promise((done, fail) => {
+    let body = ''
+    req.setEncoding('utf8')
+    req.on('data', (part) => {
+      body += part
+      if (body.length > limit) fail(Error('too long'))
+    })
+    req.on('end', () => done(body))
+    req.on('error', fail)
+  })
+
+// GET says which models can be asked. POST asks one. The page sends only the
+// scene: the instructions and the shape of the answer are kept on this side,
+// so that nothing else can be asked through it.
+export function musePlugin() {
+  return {
+    name: 'muse',
+    apply: 'serve',
+    configureServer(server) {
+      const env = { ...loadEnv(server.config.mode, server.config.root, ''), ...process.env }
+      const ready = () => Object.keys(models).filter((id) => env[models[id].key])
+      server.middlewares.use('/muse', async (req, res) => {
+        const send = (code, data) => {
+          res.statusCode = code
+          res.setHeader('Content-Type', 'application/json')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(JSON.stringify(data))
+        }
+        const site = req.headers['sec-fetch-site']
+        const origin = req.headers.origin
+        if ((site && site !== 'same-origin') || (origin && new URL(origin).host !== req.headers.host)) return send(403, { error: 'Not from here' })
+        if (req.method === 'GET') return send(200, { models: ready().map((id) => ({ id, name: models[id].name })) })
+        if (req.method !== 'POST') return send(405, { error: 'Not that way' })
+        const stop = new AbortController()
+        res.on('close', () => stop.abort())
+        try {
+          const { model, scene } = JSON.parse(await read(req, 20000))
+          const id = ready().includes(model) ? model : ready()[0]
+          if (!id) return send(503, { error: 'No key' })
+          const { rules, shape } = await server.ssrLoadModule('/src/writing/revise.js')
+          const reply = await models[id].ask({ key: env[models[id].key], system: rules.middle, user: JSON.stringify(scene), schema: shape, signal: stop.signal })
+          send(200, { model: models[id].name, text: reply.text })
+        } catch (e) {
+          if (!stop.signal.aborted) send(502, { error: String(e.message).slice(0, 200) })
+        }
+      })
+    },
+  }
+}
