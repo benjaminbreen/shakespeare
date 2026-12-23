@@ -855,13 +855,13 @@ export function grove(parent, seed = 1593) {
       s.vertexShader = 'attribute float flex; varying float vThin;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvThin=flex;')
       s.fragmentShader = 'varying float vThin;\n' + s.fragmentShader
         .replace(/#include <lights_(phong|lambert)_pars_fragment>/, (at) => at + '\n' + clearGLSL)
-        .replace('#include <map_fragment>', '#include <map_fragment>\nif(vThin>.25) keepClear(fract(gl_FragCoord.x*.75+gl_FragCoord.y*.5));')
+        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat speck=fract(gl_FragCoord.x*.75+gl_FragCoord.y*.5);\nif(smoothstep(.2,.5,vThin)>speck) keepClear(speck);\nelse if(atLens()<=speck*.98+.01) discard;')
     }
     timber.onBeforeCompile = clears
-    timber.customProgramCacheKey = () => 'grove-wood-1'
+    timber.customProgramCacheKey = () => 'grove-wood-4'
     const whole = new T.MeshLambertMaterial(options)
     whole.onBeforeCompile = clears
-    whole.customProgramCacheKey = () => 'grove-solid-1'
+    whole.customProgramCacheKey = () => 'grove-solid-4'
     const foliage = leafMaterial(clock), depth = foliageShadow(clock)
     const darken = new T.MeshBasicMaterial({
       map: contactTexture,

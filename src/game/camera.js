@@ -240,7 +240,7 @@ export function camera(dt) {
   mark()
   // No leaf hides him, or whatever he is looking at.
   const shown = G.composition && !surveyed ? G.composition.aim : null
-  if (shown) keepInSight(cam, inSight.set(...shown))
+  if (shown) keepInSight(cam, inSight.set(...shown), Math.min(1, Math.max(0.08, inSight.distanceTo(cam.position) * 0.3)))
   else keepInSight(cam, surveyed || G.first || G.mode ? null : inSight.set(G.p.x, G.p.y + 1.1, G.p.z))
 }
 const inSight = vec()

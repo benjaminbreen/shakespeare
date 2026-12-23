@@ -12,6 +12,7 @@ import * as T from 'three'
 import { stocks, glow, wet } from '../places/craft.js'
 import { rng } from '../world/random.js'
 import { wind, breeze, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
+import { clearGLSL, clearUniforms } from '../world/clear.js'
 import { warm } from '../world/chunks.js'
 import { greenery } from './green.js'
 import { edges } from './margins.js'
@@ -19,7 +20,7 @@ import { whole, inHeart } from './heart.js'
 import { sward } from './sward.js'
 import { watch } from '../things/labels.js'
 import { plants as named } from '../things/catalogue.js'
-import { plantAtlas, tileUV, tiles } from './undergrowth-atlas.js'
+import { plantAtlas, tileUV, tiles, sizes } from './undergrowth-atlas.js'
 
 const { abs, atan2, cos, floor, hypot, max, min, sin, sqrt, PI } = Math
 const tau = 2 * PI
@@ -35,14 +36,14 @@ const room = 36000, markRoom = 6000, woodRoom = 5000
 // --- Materials -------------------------------------------------------------
 
 const clock = { value: 0 }
-let plantMaterial = null, markMaterial = null
+let plantMaterial = null, markMaterial = null, stemMaterial = null
 // Plants: crossed cards painted from the atlas, swaying with the street
 // gusts and pushed aside by anyone walking through them.
 function plants() {
   if (plantMaterial) return plantMaterial
   const m = new T.MeshLambertMaterial({ map: plantAtlas(), alphaTest: 0.42, side: T.DoubleSide, vertexColors: true })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uGrowth: clock, breeze }, wakeUniforms)
+    Object.assign(s.uniforms, { uGrowth: clock, breeze }, wakeUniforms, clearUniforms)
     s.vertexShader =
       gustGLSL + wakeGLSL + 'uniform float uGrowth; attribute vec4 rest;\n' +
       s.vertexShader.replace(
@@ -64,6 +65,7 @@ function plants() {
       )
     // Light the cards by the normal they were given, on both faces.
     s.fragmentShader = s.fragmentShader
+      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + clearGLSL)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
       // Fine blades thin out in the smaller copies of the atlas and fall
       // under the alpha test. Thicken them by how far down the copies are.
@@ -73,11 +75,29 @@ function plants() {
         vec2 texel=vMapUv*2048.;
         float level=max(0.,.5*log2(max(dot(dFdx(texel),dFdx(texel)),dot(dFdy(texel),dFdy(texel)))));
         paint.a=min(1.,paint.a*(1.+.32*level));
-        diffuseColor*=paint;`,
+        diffuseColor*=paint;
+        // Between the eye and Will, whole leaves drop out.
+        keepClear(fract(dot(paint.rgb,vec3(41.7,63.1,27.9))));`,
       )
   }
-  m.customProgramCacheKey = () => 'undergrowth-plants-2'
+  m.customProgramCacheKey = () => 'undergrowth-plants-clear'
   plantMaterial = m
+  return m
+}
+// The stems that carry the leaves of a bush, in the streets' own wood. They
+// go with the leaves when they stand between the eye and Will.
+function stems() {
+  if (stemMaterial) return stemMaterial
+  const wood = stocks().wood, m = wood.clone()
+  m.onBeforeCompile = (s, renderer) => {
+    wood.onBeforeCompile(s, renderer)
+    Object.assign(s.uniforms, clearUniforms)
+    s.fragmentShader = s.fragmentShader
+      .replace(/#include <lights_(phong|lambert)_pars_fragment>/, (at) => at + '\n' + clearGLSL)
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nkeepClear(fract(gl_FragCoord.x*.75+gl_FragCoord.y*.5));')
+  }
+  m.customProgramCacheKey = () => wood.customProgramCacheKey() + ' stems'
+  stemMaterial = m
   return m
 }
 // Marks on the ground: the damp at the foot of walls, ruts and poached
@@ -247,58 +267,74 @@ function lattice(seed) {
 
 // --- What grows ----------------------------------------------------------------
 
-// For each kind: the tile, its height range in metres, how wide the card is
-// against its height, how many cards cross at the root, and how freely it
-// moves in the wind. Flat kinds lie on the ground.
+// For each kind: its height range in metres, how many cards stand at the
+// root, and how freely it moves in the wind. How wide a card is comes from
+// the tile, which is painted at true size (undergrowth-atlas.js), so the
+// heights here stay near the height painted. `splay` leans the cards out from
+// the root. `loose` sets them off it, in card widths, so that a stand is not
+// a star of cards on one pole. `group` puts smaller plants of the kind near
+// by: the fewest, the most, and how far off in metres. `rosette` lays the
+// leaves at the foot on the ground, from a tile painted from above, so that
+// they do not show the cross the cards make. `was` is how many cards a kind
+// takes its numbers for from the main run, where that is not how many it has;
+// what is planted after it then keeps its place. `thin` is the share that go
+// without their last card, to leave a square room for the rest of its
+// plants. Flat kinds lie on the ground.
 const kinds = {
-  tussock: { tile: tiles.tussock, h: [0.3, 0.5], w: 2.6, cards: 3, flex: 0.09, splay: 0.16 },
-  deadgrass: { tile: tiles.deadgrass, h: [0.4, 0.68], w: 2.0, cards: 3, flex: 0.14, splay: 0.24 },
-  fieldgrass: { tile: tiles.fieldgrass, h: [0.22, 0.36], w: 2.4, cards: 3, flex: 0.08, splay: 0.14 },
-  flattened: { tile: tiles.flattened, h: [0.35, 0.55], w: 1.6, cards: 2, flex: 0.03 },
-  nettle: { tile: tiles.nettle, h: [0.55, 1.05], w: 0.75, cards: 3, flex: 0.05 },
-  dock: { tile: tiles.dock, h: [0.6, 1.1], w: 0.7, cards: 2, flex: 0.05 },
-  thistle: { tile: tiles.thistle, h: [0.7, 1.15], w: 0.6, cards: 2, flex: 0.05 },
-  teasel: { tile: tiles.teasel, h: [1.1, 1.75], w: 0.45, cards: 2, flex: 0.04 },
-  burdock: { tile: tiles.burdock, h: [0.7, 1.1], w: 0.85, cards: 2, flex: 0.04 },
-  mallow: { tile: tiles.mallow, h: [0.35, 0.6], w: 0.95, cards: 2, flex: 0.04 },
-  umbel: { tile: tiles.umbel, h: [0.9, 1.5], w: 0.6, cards: 2, flex: 0.06 },
-  ragwort: { tile: tiles.ragwort, h: [0.5, 0.85], w: 0.6, cards: 2, flex: 0.05 },
-  weeds: { tile: tiles.weeds, h: [0.5, 0.75], w: 1.1, cards: 2, flex: 0.03 },
-  bracken: { tile: tiles.bracken, h: [0.55, 0.9], w: 0.75, cards: 4, flex: 0.06, splay: 0.75 },
-  tangle: { tile: tiles.tangle, h: [0.5, 0.8], w: 1.5, cards: 3, flex: 0.03 },
-  bramble: { tile: tiles.bramble, h: [0.8, 1.3], w: 1.1, cards: 3, flex: 0.05 },
-  rush: { tile: tiles.rush, h: [0.6, 0.95], w: 0.6, cards: 3, flex: 0.07 },
-  sedge: { tile: tiles.sedge, h: [0.5, 0.8], w: 1.1, cards: 3, flex: 0.08, splay: 0.35 },
-  reed: { tile: tiles.reed, h: [1.6, 2.4], w: 0.45, cards: 3, flex: 0.18 },
-  ivy: { tile: tiles.ivy, h: [0.5, 1.1], w: 1.1, cards: 1, flex: 0 },
-  clematis: { tile: tiles.clematis, h: [0.9, 1.4], w: 0.9, cards: 2, flex: 0.05 },
-  fungi: { tile: tiles.fungi, h: [0.45, 0.65], w: 0.75, cards: 2, flex: 0 },
-  plantain: { tile: tiles.plantain, flat: [0.28, 0.42] },
-  dandelion: { tile: tiles.dandelion, flat: [0.24, 0.36] },
-  clover: { tile: tiles.clover, flat: [0.45, 0.8] },
-  leaves: { tile: tiles.leaves, flat: [0.5, 0.9] },
-  yellowleaves: { tile: tiles.yellowleaves, flat: [0.45, 0.8] },
+  tussock: { h: [0.3, 0.5], cards: 3, thin: 0.5, flex: 0.09, splay: 0.16, loose: 0.08 },
+  deadgrass: { h: [0.4, 0.68], cards: 3, thin: 0.5, flex: 0.14, splay: 0.24, loose: 0.08 },
+  fieldgrass: { h: [0.22, 0.36], cards: 2, was: 3, flex: 0.08, splay: 0.14, loose: 0.1 },
+  flattened: { h: [0.14, 0.22], cards: 3, was: 2, flex: 0.02, loose: 0.4 },
+  nettle: { h: [0.6, 1.05], cards: 3, flex: 0.05, loose: 0.2, group: [1, 3, 0.5] },
+  dock: { h: [0.65, 1.1], cards: 2, flex: 0.05, loose: 0.04, rosette: ['plantain', 0.62] },
+  thistle: { h: [0.75, 1.15], cards: 2, flex: 0.05, rosette: ['dandelion', 0.52] },
+  teasel: { h: [1.15, 1.75], cards: 2, flex: 0.04 },
+  burdock: { h: [0.7, 1.1], cards: 2, flex: 0.04, rosette: ['plantain', 0.86] },
+  mallow: { h: [0.35, 0.6], cards: 3, was: 2, flex: 0.04, loose: 0.2, rosette: ['plantain', 0.3] },
+  umbel: { h: [0.9, 1.5], cards: 2, flex: 0.06, loose: 0.08 },
+  ragwort: { h: [0.5, 0.85], cards: 2, flex: 0.05, loose: 0.06, rosette: ['dandelion', 0.34] },
+  weeds: { h: [0.22, 0.42], cards: 2, flex: 0.03, loose: 0.12, rosette: ['clover', 0.4] },
+  bracken: { h: [0.55, 0.9], cards: 4, flex: 0.06, splay: 0.42, loose: 0.75 },
+  tangle: { h: [0.45, 0.75], cards: 3, flex: 0.03, loose: 0.16 },
+  rush: { h: [0.6, 0.95], cards: 3, flex: 0.07, loose: 0.08 },
+  sedge: { h: [0.5, 0.8], cards: 3, flex: 0.08, splay: 0.3, loose: 0.08 },
+  reed: { h: [1.6, 2.4], cards: 3, flex: 0.18, loose: 0.3 },
+  ivy: { h: [0.5, 1.1], cards: 1, flex: 0 },
+  clematis: { h: [0.75, 1.15], cards: 2, flex: 0.05, loose: 0.14 },
+  fungi: { h: [0.17, 0.27], cards: 2, flex: 0 },
+  plantain: { flat: [0.28, 0.42] },
+  dandelion: { flat: [0.24, 0.36] },
+  clover: { flat: [0.45, 0.8] },
+  leaves: { flat: [0.5, 0.9] },
+  yellowleaves: { flat: [0.45, 0.8] },
 }
-// Shrubs: stems of wood under a dome of branch cards.
+// How wide a tile is against its height.
+const wide = (name) => sizes[name][0] / sizes[name][1]
+// Shrubs: stems of wood that part from the root, and small leafy sprays set
+// along them, each at the size it was painted. `stems` is the fewest and the
+// most, `forks` the side branches of each, `arch` how far they bow over, and
+// `sprays` how many a middling bush has.
 const shrubs = {
-  elder: { tile: tiles.elder, h: [1.8, 3.2], r: [0.9, 1.5], bark: 0x7d7262 },
-  hawthorn: { tile: tiles.hawthorn, h: [1.5, 2.6], r: [0.8, 1.3], bark: 0x5d4f42 },
-  blackthorn: { tile: tiles.blackthorn, h: [1.2, 2.0], r: [0.7, 1.1], bark: 0x3b3430 },
-  rose: { tile: tiles.rose, h: [1.0, 1.8], r: [0.8, 1.3], bark: 0x6a6548 },
-  bramble: { tile: tiles.bramble, h: [0.8, 1.4], r: [0.9, 1.6], bark: 0x6b3d36 },
+  elder: { h: [1.8, 3.2], r: [0.9, 1.5], bark: 0x8b7f6a, stems: [3, 5], forks: 3, arch: 0.25, sprays: 56, thick: 0.022 },
+  hawthorn: { h: [1.5, 2.6], r: [0.8, 1.3], bark: 0x6f6253, stems: [4, 5], forks: 2, arch: 0.15, sprays: 56, thick: 0.019 },
+  blackthorn: { h: [1.2, 2.0], r: [0.7, 1.1], bark: 0x5e534a, stems: [4, 5], forks: 1, arch: 0.05, sprays: 42, thick: 0.015 },
+  rose: { h: [1.0, 1.8], r: [0.8, 1.3], bark: 0x7a7352, stems: [5, 6], forks: 0, arch: 0.7, sprays: 44, thick: 0.008 },
+  bramble: { h: [0.8, 1.4], r: [0.9, 1.6], bark: 0x74503f, stems: [5, 7], forks: 0, arch: 0.95, sprays: 48, thick: 0.009 },
 }
-// The atlas is painted bright; take each kind down towards the dun of a
-// wet October and let each plant vary a little round that.
+// The painted colours are close to the light they are seen in. Take the blue
+// out of them, as the sky puts it back in the shade, and let each plant vary
+// a little round that.
+const green = [0.9, 0.92, 0.7], dry = [0.94, 0.86, 0.62]
 const dull = {
-  tussock: [0.46, 0.5, 0.32], deadgrass: [0.52, 0.46, 0.31], fieldgrass: [0.46, 0.51, 0.33], flattened: [0.82, 0.78, 0.66],
-  nettle: [0.66, 0.68, 0.55], dock: [0.74, 0.7, 0.6], thistle: [0.74, 0.74, 0.66], teasel: [0.8, 0.76, 0.68],
-  burdock: [0.68, 0.68, 0.58], mallow: [0.66, 0.68, 0.58], umbel: [0.82, 0.78, 0.68], ragwort: [0.72, 0.72, 0.58],
-  weeds: [0.7, 0.72, 0.6], bracken: [0.6, 0.5, 0.42], tangle: [0.6, 0.58, 0.5], bramble: [0.62, 0.56, 0.5],
-  rush: [0.66, 0.7, 0.58], sedge: [0.72, 0.72, 0.56], reed: [0.78, 0.76, 0.66], ivy: [0.6, 0.64, 0.56],
-  clematis: [0.82, 0.8, 0.74], fungi: [0.8, 0.76, 0.7], plantain: [0.62, 0.64, 0.5], dandelion: [0.64, 0.66, 0.52],
-  clover: [0.6, 0.64, 0.5], leaves: [0.52, 0.44, 0.35], yellowleaves: [0.6, 0.54, 0.38],
-  elder: [0.72, 0.7, 0.62], hawthorn: [0.66, 0.6, 0.52], blackthorn: [0.66, 0.64, 0.6], rose: [0.66, 0.62, 0.54],
-  wands: [0.74, 0.74, 0.64],
+  tussock: [1, 0.96, 0.56], deadgrass: dry, fieldgrass: [1, 0.96, 0.56], flattened: dry,
+  nettle: [0.98, 0.98, 0.7], dock: [0.9, 0.88, 0.7], thistle: [1.12, 1.08, 0.82], teasel: [0.92, 0.86, 0.62],
+  burdock: [0.96, 0.9, 0.66], mallow: green, umbel: [1.1, 0.98, 0.66], ragwort: green,
+  weeds: [0.98, 0.95, 0.62], bracken: [0.8, 0.82, 0.7], tangle: green, bramble: [0.98, 1, 0.76],
+  rush: [0.96, 0.92, 0.6], sedge: [0.92, 0.88, 0.6], reed: dry, ivy: [0.98, 0.86, 0.66],
+  clematis: [1, 0.96, 0.8], fungi: [1, 0.95, 0.78], plantain: [0.86, 0.88, 0.6], dandelion: [0.86, 0.88, 0.6],
+  clover: [0.86, 0.88, 0.58], leaves: [0.96, 0.9, 0.68], yellowleaves: [0.92, 0.86, 0.62],
+  elder: green, hawthorn: [0.88, 0.92, 0.72], blackthorn: [1.02, 1, 0.76], rose: green,
+  wands: [0.84, 0.86, 0.68],
 }
 
 // Kinds of place a layer has made that must stay clear, and how much room
@@ -357,14 +393,15 @@ export function undergrowth(context) {
   const pools = {
     plants: new Pool('Undergrowth', plants(), room, plantLayout),
     marks: new Pool('Ground marks', marks(), markRoom, markLayout, -0.5),
-    wood: new Pool('Undergrowth stems', stocks().wood, woodRoom, woodLayout),
+    wood: new Pool('Undergrowth stems', stems(), woodRoom, woodLayout),
   }
   const group = new T.Group()
   group.name = 'Undergrowth'
   for (const p of Object.values(pools)) group.add(p.mesh)
-  // The two new programs are made now, not when the first square appears.
+  // The new programs are made now, not when the first square appears.
   warm(group, plants())
   warm(group, marks())
+  warm(group, stems())
   district.add(group)
   // The blades of grass near the eye. It reads the survey's plan and the
   // heart apart, so it is given the quarter's own context.
@@ -445,43 +482,81 @@ export function undergrowth(context) {
     const open = (x, z, room = 0.3) =>
       inSquare(x, z) && !core(x, z) && !reserved(x, z) && !solid(x, z, room) && !onStreet(x, z, room) && !onBed(x, z)
 
+    // A run of numbers for one spot of ground. What these decide does not
+    // disturb the main run, which says what is planted next and where.
+    const spot = (x, z) => rng((Math.imul(floor(x * 100), 73856093) ^ Math.imul(floor(z * 100), 19349663)) >>> 0)
+
     let between = false
-    // A plant of crossed cards rooted at x, y, z.
-    function plant(name, x, y, z, scale = 1, lean = null) {
+    // A plant of crossed cards rooted at x, y, z, with any others of its
+    // group. `lift` holds fallen leaves up on the grass, in metres.
+    function plant(name, x, y, z, scale = 1, lift = 0) {
       const k = kinds[name]
       if (!k || leaf.data.count > room - 40) return
       // Whatever placed it, a plant never roots in something solid or on a
       // street, except the grass between the ruts of an unpaved lane.
       if (!inSquare(x, z) || solid(x, z, 0.15) || (!between && onStreet(x, z, 0.1))) return
-      const tint = dull[name] || [0.75, 0.75, 0.65]
-      const shade = rnd(0.82, 1.12), warmth = rnd(-0.05, 0.05)
+      const own = spot(x, z)
+      grow(name, x, y, z, scale, r, own, lift)
+      if (!k.group || leaf.data.count > room * 0.6) return
+      const [least, most, far] = k.group
+      for (let i = least + floor(own() * (most - least + 1)); i > 0; i--) {
+        const a = own() * tau, d = far * (0.5 + 0.6 * own()), u = x + cos(a) * d, v = z + sin(a) * d
+        if (open(u, v, 0.25) && !kept(u, v)) grow(name, u, y + height(u, v) - height(x, z), v, scale * (0.45 + 0.45 * own()), own, own, 0)
+      }
+    }
+    function grow(name, x, y, z, scale, r, own, lift) {
+      const k = kinds[name], rnd = (a, b) => a + (b - a) * r()
+      const tint = dull[name]
+      const shade = rnd(0.85, 1.12), warmth = rnd(-0.05, 0.05)
       colour.setRGB(tint[0] * shade * (1 + warmth), tint[1] * shade, tint[2] * shade * (1 - warmth))
-      const [u0, v0, u1, v1] = tileUV(k.tile)
+      const [left, v0, right, v1] = tileUV(tiles[name])
       if (k.flat) {
         // Lying on the ground, turned at random.
         const s = rnd(...k.flat) * scale, a = r() * tau, ca = cos(a) * s / 2, sa = sin(a) * s / 2
-        const lift = y + 0.012 + 0.006 * r()
+        const low = y + 0.012 + 0.006 * r()
         const at = (p, q, u, v) =>
           leaf.vertex({
-            position: [x + p * ca - q * sa, lift, z + p * sa + q * ca],
+            position: [x + p * ca - q * sa, low + lift * (0.5 + own()), z + p * sa + q * ca],
             normal: [0, 1, 0],
             color: [colour.r, colour.g, colour.b],
             uv: [u, v],
             rest: [x, y, z, 0],
           })
-        const i = at(-1, -1, u0, v0), j = at(1, -1, u1, v0), l = at(1, 1, u1, v1), m = at(-1, 1, u0, v1)
+        const i = at(-1, -1, left, v0), j = at(1, -1, right, v0), l = at(1, 1, right, v1), m = at(-1, 1, left, v1)
         leaf.data.index.push(i, j, l, i, l, m)
         return
       }
-      const h = rnd(...k.h) * scale, w = h * 0.5 * k.w * rnd(0.85, 1.15)
-      const start = lean ? lean.a : r() * tau
-      const bend = lean ? lean.tilt : rnd(-0.12, 0.12)
-      if (k.splay) {
-        // A fan: each card springs from the root and leans out, so a tuft
-        // or a stand of fronds has body from every side.
-        for (let n = 0; n < k.cards; n++) {
-          const a = start + (n * tau) / k.cards + rnd(-0.3, 0.3)
-          const out = k.splay * h * rnd(0.7, 1.2)
+      const h = rnd(...k.h) * scale, w = h * wide(name) * rnd(0.85, 1.15)
+      const start = r() * tau
+      const bend = rnd(-0.12, 0.12)
+      const loose = (k.loose || 0) * w
+      if (k.rosette) {
+        const [u0, b0, u1, b1] = tileUV(tiles[k.rosette[0]])
+        const a = own() * tau, s = (k.rosette[1] * (h / (0.5 * (k.h[0] + k.h[1])))) / 2, ca = cos(a) * s, sa = sin(a) * s
+        const at = (p, q, u, v) =>
+          leaf.vertex({
+            position: [x + p * ca - q * sa, y + 0.02 + 0.12 * s * (0.4 + own()), z + p * sa + q * ca],
+            normal: [0, 1, 0],
+            color: [colour.r * 0.88, colour.g * 0.9, colour.b * 0.88],
+            uv: [u, v],
+            rest: [x, y, z, 0],
+          })
+        const i = at(-1, -1, u0, b0), j = at(1, -1, u1, b0), l = at(1, 1, u1, b1), m = at(-1, 1, u0, b1)
+        leaf.data.index.push(i, j, l, i, l, m)
+      }
+      const drawn = k.was || k.cards, cards = k.cards - (k.thin && own() < k.thin ? 1 : 0)
+      for (let n = 0; n < cards; n++) {
+        const take = n < drawn ? r : own, rnd = (a, b) => a + (b - a) * take()
+        // Half the cards show the picture the other way about, and no two
+        // stand quite the same height.
+        const [u0, u1] = own() < 0.5 ? [left, right] : [right, left]
+        const tall = h * (n ? 0.78 + 0.22 * own() : 1)
+        const off = own() * tau, by = loose * (0.4 + 0.6 * own()), fx = x + cos(off) * by, fz = z + sin(off) * by
+        if (k.splay) {
+          // A fan: each card springs from the root and leans out, so a tuft
+          // or a stand of fronds has body from every side.
+          const a = start + (n * tau) / cards + rnd(-0.3, 0.3)
+          const out = k.splay * tall * rnd(0.7, 1.2)
           const ox = cos(a), oz = sin(a), tx = -oz * w / 2, tz = ox * w / 2
           const at = (p, u, v, f) =>
             leaf.vertex({
@@ -491,21 +566,19 @@ export function undergrowth(context) {
               uv: [u, v],
               rest: [x, y, z, f * k.flex * h],
             })
-          const i = at([x - tx * 0.5, y - 0.04, z - tz * 0.5], u0, v0, 0)
-          const j = at([x + tx * 0.5, y - 0.04, z + tz * 0.5], u1, v0, 0)
-          const l = at([x + tx + ox * out, y + h * 0.92, z + tz + oz * out], u1, v1, 1)
-          const m = at([x - tx + ox * out, y + h * 0.92, z - tz + oz * out], u0, v1, 1)
+          const i = at([fx - tx * 0.5, y - 0.04, fz - tz * 0.5], u0, v0, 0)
+          const j = at([fx + tx * 0.5, y - 0.04, fz + tz * 0.5], u1, v0, 0)
+          const l = at([fx + tx + ox * out, y + tall * 0.95, fz + tz + oz * out], u1, v1, 1)
+          const m = at([fx - tx + ox * out, y + tall * 0.95, fz - tz + oz * out], u0, v1, 1)
           leaf.data.index.push(i, j, l, i, l, m)
+          continue
         }
-        return
-      }
-      for (let n = 0; n < k.cards; n++) {
-        const a = start + (n * PI) / k.cards + rnd(-0.2, 0.2)
+        const a = start + (n * PI) / cards + rnd(-0.2, 0.2)
         const dx = cos(a) * w / 2, dz = sin(a) * w / 2
         // The top leans a little across the card and away from the root.
         const tx = -sin(a) * bend * h, tz = cos(a) * bend * h
         const nx = -sin(a) * 0.35, nz = cos(a) * 0.35
-        const top = (sx) => [x + sx * dx * 1.08 + tx, y + h, z + sx * dz * 1.08 + tz]
+        const top = (sx) => [fx + sx * dx * 1.04 + tx, y + tall, fz + sx * dz * 1.04 + tz]
         const at = (p, u, v, f) =>
           leaf.vertex({
             position: p,
@@ -514,35 +587,53 @@ export function undergrowth(context) {
             uv: [u, v],
             rest: [x, y, z, f * k.flex * h],
           })
-        const i = at([x - dx, y - 0.04, z - dz], u0, v0, 0)
-        const j = at([x + dx, y - 0.04, z + dz], u1, v0, 0)
+        const i = at([fx - dx, y - 0.04, fz - dz], u0, v0, 0)
+        const j = at([fx + dx, y - 0.04, fz + dz], u1, v0, 0)
         const l = at(top(1), u1, v1, 1)
         const m = at(top(-1), u0, v1, 1)
         leaf.data.index.push(i, j, l, i, l, m)
       }
+      for (let n = (drawn - cards) * (k.splay ? 2 : 1); n > 0; n--) r()
     }
-    // A card standing along a wall, for ivy at its foot; `a` faces it.
+    // Cards against a wall, for ivy at its foot; `a` faces the wall. A second,
+    // lower one stands to one side of the first.
     function against(name, x, y, z, a) {
       if (leaf.data.count > room - 40) return
-      const k = kinds[name]
+      const k = kinds[name], own = spot(x, z)
       const tint = dull[name]
       const shade = rnd(0.85, 1.1)
       colour.setRGB(tint[0] * shade, tint[1] * shade, tint[2] * shade)
-      const [u0, v0, u1, v1] = tileUV(k.tile)
-      const h = rnd(...k.h), w = h * 0.5 * k.w
-      const dx = -sin(a) * w / 2, dz = cos(a) * w / 2
+      const [left, v0, right, v1] = tileUV(tiles[name])
+      // How far off the wall is, felt for at two points, which gives the way
+      // it runs as well. The plant is rooted where the ground is open and its
+      // leaves lie on the wall.
+      const gap = (off) => {
+        let d = 0
+        while (d < 1 && !solid(x + cos(a) * d - sin(a) * off, z + sin(a) * d + cos(a) * off, 0.02)) d += 0.05
+        return d
+      }
+      const g0 = gap(-0.22), g1 = gap(0.22), deep = max(0, min(g0, g1, 0.9) - 0.1)
+      if (g0 < 1 && g1 < 1) a += max(-0.4, min(0.4, atan2(g0 - g1, 0.44)))
+      const backed = (off) => solid(x + cos(a) * (deep + 0.2) - sin(a) * off, z + sin(a) * (deep + 0.2) + cos(a) * off, 0.02)
       const nx = -cos(a) * 0.6, nz = -sin(a) * 0.6
-      // The root stays where the ground is open; the card leans in to the wall.
-      const at = (p, u, v) =>
-        leaf.vertex({ position: p, normal: [nx, 0.8, nz], color: [colour.r, colour.g, colour.b], uv: [u, v], rest: [rx, y, rz, 0] })
-      const rx = x, rz = z
-      x += cos(a) * 0.3
-      z += sin(a) * 0.3
-      const i = at([x - dx, y - 0.04, z - dz], u0, v0)
-      const j = at([x + dx, y - 0.04, z + dz], u1, v0)
-      const l = at([x + dx + cos(a) * 0.12, y + h, z + dz + sin(a) * 0.12], u1, v1)
-      const m = at([x - dx + cos(a) * 0.12, y + h, z - dz + sin(a) * 0.12], u0, v1)
-      leaf.data.index.push(i, j, l, i, l, m)
+      let h = rnd(...k.h), by = 0
+      for (let n = 0; n < 2; n++) {
+        const w = h * wide(name), dx = -sin(a) * w / 2, dz = cos(a) * w / 2
+        const [u0, u1] = own() < 0.5 ? [left, right] : [right, left]
+        const at = (p, u, v) =>
+          leaf.vertex({ position: p, normal: [nx, 0.8, nz], color: [colour.r, colour.g, colour.b], uv: [u, v], rest: [x, y, z, 0] })
+        const fx = x + cos(a) * (deep - 0.03 * n) - sin(a) * by, fz = z + sin(a) * (deep - 0.03 * n) + cos(a) * by
+        const i = at([fx - dx, y - 0.04, fz - dz], u0, v0)
+        const j = at([fx + dx, y - 0.04, fz + dz], u1, v0)
+        const l = at([fx + dx + cos(a) * 0.05, y + h, fz + dz + sin(a) * 0.05], u1, v1)
+        const m = at([fx - dx + cos(a) * 0.05, y + h, fz - dz + sin(a) * 0.05], u0, v1)
+        leaf.data.index.push(i, j, l, i, l, m)
+        by = (own() < 0.5 ? -1 : 1) * w * (0.35 + 0.3 * own())
+        h *= 0.5 + 0.35 * own()
+        // Not past the end of the wall.
+        if (!backed(by * 1.5)) by = -by
+        if (!backed(by * 1.5)) break
+      }
     }
     // A soft mark on the ground, l long and w wide, turned to a.
     // kind 0 damp or mud, 1 rut, 2 water.
@@ -562,66 +653,110 @@ export function undergrowth(context) {
       // Wound to face up.
       mark.data.index.push(i, l2, j, i, m, l2)
     }
-    // A tapering stem of wood, five-sided, from p to q.
-    function stick(p, q, r0, r1, hex) {
-      if (wood.data.count > woodRoom - 16) return
+    // A stem of wood through a list of points, tapering from r0 to r1. Its
+    // rings are shared from one length to the next, to save vertices.
+    function stick(points, r0, r1, hex, sides = 5) {
+      const last = points.length - 1
+      if (wood.data.count > woodRoom - (last + 1) * (sides + 1)) return
       colour.setHex(hex)
-      const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], len = hypot(...d) || 1
-      const ax = d.map((v) => v / len)
-      const ref = abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]
-      const u = [ax[1] * ref[2] - ax[2] * ref[1], ax[2] * ref[0] - ax[0] * ref[2], ax[0] * ref[1] - ax[1] * ref[0]]
-      const ul = hypot(...u)
-      for (let i = 0; i < 3; i++) u[i] /= ul
-      const v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]]
-      const first = wood.data.count
-      for (let j = 0; j <= 5; j++) {
-        const t = (j / 5) * tau, cn = cos(t), sn = sin(t)
-        const n = [u[0] * cn + v[0] * sn, u[1] * cn + v[1] * sn, u[2] * cn + v[2] * sn]
-        for (const [end, rad, w] of [[p, r0, 0], [q, r1, 1]])
+      const first = wood.data.count, ring = sides + 1
+      // Square to the plane the stem leans in, so that its rings line up.
+      const gx = points[last][0] - points[0][0], gz = points[last][2] - points[0][2], g = hypot(gx, gz)
+      const level = g > 0.001 ? [-gz / g, 0, gx / g] : [1, 0, 0]
+      let up = 0
+      points.forEach((p, k) => {
+        const from = points[max(0, k - 1)], to = points[min(last, k + 1)]
+        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], len = hypot(...d) || 1
+        const ax = d.map((v) => v / len), along = ax[0] * level[0] + ax[2] * level[2]
+        const u = level.map((v, m) => v - along * ax[m]), ul = hypot(...u) || 1
+        for (let i = 0; i < 3; i++) u[i] /= ul
+        const v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]]
+        if (k) up += hypot(p[0] - from[0], p[1] - from[1], p[2] - from[2])
+        const t = k / last, rad = r0 + (r1 - r0) * t, dark = 0.75 + 0.25 * min(1, 2 * t)
+        for (let j = 0; j <= sides; j++) {
+          const q = (j / sides) * tau, cn = cos(q), sn = sin(q)
+          const n = [u[0] * cn + v[0] * sn, u[1] * cn + v[1] * sn, u[2] * cn + v[2] * sn]
           wood.vertex({
-            position: [end[0] + n[0] * rad, end[1] + n[1] * rad, end[2] + n[2] * rad],
+            position: [p[0] + n[0] * rad, p[1] + n[1] * rad, p[2] + n[2] * rad],
             normal: n,
-            color: [colour.r * (w ? 1 : 0.75), colour.g * (w ? 1 : 0.75), colour.b * (w ? 1 : 0.75)],
-            uv: [j / 5, w * len * 1.5],
+            color: [colour.r * dark, colour.g * dark, colour.b * dark],
+            uv: [j / sides, up * 1.5],
           })
-      }
-      for (let j = 0; j < 5; j++) {
-        const a = first + j * 2
-        wood.data.index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
-      }
+        }
+        if (k)
+          for (let j = 0; j < sides; j++) {
+            const b = first + k * ring + j, a = b - ring
+            wood.data.index.push(a, a + 1, b, b, a + 1, b + 1)
+          }
+      })
     }
-    // A bush: a few stems, then a rough dome of branch cards.
+    // A bush: stems that part from the root, and small sprays along them.
     function shrub(name, x, y, z, scale = 1) {
       if (leaf.data.count > room - 400) return
-      const s = shrubs[name]
+      const s = shrubs[name], own = spot(x, z), any = (a, b) => a + (b - a) * own()
       const h = rnd(...s.h) * scale, rad = rnd(...s.r) * scale
-      const stems = name === 'bramble' ? 0 : 2 + floor(r() * 3)
+      // As many numbers as a bush has always taken from the main run, so that
+      // what is planted after it keeps its place.
+      for (let i = name === 'bramble' ? 112 : 208 + 2 * (2 + floor(r() * 3)); i > 0; i--) r()
+      const stems = s.stems[0] + floor(own() * (s.stems[1] - s.stems[0] + 1))
+      // Where a square is filling up, a bush is made with less.
+      const full = leaf.data.count > room * 0.7, scarce = wood.data.count > woodRoom * 0.55
+      const sprays = Math.ceil(((full ? 0.75 : 1) * s.sprays / stems) * min(1.25, max(0.45, (h * rad) / (0.25 * (s.h[0] + s.h[1]) * (s.r[0] + s.r[1])))))
+      const tint = dull[name], [left, v0, right, v1] = tileUV(tiles[name])
+      const long = sizes[name][1] / 100, first = own() * tau
       for (let i = 0; i < stems; i++) {
-        const a = r() * tau, d = rad * 0.25 * r()
-        stick([x + cos(a) * d * 0.3, y - 0.05, z + sin(a) * d * 0.3], [x + cos(a) * d, y + h * 0.6, z + sin(a) * d], 0.05 * scale, 0.025 * scale, s.bark)
-      }
-      const tint = dull[name], [u0, v0, u1, v1] = tileUV(s.tile)
-      // Small sprays and many of them, so that a leaf is a leaf's size.
-      const cards = name === 'bramble' ? 14 : 26
-      for (let i = 0; i < cards; i++) {
-        const a = i * 2.39996 + r(), k = (i + 0.5) / cards
-        const up = 0.25 + 0.75 * k
-        const cx = x + cos(a) * rad * (1.05 - 0.55 * up) * rnd(0.45, 1), cz = z + sin(a) * rad * (1.05 - 0.55 * up) * rnd(0.45, 1)
-        const cy = y + h * (0.12 + 0.76 * up) * rnd(0.85, 1.05)
-        const size = rad * (name === 'bramble' ? rnd(0.75, 1.05) : rnd(0.5, 0.78)), b = a + PI / 2 + rnd(-0.5, 0.5)
-        const shade = rnd(0.78, 1.1) * (0.8 + 0.3 * up)
-        colour.setRGB(tint[0] * shade, tint[1] * shade, tint[2] * shade)
-        const dx = cos(b) * size * 0.32, dz = sin(b) * size * 0.32
-        const out = [cos(a) * 0.7, 0.7, sin(a) * 0.7]
-        const tilt = rnd(-0.25, 0.35) * size
-        const at = (p, u, v, f) =>
-          leaf.vertex({ position: p, normal: out, color: [colour.r, colour.g, colour.b], uv: [u, v], rest: [x, y, z, f * 0.06 * h] })
-        const lo = cy - size * 0.5, hi = cy + size * 0.5
-        const i0 = at([cx - dx, lo, cz - dz], u0, v0, 0.3)
-        const i1 = at([cx + dx, lo, cz + dz], u1, v0, 0.3)
-        const i2 = at([cx + dx + cos(a) * tilt, hi, cz + dz + sin(a) * tilt], u1, v1, 1)
-        const i3 = at([cx - dx + cos(a) * tilt, hi, cz - dz + sin(a) * tilt], u0, v1, 1)
-        leaf.data.index.push(i0, i1, i2, i0, i2, i3)
+        // The first stem stands nearly straight and the rest lean out round it.
+        const a = first + (i * tau) / max(1, stems - 1) + any(-0.4, 0.4), reach = rad * (i ? any(0.4, 0.85) : any(0.05, 0.3)), tall = (h - long * 0.5) * (i ? any(0.6, 1) : 1)
+        const ca = cos(a), sa = sin(a), f = 0.06 * rad, thick = s.thick * scale * any(0.75, 1.25), bow = (PI / 2) * (1 + 0.72 * s.arch * (i ? 1 : 0.6))
+        // A stem climbs first and then runs out. One that arches far comes
+        // down again.
+        const on = (t) => {
+          const d = f + reach * t ** 1.3
+          return [x + ca * d, y - 0.05 + tall * sin(t * bow), z + sa * d]
+        }
+        // It is bent a little at its joints.
+        const joints = (scarce ? [0, 1.4, 3] : [0, 1, 2, 3]).map((n) => on(n / 3).map((v, m) => (n % 3 && m !== 1 ? v + any(-0.06, 0.06) * rad : v)))
+        stick(joints, thick, thick * 0.2, s.bark, thick > 0.012 && !scarce ? 4 : 3)
+        // Side branches, by turns to left and right.
+        const forks = []
+        for (let n = 0; n < s.forks; n++) {
+          const from = on(0.1 + (0.6 * (n + own())) / s.forks), b = a + (n % 2 ? 1 : -1) * any(0.6, 1.6)
+          const climb = any(0.7, 1.5), l = min(rad * any(0.35, 0.6), max(0.05, y + h - long * 0.4 - from[1]) / climb)
+          const to = [from[0] + cos(b) * l, from[1] + l * climb, from[2] + sin(b) * l]
+          if (!scarce) stick([from, to], thick * 0.42, thick * 0.14, s.bark, 3)
+          forks.push([from, to])
+        }
+        for (let n = 0; n < sprays; n++) {
+          // Along the stem from a little above the root to its end.
+          const t = 0.08 + 0.92 * ((n + own()) / sprays), fork = n % 2 ? forks[(n >> 1) % (forks.length || 1)] : null, u = any(0.3, 1)
+          const root = fork ? fork[0].map((v, m) => v + (fork[1][m] - v) * u) : on(t)
+          const size = long * any(0.72, 1.08) * (scale < 0.9 ? 0.9 : 1)
+          // The card stands across a heading taken at random, tilted a
+          // little to the sky, so that from any side most are seen broad on.
+          // Within it the spray leans away from the stem.
+          const b = n * 2.4 + any(-0.5, 0.5), tip = any(0.05, 0.55), cb = cos(b), sb = sin(b)
+          const e = [-sb, 0, cb], up = [-cb * sin(tip), cos(tip), -sb * sin(tip)]
+          const away = e[0] * ca + e[2] * sa > 0 ? 1 : -1, lean = (n % 4 ? away : -away) * (t > 0.9 ? any(0, 0.6) : any(0.45, 1.35) + 0.25 * s.arch)
+          const d = up.map((v, m) => v * cos(lean) + e[m] * sin(lean)), half = (size * wide(name)) / 2
+          const w = up.map((v, m) => (e[m] * cos(lean) - v * sin(lean)) * half)
+          const mid = root.map((v, m) => v + d[m] * size * 0.6), ox = (mid[0] - x) / rad, oz = (mid[2] - z) / rad
+          // A spray that would run into the ground is turned up.
+          if (mid[1] < y + 0.12) root[1] += y + 0.12 - mid[1]
+          // Darker in the heart of the bush and near the ground.
+          const lit = any(0.88, 1.08) * (0.66 + 0.22 * min(1, hypot(ox, oz)) + 0.2 * min(1, max(0, mid[1] - y) / h))
+          const [u0, u1] = own() < 0.5 ? [left, right] : [right, left]
+          const normal = [ox * 0.6, 0.75, oz * 0.6]
+          const at = (g, side, f, u, v) =>
+            leaf.vertex({
+              position: [root[0] + d[0] * size * g + w[0] * side, root[1] + d[1] * size * g + w[1] * side, root[2] + d[2] * size * g + w[2] * side],
+              normal,
+              color: [tint[0] * lit * f, tint[1] * lit * f, tint[2] * lit * f],
+              uv: [u, v],
+              rest: [x, y, z, (g ? 0.06 : 0.02) * h],
+            })
+          const i0 = at(0, -1, 0.8, u0, v0), i1 = at(0, 1, 0.8, u1, v0), i2 = at(1, 1, 1, u1, v1), i3 = at(1, -1, 1, u0, v1)
+          leaf.data.index.push(i0, i1, i2, i0, i2, i3)
+        }
       }
       // Weeds and dead grass round its skirt.
       for (let i = 0; i < 4; i++) {
@@ -635,14 +770,15 @@ export function undergrowth(context) {
       if (leaf.data.count > room - 400) return
       const h = rnd(1.7, 2.5), lean = r() * tau, tilt = rnd(0.05, 0.18)
       const top = [x + cos(lean) * tilt * h, y + h, z + sin(lean) * tilt * h]
-      stick([x, y - 0.1, z], top, rnd(0.24, 0.32), rnd(0.2, 0.26), 0x6a5d4c)
-      stick([top[0], top[1] - 0.15, top[2]], [top[0], top[1] + 0.28, top[2]], 0.34, 0.24, 0x5e5243)
+      stick([[x, y - 0.1, z], top], rnd(0.24, 0.32), rnd(0.2, 0.26), 0x6a5d4c)
+      stick([[top[0], top[1] - 0.15, top[2]], [top[0], top[1] + 0.28, top[2]]], 0.34, 0.24, 0x5e5243)
       const [u0, v0, u1, v1] = tileUV(tiles.wands), tint = dull.wands
       for (let i = 0; i < 9; i++) {
         const a = (i * tau) / 9 + r() * 0.4, l = rnd(1.4, 2.3), w = l * 0.42
         const shade = rnd(0.8, 1.1)
         colour.setRGB(tint[0] * shade, tint[1] * shade, tint[2] * shade)
-        const out = rnd(0.25, 0.55) * l
+        // Every third stands up in the middle of the crown.
+        const out = rnd(0.25, 0.55) * l * (i % 3 ? 1 : 0.3)
         const bx = top[0] + cos(a) * 0.15, bz = top[2] + sin(a) * 0.15, by = top[1] + 0.2
         const dx = -sin(a) * w / 2, dz = cos(a) * w / 2
         const at = (p, u, v, f) =>
@@ -723,9 +859,9 @@ export function undergrowth(context) {
         const x = t.x + cos(a) * d, z = t.z + sin(a) * d
         if (!open(x, z, 0.2)) continue
         const y = base(x, z, false)
-        plant(t.species === 'ash' || t.species === 'elm' ? pick(['yellowleaves', 'leaves']) : 'leaves', x, y, z, 1.3)
+        plant(t.species === 'ash' || t.species === 'elm' ? pick(['yellowleaves', 'leaves']) : 'leaves', x, y, z, 1.3, 0.06)
         if (k < 5) plant(pick(['deadgrass', 'tussock', 'nettle', 'deadgrass']), x, y, z)
-        if (k === 0 && r() < 0.3) plant('fungi', x + 0.3, y, z)
+        if (k === 0 && r() < 0.3) plant('fungi', x + 0.3, base(x + 0.3, z, false) + 0.09, z)
         if (k === 1 && r() < 0.12 && !plan.street(x, z, 3)) shrub(pick(['elder', 'bramble']), x, y, z, 0.8)
       }
     }

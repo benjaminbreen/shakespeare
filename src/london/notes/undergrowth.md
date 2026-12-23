@@ -26,6 +26,14 @@ Neither herbal maps plants to particular streets. The placing below follows wher
 
 **Unpaved lanes.** Two wheel ruts at a cart's gauge, puddles in the ruts and across the track where the ground lies low, a strip of grass and plantain between the ruts on the quieter lanes, and mud poached by hooves where one lane meets another.
 
+## How they are drawn
+
+Each plant is painted in centimetres at the size it stands in the game. `sizes` in `undergrowth-atlas.js` gives the width and height of each tile, and the cards take their shape from it. Shrubs are stems of wood with small sprays set along them; the `shrubs` table in `undergrowth.js` gives the height, spread, stems, side branches and number of sprays for each kind.
+
+Leaves and stems between the camera and Will drop out of the picture (`src/world/clear.js`).
+
+A square of ground has a fixed amount of room for plants. A few crowded squares are full, and what would be planted last is left out.
+
 ## What is kept clear
 
 Nothing grows on a paved street, in a house, in a doorway or gateway, in water, or on the market standings, churchyards, conduits, inn yards, bowling alleys and skittle grounds, stalls, scaffolds and bridges that the other layers report. The bleaching grounds, the football ground in Little Moorfields and the butts have only short grass and rosettes, as ground kept short by use. Nothing the layer makes is solid.
