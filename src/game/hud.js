@@ -2,6 +2,7 @@
 // hand, the keys for moving that go once each has been used, and Will's
 // likeness in the crest.
 import * as T from 'three'
+import { S } from '../settings.js'
 import { G, $, hypot, vec } from './session.js'
 import { cam } from './stage.js'
 import { help } from './panels.js'
@@ -93,7 +94,7 @@ function tell(id) {
 }
 function rest() {
   const now = performance.now(), plate = $('hud')
-  if (G.mode || G.hidden) stirred = now
+  if (G.mode || G.hidden || !S.interface.rest) stirred = now
   const resting = now - stirred > restAfter && !held && !plate.querySelector('nav:hover, #hue:hover, #streetNotes:hover, nav :focus-visible')
   if (plate.hasAttribute('data-rest') !== resting) plate.toggleAttribute('data-rest', resting)
   for (const id in news) $(id).classList.toggle('news', now - news[id] < newsFor)
