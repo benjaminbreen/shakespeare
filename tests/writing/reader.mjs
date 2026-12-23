@@ -80,6 +80,9 @@ try {
   assert.equal(await el(sort).inputValue(), 'rare')
   assert.equal(await offset(), 493)
   await el(section).selectOption('tag-<daisies>')
+  // A list opens with the best first. Newest first keeps them in the order made.
+  assert.equal(await el(sort).inputValue(), 'rare')
+  await el(sort).selectOption('recent')
   assert.equal(await row.count(), 56)
   await row.first().click()
   await page.waitForTimeout(550)

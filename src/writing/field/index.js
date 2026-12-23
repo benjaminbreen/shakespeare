@@ -285,7 +285,9 @@ export function installField({
       coffered === null
         ? []
         : [{
-            key: 'chest', kind: 'look', d: coffered, reach: 1.8, name: 'the coffer', label: 'Open the coffer',
+            // Offered only from beside it, and then before the washing on
+            // the line next to it.
+            key: 'chest', kind: 'look', d: coffered, reach: 3.6, name: 'the coffer', label: 'Open the coffer',
             m: { x: coffer.position.x, y: coffer.position.y, z: coffer.position.z, r: 0.5, tall: 0.6, still: true },
             part: { start: () => keep('chest') },
           }],
