@@ -62,6 +62,14 @@ try {
   await game.key('Escape', 6)
   assert.equal((await game.state()).mode, '')
 
+  // The county stands under the place's name out here. Back in Southwark the
+  // line is London's own again.
+  const under = () => game.page.evaluate(() => document.getElementById('county').textContent)
+  assert.equal(await under(), 'Surrey')
+  await game.at(points[0][0] + 14, points[0][1], 90)
+  await game.steps(4)
+  assert.equal(await under(), 'London')
+
   // Horses, beasts and dogs are looked for where they stand, not at the height
   // they would have on level ground at zero. The road by Islington is busy.
   await game.at(567, -305, 90)

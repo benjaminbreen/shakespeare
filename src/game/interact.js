@@ -61,8 +61,19 @@ export function nearby() {
     ? 'The Thames'
     : G.place.entries?.upper?.name || G.place.placeName(G.p)
   if ($('place').textContent !== placeLabel) $('place').textContent = placeLabel
-  const shire = countyOf(G.p) || G.place.label
-  if ($('county').textContent !== shire) $('county').textContent = shire
+  shire()
+}
+
+// In the open country the line under the place's name gives the county. When he
+// comes back it says again what London last put there.
+let ours = '', town = ''
+function shire() {
+  const line = $('county'), here = countyOf(G.p)
+  if (here) {
+    if (line.textContent !== ours) town = line.textContent
+    if (line.textContent !== here) line.textContent = here
+  } else if (ours && line.textContent === ours) line.textContent = town || G.place.label
+  ours = here
 }
 
 export function action(key) {
