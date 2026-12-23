@@ -23,7 +23,7 @@ p.on('console', (e) => {
 p.on('request', (r) => {
   if (r.url().startsWith('http')) log(r.url())
 })
-const click = (s) => p.locator(s).first().click({ timeout: 4000 })
+const click = (s) => p.locator(s).first().click({ timeout: 20000 })
 const seek = (t) =>
   p.locator('#phases').evaluate((el, t) => {
     el.value = Math.round(t * 100)

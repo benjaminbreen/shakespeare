@@ -11,8 +11,10 @@ try {
   )
   await game.open('bank')
   const report = await game.page.evaluate(async () => {
+    // The very copy of three.js that the game's own modules have.
+    const three = (await (await fetch('/src/places/craft.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1]
     const [T, { Frame, wet }, { floorShadows, fourFeet }] = await Promise.all([
-      import('/node_modules/.vite/deps/three.js'),
+      import(three),
       import('/src/places/craft.js'),
       import('/src/things/shadows.js'),
     ])
