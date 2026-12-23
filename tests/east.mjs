@@ -43,6 +43,9 @@ async function go(walk, axis, end, yaw) {
 }
 const turn = Math.PI/2
 try {
+  // Each walk holds a key along a fixed heading, so the view must not turn as
+  // he goes.
+  await page.addInitScript(() => localStorage.setItem('shakespeare-settings-1', JSON.stringify({ 'camera.style': 'behind' })))
   await start('place=city&room=west')
   await move(19.9,29.3,Math.PI,.06,0,false)
   await page.keyboard.down('Shift')
