@@ -27,10 +27,12 @@ async function walk(name, viewport) {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('request', (r) => /^https?:/.test(r.url()) && errors.push('Asked for ' + r.url()))
   page.setDefaultTimeout(12000)
-  await page.addInitScript(([k, v]) => {
-    window.skipDrawing = true
-    if (!localStorage.getItem(k)) localStorage.setItem(k, v)
-  }, [key, packText(state)])
+  // The book is put in from another file's page, since files share one store. A
+  // script that touches the store as a page starts can find it empty on a busy
+  // machine (see night.mjs).
+  await page.goto(new URL('../../package.json', import.meta.url).href)
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [key, packText(state)])
+  await page.addInitScript(() => (window.skipDrawing = true))
   const url = pathToFileURL('release/The Writing Lab.html')
   url.search = '?check'
   await page.goto(url.href, { timeout: 60000 })
