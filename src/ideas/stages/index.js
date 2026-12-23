@@ -10,6 +10,10 @@
 //                    foot, frame, face }, as `framed` in observe.js gives it
 //   dispose()        takes away what it put there
 //   hidden           true if the thing itself is not to be lit round
+//   side             the side of a person the camera keeps to
+//   near, cut        where the picture begins: so far from the eye, or so far
+//                    before the thing. What is nearer is not drawn
+//   deep             how far beyond the thing people are cleared away
 // All but dispose may be left out. A scene is begun as the camera goes in and
 // has about a second before anyone can see it.
 //

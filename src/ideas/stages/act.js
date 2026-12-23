@@ -211,6 +211,14 @@ export function perform(kit, { who, g }) {
     side: LEFT,
     step(dt, { stage, since, eye }) {
       if (who.act !== act) return
+      // One who was walking stops where he stops, and does not turn about
+      // to go back for the last step.
+      if (who.speed > 0.03 && since < 2 && stage === 'thought') {
+        facing.x += who.x - at.x
+        facing.z += who.z - at.z
+        at.x = who.x
+        at.z = who.z
+      }
       w.order(who, at, facing, 'idle', w.sim.clock + 0.6, false, who.pace)
       who.shock = null
       act.stage = stage
