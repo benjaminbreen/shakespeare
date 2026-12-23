@@ -495,6 +495,16 @@
 .workbar .modes {
   gap: 4px;
 }
+.workbar .quick-title {
+  font: italic 18px var(--italic);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workbar.quick [data-do='another'] {
+  color: var(--gold);
+}
 .workbar.tools button,
 .scenes-bar button,
 .scenes-bar select {

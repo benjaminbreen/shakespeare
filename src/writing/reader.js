@@ -1,6 +1,6 @@
 import { tier, tiers, rankNames, marks, subjects, categories, cap } from './inspirations.js'
-import { advantage } from './advantages.js'
-import { pickIdeas, synergy, ideaSubjects, subjectNames, usedIdeaIds } from './draft.js'
+import { pickIdeas } from './draft.js'
+import { synergy, ideaSubjects, subjectNames, usedIdeaIds } from './score.js'
 import { woodcut } from './marks.js'
 import { titleKeys } from './ledger.js'
 import { paintBinding } from './binding.js'
@@ -263,12 +263,14 @@ export function createReader({
       current = sessions.get(section) || listState(section)
     }
   }
-  function startPick() {
+  // Three ideas are chosen already: the best that go together, round one that
+  // the player has asked for if there is one.
+  function startPick(first) {
     picking = true
     show = false
     chosen = null
     current = listState('all')
-    picked = pickIdeas(book(), getState().plays, 3).map((e) => e.id)
+    picked = pickIdeas(book(), getState().plays, first ? [first] : []).map((e) => e.id)
   }
   function reveal() {
     picking = false
@@ -319,7 +321,7 @@ export function createReader({
    <h1>${picking ? 'Write a scene' : evidence ? 'Sources' : 'Notebook'} <span class="cb-status" aria-live="polite"></span></h1>
    <div class="cb-controls">${button('settings', svg('sliders'), '', 'title="Settings" aria-label="Settings"')}${button('exit', svg('cross'), '', 'title="Return to London" aria-label="Close the notebook"')}</div>
   </div>
-  ${picking ? '<div class="cb-picker"></div>' : ''}
+  ${picking && book().length ? '<div class="cb-picker"></div>' : ''}
   ${filters}`
   }
   function pickedEntries() {
@@ -331,24 +333,23 @@ export function createReader({
     const box = $('.cb-picker')
     if (!box) return
     const items = pickedEntries()
-    const syn = synergy(items)
-    const noteText = !items.length
-      ? 'Choose one to three ideas from your Notebook.'
-      : syn.note
-        ? `<strong>✦ ${esc(syn.note)}</strong> (+${syn.points})`
+    const both = synergy(items)
+    const say = !items.length
+      ? 'Choose up to three.'
+      : both.note
+        ? `${esc(both.note)} <b>+${both.points}</b>`
         : items.length < 3
-          ? 'Click any idea below to add or swap it. Ideas on the same subject earn a bonus.'
-          : 'Click any idea below to swap it in or out. Matching subjects earn up to +15.'
+          ? 'Choose another, or write it as it is.'
+          : 'Nothing joins these three yet.'
     box.innerHTML = `<div class="cb-picks">${items
       .map(
         (e) =>
-          `<button type="button" class="cb-pill" data-leaf="unpick" data-id="${esc(e.id)}" title="Remove ${esc(e.title)}"><span>${marks[tier(e)] ? marks[tier(e)] + ' ' : ''}${esc(e.title)}</span><b>×</b></button>`,
+          `<button type="button" class="cb-pill" data-leaf="unpick" data-id="${esc(e.id)}" title="Take out ${esc(e.title)}">${marks[tier(e)] ? '<i>' + marks[tier(e)] + '</i>' : ''}<span>${esc(e.title)}</span><b aria-hidden="true">×</b></button>`,
       )
       .join('')}</div>
-      <p class="cb-synergy">${noteText}</p>
       <div class="cb-pickbar">
-        <button type="button" class="cb-go" data-leaf="draftScene" ${items.length ? '' : 'disabled'}>Write a scene ↵</button>
-        ${button('go:plays', 'The whole play ›', 'cb-whole')}
+        <p class="cb-synergy">${say}</p>
+        <button type="button" class="cb-go" data-leaf="draftScene" title="Enter" ${items.length ? '' : 'disabled'}>Write a scene ↵</button>
       </div>`
   }
   function row({ e, i }, j, pickCtx) {
@@ -376,7 +377,7 @@ export function createReader({
         (pickCtx.used.has(e.id) ? 'Used earlier · ' : '')
       : ''
     const matchTag = matchSub ? ` <em class="cb-match">· fits ${esc(subjectNames[matchSub].toLowerCase())}</em>` : ''
-    return `<button class="cb-row" data-level="${tier(e)}" ${isPicked ? 'data-picked="true"' : ''} aria-pressed="${picking ? !!isPicked : show && e.id === chosen}" data-pos="${j}" ${isEvidence() || picking ? '' : 'data-do="memory:' + i + '"'}><small>${extra}${e.star ? '★ ' : ''}${current.sort === 'rare' || tier(e) === 'ordinary' || isEvidence() ? '' : marks[tier(e)] + ' ' + rankNames[tier(e)] + ' · '}${esc(label)}${matchTag}</small><span>${esc(text)}</span>${svg('next')}</button>`
+    return `<button class="cb-row" data-level="${tier(e)}" ${isPicked ? 'data-picked="true"' : ''} aria-pressed="${picking ? !!isPicked : show && e.id === chosen}" data-pos="${j}" ${isEvidence() || picking ? '' : 'data-do="memory:' + i + '"'}><small>${extra}${e.star ? '★ ' : ''}${current.sort === 'rare' || tier(e) === 'ordinary' || isEvidence() ? '' : marks[tier(e)] + ' ' + rankNames[tier(e)] + ' · '}${esc(label)}${matchTag}</small><span>${esc(text)}</span>${picking ? '' : svg('next')}</button>`
   }
   // One list. By default the best come first, under the name of their rank.
   function list() {
@@ -417,15 +418,14 @@ export function createReader({
     }
     const n = rows.length
     $('.cb-status').textContent = picking
-      ? picked.length + ' of 3 picked'
+      ? (n ? picked.length + ' of 3' : '')
       : n
         ? n + (isEvidence() ? '' : n === 1 ? ' idea' : ' ideas')
         : ''
   }
   const footer = () => `<div class="cb-footer">
-    ${picking ? button('go:plays', 'The whole play') : button('note', 'New note')}
-    ${!picking && !isEvidence() && book().length ? button('pickScene', 'Write a scene') : ''}
-    ${picking ? '' : button('go:plays', 'Muse')}
+    ${picking ? button('go:book', 'Notebook') : button('note', 'New note') + (book().length ? button('pickScene', 'Write a scene') : '')}
+    ${button('go:plays', 'Plays')}
     ${button('almanack', 'Almanack')}
     ${button('go:day', svg('clock') + ' ' + time(), '', 'title="Will’s day · Sleep until morning"')}
    </div>`
@@ -492,7 +492,6 @@ export function createReader({
     if (!show || !e) return
     const paper = prefs.detail === 'paper'
     const picture = tier(e) === 'special' || e.kind === 'tune' || subjects(e)[0] === 'secrets' ? woodcut(e) : glyph(e)
-    const benefit = advantage(e)
     const parts = e.packet ? Object.entries(e.packet).filter(([, v]) => v) : []
     const ref = { alice: 'order', 'person-kyd': 'revenge', 'person-burbage': 'burbage' }[e.id] || e.id
     const source = e.street && Object.hasOwn(records, e.street) ? records[e.street] : null
@@ -529,8 +528,7 @@ export function createReader({
     <p class="cb-extract">${esc(e.kind === 'voice' ? '“' + e.text + '”' : e.text)}</p>
     ${isEvidence() ? '' : `<p class="cb-source">${esc([e.source, e.acquired === 'Example' && /example/i.test(e.source) ? '' : e.acquired].filter(Boolean).join(' · '))}</p>`}
     ${tags ? '<div class="cb-tags">' + tags + '</div>' : ''}
-    ${e.kind === 'tune' ? '<p class="cb-extra">In Muse, open Lines and choose ＋ Music. Write a verse to this tune, bring a player on, or try it as a dance.</p>' : ''}
-    ${benefit ? `<p class="cb-extra">✦ ${esc(benefit)}</p>` : ''}
+    ${e.kind === 'tune' ? '<p class="cb-extra">Write a scene with this, and one of the players will sing it.</p>' : ''}
     ${parts.length ? `<details class="cb-parts"><summary>❖ ${parts.length} ideas for a play</summary>${parts.map(([k, v]) => `<p><strong>${esc(titleKeys[k] || cap(k))}</strong> · ${esc(v)}</p>`).join('')}</details>` : ''}
     <div class="cb-reading">${study}</div>
     ${clip ? mark('replay', 'Replay recorded gesture', '▶ Replay this gesture', 'data-replay') : e.clip ? '<p class="cb-source">Return to Cheapside to replay a saved movement.</p>' : ''}
@@ -538,7 +536,7 @@ export function createReader({
   </article>
   <div class="cb-leafbar cb-leafbottom">
    ${mark('prev', 'Previous entry', svg('prev'), j === 0 ? 'disabled' : '')}<span>${j + 1} / ${rows.length}</span>${mark('next', 'Next entry', svg('next'), j === rows.length - 1 ? 'disabled' : '')}
-   ${isEvidence() ? '' : button('use', engraving('quill') + (e.packet ? 'Use packet' : 'Use in Muse'))}
+   ${isEvidence() ? '' : button(returning() || e.packet ? 'use' : 'pickScene:this', engraving('quill') + (e.packet ? 'Use packet' : returning() ? 'Use this' : 'Write a scene'))}
   </div></div>`
     paint()
     if (direction && animated()) {
@@ -577,11 +575,8 @@ export function createReader({
       return false
     }
     if (picking && evt.key === 'Enter' && !t.matches?.('input')) {
-      if (picked.length && onDraft) {
-        picking = false
-        onDraft([...picked])
-        return true
-      }
+      if (picked.length) onDraft([...picked])
+      return true
     }
     if (evt.key === 'Escape' && show) {
       if (returning()) close()
@@ -655,10 +650,7 @@ export function createReader({
       }
       if (action === 'draftScene') {
         evt.stopPropagation()
-        if (picked.length && onDraft) {
-          picking = false
-          onDraft([...picked])
-        }
+        if (picked.length) onDraft([...picked])
         return
       }
       if (['format', 'tag', 'clear'].includes(action)) sound('filter')

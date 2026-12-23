@@ -1,13 +1,15 @@
 import { cast, createStage } from './company.js'
 import { uid } from './ledger.js'
-import { marks, rankNames } from './inspirations.js'
-import { scoreScene, yardReaction } from './draft.js'
+import { marks, rankNames, tier } from './inspirations.js'
+import { isShakespeare } from './parts.js'
+import { scoreScene, yardReaction } from './score.js'
 import { airs, arrangement, music, musicLabel, phraseGuide, setGesture, spoken, tuneSelect } from './tunes.js'
 import { partFor } from '../audio/tunes.js'
 import { stageSound } from './stage-sound.js'
 
 const gestures = {
   speak: ['Speech', ''],
+  aside: ['Aside', ''],
   double: ['Double take', 'Looks once, turns away, then looks again.'],
   bow: ['Bow', 'Bows to the company.'],
   angry: ['Anger', 'Raises a hand in anger.'],
@@ -109,25 +111,48 @@ const style = `
 .wl-run .r-line.r-active {background:color-mix(in srgb,var(--gold) 8%,transparent); box-shadow:inset 2px 0 var(--gold)}
 .wl-run .r-line [data-tune] {grid-column:2/-2; width:min(100%,22rem); color:var(--gold)}
 .wl-run .r-acts {display:flex; align-items:center; gap:.15rem}
-.wl-run .r-meta {grid-column:4; display:flex; flex-wrap:wrap; gap:.4rem .75rem; align-items:center; font-size:.82rem; color:var(--muted)}
-.wl-run .r-mark {display:inline-flex; align-items:center; gap:.25rem}
-.wl-run .r-bard {color:var(--gold)}
-.wl-run .r-yard[data-yard=laughed] {color:var(--gold)}
-.wl-run .r-yard[data-yard=listened] {color:var(--ink); opacity:.8}
-.wl-run .r-yard[data-yard=coughed] {color:#d47a6a}
+.wl-run .r-meta {grid-column:4; font-size:.86rem; color:var(--muted)}
+.wl-run .r-meta b {color:var(--gold); font-weight:400}
 .wl-run [data-preview],.wl-run [data-delete],.wl-run [data-alt] {border-color:transparent; background:transparent; color:var(--muted); font-size:1.12rem; padding:.2rem; min-width:2.1rem}
 .wl-run [data-preview] {font-size:.83rem; color:var(--gold)}
-.wl-run [data-alt] {font-size:1rem; color:var(--gold)}
+.wl-run [data-alt] {font-size:1rem}
+.wl-run .r-title .r-tools {display:flex; gap:.4rem; align-items:center}
+.wl-run .r-title .r-tools button {border-color:transparent; background:transparent; color:var(--gold); min-height:0; padding:.2rem .4rem}
+.wl-run .r-read {max-width:52rem}
+.wl-run .r-read .r-line {grid-template-columns:minmax(5.4rem,8.5rem) minmax(0,1fr) auto; align-items:baseline; gap:0 .8rem; padding:.2rem .32rem; border-top-color:transparent}
+.wl-run .r-read .r-who {background:none; border:0; padding:0; min-height:0; text-align:end; font-size:.86rem; letter-spacing:.05em; color:var(--gold); overflow-wrap:anywhere}
+.wl-run .r-read .r-who em {display:block; letter-spacing:0; color:var(--muted)}
+.wl-run .r-read textarea {min-height:0; resize:none; overflow:hidden; padding:.14rem .3rem; border-color:transparent; background:transparent; font-size:1.08rem; line-height:1.35}
+.wl-run .r-read textarea:is(:hover,:focus) {border-color:var(--rule)}
+.wl-run .r-read [data-how=move] textarea {font-style:italic; color:var(--muted)}
+.wl-run .r-read .r-meta {grid-column:2; padding:0 .36rem .12rem}
+.wl-run .r-read [data-alt] {min-height:0; opacity:.6}
+.wl-run .r-read .r-line:is(:hover,:focus-within) [data-alt] {opacity:1; color:var(--gold)}
+.wl-run .r-parts {display:grid; grid-template-columns:1fr auto; gap:.1rem .6rem; font-size:.94rem; margin:0}
+.wl-run .r-parts :is(dt,dd) {margin:0}
+.wl-run .r-parts dd {text-align:end; font-variant-numeric:tabular-nums}
+.wl-run .r-parts dd small {font-size:.8em}
+.wl-run .r-parts .r-why {grid-column:1/-1; font-size:.86rem; color:var(--muted)}
 @container(max-width:790px){
- .wl-run .r-desk {grid-template-columns:1fr; gap:.75rem}
+ .wl-run .r-all {display:flex; flex-direction:column}
+ .wl-run .r-desk {display:contents}
+ .wl-run .r-notes {order:2; margin-top:1.2rem}
+ .wl-run [data-run=add] {align-self:start}
  .wl-run .r-stage {aspect-ratio:1.58}
  .wl-run .r-cast {grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem}
  .wl-run .r-notes {gap:.35rem}
- .wl-run .r-appeal {display:flex; gap:.25rem .5rem; align-items:baseline; flex-wrap:wrap}
  .wl-run .r-appeal strong {font-size:1.17rem}
  .wl-run .r-line {grid-template-columns:2.2rem minmax(0,1fr) minmax(0,1fr) auto; gap:.3rem}
  .wl-run textarea {grid-column:1/-1; grid-row:2}
  .wl-run .r-meta {grid-column:1/-1}
+ .wl-run .r-read .r-line {grid-template-columns:minmax(0,1fr) auto; gap:0 .3rem; padding:.3rem .2rem}
+ .wl-run .r-read .r-who {grid-column:1; text-align:start; min-height:0}
+ .wl-run .r-read .r-who em {display:inline; margin-inline-start:.4em}
+ .wl-run .r-read textarea {grid-column:1; grid-row:2; min-height:0}
+ .wl-run .r-read .r-acts {grid-column:2; grid-row:1/3; align-self:center}
+ .wl-run .r-read [data-alt] {min-height:42px; min-width:42px}
+ .wl-run .r-read .r-meta {grid-column:1/-1; grid-row:3}
+ .wl-run .r-read .r-who,.wl-run .r-title .r-tools button {min-height:0}
  .wl-run select {padding-inline:.3rem}
  .wl-run button,.wl-run select {min-height:44px}
 }
@@ -138,7 +163,7 @@ const style = `
 }
 `
 
-export function rehearse({ root, state, scene, play, collect, spend, change, edit, save, anotherScene }) {
+export function rehearse({ root, state, scene, play, collect, spend, change, edit, save }) {
   const panel = document.createElement('section')
   const known = airs(state.book)
   const choices = { ...gestures }
@@ -153,6 +178,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   const button = (key, label, disabled = false) =>
     `<button type="button" data-run="${key}" ${disabled ? 'disabled' : ''}>${label}</button>`
   panel.innerHTML = `<style>${style}</style>
+    <div class="r-all">
     <div class="r-desk">
       <div>
         <div class="r-frame">
@@ -160,7 +186,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
           <div class="r-caption" aria-live="polite" aria-atomic="true"></div>
           <div class="r-track"><span></span></div>
           <div class="r-controls">
-            ${button('play', '▶ Play it')}${button('restart', 'Restart')}${button('next', 'Next ›')}${anotherScene ? button('another', '↻ Another scene') : ''}
+            ${button('play', '▶ Play it')}${button('restart', 'Restart')}${button('next', 'Next ›')}
             <small></small>
           </div>
         </div>
@@ -173,14 +199,18 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         <div class="r-appeal">
           <span class="r-label">Audience appeal</span>
           <strong></strong>
-          <small class="r-basis"></small>
+          <dl class="r-parts r-basis"></dl>
           <details class="r-rare" hidden><summary></summary><ul></ul></details>
         </div>
       </aside>
     </div>
-    <div class="r-title"><h3>${known.length ? 'Words, gestures &amp; music' : 'Words &amp; gestures'}</h3><small>15 min per rehearsal</small></div>
+    <div class="r-title"><h3></h3><div class="r-tools"><small>${scene.by ? 'Written with ' + esc(scene.by) + ' · ' : ''}15 min per rehearsal</small>${button('full', '')}</div></div>
     <div class="r-script"></div>
-    ${button('add', '＋ Add line')}`
+    ${button('add', '＋ Add line')}
+    </div>`
+  // A scene made from ideas opens as a script to read and play. Who says a
+  // line, and how, are behind “Edit”.
+  let full = !scene.situation
   root.replaceChildren(panel)
   let stage
   try {
@@ -216,31 +246,32 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       .join('')
     appeal(pair)
   }
-  let lastScore = null
   function appeal(pair = [player(0), player(1)]) {
     const sc = scoreScene(state.book, state.plays, play, scene, pair)
-    lastScore = sc
     $('.r-appeal strong').innerHTML =
-      `${sc.total}<small>/100 · ${sc.takes} ${sc.takes === 1 ? 'take' : 'takes'}</small>`
-    $('.r-basis').textContent =
-      `Ideas ${sc.ideas}/45 · Together ${sc.synergy}/15 · Cast ${sc.cast}/30 · Practice ${sc.practice}/10` +
-      (sc.synergyNote ? ` · ${sc.synergyNote}.` : '.') +
-      (pair.some((p) => p.id === 'burbage') ? ' Burbage draws a crowd.' : '')
+      `${sc.total}<small>/100${sc.takes ? ' · ' + sc.takes + (sc.takes === 1 ? ' take' : ' takes') : ''}</small>`
+    const part = (name, n, most, why) =>
+      `<dt>${name}</dt><dd>${n}<small> / ${most}</small></dd>` + (why ? `<div class="r-why">${esc(why)}</div>` : '')
+    const draw = pair.some((p) => p.id === 'burbage') ? 'Burbage draws a crowd' : ''
+    const sung = lines.some((l) => l.gesture === 'song' && l.text.trim() && pair[l.speaker].skill === 'Ballads')
+    $('.r-basis').innerHTML =
+      part('Ideas', sc.ideas, 45) +
+      part('Together', sc.synergy, 15, sc.synergyNote) +
+      part('Players', sc.cast, 30, draw || (sung ? pair.find((p) => p.skill === 'Ballads').name + ' sings' : '')) +
+      part('Practice', sc.practice, 10)
     const details = $('.r-rare')
     details.hidden = !sc.items.length
     if (details.hidden) return
-    details.querySelector('summary').textContent =
-      'Ideas in this scene · +' + (sc.ideas + sc.synergy)
+    details.querySelector('summary').textContent = 'Ideas in this scene'
     details.querySelector('ul').innerHTML =
       sc.items
         .map(
           (item) =>
             `<li><b>+${item.points}</b>${marks[item.rank] ? marks[item.rank] + ' ' : ''}${esc(item.title)}
-         <small>${esc(rankNames[item.rank])}${item.reused ? ' · half credit (used in an earlier scene)' : ''}</small>
+         <small>${esc(rankNames[item.rank])}${item.reused ? ' · used before, so half' : ''}</small>
        </li>`,
         )
-        .join('') +
-      (sc.synergy > 0 ? `<li><b>+${sc.synergy}</b>${esc(sc.synergyNote)}</li>` : '')
+        .join('')
   }
   function improv() {
     const pick = scene.improv
@@ -253,21 +284,41 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   }
   const prefix = scene.id + '-line'
   const pinned = (i) => play.locks?.includes(prefix + i)
-  function script() {
-    const performed = takes() > 0
-    $('.r-script').innerHTML =
-      lines
-        .map((line, i) => {
-          const reaction = performed
-            ? yardReaction(line, { book: state.book, play, sharedSubjects: lastScore?.sharedSubjects || [] })
-            : ''
-          const meta = [
-            line.quoted ? '<span class="r-mark r-bard" title="Shakespeare’s own words">❖ Shakespeare</span>' : '',
-            reaction ? `<span class="r-mark r-yard" data-yard="${reaction}">Yard ${reaction}</span>` : '',
-          ]
-            .filter(Boolean)
-            .join('')
-          return `<div class="r-line" data-row="${i}">
+  const from = (line) => (line.ideaId ? state.book.find((e) => e.id === line.ideaId) : null)
+  // The few idlers in the yard answer each line as it ends, and what they made
+  // of it stays under the line.
+  const heard = new Set()
+  function answer(i) {
+    heard.add(lines[i])
+    mark(i)
+    sound.yard(yardReaction(lines[i], { book: state.book, play }))
+  }
+  const took = { laughed: 'They laughed', listened: 'They listened', coughed: 'Somebody coughed' }
+  function under(line) {
+    const e = from(line)
+    const yard = takes() > 0 || heard.has(line) ? yardReaction(line, { book: state.book, play }) : ''
+    return [
+      e ? `<b>${marks[tier(e)] || '·'}</b> ${esc(e.title)}` : '',
+      isShakespeare(line, e) ? 'Shakespeare’s words' : '',
+      yard ? `<b data-yard="${yard}">${took[yard]}</b>` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  const alter = (line, i) =>
+    line.alts?.length > 1
+      ? `<button type="button" data-alt="${i}" title="Another wording" aria-label="Another wording for line ${i + 1}">↻</button>`
+      : ''
+  const words = (line, i) =>
+    `<textarea rows="${full ? 2 : 1}" data-line="${i}" aria-label="Words or direction for line ${i + 1}" placeholder="${spoken(line) ? 'Write a line…' : 'Stage direction…'}">${esc(line.text)}</textarea>`
+  const reading = (line, i) => {
+    const g = gesture(line)
+    const how = g === 'speak' ? '' : g === 'song' ? musicLabel(line) : choices[g][0].toLowerCase()
+    return `<button type="button" class="r-who" data-preview="${i}" title="Hear this line">${esc(role(line.speaker))}${how ? '<em>' + esc(how) + '</em>' : ''}</button>
+      ${words(line, i)}
+      <div class="r-acts">${alter(line, i)}</div>`
+  }
+  const editing = (line, i) => `
       <button type="button" data-preview="${i}" aria-label="Preview line ${i + 1}" title="Preview line ${i + 1}">▶</button>
       <select data-speaker="${i}" aria-label="Speaker for line ${i + 1}">${[0, 1].map((j) => `<option value="${j}" ${line.speaker === j ? 'selected' : ''}>${esc(role(j))}</option>`).join('')}</select>
       <select data-gesture="${i}" aria-label="Gesture for line ${i + 1}">${Object.entries(choices)
@@ -276,26 +327,51 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
             `<option value="${key}" ${key === gesture(line) ? 'selected' : ''}>${label}</option>`,
         )
         .join('')}</select>
-      <textarea rows="2" data-line="${i}" aria-label="Words or direction for line ${i + 1}" placeholder="${spoken(line) ? 'Write a line…' : 'Stage direction…'}">${esc(line.text)}</textarea>
+      ${words(line, i)}
       <div class="r-acts">
-        ${line.alts?.length > 1 ? `<button type="button" data-alt="${i}" title="Try another wording" aria-label="Try another wording for line ${i + 1}">↻</button>` : ''}
+        ${alter(line, i)}
         <button type="button" data-delete="${i}" title="Remove line" aria-label="Remove line ${i + 1}">×</button>
       </div>
-      ${line.tune ? tuneSelect(line, i, known, esc) : ''}
-      ${meta ? `<div class="r-meta">${meta}</div>` : ''}
-    </div>`
+      ${line.tune ? tuneSelect(line, i, known, esc) : ''}`
+  function fit(area) {
+    if (full || !area) return
+    area.style.height = 'auto'
+    area.style.height = area.scrollHeight + 2 + 'px'
+  }
+  function script() {
+    const box = $('.r-script')
+    box.classList.toggle('r-read', !full)
+    $('.r-title h3').textContent = full ? (known.length ? 'Words, gestures & music' : 'Words & gestures') : 'The script'
+    $('[data-run=full]').textContent = full ? 'Read' : 'Edit'
+    $('[data-run=full]').hidden = !lines.length
+    $('[data-run=add]').hidden = !full
+    box.innerHTML =
+      lines
+        .map((line, i) => {
+          const note = under(line)
+          return `<div class="r-line" data-row="${i}" data-how="${spoken(line) ? 'speech' : 'move'}">${full ? editing(line, i) : reading(line, i)}${note ? `<div class="r-meta">${note}</div>` : ''}</div>`
         })
         .join('') || '<small>Add a line to start rehearsing.</small>'
+    if (!full) for (const area of box.querySelectorAll('textarea')) fit(area)
     for (const row of panel.querySelectorAll('[data-row]')) {
       if (!pinned(row.dataset.row)) continue
       const tip = 'Unlock this cue in Lines to edit it.'
       row.title = tip
       for (const el of row.querySelectorAll('select,textarea,[data-delete],[data-alt]')) el.disabled = true
       const mark = row.querySelector('[data-delete]')
+      if (!mark) continue
       mark.textContent = '◆'
       mark.title = tip
       mark.setAttribute('aria-label', tip)
     }
+  }
+  // What stands under a line, kept true while its words change.
+  function mark(i) {
+    const row = $('[data-row="' + i + '"]'), note = under(lines[i])
+    let el = row?.querySelector('.r-meta')
+    if (!note || !row) return el?.remove()
+    if (!el) row.append((el = Object.assign(document.createElement('div'), { className: 'r-meta' })))
+    el.innerHTML = note
   }
   function controls() {
     const playing = mode === 'playing'
@@ -316,7 +392,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   let verses, guide, phrase
   function show(line) {
     const words = line.text.trim() || choices[gesture(line)][1] || '…'
-    const label = [role(line.speaker), musicLabel(line)].filter(Boolean).join(' · ')
+    const label = [role(line.speaker), line.gesture === 'aside' ? 'aside' : musicLabel(line)].filter(Boolean).join(' · ')
     const sung = line.gesture === 'song' && line.text.trim()
     verses = sung ? words.split(/\n+/) : []
     guide = sung ? phraseGuide(line.tune) : []
@@ -346,7 +422,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     stage?.cue(0, 'silent')
     track.style.transform = 'scaleX(0)'
     caption.innerHTML =
-      '<span class="r-label">The Rose · Private rehearsal</span><span>' +
+      '<span class="r-label">The Rose · Rehearsal</span><span>' +
       esc(scene.action || scene.title || 'Ready for the first line.') +
       '</span>'
     controls()
@@ -384,7 +460,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     elapsed = 0
     const part = line.tune && partFor(line.tune, arrangement(g))
     duration = part ? part.duration :
-      g === 'speak'
+      g === 'speak' || g === 'aside'
         ? Math.min(16, 1.28 + line.text.trim().split(/\s+/).length * 0.295)
         : g === 'double'
           ? 2.2
@@ -427,8 +503,11 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     track.style.transform = 'scaleX(' + (index + part) / lines.length + ')'
     if (part < 1) frame = requestAnimationFrame(tick)
     else if (mode === 'preview') cancel()
-    else if (index + 1 < lines.length) cue(index + 1)
-    else finish()
+    else {
+      answer(index)
+      if (index + 1 < lines.length) cue(index + 1)
+      else finish()
+    }
   }
   function onHide() {
     if (!document.hidden) return
@@ -455,6 +534,8 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       line.text = line.alts[(at + 1) % line.alts.length]
       const area = $('[data-line="' + i + '"]')
       if (area) area.value = line.text
+      fit(area)
+      mark(i)
       if (index === i) show(line)
       appeal()
       edit()
@@ -488,8 +569,9 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         return cue(0)
       case 'next':
         return cue(index + 1, mode !== 'playing')
-      case 'another':
-        return anotherScene?.()
+      case 'full':
+        full = !full
+        return script()
       case 'add':
         lines.push({ text: '', speaker: lines.length ? 1 - lines.at(-1).speaker : 0, gesture: 'speak' })
         script()
@@ -573,15 +655,9 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     if (e.target.disabled || e.target.dataset.line === undefined) return
     const i = +e.target.dataset.line
     const line = lines[i]
-    const wasQuoted = line.quoted
     line.text = e.target.value
-    // Rewriting Shakespeare's exact wording clears the quotation badge while
-    // keeping the idea's credit (`ideaId`) intact on the line.
-    if (wasQuoted && !line.alts?.includes(line.text.trim())) {
-      delete line.quoted
-      const row = $('[data-row="' + i + '"]')
-      row?.querySelector('.r-bard')?.remove()
-    }
+    fit(e.target)
+    mark(i)
     appeal()
     if (index === i) show(line)
     edit()

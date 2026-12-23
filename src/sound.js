@@ -313,6 +313,10 @@ export function playTune(id, style = 'air', offset = 0, actor = null) {
 export function stageCue(name) {
   if (!active()) return
   if (name === 'cough') cough(action, .48, -.52)
+  // Three or four people in a yard that is otherwise empty.
+  if (name === 'laugh')
+    for (const [after, loud, pan] of [[0, .34, -.5], [90, .27, .42], [230, .2, .1]])
+      setTimeout(() => active() && chuckle(stage.input, samples, loud, pan), after)
   if (name === 'bow') {
     action.play('cloth', .33, .24, .91)
     action.play('timber', .15, .26, .81, .08)

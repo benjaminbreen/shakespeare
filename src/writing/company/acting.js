@@ -5,7 +5,7 @@ const { sin, cos, abs, min } = Math
 const { smoothstep } = MathUtils
 
 const timing = {
-  speak: 2.35, double: 2.04, bow: 1.79, angry: 1.82, shrug: 1.58, stumble: 1.71,
+  speak: 2.35, aside: 2.35, double: 2.04, bow: 1.79, angry: 1.82, shrug: 1.58, stumble: 1.71,
   song: 3, entrance: 3, dance: 3,
 }
 
@@ -25,6 +25,8 @@ function beats(now, cue, role, b) {
   const pulse = (a, b, c, d) => weight * (smoothstep(t, a, b) - smoothstep(t, c, d))
   const speech = pulse(0, 0.15, timing[gesture] - 0.32, timing[gesture])
   if (role !== index) {
+    // An aside is not for the other player, who looks at something else.
+    if (gesture === 'aside') return void (b.glance += 0.5 * pulse(0.3, 0.7, 1.7, 2.2))
     b.listen += pulse(0.02, 0.38, timing[gesture] - 0.27, timing[gesture])
     if (gesture === 'angry' || gesture === 'stumble') b.surprise += 0.42 * pulse(0.18, 0.49, 0.74, 1.29)
     if (gesture === 'double') b.smirk += pulse(0.17, 0.47, 1.25, 1.98)
@@ -42,6 +44,13 @@ function beats(now, cue, role, b) {
       b.smirk += pulse(1.27, 1.66, 1.92, 2.33)
       b.turn += 0.43 * pulse(1.32, 1.66, 1.85, 2.19)
     }
+  }
+  if (gesture === 'aside') {
+    // Out to the yard, held there, and back to the other player at the end.
+    b.talk += speech * (0.2 + 0.7 * abs(sin(age * 11.2) * cos(4.1 * age)))
+    b.aside += pulse(0.02, 0.36, 1.86, 2.3)
+    b.smirk += 0.7 * pulse(1.1, 1.5, 1.9, 2.3)
+    b.accent += 0.6 * pulse(0.7, 0.86, 1, 1.24)
   }
   if (gesture === 'song') {
     const beat = age / cue.pulse

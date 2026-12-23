@@ -492,7 +492,15 @@ async function complete(settings, signal, make, parse, fallback) {
   } catch {
     return fallback('Check the endpoint')
   }
-  const query = JSON.stringify(make(model))
+  const wanted = make(model)
+  // OpenAI's newer models refuse `max_tokens`, and count their thinking in the
+  // limit that took its place.
+  if (new URL(url).hostname === 'api.openai.com') {
+    wanted.max_completion_tokens = wanted.max_tokens + 1500
+    wanted.reasoning_effort = 'low'
+    delete wanted.max_tokens
+  }
+  const query = JSON.stringify(wanted)
   const id = JSON.stringify([provider, url, query])
   if (recent.has(id)) return { ...recent.get(id) }
   // One explicit endpoint, no third-party credentials, cookies or redirects.

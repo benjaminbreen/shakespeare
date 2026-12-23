@@ -64,6 +64,7 @@ import { encounters } from './encounters.js'
 import { platt } from './platt.js'
 import { rehearse } from './run.js'
 import { draftScene, rankSituations } from './draft.js'
+import { chooseWriter, improve, writer, writers } from './connect.js'
 import { street } from './street.js'
 import { save as gameSave } from '../world/save.js'
 import { vitality } from '../world/vitality.js'
@@ -91,6 +92,7 @@ const names = {
 const zoom = { setup: 'Idea', plot: 'Acts', scene: 'Scenes', lines: 'Lines' }
 const gesture = {
   speak: 'Speech',
+  aside: 'Aside',
   double: 'Double take',
   bow: 'Bow',
   angry: 'Angry',
@@ -260,7 +262,7 @@ export function installWriting(host) {
     save,
     host,
     close: () => open(''),
-    onDraft: (ideaIds) => draftFrom(ideaIds),
+    onDraft: (ideaIds) => writeScene(ideaIds),
   })
   const market = sessions({
     host,
@@ -288,53 +290,72 @@ export function installWriting(host) {
       reader.browse()
       open('book')
     },
-    openDesk: () => openMuseOrPick(),
+    openDesk: () => pickScene(),
   })
-  function openMuseOrPick() {
-    if (s.book.length > 0 && !(demo && location.search.includes('check'))) {
-      reader.startPick()
-      open('book')
-    } else open('plays')
+  // --- A scene from ideas ---------------------------------------------------
+  // The picker in the Notebook leads here, and so does “Another scene”.
+  let helpers = []
+  writers().then((list) => (helpers = list))
+  function pickScene(first) {
+    reader.startPick(first)
+    open('book')
   }
-  function draftFrom(ideaIds) {
-    const entries = ideaIds.map((k) => s.book.find((e) => e.id === k)).filter(Boolean)
-    if (!entries.length) return
-    const { play: drafted } = draftScene(entries, { situationIndex: 0, friends: s.friends })
-    const emptyIdx = s.plays.findIndex((p) => unused(p))
-    if (emptyIdx >= 0) {
-      s.plays[emptyIdx] = drafted
-      s.project = emptyIdx
+  const ideasOf = (ids) => ids.map((k) => s.book.find((e) => e.id === k)).filter(Boolean)
+  async function writeScene(ideaIds, instead) {
+    const ideas = ideasOf(ideaIds)
+    if (!ideas.length) return
+    const before = s.plays.flatMap((p) => p.acts.flatMap((a) => a.scenes)).filter((q) => q.situation && q !== instead)
+    const avoid = before.map((q) => q.situation)
+    // The next situation that suits the same ideas, round to the first again.
+    const at = instead ? rankSituations(ideas, avoid).findIndex((sit) => sit.id === instead.situation) + 1 : 0
+    const drafted = draftScene(ideas, { situationIndex: at, avoid, friends: s.friends, turn: before.length })
+    const made = await askHelper(drafted, ideas)
+    if (!made) return
+    dismiss()
+    const next = drafted.play
+    next.acts[0].scenes[0] = made
+    next.title = made.title
+    if (instead) {
+      // The same play and scene as far as the rest of the book is concerned,
+      // so that the ideas are not counted as used twice.
+      remember()
+      next.id = play().id
+      made.id = instead.id
+      next.sources.forEach((q) => (q.sceneId = made.id))
+      s.plays[s.project] = next
     } else {
-      s.project = s.plays.push(drafted) - 1
+      const empty = s.plays.findIndex(unused)
+      s.project = empty < 0 ? s.plays.push(next) - 1 : empty
+      s.plays[s.project] = next
     }
-    s.act = 0
-    s.scene = 0
-    sound('accept')
+    s.act = s.scene = 0
+    sound(instead ? 'select' : 'accept')
+    if (instead) {
+      save()
+      return render()
+    }
+    if (spend(20, 'wrote a scene, “' + next.title + '”')) return
     open('rehearse')
   }
-  function cycleScene() {
-    const p = play(),
-      q = scene()
-    if (!q?.ideas?.length) return
-    const entries = q.ideas.map((k) => s.book.find((e) => e.id === k)).filter(Boolean)
-    if (!entries.length) return
-    const ranked = rankSituations(entries)
-    const cur = ranked.findIndex((sit) => sit.id === q.situation)
-    const nextIdx = cur >= 0 ? (cur + 1) % ranked.length : 1
-    const { play: drafted, scene: nextScene } = draftScene(entries, {
-      situationIndex: nextIdx,
-      friends: s.friends,
+  // Resolves to the scene to play, or to nothing if the player thinks better.
+  function askHelper(drafted, ideas) {
+    const who = writer(helpers)
+    if (!who) return Promise.resolve(drafted.scene)
+    job?.abort()
+    const request = (job = new AbortController())
+    return new Promise((done) => {
+      request.signal.addEventListener('abort', () => done(null), { once: true })
+      popup(
+        head('Write a scene', 'Writing…') +
+          `<p>${ideas.map((e) => esc(e.title)).join('<br>')}</p>` +
+          button('plain', 'Don’t wait', 'soft', 'title="Use the scene as first put together"'),
+        (cmd) => cmd === 'plain' && done(drafted.scene),
+      )
+      improve(drafted, ideas, who, request.signal).then(({ scene: better, why }) => {
+        if (why && why !== 'stopped') console.info('The scene was written without ' + who.name + ': ' + why)
+        done(better || drafted.scene)
+      })
     })
-    // Keep the same play & scene IDs so cycling does not create duplicate drafts
-    // or penalize ideas as already used in an earlier scene.
-    drafted.id = p.id
-    nextScene.id = q.id
-    drafted.sources.forEach((src) => { if (src.sceneId) src.sceneId = q.id })
-    s.plays[s.project] = drafted
-    s.act = 0
-    s.scene = 0
-    sound('select')
-    render(true)
   }
   const theme = () => {
     layer.dataset.theme = String(s.settings.theme)
@@ -547,7 +568,7 @@ export function installWriting(host) {
     else clearDirty()
     save()
     render(true)
-    notify('Draft restored. Time has passed.')
+    notify('Draft restored.')
   }
   function open(where) {
     if (inspection && view === 'book' && where === '') return returnToDesk(false)
@@ -563,10 +584,8 @@ export function installWriting(host) {
       document.querySelector('main')?.setAttribute('inert', '')
     }
     if (where === 'scope') {
-      if (s.book.length > 0 && !(demo && location.search.includes('check'))) {
-        reader.startPick()
-        where = 'book'
-      } else where = 'plays'
+      reader.startPick()
+      where = 'book'
     }
     if (where === 'plays' && view !== 'book') carry = false
 
@@ -1144,6 +1163,7 @@ export function installWriting(host) {
    <div class="tools">${button('learn', (q.learn ? '✓ ' : '') + 'Reading notes')}${button('echoes', (q.echoes ? '✓ ' : '') + 'Literary echoes')}${note('art', 'About the pictures ↗')}</div>
    ${reader.settings()}<hr><h3>The Muse</h3><div class="tools">${select('assistance', 'Help', { spark: 'Spark', collaborator: 'Collaborator', poet: 'Company Poet' })}
    ${select('fidelity', 'Source fidelity', { low: 'Low', medium: 'Medium', high: 'High' })}</div>
+   ${helpers.length ? `<label>Scenes from ideas are written with<select id="helper">${[...helpers.map((w) => [w.id, w.name]), ['none', 'No model']].map(([v, name]) => opt(v, name, writer(helpers)?.id || 'none')).join('')}</select></label>` : ''}
    ${select('provider', 'Connection for this session', { off: 'Offline · no model', luna: 'Luna 6', astra: 'Astra 6.3', gemini: 'Gemini 4', local: 'Local', custom: 'Custom' })}
    <div id="connect" ${q.provider === 'off' ? 'hidden' : ''}>
    <label class="reader-size"><input type="checkbox" id="writeAccount" ${allowAccount ? 'checked' : ''}> Write the Almanack at bedtime</label><p>When enabled, the same endpoint receives up to 35 event descriptions each night. Private note text and scripts are excluded from the nightly request.</p><p>Use a trusted chat-completions endpoint. A Muse suggestion sends the play outline, current scene excerpt and the one to three ideas you select. Model names are presets. Check the real ID with your provider.</p>
@@ -1156,6 +1176,7 @@ export function installWriting(host) {
       (cmd) => {
         if (cmd === 'preferences') {
           reader.apply(root)
+          if ($('#helper')) chooseWriter($('#helper').value)
           nightJob?.abort()
           allowAccount = $('#writeAccount').checked && $('#provider').value !== 'off'
           q.provider = $('#provider').value
@@ -1237,6 +1258,13 @@ export function installWriting(host) {
     }
   }
   function toolbar() {
+    // A scene made from ideas needs no plan of five acts round it. The rest of
+    // the desk is one press away.
+    if (view === 'rehearse' && scene()?.situation && play().acts.flatMap((a) => a.scenes).length === 1)
+      return `<div class="workbar tools quick">
+      ${button('go:plays', '‹ &nbsp; Plays', 'link plays-link', 'title="New play or return to a draft"')}
+      <span class="quick-title">${esc(displayTitle(play()))}</span>
+      <div class="tools revisions">${ideasOf(scene().ideas || []).length ? button('another', 'Another scene', 'link', 'title="A different scene from the same ideas"') : ''}${button('undo', 'Undo', 'link', history.some((item) => item.idx === s.project) ? '' : 'disabled')}${button('go:plot', 'The whole play', 'link', 'title="Acts, scenes, lines and plot map"')}</div></div>`
     const tabs = { plot: 'Acts', scene: 'Scenes', lines: 'Lines', platt: 'Plot map', rehearse: 'Rehearse' }
     return `<div class="workbar tools">
       ${button('go:plays', '‹ &nbsp; Plays', 'link plays-link', 'title="New play or return to a draft"')}
@@ -1370,7 +1398,6 @@ export function installWriting(host) {
           save,
           change,
           edit: revise,
-          anotherScene: scene().ideas?.length ? cycleScene : null,
         })
       else dest.innerHTML = empty()
     }
@@ -1409,9 +1436,10 @@ export function installWriting(host) {
         carry = false
         return open(arg)
       case 'pickScene':
-        reader.startPick()
         carry = false
-        return open('book')
+        return pickScene(arg === 'this' ? e : null)
+      case 'another':
+        return writeScene(q.ideas, q)
       case 'newPlay':
         return newPlay()
       case 'resume':

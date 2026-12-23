@@ -227,7 +227,7 @@ export function script(p) {
         text.push(
           (s.roles[l.speaker].name || 'Player').toUpperCase() +
             '  ' +
-            (l.tune ? '[' + musicLabel(l) + ']  ' : '') +
+            (l.tune ? '[' + musicLabel(l) + ']  ' : l.gesture === 'aside' ? '[aside]  ' : '') +
             (spoken(l) || !l.text ? l.text : '[' + l.text + ']'),
         )
       }
@@ -304,11 +304,10 @@ function portableLedger(raw) {
   const line = record({
     speaker,
     text,
-    gesture: choose(...gestures, ...Object.keys(music)),
+    gesture: choose(...gestures, 'aside', ...Object.keys(music)),
     tune: optional(id),
     ideaId: optional(id),
     alts: optional(list(text, 4)),
-    quoted: optional(bool),
   })
   const actor = choose('constable', 'alice', 'burbage', 'ned', 'bess', 'hal', 'kit', 'anne')
   const role = record({ name: text, motive: text })
@@ -324,6 +323,7 @@ function portableLedger(raw) {
     improv: optional((v) => (v === null ? null : improv(v))),
     situation: optional(id),
     ideas: optional(list(id, 6)),
+    by: optional(text),
   })
   const act = record({ text, scenes: list(scene, 500) })
   const source = record({

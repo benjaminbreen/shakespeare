@@ -264,79 +264,70 @@
   color: var(--red);
 }
 .cb-row[data-picked='true'] {
-  color: var(--honey);
-  background: linear-gradient(90deg, #df83331c, transparent);
-  padding-left: 0.45em;
+  padding-left: 0.6em;
   box-shadow: inset 2px 0 var(--honey);
 }
-.cb-row[data-picked='true'] small {
-  color: var(--honey);
-}
 .cb-match {
-  color: var(--red);
-  font-style: italic;
-  text-transform: none;
-  letter-spacing: 0;
+  color: var(--honey);
+  font-style: normal;
 }
 .cb-picker {
-  padding: 0.65em 0 0.72em;
+  padding: 0.5em 0 0.7em;
   border-bottom: 1px solid var(--rule);
-  display: grid;
-  gap: 0.48em;
   flex: none;
 }
 .cb-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.36em;
+  display: grid;
 }
 .cb .cb-pill {
-  padding: 0.2em 0.56em;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  font-size: 0.84em;
-  color: var(--honey);
-  background: #df833318;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  max-width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  min-width: 0;
+  padding: 0.24em 0;
+  text-align: start;
 }
-.cb .cb-pill span {
+.cb-pill i {
+  font-style: normal;
+  color: var(--honey);
+}
+.cb-pill span {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cb-synergy {
-  font-size: 0.84em;
+.cb-pill b {
   color: var(--faint);
-  margin: 0;
-}
-.cb-synergy strong {
-  color: var(--honey);
   font-weight: 400;
 }
 .cb-pickbar {
   display: flex;
   gap: 0.8em;
   align-items: center;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 0.4em;
+}
+.cb-synergy {
+  font-size: 0.86em;
+  line-height: 1.25;
+  color: var(--faint);
+  margin: 0;
+}
+.cb-synergy b {
+  color: var(--honey);
+  font-weight: 400;
 }
 .cb .cb-go {
-  padding: 0.34em 0.9em;
+  flex: none;
+  padding: 0.34em 0.8em;
   border: 1px solid var(--honey);
   border-radius: 3px;
   color: var(--honey);
-  background: #df833322;
 }
 .cb .cb-go:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
-}
-.cb .cb-whole {
-  color: var(--faint);
-  font-size: 0.9em;
-  margin-left: auto;
 }
 .cb-footer button,
 .cb-leafbar button {

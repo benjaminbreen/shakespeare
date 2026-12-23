@@ -40,5 +40,9 @@ export function stageSound(play, scene) {
       if (at >= elapsed) timers.push(setTimeout(() => stageCue(sound), (at - elapsed) * 1000))
     }
   }
-  return { cue, cancel }
+  // Not among the timers, so that the next line doesn't cut the laugh short.
+  function yard(how) {
+    if (how === 'laughed' || how === 'coughed') stageCue(how === 'laughed' ? 'laugh' : 'cough')
+  }
+  return { cue, cancel, yard }
 }
