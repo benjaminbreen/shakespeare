@@ -1093,7 +1093,7 @@ export function installWriting(host) {
    ${select('fidelity', 'Source fidelity', { low: 'Low', medium: 'Medium', high: 'High' })}</div>
    ${select('provider', 'Connection for this session', { off: 'Offline · no model', luna: 'Luna 6', astra: 'Astra 6.3', gemini: 'Gemini 4', local: 'Local', custom: 'Custom' })}
    <div id="connect" ${q.provider === 'off' ? 'hidden' : ''}>
-   <label class="reader-size"><input type="checkbox" id="writeAccount" ${allowAccount ? 'checked' : ''}> Write the Almanack at bedtime</label><p>When enabled, the same endpoint receives up to 35 event descriptions each night. Private note text and scripts are excluded from the nightly request.</p><p>Use a trusted chat-completions endpoint. A Muse suggestion sends the play outline, current scene excerpt and the one to three Inspirations you select. Model names are presets. Check the real ID with your provider.</p>
+   <label class="reader-size"><input type="checkbox" id="writeAccount" ${allowAccount ? 'checked' : ''}> Write the Almanack at bedtime</label><p>When enabled, the same endpoint receives up to 35 event descriptions each night. Private note text and scripts are excluded from the nightly request.</p><p>Use a trusted chat-completions endpoint. A Muse suggestion sends the play outline, current scene excerpt and the one to three ideas you select. Model names are presets. Check the real ID with your provider.</p>
    <label>Full URL<input id="endpoint" placeholder="https://…" value="${esc(q.endpoint)}" autocomplete="off"></label>
    <label>Model ID<input id="model" value="${esc(q.model)}"></label>
    <label>Temporary access token<input id="token" type="password" autocomplete="off" placeholder="Optional · held in memory"></label></div>
