@@ -178,18 +178,10 @@ function* churchyard(S, r) {
   {
     const u = w - 2.2, v = -d + 2.2, y = S.y(u, v)
     if (r() < 0.6) {
-      S.b.cyl(u, y + 1, v, 0.32, 0.45, 2, 0x5a3e2c, 8, null, 'wood')
-      for (let k = 0; k < 9; k++) {
-        const t = k * 2.4, dd = 0.4 + 0.9 * r(), h = 1.8 + 2.4 * (k / 9)
-        S.b.oval(u + cos(t) * dd, y + h, v + sin(t) * dd, 2.2 - k * 0.12, 1.5, 2.1 - k * 0.12, shade(colour.yew, 0.8 + 0.4 * r()), [0, t, 0])
-      }
+      S.plants().tree(u, y, v, 4.6 + 1.6 * r(), 'yew', true)
       S.mark(u, y + 2.5, v, 2, notes.yew, 1.5)
     } else {
-      S.b.cyl(u, y + 2.5, v, 0.3, 0.45, 5, 0x5a4a3a, 8, null, 'wood')
-      for (let k = 0; k < 7; k++) {
-        const t = k * 2.4, dd = 0.8 + 1.4 * r(), h = 5 + 2.5 * r()
-        S.b.oval(u + cos(t) * dd, y + h, v + sin(t) * dd, 2.6, 2, 2.6, shade(0x7d7a3a, 0.8 + 0.4 * r()), [0, t, 0])
-      }
+      S.plants().tree(u, y, v, 8 + 3 * r(), 'elm', true)
       S.mark(u, y + 4, v, 2.5, notes.elm, 2)
     }
   }

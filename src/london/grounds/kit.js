@@ -12,7 +12,7 @@ export const colour = {
   hemp: 0xc2975d, wattle: 0x9c8768, linen: 0xf3efe4, holland: 0xe9e2cf, lockram: 0xd9cdb2,
   turf: 0x7d8f3c, turfDark: 0x667a31, trodden: 0x9c8a5e, mud: 0x6b5a42, clay: 0x9a7d58,
   fresh: 0x7a5e3e, lime: 0xe8e2d2, stone: 0xb9ad98, ragstone: 0xa39a86, brick: 0xa4664c,
-  yew: 0x2f3f24, hedge: 0x4f5e2c, haw: 0x8a2a1e, water: 0x3c4434, tile: 0x9c4f36,
+  water: 0x3c4434, tile: 0x9c4f36,
   straw: 0xc8ae6a, hay: 0xbfa35e, dung: 0x4a3c2b,
 }
 
@@ -94,18 +94,14 @@ export function railing(S, p, q, { h = 1.05, rails = 2, every = 2.4, tint = colo
   }
 }
 
-// A quickset hedge: a bank of clipped hawthorn in short irregular lumps.
-// Gaps are left where the list says.
+// A quickset hedge of hawthorn. Gaps are left where the list says.
 export function hedge(S, p, q, r, { h = 1.4, gaps = [] } = {}) {
-  const len = hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(len / 1.3))
-  const a = atan2(q[0] - p[0], q[1] - p[1])
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n
-    if (gaps.some(([g0, g1]) => t * len > g0 && t * len < g1)) continue
-    const u = p[0] + (q[0] - p[0]) * t, v = p[1] + (q[1] - p[1]) * t
-    const y = S.y(u, v), s = 0.85 + 0.35 * r()
-    S.b.oval(u, y + h * 0.5 * s, v, 1.1 * s, h * s, 1.7 * s, shade(colour.hedge, 0.8 + 0.4 * r()), [0, a + r() * 0.4, 0])
-    if (r() < 0.3) S.b.oval(u + (r() - 0.5), y + h * 0.9, v + (r() - 0.5), 0.3, 0.2, 0.3, colour.haw, [0, r() * 3, 0])
+  const len = hypot(q[0] - p[0], q[1] - p[1])
+  const at = (d) => [p[0] + ((q[0] - p[0]) * d) / len, p[1] + ((q[1] - p[1]) * d) / len]
+  let from = 0
+  for (const [g0, g1] of [...gaps, [len, len]]) {
+    if (g0 - from > 0.5) S.plants().hedge(...at(from), ...at(g0), h, S.y)
+    from = g1
   }
 }
 

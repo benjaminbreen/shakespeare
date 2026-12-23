@@ -3,11 +3,13 @@
 // from the other side of a lane or from a gallery above the crown.
 import * as T from 'three'
 import { rng } from '../motion.js'
-import { breeze, gustGLSL, streetGust } from '../world/air.js'
+import { streetGust } from '../world/air.js'
+import { bough, foliage as leafMaterial, foliageShadow } from './leaves.js'
+import { clearGLSL, clearUniforms } from '../world/clear.js'
 import { mark } from '../things/labels.js'
 import { plants as flora, chosen } from '../things/catalogue.js'
 
-const { sin, cos, abs, min, max, hypot, PI, ceil, floor, sqrt } = Math
+const { sin, cos, abs, min, max, hypot, PI, ceil, floor, round, sqrt } = Math
 const tau = PI * 2,
   v = (...a) => new T.Vector3(...a)
 const up = v(0, 1, 0)
@@ -16,15 +18,55 @@ const tint = (c, k = 1) => new T.Color(c).multiplyScalar(k)
 const mix = (c, d, t) => new T.Color(c).lerp(new T.Color(d), t)
 const choose = (r, set) => set[floor(r() * set.length)]
 const hue = (c, k) => tint(c, k).lerp(new T.Color(0xffcc70), max(0, k - 1) * 0.075)
-const sizes = {
-  // half width, trunk radius, point of first main branch, foliage depth, palette
-  oak: [0.409, 0.034, 0.351, 0.85, [0x929139, 0xb49b3c, 0xc0742b, 0x9d6628, 0x768139]],
-  elm: [0.291, 0.024, 0.389, 1.25, [0x799046, 0xc6a140, 0xae9831, 0xdaa638, 0xa9a937]],
-  apple: [0.478, 0.027, 0.298, 0.76, [0x677d36, 0x7d842d, 0x98a634, 0xac933e]],
-  willow: [0.342, 0.042, 0.326, 1.15, [0x879253, 0xa2aa64, 0xa6a253, 0x819260]],
-  poplar: [0.278, 0.031, 0.347, 1.35, [0xad9936, 0x919c41, 0xc9a432, 0xd2a62e]],
-  ash: [0.337, 0.022, 0.418, 1.05, [0x7a9237, 0x788a41, 0xb0a843, 0xb89436]],
-  hawthorn: [0.449, 0.024, 0.184, 0.87, [0x708333, 0x8d8732, 0xae572b, 0x826633]],
+// How each tree grows. half: half the width of the crown against its height.
+// foot: where the leaves begin. leader: how far up the stem goes. masses: how
+// many limbs end in a body of leaf, and `count` the boughs in each. girth:
+// the width of the crown at each level of it. spray: the length of a bough.
+// The colours are for the first days of October by the old calendar, which
+// are the middle of ours: mostly green, some trees well turned.
+const oakBark = [0x857860, 0x7a6f59, 0x8b7e66]
+const habits = {
+  oak: {
+    half: 0.43, trunk: 0.034, foot: 0.3, leader: 0.6, masses: 13, count: 12, inner: 0.7, flat: 0.62, lift: 0.05, spray: 0.137, wide: 1.02,
+    girth: (q) => sqrt(max(0.05, 1 - ((q - 0.34) / 0.72) ** 2)), tiles: [bough.oak, bough.oak, bough.broad], bark: oakBark,
+    green: [0x8f9a4a, 0x7f8f45, 0x98994c, 0x86924c], turned: [0xc08a3a, 0xb0702f, 0xc9a24a], turns: 1,
+  },
+  elm: {
+    half: 0.31, trunk: 0.026, foot: 0.26, leader: 0.84, masses: 15, count: 9, inner: 0.5, flat: 0.72, lift: 0.1, spray: 0.122, wide: 1,
+    girth: (q) => 0.62 + 0.42 * sin(PI * min(1, 0.12 + q * 0.95)) - 0.2 * sin(PI * q * 2.6) * (1 - q) - 0.42 * q ** 5, tiles: [bough.elm], bark: [0x74685a, 0x6b6156, 0x7d705f],
+    green: [0x8d9c4a, 0x99a14c, 0x82944a], turned: [0xe0b840, 0xd2a43a, 0xd8c050], turns: 1.15,
+  },
+  apple: {
+    half: 0.5, trunk: 0.03, foot: 0.27, leader: 0.55, masses: 11, count: 11, inner: 0.6, flat: 0.62, lift: -0.05, spray: 0.145, wide: 1,
+    girth: (q) => sqrt(max(0.05, 1 - ((q - 0.36) / 0.72) ** 2)), tiles: [bough.broad], bark: [0x80756a, 0x776b60, 0x857b6c],
+    green: [0x8f9f50, 0x9aa552, 0x869a50], turned: [0xcfb04a, 0xc08c3c], turns: 0.7,
+  },
+  willow: {
+    half: 0.34, trunk: 0.044, foot: 0.3, leader: 0.4, masses: 16, count: 10, inner: 0.6, flat: 1.25, lift: 0.8, spray: 0.15, wide: 0.7,
+    girth: (q) => 0.5 + 0.5 * sin(PI * min(1, 0.18 + q * 0.8)), tiles: [bough.willow], bark: [0x7c6f5c, 0x867864],
+    green: [0xa4b07c, 0x98a873, 0xadb67e], turned: [0xd2c465, 0xc8b858], turns: 0.7,
+  },
+  poplar: {
+    half: 0.27, trunk: 0.03, foot: 0.28, leader: 0.88, masses: 14, count: 10, inner: 0.5, flat: 0.85, lift: 0.3, spray: 0.115, wide: 0.95,
+    girth: (q) => 0.55 + 0.45 * sin(PI * min(1, 0.16 + q * 0.86)), tiles: [bough.poplar], bark: [0x857b6a, 0x7a705f],
+    green: [0x9aa650, 0xa8aa50, 0x8f9f4c], turned: [0xe2bc42, 0xd8b03c], turns: 1.3,
+  },
+  ash: {
+    half: 0.34, trunk: 0.026, foot: 0.34, leader: 0.72, masses: 12, count: 9, inner: 0.35, flat: 0.7, lift: 0.15, spray: 0.14, wide: 1,
+    girth: (q) => sqrt(max(0.06, 1 - ((q - 0.44) / 0.66) ** 2)), tiles: [bough.ash], bark: [0x8f887a, 0x857e70, 0x968e7e],
+    green: [0x93a452, 0x9cab58, 0x88994e], turned: [0xd6c85c, 0xc9b54e], turns: 0.9,
+  },
+  // Dark, close and broad, its lowest boughs near the ground.
+  yew: {
+    half: 0.5, trunk: 0.062, foot: 0.17, leader: 0.6, masses: 14, count: 12, inner: 1, flat: 0.6, lift: -0.12, spray: 0.19, wide: 1.1,
+    girth: (q) => sqrt(max(0.05, 1 - ((q - 0.3) / 0.76) ** 2)), tiles: [bough.yew], bark: [0x7a5442, 0x6f4c3c],
+    green: [0x4f6440, 0x47593a, 0x566a42], turned: [0x6a7440], turns: 0.4,
+  },
+  hawthorn: {
+    half: 0.46, trunk: 0.03, foot: 0.17, leader: 0.55, masses: 11, count: 11, inner: 0.7, flat: 0.75, lift: 0.05, spray: 0.16, wide: 1,
+    girth: (q) => sqrt(max(0.05, 1 - ((q - 0.36) / 0.72) ** 2)), tiles: [bough.hawthorn], bark: [0x6d6255, 0x75695a],
+    green: [0x86904a, 0x8f8f46, 0x7a8646], turned: [0xa8562e, 0xb4762f, 0x96462a], turns: 1.1,
+  },
 }
 function canvas(w, h, paint) {
   const c = document.createElement('canvas')
@@ -36,283 +78,60 @@ function canvas(w, h, paint) {
   t.anisotropy = 2
   return t
 }
+// Bark: long plates with dark cracks between them that run together and
+// part again, and a little lichen.
 function barkTexture() {
   const r = rng(371)
   const tx = canvas(256, 512, (c, w, h) => {
-    c.fillStyle = '#e2ddd8'
+    c.fillStyle = '#cfc8ba'
     c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 460; i++) {
-      const x = r() * w,
-        y = r() * h,
-        size = r() ** 1.4
-      const points = Array.from({ length: 6 }, (_, j) => [
-        x + size * 10 * sin(x * 12 + 0.74 * j) + 5 * r(),
-        y + j * (0.9 + 17 * size),
-      ])
-      c.lineWidth = 1 + size * 2.8
+    c.lineCap = c.lineJoin = 'round'
+    // Every stroke is drawn again across each edge, so that the sheet repeats.
+    const line = (points, wide, colour) => {
+      c.lineWidth = wide
+      c.strokeStyle = colour
       for (const dx of [-w, 0, w])
-        for (const dy of [-h, 0]) {
+        for (const dy of [-h, 0, h]) {
           c.beginPath()
-          for (const [a, b] of points) c.lineTo(a + dx, b + dy)
-          c.strokeStyle = i % 4 === 0 ? '#ffecd18a' : '#4b27207a'
-          c.stroke()
-          c.lineWidth *= 0.45
-          c.strokeStyle = i % 4 === 0 ? '#fffcdf38' : '#160e1836'
+          for (const [x, y] of points) c.lineTo(x + dx, y + dy)
           c.stroke()
         }
     }
-    for (let i = 0; i < 90; i++) {
-      c.fillStyle = '#ccd6a669'
-      for (let j = 0, x = r() * w, y = r() * h; j < 4; j++) {
+    for (let i = 0; i < 260; i++) {
+      const x = r() * w, y = r() * h, long = 20 + 70 * r(), k = r()
+      line([[x, y], [x + 6 * (r() - 0.5), y + long * 0.5], [x + 8 * (r() - 0.5), y + long]], 3 + 9 * r(), k < 0.5 ? '#e9e2d23c' : k < 0.8 ? '#a99e8c40' : '#9fa67e3a')
+    }
+    for (let i = 0; i < 24; i++) {
+      // A crack wanders from the foot of the sheet to the top.
+      const x0 = ((i + 0.5 * r()) / 24) * w, phase = r() * tau, points = []
+      for (let j = 0; j <= 32; j++) {
+        const y = (j / 32) * h
+        points.push([x0 + 8 * sin((tau * y) / h + phase) + 5 * sin((3 * tau * y) / h + phase * 2) + 2.5 * sin((7 * tau * y) / h + i), y])
+      }
+      line(points, 5.5, '#4d42352e')
+      for (let j = 0; j < 32; j++) {
+        if (r() < 0.16) continue
+        const wide = 1.4 + 3.4 * r()
+        line([points[j], points[j + 1]], wide, '#4a3e3190')
+        line([[points[j][0] + wide * 0.8, points[j][1]], [points[j + 1][0] + wide * 0.8, points[j + 1][1]]], 1.3, '#f6efdf8c')
+        // Short cracks across, which break the ridge into plates.
+        if (r() < 0.5) line([points[j], [points[j][0] + 5 + 9 * r(), points[j][1] + 8 * (r() - 0.5)]], 0.8 + r(), '#4a3e3158')
+      }
+    }
+    for (let i = 0; i < 70; i++) {
+      c.fillStyle = i % 3 ? '#9aa8703a' : '#dfe3cb58'
+      const x = r() * w, y = r() * h
+      for (let j = 0; j < 5; j++) {
         c.beginPath()
-        c.ellipse(x + r() * 8, y + r() * 14, r() * 4, r() * 8, 0, 0, tau)
+        c.ellipse(x + r() * 12, y + r() * 16, 1 + r() * 4, 1 + r() * 5, 0, 0, tau)
         c.fill()
       }
     }
   })
   tx.wrapS = tx.wrapT = T.RepeatWrapping
+  tx.anisotropy = 4
   return tx
 }
-// A repeatable brush atlas. Keep the interior of a mass denser and
-// darker than its edges, with individually visible leaves at the tips.
-function foliageTexture() {
-  const r = rng(1949)
-  const grey = (k, warm = 0) => {
-    const m = floor(min(251, max(25, k)))
-    return 'rgb(' + min(255, m + warm) + ',' + m + ',' + max(0, m - warm) + ')'
-  }
-  return canvas(1536, 1536, (c) => {
-    function leaf(x, y, a, w, h, col) {
-      const u = cos(a),
-        v = sin(a)
-      c.beginPath()
-      c.moveTo(x - h * u, y - h * v)
-      c.quadraticCurveTo(x - w * v, y + w * u, x + h * u, y + h * v)
-      c.quadraticCurveTo(x + w * 0.81 * v, y - w * 0.81 * u, x - h * u, y - h * v)
-      c.fillStyle = col
-      c.fill()
-    }
-    function twig(x, y, angle, len, size, lance) {
-      const d = 0.32 * (r() - 0.5)
-      const fx = x + len * cos(angle),
-        fy = y + len * sin(angle)
-      c.lineWidth = size * 0.125
-      c.strokeStyle = '#85746a'
-      c.beginPath()
-      c.moveTo(x, y)
-      c.quadraticCurveTo(x + cos(angle + d) * len * 0.56, y + sin(angle + d) * len * 0.56, fx, fy)
-      c.stroke()
-      for (let k = 0; k < 8; k++) {
-        const u = 0.14 + 0.102 * k,
-          ang = angle + 0.84 * (k % 2 ? 1 : -1) + 0.64 * (r() - 0.5)
-        const rad = size * (0.64 + 0.46 * r())
-        const a = x + cos(angle + d * (1 - u)) * u * len,
-          b = y + sin(angle + d * (1 - u)) * u * len
-        leaf(
-          a + cos(ang) * rad,
-          b + sin(ang) * rad,
-          ang,
-          rad * (lance ? 0.38 : 0.85),
-          rad * 1.2,
-          grey(151 + 52 * u + 63 * r(), floor(r() * 20)),
-        )
-      }
-      leaf(fx, fy, angle, size * 0.76, size, grey(236))
-    }
-    for (let n = 0; n < 16; n++) {
-      c.save()
-      c.translate((n % 4) * 384, floor(n / 4) * 384)
-      c.scale(1.5, 1.5)
-      c.beginPath()
-      c.rect(3, 3, 250, 250)
-      c.clip()
-      if (n < 6) {
-        const lance = n === 4
-        const spurs = n % 2 ? 9 : 14
-        for (let k = 0; k < spurs; k++) {
-          const a = (k * tau) / spurs
-          twig(128 + 43 * cos(a), 128 + 43 * sin(a), a, 36 + 29 * r(), lance ? 7 : 8, lance)
-        }
-        for (let k = 0; k < 25; k++) {
-          const a = 2.4 * k,
-            d = k < 4 ? 12 : 25 + 41 * r(),
-            w = 19 + r() * 19
-          const x = 128 + cos(a) * d,
-            y = 128 + sin(a) * d
-          c.fillStyle = grey(118 + r() * 45)
-          c.beginPath()
-          c.ellipse(x, y, w * 0.92, w * 0.83, 0.6 * a, 0, tau)
-          c.fill()
-        }
-        for (let k = 0; k < 66; k++) {
-          const a = k * 2.3999 + 0.36 * r(),
-            d = 86 * sqrt(r()) * (1 + 0.12 * sin(a * 5 + n))
-          const x = 128 + d * cos(a),
-            y = 128 + d * sin(a)
-          const lum = 203 - 0.26 * y + 0.32 * d + 67 * (r() - 0.5)
-          const count = lance ? 14 : 11
-          for (let j = 0; j < count; j++) {
-            const b = j * 2.36,
-              t = 17 * sqrt(r()),
-              size = 4 + 7 * r()
-            const dir = (lance ? 1.58 : a * 0.46) + 0.96 * (r() - 0.5)
-            leaf(
-              x + t * cos(b),
-              y + t * sin(b),
-              dir,
-              size * (lance ? 0.51 : 1.11),
-              size * (lance ? 1.45 : 1.06),
-              grey(lum - 22 + 68 * r(), floor(r() * 22)),
-            )
-          }
-        }
-      } else if (n === 6 || n === 7) {
-        // The stem begins on the lower edge for attachment to twigs.
-        const fine = n === 7
-        for (let k = 0; k < 5; k++) {
-          const x = 125 + 8 * sin(k),
-            y = 228 - k * 20
-          twig(x, y, -1.57 + [0.61, -0.71, 0.46, -0.56, 0.02][k], 118 - 5 * k, 17, fine)
-        }
-        c.lineWidth = 3
-        c.strokeStyle = '#977f65'
-        c.beginPath()
-        c.moveTo(128, 256)
-        c.lineTo(123, 189)
-        c.lineTo(132, 132)
-        c.stroke()
-      } else if (n < 12) {
-        // Four strokes for the grassy verges: fine, bent, seed heads, rosettes.
-        const num = [22, 14, 11, 17][n - 8]
-        for (let k = 0; k < num; k++) {
-          const x = 128 + (r() - 0.5) * 110,
-            y = 255
-          const spread = (r() - 0.5) * 109 + (n === 9 ? 21 : 0)
-          const h = (0.35 + 0.58 * r()) * (1 - abs(spread) / 186) * 254
-          const w = 1.6 + (0.66 + r()) * (n === 11 ? 10 : n === 10 ? 0.63 : 3.6)
-          c.fillStyle = grey(142 + 110 * r(), floor(r() * 14))
-          c.beginPath()
-          c.moveTo(x - w, y)
-          c.quadraticCurveTo(x - w + 0.1 * spread, y - h * 0.8, x + spread, y - h)
-          c.quadraticCurveTo(x + w + 0.1 * spread, y - h * 0.8, x + w, y)
-          c.fill()
-          if (n === 10) {
-            for (let j = 0; j < 8; j++) {
-              const u = x + spread + j * spread * 0.037,
-                v = y - h - j * 4
-              leaf(u, v, 1.51 + spread * 0.006 + (j % 2 ? 0.57 : -0.57), 2.75, 6, grey(207 + 46 * r()))
-            }
-          }
-        }
-      } else if (n === 12 || n === 13) {
-        // Brassica leaves, scalloped and veined.
-        for (const s of [-1, 1]) {
-          c.beginPath()
-          c.moveTo(128, 256)
-          for (let k = 0; k <= 72; k++) {
-            const u = k / 72,
-              d = sin(PI * u) ** 0.43 * u ** 0.43 * 126
-            c.lineTo(128 + s * d * (1 + 0.065 * sin(k * 0.73) + 0.032 * sin(k * 2)), 250 - 239 * u)
-          }
-          c.lineTo(128, 8)
-          c.fillStyle = s === 1 ? '#dbdcbb' : '#f4f6de'
-          c.fill()
-          c.strokeStyle = '#fffad99a'
-          c.lineWidth = 3
-          for (let j = 0; j < 7; j++) {
-            const y = 201 - j * 23
-            c.beginPath()
-            c.moveTo(128, y)
-            c.quadraticCurveTo(128 + s * 34, y - 14, 128 + s * (83 - j * 6), y - 49)
-            c.stroke()
-          }
-        }
-        c.lineWidth = 6
-        c.strokeStyle = '#ffffe9'
-        c.beginPath()
-        c.moveTo(128, 252)
-        c.lineTo(128, 21)
-        c.stroke()
-      } else if (n === 14) {
-        for (let k = 0; k < 15; k++) {
-          let x = 128 + (r() - 0.5) * 118,
-            y = 247
-          const d = x - 128,
-            h = r() * 129 + 59
-          for (let j = 0; j < 5; j++) {
-            const u = j * 0.18
-            c.strokeStyle = '#9b9a73'
-            c.lineWidth = 2
-            c.beginPath()
-            c.moveTo(x, y)
-            x += d * 0.067
-            y -= h * 0.18
-            c.lineTo(x, y)
-            c.stroke()
-            for (let s of [-1, 1]) leaf(x + 8 * s, y - 8, -1.6 + s * 0.65, 8, 16, grey(156 + r() * 93))
-          }
-        }
-      } else {
-        leaf(128, 128, -1.13, 107, 125, '#faf5da')
-        c.strokeStyle = '#846247'
-        c.lineWidth = 6
-        c.beginPath()
-        c.moveTo(165, 45)
-        c.lineTo(71, 253)
-        c.stroke()
-      }
-      c.restore()
-    }
-  })
-}
-const movement = `
-#include <begin_vertex>
-if(flex>0.){
-  vec3 pin=(modelMatrix*vec4(position,1.)).xyz;
-  float gust=streetGust(uGroveTime-.19,pin.xz);
-  float ripple=sin(uGroveTime*1.39-dot(pin.xz,vec2(.81,.65)));
-  float flutter=sin(pin.z*2.3+pin.y*3.+uGroveTime*2.92);
-  float arc=.86*gust+(.29+.24*gust)*ripple+.14*flutter;
-  transformed+=(vec3(downwind.x*arc,.12*flutter,downwind.y*arc)*mat3(modelMatrix))*flex;
-}
-`
-function animated(mat, clock, foliage) {
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.uGroveTime = clock
-    s.uniforms.breeze = breeze
-    s.vertexShader =
-      gustGLSL + 'uniform float uGroveTime; attribute float flex;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', movement)
-    if (foliage) {
-      // Shading follows the enclosing crown, independent of card orientation.
-      s.fragmentShader = s.fragmentShader
-        .replace(
-          '#include <normal_fragment_begin>',
-          '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;',
-        )
-        .replace(
-          '#include <map_fragment>',
-          `
-       vec4 paint=texture2D(map,vMapUv);
-       diffuseColor*=vec4(min(paint.rgb/max(.26,paint.a),vec3(1.0)),paint.a);
-     `,
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          `
-       #if NUM_DIR_LIGHTS > 0
-       float halo=pow(max(0.,dot(normalize(-vViewPosition), directionalLights[0].direction)),3.);
-       outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.025+.19*halo);
-       #endif
-       #include <opaque_fragment>
-     `,
-        )
-    }
-  }
-  mat.customProgramCacheKey = () => (foliage ? 'grove-leaf-1' : 'grove-depth-1')
-  return mat
-}
-
 // A branch, fence or leaf goes into one indexed surface. Front and back
 // normals of each spray follow the light on a rounded mass of foliage.
 function surface() {
@@ -321,7 +140,9 @@ function surface() {
     rgb = [],
     uv = [],
     flex = [],
-    ix = []
+    ix = [],
+    // Triangles that can be left out where they would not be missed.
+    spare = []
   function point(p, n, color, u, w, weight = 0) {
     const index = xyz.length / 3
     xyz.push(p.x, p.y, p.z)
@@ -331,8 +152,8 @@ function surface() {
     flex.push(weight)
     return index
   }
-  function join(a, b, c, d) {
-    ix.push(a, b, c, c, d, a)
+  function join(a, b, c, d, extra) {
+    ;(extra ? spare : ix).push(a, b, c, c, d, a)
   }
   function paint(g, mat, cast = true, depth) {
     if (!ix.length) return
@@ -345,6 +166,8 @@ function surface() {
       ['flex', flex, 1],
     ])
       geo.setAttribute(name, new T.Float32BufferAttribute(items, size))
+    const core = ix.length
+    for (const i of spare) ix.push(i)
     geo.setIndex(ix)
     geo.computeBoundingSphere()
     const mesh = new T.Mesh(geo, mat)
@@ -352,11 +175,21 @@ function surface() {
     mesh.receiveShadow = true
     if (depth) mesh.customDepthMaterial = depth
     g.add(mesh)
-    xyz.length = normals.length = rgb.length = uv.length = flex.length = ix.length = 0
+    if (spare.length) {
+      // The spare boughs stand last in the list, so the whole of a far
+      // group, or its shadow, is drawn from the first part alone.
+      const { center, radius } = geo.boundingSphere, all = ix.length, at = new T.Vector3()
+      mesh.onBeforeShadow = () => (geo.drawRange.count = core)
+      mesh.onBeforeRender = (renderer, scene, camera) => {
+        const away = at.copy(center).applyMatrix4(mesh.matrixWorld).distanceTo(camera.position) - radius
+        geo.drawRange.count = away > 38 ? core : all
+      }
+    }
+    xyz.length = normals.length = rgb.length = uv.length = flex.length = ix.length = spare.length = 0
   }
   return { point, join, ix, paint }
 }
-let canopy, grain, contactTexture, earth
+let grain, contactTexture, earth
 function groundTexture() {
   const r = rng(119)
   const map = canvas(512, 512, (g, w, h) => {
@@ -464,6 +297,8 @@ export function grove(parent, seed = 1593) {
           tint(color, shade * (1 + flute * cos(5 * a))),
           (j / sides) * max(0.39, min(2.8, sizes[0] * 6)),
           t * 0.56,
+          // How thin the wood is here, for what may be cleared from sight.
+          target === wood ? max(0, 1 - radius * 9) : 0,
         )
         if (j && i) target.join(k - sides - 2, k - sides - 1, k, k - 1)
       }
@@ -482,6 +317,22 @@ export function grove(parent, seed = 1593) {
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n
       solid.ix.push(ring[i], ring[j], high, ring[i], low, ring[j])
+    }
+  }
+  // An apple or a haw: two rings and two ends. It clears from sight with
+  // the leaves round it.
+  function fruit(p, rad, c) {
+    const a = tint(c), dark = tint(c, 0.7), n = 6, ring = []
+    const low = solid.point(p.clone().addScaledVector(up, -rad * 0.82), v(0, -1, 0), dark, 0, 0, 1)
+    const high = solid.point(p.clone().addScaledVector(up, rad * 0.78), up, a, 0, 0, 1)
+    for (const [y, q] of [[-0.45, 0.86], [0.42, 0.92]])
+      for (let i = 0; i < n; i++) {
+        const o = offset((i * tau) / n, q, y)
+        ring.push(solid.point(p.clone().addScaledVector(o, rad), o.normalize(), y < 0 ? dark : a, 0, 0, 1))
+      }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n
+      solid.ix.push(ring[i], low, ring[j], ring[i], ring[j], ring[n + j], ring[i], ring[n + j], ring[n + i], ring[n + i], ring[n + j], high)
     }
   }
   function cube(p, w, h, d, col) {
@@ -535,307 +386,175 @@ export function grove(parent, seed = 1593) {
     }
     target.join(at(0, 0), at(1, 0), at(1, 1), at(0, 1))
   }
-  function clump(p, w, h, d, col, species, far, wind, rings = far ? 5 : 10, r = random) {
-    const rnd = (a, b) => a + (b - a) * r()
-    const phase = r() * tau,
-      willow = species === 'willow'
-    const tile = willow ? 4 : species === 'hawthorn' ? 5 : floor(r() * 4)
-    const shade = willow ? 0.95 : 0.81
-    // A spherical spiral around an airy core. The upper leaves turn to
-    // the sky, the lower ones carry cooler shadow and broken silhouettes.
-    for (let i = 0; i < rings; i++) {
-      const a = phase + i * 2.39996,
-        k = (i + 0.5) / rings,
-        flat = sqrt(1 - (2 * k - 1) ** 2)
-      const len = rnd(0.31, 0.67),
-        u = offset(a, flat, 1.58 * (k - 0.47))
-      const center = p.clone().add(
-        u
-          .clone()
-          .multiply(v(w, h, d))
-          .multiplyScalar(len),
+  // One bough of the leaf sheet, as a card. It springs from `p` along
+  // `axis`, and `face` is roughly the way its upper side looks. `light` is
+  // where its leaves catch the light from.
+  const cardAxis = v(), cardSide = v(), corner = v(), cornerLight = v(), paintColour = new T.Color()
+  function sprig(tile, p, axis, face, long, wide, colour, light, shade, flex, twist = 0, extra = false) {
+    cardAxis.copy(axis).normalize()
+    cardSide.crossVectors(cardAxis, face)
+    if (cardSide.lengthSq() < 1e-4) cardSide.set(cardAxis.z, 0.01, -cardAxis.x)
+    cardSide.normalize()
+    const flip = r() < 0.5, first = []
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      corner.copy(p).addScaledVector(cardAxis, long * (j - 0.06)).addScaledVector(cardSide, wide * (i - 0.5))
+      // A little twist, so that no two cards lie in one plane.
+      if (j) corner.addScaledVector(face, long * twist * (i ? 1 : -1))
+      cornerLight.copy(light).addScaledVector(cardSide, 0.45 * (i - 0.5)).addScaledVector(cardAxis, 0.35 * (j - 0.3)).normalize()
+      paintColour.copy(colour).multiplyScalar(shade * (j ? 1.06 : 0.74))
+      first.push(
+        leaves.point(
+          corner,
+          cornerLight,
+          paintColour,
+          ((tile % 4) + 0.012 + 0.976 * (flip ? 1 - i : i)) / 4,
+          1 - (floor(tile / 4) + 0.996 - 0.984 * j) / 4,
+          flex * (j ? 1 : 0.45),
+        ),
       )
-      const width = rnd(1.29, 1.77) * (far ? 1.22 : 1)
-      const H = offset(a + 0.5 * PI, width).multiply(v(w, h, d))
-      const V = offset(a, width * (0.47 - k) * 1.53, width * (0.38 + 0.84 * flat)).multiply(v(w, h, d))
-      const n = u.normalize().addScaledVector(up, 0.81).normalize()
-      const light = shade * (0.59 + 0.61 * k + rnd(-0.141, 0.21))
-      spray(leaves, tile, center, H, V, hue(col, light), n, wind, 1.09, 0.83, 0.72)
     }
-    if (!far) {
-      const count = willow ? 10 : 5
-      // Lighter individual twigs at the edge interrupt the leaf clusters.
-      for (let i = 0; i < count; i++) {
-        const a = phase + (i * tau) / count
-        const len = rnd(0.38, 0.86)
-        const u = offset(a, 0.84, rnd(-0.72, 0.61))
-        const center = p.clone().add(u.clone().multiply(v(w, h, d)))
-        const H = offset(a + 0.5 * PI, w * len * (willow ? 0.57 : 0.84))
-        const V = offset(a, w * len * (willow ? 0.15 : 0.82), willow ? -h * len * 1.34 : len * h * u.y)
-        spray(
-          leaves,
-          willow || species === 'ash' ? 7 : 6,
-          center,
-          H,
-          V,
-          hue(col, rnd(0.69, 1.23)),
-          u.normalize().addScaledVector(up, 0.59).normalize(),
-          wind * 1.16,
-          0.67,
-          0.7,
-          0.62,
-        )
-      }
+    leaves.join(...first, extra)
+  }
+  // The leaves about the end of a limb: boughs that overlap like slates
+  // round a low dome, their tips standing out from it.
+  const about = v(), along = v(), away = v(), spot = v(), sun = v()
+  function mass(p, radius, flat, out, o) {
+    const n = max(3, round(o.count * (0.85 + 0.3 * r()))), phase = r() * tau
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (1.45 * (i + 0.5)) / n, a = phase + i * 2.39996, q = sqrt(max(0, 1 - y * y))
+      about.set(sin(a) * q, y, cos(a) * q)
+      spot.copy(about).multiplyScalar(radius * (0.34 + 0.3 * r()))
+      spot.y *= flat
+      spot.add(p)
+      // Outwards from the tree and from the dome, and up towards the light.
+      along.copy(out).multiplyScalar(0.55).addScaledVector(about, 0.85)
+      along.x += (r() - 0.5) * 0.9
+      along.z += (r() - 0.5) * 0.9
+      along.y += o.lift + (r() - 0.5) * 0.5
+      // Some lie along the dome and some stand out from it.
+      along.addScaledVector(about, -along.dot(about) * r() * 0.95)
+      away.copy(about).addScaledVector(up, 0.5)
+      away.x += (r() - 0.5) * 0.9
+      away.z += (r() - 0.5) * 0.9
+      sun.copy(about).multiplyScalar(0.6).addScaledVector(out, 0.55).addScaledVector(up, 0.42)
+      const long = o.long * (0.78 + 0.46 * r())
+      // Leaves inside and below stand in the shade of the rest.
+      const shade = (0.66 + 0.3 * max(0, y) + 0.12 * q) * (0.86 + 0.26 * r()) * o.shade
+      const turned = r() ** 2.2 * o.turn * (0.5 + 0.9 * max(0, y))
+      leafTone.copy(o.colour).lerp(o.turned, min(0.92, turned))
+      sprig(choose(r, o.tiles), spot, along, away, long, long * o.wide, leafTone, sun, shade, o.flex, (r() - 0.5) * 0.3, i % 5 > 2)
     }
   }
+  const leafTone = new T.Color()
+
   function tree(x, y, z, height, species = 'oak', far = false) {
     if (height <= 0) return
-    const [width, radius, split, ratio, palette] = sizes[species] || sizes.oak
-    const h = height,
-      w = width * h * rnd(0.83, 1.14),
-      thick = radius * h * rnd(0.86, 1.25)
+    const o = habits[species] || habits.oak, h = height
+    const w = o.half * h * rnd(0.88, 1.12), thick = o.trunk * h * rnd(0.86, 1.2)
     if (!far) {
       const what = flora[species] || flora.oak
       mark(here, x, y + h * 0.66, z, Math.max(0.6, w * 0.46), what)
       mark(here, x, y + h * 0.2, z, thick + 0.14, what, h * 0.2)
     }
-    const bush = species === 'hawthorn',
-      apple = species === 'apple',
-      willow = species === 'willow'
-    const pollard = willow || (!apple && !bush && species !== 'poplar' && r() < 0.17)
-    const tinting = choose(r, palette)
-    const crown = tint(tinting, rnd(0.9, 1.31))
-    const bark = choose(r, [0x6a5847, 0x6f6150, 0x5f5446, 0x64524a, 0x776754])
-    const base = v(x, y, z),
-      start = r() * tau,
-      lean = offset(start, h * rnd(0.006, 0.05))
-    const fork = pollard ? min(0.51 * h, max(1.7, h * rnd(0.23, 0.334))) : split * h * rnd(0.81, 1.11)
-    const top = base.clone().add(lean).addScaledVector(up, fork)
-    const low = base.clone().addScaledVector(up, -0.06)
-    const end = top.clone().addScaledVector(up, 0.06 * h)
-    const body = far
-      ? [
-          low,
-          base
-            .clone()
-            .lerp(top, 0.56)
-            .add(offset(start + 1.7, thick * 0.69)),
-          top,
-        ]
-      : [
-          low,
-          base.clone().addScaledVector(up, 0.05 * h),
-          base
-            .clone()
-            .lerp(top, 0.41)
-            .add(offset(start + 1.7, thick * 0.42)),
-          base
-            .clone()
-            .lerp(top, 0.75)
-            .add(offset(start - 0.74, thick * 0.52)),
-          top,
-          end,
-        ]
-    const radii = far
-      ? [thick * 1.08, thick * 0.86, thick * 0.75]
-      : [1.62, 1.1, 0.89, 0.82, pollard ? 1.24 : 0.83, pollard ? 0.88 : 0.386].map((n) => n * thick)
-    stem(body, radii, bark, far ? 5 : 10, wood, 0.13)
-    if (!far) {
-      pool(x, y + 0.015, z, thick * 4.2, thick * 3.87)
+    const apple = species === 'apple', bush = species === 'hawthorn'
+    // Willows are cut at head height and grow again as a fan of rods. Some
+    // hedgerow elms, oaks and ashes were cut the same way for firing.
+    const pollard = species === 'willow' || (!apple && !bush && species !== 'poplar' && species !== 'yew' && r() < 0.14)
+    const bark = choose(r, o.bark)
+    const base = v(x, y, z), start = r() * tau
+    const foot = pollard ? min(0.42 * h, max(1.9, h * rnd(0.24, 0.32))) : o.foot * h * rnd(0.88, 1.12)
+    const lean = offset(start, h * rnd(0.01, 0.045))
+    // Where the stem stands at a given height. It leans and wanders.
+    const stemAt = (q) => base.clone().addScaledVector(up, q * h).addScaledVector(lean, q).add(offset(start + 1.7 + q * 4, thick * 0.6 * sin(q * 7)))
+    const topOf = pollard ? foot / h + 0.02 : o.leader
+    const rings = far ? [0, 0.045, 0.2, 0.5, 1] : [0, 0.03, 0.09, 0.22, 0.42, 0.66, 1]
+    const wide = far ? [1.5, 1.08, 0.94, 0.78, pollard ? 1.05 : 0.2] : [1.7, 1.24, 1.02, 0.94, 0.84, 0.66, pollard ? 1.15 : 0.16]
+    const trunkList = rings.map((q, i) => stemAt(i ? q * topOf : -0.06 / h))
+    stem(trunkList, wide.map((k) => k * thick), bark, far ? 7 : 11, wood, 0.12)
+    if (!far) pool(x, y + 0.015, z, thick * 4.2, thick * 3.87)
+    if (!far)
       for (let j = 0; j < 7; j++) {
         const a = (j * tau) / 7 + rnd(-0.34, 0.34)
         stem(
-          [
-            base.clone().addScaledVector(up, thick * 2.1),
-            base.clone().add(offset(a, thick, thick * 0.54)),
-            base.clone().add(offset(a, thick * rnd(1.76, 3.12), -0.06)),
-          ],
-          [thick * 0.41, thick * 0.32, 0.003],
-          bark,
-          5,
-          wood,
-          0.13,
+          [base.clone().addScaledVector(up, thick * 2.1), base.clone().add(offset(a, thick, thick * 0.54)), base.clone().add(offset(a, thick * rnd(1.76, 3.12), -0.06))],
+          [thick * 0.41, thick * 0.32, 0.003], bark, 5, wood, 0.13,
         )
       }
-      if (pollard) {
-        oval(top, thick * 1.32, thick * 1.6, thick * 1.33, bark, 9)
-        oval(end, thick * 0.91, thick * 0.14, thick * 0.91, 0x63452c, 9)
+    if (pollard) oval(stemAt(topOf), thick * 1.42, thick * 1.1, thick * 1.42, bark, far ? 7 : 9)
+
+    // How far this tree has turned, and to what.
+    const colour = tint(choose(r, o.green), rnd(0.9, 1.14)), turned = new T.Color(choose(r, o.turned))
+    const turn = min(1.5, 0.28 + 1.5 * r() ** 2.6) * o.turns
+    const size = o.spray * h * (far ? 1 : 0.8), flex = min(0.085, 0.011 * h)
+    const masses = round(o.masses * (far ? 1 : 1.15)), spin = r() * tau
+    for (let j = 0; j < masses; j++) {
+      const q = (j + 0.5) / masses, a = spin + j * 2.39996 + rnd(-0.3, 0.3)
+      // Height in the crown and how wide the crown is there.
+      const level = o.shape === 'round' ? q ** 0.9 : q
+      const girth = o.girth(level), reach = w * girth * rnd(0.62, 0.86)
+      const at = stemAt(foot / h + (1 - foot / h) * (0.08 + 0.8 * level)).add(offset(a, reach))
+      const radius = w * rnd(0.36, 0.5) * (0.72 + 0.42 * girth)
+      const out = offset(a, girth, 0.25 + 0.9 * level ** 2).normalize()
+      // The limb that carries it leaves the stem lower down and bends up.
+      const root = pollard ? stemAt(topOf - 0.01) : stemAt(min(topOf * 0.93, (foot / h) * 0.86 + (o.leader - (foot / h) * 0.86) * level * 0.86))
+      const span = root.distanceTo(at)
+      const bend = root.clone().lerp(at, 0.5).add(offset(a + 1.6, span * rnd(-0.09, 0.09), span * (pollard ? 0.1 : -0.07)))
+      const girthAt = thick * (pollard ? 0.26 : 0.5 - 0.3 * level) * (0.7 + 0.4 * r())
+      if (far) stem([root, bend, at], [girthAt, girthAt * 0.62, girthAt * 0.2], bark, 4, wood)
+      else stem([root, root.clone().lerp(bend, 0.55).addScaledVector(up, span * 0.02), bend, at], [girthAt, girthAt * 0.8, girthAt * 0.6, girthAt * 0.2], bark, 6, wood)
+      // Side branches, seen where the leaves are thin.
+      const forks = far ? 2 : 4
+      for (let k = 0; k < forks; k++) {
+        const from = bend.clone().lerp(at, (k / forks) * 0.8), b = a + (k % 2 ? 1 : -1) * rnd(0.6, 1.3)
+        const tip = from.clone().add(offset(b, radius * rnd(0.7, 1.05), radius * rnd(0.15, 0.6)))
+        stem([from, from.clone().lerp(tip, 0.5).addScaledVector(up, radius * 0.06), tip], [girthAt * 0.34, girthAt * 0.22, 0.004], bark, 3, wood)
       }
-    }
-    const num = far ? 6 : bush ? 7 : 9
-    const rot = r() * tau
-    // Taper and branching angle vary with the height of each limb.
-    // Pollards fork at the old cut, with a fan of upright regrowth.
-    for (let j = 0; j < num; j++) {
-      const a = rot + 2.39996 * j + rnd(-0.31, 0.31),
-        rank = (j + 0.25) / num
-      const yTip = fork + (h - fork) * (0.203 + 0.657 * rank + rnd(-0.06, 0.067))
-      const reach = w * (0.89 - 0.704 * rank ** 2) * rnd(0.84, 1.16) * (pollard ? 0.89 : 1)
-      const root = base.clone().lerp(top, pollard ? rnd(0.948, 1.05) : 0.66 + 0.391 * rank)
-      const tip = top.clone().add(offset(a, reach, yTip - fork))
-      const bend = root
-        .clone()
-        .lerp(tip, 0.452)
-        .add(offset(a + PI * 0.42, thick * rnd(-1.39, 1.54), pollard ? h * 0.034 : rnd(-0.049, 0.067) * h))
-      const diameter = thick * (pollard ? 0.29 : 0.56 - 0.171 * rank)
-      const crook = bend
-        .clone()
-        .lerp(tip, 0.61)
-        .add(offset(a - 0.92, thick * 0.82, h * 0.024))
-      if (far) stem([root, bend, tip], [diameter, diameter * 0.58, 0.005], bark, 3, wood)
-      else stem([root, bend, crook, tip], [diameter, diameter * 0.78, diameter * 0.38, 0.007], bark, 6, wood)
-      const tone = mix(crown, choose(r, palette), rnd(0.07, 0.31))
-      const vary = tint(tone, 0.78 + 0.34 * rank)
-      const width = w * rnd(0.363, 0.492),
-        vertical = min(h * 0.21, width * ratio)
-      const wind = min(0.108, 0.0132 * h)
-      clump(tip, width, vertical, width * 0.92, vary, species, far, wind, far ? 6 : 11)
-      if (far) continue
-      // Thin secondary shoots reach out beneath the heavier outer boughs.
-      if (j < 3 && !willow) {
-        const side = j % 2 ? 1 : -1,
-          dir = a + side * 1.31
-        const fork = bend.clone().add(offset(dir, w * 0.17, h * 0.046))
-        const spur = fork.clone().add(offset(dir - 0.64 * side, w * 0.21, h * 0.019))
-        const end = spur.clone().add(offset(dir, w * 0.096, h * 0.046))
-        stem(
-          [bend, fork, spur, end],
-          [diameter * 0.38, diameter * 0.25, diameter * 0.116, 0.004],
-          bark,
-          4,
-          wood,
-        )
-        for (let k = 0; k < 4; k++) {
-          const b = dir + k * 1.64,
-            base = k % 2 ? end : spur
-          const axis = offset(b, w * 0.129, h * 0.033)
-          spray(
-            leaves,
-            6,
-            base.clone().addScaledVector(axis, 0.5),
-            offset(b + PI * 0.5, w * 0.154),
-            axis,
-            tint(vary, 0.79),
-            offset(b, 0.61, 0.71),
-            wind * 0.53,
-            0.57,
-            0.84,
-            0,
-          )
-        }
-      }
-      for (let k = 0; k < 3; k++) {
-        const side = k === 1 ? -1 : 1
-        const from = k === 0 ? bend : crook
-        const b = a + side * rnd(0.68, 1.65)
-        const sprig = from
-          .clone()
-          .add(offset(b, w * rnd(0.189, 0.376), rnd(k === 2 ? -0.035 : 0.046, 0.149) * h))
-        const mid = from
-          .clone()
-          .lerp(sprig, 0.41)
-          .add(offset(a, thick * 0.58, rnd(-0.034, 0.043) * h))
-        stem(
-          [from, mid, sprig],
-          [diameter * (k === 0 ? 0.62 : 0.413), diameter * 0.278, 0.003],
-          bark,
-          4,
-          wood,
-        )
-        const to = mid.clone().add(offset(b - 1.86, thick * 1.66, h * 0.063))
-        stem([mid, to], [diameter * 0.179, 0.004], bark, 3, wood)
-        if (k === 2 || r() < 0.06) {
-          // A few of the crooked outer forks are already bare in October.
-          const branch = offset(b + 1.17, thick * 0.79, 0.036 * h)
-          const spur = sprig.clone().add(branch)
-          stem([sprig, spur], [diameter * 0.082, 0.002], bark, 3, wood)
-          if (k === 2 && r() < 0.74) continue
-        }
-        const size = width * rnd(0.48, 0.88)
-        clump(
-          sprig,
-          size,
-          vertical * 0.741,
-          size * 0.89,
-          tint(vary, rnd(0.766, 1.076)),
-          species,
-          false,
-          wind,
-          7,
-        )
-        if (apple || bush) {
-          for (let n = 0; n < 3; n++) {
-            const p = sprig.clone().add(offset(tau * r(), size * 0.74, -vertical * rnd(0.21, 0.645)))
-            const c = apple ? choose(r, [0xb03916, 0xc8501d, 0xcf7c25, 0xc2ae39]) : 0xaa2f1e
-            const rad = apple ? rnd(0.029, 0.052) : 0.014
-            oval(p, rad, rad * 0.95, rad, c, 5)
-          }
+      const tone = mix(colour, tint(choose(r, o.green)), rnd(0.1, 0.5))
+      mass(at, radius, o.flat, out, {
+        tiles: o.tiles, count: o.count * (far ? 1 : 1.7), colour: tone, turned, turn, lift: o.lift, long: size, wide: o.wide,
+        shade: 0.82 + 0.26 * level, flex,
+      })
+      if (apple || bush) {
+        for (let n = 0; n < (far ? 3 : 7); n++) {
+          const p = at.clone().add(offset(tau * r(), radius * rnd(0.5, 1), -radius * rnd(0, 0.5)))
+          const rad = apple ? rnd(0.03, 0.045) : 0.012
+          fruit(p, rad, apple ? choose(r, [0x9c3a20, 0xb0552a, 0xb99a3a, 0x8d9a3c]) : 0x8e2a1c)
         }
       }
     }
-    if (far) {
-      // The boughs between the limbs, which make the separate masses one
-      // crown. They have a sequence of their own, so that filling a crown
-      // moves nothing else in the place.
-      const own = rng(floor(abs(x * 71.3 + z * 193.7) + h * 1000)),
-        some = (a, b) => a + (b - a) * own()
-      const narrow = species === 'poplar',
-        tall = h - fork
-      const count = willow ? 5 : narrow ? 7 : 9
-      const heart = top.clone().addScaledVector(up, tall * (bush ? 0.34 : 0.4))
-      for (let k = 0; k < count; k++) {
-        const u = (k + 0.5) / count,
-          a = rot + 1.1 + k * 2.39996
-        // Low and wide at the skirt, closing in towards the top.
-        const level = -0.62 + 1.42 * u,
-          out = sqrt(max(0.05, 1 - level * level * 0.9)) * some(0.34, 0.72)
-        const p = heart.clone().add(offset(a, w * out * 0.86, tall * 0.44 * level + some(-0.03, 0.03) * h))
-        const size = w * some(0.27, 0.42) * (1 - 0.18 * u)
-        clump(p, size * 1.1, min(h * 0.17, size * min(1.1, ratio)), size, tint(mix(crown, choose(own, palette), some(0.05, 0.4)), 0.66 + 0.46 * u), species, true, min(0.108, 0.0132 * h), 5, own)
+    // Leaves within, thin and in shade, that close the crown round its stem.
+    const inner = round(masses * o.inner)
+    for (let j = 0; j < inner; j++) {
+      const q = (j + 0.5) / inner, a = spin + 1.2 + j * 2.39996, girth = o.girth(q)
+      const p = stemAt(foot / h + (1 - foot / h) * (0.14 + 0.74 * q)).add(offset(a, w * girth * rnd(0.12, 0.42)))
+      mass(p, w * 0.3, 0.8, offset(a, 0.7, 0.5).normalize(), {
+        tiles: o.tiles, count: 4, colour, turned, turn: turn * 0.5, lift: o.lift, long: size * 1.12, wide: o.wide, shade: 0.6 + 0.24 * q, flex: flex * 0.7,
+      })
+    }
+    if (far) return
+    if (apple) {
+      for (let j = 0; j < 6; j++) {
+        const p = base.clone().add(offset(spin + j * 2.39, w * (0.22 + 0.4 * abs(cos(j * 3.717))), 0.034))
+        oval(p, 0.036, 0.034, 0.035, j % 3 === 0 ? 0xb99a3a : 0x9c3a20)
+        pool(p.x, y + 0.011, p.z, 0.092, 0.089)
       }
     }
-    if (!far) {
-      if (apple) {
-        for (let j = 0; j < 6; j++) {
-          const p = base.clone().add(offset(rot + j * 2.39, w * (0.22 + 0.4 * abs(cos(j * 3.717))), 0.034))
-          oval(p, 0.044, 0.042, 0.041, j % 3 === 0 ? 0xcea12a : 0xb24425)
-          pool(p.x, y + 0.011, p.z, 0.092, 0.089)
-        }
-      }
-      // Fallen leaves collect between roots. A few descend with the wind.
-      for (let k = 0; k < 36; k++) {
-        const p = base.clone().add(offset(r() * tau, w * sqrt(r()) * 0.93, rnd(0.012, 0.026)))
-        const a = r() * tau,
-          s = rnd(0.043, 0.11)
-        spray(
-          meadow,
-          15,
-          p,
-          offset(a, s),
-          offset(a + 1.57, s * 1.23, 0.006),
-          mix(tinting, 0xc47824, r()),
-          up,
-          0,
-          0.22,
-          0.89,
-        )
-      }
-      for (let k = 0; k < 6; k++)
-        drift.push([
-          base.clone().add(offset(tau * r(), w * rnd(0.18, 0.84))),
-          h * rnd(0.38, 0.76),
-          mix(tinting, 0xea9f26, 0.28),
-          r(),
-        ])
+    // Fallen leaves collect between roots. A few descend with the wind.
+    for (let k = 0; k < 36; k++) {
+      const p = base.clone().add(offset(r() * tau, w * sqrt(r()) * 0.93, rnd(0.012, 0.026)))
+      const a = r() * tau, s = rnd(0.036, 0.075)
+      spray(meadow, 15, p, offset(a, s), offset(a + 1.57, s * 1.23, 0.006), mix(turned, 0x9a6a30, r()), up, 0, 0.22, 0.89)
     }
+    for (let k = 0; k < 6; k++)
+      drift.push([base.clone().add(offset(tau * r(), w * rnd(0.18, 0.84))), h * rnd(0.38, 0.76), mix(turned, 0xc99a3a, 0.28), r()])
   }
 
-  function patch(x, z, radius = 0.78, count = 12) {
+  function patch(x, z, radius = 0.78, count = 12, level = 0) {
     // The dry stems stand above a shorter, cooler basal layer.
     const tall = rnd(0.16, 0.465),
       tone = choose(r, [0x7f8e36, 0x646f33, 0x8e9238, 0xb49c49, 0x6f8537])
     for (let k = 0; k < count; k++) {
-      const p = offset(r() * tau, radius * sqrt(r())).add(v(x, -0.009, z))
+      const p = offset(r() * tau, radius * sqrt(r())).add(v(x, level - 0.009, z))
       const a = tau * r(),
         h = tall * rnd(0.47, 1.16)
       const col = tint(tone, rnd(0.83, 1.29)),
@@ -897,7 +616,8 @@ export function grove(parent, seed = 1593) {
       }
     }
   }
-  function hedge(x1, z1, x2, z2, high = 1.3) {
+  // `ground` gives the height of the ground, where it is not level.
+  function hedge(x1, z1, x2, z2, high = 1.3, ground = null) {
     const a = v(x1, 0, z1),
       b = v(x2, 0, z2),
       len = b.distanceTo(a)
@@ -906,24 +626,22 @@ export function grove(parent, seed = 1593) {
       normal = dir + PI / 2,
       n = ceil(len / 0.79)
     const col = choose(r, [0x738033, 0x535e2b, 0x849034, 0x727538, 0x7d913d])
-    const slant = choose(r, [-1, 1])
+    const slant = choose(r, [-1, 1]), hedgeTurned = new T.Color(0xa8562e)
     for (let i = 0; i < n; i++) {
       const p = a.clone().lerp(b, (i + 0.5) / n)
-      if (i % 2 === 0) mark(here, p.x, high * 0.5, p.z, Math.max(0.55, high * 0.5), flora.hedge)
+      if (ground) p.y = ground(p.x, p.z)
+      if (i % 2 === 0) mark(here, p.x, p.y + high * 0.5, p.z, Math.max(0.55, high * 0.5), flora.hedge)
       const h = high * (1 + 0.093 * sin(i * 1.18) + rnd(-0.066, 0.094))
       const k = col === 0x535e2b ? 0.075 : 0.207
       const base = mix(col, 0xbe6e2c, k * r())
-      pool(p.x, 0.012, p.z, min(0.98, (len / n) * 1.47), 0.64, dir)
+      pool(p.x, p.y + 0.012, p.z, min(0.98, (len / n) * 1.47), 0.64, dir)
       const middle = p.clone().add(offset(normal, rnd(-0.16, 0.16), high * 0.356))
       const tip = middle.clone().add(offset(dir, 0.39 * slant, h * 0.31))
       stem([p, middle, tip], [0.046, 0.033, 0.017], 0x705034, 4, wood)
       if (i % 5 === 0) pole(p, p.clone().add(v(0.07, h * 0.973, 0.02)), 0.033, 0x795231)
-      clump(middle, 0.62, 0.39 * h, 0.544, tint(base, 0.61), 'hawthorn', false, 0.019, 7)
-      clump(tip, 0.59, 0.41 * h, 0.539, tint(base, 1.09), 'hawthorn', false, 0.029, 9)
-      if (i % 2 === 1) {
-        const shoot = tip.clone().add(offset(dir + 0.26, 0.46, h * 0.29))
-        clump(shoot, 0.47, 0.24 * h, 0.366, mix(base, 0xb39128, 0.38), 'hawthorn', false, 0.038, 5)
-      }
+      const leafy = { tiles: habits.hawthorn.tiles, turned: hedgeTurned, turn: 0.5, lift: 0.2, long: 0.62, wide: 0.95 }
+      mass(middle, 0.56, (0.4 * h) / 0.56, offset(normal, choose(r, [-0.4, 0.4])), { ...leafy, count: 11, colour: tint(base, 1.2), shade: 0.8, flex: 0.012 })
+      mass(tip, 0.54, (0.36 * h) / 0.54, offset(normal, 0, 0.6), { ...leafy, count: 12, colour: tint(base, 1.45), shade: 1, flex: 0.02 })
       for (let j = 0; j < 2; j++) {
         const side = r() > 0.5 ? -0.41 : 0.41
         const s = p
@@ -934,7 +652,7 @@ export function grove(parent, seed = 1593) {
         for (let k = 0; k < 4; k++)
           oval(s.clone().add(offset(k * 1.85, 0.028, rnd(-0.033, 0.022))), 0.016, 0.018, 0.016, c, 4)
       }
-      patch(p.x, p.z, 0.77, 5)
+      patch(p.x, p.z, 0.77, 5, p.y)
     }
   }
   function wattle(x1, z1, x2, z2, h) {
@@ -1120,33 +838,31 @@ export function grove(parent, seed = 1593) {
   }
   function* finishSteps() {
     grain ??= barkTexture()
-    canopy ??= foliageTexture()
     contactTexture ??= contactMap()
     earth ??= groundTexture()
-    for (const map of [canopy, grain, contactTexture, earth]) map.userData.persistent = true
+    for (const map of [grain, contactTexture, earth]) map.userData.persistent = true
     const options = { vertexColors: true, side: T.DoubleSide }
     const timber = new T.MeshPhongMaterial({
       ...options,
       map: grain,
       bumpMap: grain,
-      bumpScale: 0.031,
+      bumpScale: 0.05,
       specular: 0x0d0a08,
     })
-    const foliage = animated(
-      new T.MeshLambertMaterial({ ...options, map: canopy, alphaTest: 0.335 }),
-      clock,
-      true,
-    )
-    const depth = animated(
-      new T.MeshDepthMaterial({
-        depthPacking: T.RGBADepthPacking,
-        map: canopy,
-        alphaTest: 0.335,
-        side: T.DoubleSide,
-      }),
-      clock,
-      false,
-    )
+    // The branches that carried the leaves go with them, and the fruit.
+    const clears = (s) => {
+      Object.assign(s.uniforms, clearUniforms)
+      s.vertexShader = 'attribute float flex; varying float vThin;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvThin=flex;')
+      s.fragmentShader = 'varying float vThin;\n' + s.fragmentShader
+        .replace(/#include <lights_(phong|lambert)_pars_fragment>/, (at) => at + '\n' + clearGLSL)
+        .replace('#include <map_fragment>', '#include <map_fragment>\nif(vThin>.25) keepClear(fract(gl_FragCoord.x*.75+gl_FragCoord.y*.5));')
+    }
+    timber.onBeforeCompile = clears
+    timber.customProgramCacheKey = () => 'grove-wood-1'
+    const whole = new T.MeshLambertMaterial(options)
+    whole.onBeforeCompile = clears
+    whole.customProgramCacheKey = () => 'grove-solid-1'
+    const foliage = leafMaterial(clock), depth = foliageShadow(clock)
     const darken = new T.MeshBasicMaterial({
       map: contactTexture,
       side: T.DoubleSide,
@@ -1155,7 +871,7 @@ export function grove(parent, seed = 1593) {
     })
     wood.paint(parent, timber)
     yield
-    solid.paint(parent, new T.MeshLambertMaterial(options))
+    solid.paint(parent, whole)
     soil.paint(parent, new T.MeshLambertMaterial({ ...options, map: earth }))
     yield
     leaves.paint(parent, foliage, true, depth)

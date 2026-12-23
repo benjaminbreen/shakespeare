@@ -14,6 +14,7 @@ import { cam } from './stage.js'
 import { inRoom } from './player.js'
 import { cameraArm } from './camera-arm.js'
 import * as manners from './camera-styles.js'
+import { keepInSight } from '../world/clear.js'
 import { knock, shake } from '../world/knock.js'
 
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -237,7 +238,12 @@ export function camera(dt) {
     cam.updateProjectionMatrix()
   }
   mark()
+  // No leaf hides him, or whatever he is looking at.
+  const shown = G.composition && !surveyed ? G.composition.aim : null
+  if (shown) keepInSight(cam, inSight.set(...shown))
+  else keepInSight(cam, surveyed || G.first || G.mode ? null : inSight.set(G.p.x, G.p.y + 1.1, G.p.z))
 }
+const inSight = vec()
 
 function frame(dt) {
   const {

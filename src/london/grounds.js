@@ -13,6 +13,8 @@ import { plan as inns } from './grounds/inns.js'
 import { plan as edges } from './grounds/edges.js'
 import { plan as curiosities } from './grounds/curiosities.js'
 import { site } from './grounds/kit.js'
+import { grove } from '../places/grove.js'
+import { wind } from '../world/air.js'
 import { rng } from '../world/random.js'
 import { Group } from 'three'
 import { Frame } from '../places/craft.js'
@@ -121,10 +123,15 @@ export function grounds(context, { make = null, now = () => performance.now() } 
     group.rotation.y = s.a
     const b = new Frame(group), flat = new Frame(group)
     const S = site(b, flat, s, context.height)
+    // Trees and hedges, for a site that asks for them. They have leaves and
+    // shadows of their own, so they stay out of the site's one caster.
+    let plants = null
+    const green = new Group()
+    S.plants = () => (plants ??= grove(green, hash(s.id)))
     // Heights inside the group are given relative to the quarter's ground;
     // the group itself sits at y = 0 like the rest of the district.
     const r = rng(1593 + hash(s.id))
-    return { s, node: group, S, b, flat, it: s.build(S, r), r, done: false }
+    return { s, node: group, S, b, flat, it: s.build(S, r), r, done: false, grown: () => plants && { plants, green } }
   }
   function finish(j) {
     if (make) return
@@ -132,6 +139,12 @@ export function grounds(context, { make = null, now = () => performance.now() } 
     j.flat.complete({}, false)
     // One caster for the site in place of one for each material.
     castAsOne(j.node)
+    const grown = j.grown()
+    if (grown) {
+      grown.plants.finish()
+      j.node.add(grown.green)
+      j.sway = grown.plants.update
+    }
     j.accents = [...Object.values(j.b.accents), ...Object.values(j.flat.accents)]
     // Turning sails, one small mesh each.
     j.spin = []
@@ -152,7 +165,14 @@ export function grounds(context, { make = null, now = () => performance.now() } 
   function drop(j) {
     if (make) return make.drop?.(j.s)
     j.node.removeFromParent()
-    j.node.traverse((o) => o.geometry?.dispose())
+    j.node.traverse((o) => {
+      o.geometry?.dispose()
+      // The leaves have materials of their own; the painted sheets are shared.
+      if (o.geometry?.attributes.flex) {
+        o.customDepthMaterial?.dispose()
+        o.material.dispose()
+      }
+    })
     for (const m of j.accents || []) m.dispose?.()
   }
 
@@ -204,7 +224,10 @@ export function grounds(context, { make = null, now = () => performance.now() } 
           }
         }
       }
-      for (const j of live.values()) if (j.spin) for (const w of j.spin) w.rotation.z -= 0.006
+      for (const j of live.values()) {
+        if (j.spin) for (const w of j.spin) w.rotation.z -= 0.006
+        j.sway?.(wind.value)
+      }
     },
     name: 'grounds',
     blocked,
