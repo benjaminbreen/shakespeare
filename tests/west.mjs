@@ -135,6 +135,11 @@ try {
     console.log('past tower', (await state()).p)
     assert((await state()).p[0] < -8, 'walk under the tower')
     await run(76, 's')
+    // The street is full of people. He waits for whoever is behind him.
+    for (let k = 0; k < 5 && (await state()).p[0] <= 7; k++) {
+      await steps(30)
+      await run(24, 's')
+    }
     assert((await state()).p[0] > 7, 'walk back')
     await move(1, -104, 0, 0, true)
     await run(62)

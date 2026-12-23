@@ -8,6 +8,10 @@ async function go(walk, axis, end, yaw) {
     if (yaw != null) playtest.set({ yaw })
 
     let q = debugGame(), peak = 0, crossing = 0
+    // Someone or something may stand in the way. Then he goes round, first on
+    // one side and then on the other.
+    const straight = q.yaw
+    let last = q.p[axis], held = 0, round = 0, side = 1
     for (let i = 0; i < 840; i++) {
       const dir = Math.sign(axis === 0 ? Math.sin(q.yaw) : -Math.cos(q.yaw))
       if (q.walk === walk && (end - q.p[axis]) * dir < .085) break
@@ -17,7 +21,16 @@ async function go(walk, axis, end, yaw) {
       peak = Math.max(peak,elapsed)
       q = debugGame()
       if (q.walk !== previous) crossing = elapsed
+      if (round) {
+        if (--round === 0) playtest.set({ yaw: straight })
+      } else if ((held = Math.abs(q.p[axis] - last) < .01 && q.walk === previous ? held + 1 : 0) > 40) {
+        playtest.set({ yaw: straight + .8 * (side = -side) })
+        round = 34
+        held = 0
+      }
+      last = q.p[axis]
     }
+    if (round) playtest.set({ yaw: straight })
     step(1,true)
     return { walk:q.walk, p:q.p, yaw:q.yaw, peak, crossing, first:q.first, mode:q.mode }
   },[walk,axis,end,yaw])
