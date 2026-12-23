@@ -58,7 +58,3 @@ export function phraseGuide(id) {
     return { at, count }
   })
 }
-
-export function balladBonus(lines, pair) {
-  return lines.some((l) => sings(l) && l.text.trim() && pair[l.speaker]?.skill === 'Ballads') ? 5 : 0
-}

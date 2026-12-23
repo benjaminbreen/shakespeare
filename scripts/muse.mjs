@@ -102,7 +102,8 @@ export function musePlugin() {
           const reply = await models[id].ask({ key: env[models[id].key], system: rules.middle, user: JSON.stringify(scene), schema: shape, signal: stop.signal })
           send(200, { model: models[id].name, text: reply.text })
         } catch (e) {
-          if (!stop.signal.aborted) send(502, { error: String(e.message).slice(0, 200) })
+          // A provider may quote part of a wrong key when it refuses it.
+          if (!stop.signal.aborted) send(502, { error: String(e.message).replace(/\bsk-\S+/g, 'the key').slice(0, 200) })
         }
       })
     },

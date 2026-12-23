@@ -3,7 +3,8 @@ import { pathToFileURL } from 'node:url'
 import { blankPlay, initial, key, packText, readLedger, script } from '../../src/writing/ledger.js'
 import { catalogue } from '../../src/writing/inspirations.js'
 import { draftProgress, hasLines } from '../../src/writing/projects.js'
-import { airs, balladBonus, setGesture, tuneEntry, durationOf, phraseGuide } from '../../src/writing/tunes.js'
+import { scoreScene } from '../../src/writing/score.js'
+import { airs, setGesture, tuneEntry, durationOf, phraseGuide } from '../../src/writing/tunes.js'
 import { deterministic } from '../../src/writing/muse.js'
 import { tunes } from '../../src/audio/tunes.js'
 import { trade } from '../../src/writing/life/trade.js'
@@ -44,9 +45,9 @@ for (const [i, gesture] of ['entrance', 'song', 'dance'].entries()) {
 }
 const entries = catalogue(state.book, { subject: 'tunes', play }).rows
 assert.equal(entries.find(({ e }) => e.id === learn.id).uses, 3)
-assert.equal(balladBonus(scene.lines, [{}, { skill: 'Ballads' }]), 5)
-assert.equal(balladBonus(scene.lines, [{ skill: 'Ballads' }, {}]), 0)
-assert.equal(balladBonus([...scene.lines, ...scene.lines], [{}, { skill: 'Ballads' }]), 5)
+const cast = (scene, ...skills) => scoreScene(state.book, [play], play, scene, skills.map((skill) => ({ skill }))).cast
+assert.equal(cast(scene, 'x', 'Ballads') - cast(scene, 'x', 'x'), 3, 'A song wants a singer')
+assert.equal(cast(scene, 'Ballads', 'x') - cast(scene, 'x', 'x'), 0, 'and he has to be the one who sings it')
 assert.deepEqual(readLedger(packText(state)), state)
 const copy = script(play)
 assert(copy.includes(verse))
