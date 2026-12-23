@@ -128,7 +128,7 @@ try {
   await click('newPlay')
   await shot('all')
   const count = await el('.i-row').count()
-  assert.equal(count, book.length + 1)
+  assert.equal(count, book.length)
   await tap('[data-tier=rare]')
   assert.equal(await el('.i-row').count(), 2)
   await el('#kind').selectOption('secrets')

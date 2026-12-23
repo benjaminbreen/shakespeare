@@ -9,10 +9,14 @@
 import { G, $, hypot, cos, atan2 } from './session.js'
 
 // What E would do now: the words, where the thing is (null when it is at
-// hand), and whether it is a theft. src/game/interact.js keeps this.
+// hand, and `broad` when it belongs to the whole room or yard), and whether it
+// is a theft. src/game/interact.js keeps this.
 export const offer = { label: '', at: null, theft: false }
+export const broad = { broad: true }
 
 const AT_HAND = 1,
+  // Anything in particular within reach comes before the room in general.
+  BROAD = 2.4,
   FACING = 0.6,
   // Talk is over in a minute, and a thing will keep.
   TALK = 1.2,
@@ -27,7 +31,7 @@ export function nearest() {
   if (!look) return 'E'
   // A hand that is out for a purse is not asked to admire the view.
   if (offer.theft) return 'E'
-  const e = (offer.at ? cost(offer.at.x, offer.at.z) : AT_HAND - FACING / 2) - (G.prompt === 'E' ? HOLD : 0)
+  const e = (!offer.at ? AT_HAND - FACING / 2 : offer.at.broad ? BROAD : cost(offer.at.x, offer.at.z)) - (G.prompt === 'E' ? HOLD : 0)
   const f = (look.sky ? 9 : cost(look.m.x, look.m.z, look.d) - (look.talk ? TALK : 0)) - (G.prompt === 'F' ? HOLD : 0)
   return f < e ? 'F' : 'E'
 }

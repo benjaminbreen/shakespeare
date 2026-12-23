@@ -41,11 +41,7 @@ export function startWriting() {
     fromCity: () => readWalk(G.seed),
     sought: () => G.trouble?.sought() || '',
     say,
-    find(n) {
-      find(n)
-      // The first of all says where it has gone.
-      if (G.writing?.count() === 1 && !matchMedia('(pointer: coarse)').matches) say('N opens the Notebook')
-    },
+    find,
   })
   G.trouble = trouble(G)
   G.thief = lightFingers(G, scene)

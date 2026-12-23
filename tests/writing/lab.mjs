@@ -39,7 +39,8 @@ try {
   await p('.cb-list').waitFor()
   await page.waitForTimeout(1050)
   await snap('book')
-  assert.equal(await p('.cb-row').count(), 6)
+  // The five examples it starts with. Arriving adds nothing.
+  assert.equal(await p('.cb-row').count(), 5)
   assert.equal(await p('.detail').count(), 0)
   await click('go:plays')
   await click('resume:0')

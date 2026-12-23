@@ -1,6 +1,7 @@
 import { marsh, roll } from './close.js'
 import { save } from '../world/save.js'
 import { deskNoise } from '../sound.js'
+import { broad } from '../game/prompt.js'
 import { takeSeat } from './desk.js'
 import churchFile from './Church.md?raw'
 import gateFile from './Gate.md?raw'
@@ -214,14 +215,17 @@ export function listen(ui, person) {
   ])
 }
 export function atHome(ui) {
-  const { district, p, conversation, offer, record, inspect, close, place, visit } = ui
+  const { district, p, conversation, record, inspect, close, place, visit } = ui
   const { room, stops, well } = district.close
-  const dist = (x, z) => Math.hypot(p.x - x, p.z - z)
+  // Whether he is by a spot, and the offer then belongs to that spot.
+  let spot = null
+  const by = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r && !!(spot = { x, z })
+  const offer = (label, fn, at = spot) => ui.offer(label, fn, at)
   if (room.has(p.x, p.z)) {
-    if (dist(room.x + 1.051, room.z - 2.5) < 1.68) return offer('Go to bed', ui.sleep)
-    if (dist(...room.door) < 1.47) return offer('Down to the close', () => place(-27, -2.12, 2.04, -0.04))
-    if (dist(...room.desk) < 2.17) return offer('Sit down to write', () => write(ui))
-    if (dist(...room.window) < 1.28)
+    if (by(room.x + 1.051, room.z - 2.5, 1.68)) return offer('Go to bed', ui.sleep)
+    if (by(...room.door, 1.47)) return offer('Down to the close', () => place(-27, -2.12, 2.04, -0.04))
+    if (by(...room.desk, 2.17)) return offer('Sit down to write', () => write(ui))
+    if (by(...room.window, 1.28))
       return offer('Look out over the close', () => {
         inspect(
           { view: [-23.5, 4.78, -4.09], focus: [-18.72, 0.92, 10.44] },
@@ -233,10 +237,10 @@ export function atHome(ui) {
           ],
         )
       })
-    return offer('Who lived here?', () => showSource(ui))
+    return offer('Who lived here?', () => showSource(ui), broad)
   }
-  if (dist(room.x, room.z) < 3.15) return offer('Go up to Will’s room', () => place(...stops.chamber))
-  if (dist(-18.77, 10.44) < 2.17)
+  if (by(room.x, room.z, 3.15)) return offer('Go up to Will’s room', () => place(...stops.chamber))
+  if (by(-18.77, 10.44, 2.17))
     return offer('Work the parish pump', () => {
       deskNoise('pump')
       well.draw()
@@ -258,9 +262,9 @@ export function atHome(ui) {
         ],
       )
     })
-  if (dist(-10.86, -5.64) < 2.67)
+  if (by(-10.86, -5.64, 2.67))
     return offer(page.resolved ? 'Read the order' : 'Whose linen?', () => washing(ui))
-  if (dist(-3.48, -7) < 2.71)
+  if (by(-3.48, -7, 2.71))
     return offer('The physician’s door', () =>
       record({
         subject: 'Dr Peter Turner',
@@ -269,7 +273,7 @@ export function atHome(ui) {
         credit: 'Marsh · figures I.5 and I.11',
       }),
     )
-  if (dist(-53, 0) < 3.45)
+  if (by(-53, 0, 3.45))
     return offer('The gatehouse bells', () =>
       record({
         subject: 'Bells over the street',
@@ -278,7 +282,7 @@ export function atHome(ui) {
         credit: 'St Helen’s vestry · June 1696',
       }),
     )
-  if (dist(-57.7, 30) < 4.6)
+  if (by(-57.7, 30, 4.6))
     return offer('Read about Crosby Place', () =>
       record({
         subject: 'Crosby Place',
@@ -287,7 +291,7 @@ export function atHome(ui) {
         credit: 'John Stow · Bishopsgate Ward, 1598',
       }),
     )
-  if (dist(0, -4.32) < 3.12 || dist(0, 4.3) < 3.28 || dist(12.2, 8.6) < 3.15)
+  if (by(0, -4.32, 3.12) || by(0, 4.3, 3.28) || by(12.2, 8.6, 3.15))
     return offer('Read the church', () =>
       record({
         subject: 'One parish, two naves',
@@ -297,8 +301,8 @@ export function atHome(ui) {
       }),
     )
   if (p.z > 32 && p.x > 10)
-    return offer('Return to Cheapside', () => visit('city'))
+    return offer('Return to Cheapside', () => visit('city'), null)
   // A neighbour near by (src/town/ finds the nearest in sight).
   if (conversation) return offer(...conversation)
-  if (dist(-27, -4) < 11.25) return offer('Where did Will live?', () => showSource(ui))
+  if (by(-27, -4, 11.25)) return offer('Where did Will live?', () => showSource(ui), broad)
 }

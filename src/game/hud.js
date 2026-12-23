@@ -7,7 +7,7 @@ import { cam } from './stage.js'
 import { help } from './panels.js'
 import { pause, paused } from './front.js'
 import { heartHud } from './hearts.js'
-import { notices } from './notices.js'
+import { notices, say } from './notices.js'
 import { offer, prompt, nearest } from './prompt.js'
 
 // Seconds of play for which the title stands before it gives way.
@@ -320,7 +320,11 @@ function awareness(passing) {
 let scraps = -1
 function strip() {
   const count = G.writing?.count() || 0
-  if (scraps !== count) $('scraps').textContent = (scraps = count) || ''
+  if (scraps !== count) {
+    // The first idea of all says where it has gone.
+    if (scraps === 0 && count === 1 && !matchMedia('(pointer: coarse)').matches) say('N opens the Notebook')
+    $('scraps').textContent = (scraps = count) || ''
+  }
   const { near, quiet } = G.thief.status
   const keys = [(near || quiet) && 'KeyZ', count && 'KeyU', G.city?.world.score?.stage === 'chase' && 'KeyX'].filter(Boolean).join(' ')
   if ($('legend').dataset.now !== keys) $('legend').dataset.now = keys

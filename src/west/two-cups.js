@@ -1,6 +1,7 @@
 // Both walks can be played in either order. The daybook, the packing
 // exercise and the tavern share a few observations, saved with this City.
 import { deskNoise, streetSound } from '../sound.js'
+import { broad } from '../game/prompt.js'
 
 const printed =
   'From a trick in The Third and Last Part of Conny-Catching (1592). The speakers and the setting are invented.'
@@ -176,7 +177,7 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
   } else if (at(-2.49, -0.69, 1.74) || (x < -1.9 && z > -1.89)) offer('Read the daybook', daybook)
   else if ((x < -0.48 && z < -1.28) || z < -3.17) offer('Speak to Edmund Page', clerk)
   else if (x > 1.24 && z < -1.976) offer('Speak to Edmund Page', clerk)
-  else offer('Read the dedication', dedication)
+  else offer('Read the dedication', dedication, broad)
   return true
 }
 
@@ -395,6 +396,6 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
   } else if (x > 1.006 && z > -5.57) offer('Watch the throw at tables', tables)
   else if (z < -4.99 && x < -1) offer('Look at the brass tap', tap)
   else if (z < -1.8 && x < -0.42) offer('Speak to the drawer', drawer)
-  else offer('Examine · The reckoning', reckon)
+  else offer('Examine · The reckoning', reckon, broad)
   return true
 }

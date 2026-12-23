@@ -10,6 +10,7 @@ import { windowLight, waver } from './effects.js'
 import { address, access, strikes } from './thresholds.js'
 import { plotPoint, spatialCells } from '../world/cells.js'
 import { save } from '../world/save.js'
+import { broad } from '../game/prompt.js'
 import { standing, clock } from '../world/clock.js'
 import { prune } from '../things/labels.js'
 import { streetSound } from '../sound.js'
@@ -699,7 +700,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       const facing = cos(s.yaw - q.yaw)
       if (!inside && facing < 0.34 && at.z > 0.67) continue
       if (inside && (at.z < -1.75 || abs(dx) > 1.22 || facing > -0.23)) {
-        if (q.item) offer('Examine · ' + q.item.title, () => record(q.item, true))
+        if (q.item) offer('Examine · ' + q.item.title, () => record(q.item, true), broad)
         return false
       }
       const locked = !inside && access(q, hour()) === 'locked' && q.swing === 0

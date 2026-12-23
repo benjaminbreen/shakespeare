@@ -119,6 +119,7 @@ try {
     inspectView(x, z+8, 0, 0, true)
     step(79)
     const id = soundCheck().performing
+    gameIdeas.sense.list.find(q => q.key === 'tune-carman').part.start()
     inspectView(x, z-1, 0, 0, true)
     step(2)
     return [id, soundCheck().performing]
@@ -128,7 +129,7 @@ try {
   await tavern.close()
   const inn = await enter('bank')
   await inn.keyboard.press('m')
-  await inn.evaluate(([x,z]) => { inspectView(x,z,0,0,true); step(80) }, toWorld(-8, 12))
+  await inn.evaluate(([x,z]) => { inspectView(x,z,0,0,true); step(80); gameIdeas.sense.list.find(q => q.key === 'tune-ordinary').part.start() }, toWorld(-8, 12))
   assert(await inn.evaluate(() => soundCheck().muted && !soundCheck().performing))
   assert((await ledgerIn(inn)).book.some(e => e.id === 'tune-ordinary'))
   console.log('Paul’s Head releases the air at the door. The Crow teaches its dance while muted.')
@@ -140,9 +141,12 @@ try {
     if (!ride) return document.querySelector('#use').dataset.s
     ride.click()
     step(89)
+    window.offered = gameIdeas.state().target
+    gameIdeas.press()
     return soundCheck().performing
   })
   assert.equal(boat, 'penny')
+  assert.equal(await inn.evaluate(() => offered), 'tune-penny')
   assert.deepEqual(await inn.evaluate(() => soundCheck().events.filter(e => e.event === 'tune').map(e => e.id)), ['penny'])
   assert((await ledgerIn(inn)).book.some(e => e.id === 'tune-penny'))
   console.log('The waterman whistles on the wherry and Will keeps the air.')

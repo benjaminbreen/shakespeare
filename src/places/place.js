@@ -1,6 +1,7 @@
 import { greenery } from '../london/green.js'
 import { cityStops } from '../world/sites.js'
 import { yardGate } from '../world/atlas.js'
+import { broad } from '../game/prompt.js'
 import { bridgeScreen } from '../bridge/plan.js'
 // What every walkable place offers the game. Bankside (bankside.js) and the
 // generated walks, including St Helen's, all answer to the same shape, so
@@ -265,7 +266,7 @@ export function generated(district, game, preparedHouse) {
       if (id === yardGate.a && hypot(p.x-yardGate.from[0], p.z-yardGate.from[1]) < 2.65)
         offer('Enter the Magpie', () => game.visit(yardGate.b, 'start'))
       else if (close) atHome(home(s, conversation, offer))
-      else if (q) offer('Examine · ' + q.title, () => game.record(q, true))
+      else if (q) offer('Examine · ' + q.title, () => game.record(q, true), broad)
       else if (
         trader &&
         !facingDoor &&

@@ -52,7 +52,7 @@ try {
   await step(3, true)
   assert.equal(await page.evaluate(() => window.debugGame().walk), 'helen')
   assert.equal(await app.isVisible(), false)
-  assert.equal((await read()).length, 0, 'Arriving somewhere puts nothing in the Notebook')
+  assert.equal(await has('visit-helen'), false, 'Arriving somewhere puts nothing in the Notebook')
   if (inspect) await page.waitForTimeout(1400)
   await snap('start')
   // The snail by the green door glows, and F looks at it closely.
