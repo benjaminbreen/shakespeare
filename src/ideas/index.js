@@ -115,7 +115,7 @@ export function installIdeas() {
       target = null
       // The light that drew him goes, and a thin line stays for a while.
       const seen = act.on && act.at
-      glow.update(dt, seen ? [{ key: 'seen', kind: 'look', x: seen.m.x, y: seen.m.y, z: seen.m.z, r: seen.m.r, tall: seen.m.tall, strength: seen.line * S.interface.glow, quiet: true }] : [])
+      glow.update(dt, seen ? [{ key: 'seen', kind: 'look', x: seen.m.x, y: seen.m.y, z: seen.m.z, r: seen.m.r, tall: seen.m.tall, strength: seen.line * S.interface.glow, quiet: true }] : [], G.p)
       tend([], g)
       return
     }
@@ -145,7 +145,7 @@ export function installIdeas() {
       if (q.talk) for (const [i, s] of q.faces.entries()) glowing.push({ key: q.key + i, kind: q.kind, x: s.x, y: s.y - 0.02, z: s.z, r: 0.3, tall: 0.8, strength: strength(q) })
       else glowing.push({ key: q.key, kind: q.kind, x: q.m.x, y: q.m.y, z: q.m.z, r: q.m.r, tall: q.m.tall, strength: strength(q) })
     }
-    glow.update(dt, glowing)
+    glow.update(dt, glowing, G.p)
     tend(list.filter((q) => q.who && q.kind === 'look' && !q.part).map((q) => ({ who: q.who, name: subjects[q.key].looks[memory.look(q.key, g, q.m)]?.show })), g)
   }
   function press(code = 'KeyF') {

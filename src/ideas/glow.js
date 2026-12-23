@@ -38,6 +38,7 @@ varying vec2 tex, spot;
 uniform highp sampler2D depth;
 uniform vec2 clipRange, frustum, pixel, body, reach;
 uniform vec3 base, up, tint;
+uniform vec4 him;
 uniform float amount, seconds, traced, seed, quiet;
 float inside(vec2 p){
   float d=textureLod(depth,p,0.).x;
@@ -46,6 +47,10 @@ float inside(vec2 p){
   float h=dot(q,up);
   vec3 side=q-up*h;
   float r=length(side)/body.x;
+  // Will may be standing within the cylinder. He is no part of the thing.
+  vec3 w=q+base-him.xyz;
+  float a=dot(w,up);
+  if(him.w>.5 && a<2.05 && length(w-up*a)<.5) return 0.;
   return (1.-smoothstep(.86,1.,r))*smoothstep(.012,.05,h/body.y)*(1.-smoothstep(.96,1.,h/body.y));
 }
 float grain(float n){return fract(sin(n*12.9898+seed)*43758.5453);}
@@ -83,7 +88,7 @@ void main(){
 export function glows() {
   const blank = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   blank.needsUpdate = true
-  const shared = { depth: { value: blank }, clipRange: { value: under.clipRange }, frustum: { value: under.frustum }, seconds: { value: 0 }, traced: { value: 0 } }
+  const shared = { depth: { value: blank }, clipRange: { value: under.clipRange }, frustum: { value: under.frustum }, seconds: { value: 0 }, traced: { value: 0 }, him: { value: new T.Vector4() } }
   const geometry = new T.PlaneGeometry(2, 2)
   const scene = new T.Scene(), screen = new T.Camera()
   scene.matrixAutoUpdate = false
@@ -103,10 +108,11 @@ export function glows() {
     return { mesh, uniforms, item: null, amount: 0 }
   })
   const v = new T.Vector3(), size = new T.Vector2()
-  let time = 0, alight = 0
+  let time = 0, alight = 0, will = null
   // items: what glows now, each { key, kind, x, y, z, r, tall, strength, quiet }.
-  // A thing that leaves the list fades where it was.
-  function update(dt, items) {
+  // A thing that leaves the list fades where it was. `him` is where Will stands.
+  function update(dt, items, him = null) {
+    will = him
     time += dt
     shared.seconds.value = time
     for (const s of spots) if (s.item && !items.some((q) => q.key === s.item.key)) s.leaving = true
@@ -134,6 +140,8 @@ export function glows() {
     const traced = !!under.depth
     shared.depth.value = under.depth || blank
     shared.traced.value = Number(traced)
+    if (will) shared.him.value.set(...v.copy(will).applyMatrix4(camera.matrixWorldInverse), 1)
+    else shared.him.value.w = 0
     let any = false
     for (const s of spots) {
       const m = s.item

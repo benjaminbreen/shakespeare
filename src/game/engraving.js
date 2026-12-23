@@ -1,7 +1,9 @@
 import { greenery } from '../london/green.js'
 import { quarter, corners } from '../london/plots.js'
 import { channels } from '../london/plan.js'
-import { project, trace, direction, extent, spacing } from '../world/geography.js'
+import { project, unproject, trace, direction } from '../world/geography.js'
+import { chart as countryside, limits } from '../country/chart.js'
+import { city as ward, thames } from '../country/lie.js'
 import { shelves, wharves } from '../world/strand.js'
 import { surroundings, arms, minster } from './margins.js'
 // A north-up engraving. Geometry stays in atlas metres and text, pen
@@ -9,7 +11,7 @@ import { surroundings, arms, minster } from './margins.js'
 import { surfaces, gardens, cellar, pond, arenas, precincts } from '../world/survey.js'
 import { roads } from '../world/routes.js'
 import { stops, crossing, cathedralPlan } from '../world/sites.js'
-import { frame, midstream } from '../world/thames.js'
+import { frame } from '../world/thames.js'
 import { wharfEdge } from '../south/plan.js'
 import { spans, bay, bridgeZ, landings, shopRows } from '../bridge/plan.js'
 
@@ -39,6 +41,52 @@ const districtNames = [
   ['T H E   P O O L',-303,303], ['T H E   T E M P L E',-174,-558], ['B L A C K F R I A R S',-142,-291],
 ]
 const rnd = x => Math.abs(Math.sin(x * 124.563) * 1373.34) % 1
+
+// The country round London: fields and woods close to, and from farther off
+// only the roads, the river and the villages' marks.
+function country({g,w,h,s,land,lay,visible,screen,seal,line}) {
+  g.save()
+  lay()
+  const px=1/s
+  for(const q of land.parts){
+    for(const [k,color] of [['wood','#76864257'],['garden','#6c844338'],['grass','#8ea35c33'],['corn','#cca7633b'],['heath','#a9885a2e']]){
+      g.fillStyle=color;g.fill(q[k])
+    }
+    g.strokeStyle='#6f6433c4';g.lineWidth=Math.min(1.1,.55+s*.3)*px;g.stroke(q.hedge)
+    g.strokeStyle='#4f7f7d';g.stroke(q.ditch)
+  }
+  for(const r of land.river){
+    g.fillStyle='#96b6ac';g.fill(r.water)
+    if(s>.34){g.strokeStyle='#28545177';g.lineWidth=.7*px;g.stroke(r.waves)}
+    g.strokeStyle='#395952';g.lineWidth=Math.min(1.8,.8+s)*px;g.stroke(r.banks)
+  }
+  for(const [more,color] of [[1.55,'#866847bb'],[0,'#ffedc4']])for(const r of land.roads){
+    if(r.foot)continue
+    g.strokeStyle=color;g.lineWidth=more*px+Math.max((s<.34?.9:1.4)*px,Math.min(6,r.width*.78));g.stroke(r.path)
+  }
+  g.strokeStyle='#7d5c3c';g.lineWidth=.85*px;g.setLineDash([4*px,3.5*px])
+  if(s>.34)for(const r of land.roads)if(r.foot)g.stroke(r.path)
+  g.setLineDash([])
+  for(const q of land.parts){
+    g.fillStyle='#548785bb';g.fill(q.pond)
+    for(const [k,color] of [['roof','#b4794b'],['great','#929187']]){
+      g.fillStyle=color;g.fill(q[k])
+      g.strokeStyle=ink;g.lineWidth=Math.min(1,.3+s*.5)*px;g.stroke(q[k])
+    }
+  }
+  g.restore()
+  for(const q of land.parts){
+    for(const [n,e,k] of q.trees){
+      const [x,y]=screen([n,e])
+      if(visible(x,y,9*s))seal(tree,x,y,k*Math.min(1.5,.42+.5*s),'#5e5b30','#a7a568',.85)
+    }
+    for(const p of q.mills){
+      const [x,y]=screen(p)
+      if(visible(x,y,20))seal(mill,x,y,Math.min(1.2,.5+.3*s),ink,'#e6cf9c',1.1)
+    }
+  }
+}
+const mill=new Path2D('M-4 9L-3-1H3L4 9ZM-9-10L9 8M9-10L-9 8M-10-8L-7-11M7-11L10-8M-10 6L-7 9M7 9L10 6')
 
 export function engrave(canvas, view, chart) {
   const {w,h,n,e,s} = view, g=canvas.getContext('2d')
@@ -90,7 +138,15 @@ export function engrave(canvas, view, chart) {
   g.setTransform(dpr,0,0,dpr,0,0)
   g.clearRect(0,0,w,h)
   g.lineCap=g.lineJoin='round'
-  surroundings({g,w,h,s,at,visible,seal,line,tree,polygon})
+  // The map's own numbers laid on the page: north up, east to the right.
+  const lay=()=>g.transform(0,-s,s,0,w/2-e*s,h/2+n*s)
+  const within=(shape,rule,draw)=>{
+    g.save();lay();g.clip(shape,rule);g.setTransform(dpr,0,0,dpr,0,0)
+    draw();g.restore()
+  }
+  const land=countryside(...unproject(n,e),w/2/s+30,h/2/s+30,s<.34)
+  within(limits().outside,'evenodd',()=>country({g,w,h,s,land,lay,visible,screen,seal,line}))
+  within(limits().inside,'nonzero',()=>surroundings({g,w,h,s,at,visible,seal,line,tree,polygon}))
   // The outer Southwark bounds include open fields and orchards.
   // Preserve the etched ground there instead of printing a rectangular lot.
   const borough=precincts.find(q=>q.id==='bank').bounds
@@ -99,28 +155,20 @@ export function engrave(canvas, view, chart) {
   g.globalCompositeOperation='source-over'
   for(const r of surfaces)if(r!==borough)box(r,'#fff1ca60')
   // Both banks and the ten arches follow the same sections as the game.
-  // Continue the last tangent into the margin on wide screens. The
-  // displacement texture ends well beyond the last navigable pier.
-  function reach([north,east]) {
-    const extra=Math.abs(east)-extent
-    if(extra<=0)return at([north,east])
-    const sign=Math.sign(east)
-    const [a,b]=project(north,sign*extent)
-    const [c]=project(north,sign*(extent-spacing))
-    return screen([a+extra*(a-c)/spacing,b+sign*extra])
-  }
-  const bank=n=>trace([[n,-1800],[n,1800]],8).map(reach)
+  // Past the ends of the town the country's own river takes over.
+  const bank=n=>trace([[n,ward.z],[n,ward.Z]],8).map(at)
   const upper=bank(wharfEdge),lower=bank(frame.x)
   polygon([...upper,...lower.slice().reverse()],'#96b6ac')
-  for(const path of [upper,lower])line(path,'#395952',1.8)
+  for(const path of [upper,lower])line(path,'#395952',Math.min(1.8,.8+s))
   for(let i=0;i<32;i++){
     const N=frame.x+(wharfEdge-frame.x)*(i+.5)/32
-    for(let j=-31;j<=31;j++){
+    if(s<.34)break
+    for(let j=-24;j<=17;j++){
       const E=j*35+rnd(i+j)*11
-      const [x,y]=reach([N,E])
+      const [x,y]=at([N,E])
       if(!visible(x,y,40*s))continue
       const r=18+15*rnd(j*11+i)
-      line([[x,y],reach([N+.58,E+r*.4]),reach([N-.45,E+r*.65]),reach([N,E+r])],'#28545177',.7)
+      line([[x,y],at([N+.58,E+r*.4]),at([N-.45,E+r*.65]),at([N,E+r])],'#28545177',.7)
     }
   }
   for(const [N,E,k] of [[-296,-225,1],[-328,89,-.63],[-302,214,1],[-335,-61,.64],[-280,-101,-.8],[-304,-621,-.75],[-315,315,.95]]) {
@@ -260,7 +308,7 @@ export function engrave(canvas, view, chart) {
   }
 
   // Leave labels clear of the compass, zoom buttons and view selector.
-  const controls=[[w-98,36,94,33],[w-40,h-95,36,93],[49,49,49,53]]
+  const controls=[[w-98,36,94,33],[w-40,h-95,36,93],[49,49,49,53],[74,h-29,62,17]]
   const occupied=[...controls], hits=[]
   function fits(x,y,b,d){
     if (x-b<9||x+b>w-9||y-d<8||y+d>h-8) return false
@@ -279,13 +327,13 @@ export function engrave(canvas, view, chart) {
   const [lo,hi,left,right]=precincts.find(p=>p.id==='windsor').bounds
   const [ix,iy]=at([(lo+hi)/2,(left+right)/2])
   const bw=Math.max(75,58*s), bh=Math.max(56,38*s)
-  if (iy>0) {
+  if (iy>0 && s>=.34) {
     g.strokeStyle=ochre;g.setLineDash([3,4]);g.strokeRect(ix-bw,iy-bh,bw*2,bh*2);g.setLineDash([])
     if(fits(ix,iy+bh,50,11))script('4 h by road',ix,iy+bh,'italic 17px Quill',ochre)
   }
-  if(w>685 && h>510 && s<.87) {
-    const [x,y]=at([-504,-605])
-    if(x>105 && x<w-105 && y>90 && y<h-108)arms(g,x,y,.83)
+  if(w>685 && h>510 && s<.87 && s>=.34) {
+    const [x,y]=at([-428,-600])
+    if(x>105 && x<w-105 && y>90 && y<h-108){arms(g,x,y,.83);occupied.push([x,y+28,92,52])}
   }
   const [wx,wy]=at(chart.me)
   occupied.push([wx,wy,12,12])
@@ -302,8 +350,13 @@ export function engrave(canvas, view, chart) {
     }
     hits.push({x,y,b:10,d:10,note})
   }
-  const pins=[]
-  for(const q of chart.stop ? [chart.stop,...ordered.filter(o=>o!==chart.stop)] : ordered){
+  // On a sheet of the whole county London is one name among the others.
+  const county=s<.34, pins=[]
+  if(county){
+    const [x,y]=at([20,-70])
+    if(fits(x,y,72,16))script('L O N D O N',x,y,'25px Fell','#784633')
+  }
+  for(const q of county ? [chart.stop].filter(Boolean) : chart.stop ? [chart.stop,...ordered.filter(o=>o!==chart.stop)] : ordered){
     const [x,y]=at(q.point)
     const focus=chart.stop===q
     const size=focus ? 14 : s>1.7?11:s<.82?7:9
@@ -330,15 +383,28 @@ export function engrave(canvas, view, chart) {
       break
     }
   }
-  for(const [name,N,E] of districtNames){
+  // The villages, the larger ones first.
+  for(const {name,size,at:p} of land.names.sort((a,b)=>b.size-a.size)){
+    const [x,y]=screen(p), font=size===3?'19px Fell':size===2?'16px Fell':'italic 17px Quill'
+    if(!visible(x,y,20))continue
+    g.font=font
+    const b=g.measureText(name).width/2, mark=s<.6
+    if(!fits(x,y-(mark?0:13),b+3,mark?15:10))continue
+    if(mark){
+      if(size>1)seal(seals.church,x,y+8,.62,ink,'#f7e7be',1.6)
+      else dot(x,y+7,2.4,'#f7e7be',ink)
+    }
+    script(name,x,y-(mark?8:13),font,'#5c3a22','#f0dfb6')
+  }
+  if(!county)for(const [name,N,E] of districtNames){
     const [x,y]=at([N,E])
     g.font='16px Fell'
     if(s<3 && fits(x,y,g.measureText(name).width/2,10))script(name,x,y,g.font,'#784633')
   }
-  for(const east of [-410,-142,110,-655]){
-    const [tx,ty]=at([midstream,east])
+  for(const east of [-410,-142,110,-655,-1300,1000,-1750,1500,-2500,2350,3000]){
+    const [tx,ty]=at([thames(east).x,east])
     if(!fits(tx,ty,77,12))continue
-    const [x,y]=at([midstream,east+12])
+    const [x,y]=at([thames(east+12).x,east+12])
     script('T H E   T H A M E S',tx,ty,'italic 18px Quill',blue,'#a6c0ad',Math.atan2(y-ty,x-tx))
     break
   }

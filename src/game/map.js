@@ -13,6 +13,8 @@ import { bearing, toAtlas } from '../world/atlas.js'
 import { roads } from '../world/routes.js'
 import { greyhound } from '../world/parcels.js'
 import { stops } from '../world/sites.js'
+import { chart as countryside, limits, spread } from '../country/chart.js'
+import { city, beyond } from '../country/lie.js'
 
 const TAU = PI * 2
 // A remainder that is never negative.
@@ -21,8 +23,8 @@ const gold = (a) => 'rgba(236,208,154,' + a + ')'
 const cream = (a) => 'rgba(255,241,205,' + a + ')'
 const red = '#d2593b'
 const dark = 'rgba(20,15,14,'
-// Metres from Will to the rim of the glass.
-const reach = 54
+// Metres from Will to the rim of the glass: in a street, and in the fields.
+const reach = 54, wide = 210
 
 let plan = null
 
@@ -132,8 +134,8 @@ function survey() {
   {
     const lo = south.x,
       hi = wharfEdge,
-      a = -975,
-      b = 810
+      a = city.z,
+      b = city.Z
     streets = new PlatePath()
     for (const s of roads) streets.chain(s.points)
     crossings = new PlatePath()
@@ -261,7 +263,69 @@ const fonts = {
   place: (n) => 'italic ' + n * 1.3 + 'px Quill, Georgia, serif',
   door: (n) => 'italic ' + n * 1.22 + 'px Quill, Georgia, serif',
 }
+fonts.village = (n) => n * 1.32 + 'px Fell, Georgia, serif'
 const spacing = { great: 0.34, street: 0.24, water: 0.62 }
+
+const villageLabel = ({ name, at: [x, z] }) => ({ t: name, x, z, k: 'village' })
+// The country round London, in the same gold as the streets.
+function fields(g, land, px, dpr, s) {
+  g.save()
+  g.clip(limits().outside, 'evenodd')
+  for (const q of land.parts) {
+    g.fillStyle = hatch(g, 'mass', dpr, s)
+    g.fill(q.wood)
+    g.fillStyle = gold(0.045)
+    for (const k of ['wood', 'corn', 'garden']) g.fill(q[k])
+    g.strokeStyle = gold(0.42)
+    g.lineWidth = 0.8 * px
+    g.stroke(q.hedge)
+    g.strokeStyle = 'rgba(120,150,170,0.5)'
+    g.stroke(q.ditch)
+    g.fillStyle = gold(0.3)
+    g.beginPath()
+    for (const [n, e, k] of q.trees) {
+      g.moveTo(n + 2.6 * k, e)
+      g.arc(n, e, 2.6 * k, 0, TAU)
+    }
+    g.fill()
+  }
+  for (const r of land.river) {
+    g.fillStyle = 'rgba(120,150,170,0.12)'
+    g.fill(r.water)
+    g.strokeStyle = gold(0.3)
+    g.lineWidth = 0.75 * px
+    g.stroke(r.waves)
+    g.strokeStyle = gold(0.9)
+    g.lineWidth = 1.5 * px
+    g.stroke(r.banks)
+  }
+  for (const r of land.roads) {
+    // A dark road between two pale edges. A footpath is a broken line.
+    g.strokeStyle = gold(r.foot ? 0.6 : 0.72)
+    g.lineWidth = r.foot ? 0.9 * px : r.width + 2 * px
+    if (r.foot) g.setLineDash([4 * px, 4 * px])
+    g.stroke(r.path)
+    g.setLineDash([])
+    if (r.foot) continue
+    g.strokeStyle = 'rgba(52,41,35,1)'
+    g.lineWidth = Math.max(0.6 * px, r.width)
+    g.stroke(r.path)
+  }
+  for (const q of land.parts) {
+    g.fillStyle = 'rgba(120,150,170,0.35)'
+    g.fill(q.pond)
+    for (const [k, weight] of [['roof', 0.86], ['great', 1]]) {
+      g.fillStyle = 'rgba(52,41,35,1)'
+      g.fill(q[k])
+      g.fillStyle = gold(0.22)
+      g.fill(q[k])
+      g.strokeStyle = gold(weight)
+      g.lineWidth = (k === 'great' ? 1.3 : 0.8) * px
+      g.stroke(q[k])
+    }
+  }
+  g.restore()
+}
 
 // One plate: the ground, the map, the names, Will, the errand and the rim.
 // `size` is the plate across in CSS pixels. `soft` is 0 to 1, how far the
@@ -299,6 +363,7 @@ function plate(g, size, dpr, v, t, opt = {}) {
     // Whatever is built stands on clean ground and is ruled once.
     g.fill(p.paths.house)
     g.fill(p.paths.great)
+    if (opt.land) g.fill(limits().outside, 'evenodd')
     g.globalCompositeOperation = 'source-over'
   }
   if (p.water) {
@@ -358,6 +423,7 @@ function plate(g, size, dpr, v, t, opt = {}) {
   g.strokeStyle = cream(0.45)
   g.lineWidth = 0.75 * px
   g.stroke(p.hips)
+  if (opt.land) fields(g, opt.land, px, dpr, v.s)
 
   g.restore()
 
@@ -428,14 +494,14 @@ function plate(g, size, dpr, v, t, opt = {}) {
   g.clip()
   g.textBaseline = 'middle'
   g.textAlign = 'center'
-  for (const l of p.labels) {
+  for (const l of opt.land ? [...opt.land.names.map(villageLabel), ...p.labels] : p.labels) {
     const minor = l.k === 'lane' || l.k === 'door',
       least = minor ? 1.6 : l.k === 'place' ? 1.45 : 0
     const [x, y] = at(l.x, l.z)
     const far = hypot(x - r, y - r)
     const show = clamp((rim - far - (minor ? 14 : 6)) / 26, 0, 1) * soft * clamp((v.s - least) / 0.3, 0, 1)
     if (show <= 0.02) continue
-    const upright = l.k === 'place' || l.k === 'door'
+    const upright = l.k === 'place' || l.k === 'door' || l.k === 'village'
     let a = upright ? 0 : v.turn + l.a
     a = atan2(sin(a), cos(a))
     let left = !!l.left
@@ -692,6 +758,20 @@ function openGlass(on) {
   }
 }
 
+// Whether anything outside London falls within the glass.
+const near = ([x, z], r) => [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => beyond(x + i * r, z + j * r) > 0)
+
+// What the glass shows of it, looked up afresh every dozen metres.
+let land = null, landKey = ''
+function landAt([x, z], r) {
+  const a = Math.round(x / 12) * 12, b = Math.round(z / 12) * 12, k = a + ',' + b + ',' + Math.ceil(r / 20)
+  if (k !== landKey) {
+    landKey = k
+    land = countryside(a, b, Math.ceil(r / 20) * 20 + 14)
+  }
+  return land
+}
+
 function drawGlass(t) {
   const now = performance.now()
   if (!glassOpen && now - glassShut > 520) return
@@ -704,7 +784,10 @@ function drawGlass(t) {
   const me = {x,z,yaw:direction(...point,bearing(G.place.id,local.yaw))+PI/2}
   const r = size / 2,
     rim = r - max(11.5, r * 0.072) - 1.5
-  plate(glass.getContext('2d'), size, dpr, { x: me.x, z: me.z, s: rim / reach, turn: -me.yaw }, t, {
+  const home = G.place.id === 'city' || G.place.id === 'bank', open = home ? spread(...point) : 0
+  const far = reach + (wide - reach) * open * open * (3 - 2 * open)
+  plate(glass.getContext('2d'), size, dpr, { x: me.x, z: me.z, s: rim / far, turn: -me.yaw }, t, {
+    land: home && near(point, far) ? landAt(point, far) : null,
     will: me,
     quest: atlas.direction() || errand(),
     type: clamp(size / 27, 8.6, 10.5),

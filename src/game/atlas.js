@@ -12,6 +12,7 @@ import { mapBook } from '../world/map-book.js'
 import { stops } from '../world/sites.js'
 import { sheetFor } from '../world/survey.js'
 import { engrave } from './engraving.js'
+import { beyond } from '../country/lie.js'
 import css from './atlas.css?raw'
 
 const time = m => (m>=60 ? Math.floor(m/60)+' h ' : '') + (m%60 ? m%60+' min' : '')
@@ -43,27 +44,32 @@ export function createAtlas(where,errand) {
       dirty=false
       if(!open)return
       hits=engrave(canvas,view,data)
-      const metres=view.s>5?10:view.s>1.7?25:50
+      const metres=view.s>5?10:view.s>1.7?25:view.s>.7?50:view.s>.28?200:500
       const bar=find('.measure')
       bar.style.width=metres*view.s+'px'
       bar.textContent=metres+' m'
       find('.hint').hidden=!noteMode && (data.stop!=null||data.pin!=null||view.s<.95||view.w<860)
     })
   }
+  // The sheet runs on as far as he has gone, and a good way farther.
+  const least=()=>scale(view.w,view.h,5200,6900)
   function frame(n,e,s) {
-    view.s=clamp(s,scale(view.w,view.h,1310,1740),16)
-    view.n=clamp(n,-810,520)
-    view.e=clamp(e,-972,732)
+    const [N,E]=data?project(...data.me):[0,0]
+    view.s=clamp(s,least(),16)
+    view.n=clamp(n,Math.min(-4500,N-4500),Math.max(4500,N+4500))
+    view.e=clamp(e,Math.min(-4500,E-4500),Math.max(4500,E+4500))
     invalidate()
   }
   function zoom(ratio,x=view.w/2,y=view.h/2) {
     const [n,e]=point(x,y)
-    const s=clamp(view.s*ratio,scale(view.w,view.h,1310,1740),16)
+    const s=clamp(view.s*ratio,least(),16)
     frame(n+(y-view.h/2)/s,e-(x-view.w/2)/s,s)
   }
   function overview(){ frame(-108,-135,scale(view.w,view.h,1310,1740)) }
   function london(){ frame(-106,-64,scale(view.w,view.h,1020,1310)) }
-  function me(){frame(...project(...data.me),Math.max(view.s,3.5))}
+  // Out in the fields a wider view shows the roads and the next village.
+  const abroad=()=>(G.place.id==='city'||G.place.id==='bank')&&beyond(...data.me)>0
+  function me(){frame(...project(...data.me),abroad()?clamp(view.s||.8,.8,1.6):Math.max(view.s,3.5))}
   function fit(list,limit=6) {
     list=list.map(p=>project(...p))
     const vertical=list.map(p=>p[0]), horizontal=list.map(p=>p[1])
@@ -103,6 +109,8 @@ export function createAtlas(where,errand) {
       the Agas woodcut and <a target="_blank" rel="noopener" href="https://mapoflondon.uvic.ca/stow_1598_BRID4.htm">John Stow’s survey of 1598</a>.</p>
       <p>The surviving Agas print includes later changes. Many yards, paths and houses are conjectural.
       The journey north to Stoke Newington is especially shortened. Windsor is on a separate sheet.</p>
+      <p>The villages near London are real, at about a third of their true distance. Their plans, the fields
+      round them and every village farther off are invented.</p>
       <h4>Street data</h4>
       <p><a target="_blank" rel="noopener" href="https://mapoflondon.uvic.ca/download_data.htm">The Map of Early Modern London</a>,
       ed. Janelle Jenstad, University of Victoria, rev. 20565.
@@ -360,7 +368,7 @@ export function createAtlas(where,errand) {
     if(book.target)select(book.target)
     else {
       directory()
-      if(G.place.id==='windsor')me()
+      if(G.place.id==='windsor'||abroad())me()
       else if(data.me[0]>360 || data.me[0]<-540 || Math.abs(data.me[1])>548)overview()
       else london()
     }

@@ -31,8 +31,15 @@ try {
   assert(road, 'no road from Blackman Street to Newington')
   const points = road.a === gate ? road.points : road.points.slice().reverse()
   await game.at(points[0][0] + 14, points[0][1], 270)
-  for (const [x, z] of points.slice(1, 7)) {
-    const end = await game.goto([x, z], { run: true, within: 2.4, limit: 14 })
+  for (const [i, [x, z]] of points.slice(1, 7).entries()) {
+    let end = await game.goto([x, z], { run: true, within: 2.4, limit: 9 })
+    // A cart or a drove may be in the road. Then he goes round it, on one side
+    // and then the other.
+    for (let k = 0; k < 4 && end !== 'arrived'; k++) {
+      const [a, b] = points[i], l = Math.hypot(x - a, z - b), side = k % 2 ? 2.6 : -2.6, [px, , pz] = (await game.state()).p
+      await game.goto([px + ((x - a) / l) * 3 - ((z - b) / l) * side, pz + ((z - b) / l) * 3 + ((x - a) / l) * side], { within: 1, limit: 3 })
+      end = await game.goto([x, z], { run: true, within: 2.4, limit: 7 })
+    }
     assert.equal(end, 'arrived', `the road to Newington is ${end} at ${x.toFixed(0)}, ${z.toFixed(0)}`)
   }
   const out = await view('road')
@@ -40,6 +47,20 @@ try {
   assert((await lift(out)) < 0.08, 'his feet are not on the ground')
   assert.match(await line(), /Newington/)
   assert.match(await game.page.evaluate(() => document.body.innerText), /Surrey/i)
+
+  // The map opens on him, with the country round him and the next villages named.
+  await game.page.evaluate(() => document.querySelector('#chart').click())
+  await game.steps(6)
+  if (views) await game.shot('map', { quiet: true })
+  const inked = await game.page.evaluate(() => {
+    const c = document.querySelector('#survey canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 3; i < d.length; i += 4) n += d[i] > 20
+    return n / (c.width * c.height)
+  })
+  assert(inked > 0.5, `the map of the country is blank (${inked.toFixed(2)})`)
+  await game.key('Escape', 6)
+  assert.equal((await game.state()).mode, '')
 
   // A fence can be jumped. Take one that stands clear of hedge and trees.
   const g = growth(-1250, -350, -750, 150)
