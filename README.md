@@ -49,7 +49,7 @@ Things with a thought in them glow: a snail, a sheep, a man’s torn glove, the 
 - **A thing.** The camera goes in close. Will has the thought that anyone would have. Stay, and he sees a detail. Then choose what it is like, with **1**, **2** or **3**.
 - **Two people talking.** The street goes quiet and soft behind them. Press **F** on the line you want to keep. Press it on a later one to change your mind. When people with a secret look round, keep still.
 
-An idea is Commonplace, Distinctive or Brilliant. A brilliant one comes with the line of Shakespeare’s it might have become. A thing or a talk that gave less than its best can be tried again another time. Better ideas do more for a scene in rehearsal.
+An idea is Common, Distinctive or Brilliant. **F** is the only key that collects one. The screen names one key at a time, for whatever is nearest. A brilliant one comes with the line of Shakespeare’s it might have become. A thing or a talk that gave less than its best can be tried again another time. Better ideas do more for a scene in rehearsal.
 
 People speak aloud when sound is on. Turn this off with **Spoken voices** under **Settings → Interface**, or in the guide (**H**). The voices are synthetic. They are heard on the web version, and the offline pages show the words only. See [how ideas work](src/ideas/README.md) and [how the voices were made](scripts/audio/README.md).
 
@@ -133,7 +133,7 @@ Between eleven and noon Helen Crosse drinks wine by the Presence Chamber windows
 
 For a short visit open `release/Essex at Windsor.html`. You start in the gallery beside Elizabeth and Essex at six on 13 October. This page starts afresh on every load and keeps its own temporary book. The two figures are posed. The people around them move and change duties. See [the routine and sources](Windsor-court.md), [the portraits](src/houses/Likenesses.md) and [the six kinds of dress](src/houses/Dress.md).
 
-**N** opens the Commonplace Book. At the desk in Will’s room you can copy lines you heard into your draft. Travel within the same game to keep a single book across locations. See the [measurements, sources and invented encounters](Crosby-and-Windsor.md).
+**N** opens the Notebook. At the desk in Will’s room you can copy lines you heard into your draft. Travel within the same game to keep a single book across locations. See the [measurements, sources and invented encounters](Crosby-and-Windsor.md).
 
 After building, run `node tests/houses.mjs` for both walks, `node tests/court.mjs` for the household and audience and `node tests/hands.mjs` for the seal and ring. Add `--pictures` for views in `review/`. Run `node tests/portrait-preview.mjs` to compare faces. With FFmpeg installed, `node tests/hands-film.mjs --film` records the three encounters in `review/Windsor.mp4`. The floor, sight and sound tests run with `npm run check -- world`.
 
@@ -141,7 +141,7 @@ After building, run `node tests/houses.mjs` for both walks, `node tests/court.mj
 
 Try **Z** in a busy part of [Cheapside](<release/The Western Walk.html>), in a shop or at Windsor. Look for a glint on a belt, a table or a scaffold. The place, the day and the owner’s trade help decide what turns up. Empty pockets stay empty for the day. A clerk might carry a sealed letter and a player might have a whole play on him.
 
-Pause a few paces to the side of two neighbours. They may turn to one another and talk about what they’re carrying. Stay out of their sight to hear the answer. Will keeps the exchange in his Commonplace Book. You can also take advantage of the moment when they look away.
+Pause a few paces to the side of two neighbours. They may turn to one another and talk about what they’re carrying. Stay out of their sight to hear the answer. Will keeps the exchange in his Notebook. You can also take advantage of the moment when they look away.
 
 The eye names the person who can see Will most clearly. Turn the camera and tap **Q** to cast a pebble into open space. Watch who turns towards the sound. Get close and tap **E** once to reach. Stand up with **Z** to talk or trade as usual.
 
@@ -149,7 +149,7 @@ Once the goods are in hand, get out of sight and put five paces between you and 
 
 People know only what they saw or were told. A stranger remembers Will’s hat and coat, so change one of them out of sight. Anyone who has met him knows his face. A theft from a person brings the constable, who goes to the spot, asks, and follows the way people point. Walk with a crowd, turn a corner unseen, take a boat or leave the ward. If he takes you, give the goods back, pay, ask a friend to speak for you, run, or lose three hours. Kindnesses are remembered in the same way. See [how trouble works](src/town/trouble.md).
 
-Goods sell for the price shown. Check the purse with **I**. Letters and manuscripts go into the Commonplace Book with the overheard lines. Press **N** to read them or **J** to return to St Helen’s and copy them into a draft. A second copy sells for 2d.
+Goods sell for the price shown. Check the purse with **I**. Letters and manuscripts go into the Notebook with the overheard lines. Press **N** to read them or **J** to return to St Helen’s and copy them into a draft. A second copy sells for 2d.
 
 ### The Magpie
 
@@ -178,11 +178,11 @@ On [The Western Walk](<release/The Western Walk.html>), press **I** or tap **Wil
 
 Find the letter sign by the fruit cart in Cheapside. When two merchants there are talking, **F** listens to them. Press **E** to talk to Marco. Learn Italian, keep a line and see it change as you understand more. Look for the mortar for the apothecary, scissors for the clothier, a pear for the grocer, a loaf for the bread seller and a book near St Paul’s. Select **Work** for earnings. Try for a tip by catching three stars with a tap or Space. See [Will and the market](src/writing/README.md#will-and-the-market) for the full route.
 
-## Commonplace Book and Almanack
+## Notebook and Almanack
 
-**N** opens the Commonplace Book over your current view. Search and sort Inspirations, choose a line or gesture, then use any arrow key or swipe to leaf through the results. The book symbol switches the detail to paper. **U** opens Muse. Choose **New play** or resume a draft. Confirm title, genre, setting, then the question and predicament. The five acts and **Scenes** follow. Give a scene an action and name a role to open **Lines**.
+**N** opens the Notebook over your current view. It is one list with the best ideas first. Search and filters appear once there are twenty. Choose an idea, then use any arrow key or swipe to leaf through the rest. The book symbol switches the detail to paper. **U** opens Muse. Choose **New play** or resume a draft. Confirm title, genre, setting, then the question and predicament. The five acts and **Scenes** follow. Give a scene an action and name a role to open **Lines**.
 
-Inside Muse, click Will’s portrait for more room. Hover or use Space to inspect an Inspiration. Filter by rarity and subject. Shift-click or tap **+** to combine up to three entries. **?** shows clues to Special finds. Rare material can improve your rehearsal forecast.
+Inside Muse, click Will’s portrait for more room. Hover or use Space to inspect an idea. Filter by rarity and subject. Shift-click or tap **+** to combine up to three entries. **?** shows clues to Brilliant finds. Better material can improve your rehearsal forecast.
 
 **Y → Sleep until morning** closes the day. You can also sleep by the bed in [Will at Home](<release/Will at Home.html>). The Almanack opens with Will’s account, a wheel of the Sun and Moon, and a dated, linked news item. Choose **Events** to check the account. Open **N → Almanack** to revisit it. The game works offline. See [the writing guide](src/writing/README.md) for sources, optional model settings and save behaviour.
 
@@ -302,7 +302,7 @@ Open [The White Greyhound](<release/White Greyhound.html>) or choose **G → Che
 
 Follow the churchyard round to the south side of St Paul’s or use **G → Cheapside → Paul’s Head**. To carry discoveries across the two addresses in the offline game, stay in the same tab and use **G**. You can also start at [Paul’s Head](<release/Pauls Head.html>) without visiting the shop.
 
-Read the bill, look at the throw on the tables board or follow the serving passage through the right arch. Press **E** at the hatch. The bargain can end several ways. The glasses, the drawer and Judith tell you what happened. **N** opens your commonplace book. **G → New morning** restores the two cups when you restart this walk.
+Read the bill, look at the throw on the tables board or follow the serving passage through the right arch. Press **E** at the hatch. The bargain can end several ways. The glasses, the drawer and Judith tell you what happened. **N** opens your Notebook. **G → New morning** restores the two cups when you restart this walk.
 
 [The shop and the books](src/west/Greyhound.md) · [The tavern and its glassware](src/south/Vintner.md) · [The sites and the invented encounter](London-sources.md#at-the-white-greyhound)
 
@@ -317,15 +317,15 @@ A few things to try away from the crowd
 - Talk to Joan by the apples or Miles by the silver. Take a side in their quarrel and come back to see what changed.
 - Tell Ned what his king should wear. Stay near people he knows and listen for your words to change as the story travels.
 - Follow Tom and Agnes to the two shops. Aim at a door to enter, then use E to examine an object.
-- Run into someone, keep the physical reaction and see what they have to say to you later.
+- Run into someone and see what they have to say to you later.
 
 | Key | Action in Cheapside |
 | --- | --- |
 | WASD, Shift, drag | Walk, run, look |
 | E | Speak, intervene, enter, inspect, climb or pick up |
 | X | Whistle for Patch |
-| K | Keep a gesture during the brief prompt after a bump |
-| N | Read overheard lines, replay gestures, consult sources |
+| F | Observe what glows, or stop and listen |
+| N | Open the Notebook |
 | M | Mute or resume sound. H opens the mixer. Speech is subtitled. |
 | T | Switch between market morning, sundown and moonlight |
 

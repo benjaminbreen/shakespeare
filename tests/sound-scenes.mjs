@@ -68,9 +68,13 @@ try {
   const p = await enter('city')
   const events = await p.evaluate(() => {
     inspectView(.61, 10.18, -.44, .05, true)
-    step(672)
+    step(200)
+    window.offered = gameIdeas.state().target
+    gameIdeas.press()
+    step(472)
     return soundCheck().events
   })
+  assert.equal(await p.evaluate(() => offered), 'tune-pawn')
   console.log(events.filter(e => ['voice','tune','warning','purse'].includes(e.event)))
   assert.deepEqual(events.filter(e => e.event === 'tune').map(e => e.style), ['ned','rose','reckoning'])
   const lines = events.filter(e => e.event === 'voice' && e.time >= 1.1).map(e => e.line)

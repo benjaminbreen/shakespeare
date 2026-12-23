@@ -93,20 +93,20 @@ export function installField({
   openWill,
   market,
   findTone,
-  observe,
 }) {
-  const hud = fieldHud(key, !!observe)
+  const hud = fieldHud(key)
   const { root, bird, wings, birdShade, coffer, lid } = makeFinds(T)
   const glint = glints(T, root)
   const birdStar = glint.marker(),
     chestStar = glint.marker()
   const point = new T.Vector3()
-  root.name = 'Commonplace encounters'
+  root.name = 'Encounters'
   root.visible = false
   scene.add(root)
 
   let stance = '',
-    prompt = '',
+    clue = null, // { text, meter } for the line under the picture
+    coffered = null, // how far off the shut coffer is, when it is in reach
     allowed = false,
     blocked = true
   let cover = 0,
@@ -120,11 +120,9 @@ export function installField({
     if (code === 'KeyL') openBook()
     else if (code === 'KeyU') openDesk()
     else if (code === 'KeyI') openWill()
-    else if (code === 'KeyF' && observe) observe()
     else if (!allowed) return false
     else if (code === 'KeyZ') stance = stance === 'sneak' ? '' : 'sneak'
     else if (code === 'Escape' && stance) stance = ''
-    else if (code === 'Enter' && prompt) keep(prompt)
     else return false
     return true
   }
@@ -133,7 +131,6 @@ export function installField({
     if (has(id)) return
     if (id === 'parrot') glint.burst(bird.position)
     else if (id === 'chest') glint.burst(point.copy(coffer.position).setY(0.36))
-    prompt = ''
     collect(
       {
         id,
@@ -192,7 +189,7 @@ export function installField({
     const household = district?.house?.active
     const close = helen && !household && !district.roomAt(p.x,p.z)
     allowed = !ride && !(helen && district.roomAt(p.x,p.z)?.key === 'chamber')
-    prompt = ''
+    clue = coffered = null
     root.visible = close && allowed && !hidden
     if (!allowed || blocked) {
       if (!allowed || !canHide) {
@@ -232,7 +229,9 @@ export function installField({
     }
     if (household) {
       if (hidden) hud.hide()
-      else hud.show(true, stance, frame.filching ? '' : district.house.message, '', district.house.progress)
+      else hud.show(true, stance)
+      const { message, progress } = district.house
+      if (message && !hidden) clue = { text: message, meter: progress }
       return
     }
     const range = (v) => hypot(p.x - v.x, p.z - v.z)
@@ -257,14 +256,10 @@ export function installField({
     chestStar(coffer.position, 0.688, clock, 0.45, unopened && boxRange < 5.45)
 
     if (has('whisper')) release()
-    let message = '',
-      action = ''
-    if (unopened && boxRange < 1.8 && !air) {
-      prompt = 'chest'
-      action = 'Open the coffer'
-    } else if (bird.visible && range(bird.position) < 5.85) message = 'Jump into the parrot’s path.'
+    if (unopened && boxRange < 1.8 && !air) coffered = boxRange
+    else if (bird.visible && !hidden && range(bird.position) < 5.85) clue = { text: 'Jump into the parrot’s path.' }
     if (hidden) hud.hide()
-    else hud.show(true, stance, frame.filching ? '' : message, action)
+    else hud.show(true, stance)
   }
 
   function dispose() {
@@ -285,6 +280,19 @@ export function installField({
     update,
     key,
     talks,
+    // The coffer by the wall, for the one key that keeps things (src/ideas/).
+    offers: () =>
+      coffered === null
+        ? []
+        : [{
+            key: 'chest', kind: 'look', d: coffered, reach: 1.8, name: 'the coffer', label: 'Open the coffer',
+            m: { x: coffer.position.x, y: coffer.position.y, z: coffer.position.z, r: 0.5, tall: 0.6, still: true },
+            part: { start: () => keep('chest') },
+          }],
+    // What he must do here, for the line under the picture (src/game/hud.js).
+    get clue() {
+      return clue
+    },
     crouching: () => !!stance,
     sneaking: () => stance === 'sneak',
     active: () => !!stance,

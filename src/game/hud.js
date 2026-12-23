@@ -7,6 +7,8 @@ import { cam } from './stage.js'
 import { help } from './panels.js'
 import { pause, paused } from './front.js'
 import { heartHud } from './hearts.js'
+import { notices } from './notices.js'
+import { offer, prompt, nearest } from './prompt.js'
 
 // Seconds of play for which the title stands before it gives way.
 const titleFor = 6
@@ -24,10 +26,12 @@ let header,
 const lessons = { walk: 2.4, look: 260, run: 1.2, jump: 1 }
 const used = { walk: 0, look: 0, run: 0, jump: 0 }
 const learnedKey = 'sit-keys-learned'
-// The other keys go too, once each has been pressed three times. The book
-// stays, since it carries a count. The guide (H) always lists them all, and
-// under a finger they are buttons and stay where they are (style.css).
-const presses = { KeyF: 0, KeyU: 0, KeyZ: 0, KeyI: 0, KeyX: 0 }
+// Three more keys are shown only when they would be of use: Z by something
+// that could be lifted, U once there is an idea to write with, and X while a
+// dog's nose would help. Z and U go for good after three presses. The
+// Notebook stays, since it carries a count. The guide (H) always lists them
+// all, and under a finger they are buttons and stay (style.css).
+const presses = { KeyU: 0, KeyZ: 0 }
 const learned = new Set()
 let dragged = 0
 
@@ -229,8 +233,13 @@ export function hud(dt) {
   if (!G.mode) played += dt
   hearts(dt, G.ready && !G.mode && !paused() && !G.writing?.active())
   face()
-  awareness()
+  // A line the search or the theft is holding up. The eye tells it while the
+  // eye is open, and otherwise it goes with the rest of the news.
+  const passing = (!G.composition && !G.place.heist?.done && (G.trouble?.line || G.thief.passing)) || null
+  const told = awareness(passing)
   courseHud()
+  strip()
+  notices(dt, told ? null : passing)
   learn(dt)
   sitter.frame(held, performance.now() - letGo < 560)
 }
@@ -244,7 +253,8 @@ const devices = {
   ring: 'M20 16A5.5 5.5 0 1 0 20.1 16M20 16L15 12L17 10H23L25 12Z',
   silk: 'M12 16Q18 6 22 17Q26 7 28 14Q26 20 21 18L27 26L23 25L20 20L16 27L12 26L19 18Q15 20 12 16Z',
 }
-function awareness() {
+// Will's own eye on who is watching him. Returns whether it told `passing`.
+function awareness(passing) {
   const panel = $('watchful'),
     marker = $('quarry'),
     pebble = $('pebble')
@@ -255,7 +265,9 @@ function awareness() {
   panel.hidden = !visible || !(a.quiet || a.count || a.key || a.exposure || hunt)
   const hot = a.alert || a.exposure > 0.05 || !!hunt?.hot
   if (!panel.hidden) {
-    const name = hunt && (hunt.hot || !a.exposure)
+    const name = passing
+      ? passing.text
+      : hunt && (hunt.hot || !a.exposure)
       ? hunt.text
       : a.hidden
       ? 'Under cover'
@@ -284,15 +296,16 @@ function awareness() {
       pebble.disabled = !!a.cooldown
     }
   }
+  const open = !panel.hidden
   const item = a.focused
   marker.hidden = true
-  if (!visible || !item || item.edge || G.place.household?.peek()) return
+  if (!visible || !item || item.edge || G.place.household?.peek()) return open
   const kind = item.boxed && G.thief.locked ? 'key' : item.item.kind
   mark.copy(item.point)
   mark.y += item.actor ? 1.13 * item.actor.height : item.boxed ? 0.55 : 0.4
   cam.updateMatrixWorld()
   mark.project(cam)
-  if (mark.z > 1 || mark.z < -1 || Math.abs(mark.x) > 0.93 || Math.abs(mark.y) > 0.77) return
+  if (mark.z > 1 || mark.z < -1 || Math.abs(mark.x) > 0.93 || Math.abs(mark.y) > 0.77) return open
   marker.hidden = false
   if (marker.dataset.kind !== kind) {
     marker.dataset.kind = kind
@@ -301,6 +314,16 @@ function awareness() {
   marker.classList.toggle('danger', hot && !a.hidden)
   marker.style.left = 50 + mark.x * 50 + '%'
   marker.style.top = 50 - mark.y * 50 + '%'
+  return open
+}
+// The keys on show, and how many ideas the Notebook holds.
+let scraps = -1
+function strip() {
+  const count = G.writing?.count() || 0
+  if (scraps !== count) $('scraps').textContent = (scraps = count) || ''
+  const { near, quiet } = G.thief.status
+  const keys = [(near || quiet) && 'KeyZ', count && 'KeyU', G.city?.world.score?.stage === 'chase' && 'KeyX'].filter(Boolean).join(' ')
+  if ($('legend').dataset.now !== keys) $('legend').dataset.now = keys
 }
 const touchControls = matchMedia('(pointer:coarse), (max-width:690px)')
 function promptText(text) {
@@ -322,9 +345,17 @@ function courseHud() {
   const route = active ? G.town.moves.guide() : null
   const courseHint = active && heist ? heist.cue(route) : route
   const grip = G.walker.motion.grip
-  // Aboard there is nothing to climb or take, but he is told who he left behind.
-  const ashore = G.ride && !G.mode && !G.hidden && !G.composition && G.trouble?.line
-  const hint = ashore || (active && theft && !grip && !heist?.guard.danger ? theft : courseHint)
+  // What he must do in the room he is in, or to come by what flies past.
+  const room = active && !G.thief.busy ? G.writing?.field.clue : null
+  let hint = active && theft && !grip && !heist?.guard.danger ? theft : courseHint || room
+  // Advice and a prompt are not both given. Advice on a theft comes before a
+  // prompt about something else, and a prompt before any other advice.
+  const taking = !!hint && offer.theft && !hint.meter
+  const pressing = !!hint && !taking && (hint.danger || !!hint.meter)
+  const stalking = !!hint && hint === theft && !offer.theft
+  const waits = !!hint && !heist && (pressing || stalking)
+  if (hint && !pressing && !waits && nearest()) hint = null
+  prompt(waits)
   if (errand.hidden !== !heist) errand.hidden = !heist
   if (heist && errand.lastChild.textContent !== heist.objective)
     errand.lastChild.textContent = heist.objective

@@ -78,7 +78,7 @@ export function underRoof(place, e, p) {
 const texts = {
   magpie:
     'New players come and go. Search the boards, look behind the red hanging or try the desk. Take what you like and leave by the green gate. To open a locked box, pinch Ned’s key from behind or look along the gallery lip. Hold sideways to shimmy round a corner. A running start improves a risky catch. Tap Space once if you slip. Leap as the rope swings towards the gallery. Crouch behind the hanging to hide and listen. The yard, its lodgers and their plays are invented.',
-  city: 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Go behind the counter to fold a sheet. On the south side of Paul’s look for the tavern at the Chain. You can listen through the hatch beyond the right arch. Or go east and listen to the singers in Cheapside. Press E to talk, X to whistle for Patch, K to keep a gesture after a bump and N to open the commonplace book. At the Little Conduit use E on the ladder or Space to catch the side of the scaffold. Pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.',
+  city: 'Follow the Cross and the conduit west into Paul’s Churchyard. A white dog marks Harrison’s bookshop. Go behind the counter to fold a sheet. On the south side of Paul’s look for the tavern at the Chain. You can listen through the hatch beyond the right arch. Or go east and listen to the singers in Cheapside. Press E to talk, F to observe what glows, X to whistle for Patch and N to open your notebook. At the Little Conduit use E on the ladder or Space to catch the side of the scaffold. Pick up the broom or barrels on the right. Aim by turning the view. Tap or click to swing or throw.',
   helen:
     'Look for the green door on the north side of the close. E takes you upstairs. At the table you can write your own lines and copy remarks from neighbours or Cheapside. Visit the pump, both doors of the church and the washing by the little garden. South of the belfry, pass through the arch into Crosby Place. Z lets you creep behind the arras. Press J to return to the close.',
   windsor:
@@ -277,12 +277,12 @@ export function generated(district, game, preparedHouse) {
             cos(atan2(trader.x - p.x, p.z - trader.z) - yaw) > 0.88 &&
             !/^(Call out|Return the purse|Give Peter)/.test(conversation[0])))
       )
-        offer(trader.label, () => s.trouble?.refuses(trader.citizen) || s.writing.meet(trader))
+        offer(trader.label, () => s.trouble?.refuses(trader.citizen) || s.writing.meet(trader), trader)
       else if (conversation && !facingDoor) offer(...conversation)
       else if (site && !door)
-        offer(site[0], site[1] === 'hill' ? s.city.sermon : () => s.city.evidence(site[1]))
+        offer(site[0], site[1] === 'hill' ? s.city.sermon : () => s.city.evidence(site[1]), { x: p.x + 2 * sin(yaw), z: p.z - 2 * cos(yaw) })
       else if (hypot(p.x - recipe.marker[0], p.z - recipe.marker[1]) < 5.9)
-        offer(recipe.subject, () => game.record(recipe))
+        offer(recipe.subject, () => game.record(recipe), { x: recipe.marker[0], z: recipe.marker[1] })
       else if (door)
         offer('Enter · ' + door.name, () => {
           const x = door.x - sin(door.a) * 1.21,
@@ -291,7 +291,7 @@ export function generated(district, game, preparedHouse) {
             game.place(x, z, -door.a, 0.057)
             game.roam()
           }
-        })
+        }, door)
       // At the foot of Paul's Wharf stairs a wherry waits.
       if (city && landing(p.x, p.z)) offer('Take a wherry to Bankside', () => game.cross('bank'))
     },

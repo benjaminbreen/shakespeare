@@ -69,14 +69,14 @@ export function inspirationShelf({
     const picks = selected(),
       e = picks[0]
     const names = picks.map((entry) => esc(entry.title)).join(' + ')
-    return `${button('drawer', '☰ &nbsp; Inspirations', 'mobile', 'aria-label="Show Inspirations"')}
+    return `${button('drawer', '☰ &nbsp; Ideas', 'mobile', 'aria-label="Show your ideas"')}
     ${
       e
         ? `<button class="i-current grow" data-i="read" title="${names}" aria-label="Read ${esc(e.title)}">${icon('book')}<span>${names}</span></button>
      ${picks.length === 1 && e.packet ? button('packet', 'Use packet →', 'primary') : ''}
      ${picks.length === 1 && e.kind === 'tune' ? button('listen', '▶ Listen', 'link', 'aria-pressed="false"') : ''}
      <button data-i="clearPicks" title="Clear selection" aria-label="Clear selection">${icon('cancel')}</button>`
-        : `<span class="grow"><span class="drag-help">Drop an Inspiration onto a field or select one and choose Suggest.</span><span class="mobile">Choose one, then tap Suggest.</span></span>`
+        : `<span class="grow"><span class="drag-help">Drop an idea onto a field or select one and choose Suggest.</span><span class="mobile">Choose one, then tap Suggest.</span></span>`
     }`
   }
   function shell() {
@@ -97,27 +97,27 @@ export function inspirationShelf({
         : '')
     const action = (act, title, body, attr = '') =>
       `<button data-i="${act}" title="${title}" aria-label="${title}" ${attr}>${body}</button>`
-    return `<aside class="inspo ${prefs.folded ? 'is-folded' : ''} ${large ? 'tall' : ''}" aria-label="Inspirations">
+    return `<aside class="inspo ${prefs.folded ? 'is-folded' : ''} ${large ? 'tall' : ''}" aria-label="Ideas">
     <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>${indexArt}</defs></svg>
     <button class="portrait" data-i="fold" aria-label="Toggle writing view" aria-expanded="${!prefs.folded}">${portrait}<span class="shade"></span><span class="fold-mark">${icon('fold')}</span></button>
     <div class="i-head">
       <button data-i="height" aria-label="Resize drawer" class="grip"><span></span></button>
-      <h3>Inspirations <span class="count" aria-live="polite"></span></h3>
+      <h3>Ideas <span class="count" aria-live="polite"></span></h3>
       ${action('favs', 'Favourite entries only', icon('star'), 'aria-pressed="' + filters.favourites + '"')}
       ${action('help', 'Shortcuts and special finds', '?')}
-      ${button('drawer', '×', 'mobile', 'aria-label="Close Inspirations"')}
+      ${button('drawer', '×', 'mobile', 'aria-label="Close your ideas"')}
     </div>
     <div class="i-tiers" aria-label="Filter by rarity">${tiers.map((t) => `<button data-tier="${t}" aria-pressed="false"><b>${marks[t]}</b>${rankNames[t]} <em></em></button>`).join('')}</div>
     <div class="i-controls">
-      <label>${icon('find')}<input id="search" type="search" placeholder="Search" value="${esc(filters.search)}" autocomplete="off" aria-label="Search Inspirations"></label>
+      <label>${icon('find')}<input id="search" type="search" placeholder="Search" value="${esc(filters.search)}" autocomplete="off" aria-label="Search your ideas"></label>
       <select id="kind" aria-label="Subject or theme">${subjectsMenu}</select>
-      <label class="i-sort">${icon('sort')}<select aria-label="Sort Inspirations" id="i-sort">${Object.entries(
+      <label class="i-sort">${icon('sort')}<select aria-label="Sort your ideas" id="i-sort">${Object.entries(
         orders,
       )
         .map(([k, l]) => option(k, l, prefs.sort))
         .join('')}</select></label>
     </div>
-    <div class="cards" aria-label="Filtered Inspirations"></div>
+    <div class="cards" aria-label="Your ideas"></div>
     <div class="i-foot"></div></aside>`
   }
   function mount(studio, fields, showHelp) {
@@ -159,7 +159,7 @@ export function inspirationShelf({
       const { e, level, uses, cats } = row
       const benefit = advantage(e)
       const body = e.text.length > 300 ? e.text.slice(0, 297) + '…' : e.text
-      info.innerHTML = `<div class="art">${woodcut(e)}</div><em>${marks[level]} ${cap(level)} · ${cats.map(cap).join(' · ')}</em><h4>${esc(e.title)}</h4><p>${esc(body)}</p>
+      info.innerHTML = `<div class="art">${woodcut(e)}</div><em>${marks[level]} ${rankNames[level]} · ${cats.map(cap).join(' · ')}</em><h4>${esc(e.title)}</h4><p>${esc(body)}</p>
      ${benefit ? '<p class="boon">' + esc(benefit) + '</p>' : ''}
      ${e.packet ? `<p class="boon">${Object.keys(e.packet).length} ideas · ${esc(e.packet.title || e.title)}</p>` : ''}
      <div>${esc([e.place, ...e.tags.slice(0, 4), uses ? uses + (uses === 1 ? ' use' : ' uses') : ''].filter(Boolean).join(' · '))}</div>`
@@ -223,7 +223,7 @@ export function inspirationShelf({
       list.innerHTML = rows
         .map(
           ({ i, e, level, cats }, j) => `<div class="i-row" data-row="${j}" data-level="${level}">
-      <button class="card" data-memory="${i}" draggable="true" aria-label="${cap(level)} · ${esc(label(e))}" aria-pressed="false">
+      <button class="card" data-memory="${i}" draggable="true" aria-label="${rankNames[level]} · ${esc(label(e))}" aria-pressed="false">
        <span class="i-wood" title="${cats.map(cap).join(' · ')}">${html(e)}</span>
        <span class="i-name">${marks[level] ? '<b>' + marks[level] + '</b> ' : ''}${esc(label(e))}</span>
       </button><button data-i="read" title="Inspect" aria-label="Inspect ${esc(e.title)}">${icon('eye')}</button>
@@ -232,8 +232,8 @@ export function inspirationShelf({
         )
         .join('')
       if (!rows.length)
-        list.innerHTML = `<div class="i-empty">${filters.only === 'special' && !book().some((e) => tier(e) === 'special') ? 'A book, a dream or a secret may hold the beginnings of a whole play.' : filters.only === 'rare' && !book().some((e) => tier(e) === 'rare') ? 'Try listening at the pump in St Helen’s without being seen.' : 'No matching Inspirations.'}
-       ${filters.only === 'special' ? '<button data-i="help">Where to look ↗</button>' : ''}<button data-i="reset">Show all entries</button></div>`
+        list.innerHTML = `<div class="i-empty">${filters.only === 'special' && !book().some((e) => tier(e) === 'special') ? 'A book, a dream or a secret may hold the beginnings of a whole play.' : filters.only === 'rare' && !book().some((e) => tier(e) === 'rare') ? 'Try listening at the pump in St Helen’s without being seen.' : 'No ideas like that.'}
+       ${filters.only === 'special' ? '<button data-i="help">Where to look ↗</button>' : ''}<button data-i="reset">Show them all</button></div>`
       list.scrollTop = pos
       sync()
       if (restart && !reduced.matches) {
@@ -284,7 +284,7 @@ export function inspirationShelf({
       focused = e.id
       if (combine && ids.includes(e.id)) ids = ids.filter((x) => x !== e.id)
       else if (combine && ids.length >= 3)
-        return notify('Choose up to three Inspirations. Tap a number to remove one.')
+        return notify('Choose up to three ideas. Tap a number to remove one.')
       else if (combine) ids.push(e.id)
       else ids = [e.id]
       setId(ids[0])

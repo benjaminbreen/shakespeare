@@ -68,6 +68,8 @@ const groups = {
     // Opens in slices, dressed and with its shaders built; vertices packed.
     ['loading', node('loading.mjs')],
     ['title', node('title.mjs')],
+    // Nothing overlaps, one prompt at a time, messages in turn.
+    ['screen', node('screen.mjs')],
     ['front', node('front.mjs')],
     ['south', node('south.mjs')],
     ['bankside', node('bankside.mjs')],

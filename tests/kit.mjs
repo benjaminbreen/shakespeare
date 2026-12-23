@@ -118,6 +118,8 @@ export async function start({
   out = 'review/play',
   headed = false,
   hmr = true,
+  // A phone: fingers instead of a mouse.
+  touch = false,
   log = console.log,
 } = {}) {
   mkdirSync(out, { recursive: true })
@@ -150,6 +152,7 @@ export async function start({
     viewport: { width: size[0], height: size[1] },
     deviceScaleFactor: density,
     acceptDownloads: true,
+    ...(touch && { isMobile: true, hasTouch: true }),
   })
   const page = await context.newPage()
   const errors = []

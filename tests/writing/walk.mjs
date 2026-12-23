@@ -52,7 +52,7 @@ try {
   await step(3, true)
   assert.equal(await page.evaluate(() => window.debugGame().walk), 'helen')
   assert.equal(await app.isVisible(), false)
-  assert(await has('visit-helen'))
+  assert.equal((await read()).length, 0, 'Arriving somewhere puts nothing in the Notebook')
   if (inspect) await page.waitForTimeout(1400)
   await snap('start')
   // The snail by the green door glows, and F looks at it closely.
@@ -98,7 +98,9 @@ try {
   await go(-13, -3.45, 0.05, 0.17)
   await step(8)
   await snap('coffer')
-  await press('Enter')
+  for (let i = 0; i < 20 && (await ideas()).target !== 'chest'; i++) await step(5)
+  assert.equal((await ideas()).target, 'chest')
+  await press('f')
   assert(await has('chest'))
   assert(await app.isVisible())
   if (await app.locator('.detail').isVisible()) await press('Escape')
@@ -117,7 +119,7 @@ try {
   await go(-32.5, 2.84, 0.992, -0.119)
   await step(17)
   await snap('phone')
-  const controls = await page.locator('.field-tools').boundingBox()
+  const controls = await page.locator('#verbs').boundingBox()
   assert(controls && controls.x >= 0 && controls.x + controls.width <= 390)
   await press('l')
   assert(await app.isVisible())
@@ -150,14 +152,14 @@ try {
   await page.reload()
   await step(4)
   const stored = (await read()).filter((e) =>
-    ['look-snail-0', 'chest', 'parrot', 'whisper', 'visit-helen'].includes(e.id),
+    ['look-snail-0', 'chest', 'parrot', 'whisper'].includes(e.id),
   )
-  assert.equal(new Set(stored.map((e) => e.id)).size, 5)
-  assert.equal(stored.length, 5)
+  assert.equal(new Set(stored.map((e) => e.id)).size, 4)
+  assert.equal(stored.length, 4)
   assert.equal(stored.filter((e) => e.rarity === 'rare').length, 3)
   assert.deepEqual(errors, [])
   console.log(
-    'London walk passed. Five entries, three of them distinctive and one brilliant. Looking, listening, jumping and reload verified.',
+    'London walk passed. Four entries, three of them distinctive and one brilliant. Looking, listening, jumping and reload verified.',
   )
 } finally {
   await browser.close()

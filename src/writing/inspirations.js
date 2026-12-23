@@ -21,7 +21,7 @@ export const tier = (e) =>
 export const cap = (v) => v.charAt(0).toUpperCase() + v.slice(1)
 export const marks = { ordinary: '', rare: '✦', special: '❖' }
 // What the three ranks are called on the page.
-export const rankNames = { ordinary: 'Commonplace', rare: 'Distinctive', special: 'Brilliant' }
+export const rankNames = { ordinary: 'Common', rare: 'Distinctive', special: 'Brilliant' }
 const normal = (s) =>
   String(s || '')
     .normalize('NFKD')

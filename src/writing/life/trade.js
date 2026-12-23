@@ -148,7 +148,7 @@ function useOffer(s, id, item) {
   const entry = memory(s, id, item)
   if (item.kind === 'book') {
     const lessons = life.studied[id] || 0
-    if (lessons >= item.lessons) return blocked('Read', 'Finished. Look in the Commonplace Book.')
+    if (lessons >= item.lessons) return blocked('Read', 'Finished. Look in your notebook.')
     const skill = item.skill && level(s, item.skill) < 3 ? item.skill : undefined
     if (!skill && !entry) return blocked('Read', 'This book has taught you all it can.')
     const message = skill

@@ -53,6 +53,15 @@ export function startInput() {
       action(key)
     }
   }
+  // Under the thumb there is one button, and it does what the prompt says.
+  $('act').onclick = (e) => {
+    e.currentTarget.blur()
+    action(G.prompt === 'E' ? 'KeyE' : 'KeyF')
+  }
+  $('streetNotes').onclick = (e) => {
+    e.currentTarget.blur()
+    action('KeyN')
+  }
   $('scrim').onclick = (e) => {
     if (e.target === $('scrim')) close()
   }

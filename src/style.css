@@ -327,11 +327,9 @@ header[data-face='title'] #hue:after {
     transform: scaleX(0);
   }
 }
-/* Outside the City there is no errand, and the street's two keys go too.
-   In the City its own key for the book, with the count, stands for the other. */
+/* Outside the City there is no errand, and no dog to whistle for. */
 body.swimming #whistle,
-body:not(.cheap) :is(#hue, #streetNotes, #whistle),
-body.cheap #verbs [data-code='KeyL'] {
+body:not(.cheap) :is(#hue, #whistle) {
   display: none;
 }
 h1 {
@@ -559,14 +557,17 @@ small,
 #moves span.learned {
   opacity: 0;
 }
-/* Keys the player has learned. On a touch screen they stay, since there
-   they are the buttons themselves. */
+/* A key is on show while it would be of use, until the player has learned it
+   (src/game/hud.js). On a touch screen they stay, since there they are the
+   buttons themselves. */
+#legend:not([data-now~='KeyX']) #whistle {
+  display: none;
+}
 @media (pointer: fine) and (min-width: 691px) {
-  #legend[data-known~='KeyF'] [data-code='KeyF'],
+  #legend:not([data-now~='KeyU']) [data-code='KeyU'],
+  #legend:not([data-now~='KeyZ']) [data-code='KeyZ'],
   #legend[data-known~='KeyU'] [data-code='KeyU'],
-  #legend[data-known~='KeyZ'] [data-code='KeyZ'],
-  #legend[data-known~='KeyI'] [data-code='KeyI'],
-  #legend[data-known~='KeyX'] #whistle {
+  #legend[data-known~='KeyZ'] [data-code='KeyZ'] {
     display: none;
   }
 }
@@ -588,11 +589,42 @@ kbd {
   background: #231e1da1;
   border-radius: 3px;
 }
-#use {
+/* What the game says stands in two columns: above, the watching eye and one
+   line of news; below, what is overheard and under it one prompt. Nothing in
+   a column can lie over anything else in it. */
+#above,
+#below {
   position: absolute;
-  bottom: max(12.5%, calc(var(--edge) * 0.74 + 80px));
   left: 50%;
-  transform: translate(-50%, 0);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  max-width: 94vw;
+  pointer-events: none;
+}
+#above {
+  top: max(11%, calc(var(--edge) + 72px));
+  gap: 12px;
+}
+#below {
+  bottom: max(10%, calc(var(--edge) * 0.74 + 66px));
+  gap: 14px;
+}
+/* The prompt's row is always kept, so the words over it stay where they are
+   when it comes and goes. */
+#ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 46px;
+}
+#use {
+  position: relative;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -603,7 +635,9 @@ kbd {
   padding: 10px 43px 9px;
   background: linear-gradient(90deg, transparent, #140f0df5 12%, #15110ef5 88%, transparent);
   text-shadow: 0 1px 3px #000;
-  transition: bottom 0.4s;
+}
+#use[data-waits] {
+  display: none;
 }
 #use:before,
 #use:after {
@@ -650,26 +684,61 @@ kbd {
   fill: #e4c586;
   stroke: none;
 }
+/* One line of news. A find carries its mark and its rank, and goes off to
+   the Notebook when it has been read (src/game/notices.js). */
 #toast {
-  position: absolute;
-  top: 15%;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
   opacity: 0;
+  transform: translateY(-5px);
+  max-width: min(600px, 90vw);
+  padding: 7px 30px;
+  color: #fff8e4;
+  font:
+    23px/1.26 Fell,
+    serif;
+  text-align: center;
+  text-wrap: balance;
   text-shadow:
     0 1px 2px #160d0b,
-    0 1px 6px #24110f;
-  transition: opacity 0.45s;
-  color: #fff8db;
-  text-align: center;
-  font:
-    italic 30px Quill,
-    serif;
-  padding: 10px 46px;
-  background: radial-gradient(ellipse, #180e0b9c, transparent 70%);
+    0 1px 8px #160d0b;
+  background: radial-gradient(closest-side, #160d0bb8, #160d0b7a 62%, transparent);
+  transition:
+    opacity 0.26s,
+    transform 0.26s ease-out;
 }
 #toast.on {
   opacity: 1;
+  transform: none;
+}
+#toast.opens.on {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#toast.danger {
+  color: #ffb795;
+}
+#toast b {
+  font-weight: normal;
+  color: #f6d593;
+  margin-right: 0.5em;
+}
+#toast small {
+  display: inline;
+  margin-left: 0.75em;
+  font: italic 0.86em Quill, serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f3e4c6;
+}
+#toast[data-rank='special'] :is(b, small) {
+  color: #ffc27a;
+}
+#toast.go {
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.7s cubic-bezier(0.55, 0, 0.8, 0.4),
+    opacity 0.7s ease-in;
 }
 #scrim {
   display: flex;
@@ -937,17 +1006,10 @@ body:has(#scrim.speech) #legend {
     font-size: 17px;
   }
   #toast {
-    width: 88%;
-    font-size: 23px;
+    font-size: 19px;
   }
 }
 @media (max-width: 430px) {
-  #chart {
-    display: none;
-  }
-  #where {
-    text-align: right;
-  }
   #stick {
     left: 18px;
     bottom: 21px;
@@ -1134,9 +1196,6 @@ body:has(#scrim.speech) #legend {
   background: linear-gradient(90deg, transparent 47%, #130c0ab8 72%, #100907e6);
 }
 @media (max-width: 680px) and (orientation: portrait) {
-  body:has(#scrim.object .watching) #writingLab {
-    --field-alert-top: max(12px, env(safe-area-inset-top));
-  }
   #scrim.object:has(.watching) {
     background: linear-gradient(transparent 45%, #130c0ade 66%, #100907f2);
   }
@@ -1228,7 +1287,7 @@ body:has(#scrim.object) #hud {
 }
 @media (max-width: 405px) {
   #cameo {
-    display: none;
+    width: 34px;
   }
   header {
     top: 18px;
@@ -1269,64 +1328,21 @@ body:has(#scrim.object) #hud {
   }
 }
 
-#keepAct {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--milk);
-  background: linear-gradient(100deg, transparent 1%, #201613d1 16%, #201613e3);
-  padding: 5px 11px 5px 24px;
-  text-shadow: 0 1px 1px #170f0a;
-  line-height: 1.15;
-}
-#keepAct kbd {
-  font-size: 13px;
-  min-width: 20px;
-  padding: 2px 4px;
-  background: none;
-}
-#keepAct:hover {
-  color: var(--gold);
-}
-#keepAct {
-  position: absolute;
-  top: calc(var(--edge) + 108px);
-  left: var(--edge);
-  background: linear-gradient(100deg, #702e20f5, #391714e6);
-  border-block: 1px solid #d9ac69;
-  padding: 10px 16px;
-}
+/* The diamond over whoever the errand is about. */
 #finder {
   position: absolute;
   transform: translate(-50%, -100%);
-  font:
-    21px/1.24 Fell,
-    serif;
-  width: max-content;
-  max-width: min(342px, 75vw);
-  padding: 10px 19px 12px;
-  text-align: center;
-  box-shadow:
-    0px 4px 16px #1b0f0a55,
-    inset 0 0 0 3px #241b18,
-    inset 0 0 0 4px #c5855387;
-  background: #211a19ed;
-  color: #fff3d8;
-  border: 1px solid #e3b678;
+  color: #fada9a;
+  font-size: 23px;
+  text-shadow: 0 0 4px black;
   pointer-events: none;
 }
-/* What Will overhears in the street, in every place: one line under
-   the middle of the picture, the speaker's name first. */
+/* What Will overhears in the street, in every place, with the speaker's
+   name first. */
 #echo {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--edge) + 96px);
-  transform: translateX(-50%);
   max-width: 88vw;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   text-align: center;
+  text-wrap: balance;
   font:
     21px/1.3 Fell,
     serif;
@@ -1334,21 +1350,6 @@ body:has(#scrim.object) #hud {
   text-shadow:
     0 1px 2px #160d0b,
     0 1px 6px #24110f;
-  pointer-events: none;
-  transition: bottom 0.25s;
-}
-/* It moves up when a prompt, a warning or both need its place. */
-#hud:has(#use:not([hidden])) #echo {
-  bottom: calc(max(12.5%, calc(var(--edge) * 0.74 + 80px)) + 58px);
-}
-#hud:has(#houseActions button:not([hidden])) #echo {
-  bottom: calc(var(--house-row) + 58px);
-}
-#hud:has(#cue:not([hidden])) #echo {
-  bottom: calc(max(14%, 96px) + 54px);
-}
-#hud:has(#use:not([hidden])):has(#cue:not([hidden])) #echo {
-  bottom: calc(max(22%, 154px) + 54px);
 }
 #voice {
   display: inline;
@@ -1358,18 +1359,6 @@ body:has(#scrim.object) #hud {
   color: var(--gold);
   margin-right: 0.7em;
 }
-#finder {
-  box-shadow: none;
-  padding: 1px 9px;
-  color: #fada9a;
-  font-size: 23px;
-}
-#finder:not(.docked) {
-  background: none;
-  border: 0;
-  text-shadow: 0 0 4px black;
-}
-body.cheap:has(#scrim:not([hidden])) #toast,
 body.cheap:has(#scrim:not([hidden])) #where,
 body.cheap:has(#scrim:not([hidden])) #legend,
 body.cheap:has(#scrim.speech) #actions,
@@ -1441,33 +1430,9 @@ body:has(#scrim.playback) #hud {
   #echo {
     font-size: 18px;
   }
-  #keepAct {
-    top: 145px;
-    font-size: 16px;
-  }
 }
 @media (max-width: 600px), (pointer: coarse) {
-  #keepAct kbd {
-    display: none;
-  }
-  #keepAct {
-    top: 179px;
-    left: 14px;
-  }
   #echo {
-    font-size: 17px;
-    bottom: calc(var(--edge) + 150px);
-  }
-  #hud:has(#use:not([hidden])) #echo {
-    bottom: calc(max(26%, calc(154px + env(safe-area-inset-bottom))) + 54px);
-  }
-  #hud:has(#cue:not([hidden])) #echo {
-    bottom: 226px;
-  }
-  #hud:has(#use:not([hidden])):has(#cue:not([hidden])) #echo {
-    bottom: calc(max(34%, 219px) + 50px);
-  }
-  .cheap #use {
     font-size: 17px;
   }
   .shelves {
@@ -1475,9 +1440,6 @@ body:has(#scrim.playback) #hud {
   }
 }
 @media (max-height: 510px) {
-  #keepAct {
-    top: 95px;
-  }
   .notesList {
     max-height: 39vh;
   }
@@ -1554,12 +1516,6 @@ body[data-hold=''] .hasItem {
   #actionPad:not([hidden]) {
     display: flex;
   }
-  #hud #use {
-    bottom: max(26%, calc(154px + env(safe-area-inset-bottom)));
-    max-width: 98vw;
-    width: max-content;
-    white-space: normal;
-  }
 }
 @media (max-width: 1100px) {
   #legend {
@@ -1605,46 +1561,11 @@ body[data-hold=''] .hasItem {
     font-size: 15px;
   }
 }
-@media (max-height: 440px) {
-  #verbs {
-    top: 52px;
-  }
-}
-@media (max-height: 490px) {
-  #actionPad {
-    bottom: 68px;
-  }
-  #use {
-    bottom: max(18%, 70px);
-  }
-}
-@media (max-height: 490px) and (pointer: coarse), (max-height: 490px) and (max-width: 690px) {
-  #hud #use {
-    bottom: 125px;
-  }
-}
 @media (max-height: 490px), (max-width: 360px) {
   #actionPad button {
     width: 48px;
     height: 48px;
     font-size: 15px;
-  }
-}
-
-@media (max-width: 700px) {
-  body.cheap #toast {
-    top: clamp(170px, 22%, 208px);
-    font-size: 20px;
-    line-height: 1.15;
-    width: min(340px, 95%);
-    padding: 6px 18px;
-  }
-}
-@media (max-height: 520px) {
-  body.cheap #toast {
-    top: 16%;
-    width: 48%;
-    font-size: 18px;
   }
 }
 
@@ -3592,10 +3513,7 @@ body.nohints #panel .settings .status {
 #errand small { margin-bottom: .3em; font-size: .46em; }
 header[data-face='title'] #errand { visibility: hidden; }
 #cue {
-  position: absolute;
-  bottom: max(14%, 96px);
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
   max-width: 95vw;
   width: max-content;
   background: linear-gradient(90deg,transparent,#170e0ae8 10%,#170e0ae8 90%,transparent);
@@ -3605,7 +3523,6 @@ header[data-face='title'] #errand { visibility: hidden; }
   white-space: pre-wrap;
   text-align: center;
 }
-#hud:has(#use:not([hidden])) #cue { bottom: max(22%, 154px); }
 #cue i {
   position: absolute;
   bottom: 0;
@@ -3618,36 +3535,24 @@ header[data-face='title'] #errand { visibility: hidden; }
 #cue.danger { background: linear-gradient(90deg,transparent,#5b1714ee 10%,#5b1714ee 90%,transparent); }
 #cue.now { color: #ffe499; }
 @media (pointer:coarse), (max-width:690px) {
-  #cue { bottom: 175px; font-size: 16px; padding: 7px 20px; }
-  #hud:has(#thrust:not([hidden])) #cue { bottom: calc(221px + env(safe-area-inset-bottom)); }
-  #hud:has(#use:not([hidden])) #cue { bottom: max(34%, 219px); }
+  #cue { font-size: 16px; padding: 7px 20px; }
   #actionPad { max-width: 160px; flex-wrap: wrap; justify-content: flex-end; }
   #actionPad #cut { background-color: #802921eb; }
 }
 body:has(#survey.open) #writingLab { visibility: hidden; }
-body.swimming #writingLab, body.cheap #writingLab { --field-alert-top: max(15%, 88px); }
-body:has(#errand:not([hidden])) #writingLab { --field-alert-top: max(16%, 104px); }
-body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195px); }
 @media (max-width:520px) {
   #errand { max-width: 40vw; font-size: 16px; }
   #errand small { font-size: 8px; }
 }
-@media (max-height:500px) {
-  #cue, #hud:has(#use:not([hidden])) #cue, #hud:has(#thrust:not([hidden])) #cue { bottom: 16px; max-width: 53vw; font-size: 15px; }
-}
-
 #lockup:has(#errand:not([hidden])) #logotype { transition: none; }
 
 /* Will can see at a glance whether he has a clear opening. */
+#quarry { position: absolute; }
 #watchful, #quarry {
-  position: absolute;
   color: #ffe2a2;
   pointer-events: none;
 }
 #watchful {
-  top: calc(var(--edge) + 5px);
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   gap: 10px;
   width: max-content;
@@ -3660,6 +3565,7 @@ body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195p
 }
 #watchful[hidden], #watchful button[hidden] { display: none }
 #watchful svg {
+  flex: none;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -3679,6 +3585,7 @@ body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195p
 }
 #takings:not(:empty) {display:block;font-size:14px;color:#fff7df;margin-top:3px}
 #watchful button {
+  white-space:nowrap;
   border-left:1px solid #e7c8905c;
   color:#fff7df;
   padding:5px 5px 5px 11px;
@@ -3697,17 +3604,14 @@ body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195p
 #quarry .enamel {fill:#321a12}
 #quarry.danger .enamel {fill:#7d1e16}
 #quarry circle {stroke-width:.65}
-@media(max-width:1220px) {
-  #watchful {top:calc(var(--edge) + 80px)}
-}
 @media(pointer:coarse),(max-width:875px) {
-  #watchful {top:calc(var(--edge) + 113px);font-size:17px}
+  #watchful {font-size:17px}
   #watchful button {color:#ffe099; min-height:36px;}
   #watchful button kbd {display:none}
   #quarry {width:30px}
 }
 @media(max-height:510px) {
-  #watchful {top:54px;right:4px;left:auto;transform:none;padding:3px 14px;gap:5px;max-width:50%}
+  #watchful {padding:3px 14px;gap:5px}
   #watchful svg {width:26px}
   #watchful button {padding:3px 7px}
 }
@@ -3721,4 +3625,131 @@ body:has(#watchful:not([hidden])) #writingLab { --field-alert-top: max(25%, 195p
 .mix small a {
   color: inherit;
   text-decoration: underline;
+}
+
+/* Under a finger: one round button at the right thumb, with the words of the
+   prompt beside it (src/game/prompt.js). The jump and the rest stand over it. */
+#act {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 690px) {
+  #act:not([hidden]) {
+    display: block;
+    position: absolute;
+    right: max(16px, var(--edge));
+    bottom: calc(83px + env(safe-area-inset-bottom));
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    color: #ffe7b5a6;
+    border: 1px solid #fed88970;
+    background: #2a1813a8;
+    pointer-events: auto;
+    touch-action: manipulation;
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+  #act svg {
+    width: 36px;
+    height: 36px;
+    vertical-align: middle;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+  }
+  #act svg circle {
+    fill: currentColor;
+  }
+  #act.ready {
+    color: #2b1a10;
+    background: #f0cd8a;
+    border-color: #fff0cb;
+    box-shadow:
+      0 0 0 4px #1d120c80,
+      0 3px 14px #160d0b80;
+  }
+  #act:active {
+    transform: scale(0.95);
+  }
+  #act span {
+    position: absolute;
+    right: calc(100% + 9px);
+    top: 50%;
+    transform: translateY(-50%);
+    width: max-content;
+    max-width: min(300px, calc(100vw - 232px));
+    padding: 6px 8px 6px 20px;
+    text-align: right;
+    text-wrap: balance;
+    color: #fff6de;
+    font:
+      18px/1.16 Fell,
+      serif;
+    text-shadow:
+      0 1px 2px #160d0b,
+      0 0 8px #160d0b;
+    background: linear-gradient(90deg, transparent, #160d0b9c 34%, #160d0b5c);
+  }
+  #act span:empty {
+    display: none;
+  }
+  #use,
+  #notice {
+    display: none !important;
+  }
+  #actionPad {
+    right: max(16px, var(--edge));
+    bottom: calc(161px + env(safe-area-inset-bottom));
+  }
+  #below {
+    bottom: calc(228px + env(safe-area-inset-bottom));
+    max-width: 92vw;
+  }
+  #hud:has(#thrust:not([hidden])) #below {
+    bottom: calc(296px + env(safe-area-inset-bottom));
+  }
+  #ask {
+    min-height: 0;
+  }
+}
+@media (pointer: coarse), (max-width: 875px), (max-height: 490px) {
+  #above {
+    top: calc(var(--edge) + 113px);
+  }
+}
+@media (max-width: 690px) {
+  #above {
+    top: 112px;
+  }
+}
+@media (max-width: 560px) {
+  #hud:has(#hearts.show) #above {
+    top: 146px;
+  }
+}
+@media (max-height: 490px) {
+  #above {
+    top: 102px;
+    gap: 4px;
+    max-width: 56vw;
+  }
+}
+@media (max-height: 490px) and (pointer: coarse), (max-height: 490px) and (max-width: 690px) {
+  #act:not([hidden]) {
+    bottom: 62px;
+    width: 56px;
+    height: 56px;
+  }
+  #act span {
+    max-width: 210px;
+  }
+  #actionPad {
+    bottom: 128px;
+  }
+  #below,
+  #hud:has(#thrust:not([hidden])) #below {
+    bottom: 14px;
+    max-width: 50vw;
+  }
 }

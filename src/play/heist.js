@@ -71,7 +71,7 @@ export function magpie({ root, yard, recipe }, game) {
         ['Out to Bishopsgate Street', () => game.visit('helen', 'magpie')],
         ['Return to Will’s desk', () => game.visit('helen', 'desk')],
         [
-          'Read the commonplace book',
+          'Read the notebook',
           () => {
             game.close()
             g.writing.book()

@@ -1,5 +1,4 @@
-// The panels over the game: the toast, conversations, objects, records,
-// the guide, the travel book and the settings menu.
+// The panels over the game: conversations, objects, records, the guide, the travel book and the settings menu.
 import { lodgingsNote } from '../helens/home.js'
 import { walks, shops } from '../places/settlements.js'
 import { mixerHTML, wireMixer, readAloud, stopReading } from '../sound.js'
@@ -14,10 +13,11 @@ import { clock, reading } from '../world/clock.js'
 import { openRose } from '../rose/stage.js'
 import { releaseStick } from './input.js'
 import { restyle } from './camera.js'
+import { say } from './notices.js'
+export { say }
 
 export const guide = $('panel')
 export const skies = ['Clear', 'River mist', 'Rain']
-let toastUntil = 0
 // The words on show in a conversation, and whose mouth is saying them.
 export let spoken = null,
   speaker = null
@@ -38,15 +38,6 @@ let aloud = null
 
 export function roam() {
   document.body.classList.add('roam')
-}
-export function say(s) {
-  $('toast').textContent = s
-  $('toast').classList.add('on')
-  toastUntil = G.t + 2.3
-}
-// Take the toast down once its time is up.
-export function hideToast() {
-  if (G.t > toastUntil) $('toast').classList.remove('on')
 }
 export function close() {
   if ($('scrim').contains(document.activeElement)) document.activeElement.blur()
@@ -118,7 +109,7 @@ export function help() {
     `<p>${place.guide.text}</p>
  ${place.entries?.lots.length ? '<p>Try a latch with E. Shops open at seven in the morning, bakers at six. Both close at six in the evening. Alehouses stay open until midnight. To break a latch, pick up a barrel or pike with E, face the door and press Q. For a quiet way in, face the ledge above a window and press Space to catch it. Shimmy to the middle and press E. From the roof, C lowers you over the edge.</p>' : ''}
  <p>In a house, face a stair, ladder, window or roof hatch and use E when prompted. Look at a seat, chest or bed to use it. Lie down and choose sleep to end the day and recover your health. Move to get up.</p>
- <p>Take a loose object with E. Use Q to throw it or swing a log, and C to put it down. With empty hands, Q can overturn a table. When several things are close together, use the key beside the action you want.</p>
+ <p>Take a loose object with E. Use Q to throw it or swing a log, and C to put it down. With empty hands, Q can overturn a table. The screen names one key at a time, for the thing nearest to Will.</p>
  <p>Keep flames clear of cloth and wood. A burning log will hurt your hand. Smother a small fire up close or throw a full jug at it.</p>
  ${mixerHTML()}
  <div class="grid">${[
@@ -155,7 +146,7 @@ export function help() {
    ['T', 'Time of day'],
    ['G', 'Travel · The Magpie'],
    ['I', 'Will’s satchel & skills'],
-   ['N', 'Commonplace book'],
+   ['N', 'Notebook'],
    ['U', 'Muse'],
    ['Y', 'Day & Almanack'],
    ['J', 'St Helen’s'],
@@ -169,7 +160,7 @@ export function help() {
  ]
    .map(([k, s]) => '<div><b>' + k + '</b>' + s + '</div>')
    .join('')}</div>
- <p>Views on Bankside</p><div class="views">${['Lane', 'Inn', 'Stairs', 'Bridge view', 'Look back', fitting?.name || 'Will'].map((s, i) => '<button data-go="' + (i + 1) + '">' + (i + 1) + ' · ' + s + '</button>').join('')}</div>
+ <p>Views on Bankside</p><div class="views">${['Lane', 'Inn', 'Stairs', 'Bridge view', 'Look back', fitting?.name || 'Will'].map((s, i) => '<button data-go="' + (i + 1) + '">' + s + '</button>').join('')}</div>
  ${heard || read ? '<p>In mind &nbsp; ' + [heard ? 'A king at his own gate' : '', read ? 'A private word through a wall' : ''].filter(Boolean).join(' · ') + '</p>' : ''}`,
     [
       ...(place.heist ? [] : [['The Magpie · Players’ lodgings', () => visit('magpie')], ['Historical sources', place.guide.sources]]),
@@ -183,7 +174,7 @@ export function help() {
       ],
       ['Settings', () => menu()],
       ['Will’s satchel & skills', () => G.writing.open('person')],
-      ['Commonplace book', () => G.writing.book()],
+      ['Notebook', () => G.writing.book()],
       ['Write with the Muse', () => G.writing.open('scope')],
       ['Will’s day & Almanack', () => G.writing.open('day')],
       ['Enter the Rose ↗', toRose],
@@ -272,14 +263,14 @@ export function menu(tab) {
   openSettings({
     display,
     close,
-    say,
+    say: (s) => say(s, { now: true }),
     panel: guide,
     tab,
     apply: applySettings,
     preview,
     follow(label) {
       G.first = false
-      say(label)
+      say(label, { now: true })
     },
     scene: {
       now: () => ({ period: G.period, held: clock.held !== null, weather: G.weather }),
@@ -370,11 +361,11 @@ export function record(item, object = false) {
 export function atlas() {
   const { city, seed } = G
   const entries = [
-    ['bank', 'Bankside', '1', ['The Crow', 'Water stairs']],
-    ...Object.entries(walks).map(([id, r], i) => [
+    ['bank', 'Bankside', '', ['The Crow', 'Water stairs']],
+    ...Object.entries(walks).map(([id, r]) => [
       id,
       r.name,
-      id === 'helen' ? 'J' : id === 'windsor' ? '4 h' : id === 'magpie' ? '↗' : String((i + 7) % 10),
+      id === 'windsor' ? '4 h' : '',
       r.shops.map((k) => shops[k]),
     ]),
   ]
@@ -391,7 +382,7 @@ export function atlas() {
   const rows = entries
     .map(
       ([id, name, key, rooms], i) => `<div class="route ${G.place.id === id ? 'here' : ''}">
- <button data-id="${id}"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="${seals[i]}"/></svg><span>${name}</span><kbd>${key}</kbd></button>
+ <button data-id="${id}"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="${seals[i]}"/></svg><span>${name}</span>${key && `<kbd>${key}</kbd>`}</button>
  <div>${rooms.map((s, j) => `<button data-id="${id}" data-room="${j}">${s}</button>`).join('')}</div></div>`,
     )
     .join('')
@@ -428,7 +419,7 @@ export function atlas() {
         'evidence',
         'October 1593',
         'Begin again',
-        '<p>This restarts the walk for this layout. Your Commonplace Book, Almanack, plays and saved gestures remain.</p>',
+        '<p>This restarts the walk for this layout. Your notebook, Almanack, plays and saved gestures remain.</p>',
         [
           [
             'Start a new morning',

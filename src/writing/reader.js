@@ -47,12 +47,14 @@ const sections = {
   ...Object.fromEntries(categories.map((c) => ['subject-' + c, cap(c)])),
   star: 'Favourites',
 }
+// Search and filters come in once there is something to search.
+const many = 20
 const orderings = {
+  rare: 'Best first',
   recent: 'Newest',
   early: 'Oldest',
   title: 'A to Z',
   place: 'By place',
-  rare: 'Most valuable',
   kind: 'By kind',
 }
 const symbols = {
@@ -130,22 +132,15 @@ export function entries(book, { section, sort, search }) {
   return rows
 }
 
+// What the one filter offers, before the subjects and the themes.
 const topics = {
-  all: 'All',
-  voice: 'Voices',
+  all: 'Everything',
+  voice: 'Overheard',
   tune: 'Tunes',
   gesture: 'Gestures',
-  world: 'World',
-  ideas: 'Ideas',
-  evidence: 'Evidence',
-}
-const labels = {
-  ...sections,
-  all: 'Inspirations',
-  voice: 'Overheard',
   world: 'People & places',
-  ideas: 'Ideas & readings',
-  evidence: 'Evidence',
+  ideas: 'Papers & notes',
+  evidence: 'Sources',
 }
 const prefKey = 'sit-reader-display-v1'
 function preferences() {
@@ -183,7 +178,7 @@ function bibliography() {
     })),
   ]
 }
-const listState = (section) => ({ section, search: '', sort: 'recent', offset: 0 })
+const listState = (section) => ({ section, search: '', sort: 'rare', offset: 0 })
 const glyph = (e) =>
   engraving(
     { snail: 'snail', parrot: 'parrot', knight: 'sword', daisies: 'daisies', chest: 'chest' }[e.id] ||
@@ -236,7 +231,7 @@ export function createReader({
   const selected = () => rows.findIndex(({ e }) => e.id === chosen)
   const isEvidence = () => current.section === 'evidence'
   function settings() {
-    return `<hr><h3>Commonplace book &amp; Almanack</h3><div class="tools">
+    return `<hr><h3>Notebook &amp; Almanack</h3><div class="tools">
    <label>Entry details<select id="detailStyle"><option value="plain">Dark overlay</option><option value="paper" ${prefs.detail === 'paper' ? 'selected' : ''}>Paper leaf</option></select></label>
    <label>Motion<select id="leafMotion">${Object.entries({
      turn: 'Turn pages',
@@ -295,36 +290,23 @@ export function createReader({
   const option = (k, v, value) =>
     `<option value="${esc(k)}" ${k === value ? 'selected' : ''}>${esc(v)}</option>`
   function heading() {
-    const counts = Object.keys(topics).filter((k) => k !== 'evidence' || getState().settings.learn)
-    const label = labels[current.section] || current.section.slice(4)
-    const district = host.live().district?.recipe?.name || 'London'
-    const tabs = counts
-      .map((k) => {
-        const count = k === 'evidence' ? evidence.length : book().filter((e) => inSection(e, k)).length
-        const type = { voice: 'words', ideas: 'leaves', gesture: 'moves', evidence: 'sources' }[k] || k
-        return mark(
-          'shelf',
-          topics[k],
-          `${topics[k]} <em>${count}</em>`,
-          `data-shelf="${type}" data-tab="${k}" aria-pressed="${k === current.section}"`,
-        )
-      })
-      .join('')
-    return `<div class="cb-head">
-   <div><div class="cb-kicker">${esc(district)} &nbsp; · &nbsp; Commonplace book</div><h1>${esc(label)}</h1></div>
-   <div class="cb-controls">${button('settings', svg('sliders'), '', 'title="Settings" aria-label="Settings"')}${button('exit', svg('cross'), '', 'title="Return to London" aria-label="Close commonplace book"')}</div>
-  </div>
-  <div class="cb-tabs" aria-label="Sections">${tabs}</div>
-  ${isEvidence() ? '' : `<div class="cb-tiers">${tiers.map((t) => `<button data-rank="${t}" aria-pressed="${current.only === t}">${marks[t]} ${rankNames[t]} <em></em></button>`).join('')}</div>`}
-  <div class="cb-filter">
-    <label>${svg('search')}<input type="search" placeholder="Search ${isEvidence() ? 'sources' : 'entries'}" aria-label="Search entries" spellcheck="false" value="${esc(current.search)}"></label>
-    <label title="Filter by type or theme">${svg('book')}<select data-field="section" aria-label="Type or theme">${filterOptions()}</select></label>
-    <label title="Sort entries">${svg('sort')}<select data-field="sort" aria-label="Sort entries">${Object.entries(
-      orderings,
-    )
+    const evidence = isEvidence()
+    const filters =
+      evidence || book().length >= many || current.section !== 'all' || current.search
+        ? `<div class="cb-filter">
+    <label>${svg('search')}<input type="search" placeholder="Search" aria-label="Search ${evidence ? 'the sources' : 'your notebook'}" spellcheck="false" value="${esc(current.search)}"></label>
+    <label title="Show"><select data-field="section" aria-label="Show">${filterOptions()}</select></label>
+    <label title="Order"><select data-field="sort" aria-label="Order">${Object.entries(orderings)
+      .filter(([k]) => !evidence || k !== 'rare')
       .map(([k, v]) => option(k, v, current.sort))
       .join('')}</select></label>
   </div>`
+        : ''
+    return `<div class="cb-head">
+   <h1>${evidence ? 'Sources' : 'Notebook'} <span class="cb-status" aria-live="polite"></span></h1>
+   <div class="cb-controls">${button('settings', svg('sliders'), '', 'title="Settings" aria-label="Settings"')}${button('exit', svg('cross'), '', 'title="Return to London" aria-label="Close the notebook"')}</div>
+  </div>
+  ${filters}`
   }
   function row({ e, i }, j) {
     const voice = e.kind === 'voice'
@@ -341,51 +323,48 @@ export function createReader({
               ? e.source
               : [sections[e.kind], e.title !== e.place ? e.place : ''].filter(Boolean).join(' · ')
     const text = voice ? '“' + e.text + '”' : e.title
-    return `<button class="cb-row" data-level="${tier(e)}" aria-pressed="${show && e.id === chosen}" data-pos="${j}" ${isEvidence() ? '' : 'data-do="memory:' + i + '"'}><small>${e.star ? '★ ' : ''}${tier(e) === 'ordinary' ? '' : marks[tier(e)] + ' ' + rankNames[tier(e)] + ' · '}${esc(label)}</small><span>${esc(text)}</span>${svg('next')}</button>`
+    return `<button class="cb-row" data-level="${tier(e)}" aria-pressed="${show && e.id === chosen}" data-pos="${j}" ${isEvidence() ? '' : 'data-do="memory:' + i + '"'}><small>${e.star ? '★ ' : ''}${current.sort === 'rare' || tier(e) === 'ordinary' || isEvidence() ? '' : marks[tier(e)] + ' ' + rankNames[tier(e)] + ' · '}${esc(label)}</small><span>${esc(text)}</span>${svg('next')}</button>`
   }
+  // One list. By default the best come first, under the name of their rank.
   function list() {
     const el = $('.cb-list')
     rows = entries(isEvidence() ? evidence : book(), current)
-    for (const btn of dom.querySelectorAll('[data-rank]')) {
-      const key = btn.dataset.rank
-      btn.setAttribute('aria-pressed', String(key === current.only))
-      btn.querySelector('em').textContent = rows.filter(({ e }) => tier(e) === key).length
+    let rank = ''
+    const head = ({ e }) => {
+      if (current.sort !== 'rare' || isEvidence() || tier(e) === rank) return ''
+      rank = tier(e)
+      return `<h2 class="cb-rank" data-level="${rank}">${marks[rank] ? '<b>' + marks[rank] + '</b> ' : ''}${rankNames[rank]}</h2>`
     }
-    if (current.only && !isEvidence()) rows = rows.filter(({ e }) => tier(e) === current.only)
+    const city = host.live().city
+    const more =
+      current.section === 'gesture' && city && host.live().heard?.clips.saved.length
+        ? mark('export', 'Download gestures', 'Save gestures ↓', 'class="cb-more"')
+        : current.section === 'ideas' && city
+          ? mark('trail', 'Find the White Greyhound', 'White Greyhound ↗', 'class="cb-more"')
+          : ''
     el.innerHTML =
-      rows.map(row).join('') ||
-      `<div class="cb-empty">${engraving('quill')}<p>${current.search ? 'No entries match this search.' : current.section === 'tune' ? 'Listen to the singers in Cheapside or buy the ballad of two wives at the bookstall by St Paul’s.' : current.section === 'gesture' ? 'Keep a reaction with K after bumping shoulders in Cheapside.' : current.section === 'voice' ? 'Stop by two people who are talking and press F, or keep a line when you speak to someone.' : 'Nothing collected here yet.'}</p>${mark('clear', 'Show all entries', 'Show all entries')}</div>`
+      (rows.map((r, j) => head(r) + row(r, j)).join('') ||
+        (book().length || isEvidence()
+          ? `<div class="cb-empty"><p>Nothing like that here.</p>${mark('clear', 'Show everything', 'Show everything')}</div>`
+          : `<div class="cb-empty">${engraving('snail')}<p>Nothing yet. When something glows, go up to it and ${matchMedia('(pointer: coarse)').matches ? 'tap the eye' : 'press F'}.</p></div>`)) + more
     el.scrollTop = current.offset
     if (show && selected() < 0) {
       show = false
       chosen = null
     }
-    // On the whole list, how many things he has looked at and talks he has heard.
-    const count = (test, one, many) => { const n = book().filter((e) => test.test(e.id)).length; return n ? ' · ' + n + ' ' + (n === 1 ? one : many) : '' }
-    $('.cb-status').textContent = rows.length + (rows.length === 1 ? ' entry' : ' entries') +
-      (current.section === 'all' && !current.search && !current.only ? count(/^look-/, 'thing noticed', 'things noticed') + count(/^(talk-|whisper$)/, 'talk overheard', 'talks overheard') : '')
+    const n = rows.length
+    $('.cb-status').textContent = n ? n + (isEvidence() ? '' : n === 1 ? ' idea' : ' ideas') : ''
   }
-  function topicsBar() {
-    const city = host.live().city
-    const tab = current.section,
-      canExport = city && host.live().heard?.clips.saved.length
-    return `<div class="cb-context">
-   <span class="cb-status" aria-live="polite"></span>
-   ${tab === 'gesture' && canExport ? mark('export', 'Download gestures', 'Save gestures ↓') : tab === 'ideas' && city ? mark('trail', 'Find the White Greyhound', 'White Greyhound ↗') : city ? mark('story', 'The ballad and the purse', 'The ballad and the purse') : ''}
-   ${button('go:day', svg('clock') + ' ' + time(), '', 'title="Will’s day · Sleep until morning"')}</div>
-   <div class="cb-footer">
-    ${button('note', engraving('quill') + 'New note')}
-    ${button('go:plays', engraving('hand') + 'Open Muse')}
-    ${button('almanack', '✧ Almanack')}
+  const footer = () => `<div class="cb-footer">
+    ${button('note', 'New note')}
+    ${button('go:plays', 'Muse')}
+    ${button('almanack', 'Almanack')}
+    ${button('go:day', svg('clock') + ' ' + time(), '', 'title="Will’s day · Sleep until morning"')}
    </div>`
-  }
   function drawIndex() {
     $('.cb-index').innerHTML =
-      heading() + '<div class="cb-list" aria-label="Commonplace entries"></div>' + topicsBar()
+      heading() + '<div class="cb-list" aria-label="Ideas"></div>' + footer()
     list()
-    const tabs = $('.cb-tabs'),
-      active = tabs.querySelector('[aria-pressed=true]')
-    if (active) tabs.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth - tabs.clientWidth)
     const items = $('.cb-list')
     items.onscroll = () => {
       current.offset = items.scrollTop
@@ -466,7 +445,7 @@ export function createReader({
     side.classList.toggle('leaf', paper)
     side.innerHTML = `<canvas class="cb-binding" aria-hidden="true"></canvas><div class="cb-inner">
   <div class="cb-leafbar">
-   ${mark('back', 'Close details', svg('prev') + (returning() ? '<span>Muse</span>' : '<span>Index</span>'))}
+   ${mark('back', 'Close details', svg('prev') + (returning() ? '<span>Muse</span>' : '<span>Notebook</span>'))}
    <div class="cb-controls">
     ${isEvidence() ? '' : button('star', svg('star'), 'cb-fav', 'aria-label="Favourite" aria-pressed="' + !!e.star + '" title="Favourite"')}
     ${mark('format', paper ? 'Use dark overlay' : 'Use a paper leaf', paper ? svg('moon') : svg('book'))}
@@ -475,7 +454,7 @@ export function createReader({
   </div>
   <article class="cb-text detail" aria-live="polite" tabindex="0">
     <div class="cb-print">${!isEvidence() && getState().settings.learn ? button('read:art', picture, '', 'title="About the illustration" aria-label="About the illustration"') : picture}</div>
-    <div class="cb-kicker">${esc([isEvidence() ? 'Evidence' : marks[tier(e)] + ' ' + rankNames[tier(e)], isEvidence() ? '' : subjects(e).map(cap).join(' · '), e.place].filter(Boolean).join(' · '))}</div>
+    <div class="cb-kicker">${esc([isEvidence() ? 'Source' : (marks[tier(e)] + ' ' + rankNames[tier(e)]).trim(), isEvidence() ? '' : subjects(e).map(cap).join(' · '), e.place].filter(Boolean).join(' · '))}</div>
     <h2>${esc(e.title)}</h2>
     ${e.kind === 'tune' ? button('listen', '▶ Listen', 'cb-listen', 'aria-pressed="false"') : ''}
     ${e.quote ? '<blockquote>' + esc(e.quote) + '</blockquote>' : ''}
@@ -535,7 +514,7 @@ export function createReader({
       return true
     }
     if (evt.key === '/' && !short()) {
-      $('.cb-filter input').focus()
+      $('.cb-filter input')?.focus()
       return true
     }
     if (['n', 'N', 'l', 'L'].includes(evt.key)) {
@@ -550,7 +529,7 @@ export function createReader({
   function mount(app, enter) {
     if (!getState().settings.learn && isEvidence()) browse('all')
     if (enter && show && chosen !== memory()?.id) show = false
-    app.innerHTML = `<style>${style}</style><div class="cb" role="dialog" aria-label="Commonplace book" aria-modal="true">
+    app.innerHTML = `<style>${style}</style><div class="cb" role="dialog" aria-label="Notebook" aria-modal="true">
   <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>${library}</defs></svg>
   <div class="cb-index"></div><section class="cb-side"></section></div>`
     dom = app.querySelector('.cb')
@@ -580,16 +559,7 @@ export function createReader({
         return
       }
       const action = b.dataset.leaf
-      if (b.dataset.rank) {
-        current.only = current.only === b.dataset.rank ? '' : b.dataset.rank
-        current.offset = 0
-        show = false
-        list()
-        detail()
-        sound('filter')
-        return
-      }
-      if (['format', 'tag', 'shelf', 'clear'].includes(action)) sound('filter')
+      if (['format', 'tag', 'clear'].includes(action)) sound('filter')
       if (b.dataset.do === 'star') {
         evt.stopPropagation()
         const e = memory()
@@ -619,8 +589,7 @@ export function createReader({
         detail()
       }
       if (action === 'tag') flip('tag-' + normal(b.dataset.term))
-      if (action === 'shelf') flip(b.dataset.tab)
-      if (['export', 'story', 'trail', 'replay'].includes(action)) cityAction(action, memory())
+      if (['export', 'trail', 'replay'].includes(action)) cityAction(action, memory())
     })
     dom.addEventListener('input', (evt) => {
       if (evt.target.type !== 'search') return

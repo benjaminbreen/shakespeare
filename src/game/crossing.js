@@ -16,7 +16,6 @@
 // established (src/south/Route.md).
 import { G } from './session.js'
 import { visit, toBank } from './travel.js'
-import { say } from './panels.js'
 import { board } from '../places/bankside.js'
 
 // Is Will on the water between the two shores.
@@ -31,6 +30,5 @@ export function cross(to) {
     board('in')
   } else {
     visit('city', 'stairs')
-    say('Paul’s Wharf')
   }
 }

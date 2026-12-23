@@ -36,26 +36,29 @@
 <button id="cog" title="Settings (O)" aria-label="Settings"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.4"/><path d="M13.6 3.5h4.8l.8 3.6 2.9 1.2 3.1-2 3.4 3.4-2 3.1 1.2 2.9 3.6.8v4.8l-3.6.8-1.2 2.9 2 3.1-3.4 3.4-3.1-2-2.9 1.2-.8 3.6h-4.8l-.8-3.6-2.9-1.2-3.1 2-3.4-3.4 2-3.1-1.2-2.9-3.6-.8v-4.8l3.6-.8 1.2-2.9-2-3.1 3.4-3.4 3.1 2 2.9-1.2Z" transform="translate(2.6 2.6) scale(.84)"/></svg></button>
 <button id="folio" title="Field guide (H)" aria-label="Guide and historical sources"><svg viewBox="0 0 32 32"><path d="M16 9Q9 5 3 7v18q6-2 13 2 7-4 13-2V7q-6-2-13 2v18M6 11l7 1m-7 3 7 1m-7 3 4 .6m9-7 7-1m-7 5 7-1m-7 5 5-1"/></svg></button>
 </nav>
-<section id="where"><button id="chart" title="Map of the walk" aria-label="Map of the walk"><canvas id="glass" width="2" height="2" aria-hidden="true"></canvas><svg viewBox="-44 -44 88 88" aria-hidden="true"><g id="compass"></g><circle r="2.6" fill="#ffdb8d"/></svg></button>
+<section id="where"><button id="chart" title="Map of the walk" aria-label="Map of the walk"><canvas id="glass" width="2" height="2" aria-hidden="true"></canvas><svg viewBox="-44 -44 88 88" aria-hidden="true"><g id="compass"></g><path id="lead" fill="#ffdb8d" stroke="#3a2415" stroke-width="1" d="M0 -43L4.4 -37 0 -31 -4.4 -37Z" visibility="hidden"/><circle r="2.6" fill="#ffdb8d"/></svg></button>
 <div><div id="place">Bankside</div><small><span id="county">London</span> &nbsp; · &nbsp; October 1593</small></div></section>
 <div id="legend">
 <div id="moves"><span data-learn="walk"><kbd>WASD</kbd>Walk</span><span data-learn="look"><kbd>Drag</kbd>Look</span><span data-learn="run"><kbd>Shift</kbd>Run</span><span data-learn="jump"><kbd>Space</kbd>Jump</span></div>
-<div id="verbs"><span class="hasItem"><kbd>Q</kbd><b id="verb">Swing</b></span><span class="hasItem"><kbd>C</kbd>Drop</span><button id="streetNotes" title="Commonplace book (N)" aria-label="Commonplace book"><kbd>N</kbd>Book <span id="scraps">0</span></button><button id="whistle" title="Whistle for Patch (X)"><kbd>X</kbd>Whistle</button></div>
+<div id="verbs"><span class="hasItem"><kbd>Q</kbd><b id="verb">Swing</b></span><span class="hasItem"><kbd>C</kbd>Drop</span><button id="streetNotes" title="Notebook (N)" aria-label="Notebook"><kbd>N</kbd>Notebook <span id="scraps"></span></button><button id="whistle" title="Whistle for Patch (X)"><kbd>X</kbd>Whistle</button></div>
 </div>
 <div id="mark" hidden aria-hidden="true"><svg viewBox="-22 -22 44 44"><circle r="10.5"/><path d="M-4.2 -14.5L0 -20.5L4.2 -14.5Z"/></svg></div>
-<div id="toast" aria-live="polite"></div><div id="echo" aria-live="polite" hidden><small id="voice"></small><span id="words"></span></div><button id="use" hidden></button>
-<div id="cheap" hidden>
- <div id="finder" hidden></div>
- <button id="keepAct" hidden><kbd>K</kbd> Keep · <span id="movement"></span></button>
- </div>
-<div id="lip" hidden></div>
+<div id="above">
 <div id="watchful" hidden>
 <svg viewBox="0 0 54 34" aria-hidden="true"><path d="M4 17 Q27 -7 50 17 Q27 41 4 17Z"/><circle cx="27" cy="17" r="8"/><circle cx="27" cy="17" r="3" fill="currentColor"/><path d="M27 3V0 M15 6L12 2 M39 6L42 2 M15 28L12 32 M39 28L42 32 M27 31V34"/></svg>
 <div><span id="attention"></span><span id="takings"></span><i></i></div>
 <button id="pebble"><kbd>Q</kbd><span>Throw pebble</span></button>
 </div>
+<div id="toast" aria-live="polite"></div>
+</div>
+<div id="below">
+<div id="echo" aria-live="polite" hidden><small id="voice"></small><span id="words"></span></div>
+<div id="ask"><div id="cue" hidden><span></span><i hidden></i></div><button id="use" hidden></button></div>
+</div>
+<div id="cheap" hidden><div id="finder" hidden>◆</div></div>
+<div id="lip" hidden></div>
 <div id="quarry" hidden><svg viewBox="0 0 40 50" aria-hidden="true"><path class="enamel" d="M20 2C30 2 37 10 37 19C37 32 26 33 20 47C14 33 3 32 3 19C3 10 10 2 20 2Z"/><circle cx="20" cy="19" r="14"/><path id="token"></path></svg></div>
-<div id="cue" hidden><span></span><i hidden></i></div>
+<button id="act" aria-label="Look about"><span></span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16Q16 0 30 16 16 32 2 16Z"/><circle cx="16" cy="16" r="4.6"/></svg></button>
 <div id="actionPad" hidden>
 <button id="cut" hidden>Cut</button><button id="thrust" hidden>Lunge</button><button id="defend" hidden>Parry</button>
 <button id="putDown" class="hasItem" aria-label="Put down">Drop</button>

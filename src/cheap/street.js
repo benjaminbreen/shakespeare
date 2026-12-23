@@ -4,7 +4,7 @@ import * as T from 'three'
 import { waterBearer } from '../west/water.js'
 import { looseSheet } from '../west/sheet.js'
 import { pose, performer } from '../lab/performance.js'
-import { DT, delta, gestures, clamp } from '../lab/encounter.js'
+import { DT, gestures, clamp } from '../lab/encounter.js'
 import { notebook, pack, readFrame } from '../lab/memories.js'
 import { city } from './clock.js'
 import { heightAt } from '../world/ground.js'
@@ -17,7 +17,7 @@ import { S } from '../settings.js'
 import { town } from '../town/index.js'
 import { quarterOf } from '../london/city.js'
 import { limitsFor, inside } from '../world/limits.js'
-const { sin, cos, hypot, abs, min, max, atan2 } = Math
+const { sin, cos, hypot, min, max, atan2 } = Math
 const $ = (id) => document.getElementById(id)
 const esc = (s) =>
   String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
@@ -45,9 +45,13 @@ export function journal(say, clips = notebook(() => {}, say)) {
     leaves: [],
     lines: [],
     clips,
+    // What has been said to him. `kept` marks what he chose to remember, and
+    // only that goes on into the Notebook (src/writing/street.js).
     save(s, q) {
-      if (!records[q.source] || this.lines.some((r) => r.line === q.line)) return
-      this.lines.unshift({ name: s.name, title: s.title, line: q.line, source: q.source })
+      const said = this.lines.find((r) => r.line === q.line)
+      if (!records[q.source] || (said && (said.kept || !q.kept))) return
+      if (said) this.lines.splice(this.lines.indexOf(said), 1)
+      this.lines.unshift({ name: s.name, title: s.title, line: q.line, source: q.source, ...(q.kept && { kept: 1 }) })
       this.lines.length = Math.min(64, this.lines.length)
     },
   }
@@ -59,9 +63,7 @@ export function journal(say, clips = notebook(() => {}, say)) {
 export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket) {
   const { say, display, close } = ui
   const { clips } = book
-  let film = null,
-    selectTime = -99,
-    bumped = ''
+  let film = null
   const coin = purse()
   const marketLimits = limitsFor('city')
   const people = town({
@@ -74,14 +76,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       memories: book.memories,
       solids: place.blocks,
       hear: (s, q) => book.save(s, q),
-      record: (a) => clips.record(a),
-      hit(sim, e) {
-        const s = sim.people[e.source]
-        clips.meet(sim, { ...e, cheapside: s.name })
-        selectTime = sim.clock
-        bumped = gestures[e.kind][0]
-        people.effect('bump', s)
-      },
+      hit: (sim, e) => people.effect('bump', sim.people[e.source]),
       announce: say,
     }),
     // Where Will may walk on past the edge of the market's rectangle.
@@ -117,7 +112,6 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       },
       warped() {
         clips.reset()
-        selectTime = -99
       },
       step() {
         const was = tabby.c?.state
@@ -183,13 +177,10 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
   const effect = people.effect
   const pane = $('cheap'),
     sign = $('finder'),
-    job = $('hue'),
-    collect = $('keepAct')
+    job = $('hue')
   pane.hidden = false
   document.body.classList.add('cheap')
-  $('streetNotes').onclick = () => notes()
   $('whistle').onclick = () => world.whistle()
-  collect.onclick = keep
   const inWest = () => will.z < -19 && score.stage !== 'return'
   job.onclick = () => (inWest() ? bookTrail() : brief())
   // Will has left the City by the river, or come back. While he is away
@@ -244,7 +235,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     pane.hidden = on
     document.body.classList.toggle('cheap', !on)
     if (!on) caption()
-    else sign.hidden = collect.hidden = true
+    else sign.hidden = true
     people.leave(on)
   }
   function speak(s, line, choices, source = chat[s.name][0]) {
@@ -482,12 +473,6 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       )
     } else speak(s, welcome + line, choices)
   }
-  function keep() {
-    if (clips.latest && !clips.latest.keeping && sim.clock - selectTime < 8.6) {
-      clips.collect()
-      effect('pen', will)
-    }
-  }
   function file() {
     const data = new Blob([JSON.stringify(clips.saved.map(pack))], { type: 'application/json' })
     const a = document.createElement('a')
@@ -525,13 +510,12 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
               '<p>' + idea + '</p><p class="aside">An imagined use for the phrase in the dedication.</p>',
               [
                 [
-                  'Keep in my commonplace book',
+                  'Write it in my notebook',
                   () => {
                     if (!book.leaves.some((q) => q.kind === kind))
                       book.leaves.push({ kind, idea, source: 'dedication', id: 'greyhound.' + kind })
                     close()
                     effect('pen', will)
-                    say(kind + ' saved · N opens the commonplace book')
                   },
                 ],
                 ['Try another use', () => dedication(apprentice)],
@@ -586,10 +570,9 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
         [
           'Remember these words',
           () => {
-            book.save({ name: 'Adam Hill', title: 'Sermon at Paul’s Cross' }, { line, source: 'hill' })
+            book.save({ name: 'Adam Hill', title: 'Sermon at Paul’s Cross' }, { line, source: 'hill', kept: true })
             close()
             effect('pen', will)
-            say('A sermon kept · N opens the commonplace book')
           },
         ],
         ['The printed sermon', () => evidence('hill')],
@@ -612,7 +595,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
         credit +
         ' ↗</a></div>',
       [
-        ['Back to the commonplace book', () => notes()],
+        ['Back to the notebook', () => notes()],
         ['Return to the street', close],
       ],
     )
@@ -703,25 +686,10 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     projection.set(s.x, h, s.z).project(cam)
     const x = ((1 + projection.x) * innerWidth) / 2,
       y = ((1 - projection.y) * innerHeight) / 2
-    const side = el.offsetWidth / 2 + 13
-    const crowding =
-      (y > innerHeight * 0.38 && Math.abs(x - innerWidth * 0.5) < el.offsetWidth * 0.5 + 63) ||
-      (x > innerWidth - 185 && y < 246)
-    const dock =
-      crowding ||
-      projection.z > 1 ||
-      projection.z < 0 ||
-      x < -15 ||
-      x > innerWidth + 15 ||
-      y < el.offsetHeight + 23 ||
-      y > innerHeight * 0.77
-    el.classList.toggle('docked', dock)
-    el.style.left = (dock ? innerWidth / 2 : clamp(x, side, innerWidth - side)) + 'px'
-    el.style.top =
-      (dock
-        ? innerHeight * (innerWidth < 600 ? 0.703 : 0.738)
-        : clamp(y, el.offsetHeight + 16, innerHeight * 0.68)) + 'px'
-    return !dock
+    if (projection.z > 1 || projection.z < 0 || x < 20 || x > innerWidth - 20 || y < 90 || y > innerHeight * 0.77) return false
+    el.style.left = x + 'px'
+    el.style.top = y + 'px'
+    return true
   }
   // Whoever or whatever the errand leads to at this moment, or nothing.
   function goal() {
@@ -778,25 +746,8 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
       will.y > 0.6 ||
       (world.period > 0 && target === sim.byName.James) ||
       distance(will, target) < 2.13
-    if (!sign.hidden) {
-      const ok = anchor(sign, target, paper ? target.y + 0.39 : target === world.dog ? 0.75 : 2.19, cam)
-      const angle = delta(atan2(target.x - will.x, will.z - target.z), ui.heading())
-      sign.textContent = ok
-        ? '◆'
-        : (abs(angle) > 2.36 ? '↶' : angle < 0 ? '‹' : '›') + ' ' + goalName(target)
-      if (!ok) {
-        sign.style.top = '33%'
-        sign.style.left =
-          clamp(
-            innerWidth * 0.5 + Math.sign(angle) * Math.min(153, innerWidth * 0.295),
-            63,
-            innerWidth - 63,
-          ) + 'px'
-      }
-    }
-    collect.hidden = !clips.latest || clips.latest.keeping || sim.clock - selectTime >= 8.6
-    if (!collect.hidden) $('movement').textContent = bumped
-    $('scraps').textContent = ui.countNotes() ?? 0
+    // Out of view it is the compass that says which way (src/game/map.js).
+    if (!sign.hidden) sign.hidden = !anchor(sign, target, paper ? target.y + 0.39 : target === world.dog ? 0.75 : 2.19, cam)
     return s
   }
   function debug() {
@@ -841,7 +792,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     people.dispose()
     life.dispose()
     pane.hidden = true
-    for (const el of [job, $('streetNotes'), $('whistle'), collect]) el.onclick = null
+    for (const el of [job, $('whistle')]) el.onclick = null
     document.body.classList.remove('cheap')
   }
   return {
@@ -860,7 +811,6 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     near: people.near,
     actorFor: people.actorFor,
     talkTo: people.talkTo,
-    keep,
     notes,
     leave,
     apart: people.apart,

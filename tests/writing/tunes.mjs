@@ -100,9 +100,9 @@ try {
   const performing = () => page.evaluate(() => window.soundCheck().performing)
   const click = (cmd) => el('[data-do="' + cmd + '"]').first().click()
   await page.goto(url.href, { timeout: 60000 })
-  await el('[data-tab=tune]').click()
-  assert.equal(await el('.cb-row').count(), 2)
-  await el('.cb-row').first().click()
+  const airs = el('.cb-row').filter({ hasText: /tune/i })
+  assert.equal(await airs.count(), 2)
+  await airs.first().click()
   await click('listen')
   await page.waitForFunction(() => window.soundCheck().events.some((e) => e.event === 'tune' && e.id === 'pawn'))
   assert.equal(await performing(), 'pawn')
@@ -176,7 +176,7 @@ try {
   assert.equal(bought.kind, 'tune')
   assert.equal(bought.place, 'Paul’s Churchyard')
   assert.deepEqual(errors, [])
-  console.log('Bought the printed song from Ruth and kept Greensleeves in the Commonplace Book.')
+  console.log('Bought the printed song from Ruth and kept Greensleeves in the Notebook.')
 } finally {
   await browser.close()
 }

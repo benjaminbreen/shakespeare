@@ -20,7 +20,6 @@ export function clipKey(m) {
 export function street({ host, field, has, collect, open, active, record, save, pick }) {
   const first = new URLSearchParams(location.search).get('writing') || document.body.dataset.writing
   let frames = 0,
-    oldDistrict,
     oldPlace,
     oldRide = false,
     oldStage,
@@ -87,8 +86,10 @@ export function street({ host, field, has, collect, open, active, record, save, 
     const initial = oldBook !== book
     if (!initial && lines[0] === voice && leaves.at(-1) === leaf && clips[0] === clip) return
     let changed = false
+    // What the street says in passing is not kept. A line he chose to
+    // remember is.
     if (initial || lines[0] !== voice) {
-      for (const q of lines.slice().reverse()) if (syncLine(q)) changed = true
+      for (const q of lines.slice().reverse()) if (q.kept && syncLine(q)) changed = true
     }
     if (initial || leaves.at(-1) !== leaf)
       for (const q of leaves) {
@@ -175,7 +176,6 @@ export function street({ host, field, has, collect, open, active, record, save, 
     )
   }
   function panel(type, title, guide) {
-    // A close look has its own Keep action once the gesture is visible.
     if (type === 'object' && guide.querySelector('.watching')) return
     const add = (text, fn) => {
       const btn = document.createElement('button')
@@ -194,24 +194,9 @@ export function street({ host, field, has, collect, open, active, record, save, 
       return
     }
     const name = guide.querySelector('h2')?.textContent || title
-    const prose = guide.querySelector('p')?.textContent?.trim()
     if (type === 'speech' && name) record('spoke with ' + name)
     if (type === 'object' && name) record('examined “' + name + '”')
-    if (
-      ['speech', 'object'].includes(type) &&
-      prose &&
-      !Array.from(guide.querySelectorAll('button')).some((b) => b.textContent === 'Keep that line')
-    )
-      add('Open in commonplace book', () => keep(name, prose, type === 'speech' ? 'voice' : 'text'))
   }
-  const echo = byId('echo'),
-    add = document.createElement('button')
-  add.textContent = 'Keep'
-  add.title = 'Keep this line in your book'
-  add.style.cssText =
-    'display:inline;pointer-events:auto;color:#ffe29e;margin-left:.8em;padding:.2em;font:inherit;font-size:.82em;font-style:italic;opacity:.8'
-  add.onclick = () => keep(byId('voice').textContent, byId('words').textContent)
-  echo.append(add)
   function cityAction(name, e) {
     const city = host.live().city
     if (!city) return
@@ -234,36 +219,6 @@ export function street({ host, field, has, collect, open, active, record, save, 
     }
     if (f.ride) return
     const zone = f.district?.id || 'bank'
-    // The City is one district with many streets. Will may first set foot
-    // in it at Paul's Wharf, so its note takes the name of where he stands.
-    const label = (zone === 'city' && place()) || f.district?.recipe?.name || place()
-    if (oldDistrict !== zone) {
-      oldDistrict = zone
-      const text =
-        zone === 'magpie'
-          ? 'The players change lodgings. The watchman stays. He takes his wages in advance.'
-          : zone === 'windsor'
-          ? 'Each man knows the chambers of his betters. Ask him where the boy who brings his linen sleeps.'
-          : zone === 'helen'
-            ? 'On one side of the wall they pray. On the other, a woman beats a shirt against a stone.'
-            : zone === 'bank'
-              ? 'The boatmen cry for fares. A passenger waits for the tide to turn.'
-              : 'The street is a stage. Who has business here and who has come to watch?'
-      if (!has('visit-' + zone))
-        collect(
-          {
-            id: 'visit-' + zone,
-            kind: 'place',
-            title: label,
-            place: label,
-            text,
-            tags: ['city', label],
-            source: 'First visit · imagined observation',
-          },
-          frames === 1 ? 'import' : 'quiet',
-        )
-      save()
-    }
     const here = place()
     if (here && here !== oldPlace) {
       oldPlace = here

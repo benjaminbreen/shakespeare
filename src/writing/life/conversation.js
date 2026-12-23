@@ -61,7 +61,7 @@ export function conversation(context) {
         ${clue ? `<p class="say-clue">${clue}</p>` : ''}
       </div>
       <div class="say-keep">
-        ${button('keep', print('quill') + (kept ? 'Kept in book' : 'Keep line'), kept)}
+        ${button('keep', print('quill') + (kept ? 'In your notebook' : 'Keep line'), kept)}
         ${ask ? '<span>Reply · 10 min</span>' : ''}
       </div>
       ${
@@ -92,7 +92,7 @@ export function conversation(context) {
     ]) {
       panel.querySelector('[data-act=' + action + ']')?.setAttribute('aria-label', label)
     }
-    panel.querySelector('[data-act=keep]').setAttribute('title', 'Keep line · K')
+    panel.querySelector('[data-act=keep]').setAttribute('title', 'Keep line · F')
     if (move) {
       panel.scrollTop = 0
       panel.focus({ preventScroll: true })
@@ -144,7 +144,7 @@ export function conversation(context) {
 
   function keydown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !panel.isConnected) return
-    const action = { ArrowLeft: 'earlier', ArrowRight: 'later', k: 'keep' }[e.key]
+    const action = { ArrowLeft: 'earlier', ArrowRight: 'later', f: 'keep' }[e.key]
     const target = action
       ? `[data-act="${action}"]`
       : /^[1-9]$/.test(e.key)

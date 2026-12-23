@@ -300,7 +300,6 @@ export function visit(id, shop = null, fresh = false, resume = false, built = nu
     G.will.root.rotation.y = w.angle
     if (back || here.entries?.upper) city.warp(w.x, w.z, w.angle)
     if (!G.arriving) here.stream.update(p, true)
-    say('Walk resumed · G opens travel')
   } else {
     const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
     const at = resume && (!shop || reload) && here.household?.resume()

@@ -328,7 +328,7 @@ const editions = {
   etiquette: 'hoby-courtier-1588',
 }
 goods.ballad.tune = 'greensleeves'
-goods.ballad.benefit = 'Learn Greensleeves · New Inspiration'
+goods.ballad.benefit = 'Learn Greensleeves · A new idea'
 for (const [key, id] of Object.entries(editions)) goods[key].edition = 'book:' + id
 
 export const shops = {

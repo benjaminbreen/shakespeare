@@ -4,6 +4,7 @@ import { roomState } from './house-life.js'
 import { all as allThings } from '../things/labels.js'
 import { S, settings } from '../settings.js'
 import { vantage } from '../world/vantage.js'
+import { noticeState, say, find } from './notices.js'
 import { G, $, sin, cos, atan2, abs, max, clamp, vec, params } from './session.js'
 import {
   Frustum, Matrix4, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, MeshStandardMaterial, CircleGeometry, SphereGeometry, BackSide,
@@ -156,6 +157,7 @@ export function startHooks() {
   if (location.search.includes('check') || params.has('hooks')) {
     // What there is to notice here, and what Will is attending to.
     Object.defineProperty(window, 'gameIdeas', { get: () => G.ideas, configurable: true })
+    window.gameNews = { say, find }
     window.debugGame = () => ({
       p: G.will.root.getWorldPosition(vec()).toArray(),
       // On Bankside and on the water, where Will is in Bankside's own
@@ -203,7 +205,10 @@ export function startHooks() {
       // the picture scale the frame budget has settled on.
       paused: paused(),
       crossing: crossingNow(),
-      // Entries in the commonplace book.
+      // What the screen is saying: the news, and which key is named.
+      news: noticeState(),
+      asks: G.prompt,
+      // Entries in the Notebook.
       notes: G.writing?.count(),
       rose: inRose(),
       scale: pace.scale,

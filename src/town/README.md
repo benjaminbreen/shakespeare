@@ -91,7 +91,7 @@ town({
     friend,             // name of the person they greet and turn to at a 'talk' stop
     until,              // last hour they are out (0, 1 or 2); default 2
     stops,              // [{ x, z, a, seconds, action, load }], see workday.js
-    topic,              // record id behind their lines, for the commonplace book
+    topic,              // record id behind their lines, for the Notebook
     memory,             // optional; otherwise kept in memories[name]
     loaded, carry,      // carrying goods; carrying books
     // any other field is kept on the person (the City adds resident, house)

@@ -43,7 +43,7 @@ click Why this quarrel?
 expect panel.includes('1565')
 click Let it dry
 
-# A neighbour's line, once kept, goes into the commonplace book.
+# A neighbour's line, once kept, goes into the Notebook.
 see (window.notes0 = window.debugGame().notes, true)
 goto Isabel
 expect prompt === 'Talk to Isabel'

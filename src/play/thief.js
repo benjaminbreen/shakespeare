@@ -598,14 +598,13 @@ export function lightFingers(g, scene) {
     const viewers = here.heist ? [] : scout(dt)
     throwStep(dt, viewers)
     if (!here.heist) {
-      const chat = aside.update(
+      aside.update(
         dt,
         viewers,
         pockets,
         empty,
         canToss() && !cast && !rest && !bag.length && !toast,
       )
-      if (chat) message('In the book  ·  ' + chat)
     }
     discover()
     reach(dt)
@@ -643,8 +642,6 @@ export function lightFingers(g, scene) {
   function hint() {
     if (!here || g.mode || g.ride) return
     if (action) return { text: action.spot.item.label, meter: min(1, action.q) }
-    if (toast) return toast
-    if (g.trouble?.line) return g.trouble.line
     if (here.heist) {
       if (target?.boxed && locked()) return { text: 'Locked  ·  Try Ned’s belt or the gallery' }
       if (target && !target.actor && target.deck) return { text: 'Hidden on the ' + target.deck }
@@ -755,9 +752,15 @@ export function lightFingers(g, scene) {
           ? filchLook(cast.t / 0.54, 'feint')
           : null
     },
+    // What has just come of it, for the game's one line of news.
+    get passing() {
+      return g.ride ? null : toast
+    },
     get status() {
       const guard = here?.heist?.guard
       return {
+        // Something could be lifted here, if he went quietly.
+        near: !!target?.actor || (!!target && !here?.heist),
         quiet: quiet(),
         exposure: guard?.notice ?? exposure,
         watcher: gaze,

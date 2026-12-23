@@ -311,50 +311,6 @@ body.musing #hud * {
 #notice[data-kind='shy'] kbd {
   display: none;
 }
-/* The strip's own button lights when there is something to look at. */
-#verbs [data-code='KeyF'].lit {
-  color: var(--gold);
-}
-#slip {
-  position: fixed;
-  z-index: 7;
-  left: 50%;
-  bottom: 31%;
-  transform: translate(-50%, 0);
-  max-width: 82vw;
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 1px 10px;
-  align-items: baseline;
-  color: #fff6de;
-  font: 24px/1.2 Fell, serif;
-  text-shadow:
-    0 1px 2px #160d0b,
-    0 1px 9px #160d0b;
-  pointer-events: none;
-  animation: m-notice 0.4s 0.3s both;
-}
-#slip[hidden] {
-  display: none;
-}
-#slip b {
-  font-weight: normal;
-  color: #f6d593;
-}
-#slip small {
-  grid-column: 2;
-  font-size: 15px;
-  color: #ead9b8;
-}
-#slip[data-rank='special'] :is(b, small) {
-  color: #ffc27a;
-}
-#slip.go {
-  transition:
-    transform 0.7s cubic-bezier(0.55, 0, 0.8, 0.4),
-    opacity 0.7s ease-in;
-  opacity: 0;
-}
 @media (max-width: 690px), (max-height: 520px) {
   #muse {
     font-size: 19px;

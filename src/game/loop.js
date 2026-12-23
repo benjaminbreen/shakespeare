@@ -6,7 +6,7 @@ import { G, $, params, min } from './session.js'
 import { cam, draw, lite, pace, refit } from './stage.js'
 import { inRoom, walk, pose } from './player.js'
 import { camera } from './camera.js'
-import { voice, hideToast, say, inRose } from './panels.js'
+import { voice, say, inRose } from './panels.js'
 import { paused } from './front.js'
 import { afterFrame } from './warm.js'
 import { nearby } from './interact.js'
@@ -97,7 +97,6 @@ function render(now) {
     G.writing?.drift(gone)
     if (G.period !== hour) say(bells[G.period])
   }
-  hideToast()
   voice()
   advanceRooms(dt)
   G.thief.before()

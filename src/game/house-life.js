@@ -138,7 +138,11 @@ export function startRooms() {
   document.head.append(style)
   buttons = document.createElement('div')
   buttons.id = 'houseActions'
-  $('hud').append(buttons)
+  // By the prompt under a finger, and otherwise with the other keys.
+  const fingers = matchMedia('(pointer: coarse), (max-width: 690px)')
+  const home = () => (fingers.matches ? $('ask').append(buttons) : $('verbs').prepend(buttons))
+  fingers.addEventListener('change', home)
+  home()
   for (const k of ['C', 'Q', 'X']) {
     const b = document.createElement('button')
     b.hidden = true

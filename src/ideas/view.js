@@ -1,7 +1,8 @@
 // What the button's two modes put on the screen: the words under the
-// picture, the choices, and the slip that goes to the Book. Everything of
-// the game's own interface is faded out while they are up.
+// picture and the choices. Everything of the game's own interface is faded
+// out while they are up. What he keeps is told by src/game/notices.js.
 import './ideas.css'
+import { find } from '../game/notices.js'
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 // Each word comes in after the last.
@@ -25,11 +26,8 @@ export function ideasView({ press, choose }) {
   label.id = 'notice'
   label.hidden = true
   label.innerHTML = '<kbd>F</kbd><span></span>'
-  const slip = document.createElement('div')
-  slip.id = 'slip'
-  slip.hidden = true
   document.getElementById('hud').append(label)
-  document.body.append(el, slip)
+  document.body.append(el)
   const q = (s) => el.querySelector(s)
   const who = q('.m-who'), text = q('.m-words'), like = q('.m-like'), rank = q('.m-rank'), hold = q('.m-hold'), keys = q('.m-keys'), ticks = q('.m-ticks')
   label.onclick = (e) => {
@@ -153,35 +151,11 @@ export function ideasView({ press, choose }) {
       document.body.classList.remove('musing')
       delete document.body.dataset.sense
       fade = setTimeout(() => (el.hidden = true), 420)
-      if (kept) this.slip(kept)
-    },
-    // A panel has opened over the street.
-    quiet() {
-      if (slip.hidden) return
-      clearTimeout(slip.timer)
-      slip.hidden = true
-    },
-    // A slip with the title on it goes to the Book.
-    slip({ title, rank: r, raised }) {
-      slip.innerHTML = `<b>${r.mark}</b><span>${esc(title)}</span><small>${r.name}${raised ? ' · made better' : ''}</small>`
-      slip.dataset.rank = r.key
-      slip.hidden = false
-      slip.classList.remove('go')
-      slip.style.transform = ''
-      const book = document.getElementById('streetNotes')?.getClientRects()[0] || [...document.querySelectorAll('[data-code=KeyL]')].map((b) => b.getClientRects()[0]).find(Boolean)
-      const from = slip.getBoundingClientRect()
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-      clearTimeout(slip.timer)
-      slip.timer = setTimeout(() => {
-        if (book && !calm) slip.style.transform = `translate(calc(-50% + ${(book.left + book.width / 2 - from.left - from.width / 2).toFixed(0)}px),${(book.top + book.height / 2 - from.top - from.height / 2).toFixed(0)}px) scale(.3)`
-        slip.classList.add('go')
-        slip.timer = setTimeout(() => (slip.hidden = true), 750)
-      }, 1900)
+      if (kept) find({ mark: kept.rank.mark, title: kept.title, small: kept.rank.name + (kept.raised ? ' · made better' : ''), rank: kept.rank.key })
     },
     dispose() {
       el.remove()
       label.remove()
-      slip.remove()
     },
   }
 }

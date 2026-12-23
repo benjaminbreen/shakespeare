@@ -12,6 +12,7 @@ import { G, max, min, hypot, vec } from '../game/session.js'
 import { scene, cam } from '../game/stage.js'
 import { walled } from '../game/camera.js'
 import { say } from '../game/panels.js'
+import { tunes } from '../game/hearing.js'
 import { smallLife } from '../creatures/small.js'
 import { lanternsNear } from '../world/lanterns.js'
 import { vitality } from '../world/vitality.js'
@@ -46,7 +47,7 @@ export function installIdeas() {
   }
   const dip = (what) => (what === 'hush' ? streetSound('bump', 0.2, 0) : deskNoise(what === 'keep' ? 'dip' : 'page'))
   const parts = []
-  let life = null, town = null, target = null, lit = false, snail = false, wasOn = false, over = -9
+  let life = null, town = null, target = null, snail = false, wasOn = false
   const follow = (q) => (q.kind === 'look' ? sense.follow(q) : q.m)
   const calm = (q, on) => {
     life?.calm(q.thing, on)
@@ -54,7 +55,7 @@ export function installIdeas() {
   }
   const keepIdea = (e) => G.writing?.keepIdea({ ...e, place: document.getElementById('place')?.textContent || 'London' })
   const look = observer({ g, memory, view, keepIdea, speak, follow, calm, walled, still: calmer.matches })
-  const sense = senses(g, memory, () => [...parts.flatMap((p) => p.offers?.() || []), ...sky.offers()], (s) => ear.with(s))
+  const sense = senses(g, memory, () => [...parts.flatMap((p) => p.offers?.() || []), ...(G.writing?.field?.offers?.() || []), ...tunes(), ...sky.offers()], (s) => ear.with(s))
   g.say = say
   const ear = listener({ g, memory, view, keepIdea, speak, attend, prepare, dip, walled, still: calmer.matches, own: () => [...(G.writing?.talks?.() || []), ...(G.place.household?.talks(G) || [])] })
   parts.push(look, ear)
@@ -93,7 +94,6 @@ export function installIdeas() {
 
   function update(dt) {
     settle()
-    if (G.mode) view.quiet()
     const { p } = G
     const act = parts.find((x) => x.on)
     if (life) {
@@ -115,10 +115,11 @@ export function installIdeas() {
       glow.update(dt, [])
       return
     }
-    if (wasOn) town.openView?.(null), (over = G.t)
+    if (wasOn) town.openView?.(null)
     wasOn = false
     sky.update(dt, free())
-    const list = free() ? sense.update(dt) : []
+    // In a wherry there is only the waterman's whistling to be had.
+    const list = free() ? sense.update(dt) : G.ride && !G.mode ? tunes() : []
     for (const x of parts) x.idle?.(dt, free())
     // What the button would act on: the nearest within reach that he can see.
     target = null
@@ -130,7 +131,6 @@ export function installIdeas() {
       const need = q.d - (q.reach || reachOf(q.m)) - (q.talk ? 1.6 : 0) + (q.sky ? 9 : 0)
       if (!target || need < target.need) target = Object.assign(q, { spot, need })
     }
-    view.offer(target && !G.hidden ? { text: target.label || 'Observe ' + target.name, kind: target.kind, shy: target.shy } : null, target?.spot)
     const glowing = []
     for (const q of list) {
       if (q.sky) continue
@@ -140,15 +140,11 @@ export function installIdeas() {
       else glowing.push({ key: q.key, kind: q.kind, x: q.m.x, y: q.m.y, z: q.m.z, r: q.m.r, tall: q.m.tall, strength: strength(q) })
     }
     glow.update(dt, glowing)
-    if (lit !== !!target) {
-      lit = !!target
-      document.querySelector('#verbs [data-code=KeyF]')?.classList.toggle('lit', lit)
-    }
   }
   function press(code = 'KeyF') {
     const act = parts.find((x) => x.on)
     if (act) return act.key(code)
-    if (code !== 'KeyF' || !free()) return
+    if (code !== 'KeyF' || !(free() || (G.ride && target))) return
     if (target) {
       memory.use()
       return (target.part || look).start(target)
@@ -161,10 +157,12 @@ export function installIdeas() {
   return {
     update,
     press,
-    // Just out of a look or a listening: a number pressed late is not a journey.
-    get lately() {
-      return G.t - over < 1.5
+    // What F would do now, or null, and whether the screen should say so.
+    // src/game/prompt.js weighs it against what E would do.
+    get near() {
+      return target && !G.hidden ? Object.assign(target, { label: target.label || 'Observe ' + target.name }) : null
     },
+    label: (on) => view.offer(on && target ? { text: target.label, kind: target.kind, shy: target.shy } : null, target?.spot),
     key: press,
     // For the pointer's register.
     things: (out) => life?.things(out) || out,

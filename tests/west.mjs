@@ -185,7 +185,6 @@ try {
     await steps(2)
     assert.equal((await state()).city.ideas[0].kind, 'Plot')
     await key('n')
-    await click('[data-shelf="leaves"]')
     await shot('leaves')
     await key('Escape')
     await move(-7.3, -103.5, Math.PI)
@@ -238,7 +237,6 @@ try {
     await steps(69)
     await shot('duskphone')
     await key('n')
-    await click('[data-shelf="leaves"]')
     await shot('leafphone')
   }
   assert.equal(errors.length, 0)

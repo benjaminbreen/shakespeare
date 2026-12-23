@@ -116,7 +116,7 @@ function write(ui) {
     'A loose leaf',
     '<div class="quarto"><label for="folioDraft">Write a speech or a scene</label>' +
       '<textarea id="folioDraft" spellcheck="false" placeholder="Enter …"></textarea>' +
-      '<small id="inkState" aria-live="polite"></small><label for="overheard">From the Commonplace Book</label>' +
+      '<small id="inkState" aria-live="polite"></small><label for="overheard">Lines you have heard</label>' +
       '<select id="overheard"></select><button id="takeLine">Copy into the draft</button>' +
       '<button id="seeLeaf">Look at the page</button></div>',
     [
@@ -174,7 +174,6 @@ function keep(ui, key) {
   store()
   ui.close()
   ui.rememberLine(voices[key][0], voices[key][2])
-  ui.say('Line kept · at your desk and in the commonplace book')
 }
 function washing(ui) {
   const { district, close } = ui

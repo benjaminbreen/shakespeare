@@ -62,8 +62,13 @@ try {
   await node('.cb').waitFor()
   const rewards = (await get()).book.filter((e) => tier(e) === 'special')
   assert.deepEqual(rewards.map((e) => e.id).sort(), ['dispatch', 'dream', 'lost-play', 'petrarch', 'stolen'])
-  await click('[data-rank=special]')
-  assert.equal(await p.locator('#writingLab .cb-row').count(), 5)
+  // The best come first, under their own heading.
+  assert.match(await p.locator('#writingLab .cb-rank').first().textContent(), /Brilliant/)
+  assert.equal(await p.locator('#writingLab .cb-row[data-level=special]').count(), 5)
+  assert.deepEqual(
+    await p.locator('#writingLab .cb-row').evaluateAll((rows) => rows.slice(0, 5).map((r) => r.dataset.level)),
+    Array(5).fill('special'),
+  )
   await click('.cb-row[data-level=special]:has-text("London Bridge")')
   await go('use')
   await go('newPlay')

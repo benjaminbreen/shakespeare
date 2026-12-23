@@ -1,4 +1,4 @@
-// The writing system: the commonplace book, the Muse, the satchel and the
+// The writing system: the Notebook, the Muse, the satchel and the
 // Almanack, joined to the game.
 import * as T from 'three'
 import { installWriting } from '../writing/app.js'
@@ -9,6 +9,7 @@ import { G } from './session.js'
 import { scene, world } from './stage.js'
 import { place } from './player.js'
 import { close } from './panels.js'
+import { say, find } from './notices.js'
 import { visit } from './travel.js'
 import { releaseStick } from './input.js'
 import { endRide } from '../places/bankside.js'
@@ -38,8 +39,13 @@ export function startWriting() {
     live: () => ({ district: G.district, p: G.p, mode: G.mode, heard: G.bookOfCheap, city: G.city, seed: G.seed }),
     fromHome: keptVoices,
     fromCity: () => readWalk(G.seed),
-    observe: () => G.ideas?.press(),
     sought: () => G.trouble?.sought() || '',
+    say,
+    find(n) {
+      find(n)
+      // The first of all says where it has gone.
+      if (G.writing?.count() === 1 && !matchMedia('(pointer: coarse)').matches) say('N opens the Notebook')
+    },
   })
   G.trouble = trouble(G)
   G.thief = lightFingers(G, scene)

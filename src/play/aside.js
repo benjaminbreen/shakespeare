@@ -139,10 +139,7 @@ export function asides(g, visible) {
     }
     for (const w of pair) played.add(w.id)
     finish()
-    if (g.writing.houseEntry(entry, true)) {
-      deskNoise('dip')
-      return witness
-    }
+    if (g.writing.houseEntry(entry)) deskNoise('dip')
   }
   return {
     update,

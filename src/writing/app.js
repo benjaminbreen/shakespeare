@@ -1,7 +1,7 @@
 import { sessions } from './life/sessions.js'
 import backdrop from './backdrop.css?raw'
 import { inspirationShelf } from './shelf.js'
-import { tier, tiers, cap } from './inspirations.js'
+import { tier, tiers, marks, rankNames } from './inspirations.js'
 import { advantage } from './advantages.js'
 import { discoverSpecials } from './specials.js'
 import { woodcut } from './marks.js'
@@ -312,25 +312,32 @@ export function installWriting(host) {
       notify('Local save unavailable. Export an archive in Settings.')
     }
   }
-  function notify(msg, link = false) {
-    if (link) {
-      const latest = s.book[0]
-      link = latest.id
-    }
+  // Out in the street the game has one place for news and this uses it
+  // (src/game/notices.js). In the writing rooms it is said here.
+  function notify(msg, then, rank = '') {
+    if (!view && host.say) return host.say(msg)
     const toast = $('#alert')
     clearTimeout(alertTimer)
-    toast.classList.toggle('special-find', msg.startsWith('❖'))
-    toast.textContent = msg + (link ? '   ↗' : '')
+    toast.classList.toggle('special-find', rank === 'special')
+    toast.textContent = msg
     toast.hidden = false
     toast.onclick = () => {
       toast.hidden = true
-      if (link) {
-        id = link
-        reader.reveal()
-        open('book')
-      }
+      then?.()
     }
     alertTimer = setTimeout(() => (toast.hidden = true), 3300)
+  }
+  // Something new in the Notebook.
+  function announce(e) {
+    const rank = tier(e)
+    const [mark, small] = e.kind === 'tune' ? ['♪', 'Learnt'] : [marks[rank] || '·', rankNames[rank]]
+    const show = () => {
+      id = e.id
+      reader.reveal()
+      open('book')
+    }
+    if (!view && host.find) host.find({ mark, title: e.title, small, rank, open: show })
+    else notify(`${mark} ${e.title} · ${small}`, show, rank)
   }
   function unlock(occasion, intoxication = s.intoxication) {
     const earned = discoverSpecials({ ...s, intoxication }, occasion)
@@ -341,7 +348,7 @@ export function installWriting(host) {
     }
     save()
     sound('special')
-    notify('❖ Brilliant · ' + earned.at(-1).title, true)
+    announce(earned.at(-1))
   }
   function collect(e, mode) {
     if (has(e.id)) return false
@@ -362,7 +369,7 @@ export function installWriting(host) {
     }
     save()
     if (mode === 'quiet') {
-      notify((tier(e) === 'special' ? '❖ Brilliant · ' : 'Kept · ') + e.title, true)
+      announce(e)
     } else {
       id = e.id
       reader.reveal()
@@ -604,7 +611,7 @@ export function installWriting(host) {
     if (use && entry?.packet) packet(entry)
   }
   function helpShelf(hints) {
-    popup(`<div class="i-hints"><h2>Inspirations</h2><p>Pick a row, then choose Suggest. Drag directly onto a field, or add up to three with + or Shift-click. Click a rarity twice to see everything again.</p>
+    popup(`<div class="i-hints"><h2>Ideas</h2><p>Pick a row, then choose Suggest. Drag directly onto a field, or add up to three with + or Shift-click. Click a rarity twice to see everything again.</p>
      <p>Use / to search, ↑ ↓ to browse, ← → to filter and Enter to select. Press Space, double-click or use the eye to inspect.</p>
      <p>Automatic order shows whole plots first. Once the premise is set it follows the field and your play. Choose another order to keep the list steady.</p>
      <p>✦ A distinctive idea can improve a rehearsal when it suits the scene, and a ❖ brilliant one more so. Some brilliant entries hold a whole group of ideas to review together.</p>
@@ -635,11 +642,11 @@ export function installWriting(host) {
   }
   function noteForm(existing) {
     popup(
-      `${head('Commonplace book', 'Your own words')}
+      `${head('Notebook', 'Your own words')}
   <label>Title<input id="ntitle" value="${esc(existing?.title)}" placeholder="A thought in the street"></label>
   <label>Note<textarea id="ntext" rows="5">${esc(existing?.text)}</textarea></label>
   <label>Tags, separated by commas<input id="ntags" value="${esc(existing?.tags.join(', '))}"></label>
-  ${button('write', 'Keep in the book', 'primary')}`,
+  ${button('write', 'Write it down', 'primary')}`,
       (cmd) => {
         if (cmd !== 'write') return
         const text = $('#ntext').value.trim()
@@ -884,7 +891,7 @@ export function installWriting(host) {
       if ($('.ribbon .mobile')?.getClientRects().length) showDrawer(true)
       else $('#search')?.focus()
       sound('tick')
-      return notify('Choose an Inspiration first.')
+      return notify('Choose an idea first.')
     }
     const { obj, prop, field: f, label, role } = b,
       old = view === 'setup' ? pending(play(), k) : obj[prop]
@@ -1669,7 +1676,7 @@ export function installWriting(host) {
       if (has('tune-' + id)) return false
       const entry = tuneEntry(id, place || document.getElementById('place')?.textContent || 'London')
       if (!entry || !collect(entry, 'listen')) return false
-      notify('♪ Learnt · ' + entry.title, true)
+      announce(entry)
       return true
     },
     purse: () => ({ pence: s.life.pence, heat: s.heat }),

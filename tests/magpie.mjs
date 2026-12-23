@@ -167,7 +167,7 @@ try {
   await game.at((await guard()).x, -9.53)
   await steps(6)
   await shot('phone-fight')
-  const prompt = await page.locator('#cue').boundingBox()
+  const prompt = await page.locator('#ask').boundingBox()
   const attack = await page.locator('#cut').boundingBox()
   assert.ok(prompt.y + prompt.height < attack.y)
   await game.click('#thrust')

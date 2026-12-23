@@ -786,7 +786,7 @@ export function town(spec) {
     const s = candidate, offer = scene.offer?.(s)
     // Nobody is passed the time of day at a run.
     if (!offer && will.speed > 3.4) return null
-    return [offer || 'Talk to ' + s.name, () => greet(s)]
+    return [offer || 'Talk to ' + s.name, () => greet(s), s]
   }
   // Once per drawn frame: whether the place's guides show, the line Will
   // hears best (returned for the place to show), and which figures show.

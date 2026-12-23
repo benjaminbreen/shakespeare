@@ -703,10 +703,6 @@ meter::-webkit-meter-optimum-value {
   color: var(--muted);
   margin-bottom: 5px;
 }
-#app[hidden] ~ #alert {
-  top: var(--field-alert-top, auto);
-  height: max-content;
-}
 #alert {
   position: absolute;
   bottom: max(4%, 30px);

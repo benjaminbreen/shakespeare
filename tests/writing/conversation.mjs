@@ -167,7 +167,7 @@ if (process.argv.includes('--browser')) {
       await page.setViewportSize({ width, height })
       assert(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth + 1))
     }
-    await key('k')
+    await key('f')
     assert(await page.locator('[data-act=keep]').isDisabled())
     await key('1')
     assert.match(await page.locator('.say-clue').textContent(), /lost/)

@@ -607,35 +607,6 @@
   }
 }
 
-.cb .cb-tiers {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-  border-bottom: 1px solid var(--line);
-}
-.cb .cb-tiers button {
-  padding: 5px 0;
-  font: 16px/1.3 var(--font);
-  color: var(--faint);
-  white-space: nowrap;
-}
-.cb .cb-tiers button em {
-  font-size: 0.86em;
-}
-.cb .cb-tiers button[data-rank='rare'] {
-  color: var(--honey);
-}
-.cb .cb-tiers button[data-rank='special'] {
-  color: var(--red);
-}
-.cb .cb-tiers button[aria-pressed='true'] {
-  box-shadow: inset 0 -2px currentColor;
-}
-.cb .cb-tiers:has([aria-pressed='true']) button[aria-pressed='false'] {
-  opacity: 0.7;
-}
 .cb .cb-filter {
   padding-block: 0.32em;
 }
@@ -657,16 +628,7 @@
   width: 100%;
   height: auto;
 }
-@media (max-width: 490px), (max-height: 490px) {
-  .cb .cb-tiers button {
-    font-size: 14px;
-    padding: 4px 0;
-  }
-}
 @media (max-height: 410px) {
-  .cb .cb-head .cb-kicker {
-    display: none;
-  }
   .cb .cb-filter input,
   .cb .cb-filter select {
     min-height: 24px;

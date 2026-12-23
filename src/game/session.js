@@ -33,6 +33,8 @@ export const G = {
   mode: '',
   focus: null,
   target: null,
+  // Which key is named on the screen: 'E', 'F' or '' (src/game/prompt.js).
+  prompt: '',
   composition: null,
 
   // What Will is attending to: '' or 'look' or 'listen' (src/ideas/). The

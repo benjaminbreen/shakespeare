@@ -62,7 +62,7 @@ try {
   const controls = await page.locator('[data-code=KeyZ]').first().boundingBox()
   assert(watchful.y > controls.y + controls.height)
   assert(watchful.x >= 0 && watchful.x + watchful.width <= 390)
-  await g.click('#use')
+  await g.click('#act')
   await steps(33)
   assert.equal((await status()).taken.length, 1)
   await page.setViewportSize({ width: 1280, height: 800 })

@@ -122,7 +122,9 @@ try {
     if (field.talks().length) throw Error('The talk at the pump was offered twice')
     frame.p.set(-12, 0, -4.3)
     draw(3)
-    field.key('Enter', true)
+    const coffer = field.offers()[0]
+    if (coffer?.key !== 'chest') throw Error('The coffer was not offered')
+    coffer.part.start()
     frame.p.set(-27, 0, 1.7)
     draw(720)
     if (found.has('parrot')) throw Error('Caught on ground')

@@ -253,7 +253,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     $('.r-business').innerHTML = pick
       ? `<div class="r-label">Improvised · ${esc(pick.title)}</div>
       <p>${esc(role(pick.speaker))} · ${esc(pick.text)}</p>
-      <div class="r-controls">${button('keep', pick.kept ? 'Kept' : 'Keep in book', pick.kept)}
+      <div class="r-controls">${button('keep', pick.kept ? 'Kept' : 'Keep line', pick.kept)}
       ${button('adopt', pick.adopted ? 'Added' : 'Add to script · 10 min', pick.adopted)}</div>`
       : ''
   }

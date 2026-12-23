@@ -308,7 +308,7 @@ export function* openHouseSteps(district, game) {
     if (listener > 6) {
       clue(
         state.heard[scene() + '-1']
-          ? 'Kept in the book · At home you can give the words to someone else.'
+          ? 'In your notebook · At home you can give the words to someone else.'
           : 'They speak guardedly in company.',
       )
       return true

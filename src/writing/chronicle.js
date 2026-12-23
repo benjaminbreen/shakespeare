@@ -84,7 +84,7 @@ export function findEvent(e) {
   }
   if (special[e.id]) return special[e.id]
   if (e.kind === 'voice')
-    return e.witness ? 'kept a remark by ' + e.witness : 'kept a line in his commonplace book'
+    return e.witness ? 'kept a remark by ' + e.witness : 'kept a line in his notebook'
   if (e.kind === 'note') return 'wrote a private note'
   if (e.kind === 'gesture') return 'marked a gesture for the stage'
   if (e.kind === 'tune') return 'learnt the tune of “' + tidy(e.title) + '”'

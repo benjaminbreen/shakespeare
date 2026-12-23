@@ -1,6 +1,5 @@
 /* The game stays at its current camera while the index or Almanack is open. */
 body[data-reading] #hud,
-body[data-reading] #field-find,
 body[data-reading] #wash {
   visibility: hidden;
 }

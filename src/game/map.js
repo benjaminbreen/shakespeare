@@ -736,8 +736,23 @@ export function startMap() {
   }
 }
 
+// The gold mark on the rim of the compass: which way the errand lies, or the
+// next turn of the way he asked for.
+let marked = ''
+function lead() {
+  const to = atlas.direction() || errand(),
+    at = where(),
+    [x, z] = toAtlas(G.place.id, at.x, at.z),
+    near = !to || Math.hypot(to.x - x, to.z - z) < 4
+  const turned = near ? '' : 'rotate(' + (((atan2(to.z - z, to.x - x) - bearing(G.place.id, at.yaw)) * 180) / PI).toFixed(1) + ')'
+  if (turned === marked) return
+  marked = turned
+  $('lead').setAttribute('visibility', near ? 'hidden' : 'visible')
+  if (!near) $('lead').setAttribute('transform', turned)
+}
 // Each frame of play.
 export function chart() {
+  lead()
   drawGlass(G.t)
   atlas.tick()
 }
