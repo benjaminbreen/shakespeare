@@ -4,7 +4,7 @@ import { figures } from './muse/figures.js'
 
 // New words for the strains Will learns. Each newline follows a phrase in
 // the music, so the player can try the words in rehearsal before revising.
-const verses = {
+export const verses = {
   'tune-pawn': [
     'I saw a king that pawned his crown for bread,\nHe sold his boots to buy himself a bed,\nAnd slept with his feet out in the rain.',
     'We took the crown and weighed it in a scale,\nThe brass was good, the gold was rather pale,\nAnd the king was a man we knew well.',

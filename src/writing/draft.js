@@ -1,616 +1,277 @@
-// From one to three Notebook ideas to a playable scene, plus Stage 2 scoring,
-// thematic synergy and yard reactions.
-import { tier, tiers } from './inspirations.js'
-import { blankPlay, blankScene, uid } from './ledger.js'
-import { balladBonus, spoken } from './tunes.js'
+import { tier } from './inspirations.js'
+import { blankPlay, blankScene } from './ledger.js'
+import { verses } from './muse.js'
+import { partOf } from './parts.js'
+import { ideaSubjects, subjectNames, usedIdeaIds } from './score.js'
 import { situations } from './situations.js'
 
-const normal = (s) =>
-  String(s || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
+// From one to three ideas to a scene that can be played. No model is needed:
+// a situation gives the beginning and the end, and each idea gives what
+// happens between.
 
-const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '')
+export { situations }
 
-// --- Subjects (what makes two ideas belong together) ----------------------
-export const subjectList = [
-  ['love', 'Love', /\b(love|lover|lovers|bride|bridegroom|wed|wedding|marriage|courtship|kiss|heart|suitor|suitors|affection|jealous|jealousy|romance|daisies|flowers|shepherdess)\b/i],
-  ['death', 'Death', /\b(death|dead|grave|graves|coffin|skull|murder|murderers|mourner|ghost|ghosts|kill|stab|poison|blood|grief|elegy|slaughter|dying|condemned|tragedy|sexton|tanner|ratsbane)\b/i],
-  ['king', 'Kings & court', /\b(king|kings|queen|crown|prince|duke|lord|court|courtier|royal|throne|ambassador|council|parliament|tyrant|exile|rebel|succession|history|chronicles|plutarch|scotland)\b/i],
-  ['secret', 'Secrets', /\b(secret|secrets|spy|whisper|rumour|rumours|gossip|libel|letter|curtain|eavesdrop|conspir|disguise|stolen|theft|thief|napkin|guilt|confession|sleep|watch|midnight|reckoning)\b/i],
-  ['money', 'Money & debt', /\b(money|debt|debtor|creditor|moneylender|loan|forfeit|purse|penny|shillings|silver|gold|miser|merchant|rent|tax|pawn|buyer|bargain|rich|poverty|heir|will|inherit|estate|landlord|landlady|tenant|bailiff|trade|shop|custom house|stall)\b/i],
-  ['theatre', 'Stage & wit', /\b(play|plays|player|players|playhouse|playwright|playgoer|stage|pit|audience|prompter|clown|fool|jest|wit|comedy|poem|poet|author|book|ovid|marlowe|lion|fiddler|song|ballad|melancholy|dedication|first line)\b/i],
-  ['law', 'Law & power', /\b(law|judge|jury|beadle|constable|justice|witness|office|pardon|bill|contract|oath|promise|authority|churchwarden|alderman|mayor|parish|sermon|bishop|abbot|curate|preacher|theologian)\b/i],
-  ['family', 'Family', /\b(father|mother|daughter|daughters|son|brother|sister|wife|husband|uncle|aunt|baby|child|childhood|schoolboy|family|twins|housewife|widow|nurse|youth|age|old man)\b/i],
-  ['war', 'War & fortune', /\b(war|soldier|general|battle|sword|duel|fight|invasion|fortune|storm|sea|ship|island|chance|field|armour|knight|horse)\b/i],
-  ['nature', 'Nature & night', /\b(snail|sheep|cattle|pig|dog|mastiff|cat|bird|swan|pigeon|gull|moth|toad|rat|wolf|camel|weasel|whale|tree|garden|gardener|snow|rain|moon|clouds|tide|river|autumn|weather|night|pastoral|ale|drink|feast|apple)\b/i],
-]
+// --- Choosing -------------------------------------------------------------
 
-export function ideaSubjects(entry) {
-  if (!entry) return []
-  const hay = normal([entry.title, entry.text, entry.quote, ...(entry.tags || [])].join(' '))
-  const out = []
-  for (const [id, , rx] of subjectList) if (rx.test(hay)) out.push(id)
-  return out
-}
+const worth = { special: 15, rare: 8, ordinary: 2 }
 
-export const subjectNames = Object.fromEntries(subjectList.map(([id, label]) => [id, label]))
-
-// How well a set of 1–3 ideas belong together (0..15).
-export function synergy(ideas) {
-  const list = (ideas || []).filter(Boolean)
-  if (list.length < 2) return { points: 0, shared: [], note: '' }
-  const sets = list.map((e) => new Set(ideaSubjects(e)))
-  const counts = new Map()
-  for (const s of sets) for (const k of s) counts.set(k, (counts.get(k) || 0) + 1)
-  const triples = [...counts.entries()].filter(([, n]) => n >= 3).map(([k]) => k)
-  const pairs = [...counts.entries()].filter(([, n]) => n === 2).map(([k]) => k)
-  if (triples.length) {
-    const names = triples.slice(0, 2).map((k) => subjectNames[k].toLowerCase())
-    return {
-      points: 15,
-      shared: triples,
-      note: `All ${list.length} belong together · ${names.join(', ')}`,
-    }
-  }
-  if (pairs.length) {
-    // Two ideas share one subject = 8 pts; two separate linking pairs across 3 ideas = 12 pts.
-    const linked = new Set()
-    for (const k of pairs) sets.forEach((s, i) => { if (s.has(k)) linked.add(i) })
-    const points = linked.size >= 3 ? 12 : pairs.length >= 2 ? 10 : 8
-    const names = pairs.slice(0, 2).map((k) => subjectNames[k].toLowerCase())
-    return {
-      points,
-      shared: pairs,
-      note: linked.size >= 3
-        ? `Linked across all three · ${names.join(', ')}`
-        : `Two belong together · ${names.join(', ')}`,
-    }
-  }
-  return { points: 0, shared: [], note: '' }
-}
-
-// --- Grammar helpers (clean articles, roles and clauses) ------------------
-const silentH = /^(honest|honour|honor|hour|heir|heiress)/i
-const consonantVowel = /^(uni(?:corn|form|on|que|t|vers)|use(?:ful|r|less)|usual|eu(?:rope|logy|nuch)|one(?:\b|-)|once\b)/i
-
-export function indef(phrase) {
-  const s = String(phrase || '').trim()
-  if (!s) return ''
-  if (/^(a|an|the|my|your|his|her|our|their|this|that|some|any|all|one|what|better|fresh|bad|good)\b/i.test(s)) return s
-  if (/^[A-Z][a-z]+$/.test(s)) return s // Proper noun (Scotland)
-  const an = (/^[aeiou]/i.test(s) && !consonantVowel.test(s)) || silentH.test(s)
-  return (an ? 'an ' : 'a ') + s
-}
-
-export function definite(phrase) {
-  const s = String(phrase || '').trim()
-  if (!s) return ''
-  if (/^(the|my|your|his|her|our|their|this|that|what|all)\b/i.test(s)) return s
-  if (/^(Scotland|Fortune’s|Fortune's|England|London|Kent|Rome|Egypt|Parliament)/i.test(s)) return s
-  if (/^(a|an)\s+/i.test(s)) return 'the ' + s.replace(/^(a|an)\s+/i, '')
-  if (/^(better|fresh|bad|gossip|ghosts|rich men|honourable|one man)/i.test(s)) return s
-  return 'the ' + s
-}
-
-// Keep proper words capitalized when turning a role name into a lowercase vocative.
-const keepCap = /\b(Queen|King|Rome|Romans|Welsh|English|Egypt|Parliament|Harry|Scot|Privy|Council|Custom|House|Fleet|Christmas|Lent|Lords|Mayor)\b/g
-function vocative(roleName) {
-  const low = String(roleName || '').trim().toLowerCase()
-  return low.replace(keepCap, (m) => cap(m))
-}
-
-// --- Classifying any Notebook entry into person / matter / twist / line ---
-const personPattern = /\b(lover|debtor|schoolboy|alderman|king|tenant|soldier|bishop|judge|merchant|poet|aunt|landlady|preacher|duke|bridegroom|clerk|tinker|landlord|baby|scholar|suitor|tyrant|husband|lord|playgoer|beadle|wife|buyer|curate|servant|bride|son|carrier|guest|widow|player|author|usher|ambassador|thief|bailiff|mother-in-law|creditor|singer|steward|heir|mourner|housewife|sexton|moneylender|prompter|gambler|playwright|sister|miser|abbot|maid|theologian|patron|girl|counsellor|maidservant|man|gentleman|fool|doctor|gardener|innkeeper|physician|schoolmaster|apprentice|father|rebel|surgeon|pedlar|barber|diplomat|villain|fiddler|uncle|queen|boy|prince|churchwarden|shepherdess|witness|courtier|spy|child|daughter|constable|porter|witch|friar|knight)\b/i
-
-const notPersonPhrase = /\b(sins|hair|grief|patience|hour|oath|will|holiday|lie|thought|sight|promise|wedding|song|sermon|bed|trade|shop|house|pit|jury|congregation|audience|citizens|romans|council|company|family|murderers|rich men|all of us|what a king|candle|coat|bell|bill|relic|map|statue|rumour|letter|purse|penny|dream|fashion|joke|feast|proposal|tax|pardon|gossip|quarrel|memory|coffin|bench|ship|wheel|ghosts|snow|abbey|river|island|kingdom|playhouse|alehouse|school|church|play|stage|sentence|world|box|nothing|line|ages|scarecrow|painting|confession|hatred|debt|loan|marriage|contract|compliment|luck|news|courtship|history|miracle|portrait|dedication|deed|secret|chance|law|belly|hair|better company|dog|cat|snail|bird|wolf|camel|weasel|whale|gods)\b/i
-
-// Extract a short, playable role name from a person comparison label.
-const roleOverrides = [
-  [/condemned man[’']s sister/i, 'Sister'],
-  [/general[’']s small son/i, 'General’s son'],
-  [/falling lord[’']s servant/i, 'Servant'],
-  [/girl dressed as a boy/i, 'Disguised girl'],
-  [/girl with two suitors/i, 'Lady'],
-  [/girl who has lost her wits/i, 'Maid'],
-  [/man with a crown in reach/i, 'Ambitious lord'],
-  [/man who would sell anything/i, 'Pedlar'],
-  [/man looking for his lost brother/i, 'Stranger'],
-  [/man who hopes to be thought wise/i, 'Would-be sage'],
-  [/man past his best/i, 'Old man'],
-  [/good duke arrested/i, 'Duke'],
-  [/gentle king/i, 'King'],
-  [/king with daughters/i, 'King'],
-  [/king who cannot save a friend/i, 'King'],
-  [/king who has lost the field/i, 'Defeated king'],
-  [/king in a cell/i, 'Captive king'],
-  [/king in exile/i, 'Exiled king'],
-  [/king who cannot sleep/i, 'Sleepless king'],
-  [/queen of egypt/i, 'Queen'],
-  [/prince who was promised the crown/i, 'Prince'],
-  [/rich man going to war/i, 'Captain'],
-  [/rich man\b/i, 'Rich man'],
-  [/old counsellor/i, 'Old counsellor'],
-  [/maid of honour/i, 'Maid of honour'],
-  [/maid with a quick tongue/i, 'Maid'],
-  [/small boy with a dirty face/i, 'Boy'],
-  [/wise fool/i, 'Wise fool'],
-  [/player king/i, 'Player king'],
-  [/jealous husband/i, 'Jealous husband'],
-  [/deaf husband/i, 'Deaf husband'],
-  [/drunken tinker/i, 'Drunken tinker'],
-  [/crooked duke/i, 'Crooked duke'],
-  [/country heir/i, 'Country heir'],
-  [/second son/i, 'Second son'],
-  [/unmarried aunt/i, 'Aunt'],
-  [/rich uncle/i, 'Rich uncle'],
-  [/copying clerk/i, 'Clerk'],
-  [/new clerk/i, 'Clerk'],
-  [/bass singer/i, 'Singer'],
-  [/old abbot/i, 'Abbot'],
-  [/old man/i, 'Old man'],
-  [/great lord/i, 'Great lord'],
-  [/fat lover/i, 'Lover'],
-  [/first child/i, 'Child'],
-  [/your father/i, 'Father'],
-]
-
-function extractRole(label) {
-  for (const [rx, name] of roleOverrides) if (rx.test(label)) return name
-  let s = label
-    .replace(/^(a|an|the|your|my)\s+/i, '')
-    .replace(/,.*$/, '')
-    .replace(/\s+(who|with|at|in|on|before|behind|after|for|of|by|to)\b.*$/i, '')
-    .trim()
-  if (!s) return ''
-  return cap(s)
-}
-
-function cleanMatter(label) {
-  let s = String(label || '').trim()
-  // Trim trailing appositives that break inside a prepositional clause.
-  s = s
-    .replace(/,\s*(by|to|at|comforting|escaping|waiting|years after)\b.*$/i, '')
-    .replace(/^better company than /i, 'the company of ')
-    .replace(/^what a king /i, 'what a king ')
-    .trim()
-  if (!s) return ''
-  // Avoid bare singular nouns without an article unless mass/plural/proper.
-  if (
-    !/^(a|an|the|my|your|his|her|our|their|this|that|what|all|one|bad|fresh|honourable|rich|gossip|ghosts|scotland|fortune)/i.test(s) &&
-    !/s$/.test(s)
-  ) {
-    s = indef(s)
-  }
-  return s
-}
-
-function isTwistLabel(label) {
-  const s = String(label || '').trim()
-  if (!s) return false
-  if (/^(Scotland|Fortune)/i.test(s)) return false
-  return /^[A-Z]/.test(s)
-}
-
-function isShakespeareQuote(entry) {
-  if (!entry) return false
-  if (tier(entry) !== 'special') return false
-  if (entry.quote) return true
-  if (/^“/.test(String(entry.text || '').trim())) return true
-  return false
-}
-
-export function classifyIdea(entry) {
-  if (!entry) return { role: 'matter', label: '', ideaId: '' }
-  const title = String(entry.title || '').trim()
-  const rawText = String(entry.text || '').trim().replace(/^[“"]+|[”"]+$/g, '')
-  const quoteText = String(entry.quote || '').trim().replace(/^[“"]+|[”"]+$/g, '')
-  const rank = tier(entry)
-  const quoted = isShakespeareQuote(entry)
-  const colon = title.indexOf(': ')
-  const subjectPart = colon >= 0 ? title.slice(0, colon).trim() : title
-  const right = colon >= 0 ? title.slice(colon + 2).trim() : ''
-
-  // 1. Overheard street voice
-  if (entry.kind === 'voice') {
-    const best = quoted ? quoteText || rawText : rawText
-    return {
-      role: 'line',
-      ideaId: entry.id,
-      rank,
-      quoted,
-      text: best,
-      asideText: rawText,
-      matter: cleanMatter(title.toLowerCase()),
-      entry,
-    }
-  }
-
-  // 2. Book / borrowed-plot twist (e.g., "The Chronicles: Give him a wife")
-  if (right && isTwistLabel(right)) {
-    const clause = right.endsWith('.') ? right : right + '.'
-    return {
-      role: 'twist',
-      ideaId: entry.id,
-      rank,
-      quoted,
-      clause: clause.charAt(0).toLowerCase() + clause.slice(1),
-      rawClause: right,
-      text: quoted ? rawText : '',
-      asideText: !quoted ? rawText : '',
-      matter: cleanMatter(subjectPart.toLowerCase()),
-      entry,
-    }
-  }
-
-  // 3. Look comparison ("The spider: a moneylender", "The cat: a debt")
-  if (right) {
-    const personLike = personPattern.test(right) && !notPersonPhrase.test(right)
-    if (personLike) {
-      const roleName = extractRole(right)
-      if (roleName) {
-        return {
-          role: 'person',
-          ideaId: entry.id,
-          rank,
-          quoted,
-          roleName,
-          fullLabel: right,
-          text: quoted ? rawText : '',
-          asideText: !quoted && rank === 'rare' ? rawText : '',
-          matter: cleanMatter(subjectPart.toLowerCase()),
-          entry,
-        }
-      }
-    }
-    return {
-      role: 'matter',
-      ideaId: entry.id,
-      rank,
-      quoted,
-      matter: cleanMatter(right),
-      text: quoted ? rawText : '',
-      asideText: !quoted && rank === 'rare' ? rawText : '',
-      entry,
-    }
-  }
-
-  // 4. First-thought / packet / note / person / text / gesture
-  if (entry.kind === 'person') {
-    return {
-      role: 'person',
-      ideaId: entry.id,
-      rank,
-      quoted,
-      roleName: extractRole(title) || title,
-      fullLabel: title.toLowerCase(),
-      text: quoted ? rawText : '',
-      asideText: rank === 'rare' ? rawText : '',
-      matter: cleanMatter(title.toLowerCase()),
-      entry,
-    }
-  }
-  const cleanTitle = title.replace(/^(a|an|the)\s+/i, '').trim()
-  return {
-    role: 'matter',
-    ideaId: entry.id,
-    rank,
-    quoted,
-    matter: cleanMatter(cleanTitle ? indef(cleanTitle.toLowerCase()) : 'a strange rumour'),
-    text: quoted ? rawText : entry.kind === 'text' ? rawText : '',
-    asideText: !quoted && rank === 'rare' ? rawText : '',
-    entry,
-  }
-}
-
-// --- Tracking ideas already used in earlier scenes ------------------------
-export function usedIdeaIds(plays, excludeSceneId = null) {
-  const used = new Set()
-  for (const p of plays || []) {
-    for (const act of p.acts || []) {
-      for (const sc of act.scenes || []) {
-        if (excludeSceneId && sc.id === excludeSceneId) continue
-        if (sc.ideas) for (const id of sc.ideas) used.add(id)
-        for (const l of sc.lines || []) if (l.ideaId) used.add(l.ideaId)
-      }
-    }
-    for (const src of p.sources || []) {
-      if (src.id && (!excludeSceneId || src.sceneId !== excludeSceneId)) used.add(src.id)
-    }
-  }
-  return used
-}
-
-// --- Auto-picking up to 3 best unused ideas that belong together ----------
-export function pickIdeas(book, plays = [], count = 3) {
-  const usable = (book || []).filter((e) => e && e.kind !== 'tune')
-  if (!usable.length) return []
+// The three that would score highest together. What each is worth and what it
+// is about are worked out once, since every three of them are compared. Only
+// the best few are, so that a full Notebook is still quick to choose from.
+export function pickIdeas(book, plays = [], first = []) {
   const used = usedIdeaIds(plays)
-  const rankWeight = (e) => {
-    const base = { special: 15, rare: 8, ordinary: 2 }[tier(e)] || 2
-    return used.has(e.id) ? base * 0.45 : base
+  const names = Object.keys(subjectNames)
+  const measure = (e, i) => ({
+    e,
+    i,
+    value: worth[tier(e)] * (used.has(e.id) ? 0.5 : 1),
+    about: ideaSubjects(e).reduce((bits, k) => bits | (1 << names.indexOf(k)), 0),
+    person: partOf(e).part ? 1 : 0,
+  })
+  const given = first.slice(0, 3).map(measure)
+  const pool = (book || [])
+    .filter((e) => e?.text?.trim() && !first.includes(e))
+    .map(measure)
+    .sort((a, b) => b.value - a.value || b.i - a.i)
+    .slice(0, 36)
+  const all = [...given, ...pool]
+  if (all.length <= 3 || given.length === 3) return all.slice(0, 3).map((x) => x.e)
+  // Worth what `synergy` says, with something for a mixture: two people and one
+  // thing for them to talk about make a better scene than three remarks.
+  const score = (x, y, z) => {
+    const xy = x.about & y.about, yz = y.about & z.about, xz = x.about & z.about
+    const links = !!xy + !!yz + !!xz
+    const people = x.person + y.person + z.person
+    return x.value + y.value + z.value + (xy & z.about ? 15 : links > 1 ? 12 : links ? 8 : 0) + [0, 3, 4, 1][people]
   }
-  const sorted = [...usable].sort((a, b) => rankWeight(b) - rankWeight(a))
-  const chosen = [sorted[0]]
-  const taken = new Set([sorted[0].id])
-  while (chosen.length < Math.min(count, sorted.length)) {
-    let best = null,
-      bestScore = -Infinity
-    const chosenSubjects = new Set(chosen.flatMap(ideaSubjects))
-    const chosenRoles = new Set(chosen.map((e) => classifyIdea(e).role))
-    for (const e of sorted) {
-      if (taken.has(e.id)) continue
-      const subs = ideaSubjects(e)
-      const shared = subs.filter((s) => chosenSubjects.has(s)).length
-      const role = classifyIdea(e).role
-      const variety = chosenRoles.has(role) ? 0 : 2.5
-      const score = rankWeight(e) + shared * 6 + variety
-      if (score > bestScore) {
-        bestScore = score
-        best = e
+  let best = [], top = -1
+  const n = given.length
+  for (let i = 0; i < (n ? 1 : all.length); i++)
+    for (let j = n > 1 ? 1 : i + 1; j < (n > 1 ? 2 : all.length); j++)
+      for (let k = j + 1; k < all.length; k++) {
+        const s = score(all[i], all[j], all[k])
+        if (s > top) (top = s), (best = [all[i], all[j], all[k]])
       }
-    }
-    if (!best) break
-    chosen.push(best)
-    taken.add(best.id)
-  }
-  return chosen
+  return best.map((x) => x.e)
 }
 
-// --- Picking the best-fitting situation for a set of ideas ----------------
-export function rankSituations(ideas) {
-  const subs = new Set((ideas || []).flatMap(ideaSubjects))
-  const info = (ideas || []).map(classifyIdea)
-  const hasTwist = info.some((x) => x.role === 'twist')
+// --- Parts ----------------------------------------------------------------
+
+const suits = (sit, side, part) => {
+  const words = part.toLowerCase().split(/[ ]+/)
+  return words.some((w) => sit.suits[side].split(' ').includes(w))
+}
+const only = (sit, side) => (sit.only || '').includes(side)
+
+// Puts up to two people from the ideas into the two parts. Anyone who belongs
+// on one side takes it, and the rest take what is left.
+function castParts(parts, sit) {
+  const wanted = parts.filter((p) => p.part).slice(0, 3)
+  const got = { a: null, b: null }
+  const place = (p, side) => {
+    if (got[side] || (only(sit, side) && !suits(sit, side, p.part))) return false
+    got[side] = p
+    return true
+  }
+  const waiting = []
+  for (const p of wanted) {
+    const fits = ['a', 'b'].filter((side) => suits(sit, side, p.part))
+    if (!fits.some((side) => place(p, side))) waiting.push(p)
+  }
+  for (const p of waiting) place(p, 'a') || place(p, 'b')
+  return got
+}
+const address = {
+  king: 'your Grace', duke: 'your Grace', prince: 'my lord', queen: 'your Grace', tyrant: 'my lord', bishop: 'my lord', lord: 'my lord', 'old lord': 'my lord', judge: 'my lord', abbot: 'my lord', magistrate: 'my lord',
+  lady: 'my lady', bride: 'madam', widow: 'mistress', wife: 'wife', husband: 'husband', landlady: 'mistress', housewife: 'mistress', aunt: 'madam', 'mother-in-law': 'madam', maid: 'mistress', sister: 'sister', girl: 'child',
+  gentleman: 'sir', 'rich man': 'sir', patron: 'my lord', ambassador: 'my lord', courtier: 'sir', theologian: 'doctor', physician: 'doctor', apothecary: 'sir', alderman: 'master alderman', 'younger son': 'young sir', son: 'sir', heir: 'young sir',
+  'fat knight': 'sir', 'blind man': 'old man', 'old man': 'old man', householder: 'neighbour', caller: 'stranger', borrower: 'my friend', lender: 'my friend', master: 'sir', messenger: 'fellow', petitioner: 'fellow', seller: 'friend', buyer: 'friend', patient: 'my friend', prisoner: 'sir', father: 'sir', suitor: 'sir', stranger: 'stranger', lover: 'sir', poet: 'poet',
+}
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+
+// --- Which situation ------------------------------------------------------
+
+const seed = (ideas) => {
+  let n = 7
+  for (const ch of ideas.map((e) => e.id).join()) n = (n * 31 + ch.charCodeAt(0)) % 9973
+  return n
+}
+// Best first. `avoid` holds situations played lately, so that a player who
+// always brings kings doesn't always get the same chair.
+export function rankSituations(ideas, avoid = []) {
+  const list = (ideas || []).filter(Boolean)
+  const about = {}
+  for (const e of list) for (const k of ideaSubjects(e)) about[k] = (about[k] || 0) + 1
+  const parts = list.map(partOf)
+  const tags = list.flatMap((e) => (tier(e) === 'special' ? e.tags || [] : []))
+  const grave = tags.filter((t) => /tragedy|murder|guilt|grief|history/.test(t)).length
+  const light = tags.filter((t) => /comedy/.test(t)).length + list.filter((e) => tier(e) !== 'special').length * 0.5
+  const n = seed(list)
   return situations
-    .map((sit, index) => {
-      let score = 0
-      for (const t of sit.tags) if (subs.has(t)) score += 3
-      if (hasTwist && (sit.id === 'rivals-part' || sit.id === 'borrowed-crown' || sit.id === 'wrong-letter')) score += 1
-      return { sit, index, score }
+    .map((sit, i) => {
+      let score = ((n + i * 7) % situations.length) / situations.length
+      for (const t of sit.tags) score += (about[t] || 0) * 1.5
+      const wanted = parts.filter((p) => p.part)
+      const got = castParts(parts, sit)
+      for (const side of ['a', 'b']) if (got[side]) score += suits(sit, side, got[side].part) ? 2.5 : -1.5
+      score -= 3 * (Math.min(2, wanted.length) - [got.a, got.b].filter(Boolean).length)
+      if (sit.open && parts.some((p) => p.matter)) score += 1.5
+      score += sit.genre === 'Tragedy' ? 2.5 * (grave - light) - 1 : sit.genre === 'Comedy' ? 0.7 * (light - grave) : 0.7 * grave
+      const lately = avoid.lastIndexOf(sit.id)
+      if (lately >= 0) score -= 6 + lately
+      return { sit, score }
     })
-    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .sort((a, b) => b.score - a.score)
     .map((x) => x.sit)
 }
 
-// --- Drafting a complete playable scene (saved as a 1-scene play) ---------
-export function draftScene(ideas, { situationIndex = 0, situationId = null, friends = [] } = {}) {
-  const list = (ideas || []).filter(Boolean).slice(0, 3)
-  const ranked = rankSituations(list)
-  const sit =
-    (situationId && situations.find((s) => s.id === situationId)) ||
-    ranked[((situationIndex % ranked.length) + ranked.length) % ranked.length]
+// --- Writing it out -------------------------------------------------------
 
-  const parsed = list.map(classifyIdea)
-  const people = parsed.filter((x) => x.role === 'person')
-  const matters = parsed.filter((x) => x.role === 'matter')
-  const twists = parsed.filter((x) => x.role === 'twist')
-  const voices = parsed.filter((x) => x.role === 'line')
+const go = ['Well?', 'Go on.', 'And?']
+const praise = {
+  Comedy: ['That is very fine. Is it yours?', 'Say that again, and I will write it down.'],
+  History: ['That was well said. It will not help.', 'I have heard worse, in better coats.'],
+  Tragedy: ['Hush.', 'Do not talk so.'],
+}
+const groans = [
+  ['Everybody says that.', 'My grandmother said that. Nobody listened to her, either.'],
+  ['I have heard that one.', 'That was old when my father said it.'],
+  ['Is that the best you have?', 'They paint that on plates.'],
+]
+const sayings = ['There is a saying for this.', 'What is it that people say?', 'You know what they say.']
 
-  // Assign two distinct role names (never repeated!).
-  let first = people[0]?.roleName || sit.defaults.first
-  let firstIdeaId = people[0]?.ideaId || null
-  let second = people[1]?.roleName || sit.defaults.second
-  let secondIdeaId = people[1]?.ideaId || null
-  if (first.toLowerCase() === second.toLowerCase()) {
-    if (people[0] && !people[1]) {
-      // First person matched the situation's default second role; swap to default first.
-      second = sit.defaults.first.toLowerCase() === first.toLowerCase() ? 'Stranger' : sit.defaults.first
-    } else {
-      second = 'Other ' + second.toLowerCase()
+// The ideas are tried in each order, and the one that needs the fewest words
+// put in between is kept, with a line of Shakespeare's last if it can be.
+function write(ideas, sit, turn) {
+  const orders = (list) => (list.length < 2 ? [list] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest])))
+  let best
+  for (const order of orders(ideas.map(partOf))) {
+    const made = compose(order, sit, turn)
+    if (!best || made.cost < best.cost) best = made
+  }
+  return best
+}
+
+function compose(parts, sit, turn) {
+  const got = castParts(parts, sit)
+  const names = { a: got.a?.part || sit.a, b: got.b?.part || sit.b }
+  if (names.a === names.b) names[got.b && !got.a ? 'a' : 'b'] = got.a && got.b ? 'Second ' + names.b : names.a === sit.a ? sit.b : sit.a
+  if (names.a === names.b) names.b = 'Stranger'
+  const thing = sit.open ? parts.find((p) => p.matter) : null
+  const words = {
+    a: address[names.a.toLowerCase()] || names.a.toLowerCase(),
+    b: address[names.b.toLowerCase()] || names.b.toLowerCase(),
+    A: 'the ' + names.a.toLowerCase(),
+    B: 'the ' + names.b.toLowerCase(),
+    m: thing?.matter || sit.m,
+  }
+  const fill = (s) => capital(s.replace(/\{(\w)\}/g, (_, k) => words[k]).trim()).replace(/([.?!] )(\p{Ll})/gu, (_, stop, ch) => stop + ch.toUpperCase())
+  const other = { a: 'b', b: 'a' }
+  const lines = []
+  const last = () => lines.findLast((l) => l.gesture === 'speak')?.side
+  let cost = 0
+  const add = (side, wordings, more = {}) => {
+    const alts = [...new Set([].concat(wordings).filter(Boolean).map(fill))]
+    const pick = turn % 2 && alts.length > 1 && !more.keep ? 1 : 0
+    lines.push({ side, text: alts[pick], alts, gesture: more.gesture || 'speak', ...(more.id && { ideaId: more.id }), ...(more.tune && { tune: more.tune }) })
+  }
+  // Whoever did not speak last speaks next. If the words can only belong to
+  // the one who has just spoken, the other says something short first.
+  const turnTo = (side) => {
+    if (last() !== side) return
+    cost += 2
+    add(other[side], [go[(turn + lines.length) % go.length], go[(turn + lines.length + 1) % go.length]])
+  }
+  const [open, close] = sit.says.split('...').map((half) => half.trim().split('\n').map((x) => x.trim()).filter(Boolean))
+  const say = (row) => {
+    if (row.startsWith('*')) {
+      // A word to the yard about the other one.
+      const about = got[other[row[1]]]
+      if (about?.kind === 'person') add(row[1], [about.text], { gesture: 'aside', id: about.id })
+      return
     }
+    const [, side, gesture, text] = row.match(/^([ab])(?:\[(\w+)\])? (.*)$/)
+    add(side, text.split(' | '), { gesture })
   }
-
-  // Assign the best line: Brilliant Shakespeare quote first, then an overheard spoken line.
-  // Distinctive look remarks belong aside to the yard (not as direct dialogue).
-  const brilliant = parsed.find((x) => x.quoted && x.text)
-  const spokenVoice = voices.find((x) => x.text)
-  const bestCandidate = brilliant || spokenVoice || null
-  const best = bestCandidate
-    ? {
-        text: bestCandidate.text,
-        ideaId: bestCandidate.ideaId,
-        quoted: !!bestCandidate.quoted,
-      }
-    : null
-
-  // Assign the aside remark to the yard (preferring a Distinctive observation).
-  const asideCandidate =
-    parsed.find((x) => x.asideText && x.ideaId !== best?.ideaId && x.rank === 'rare') ||
-    parsed.find((x) => x.asideText && x.ideaId !== best?.ideaId) ||
-    null
-  const aside = asideCandidate ? { text: asideCandidate.asideText, ideaId: asideCandidate.ideaId } : null
-
-  // If the first person's idea supplied the aside remark (which describes them) and
-  // we have a second person, let the second person speak first so they deliver the aside about them.
-  if (aside && people.length >= 2 && aside.ideaId === people[0].ideaId) {
-    ;[first, second] = [second, first]
-    ;[firstIdeaId, secondIdeaId] = [secondIdeaId, firstIdeaId]
-  }
-
-  // Assign the matter between them (only from matter or overheard voice ideas, else the situation's own).
-  const matterEntry = matters[0] || voices[0] || null
-  const matter = matterEntry?.matter || sit.defaults.matter
-  const matterIdeaId = matterEntry?.ideaId || null
-
-  // Assign plot twist if any book idea was picked.
-  const twist = twists[0] ? { clause: twists[0].clause, ideaId: twists[0].ideaId } : null
-
-  const ctx = {
-    first,
-    second,
-    firstLow: vocative(first),
-    secondLow: vocative(second),
-    aFirst: indef(vocative(first)),
-    aSecond: indef(vocative(second)),
-    theFirst: definite(vocative(first)),
-    theSecond: definite(vocative(second)),
-    matter,
-    theMatter: definite(matter),
-    best,
-    aside,
-    twist,
-    firstIdeaId,
-    secondIdeaId,
-    matterIdeaId,
-  }
-
-  const lines = sit.build(ctx)
-
-  // Make sure every picked idea has credit on at least one line so credit
-  // survives editing even if all three ideas were the same kind.
-  const credited = new Set(lines.map((l) => l.ideaId).filter(Boolean))
-  for (const item of parsed) {
-    if (credited.has(item.ideaId)) continue
-    const open = lines.find((l) => l.gesture === 'speak' && !l.ideaId)
-    if (open) {
-      open.ideaId = item.ideaId
-      credited.add(item.ideaId)
-    }
-  }
-
-  const burbage = friends.includes('burbage')
-  const defaultCast = sit.cast.map((id) => (id === 'burbage' && !burbage ? 'kit' : id))
-
-  const play = blankPlay(sit.title)
-  Object.assign(play, {
-    genre: sit.genre,
-    confirmed: 4,
-    setting: sit.setting,
-    theme: sit.theme,
-    conflict: sit.conflict,
+  const beats = parts.filter((p) => !(p.kind === 'person' && (got.a === p || got.b === p)))
+  open.forEach((row) => {
+    if (!row.startsWith('~')) return say(row)
+    // Nothing to talk about if both ideas were the people themselves.
+    if (beats.length) say(row.slice(1))
   })
-  const scene = blankScene(sit.title)
-  scene.action = sit.action(ctx)
-  scene.roles = [
-    { name: first, motive: sit.defaults.motive0 },
-    { name: second, motive: sit.defaults.motive1 },
-  ]
-  scene.cast = defaultCast
-  scene.lines = lines
-  scene.situation = sit.id
-  scene.ideas = list.map((e) => e.id)
-  play.acts[0].text = scene.action
-  play.acts[0].scenes.push(scene)
-  for (const e of list) {
-    play.sources.push({
-      id: e.id,
-      sceneId: scene.id,
-      title: e.title,
-      field: 'Scene',
-      source: e.source || 'Notebook',
-      engine: 'Scene draft',
-    })
-  }
-  return { play, scene, situation: sit }
-}
-
-// --- Stage 2 Scoring (45 ideas + 15 synergy + 30 casting + 10 practice) ---
-export function scoreScene(book, plays, play, scene, pair) {
-  const entries = new Map((book || []).map((e) => [e.id, e]))
-  const earlier = usedIdeaIds(plays, scene?.id)
-
-  // Collect all credited ideas that still stand in this scene (on lines or scene.ideas or sources).
-  // Credit stays attached to a line even after every word is rewritten.
-  const ids = new Set()
-  for (const l of scene?.lines || []) {
-    if (l.ideaId && (l.text?.trim() || l.tune)) ids.add(l.ideaId)
-  }
-  for (const id of scene?.ideas || []) {
-    if (ids.size < 3 && (scene?.lines || []).some((l) => l.text?.trim() || l.tune)) ids.add(id)
-  }
-  for (const src of play?.sources || []) {
-    if (src.id && (!src.sceneId || src.sceneId === scene?.id)) ids.add(src.id)
-  }
-
-  const rawItems = []
-  for (const id of ids) {
-    const entry = entries.get(id)
-    if (!entry) continue
-    const rank = tier(entry)
-    const base = { special: 15, rare: 8, ordinary: 2 }[rank] || 2
-    const reused = earlier.has(id)
-    const points = reused ? Math.floor(base / 2) : base
-    rawItems.push({
-      id,
-      title: entry.title,
-      rank,
-      base,
-      reused,
-      points,
-      subjects: ideaSubjects(entry),
-      entry,
-    })
-  }
-  rawItems.sort((a, b) => b.points - a.points)
-  const items = rawItems.slice(0, 3)
-  const ideasPoints = Math.min(45, items.reduce((sum, x) => sum + x.points, 0))
-
-  // Synergy (0..15)
-  const syn = synergy(items.map((x) => x.entry))
-  const synergyPoints = syn.points
-
-  // Casting fit (0..30)
-  const p0 = pair?.[0],
-    p1 = pair?.[1]
-  const comic = /comedy|interlude/i.test(play?.genre || '')
-  const actors = [p0, p1].filter(Boolean)
-  const ratingPts = actors.length
-    ? Math.round((actors.reduce((s, p) => s + (p.rating || 0.6), 0) / actors.length) * 18)
-    : 0
-  const fitCount = actors.filter((p) =>
-    (comic ? /comedy|wit|asides|physical/i : /leading|verse|lovers/i).test(p.skill || ''),
-  ).length
-  const burbagePts = actors.some((p) => p.id === 'burbage') ? 5 : 0
-  const songPts = balladBonus(scene?.lines || [], actors) ? 4 : 0
-  const physicalPts =
-    (scene?.lines || []).some((l) => l.gesture !== 'speak' && l.gesture !== 'silent') &&
-    actors.some((p) => /physical/i.test(p.skill || ''))
-      ? 2
-      : 0
-  const castPoints = Math.min(30, ratingPts + fitCount * 4 + burbagePts + songPts + physicalPts)
-
-  // Practice (0..10)
-  const takes = Number.isSafeInteger(scene?.takes) ? scene.takes : 0
-  const practicePoints = Math.min(10, takes * 2)
-
-  const total = Math.max(0, Math.min(100, ideasPoints + synergyPoints + castPoints + practicePoints))
-  return {
-    total,
-    ideas: ideasPoints,
-    synergy: synergyPoints,
-    synergyNote: syn.note,
-    sharedSubjects: syn.shared,
-    cast: castPoints,
-    practice: practicePoints,
-    takes,
-    items,
-  }
-}
-
-// --- Yard reaction per line (shown after at least 1 performance) ----------
-export function yardReaction(line, { book, play, sharedSubjects = [] } = {}) {
-  const text = String(line?.text || '').trim()
-  if (!text && !line?.tune) return 'coughed'
-  const comic = /comedy|interlude|pastoral/i.test(play?.genre || '')
-  const entry = line?.ideaId ? (book || []).find((e) => e.id === line.ideaId) : null
-  if (entry) {
-    const rank = tier(entry)
-    // A Common idea gets the cough (motivating better ideas).
-    if (rank === 'ordinary') return 'coughed'
-    if (line.quoted || rank === 'special') {
-      const funny = comic || (entry.tags || []).some((t) => /comedy|wit|folly|drink/i.test(t))
-      return funny ? 'laughed' : 'listened'
+  const order = { move: 0, person: 1, saying: 2, song: 3, thing: 4, line: 5 }
+  const weight = (p) => order[p.kind] + (p.own ? 1 : 0)
+  for (let i = 1; i < beats.length; i++) cost += Math.max(0, weight(beats[i - 1]) - weight(beats[i])) * 0.7
+  beats.forEach((p, i) => {
+    const sideOf = got.a === p ? 'a' : got.b === p ? 'b' : ''
+    const free = other[last() || 'b']
+    if (p.kind === 'move') return add(free, [p.text], { gesture: p.gesture, id: p.id })
+    if (p.kind === 'saying') {
+      const n = (turn + i) % sayings.length
+      add(free, [sayings[n], sayings[(n + 1) % sayings.length]])
+      add(other[free], [p.text], { id: p.id })
+      return add(free, groans[n])
     }
-    // Distinctive idea
-    if (/^\((?:to the yard|aside)\)/i.test(text) || comic) return 'laughed'
-    return 'listened'
+    if (p.kind === 'song') {
+      const verse = verses['tune-' + p.tune] || verses[p.id]
+      add(free, ['Sing something. It will pass the time.', 'You used to sing. Do you still?'])
+      return add(other[free], verse || [p.title], { gesture: 'song', tune: p.tune, id: p.id })
+    }
+    if (p.kind === 'person') {
+      add(free, ['And who is that, at the corner?', 'Who is that, who has been listening to us?'])
+      return add(other[free], [p.text], { id: p.id })
+    }
+    // By the one it belongs to, by the other, or by whoever is next.
+    const speaker = sideOf && p.by === 's' ? sideOf : sideOf && p.by === 'o' ? other[sideOf] : other[free]
+    turnTo(other[speaker])
+    add(other[speaker], [].concat(p.cue))
+    add(speaker, [p.text, p.also], { id: p.id, keep: true })
+  })
+  // The end always begins with the same person, so the other may have to
+  // answer the last idea first. Only Shakespeare is praised for it.
+  const first = close[0][0]
+  if (last() === first) cost += beats.at(-1)?.own ? 0 : 1
+  if (last() === first) add(other[first], beats.at(-1)?.own ? praise[sit.genre] : ['And that is all you have to say?', 'I never thought of that.'])
+  close.forEach(say)
+
+  const persons = [got.a, got.b].filter(Boolean)
+  const title =
+    persons.length > 1 ? `The ${names.a} and the ${names.b}` : persons.length ? capital(sit.named.replace('{P}', 'the ' + persons[0].part)) : sit.title
+  return {
+    cost,
+    title,
+    names,
+    action: fill(sit.action),
+    conflict: fill(sit.conflict),
+    lines: lines.map(({ side, alts, ...line }) => ({ speaker: side === 'a' ? 0 : 1, ...line, ...(alts.length > 1 && { alts }) })),
   }
-  if (!spoken(line)) return line.gesture === 'silent' ? 'listened' : 'laughed'
-  if (line.tune) return 'listened'
-  if (/^\((?:to the yard|aside)\)/i.test(text)) return 'laughed'
-  if (text.length < 14 && !sharedSubjects.length) return 'coughed'
-  return comic && /[?!]/.test(text) ? 'laughed' : 'listened'
+}
+
+// A whole play with one scene in it, ready for the stage.
+export function draftScene(ideas, { situationIndex = 0, situationId = null, friends = [], avoid = [], turn = 0 } = {}) {
+  const list = (ideas || []).filter(Boolean).slice(0, 3)
+  const ranked = rankSituations(list, avoid)
+  const sit =
+    ranked.find((s) => s.id === situationId) || ranked[((situationIndex % ranked.length) + ranked.length) % ranked.length]
+  const made = write(list, sit, turn)
+  const play = blankPlay(made.title)
+  Object.assign(play, { genre: sit.genre, confirmed: 4, setting: sit.setting, theme: sit.theme, conflict: made.conflict })
+  const scene = blankScene(made.title)
+  Object.assign(scene, {
+    action: made.action,
+    roles: [
+      { name: made.names.a, motive: sit.want[0] },
+      { name: made.names.b, motive: sit.want[1] },
+    ],
+    cast: sit.cast.map((id) => (id === 'burbage' && !friends.includes('burbage') ? 'kit' : id)),
+    lines: made.lines,
+    situation: sit.id,
+    ideas: list.map((e) => e.id),
+  })
+  if (scene.cast[0] === scene.cast[1]) scene.cast[1] = 'hal'
+  play.acts[0].text = made.action
+  play.acts[0].scenes.push(scene)
+  for (const e of list)
+    play.sources.push({ id: e.id, sceneId: scene.id, title: e.title, field: 'Scene', source: e.source || 'Notebook', engine: 'Scene' })
+  return { play, scene, situation: sit }
 }
