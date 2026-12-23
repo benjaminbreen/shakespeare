@@ -6,6 +6,7 @@
 //   Notebook.
 // node screen.mjs [desk|phone|wide]    pictures go to review/screen
 import assert from 'node:assert/strict'
+import { createServer } from 'vite'
 import { start } from './kit.mjs'
 
 const sizes = { desk: [1280, 760], phone: [390, 844], wide: [844, 390] }
@@ -49,7 +50,7 @@ async function look(g, side, name) {
 }
 
 async function check(side) {
-  const g = await start({ hmr: false, size: sizes[side], touch: side !== 'desk', out: 'review/screen' })
+  const g = await start({ source, size: sizes[side], touch: side !== 'desk', out: 'review/screen' })
   try {
     const news = () => g.page.evaluate(() => window.debugGame().news)
     await g.open('city')
@@ -108,4 +109,14 @@ async function check(side) {
     await g.close()
   }
 }
-await Promise.all(Object.keys(sizes).filter((s) => !only || s === only).map(check))
+// One server for all three. Three would share, and upset, one store of
+// prepared packages.
+const cacheDir = process.env.VITE_CACHE
+const server = await createServer({ ...(cacheDir && { cacheDir }), server: { host: '127.0.0.1', port: 0, hmr: false }, logLevel: 'error' })
+await server.listen()
+const source = 'http://127.0.0.1:' + server.httpServer.address().port
+try {
+  await Promise.all(Object.keys(sizes).filter((s) => !only || s === only).map(check))
+} finally {
+  await server.close()
+}
