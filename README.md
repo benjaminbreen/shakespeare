@@ -85,13 +85,19 @@ At the foot of the stair press **E** to take a wherry to Bankside. From Bankside
 
 Both shores stand in one set of coordinates with one river between them. Bankside can be seen from the wharf and the City from Bankside, and the wherry is rowed the whole way in plain sight, about half a minute from stair to stair. Press **E** aboard the wherry to land at once.
 
+## Out into the country
+
+Every street that leaves London now goes on into the fields, and there is no edge. Walk, ride or swim out on any side. Newington lies at the end of Blackman Street in Southwark, Islington up St John Street, Stepney beyond Whitechapel and Lambeth across St George’s Fields. Past the real villages the country carries on with invented ones. It is made as you go and is the same each time you come back.
+
+Fences and gates can be jumped with **Space**. A hedge has to be walked round, or passed by its gate. Look for sheep and cattle at grass, a scarecrow in the winter corn, a green pond, a mill at work, and London itself seen from the fields. **F** observes them like anything else. See [how the country is made](src/country/README.md) and [what it is based on](src/country/Sources.md).
+
 ## Crossing London
 
 From the Crow, follow the wharf east, turn inland at the palace and take Clink Street to London Bridge. For a longer walk, take Rose Alley, go round either side of the playhouse and turn east on Maiden Lane. The cask above a door in the palace yards marks a way through the undercroft to the courtyard. Press **E** at each end. Two inns have working doors into their back lanes.
 
 Walk across the bridge to New Fish Street. Turn west on Thames Street for Paul’s Wharf or continue uphill through the market yards for Poultry and Cornhill. Bishopsgate leads into St Helen’s. The compass opens a map of both banks. **G** opens Travel, with stops at Maiden Lane, Palace yards, the stable yard, London Bridge and Queenhithe.
 
-Step off the quay or jump with **Space**. Steer in the water with the movement keys, hold **Shift** for a faster stroke and release to tread water. Swim between the bridge piers. On the high City bank look for the stone steps at Paul’s Wharf, Queenhithe or Old Swan. Keep moving into a low landing to climb out. At either end of the playable river the current pushes you back.
+Step off the quay or jump with **Space**. Steer in the water with the movement keys, hold **Shift** for a faster stroke and release to tread water. Swim between the bridge piers. On the high City bank look for the stone steps at Paul’s Wharf, Queenhithe or Old Swan. Keep moving into a low landing to climb out. The river runs on past London in both directions, and you can swim or walk out along it.
 
 See the [Bankside plan](src/bankside/README.md) and [river streets](src/bridge/README.md) for sources, invented passages and the parts of the town that remain scenery.
 

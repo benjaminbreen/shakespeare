@@ -414,7 +414,7 @@ export function rules(api) {
         if (quarrels.get(key) > t || abs(rank(p) - rank(q)) > 1 || rank(p) >= 6) continue
         quarrels.set(key, t + 300)
         if (random() > 0.3) continue
-        world.pair(p, q, pick(book.meet), 'street', 2)
+        world.pair(p, q, pick(p.street?.district === 'country' ? book.countryMeet : book.meet), 'street', 2)
       }
       // Carts and horses: step aside.
       for (const m of sim.movers || []) {

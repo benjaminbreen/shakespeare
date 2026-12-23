@@ -1,10 +1,12 @@
-// The clouds, the moon, the evening and the rain, and the boats on the river.
+// The clouds, the moon, the evening and the rain, the boats on the river, and
+// what can be seen across the fields.
 // They are to be seen from anywhere, so they are only offered to someone who
 // has stopped, out of doors.
 import { inTheSky } from '../river.js'
 import { underWay } from '../reach.js'
 import { subjects } from './looks.js'
 import { vec } from '../game/session.js'
+import { vista } from '../country/index.js'
 
 const PAUSE = 6
 export function skies({ g, memory, walled }) {
@@ -65,11 +67,19 @@ export function skies({ g, memory, walled }) {
   function find() {
     const { p } = g
     if (g.district?.house || g.place.roomAt?.(p.x, p.z) || walled(probe.set(p.x, p.y + 4.4, p.z))) return null
+    // The sky is over everything, so it is only offered when he looks up at it.
     const boat = afloat()
     if (boat) return boat
+    // A mill or the City, across the fields, if he stands facing it.
+    const face = g.will?.root.rotation.y || 0, far = vista(p, face)
+    if (far && !memory.resting(far.key) && !(memory.look(far.key, g) === null && memory.seen(far.key)) && (!subjects[far.key].hour || subjects[far.key].hour.includes(g.period)))
+      return {
+        key: far.key, kind: 'look', d: 0, reach: 1, sky: true, toward: far.toward, name: subjects[far.key].name,
+        thing: { kind: 'Prospect', name: subjects[far.key].name },
+        m: { x: p.x, y: p.y + 0.86, z: p.z, r: 0.3, tall: 0.86, still: true, face },
+      }
     const key = g.weather === 2 ? 'rain' : g.weather === 0 ? ['cloud', 'sunset', 'moon'][g.period] : null
-    if (!key || memory.resting(key) || (memory.look(key, g) === null && memory.seen(key))) return null
-    const face = g.will?.root.rotation.y || 0
+    if (!key || (key !== 'rain' && !g.lookingUp()) || memory.resting(key) || (memory.look(key, g) === null && memory.seen(key))) return null
     const toward = key === 'rain' ? null : key === 'cloud' ? cloudward(face) : inTheSky.clone()
     if (key !== 'rain' && (!toward || !clearTo(toward))) return null
     return {

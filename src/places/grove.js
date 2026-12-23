@@ -857,9 +857,11 @@ export function grove(parent, seed = 1593) {
         .replace(/#include <lights_(phong|lambert)_pars_fragment>/, (at) => at + '\n' + clearGLSL)
         .replace('#include <map_fragment>', '#include <map_fragment>\nfloat speck=fract(gl_FragCoord.x*.75+gl_FragCoord.y*.5);\nif(smoothstep(.2,.5,vThin)>speck) keepClear(speck);\nelse if(atLens()<=speck*.98+.01) discard;')
     }
+    timber.name = 'Bark'
     timber.onBeforeCompile = clears
     timber.customProgramCacheKey = () => 'grove-wood-4'
     const whole = new T.MeshLambertMaterial(options)
+    whole.name = 'Fruit'
     whole.onBeforeCompile = clears
     whole.customProgramCacheKey = () => 'grove-solid-4'
     const foliage = leafMaterial(clock), depth = foliageShadow(clock)

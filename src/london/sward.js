@@ -17,6 +17,7 @@ import { warm } from '../world/chunks.js'
 import { gardenAt } from '../bankside/ground.js'
 import { wharfEdge } from '../south/plan.js'
 import { frame } from '../world/thames.js'
+import * as outside from '../country/index.js'
 
 const { abs, floor, hypot, max, min, PI } = Math
 
@@ -193,7 +194,7 @@ float wide(vec2 p,float lod){
         // Light both faces of a blade by the normal it was given.
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
   }
-  m.customProgramCacheKey = () => 'sward-1-' + ring.cells
+  m.customProgramCacheKey = () => 'sward-2-' + ring.step
   return m
 }
 
@@ -245,6 +246,14 @@ export function sward(context) {
     found.amount = 0
     found.tone = 0.3
     found.kind = 0
+    // The country's turf, for whichever of the two swards is on its side.
+    if (outside.beyond(x, z) > 0) {
+      if (bank !== x < outside.midstream(z)) return found
+      found.amount = outside.turf(x, z)
+      found.tone = 0.2
+      found.y = outside.height(x, z) - 0.03
+      return found
+    }
     if (bank) {
       // The bank's own numbers (world/thames.js), worked out in place.
       found.y = height(x, z) - 0.005
@@ -299,7 +308,7 @@ export function sward(context) {
     turfed = 0
     cx = Math.round(p.x / texel) * texel - size / 2
     cz = Math.round(p.z / texel) * texel - size / 2
-    base = height(p.x, p.z)
+    base = outside.beyond(p.x, p.z) > 0 ? outside.height(p.x, p.z) : height(p.x, p.z)
     atX = p.x
     atZ = p.z
     age = 0

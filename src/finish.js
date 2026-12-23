@@ -354,7 +354,7 @@ void main(){
     occlusion=min(.6,occlusion*.24)*(1.-.72*smoothstep(33.,99.,d));
     // Sun reaches into most hollows, and haze lies in front of the far ones.
     float lit=dot(daylight,vec3(.24,.68,.08));
-    float hollow=sunkAt(d)*(1.-.5*smoothstep(.3,1.1,lit))*exp(-2.*murk*murk*d*d);
+    float hollow=sunkAt(d)*(1.-.5*smoothstep(.3,1.1,lit))*exp(-2.*max(murk*murk,2.6e-5)*d*d);
     occlusion=1.-(1.-occlusion)*(1.-hollow);
   }
 
@@ -379,7 +379,10 @@ void main(){
   // Recompute path length here at full resolution. A shoulder in the
   // foreground can never pick up a long shaft from the street behind it.
   float path=min(mix(29.,72.,farShare),d)*length(view);
-  float falloff=1.-smoothstep(56.,mix(160.,300.,farShare),d);
+  // In a street the smoke hides what is farther off. In open country the
+  // woods a mile away are seen through the same bright air as the near ones.
+  float open=farShare*(1.-smoothstep(.0011,.0031,murk))*step(d,clipRange.y*.96);
+  float falloff=max(open,1.-smoothstep(56.,mix(160.,300.,farShare),d));
   float extinction=min(.9,(1.-exp(-path*mix(.0037,.0023,farShare)))*sunPower*falloff*shafts);
   daylight*=1.-extinction;
   daylight+=extinction*(vec3(.057,.106,.204)+sunColour*phase*light.a);

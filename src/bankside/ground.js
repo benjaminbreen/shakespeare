@@ -2,7 +2,6 @@ import { DataTexture, LinearFilter, RGFormat } from 'three'
 import { bounds, streets } from './plan.js'
 import { borough } from '../london/borough.js'
 import { toLocal, frame } from '../world/thames.js'
-import { westWater, eastWater } from '../world/riverways.js'
 
 // Bake distance to the nearest cart track once. The map, trampled earth
 // and the route checks all use the same bends and gaps between houses.
@@ -47,7 +46,7 @@ export function roadField() {
   map.magFilter = map.minFilter = LinearFilter
   map.needsUpdate = true
   made = { map, rect: [bounds.west, 0, bounds.east - bounds.west, bounds.south],
-    west: westWater-frame.z-156, east: eastWater-frame.z+156, south: bounds.south+142 }
+    west: bounds.west-1.5, east: bounds.east+1.5, south: bounds.south+1.5 }
   return made
 }
 

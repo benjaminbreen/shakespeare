@@ -4,6 +4,7 @@
 // are its guests like the rest.
 import { company } from '../../town/crowd/company.js'
 import { streetsOf } from '../../town/crowd/streets.js'
+import * as country from '../../country/index.js'
 
 const { cos, floor, hypot, sin } = Math
 
@@ -45,7 +46,8 @@ export function crowds({ id, host, streets, plan, heart, posts, row, admit, dism
     }
     return out
   }
-  const district = ({ x, z }) => (bank ? 'bank' : x < -150 || x > 160 || z > 300 || z < -400 ? 'edge' : 'city')
+  const outside = (x, z) => country.beyond(x, z) > 0
+  const district = ({ x, z }) => (outside(x, z) ? 'country' : bank ? 'bank' : x < -150 || x > 160 || z > 300 || z < -400 ? 'edge' : 'city')
   const conduits = posts.conduits || []
   const near = ({ x, z }) => ({
     // The conduits of Cheap stand at either end of the market.
@@ -66,7 +68,7 @@ export function crowds({ id, host, streets, plan, heart, posts, row, admit, dism
     fits: (x, z) => host.town.stands(x, z, 0.24),
     // The hand-built heart gives its own blocks back here as well as its
     // lots. The town knows which of those are tall.
-    hides: (x, z) => (house(x, z) && !ditch(x, z)) || host.town.built(x, z),
+    hides: (x, z) => outside(x, z) ? country.hides(x, z) : (house(x, z) && !ditch(x, z)) || host.town.built(x, z),
     party: company(make, { district, near }),
     hour: host.hour,
     rain: raining,

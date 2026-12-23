@@ -6,6 +6,8 @@
 // crowd goes: off the streets, in yards and gardens.
 import { roads } from '../../world/streets.js'
 import { fromAtlas } from '../../world/atlas.js'
+import { beyond } from '../../country/lie.js'
+import { walked } from '../../country/ways.js'
 
 const { floor, hypot, max, min } = Math
 
@@ -59,8 +61,11 @@ export function streetsOf(id) {
         }
     }
   }
-  // The street that has most people at this point.
+  // The street that has most people at this point. Outside London it is a
+  // country road.
+  const wide = id === 'city' || id === 'bank'
   function at(x, z) {
+    if (wide && beyond(x, z) > 0) return walked(x, z)
     let best = null
     for (const s of bins.get(floor(x / cell) * 65536 + floor(z / cell)) || []) {
       if (best && s.people <= best.people) continue

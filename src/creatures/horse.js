@@ -407,6 +407,7 @@ export function rider(model) {
   const act = { rest: 0, restSide: r() < 0.5 ? -1 : 1, lower: 0, toss: 0, swish: 0, flick: [0, 0], shift: 0, look: 0 }
   const timers = { rest: 4 + r() * 8, lower: 6 + r() * 10, toss: 3 + r() * 9, swish: 1 + r() * 4, flick: 1 + r() * 3, squaring: 0, look: 3 + r() * 6 }
   const want = { rest: 0, lower: 0, look: 0 }
+  let cropping = false
   let tossAt = -9,
     swishAt = -9,
     flickAt = [-9, -9]
@@ -575,10 +576,10 @@ export function rider(model) {
     const still = speed < 0.05 && stood > 1.2
     if (!still) {
       want.rest = 0
-      want.lower = 0
+      if (!cropping) want.lower = 0
       want.look = 0
       timers.rest = t + 5 + r() * 10
-      timers.lower = t + 4 + r() * 8
+      if (!cropping) timers.lower = t + 4 + r() * 8
     } else {
       if (t > timers.rest) {
         want.rest = want.rest ? 0 : r() < 0.7 ? 1 : 0
@@ -642,7 +643,15 @@ export function rider(model) {
     },
     // Hold the head down (to drink or graze) until released with false.
     lower(on) {
+      cropping = false
       want.lower = on ? 1 : 0
+      timers.lower = on ? Infinity : 0
+    },
+    // Nose to the grass, and kept there from one step to the next.
+    graze(on) {
+      if (on === cropping) return
+      cropping = on
+      want.lower = on ? 1.75 : 0
       timers.lower = on ? Infinity : 0
     },
     root,

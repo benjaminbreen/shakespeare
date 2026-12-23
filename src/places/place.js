@@ -57,6 +57,7 @@ import { readWalk } from '../cheap/save.js'
 import { quarter } from '../london/plots.js'
 import { quarterOf } from '../london/city.js'
 import { heightAt } from '../world/ground.js'
+import * as outside from '../country/index.js'
 import { limitsFor, inside } from '../world/limits.js'
 export { bounds } from '../world/limits.js'
 import { landing } from '../south/plan.js'
@@ -216,6 +217,7 @@ export function generated(district, game, preparedHouse) {
     // way south to the river (src/south/plan.js).
     swimmable: district.swimmable,
     free(x, z, r, height = 0) {
+      if (city && outside.beyond(x, z) > 0) return outside.free(x, z, r, height)
       if (!inside(limits, x, z) && !district.open?.(x, z, r)) return false
       if (city && (expansion.obstruction(x,z,r) || greenery().blocked(x,z,r) || quarterOf('city')?.fenced(x,z,r))) return false
       if (heist && height < 1.25 && !heist.free(x, z, r)) return false
@@ -225,6 +227,7 @@ export function generated(district, game, preparedHouse) {
     // (src/world/ground.js).
     groundAt(x, z, streetOnly = false) {
       if (!streetOnly && district.entries.upper?.contains(x, z)) return district.entries.upper.y
+      if (city && outside.beyond(x, z) > 0) return outside.height(x, z)
       const room = district.roomAt(x, z)
       if (room?.street) return room.baseY + room.floor
       return (room ? (room.floor ?? 0.036) : 0.001) + heightAt(x, z)
@@ -238,14 +241,14 @@ export function generated(district, game, preparedHouse) {
     },
     roomAt: district.roomAt,
     // A camera under the ground of a slope is hidden as well.
-    walled: (e, p) => district.entries.wall(e) ?? (
+    walled: (e, p) => (city && outside.beyond(e.x, e.z) > 0 ? outside.walled(e) : null) ?? district.entries.wall(e) ?? (
       (city && (bridgeScreen(e.x, e.y, e.z) || !!expansion.obstruction(e.x,e.z,.15) || quarterOf('city')?.screens(e.x, e.y, e.z))) || e.y < place.groundAt(e.x, e.z) + 0.14 ||
       underRoof(place, e, heist ? e : p) ||
       house?.screens(e) || household?.veiled?.(e, p) ||
       screened(nearby(e.x,e.z), e.x, e.y, e.z)),
     shown: () => true,
     placeName: (p) =>
-      district.roomAt(p.x, p.z)?.name || close?.name(p) || (city ? districtName(p) : recipe.name),
+      district.roomAt(p.x, p.z)?.name || close?.name(p) || (city ? (outside.beyond(p.x, p.z) > 0 ? outside.placeName(p.x, p.z) : districtName(p)) : recipe.name),
     offers(s, offer) {
       if (district.entries.roomAt(s.p.x, s.p.z)) return
       if (heist) {

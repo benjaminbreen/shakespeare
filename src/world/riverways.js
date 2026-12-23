@@ -3,21 +3,13 @@
 import { frame } from './thames.js'
 import { shelfHeight } from './strand.js'
 import { wharfEdge, onStair, water, coping, riverFront } from '../south/plan.js'
+import { beyond, bankside } from '../country/lie.js'
 import { bridgeDeck, bridgeHeight, waterOpen, shoreHeight } from '../bridge/plan.js'
 
-// Atlas eastings. Beyond the built-up riverfront the low south bank
-// still lets Will climb out and walk back to Bankside.
-export const westWater = -640
-export const eastWater = 510
-
-// Ease a swimmer back into the playable reach before either end. The
-// central reach has no drift, so aiming at a landing stays predictable.
-export function backwater(z) {
-  const d = Math.min(z-westWater, eastWater-z)
-  if (d >= 12) return 0
-  const u = Math.min(1, 1 - d/12)
-  return (z-westWater < 12 ? 4.8 : -4.8) * u*u*(3-2*u)
-}
+// Atlas eastings of the two ends of the reach through London. Beyond them
+// the river winds away through the country (src/country/).
+export const westWater = -840
+export const eastWater = 620
 
 // South bank jetties, in Bankside metres.
 export function pier(x, z, r = 0) {
@@ -25,18 +17,20 @@ export function pier(x, z, r = 0) {
 }
 
 export function swimmable(x, z, below = false) {
-  if (x <= frame.x || x >= coping || z < westWater - 2 || z > eastWater + 2) return false
+  if (beyond(x, z) > 0) return bankside(x, z).inside > 1.1
+  if (x <= frame.x || x >= coping || z < westWater || z > eastWater) return false
   if (pier(z - frame.z, frame.x - x) || onStair(x, z) || shoreHeight(x, z) !== null || shelfHeight(x, z) !== null) return false
   return (below || !bridgeDeck(x, z)) && waterOpen(x, z)
 }
 
 export function reachOpen(x, z, r = 0) {
+  if (beyond(x, z) > 0) return bankside(x, z).inside > 0
   if (bridgeDeck(x, z, r)) return true
   // Overlap the landward clearance margin only along actual open quays.
   if (x >= wharfEdge && x <= wharfEdge + .5)
     return (z > -204+r && z < -184-r) || (z > -140+r && z < 22-r) ||
-      (z >= westWater+r && z <= eastWater-r && (z < riverFront.west || z > riverFront.east))
-  return x > frame.x && x < wharfEdge && z >= westWater + r && z <= eastWater - r && waterOpen(x, z, r)
+      (z >= westWater && z <= eastWater && (z < riverFront.west || z > riverFront.east))
+  return x > frame.x && x < wharfEdge && z >= westWater && z <= eastWater && waterOpen(x, z, r)
 }
 
 export function southHeight(x, z) {

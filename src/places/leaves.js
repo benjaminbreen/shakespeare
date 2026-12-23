@@ -342,12 +342,16 @@ export function leafSheet() {
 const movement = `
 #include <begin_vertex>
 if(flex>0.){
-  vec3 pin=(modelMatrix*vec4(position,1.)).xyz;
+  mat4 stand=modelMatrix;
+  #ifdef USE_INSTANCING
+  stand=stand*instanceMatrix;
+  #endif
+  vec3 pin=(stand*vec4(position,1.)).xyz;
   float gust=streetGust(uGroveTime-.19,pin.xz);
   float ripple=sin(uGroveTime*1.39-dot(pin.xz,vec2(.81,.65)));
   float flutter=sin(pin.z*2.3+pin.y*3.+uGroveTime*2.92);
   float arc=.86*gust+(.29+.24*gust)*ripple+.14*flutter;
-  transformed+=(vec3(downwind.x*arc,.12*flutter,downwind.y*arc)*mat3(modelMatrix))*flex;
+  transformed+=(vec3(downwind.x*arc,.12*flutter,downwind.y*arc)*mat3(stand))*flex;
 }
 `
 // The smaller copies of the sheet lose thin leaves under the alpha test.
@@ -372,6 +376,7 @@ void leafLight( const in IncidentLight directLight, const in vec3 geometryPositi
 
 export function foliage(clock) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: leafSheet(), alphaTest: 0.36 })
+  mat.name = 'Leaves'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uGroveTime: clock, breeze }, clearUniforms)
     s.vertexShader = gustGLSL + 'uniform float uGroveTime; attribute float flex;\n' + s.vertexShader.replace('#include <begin_vertex>', movement)
@@ -390,7 +395,7 @@ export function foliage(clock) {
        diffuseColor*=vec4(min(paint.rgb/max(.26,paint.a),vec3(1.)),min(1.,paint.a*(1.+.12*level))*smoothstep(.1,.4,facing));`,
       )
   }
-  mat.customProgramCacheKey = () => 'grove-leaf-2'
+  mat.customProgramCacheKey = () => 'grove-leaf-3'
   return mat
 }
 export function foliageShadow(clock) {
@@ -399,6 +404,6 @@ export function foliageShadow(clock) {
     Object.assign(s.uniforms, { uGroveTime: clock, breeze })
     s.vertexShader = gustGLSL + 'uniform float uGroveTime; attribute float flex;\n' + s.vertexShader.replace('#include <begin_vertex>', movement)
   }
-  mat.customProgramCacheKey = () => 'grove-depth-2'
+  mat.customProgramCacheKey = () => 'grove-depth-3'
   return mat
 }

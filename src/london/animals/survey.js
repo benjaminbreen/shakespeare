@@ -4,6 +4,8 @@
 // can sit on, and the yards for hens, geese and pigs. Everything is turned
 // into the axes of the place's sim, where the animals live.
 import { design, doorway } from '../../places/building.js'
+import * as country from '../../country/index.js'
+import * as lanes from '../../country/ways.js'
 
 const { hypot, sin, cos, atan2, floor, min, max, abs, PI } = Math
 
@@ -142,16 +144,23 @@ export function survey(ctx) {
   const id = ctx.bank ? 'bank' : 'city'
   const P = (x, z) => toPlace(x, z)
   // Ground and solid ground in the place's axes.
+  // Outside London they are the country's (src/country/), in the same axes.
+  // Each quarter keeps to its own side of the river.
+  const outside = (x, z) => country.beyond(x, z) > 0
+  const outskirts = (x, z) => country.near(x, z) && country.north(x, z) === (id === 'city')
   const ground = (x, z) => {
+    if (outside(x, z)) return country.height(x, z)
     const [u, v] = fromPlace(x, z)
     return ctx.height(u, v) + lift
   }
   const solid = (x, z, r = 0.3) => {
+    if (outside(x, z)) return !country.free(x, z, r) || country.wet(x, z)
     const [u, v] = fromPlace(x, z)
     return ctx.solid(u, v, r)
   }
   // Open street at (x, z): on a surveyed way and clear of houses.
   const open = (x, z, r = 0.3) => {
+    if (outside(x, z)) return lanes.walked(x, z).people > 0 && country.free(x, z, r)
     const [u, v] = fromPlace(x, z)
     return !!plan.street(u, v, 0) && !ctx.solid(u, v, r)
   }
@@ -240,6 +249,7 @@ export function survey(ctx) {
     if (w.until) path = path.slice(0, floor(path.length * w.until))
     droves.push({ ...w, path, length: lengthOf(path) })
   }
+  droves.push(...lanes.droveways(1700, id === 'city'))
 
   // House fronts near a point, for cats and yards. Lots are binned in
   // cells of `size` metres in quarter axes.
@@ -330,7 +340,7 @@ export function survey(ctx) {
     return y
   }
   function yardsNear(x, z, R) {
-    const out = []
+    const out = outskirts(x, z) ? lanes.yardsNear(x, z, R, (u, v) => country.free(u, v, 1)) : []
     for (const lot of lotsNear(x, z, R)) {
       if (lot.back || (lot.seed & 3) !== 0) continue
       const y = yardOf(lot)
@@ -379,6 +389,7 @@ export function survey(ctx) {
       for (const q of r.fine) d = min(d, abs(q[0] - x) + abs(q[1] - z))
       if (d < R * 1.2) out.push({ r, d })
     }
+    if (outskirts(x, z)) out.push(...lanes.roadsNear(x, z, R))
     return out.sort((a, b) => a.d - b.d).map((q) => q.r)
   }
   // The stretch of a road within R of (x, z), as one run of points, or
@@ -402,6 +413,8 @@ export function survey(ctx) {
     if ((b - a) * 4 < 24) return null
     return { a, b, path: f.slice(a, b + 1) }
   }
-  return { id, roads, ground, solid, open, inside, kennel, inns, conduits, flesh, dung, droves, spotsOf, ledgesNear, yardsNear, roadsNear, window, along, resample, lengthOf, front }
+  // The inns about a point, with those of the villages.
+  const innsNear = (x, z, R) => (outskirts(x, z) ? [...inns, ...lanes.innsNear(x, z, R)] : inns)
+  return { id, roads, ground, solid, open, inside, kennel, inns, innsNear, conduits, flesh, dung, droves, spotsOf, ledgesNear, yardsNear, roadsNear, window, along, resample, lengthOf, front }
 }
 void PI

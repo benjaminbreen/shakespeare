@@ -66,6 +66,8 @@ function placed(m) {
   v.set(m.x, m.y, m.z)
   if (m.root) v.applyMatrix4(m.root.matrixWorld)
   const out = { x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing }
+  if (m.look) out.look = m.look
+  if (m.reach) out.reach = m.reach
   if (m.face !== undefined) {
     v.set(Math.sin(m.face), 0, Math.cos(m.face))
     if (m.root) v.transformDirection(m.root.matrixWorld)

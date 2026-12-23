@@ -250,4 +250,16 @@ const pebble = ({ m, g, root }) => {
   }
 }
 
-export const places = { light, horn, hive, pebble }
+// ---- A pond in a village, looked down on from the bank, so that the green of
+// it is seen from side to side.
+const mantle = ({ m }) => ({
+  view: (stage) => ({ x: m.x, y: m.y + 0.02, z: m.z, foot: m.y, frame: stage === 'thought' ? 3.2 : 2.3, level: 0.52 }),
+})
+
+// The scarecrow from the front, with the crow on the arm nearer the middle of
+// the picture, wherever Will came up from.
+const perch = ({ m }) => ({
+  view: (stage) => ({ x: m.x + 0.1 * cos(m.face), y: m.y + 0.14, z: m.z - 0.1 * sin(m.face), foot: m.y - 1.2, frame: stage === 'thought' ? 1.9 : 1.55, level: 0.03, beast: true, alone: true, bearing: m.face - 0.3 }),
+})
+
+export const places = { light, horn, hive, pebble, mantle, perch }

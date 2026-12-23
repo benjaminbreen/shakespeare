@@ -17,6 +17,8 @@ import { survey, kindle } from './world/lanterns.js'
 import { unroll } from './world/unroll.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
 import { westWater, eastWater } from './world/riverways.js'
+import * as country from './country/index.js'
+import { bend } from './country/water.js'
 import { water as thames, wharfEdge } from './south/plan.js'
 import { bridgeZ, bay, spans, siding, starlingHalf, starlingReach } from './bridge/plan.js'
 
@@ -204,8 +206,8 @@ export function day(scene, renderer) {
   const mirror = new T.PerspectiveCamera()
   const clip = new T.Matrix4(), view = new T.Frustum()
   const waterBounds = new T.Box3(
-    vec(frame.x - 4, thames - 0.1, westWater - 360),
-    vec(frame.x + 112, thames + 0.1, eastWater + 360),
+    vec(frame.x - 4, thames - 0.1, westWater),
+    vec(frame.x + 112, thames + 0.1, eastWater),
   )
   const lastEye = vec(), lastAngle = new T.Quaternion()
   let lastWater, reflectedAt = -Infinity
@@ -278,7 +280,9 @@ export function day(scene, renderer) {
       side: T.BackSide,
       uniforms: u,
       depthWrite: false,
-      vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+// Behind the farthest hill, however near the sphere itself.
+gl_Position.z=gl_Position.w*.999999;}`,
       fragmentShader: skyFragment.replace(
         'gl_FragColor=vec4(col,1.);',
         `gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
@@ -417,7 +421,9 @@ export function day(scene, renderer) {
     // London is the City and Bankside together: one sun, one river, one
     // air. `district` is null on Bankside and on the water.
     const london = !district || district.id === 'city'
-    const river = london && riverInSight(cam.position.x)
+    const lateral = london ? cam.position.x - country.midstream(cam.position.z) + midstream : cam.position.x
+    const far = london ? country.openness(cam.position.x, cam.position.z) : 0
+    const river = london && (riverInSight(lateral) || far > 0.6)
     reach.visible = london
     // In the westward views north is camera-right. Light London from the
     // southeast during the morning market, and from the west at sundown.
@@ -499,16 +505,27 @@ export function day(scene, renderer) {
     scene.fog.density =
       ((town ? 0.0049 : 0.0072) * (1 - 0.5 * high) + mist * 0.022 * (1 - 0.75 * high) + wet.value * 0.002) *
       L.haze *
-      (london ? londonHaze(cam.position.x) : 1)
+      (london ? londonHaze(lateral) : 1)
     shade(scene.fog.color, 0xd9dcd9, 0xd79b83, 0x354463)
     // Keep a little of the slate-blue sky in the distant city silhouette.
     if (london) {
-      const riverAir = 1 - T.MathUtils.smoothstep(cam.position.x, midstream, wharfEdge)
+      const riverAir = 1 - T.MathUtils.smoothstep(lateral, midstream, wharfEdge)
       scene.fog.color.lerp(c(0x88a4be), 0.49 * riverAir * (1 - dusk) * (1 - moon))
       scene.fog.density *= 1 - 0.28 * riverAir * (1 - mist)
+      // Out of the smoke one sees for a mile, on a clear day.
+      const clear = 0.00074 * (1 + 0.5 * dusk) * L.haze + mist * 0.011 + wet.value * 0.0011
+      scene.fog.density += (Math.min(scene.fog.density, clear) - scene.fog.density) * far
+      // Hills go blue with distance.
+      scene.fog.color.lerp(c(0x93aac0), 0.62 * far * (1 - 0.8 * dusk) * (1 - moon) * (1 - mist))
     }
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8091a8), wet.value * 0.7)
+    // Hills a mile off are drawn wherever the country can be seen.
+    const depth = london && country.regard(cam, scene.fog.color, cam.position.y - heightAt(cam.position.x, cam.position.z), t) ? 2700 : 410
+    if (cam.far !== depth) {
+      cam.far = depth
+      cam.updateProjectionMatrix()
+    }
     shade(light.color, 0xffe2b8, 0xffa669, 0xa4c9ff)
     shade(dome.color, 0xbad8ff, 0xa4b8e5, 0x5273b0)
     shade(dome.groundColor, 0xe2bcaa, 0xc38b77, 0x434a60)
@@ -562,24 +579,25 @@ export function day(scene, renderer) {
     // Bankside unless the camera is up the lane with its back to the river,
     // and from the City while it does not look north. d.x is how far the
     // camera looks north.
-    const cx = cam.position.x
+    const cx = lateral
     const south = cx < frame.x - 4,
       north = cx > wharfEdge + 3
     if (river || pond) {
       clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
       view.setFromProjectionMatrix(clip)
     }
-    const inView = river && view.intersectsBox(waterBounds)
     // Keep a constant number of waves along the extended reach. Move by
     // whole rows of vertices, retaining the phase of the swell and wakes
     // in survey metres so that a swimmer never sees a jump at the seam.
-    if (inView) {
+    if (river) {
       const centre = 48 * Math.round((cam.position.z - frame.z) / 48)
       if (centre !== sea.position.x) {
         u.origin.value.x = sea.position.x = centre
         sea.updateMatrixWorld()
+        bend(sea, centre, waterBounds)
       }
     }
+    const inView = river && view.intersectsBox(waterBounds)
     sea.visible = inView
     if (pond) pond.pond.updateWorldMatrix(true, false)
     const visible = pond ? !room && view.intersectsObject(pond.pond) :
@@ -647,7 +665,7 @@ export function day(scene, renderer) {
     try {
       finish(scene, cam, room ? 1.05 : 0.94, air * (1 - 0.8 * high), lightMode, paved && !room,
         (!lightMode && entries?.field(cam)) || district?.house?.light, glow.value, moon * L.nightDark, wet.value, t,
-        u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun))
+        u.chop.value, (1 - shadeInside) * (1 - closed) * (1 - moon) * (1 - 0.67 * dusk) * Math.min(1, L.sun) * (1 - 0.8 * far))
     } finally {
       scene.matrixWorldAutoUpdate = update
       bounced.shine(false)

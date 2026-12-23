@@ -52,15 +52,11 @@ function walk(x, z) {
   assert(s.x < frame.x && !s.motion.swim && !s.freeFeet)
 }
 
-// Both upstream and downstream limits should be felt as resistance in
-// the water. Even a sustained sprint turns back before the last metre.
-for (const [limit, direction] of [[westWater,-1], [eastWater,1]]) {
-  const {s, step} = walk(midstream, limit-14*direction)
+// The river goes on past London in both directions, and so may he.
+for (const [end, direction] of [[westWater,-1], [eastWater,1]]) {
+  const {s, step} = walk(midstream, end-14*direction)
   step(540,0,5.18*direction)
-  const distance = direction*(limit-s.z)
-  assert(s.motion.swim && distance > 1 && distance < 10)
-  step(180,0,-5.18*direction)
-  assert(direction*(limit-s.z) > 12)
+  assert(s.motion.swim && direction*(s.z-end) > 5, `stopped at ${s.z.toFixed(1)}, near the old end of the river at ${end}`)
 }
 
 // A high quay stops a swimmer without trapping him. Approach the

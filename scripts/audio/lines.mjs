@@ -278,12 +278,14 @@ export function gather() {
     const meta = (part, how, more) => ({ how, pool: true, source: 'places/commons.js street.' + part, ...more })
     for (const [key, list] of Object.entries(book.cries)) each(list, meta('cries', 'cry', those('cry', key)))
     for (const [key, list] of Object.entries(book.talk)) each(list, meta('talk', 'panel', those('talk', key)))
+    for (const [key, list] of Object.entries(book.country)) each(list, meta('country', 'panel', those('talk', key)))
     for (const list of Object.values(book.known)) each(list, meta('known', 'panel'))
     const rank = { low: 'poor', mid: 'citizen', high: 'gentle' }
     for (const [key, list] of Object.entries(book.bump))
       each(list, meta('bump', 'street', { rank: rank[key] || 'artisan' }))
     for (const t of Object.values(book.met).flat()) line(t + '{name}!', meta('met', 'street'))
     each(book.meet.flat(), meta('meet', 'street'))
+    each(book.countryMeet.flat(), meta('countryMeet', 'street'))
     each(Object.values(book.gossip).flat(2), meta('gossip', 'street'))
     const calm = ['haggle', 'ask', 'sold', 'pitch', 'quarrel', 'help', 'yield', 'drop', 'caught', 'grab', 'laugh']
     for (const [key, list] of Object.entries(book.shout))

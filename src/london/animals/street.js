@@ -24,6 +24,7 @@ import { prepareSmithfield, centre as smithCentre, rail } from './smithfield.js'
 import { stables } from '../../creatures/mounts.js'
 import { behaviour } from './behave.js'
 import { cards } from './cards.js'
+import * as country from '../../country/index.js'
 
 const { hypot, min, max, floor, sin, cos, atan2, abs, PI } = Math
 
@@ -162,6 +163,7 @@ export function streetAnimals(ctx, map, host) {
     droveBack.attach(effect)
     pets.attach(effect, layout)
     stock.attach(effect)
+    country.heard(effect)
     behave = behaviour({ map, traffic, droves: [droveOut, droveBack], pets, cats, stock, smith: () => smith, emit: effect, ground, open, clock: () => host.sim?.clock || 0, people: () => host.sim?.people || [] })
   }
   const job = build()
@@ -193,7 +195,8 @@ export function streetAnimals(ctx, map, host) {
     const routes = []
     narrows.length = 0
     const near = quiet() ? [] : map.roadsNear(x, z, reach)
-    const stops = [...map.inns, ...map.conduits, ...map.spotsOf('innyard'), ...map.spotsOf('market')]
+    const gates = map.innsNear(x, z, reach)
+    const stops = [...gates, ...map.conduits, ...map.spotsOf('innyard'), ...map.spotsOf('market')]
     // The pool is small, so it is spent where Will can see it: the street he
     // is in and the next one carry most of the teams, the three after that
     // a few, and farther roads none.
@@ -237,7 +240,7 @@ export function streetAnimals(ctx, map, host) {
     // Horses held at inn gates, a carrier's cart at some inns, and a pack
     // horse at a conduit, by day.
     const list = []
-    for (const inn of [...map.inns, ...map.spotsOf('innyard')]) {
+    for (const inn of [...gates, ...map.spotsOf('innyard')]) {
       if (hypot(inn.x - x, inn.z - z) > reach) continue
       const key = 'inn:' + inn.x.toFixed(1) + ':' + inn.z.toFixed(1)
       list.push(standAt(key, () => ({ kind: 'rider', at: [inn.x, inn.z], a: inn.a, hours: [0, 1], mounted: false, inn })))
@@ -357,7 +360,7 @@ export function streetAnimals(ctx, map, host) {
         }
         return null
       }
-      const spot = i === 0 ? pick(flesh) || kennel() : i === 1 ? pick(dung) || pick(flesh) || kennel() : i === 2 ? pick(map.inns) : pick(map.inns)
+      const spot = i === 0 ? pick(flesh) || kennel() : i === 1 ? pick(dung) || pick(flesh) || kennel() : pick(map.innsNear(x, z, reach))
       d.home = spot
       if (!spot) {
         d.off = true
@@ -786,6 +789,7 @@ export function streetAnimals(ctx, map, host) {
         mine.length = 0
         if (prev) for (const m of prev) mine.push(m)
         for (const m of traffic.movers) mine.push(m)
+        for (const m of country.bodies()) mine.push(m)
       }
     },
     things(out) {

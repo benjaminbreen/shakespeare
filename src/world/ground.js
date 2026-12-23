@@ -10,6 +10,9 @@
 // scaffold decks and chests are raised above it by the code that owns them.
 
 const patches = []
+// The ground outside London (src/country/), or null where it does not reach.
+let outer = null
+export const surround = (f) => (outer = f)
 let base = 0
 
 const smooth = (x) => {
@@ -83,6 +86,8 @@ export function setBase(y) {
 }
 
 export function heightAt(x, z) {
+  const far = outer?.(x, z)
+  if (far != null) return far
   let sum = 0,
     weight = 0,
     strongest = 0
@@ -110,4 +115,4 @@ export function slopeAt(x, z, dx, dz, step = 0.4) {
 }
 
 // True where every patch is level, so callers can keep their fast path.
-export const level = () => patches.length === 0
+export const level = () => patches.length === 0 && !outer

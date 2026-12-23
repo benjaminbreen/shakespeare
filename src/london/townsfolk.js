@@ -537,7 +537,7 @@ export function townsfolk(given, options = {}) {
   function befriend(p, q) {
     p.friend = q.name
     q.friend = p.name
-    const lines = pick(book.meet, unit(p.street.seed ^ q.street.seed, 81))
+    const lines = pick(p.street.district === 'country' ? book.countryMeet : book.meet, unit(p.street.seed ^ q.street.seed, 81))
     zone.pairs.push([p.name, q.name, 'street', ...lines])
   }
 
@@ -942,6 +942,7 @@ export function townsfolk(given, options = {}) {
       if (s.memory.wrong > s.memory.favour) line = pick(book.known.wrong, random())
       else if (s.memory.favour) line = pick(book.known.favour, random())
       else if (known && unit(m.seed, 91) < 0.4) line = pick(book.known.player, random())
+      else if (m.district === 'country') line = pick([...(book.country[m.talk] || []), ...book.country.passer], random())
       else line = pick(book.talk[m.talk] || book.talk.passer, (s.memory.visits * 0.37 + unit(m.seed, 92)) % 1)
       // Will began this, so it is a talk face to face (the close view and
       // the speech panel), not a line overheard in passing.

@@ -275,7 +275,28 @@ export const street = {
     cutpurse: ['Good day, good day.', 'I’ve nothing to say to you, master.'],
     tapster: ['Anon, sir! Will you step in?', 'Small beer or double, sir?'],
   },
+  // Outside London, by the same kinds, and for anyone with nothing of their own.
+  country: {
+    passer: ['Good day to you, master. You’re a good way out of your street.', 'The wheat’s in, and now the rooks want it out again.', 'It’s a mile to the City by the road and two by the footpath, and the footpath’s drier.', 'If you’re from London, stand off a little. No offence meant.', 'We had three houses shut up in August. None since, God be thanked.'],
+    work: ['There’s ditching to do before the wet, and then hedging, and then it’s Christmas.', 'I’m threshing from now till Candlemas. You hear it in your sleep.', 'The hogs go to the acorns this week. It’s the best month of their lives.'],
+    porter: ['Hay for the City, and dung for the fields on the way home. The horse knows no difference.', 'The road’s good till the first week of rain. After that God help the axle.'],
+    hawker: ['I was up at four with these, and I’m to be in Cheapside by seven.', 'Milk, butter and eggs go in, and the same faces come home.'],
+    master: ['Half my neighbours let their upper rooms to Londoners this summer. I’d not have it.', 'They say wheat will be dear by spring. I’m in no hurry to sell.'],
+    gentle: ['Good day. You are on my father’s land, but never mind it.', 'We came out of the City in June, and shall go back when the bill is under a hundred.'],
+    servant: ['My master’s gone ahead. He says country air is good for walking in, and I carry the bags.'],
+    child: ['I’m scaring the birds. I get a penny a day.', 'Is it true that London has a lion?'],
+    beggar: ['They whip you out of one parish and into the next, master. Have you a penny?'],
+    tapster: ['Come in, come in. You’ll not see another house till Highgate.', 'The ale’s our own. So are the fleas, but we don’t charge for those.'],
+  },
   // Two friends who stop to talk, line about.
+  countryMeet: [
+    ['Have you done sowing?', 'All but the low field. It’s under water.'],
+    ['What did you get for the heifer?', 'Less than she ate.'],
+    ['Is it true they’ve stopped the players?', 'Since the sickness. My wife’s glad, and my son’s not.'],
+    ['Your hogs are in my garden again.', 'Then they have good sense.'],
+    ['Will it rain?', 'It will when the hay’s out.'],
+    ['There’s a man in the lane from London.', 'What does he want?', 'He’s looking at a sheep.'],
+  ],
   meet: [
     ['How many this week?', 'Fewer than last week, the bill says. Hundreds still.', 'God keep us.'],
     ['Have you heard the playhouses stay shut till Christmas?', 'Good. Fewer cutpurses in the fields.'],

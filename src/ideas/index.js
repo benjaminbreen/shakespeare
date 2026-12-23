@@ -32,7 +32,7 @@ import { skies } from './sky.js'
 const calmer = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function installIdeas() {
-  const g = Object.assign(Object.create(G), { aspect: () => cam.aspect })
+  const g = Object.assign(Object.create(G), { aspect: () => cam.aspect, lookingUp: () => G.pitch < -0.05 })
   // The parts read the game's state through this, and write to it.
   Object.defineProperties(g, {
     sense: { get: () => G.sense, set: (v) => (G.sense = v) },

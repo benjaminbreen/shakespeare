@@ -17,12 +17,13 @@ import { streetMemories } from '../town/memory.js'
 import { journal, street } from '../cheap/street.js'
 import { prepareMarket } from '../cheap/market.js'
 import { G, $, params, vec } from './session.js'
-import { scene } from './stage.js'
+import { scene, renderer } from './stage.js'
 import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
 import { bank, endRide, wherry } from '../places/bankside.js'
 import { cross } from './crossing.js'
-import { midstream, riverInSight } from '../world/thames.js'
+import { riverInSight } from '../world/thames.js'
+import * as country from '../country/index.js'
 import { quarterOf } from '../london/city.js'
 import { clock } from '../world/clock.js'
 import { passers } from '../places/passers.js'
@@ -136,6 +137,7 @@ function raiseCity(fresh, prepared, market) {
   const here = generated(district, game)
   surveyPlace(here, district.rooms, G.seed)
   if (!prepared) scene.add(district.root)
+  country.middle(district.plots)
   const book = (G.bookOfCheap = journal(say, G.bookOfCheap?.clips))
   let saved = fresh ? null : readWalk(G.seed)
   if (saved) {
@@ -426,7 +428,7 @@ function changeBank() {
 
 export function onFoot() {
   if (!G.mode && !G.ride && !G.inspecting &&
-    (G.city ? G.p.x < midstream - .45 : G.place === bank && kept && G.p.x > midstream + .45)) {
+    (G.city ? G.p.x < country.midstream(G.p.z) - .45 : G.place === bank && kept && G.p.x > country.midstream(G.p.z) + .45)) {
     changeBank()
     return
   }
@@ -439,6 +441,7 @@ export function onFoot() {
 // them. In the City it is Bankside, the boats on the reach and the wherry
 // at Paul's Wharf, from wherever the river can be seen.
 export function shores(dt) {
+  country.update(G.p, inLondon(), G.t, { speed: G.moving || 0, riding: !!G.ride, night: G.period === 2 })
   if (G.place === bank) {
     // The first time Will stands on Bankside the City is built behind it.
     if (!kept && !G.inspecting && !fitting) {
@@ -459,7 +462,7 @@ export function shores(dt) {
     // The City's people keep their day while Will is across the river.
     kept.city.apart(dt, eye)
   } else if (G.city) {
-    const seen = riverInSight(G.p.x)
+    const seen = riverInSight(G.p.x) || country.beyond(G.p.x, G.p.z) > 0
     bank.root.visible = seen
     if (seen) {
       bank.update(G.t, dt, G)
@@ -470,6 +473,8 @@ export function shores(dt) {
     bank.town.apart(dt, G.p)
   }
 }
+
+const inLondon = () => G.place === bank || !!G.city
 
 // Set Will down somewhere, then build what he sees in parts.
 function* settleIn(go) {
@@ -489,6 +494,8 @@ function* arrive() {
   if (stream?.arrive) yield* stream.arrive(G.p)
   stream?.update(G.p, true)
   yield
+  yield* country.begin(scene, renderer)
+  yield* country.arrive(G.p, inLondon())
 }
 
 // The City's district and its market, a part at a time.
@@ -586,7 +593,7 @@ export function* startTravel() {
   }
   if (G.place === bank && keptPlace === 'bank' && !params.has('place') && !params.has('room') &&
       Array.isArray(point) && point.length === 4 && point.every(Number.isFinite) &&
-      point[0] <= midstream + .5 && bank.free(point[0], point[1], .2)) place(...point)
+      point[0] <= country.midstream(point[1]) + .5 && bank.free(point[0], point[1], .2)) place(...point)
   if (keptPlace===G.place.id && !G.city && !params.has('room') &&
       Array.isArray(upstairs) && upstairs.length===5 && upstairs.every(Number.isFinite)) {
     G.place.entries?.setDown(upstairs[0],upstairs[1],upstairs[4])

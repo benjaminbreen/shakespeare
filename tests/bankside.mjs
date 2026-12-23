@@ -11,7 +11,7 @@ try {
     const { bank, toWorld, toLocal } = await import('/src/places/bankside.js')
     const { streets, landmarks, bounds, core, roseDoor, maidenAt } = await import('/src/bankside/plan.js')
     const { borough, boroughStops } = await import('/src/london/borough.js')
-    const { westWater, eastWater } = await import('/src/world/riverways.js')
+    const country = await import('/src/country/index.js')
     const failures = []
     const open = (x, z) => bank.free(...toWorld(x, z), 0.3)
     function route(name, points) {
@@ -31,11 +31,12 @@ try {
     }
     for (const { name, points } of streets) route(name, points)
     for (const { name, points } of borough) route(name, points.map(p => toLocal(...p)))
-    // Leave the water at each end of the reach and follow the shore back
-    // into Southwark. Neither trip should hit a seam in the walking area.
-    for (const [e, end] of [[westWater+12, bounds.west+1], [eastWater-12, bounds.east-1]]) {
-      const [x] = toLocal(0, e)
-      route('Foreshore', [[x,-10], [x,1.5], [end,1.5]])
+    // Outside each end of Southwark the river runs on between open banks. Come
+    // out of the water there, climb the bank and walk inland.
+    for (const z of [-281, -261, 298, 318]) {
+      if (!country.wet(-300, z)) failures.push({ name: 'No river past the end of Southwark', z })
+      for (let x = -340; x > -415; x -= 0.2)
+        if (!country.free(x, z, 0.3)) { failures.push({ name: 'Bank past the end of Southwark', x, z }); break }
     }
     for (const x of [-50,-33,-2,14,47,64]) {
       for (const side of [-4,4]) {

@@ -1094,6 +1094,128 @@ export const subjects = {
       },
     ],
   },
+  // Outside London (src/country/). Each of these is asked for by name, by
+  // whatever stands in the field.
+  flock: {
+    is: /^animal \| sheep at pasture/i, name: 'the flock', tags: ['sheep', 'pastoral', 'nature'],
+    first: ['He that makes himself a sheep, the wolf will eat him.'],
+    looks: [
+      {
+        show: 'cropping',
+        see: 'She tears at the grass, moves her nose a few inches, and tears again. She has been at it since daybreak and has got as far as here.',
+        like: [
+          ['a king’s idea of a holiday'],
+          ['a copying clerk', 'A copying clerk. Head down, line after line, until the light goes.'],
+          ['a long sermon', 'A long sermon. It goes forward, but you have to watch closely to see it.'],
+        ],
+        line: 'So many hours must I tend my flock; so many hours must I take my rest; so many hours must I contemplate.', from: '3h6', tags: ['king', 'time', 'history'],
+      },
+      {
+        show: 'headsUp', fits: among,
+        see: 'One of them looked up at you, and then they all did. Not one of them has decided what to do about it.',
+        like: [
+          ['the Romans, waiting for a master'],
+          ['the pit', 'The pit, when a stranger laughs in the wrong place.'],
+          ['a jury', 'A jury, once its foreman has made up his mind.'],
+        ],
+        line: 'I know he would not be a wolf, but that he sees the Romans are but sheep.', from: 'jc', tags: ['crowd', 'court', 'tragedy'],
+      },
+    ],
+  },
+  kine: {
+    is: /^animal \| cattle at pasture/i, name: 'the cow', tags: ['cattle', 'pastoral'],
+    first: ['Many a good cow has a bad calf.'],
+    looks: [
+      {
+        show: 'licking',
+        see: 'She puts out her tongue and cleans her nose with it, one side and then the other. In law she and all her kind are called neat.',
+        like: [
+          ['a small boy with a dirty face'],
+          ['an alderman', 'An alderman after the second course, when he thinks the ladies have gone.'],
+          ['a scholar', 'A scholar explaining a joke. Thorough, and in no hurry.'],
+        ],
+        line: 'We must be neat; not neat, but cleanly, captain: and yet the steer, the heifer, and the calf are all call’d neat.', from: 'wt', tags: ['childhood', 'comedy'],
+      },
+    ],
+  },
+  grazer: {
+    is: /^horse \| a horse at grass/i, name: 'the horse at grass', tags: ['horse', 'pastoral'],
+    first: ['While the grass grows, the steed starves.'],
+    looks: [
+      {
+        show: 'cropping',
+        see: 'The grass is short in October. He pulls at it, gets a little, and pulls again. Nobody has told him when he will be sent for.',
+        like: [
+          ['a prince who was promised the crown'],
+          ['a suitor at court', 'A suitor at Court. Turned out to feed on promises, and not enough of those.'],
+          ['a poet', 'A poet with a noble patron. He is well spoken of, and his ribs show.'],
+        ],
+        line: 'Ay, sir, but while the grass grows—the proverb is something musty.', from: 'ham', tags: ['court', 'melancholy', 'tragedy'],
+      },
+    ],
+  },
+  scarecrow: {
+    is: /\| a scarecrow/i, name: 'the scarecrow', frame: 1.9, hour: [0, 1], tags: ['autumn', 'folly'],
+    first: ['Fine clothes do not make a gentleman.'],
+    looks: [
+      {
+        show: 'perch', fits: (m) => m.perched,
+        see: 'He has stood here since the wheat was sown, in somebody’s old coat and hat. The crow on his arm has got used to him.',
+        like: [
+          ['a law that nobody enforces'],
+          ['the ghost in a play', 'The ghost in a play, by the second week. The boys in front no longer move their stools.'],
+          ['a churchwarden', 'A churchwarden on a Sunday. The arms go out, and the boys go on with their game.'],
+        ],
+        line: 'We must not make a scarecrow of the law, setting it up to fear the birds of prey, and let it keep one shape till custom make it their perch, and not their terror.', from: 'mm', tags: ['law', 'comedy'],
+      },
+    ],
+  },
+  pond: {
+    is: /\| a horse pond/i, name: 'the pond', frame: 3.4, tags: ['water', 'autumn'],
+    first: ['Still waters run deep.'],
+    looks: [
+      {
+        show: 'mantle',
+        see: 'It is green from one side to the other and nothing moves on it. It could be fathoms deep. The carter says it comes up to his axle.',
+        like: [
+          ['a man who hopes to be thought wise'],
+          ['an old quarrel', 'An old quarrel in a village. It has closed over, and nobody puts a stick in it.'],
+          ['a green gown', 'A green velvet gown at Court. Very smooth, and not paid for.'],
+        ],
+        line: 'There are a sort of men whose visages do cream and mantle like a standing pond.', from: 'mv', tags: ['folly', 'comedy'],
+      },
+    ],
+  },
+  mill: {
+    is: /\| a post mill/i, name: 'the windmill', hour: [0, 1], tags: ['wind', 'work'],
+    first: ['No mill, no meal.'],
+    looks: [
+      {
+        see: 'The sails go round and the whole house shakes on its one leg. The miller lives with that all day, and talks over it.',
+        like: [
+          ['better company than a Welsh wizard'],
+          ['a preacher', 'A preacher at Paul’s Cross. A great deal of arm, and he goes as the wind goes.'],
+          ['a marriage', 'A long marriage. They have not heard each other since Lammas.'],
+        ],
+        line: 'I had rather live with cheese and garlic in a windmill, far, than feed on cates and have him talk to me in any summer house in Christendom.', from: '1h4', tags: ['comedy', 'history'],
+      },
+    ],
+  },
+  london: {
+    is: /^prospect \| london/i, name: 'London', hour: [0, 1], tags: ['city', 'time'],
+    first: ['London, thou art the flower of cities all.'],
+    looks: [
+      {
+        see: 'From out here you can cover it with one hand, the roofs and Paul’s and everybody you know.',
+        like: [
+          ['a play when it is over'],
+          ['a belly', 'A belly. Every beast on these roads is walking toward it.'],
+          ['a quarrel next door', 'A quarrel in the next house. You can hear that it goes on, and you are out of it.'],
+        ],
+        line: 'The cloud-capp’d towers, the gorgeous palaces, the solemn temples, the great globe itself, yea, all which it inherit, shall dissolve.', from: 'tmp', tags: ['time', 'dream', 'ruin'],
+      },
+    ],
+  },
   tree: {
     is: /^(fruit )?tree \|/i, name: 'the tree', frame: 5, tags: ['tree', 'autumn'],
     first: ['A tree is known by its fruit.'],

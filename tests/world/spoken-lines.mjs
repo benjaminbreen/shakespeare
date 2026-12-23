@@ -154,6 +154,8 @@ const handed = {
     '{book.shout.yield}',
   ],
   'london/townsfolk.js speak': [
+    '{book.country.passer}',
+    '{book.country[m.talk]}',
     '{book.known.favour}',
     '{book.known.player}',
     '{book.known.wrong}',

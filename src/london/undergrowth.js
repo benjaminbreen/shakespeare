@@ -15,6 +15,7 @@ import { wind, breeze, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
 import { clearGLSL, clearUniforms } from '../world/clear.js'
 import { warm } from '../world/chunks.js'
 import { greenery } from './green.js'
+import { dull } from './weed-tints.js'
 import { edges } from './margins.js'
 import { whole, inHeart } from './heart.js'
 import { sward } from './sward.js'
@@ -321,22 +322,6 @@ const shrubs = {
   rose: { h: [1.0, 1.8], r: [0.8, 1.3], bark: 0x7a7352, stems: [5, 6], forks: 0, arch: 0.7, sprays: 44, thick: 0.008 },
   bramble: { h: [0.8, 1.4], r: [0.9, 1.6], bark: 0x74503f, stems: [5, 7], forks: 0, arch: 0.95, sprays: 48, thick: 0.009 },
 }
-// The painted colours are close to the light they are seen in. Take the blue
-// out of them, as the sky puts it back in the shade, and let each plant vary
-// a little round that.
-const green = [0.9, 0.92, 0.7], dry = [0.94, 0.86, 0.62]
-const dull = {
-  tussock: [1, 0.96, 0.56], deadgrass: dry, fieldgrass: [1, 0.96, 0.56], flattened: dry,
-  nettle: [0.98, 0.98, 0.7], dock: [0.9, 0.88, 0.7], thistle: [1.12, 1.08, 0.82], teasel: [0.92, 0.86, 0.62],
-  burdock: [0.96, 0.9, 0.66], mallow: green, umbel: [1.1, 0.98, 0.66], ragwort: green,
-  weeds: [0.98, 0.95, 0.62], bracken: [0.8, 0.82, 0.7], tangle: green, bramble: [0.98, 1, 0.76],
-  rush: [0.96, 0.92, 0.6], sedge: [0.92, 0.88, 0.6], reed: dry, ivy: [0.98, 0.86, 0.66],
-  clematis: [1, 0.96, 0.8], fungi: [1, 0.95, 0.78], plantain: [0.86, 0.88, 0.6], dandelion: [0.86, 0.88, 0.6],
-  clover: [0.86, 0.88, 0.58], leaves: [0.96, 0.9, 0.68], yellowleaves: [0.92, 0.86, 0.62],
-  elder: green, hawthorn: [0.88, 0.92, 0.72], blackthorn: [1.02, 1, 0.76], rose: green,
-  wands: [0.84, 0.86, 0.68],
-}
-
 // Kinds of place a layer has made that must stay clear, and how much room
 // beyond their radius to leave.
 const keepClear = {

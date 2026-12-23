@@ -24,7 +24,7 @@ let level = 0,
 // How many sprites have been started since the game loaded, and what the
 // last footfall was. The playtests read this.
 export const dustCount = { puffs: 0, drops: 0, kicks: 0, last: null }
-if (location.search.includes('check')) window.dustCheck = dustCount
+if (globalThis.location?.search.includes('check')) window.dustCheck = dustCount
 
 const vertex = `
 ${gustGLSL}

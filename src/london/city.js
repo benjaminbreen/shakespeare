@@ -196,9 +196,9 @@ function surfaces(group,roads,plots) {
     group.add(mesh)
   }
   sheet('Earth beyond the precincts',paint.ground,(strip,field,way)=>{
-    field(wharfEdge,500,-944,-207)
-    field(wharfEdge,500,207,706)
-    field(41,500,-207,207)
+    field(wharfEdge,432,-842,-207)
+    field(wharfEdge,432,207,622)
+    field(41,432,-207,207)
     strip([[188,-319],[263,-319]],29,.02,0x85735b)
     for(const r of dirtways)way(r,.039,r.name==='West Smithfield'?0x85735b:r.width>3.2?0x8f7d64:0x9a876c,inWays)
   })
@@ -463,8 +463,8 @@ export function* prepareQuarter(root,id,site=null) {
     layer:name=>lively.named(name),
     name:(x,z)=>bank?plan.street(...toWorld(x,z)):plan.street(x,z),
     open(x,z,r=.28) {
-      if(bank)return x>=-85+r && x<=435-r && z>=0 && z<=324-r
-      if(x<wharfEdge || x>430-r || z< -840+r || z>620-r)return false
+      if(bank)return x>=-85 && x<=435 && z>=0 && z<=324
+      if(x<wharfEdge || x>430 || z< -840 || z>620)return false
       if(plan.street(x,z,0))return true
       if(x>40&&z>=122&&z<=248&&x<125)return false
       if(x>=125&&z>=119&&z<=194)return false

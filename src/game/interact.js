@@ -1,4 +1,3 @@
-import { backwater } from '../world/riverways.js'
 import { roomKey, roomOffers } from './house-life.js'
 import { tableware } from '../things/tableware.js'
 import { vitality } from '../world/vitality.js'
@@ -16,6 +15,7 @@ import { clock, periodAt, reading } from '../world/clock.js'
 import { pause } from './front.js'
 import { rides } from './riding.js'
 import { offer as prompted } from './prompt.js'
+import { county as countyOf } from '../country/index.js'
 
 export function nearby() {
   const { ride } = G
@@ -58,9 +58,11 @@ export function nearby() {
     $('use').dataset.s = label
   }
   const placeLabel = sm.swim
-    ? Math.abs(backwater(G.p.z)) > 1 ? 'The Thames · Strong tide' : 'The Thames'
+    ? 'The Thames'
     : G.place.entries?.upper?.name || G.place.placeName(G.p)
   if ($('place').textContent !== placeLabel) $('place').textContent = placeLabel
+  const shire = countyOf(G.p) || G.place.label
+  if ($('county').textContent !== shire) $('county').textContent = shire
 }
 
 export function action(key) {

@@ -3,7 +3,6 @@
 import { clamp, delta, ease, smooth } from '../lab/encounter.js'
 import { water, wharfEdge } from '../south/plan.js'
 import { bridgeDeck, waterOpen } from '../bridge/plan.js'
-import { backwater } from '../world/riverways.js'
 import { frame } from '../world/thames.js'
 import { level, surfaceAt, strokes, hulls } from '../thames-water.js'
 
@@ -96,7 +95,7 @@ export function swimming(s, site, floor, height, sound, release) {
     const stroke = 1 + 0.18 * cos(tau * (w.cycle - 0.33)) + 0.09 * cos(2 * tau * (w.cycle - 0.22))
     const rate = (1.85 + 1.34 * pace) * stroke / max(speed, 2.14)
     s.vx = ease(s.vx, ix * rate, 5.4, dt)
-    s.vz = ease(s.vz, iz * rate + backwater(s.z), 5.4, dt)
+    s.vz = ease(s.vz, iz * rate, 5.4, dt)
     w.glide = ease(w.glide, smooth(s.speed / 1.6), 5, dt)
     w.cycle += dt * (0.49 + w.glide * (0.29 + 0.27 * pace))
   }

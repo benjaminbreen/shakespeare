@@ -23,12 +23,13 @@ function clear(walled, x, y, z, a, tilt, want, thick = 0) {
   return min(d, want)
 }
 
-// Whether Will would be in the picture: no farther than a pace beyond the
-// thing, and within `half` of the line to it, by the time the picture has widened to there.
-function between(p, eye, to, half) {
+// Whether Will would be in the picture: no farther than `past` metres beyond
+// the thing, and within `half` of the line to it, by the time the picture has
+// widened to there.
+function between(p, eye, to, half, past = 1) {
   const dx = to.x - eye[0], dz = to.z - eye[2], d = hypot(dx, dz) || 1
   const along = ((p.x - eye[0]) * dx + (p.z - eye[2]) * dz) / d
-  return along > 0 && along < d + 1 && Math.abs((p.x - eye[0]) * dz - (p.z - eye[2]) * dx) / d < 0.3 + (half * along) / d
+  return along > 0 && along < d + past && Math.abs((p.x - eye[0]) * dz - (p.z - eye[2]) * dx) / d < 0.3 + (half * along) / d
 }
 
 // How far other things (`others`, marks from the register) stand between the
@@ -66,7 +67,7 @@ function inside([ax, bx, az, bz], x, z, a) {
 // in metres) and the way it faces, if it has a face. The frame may change as
 // he looks, and the lens follows. `from` is where Will stands. With `beside`
 // the thing is set to the left of the picture, for the words to stand on
-// the right. `at()` can also give a pen the camera is to stand in (`within`),
+// the right. `at()` can also give a pen the camera is to stand in (`within`), `alone` if he is not to be seen past it,
 // the bearing it is best seen from (`bearing`) in place of its face, where
 // else the camera cannot stand (`shut`), where its middle will come to when
 // it turns to a camera on that bearing (`comes`), what to keep sharp (`sharp`)
@@ -163,7 +164,7 @@ export function closeShot({ at, from, walled, aspect, still, others = [], beside
         // thing with leaves or a stall about it.
         near: now.near ? now.near : now.cut ? max(0.12, d - now.cut) : first.beast && !now.whole ? max(0.03, min((d - width * 0.55) * 0.85, ground * 0.9)) : 0,
         lens: { distance: now.sharp ? hypot(eye[0] - now.sharp.x, eye[1] - now.sharp.y, eye[2] - now.sharp.z) : hypot(eye[0] - middle.x, eye[1] - middle.y, eye[2] - middle.z), open: first.person ? 1.5 : 2.2, hush: 0.12, lift: first.person ? 0.75 : 1 },
-        subject: hypot(eye[0] - from.x, eye[2] - from.z) > 0.75 && !between(from, eye, middle, half * (beside ? aspect * 1.3 : aspect) + 0.4),
+        subject: hypot(eye[0] - from.x, eye[2] - from.z) > 0.75 && !between(from, eye, middle, half * (beside ? aspect * 1.3 : aspect) + 0.4, first.alone ? 7 : 1),
         open: { eye: { x: eye[0], z: eye[2] }, to: middle, half: max(0.42, width * 0.6), deep: now.deep ?? (first.person ? 0.65 : -0.42) },
       }
     },

@@ -1134,6 +1134,8 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
   ground.onBeforeCompile = (shader) => {
     shader.uniforms.tracks = { value: field?.map || stock.noise }
     shader.uniforms.trackBounds = { value: new T.Vector4(...(field?.rect || [0, 0, 0, 0])) }
+    // Where this ground stops and the country's begins: west, east, south.
+    shader.uniforms.brink = { value: new T.Vector3(field?.west ?? -1e4, field?.east ?? 1e4, field?.south ?? 1e4) }
     shader.uniforms.wash = { value: stock.noise }
     shader.uniforms.relief = { value: stock.relief }
     shader.uniforms.wet = wet
@@ -1143,7 +1145,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       'varying vec3 localGround;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalGround=position;')
     shader.fragmentShader =
-      'uniform sampler2D wash,silt,relief,tracks;uniform vec4 trackBounds;uniform mat3 normalMatrix;uniform float wet,glow;varying vec3 localGround;\n' +
+      'uniform sampler2D wash,silt,relief,tracks;uniform vec4 trackBounds;uniform vec3 brink;uniform mat3 normalMatrix;uniform float wet,glow;varying vec3 localGround;\n' +
       muck +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -1194,12 +1196,19 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       vec3 moss=mix(vec3(.68,.97,.56),vec3(.38,.7,.33),tufts);
       soil=mix(soil,earth,1.-carts);
       soil=mix(soil,earth*moss*(.65+.55*grain.b),gardens);
+      // The last of it takes the colour of the fields outside (country/ground.js).
+      float rim=min(min(p.x-brink.x,brink.y-p.x),brink.z-p.y)+7.*(blot.r-.5);
+      float outer=gardens*(1.-smoothstep(5.,26.,rim));
+      soil=mix(soil,mix(vec3(.142,.142,.03),vec3(.086,.108,.018),smoothstep(.3,.7,blot.b))*(.82+.4*grain.g),outer);
       // Water settles in the ruts and the joints between the raised stones.
       float hollow=texture2D(wash,p*vec2(.351,.223)+.28*blot.xy).r;
       float basin=.61*hollow+.29*blot.b+.1*grain.g+.105*rut+.038*(1.-crown.b)+.05*mire+.12*kennel;
       float puddle=smoothstep(.634-.13*wet,.683-.105*wet,basin)*(.28+.72*wet);
       // Water runs in the kennel in rain.
       float film=clamp(.21*wet+.053*rut+.86*puddle+kennel*.45*wet*smoothstep(.45,.6,hollow+.2*mire),0.,1.);
+      // Turf drinks it: there are few puddles in the gardens and fields.
+      film*=(1.-.86*gardens)*(1.-outer);
+      puddle*=1.-.7*gardens;
       diffuseColor.rgb*=soil*ao*(1.-rut*.37)*(.72+blot.g*.55)*(1.-.27*wet-.13*puddle);
     `,
       ).replace(
@@ -1211,7 +1220,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
         normal=normalize(normal+normalMatrix*vec3(slope.x,0.,slope.y));`,
       ).replace(
         '#include <specularmap_fragment>',
-        '#include <specularmap_fragment>\nspecularStrength=.022+.74*film;',
+        '#include <specularmap_fragment>\nspecularStrength=.022*(1.-outer)+.74*film;',
       ).replace(
         '#include <opaque_fragment>',
         `

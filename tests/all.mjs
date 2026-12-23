@@ -77,6 +77,8 @@ const groups = {
     ['bridge', node('bridge.mjs')],
     ['swimming', node('swimming.mjs')],
     ['strand', node('strand.mjs')],
+    // Out of Southwark on foot and out of London by water.
+    ['country', node('country.mjs')],
   ],
   // The City's people, market and chase.
   city: [

@@ -4,7 +4,7 @@
 // Each scene makes an understudy of the animal (understudy.js) and moves it
 // on from what the one in the street was doing. An act is given the model,
 // its named bones and the time, and turns the bones a little further.
-import { Quaternion, Euler } from 'three'
+import { Quaternion, Euler, BufferGeometry, BufferAttribute, Float32BufferAttribute, Mesh, MeshPhongMaterial, DoubleSide } from 'three'
 import { understudy, toward } from './understudy.js'
 import { stand, eyeEdge } from './pen.js'
 import { willsArm } from './hand.js'
@@ -262,7 +262,121 @@ function penned(o, v) {
   return { ...v, level: max(v.level || 0, 0.16), within: [pen[0] - eyeEdge, pen[1] + eyeEdge, pen[2] - eyeEdge, pen[3] + eyeEdge] }
 }
 
+// Out in a field the camera can stand anywhere, and does best on Will's side.
+const hisSide = (o) => { const a = homeward(o); return [3 * sin(a), 3 * cos(a)] }
+
+// At pasture (src/country/flocks.js), where there is no pen. She tears the
+// grass and does not chew it, and moves her nose along as she goes. A horse
+// does the same with his lips.
+const cropping = beast((o, dt) => {
+  const f = o.t % 0.94, pull = spell(f, 0, 0.1, 0.16, 0.34), on = 1 - spell(o.t % 13, 9.6, 10, 11.4, 11.9)
+  o.data.side = toward(o.data.side ?? 0, 0.34 * sin(o.t * 0.55) + 0.1 * sin(o.t * 1.7), 2, dt)
+  o.N.head.rotateY(0.5 * o.data.side)
+  o.N.head.rotateX(-0.15 * pull * on + 0.02 * sin(o.t * 6.7) * on)
+  if (o.N.jaw) mouth(o, 0.17 * spell(f, 0.5, 0.62, 0.7, 0.86) * on)
+  if (o.beast.kind === 'sheep') ears(o.N, -0.1 + 0.35 * spell(o.t % 4.7, 3.1, 3.18, 3.26, 3.4), 0.08)
+}, {
+  ready(o) {
+    hush(o)
+    for (const b of o.data.stilled) b.cue = { low: true }
+    o.data.at = stand(o.beast, true, hisSide(o))
+    return { low: true, face: o.data.at.bearing + 1.15 }
+  },
+  view(o, stage) {
+    const h = o.model.named.head, { root, size } = o.model, p = root.position
+    h.updateWorldMatrix(true, false)
+    const e = h.matrixWorld.elements, long = o.m.r * 1.6, near = stage !== 'thought'
+    // The whole of the beast, and then its head in the grass.
+    const k = near ? 0.72 : 0.42, tall = o.beast.kind === 'sheep' ? 0.62 : 1.3
+    return { x: p.x + (e[12] - p.x) * k, y: p.y + (near ? 0.42 : 0.5) * tall, z: p.z + (e[14] - p.z) * k, foot: p.y, frame: (near ? 1.5 : 2.5) * long * (size || 1), level: 0.13, beast: true, alone: true, bearing: o.data.at.bearing }
+  },
+})
+
+// One of them looks up, and then they all do.
+const headsUp = beast((o, dt) => {
+  const d = o.data, eye = o.eye && [o.eye[0], 0, o.eye[2]]
+  // Down again after a while, one by one, and up at the next thing.
+  const f = o.t % 17
+  const up = (after) => f > 1.6 + after && f < 13 + after * 2.4
+  for (const [i, b] of d.all.entries()) {
+    const after = i ? 0.5 + 0.34 * i : 0
+    b.cue = { low: !up(after), look: eye, face: b.a + clamp(wrap(atan2(eye[0] - b.x, eye[2] - b.z) - b.a), -PI, PI) * (abs(wrap(atan2(eye[0] - b.x, eye[2] - b.z) - b.a)) > 1.1 && up(after) ? 0.4 : 0) }
+  }
+  o.beast.cue.face = o.bearing + 0.75
+  ears(o.N, up(0) ? 0.22 : -0.1, up(0) ? -0.1 : 0.05)
+}, {
+  ready(o) {
+    hush(o)
+    o.data.at = stand(o.beast, true, hisSide(o))
+    o.data.all = [o.beast, ...o.data.stilled.sort((a, b) => hypot(a.x - o.beast.x, a.z - o.beast.z) - hypot(b.x - o.beast.x, b.z - o.beast.z))]
+    return { low: true, face: o.data.at.bearing + 0.75 }
+  },
+  view(o) {
+    const { root, size } = o.model, p = root.position, b = o.data.at.bearing
+    return { x: p.x - 0.5 * sin(b), y: p.y + 0.42 * size, z: p.z - 0.5 * cos(b), foot: p.y, frame: 1.75 * size, level: 0.2, beast: true, alone: true, bearing: b }
+  },
+})
+
 // ---- Cattle.
+
+// A cow cleans her nose: the tongue comes out at one side, goes up over the
+// nostril, and in; and then the other side.
+function tongue() {
+  const rows = 11, round = 9, g = new BufferGeometry(), at = new Float32Array((rows + 1) * (round + 1) * 3), tint = [], ix = []
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= round; j++) {
+    const k = i / rows
+    tint.push(0.27 + 0.09 * k, 0.115 + 0.035 * k, 0.1 + 0.035 * k)
+    if (i && j) { const n = i * (round + 1) + j; ix.push(n - round - 2, n - 1, n, n - round - 2, n, n - round - 1) }
+  }
+  g.setAttribute('position', new BufferAttribute(at, 3))
+  g.setAttribute('color', new Float32BufferAttribute(tint, 3))
+  g.setIndex(ix)
+  const mesh = new Mesh(g, new MeshPhongMaterial({ vertexColors: true, shininess: 50, specular: 0x4a4040, side: DoubleSide }))
+  mesh.frustumCulled = false
+  mesh.name = 'A tongue'
+  // From the mouth at p, by way of c, to q; `f` is the way the face looks.
+  mesh.lay = (p, c, q, out) => {
+    for (let i = 0; i <= rows; i++) {
+      const k = (i / rows) * out, u = 1 - k
+      const point = (n) => u * u * p[n] + 2 * u * k * c[n] + k * k * q[n], way = (n) => 2 * u * (c[n] - p[n]) + 2 * k * (q[n] - c[n])
+      const wy = way(1), wz = way(2), l = hypot(wy, wz) || 1
+      const tip = i / rows, wide = 0.026 * (1 - 0.3 * tip) * Math.sqrt(max(0, 1 - tip ** 7)), thick = 0.0075 * (1 - 0.45 * tip) * Math.sqrt(max(0, 1 - tip ** 7))
+      for (let j = 0; j <= round; j++) {
+        const a = (j / round) * 2 * PI, s = sin(a) * thick - 0.003 * cos(a) ** 2
+        at.set([point(0) + cos(a) * wide, point(1) + (s * -wz) / l, point(2) + (s * wy) / l], (i * (round + 1) + j) * 3)
+      }
+    }
+    g.attributes.position.needsUpdate = true
+    g.computeVertexNormals()
+  }
+  return mesh
+}
+const licking = beast((o, dt) => {
+  const { N, data: d } = o
+  o.beast.cue.face = o.bearing + 0.55
+  turn(o, clamp(o.yaw, -0.9, 0.9) * 0.8, -0.05, dt, 2)
+  ears(N, 0.1 + 0.35 * spell(o.t % 5.9, 4.3, 4.38, 4.46, 4.7), 0.12)
+  breathe(o, 1.6, 0.012)
+  if (!N.noseL) return
+  if (d.on !== N.head) {
+    d.on = N.head
+    N.head.add((d.tongue ??= tongue()))
+  }
+  // Two licks, one to each side, and a rest with the jaw going.
+  const f = o.t % 5.2, left = spell(f, 0.5, 0.95, 1.05, 1.5), right = spell(f, 1.75, 2.2, 2.3, 2.8), out = max(left, right), s = left > right ? 1 : -1
+  d.tongue.visible = out > 0.03
+  const L = N.noseL.position, R = N.noseR.position, y = (L.y + R.y) / 2, z = (L.z + R.z) / 2, l = hypot(y, z), fy = y / l, fz = z / l
+  // `a` along the face from the nostrils and `b` up from it.
+  const spot = (x, a, b) => [x, y + fy * a + fz * b, z + fz * a - fy * b]
+  if (out > 0.03) d.tongue.lay(spot(0, -0.05, -0.062), spot(s * 0.045, 0.13, -0.07), spot(s * 0.05, 0.026, 0.03), out)
+  mouth(o, 0.13 * out + 0.16 * max(0, sin((f - 3) * 7)) * spell(f, 3, 3.2, 4.7, 5), 0.004 * sin((f - 3) * 7 - 1) * spell(f, 3, 3.2, 4.7, 5))
+  N.head.rotation.x -= 0.09 * out
+  N.head.rotation.z += 0.05 * (left - right)
+}, {
+  props: (o) => ({ dispose() { o.data.tongue?.removeFromParent(); o.data.tongue?.geometry.dispose(); o.data.tongue?.material.dispose() } }),
+  ready: (o) => (hush(o), (o.data.at = stand(o.beast, false, hisSide(o))), { face: o.data.at.bearing + 0.55 }),
+  view: (o) => ({ ...head(o, 0.62), level: 0.05, alone: true, bearing: o.data.at.bearing }),
+})
 
 // She calls, listens, and calls again. `side` is the way the calf went.
 const lowing = beast((o, dt) => {
@@ -1000,4 +1114,4 @@ const afloat = beast((o) => {
   },
 })
 
-export const beasts = { chewing, unbought, fleece, lowing, stopped, sniffing, warder, chained, fishing, sitting, muddy, crusty, oneEar, crowing, hissing, courting, mute, afloat }
+export const beasts = { cropping, headsUp, licking, chewing, unbought, fleece, lowing, stopped, sniffing, warder, chained, fishing, sitting, muddy, crusty, oneEar, crowing, hissing, courting, mute, afloat }

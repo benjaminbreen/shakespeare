@@ -249,6 +249,38 @@ function* buttsGround(S, r) {
   }
 }
 
+// A post mill without its sails, standing on y = 0 with its breast to +z. The
+// shaft leaves it 6.4 m up.
+export function postMill(b) {
+  // Trestle: cross-trees and quarter bars round the main post.
+  for (const q of [0, PI / 2]) b.box(0, 0.15, 0, 4.2, 0.3, 0.3, colour.elm, [0, q, 0], 'wood')
+  for (const q of [0, PI / 2, PI, 1.5 * PI]) b.beam([cos(q) * 1.9, 0.3, sin(q) * 1.9], [0, 2.4, 0], 0.22, 0.22, colour.elm)
+  b.box(0, 1.8, 0, 0.55, 3.6, 0.55, colour.elm, null, 'wood')
+  // The buck: weatherboarded in courses, the oak gone grey, under a
+  // boarded roof with a gable at the breast and at the tail.
+  for (let k = 0; k < 12; k++)
+    b.box(0, 3.55 + k * 0.3, 0, 3.2 + (k % 2) * 0.04, 0.3, 4.4 + (k % 2) * 0.04, shade(0x7b6d5c, 0.9 + 0.16 * ((k * 0.618) % 1)), null, 'wood')
+  for (const sd of sides) {
+    b.box(sd * 0.84, 7.78, 0, 2.34, 0.08, 4.9, 0x574b3f, [0, 0, -sd * 0.713], 'wood')
+    b.box(sd * 1.63, 5.2, 0, 0.1, 3.6, 0.16, 0x5e5246, null, 'wood')
+  }
+  for (const z of [-2.21, 2.21]) {
+    b.face([-1.62, 7.0, z], [1.62, 7.0, z], [0, 8.4, z], [0, 8.4, z], 0x6f6253, 'wood', [2, 1])
+    b.face([1.62, 7.0, z], [-1.62, 7.0, z], [0, 8.4, z], [0, 8.4, z], 0x6f6253, 'wood', [2, 1])
+  }
+  b.box(0, 8.42, 0, 0.14, 0.12, 4.95, 0x4d4338, null, 'wood')
+  // The door at the head of the ladder, and a shuttered light above it.
+  b.box(0, 4.45, -2.22, 0.85, 1.7, 0.06, 0x3d3229, null, 'wood')
+  b.box(0, 6.3, -2.22, 0.5, 0.5, 0.06, 0x3d3229, null, 'wood')
+  // The ladder and tail pole at the back.
+  b.beam([0, 3.6, -2.2], [0, 0.1, -5.6], 0.3, 0.08, colour.oakGrey)
+  for (let k = 1; k < 9; k++) b.box(0, 3.6 - k * 0.4, -2.2 - k * 0.38, 0.9, 0.05, 0.12, colour.oakGrey, null, 'wood')
+  for (const sd of sides) b.beam([sd * 0.48, 3.6, -2.2], [sd * 0.48, 0.1, -5.6], 0.08, 0.1, colour.oakGrey)
+  b.beam([0, 3.4, -2.2], [0, 0.5, -7.0], 0.18, 0.18, colour.elm)
+  // The windshaft stub on the breast.
+  b.cyl(0, 6.4, 2.6, 0.28, 0.28, 0.6, colour.elm, 8, [PI / 2, 0, 0])
+}
+
 // The sails of each mill turn in the wind; the rest is fixed.
 function* millMound(S, r) {
   const { s } = S
@@ -263,33 +295,7 @@ function* millMound(S, r) {
     const y = y0 + 1.85
     const a = 0.6 + r() * 0.5
     S.b.local(u, y, v, a, () => {
-      // Trestle: cross-trees and quarter bars round the main post.
-      for (const q of [0, PI / 2]) S.b.box(0, 0.15, 0, 4.2, 0.3, 0.3, colour.elm, [0, q, 0], 'wood')
-      for (const q of [0, PI / 2, PI, 1.5 * PI]) S.b.beam([cos(q) * 1.9, 0.3, sin(q) * 1.9], [0, 2.4, 0], 0.22, 0.22, colour.elm)
-      S.b.box(0, 1.8, 0, 0.55, 3.6, 0.55, colour.elm, null, 'wood')
-      // The buck: weatherboarded in courses, the oak gone grey, under a
-      // boarded roof with a gable at the breast and at the tail.
-      for (let k = 0; k < 12; k++)
-        S.b.box(0, 3.55 + k * 0.3, 0, 3.2 + (k % 2) * 0.04, 0.3, 4.4 + (k % 2) * 0.04, shade(0x7b6d5c, 0.9 + 0.16 * ((k * 0.618) % 1)), null, 'wood')
-      for (const sd of sides) {
-        S.b.box(sd * 0.84, 7.78, 0, 2.34, 0.08, 4.9, 0x574b3f, [0, 0, -sd * 0.713], 'wood')
-        S.b.box(sd * 1.63, 5.2, 0, 0.1, 3.6, 0.16, 0x5e5246, null, 'wood')
-      }
-      for (const z of [-2.21, 2.21]) {
-        S.b.face([-1.62, 7.0, z], [1.62, 7.0, z], [0, 8.4, z], [0, 8.4, z], 0x6f6253, 'wood', [2, 1])
-        S.b.face([1.62, 7.0, z], [-1.62, 7.0, z], [0, 8.4, z], [0, 8.4, z], 0x6f6253, 'wood', [2, 1])
-      }
-      S.b.box(0, 8.42, 0, 0.14, 0.12, 4.95, 0x4d4338, null, 'wood')
-      // The door at the head of the ladder, and a shuttered light above it.
-      S.b.box(0, 4.45, -2.22, 0.85, 1.7, 0.06, 0x3d3229, null, 'wood')
-      S.b.box(0, 6.3, -2.22, 0.5, 0.5, 0.06, 0x3d3229, null, 'wood')
-      // The ladder and tail pole at the back.
-      S.b.beam([0, 3.6, -2.2], [0, 0.1, -5.6], 0.3, 0.08, colour.oakGrey)
-      for (let k = 1; k < 9; k++) S.b.box(0, 3.6 - k * 0.4, -2.2 - k * 0.38, 0.9, 0.05, 0.12, colour.oakGrey, null, 'wood')
-      for (const sd of sides) S.b.beam([sd * 0.48, 3.6, -2.2], [sd * 0.48, 0.1, -5.6], 0.08, 0.1, colour.oakGrey)
-      S.b.beam([0, 3.4, -2.2], [0, 0.5, -7.0], 0.18, 0.18, colour.elm)
-      // The windshaft stub on the breast.
-      S.b.cyl(0, 6.4, 2.6, 0.28, 0.28, 0.6, colour.elm, 8, [PI / 2, 0, 0])
+      postMill(S.b)
     })
     S.mill.push({ u, v, y: y + 6.4, a, x: 0 })
     S.mark(u, y + 5, v, 3, notes.mill, 3)

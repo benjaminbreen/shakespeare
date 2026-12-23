@@ -3,8 +3,9 @@ import { bankViews, bankStops } from '../world/sites.js'
 import { undercroft } from '../bankside/undercroft.js'
 import { strand } from '../bankside/strand.js'
 import { shelfHeight, wharves } from '../world/strand.js'
-import { bounds, core, banksideName, roseDoor, towpath } from '../bankside/plan.js'
-import { pier, swimmable, reachOpen, southHeight, westWater, eastWater } from '../world/riverways.js'
+import { bounds, core, banksideName, roseDoor } from '../bankside/plan.js'
+import * as country from '../country/index.js'
+import { pier, swimmable, reachOpen, southHeight } from '../world/riverways.js'
 import { prepareQuarter } from '../london/city.js'
 import { bridgeDeck, bridgeScreen } from '../bridge/plan.js'
 // Bankside: the lane, the Crow, the quay and the river reach, the wherry
@@ -71,8 +72,6 @@ const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
 function open(x, z, r, height) {
   if (z < 0) {
     if (!reachOpen(...toWorld(x, z), r)) return false
-  } else if (x < limits.west+r || x > limits.east-r) {
-    if (x + frame.z < westWater+r || x + frame.z > eastWater-r || z > towpath(x)-r) return false
   } else if ((x > core.east || z > core.south) && !extension.open(x, z, r)) return false
   if (extension.blocked(x, z, r)) return false
   return !blocked(r <= .8 ? nearby(x, z) : quayBlocks, x, z, r, height)
@@ -122,11 +121,13 @@ export const bank = {
   swimmable,
   free(x, z, r = .28, height = 0) {
     if (bank.entries?.upper?.level < 0 && height < 0) return bank.entries.upper.open(x,z,r)
+    if (country.beyond(x, z) > 0) return country.free(x, z, r, height)
     const [lx, lz] = toLocal(x, z)
     return open(lx, lz, r, height)
   },
   groundAt(x, z, streetOnly = false) {
     if (!streetOnly && bank.entries?.upper?.contains(x, z)) return bank.entries.upper.y
+    if (country.beyond(x, z) > 0) return country.height(x, z)
     const [lx, lz] = toLocal(x, z)
     return lz < 0 ? southHeight(x, z) : lift + (inCrow(lx, lz) ? 0.045 : 0.028)
   },
@@ -141,6 +142,7 @@ export const bank = {
     return inCrow(lx, lz) ? crow : bank.entries?.roomAt(lx, lz)
   },
   walled(e, p) {
+    if (country.beyond(e.x, e.z) > 0) return country.walled(e)
     if (bridgeScreen(e.x, e.y, e.z)) return true
     const upstairs = bank.entries?.wall(e)
     if (upstairs != null) return upstairs
@@ -164,11 +166,11 @@ export const bank = {
   placeName(p) {
     const [x, z] = toLocal(p.x, p.z)
     if (G.ride || G.walker?.motion.swim) return 'On the Thames'
+    if (country.beyond(p.x, p.z) > 0) return country.placeName(p.x, p.z)
     if (bridgeDeck(p.x, p.z)) return 'London Bridge'
     if (z < 0 && shelfHeight(p.x, p.z) !== null)
       return wharves.some(q => q.dir > 0 && abs(p.z - q.east) <= q.w / 2) ? 'The timber quay' : 'The foreshore'
     if (z < 0 && !pier(x, z)) return 'On the Thames'
-    if (x < limits.west || x > limits.east) return 'The foreshore'
     if (x > core.east || z > core.south) return extension.name(x, z) || 'Southwark'
     return bank.entries.roomAt(x, z)?.name || banksideName(x, z) || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
   },

@@ -7,8 +7,7 @@ import { roof, tone, both } from '../south/kit.js'
 import { horseKind, horseSteps, rider } from '../creatures/horse.js'
 import { herd } from '../creatures/rig.js'
 import { frame, toWorld } from '../world/thames.js'
-import { bounds, core, maidenAt, towpath } from './plan.js'
-import { westWater, eastWater } from '../world/riverways.js'
+import { bounds, core, maidenAt } from './plan.js'
 import { quarter } from '../london/plots.js'
 
 const { PI, ceil, min, max, hypot } = Math
@@ -61,30 +60,10 @@ function outskirts(scene, block, green) {
   const { west, east, south } = bounds
   const r = rng(7047)
   const b = new Frame(scene)
-  function paling(x, z, X, Z) {
-    b.wall([x-.072,z-.072], [x+.072,z+.072], 0, 1.4, oak, 'wood')
-    b.wall([x-.072,z+.072], [x+.072,z-.072], 0, 1.4, oak, 'wood')
-    for (const y of [.4, 1.04]) b.wall([x,z], [X,Z], y, y+.14, pale, 'wood')
-  }
-  const first = westWater-frame.z, last = eastWater-frame.z
-  for (let x = first-156; x < last+156; x += 4) {
-    if (x < west || x+4 > core.east) {
-      b.wall([x,0], [x+4,0], -1.35, -.005, x < 293 && x > west ? oak : 0x766444, 'wood')
-      if (x > core.east && x < 293) wood(b, x,-.48,.01,.22,1.53,.23)
-    }
-    if (x >= west && x <= east) continue
-    const z = towpath(x)
-    paling(x,z,x+4,towpath(x+4))
-    if (r()<.31) green.patch(x,z+.19,.75,9)
-    if (r()<.15) green.tree(x,0,z+3+12*r(),6+8*r(),r()<.5 ? 'willow' : 'elm',true)
-  }
-  for (const x of [first, last]) paling(x,0,x,towpath(x))
-  for (let x = west; x < east; x+=4) {
-    paling(x,south,x+4,south)
-    if (r()<.11) green.tree(x,0,south+6+8*r(),8+9*r(),'elm',true)
-  }
-  for (const x of [west,east]) {
-    for (let z = x === west ? core.south : towpath(x); z<south; z+=4) paling(x,z,x,min(z+4,south))
+  // The timbered bank. Beyond the last wharf it is the river's own.
+  for (let x = core.east-3; x < east; x += 4) {
+    b.wall([x,0], [min(east,x+4),0], -1.35, -.005, x < 293 ? oak : 0x766444, 'wood')
+    if (x < 293) wood(b, x,-.48,.01,.22,1.53,.23)
   }
   b.complete()
 
