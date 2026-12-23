@@ -159,15 +159,15 @@ try {
     await click('#panel .choose')
     assert.equal((await state()).city.sheet.status, 'returned')
     assert.equal(after.first, before.first)
-    // People are matched by id. Passers-by from the surveyed streets come and
-    // go with the walk, but the market's own residents all return, and
-    // whoever is in both lists stands where they stood.
+    // People are matched by id. The market's own residents all return, and
+    // stand where they stood. Passers-by from the surveyed streets are not
+    // saved, and their numbers begin again, so the same id is another person.
     const again = new Map(after.city.actors.map((a) => [a.id, a]))
     const residents = before.city.actors.filter((a) => a.id.startsWith('citizen.'))
     assert(residents.length > 60, 'residents ' + residents.length)
     for (const a of residents) assert(again.has(a.id), a.name + ' did not return')
     for (const a of before.city.actors) {
-      const b = again.get(a.id)
+      const b = !a.id.startsWith('passer/') && again.get(a.id)
       if (b) assert(Math.hypot(a.x - b.x, a.z - b.z) < 0.56, a.name + ' moved')
     }
     await key('g')
