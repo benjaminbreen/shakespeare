@@ -21,6 +21,7 @@
 import * as T from 'three'
 import { heightAt } from './ground.js'
 import { lamplight, lampShading } from './lanterns.js'
+import { cutaway } from './cutaway.js'
 
 const CELL = 1.5, WIDE = 128, HIGH = 20
 const SPAN = CELL * WIDE, RISE = CELL * HIGH
@@ -54,6 +55,8 @@ export const air = {
   farGrain: val(new T.Vector3(0, 1 / 2048, 1.4)),
   // The lanterns and lit windows nearest Will (lanterns.js).
   ...lamplight,
+  // The walls the camera looks through indoors (cutaway.js).
+  ...cutaway,
 }
 
 // Read the box at a point. `sky` is the share of the open sky that lights a
@@ -211,14 +214,18 @@ gl_FragColor = vec4( max(outgoingLight,vec3(0.)), diffuseColor.a );`)
 }
 alter()
 
-// Give every lit material the shared uniforms as its shader is made. Many
+// Give every material the shared uniforms as its shader is made. Many
 // materials here set `onBeforeCompile` themselves, so the property is
 // answered from the prototype: the material's own function runs, then the
 // uniforms are added. Its program is still filed under its own text.
-const lit = (m) => m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshToonMaterial || (m.isShaderMaterial && m.lights)
 const own = Symbol('own patch')
 const nothing = () => {}
-const lend = (shader) => void Object.assign(shader.uniforms, air)
+const lend = (shader) => {
+  Object.assign(shader.uniforms, air)
+  // A gap opens in a press that stands before Will, never in a person. The
+  // cloth, faces and hair of every figure share this uniform.
+  if (shader.fragmentShader.includes('lookSkinTone')) shader.fragmentShader = '#define KEPT_WHOLE\n' + shader.fragmentShader
+}
 // Each patch has one wrapped form, so that materials given the same patch
 // still answer with the same function, and one copied from another material
 // is known for what it was.
@@ -227,7 +234,7 @@ Object.defineProperty(T.Material.prototype, 'onBeforeCompile', {
   configurable: true,
   get() {
     const patch = this[own]
-    if (!patch) return lit(this) || this.fog ? lend : nothing
+    if (!patch) return this.isMeshDepthMaterial || this.isMeshDistanceMaterial ? nothing : lend
     let both = wrapped.get(patch)
     if (!both) {
       both = function (shader, renderer) {

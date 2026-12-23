@@ -70,6 +70,8 @@ try {
         for (const f of q) f(2000 + (frame * 1000) / 30)
       }
     })
+  // Each walk holds a key for a set time, so the view must not turn as he goes.
+  await page.addInitScript(() => localStorage.setItem('shakespeare-settings-1', JSON.stringify({ 'camera.style': 'behind' })))
   await page.goto(pathToFileURL('release/Will at Home.html').href + '?check')
   if (!live) await advance(3)
   assert.equal((await sound()).enabled, false)

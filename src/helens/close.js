@@ -11,6 +11,7 @@ import { drift, herbPot, ivy, lantern, silks, sweepings, washing, weeds } from '
 import { church } from './church.js'
 import { lodging } from './lodging.js'
 import { gate } from './gate.js'
+import { plain } from '../places/shell.js'
 
 export const marsh =
   'https://edinburghuniversitypress.com/media/resources/9781474479738_Living_with_Shakespeare_Introduction.pdf#page=29'
@@ -373,6 +374,10 @@ export function* greatHelens(site) {
     view: camera(upstairs.view),
     focus: camera(upstairs.focus),
     write: upstairs.write,
+    inner: {
+      ...plain(x + left + 0.08, z + back + 0.1, x + right - 0.08, z + front - 0.3, 3.18, 3.2 + 2.86),
+      tall: (X, Z) => upstairs.furniture.some(([u, v, w, d, tall]) => tall && Math.abs(X - x - u) < w / 2 && Math.abs(Z - z - v) < d / 2),
+    },
     lighting: {
       width: 6.25, depth: 6.3, doorX: 1.46 - 3.125, swing: 0, windowX: 0.305,
       viewAt: ([i, j, k]) => [x + 3.125 + i, 3.2 + j, z + k],

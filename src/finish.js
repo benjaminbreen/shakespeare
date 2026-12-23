@@ -3,6 +3,7 @@ import { S } from './settings.js'
 import { air as far } from './world/radiance.js'
 import { lamplight, lampHaze } from './world/lanterns.js'
 import { unroll } from './world/unroll.js'
+import { during } from './world/cutaway.js'
 
 // What the picture is focused on. The camera sets these every frame: the
 // distance in metres from it to the subject, how far the lens is open, 0..1
@@ -719,7 +720,7 @@ export function finishingPass(renderer, light) {
   const finish = (scene, camera, strength = 1, air = 1, lite = false, street = false, field, evening=0, night=0, rain=0, seconds=0, drift, movingShade=0) => {
     if (lite || !renderer.shadowMap.enabled) {
       if (target) release()
-      renderer.render(scene, camera)
+      during(renderer, scene, camera, () => renderer.render(scene, camera))
       under.depth = null
       // The ground leaves its wet film in the alpha for the passes below.
       // None of them runs here, and the page would show through the puddles.
@@ -798,7 +799,7 @@ export function finishingPass(renderer, light) {
     const reset = renderer.info.autoReset
     try {
       renderer.setRenderTarget(target)
-      renderer.render(scene, camera)
+      during(renderer, scene, camera, () => renderer.render(scene, camera))
       note(camera)
       renderer.info.autoReset = false
       const shadow = light.shadow

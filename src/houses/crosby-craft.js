@@ -498,6 +498,7 @@ export function* vault(b, mid, z0, width, pitch) {
 // The three central faces and half the south face are glazed. A short return
 // against the northern range has matching stone panels. The six angular
 // shafts rise to intersecting liernes and a boss with a helm and mantling.
+// Returns the points of its walls, going round.
 export function bayWindow(b, house, x, z, r) {
   const shoulder = r * (Math.SQRT2 - 1)
   const h = 7.71,
@@ -592,6 +593,7 @@ export function bayWindow(b, house, x, z, r) {
   })
   b.local(x + 0.042, 7.36, z, PI / 2, () => arch(b, r * 2, 0, 0.91, 0, 0.151, stone))
   spill(b, x - 1.47, z - 1.24, 2.61, 4.6)
+  return pts
 }
 
 // The three silver rams and ermine chevron are from Crosby's monument in

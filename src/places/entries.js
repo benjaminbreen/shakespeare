@@ -8,6 +8,7 @@ import { streetLight } from '../houses/light.js'
 import { S } from '../settings.js'
 import { windowLight, waver } from './effects.js'
 import { address, access, strikes } from './thresholds.js'
+import { shell, fitted, tallIn } from './shell.js'
 import { plotPoint, spatialCells } from '../world/cells.js'
 import { save } from '../world/save.js'
 import { broad } from '../game/prompt.js'
@@ -476,6 +477,25 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     })
   }
   const roomAt = (x, z) => neighbours(x, z)?.find((q) => q.has(x, z))
+  // The inner faces of the room Will is in, for the camera (shell.js). A
+  // chamber's walls stand a little within its bounds, and a garret is open to
+  // the ridge.
+  function inner(X, Z) {
+    if (upper?.outside || upper?.level < 0) return null
+    const q = upper || roomAt(...local(X, Z))
+    if (!q?.room) return null
+    if (q.shell?.of !== q.room) {
+      const s = upper ? chamberShell(q) : fitted(q.at, q.width, q.depth, q.baseY + lift + q.floor)
+      q.shell = Object.assign(s, { of: q.room, tall: tallIn(s, q.room) })
+    }
+    return q.shell
+  }
+  function chamberShell({ lot: q, bounds: b, level, y, ceiling }) {
+    return shell(q.at, {
+      left: b.left + 0.4, right: b.right - 0.4, back: b.back + 0.4, front: b.front - 0.43, floor: y - 0.02,
+      top: q.storeys[level].rafters ? q.baseY + lift + q.architecture.ridge : ceiling - 0.1,
+    })
+  }
   function getRoom(q,level) {
     if (!level) return null
     q.chambers ??= new Map()
@@ -511,7 +531,12 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     if (!upper) return
     if (upper.level < 0 && !upper.open(e.x,e.z,.18)) return true
     if (upper.roof) return e.y < upper.y+.13
-    return e.y < upper.y+.12 || e.y > upper.ceiling || !upper.contains(e.x,e.z)
+    if (e.y < upper.y+.12 || e.y > upper.ceiling || !upper.contains(e.x,e.z)) return true
+    // The bounds run to the timbers. The plaster stands in front of them.
+    const s = inner()
+    if (!s) return false
+    const dx = e.x-s.o[0], dz = e.z-s.o[1], i = dx*s.u[0]+dz*s.u[1]
+    return i < s.left-.1 || i > s.right+.1 || dx*s.v[0]+dz*s.v[1] < s.back-.1
   }
   // Climb with the same alternating hand and foot pose as the market
   // ladders. Keep a continuous world height as the active floor changes.
@@ -731,6 +756,6 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     addresses: lots.length, doors: active.size, eaves: eaves.size,
     interiors: [...active].filter(q => q.room).length,
   })
-  return { stats, sleep, below, register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
+  return { shell: inner, stats, sleep, below, register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
     setDown, wall, warmFloor, get upper() { return upper } }
 }

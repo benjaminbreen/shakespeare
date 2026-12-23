@@ -57,6 +57,9 @@ async function breach(q, tool) {
 }
 
 try {
+  // Each walk holds one key along a fixed heading, a hand's breadth from the
+  // doorpost, so the view must not turn as he goes.
+  await page.addInitScript(() => localStorage.setItem('shakespeare-settings-1', JSON.stringify({ 'camera.style': 'behind' })))
   await start('place=bank')
   const bank = await doors()
   const sun = bank.find((q) => q.id.startsWith('bank.4115496093.'))

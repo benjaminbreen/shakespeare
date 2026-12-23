@@ -33,6 +33,8 @@ import { bridgeScreen } from '../bridge/plan.js'
 //   groundAt(x, z)     height of the floor or ground under a point
 //   setDown(x, z)      the height at which Will is put down here
 //   roomAt(x, z)       the roofed room at a point, or null (camera, sound and light use it)
+//   shell(p)           the inner faces of the room Will is in (shell.js), for the
+//                      camera. null where there is none, undefined between two
 //   walled(e, p)       would a wall, lintel or ceiling hide Will, standing at p,
 //                      from a camera at e
 //   shown(a, p)        is a person at a drawn while Will is at p
@@ -62,6 +64,7 @@ import { limitsFor, inside } from '../world/limits.js'
 export { bounds } from '../world/limits.js'
 import { landing } from '../south/plan.js'
 import { blocked, screened } from '../world/solids.js'
+import { chamberOf, fitted } from './shell.js'
 export { blocked, screened }
 
 const { sin, cos, atan2, hypot } = Math
@@ -240,6 +243,16 @@ export function generated(district, game, preparedHouse) {
       return floor
     },
     roomAt: district.roomAt,
+    shell(p) {
+      const q = house?.roomAt(p.x, p.z)
+      if (q) return chamberOf(house, q)
+      const room = district.rooms.find((r) => r.has(p.x, p.z))
+      if (room) return (room.shell ??= room.inner || fitted((i, k) => {
+        const [x, , z] = room.transform([i, 0, k])
+        return [x, z]
+      }, ...room.plot, room.baseY + 0.036, room.lighting.solids))
+      return district.entries.shell(p.x, p.z)
+    },
     // A camera under the ground of a slope is hidden as well.
     walled: (e, p) => (city && outside.beyond(e.x, e.z) > 0 ? outside.walled(e) : null) ?? district.entries.wall(e) ?? (
       (city && (bridgeScreen(e.x, e.y, e.z) || !!expansion.obstruction(e.x,e.z,.15) || quarterOf('city')?.screens(e.x, e.y, e.z))) || e.y < place.groundAt(e.x, e.z) + 0.14 ||

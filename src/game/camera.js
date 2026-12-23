@@ -15,6 +15,7 @@ import { inRoom } from './player.js'
 import { cameraArm } from './camera-arm.js'
 import * as manners from './camera-styles.js'
 import { keepInSight } from '../world/clear.js'
+import { roomView, framed, cut, forget } from './room-view.js'
 import { knock, shake } from '../world/knock.js'
 
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -73,6 +74,10 @@ const ahead = vec()
 // still steer by the turn itself. Null until the first frame, and after
 // Will is set down somewhere new.
 let swung = null
+// The room the camera frames, and whether this frame walks with Will. A talk,
+// a page and a staged view are cuts, and the walls come and go with them.
+let shell = null,
+  strolling = false
 // How far the camera has gone ahead of Will, the way he is going.
 const led = vec(),
   onward = vec()
@@ -95,6 +100,8 @@ export function steady() {
   earTurn = cameraLift = runView = overShoulder = 0
   previousFloor = undefined
   arm.reset()
+  forget()
+  shell = null
   through = 0
   inside = null
   cramped = false
@@ -221,8 +228,15 @@ export function camera(dt) {
   accompany(dt)
   surveyed = 0
   cam.up.set(0, 1, 0)
+  const walked = strolling && styleTilt !== null
+  strolling = false
   frame(dt)
+  // A view that glides in from the walk starts where the walk left off, which
+  // may be outside the room.
+  const gliding = passage.for > 0
+  if (!strolling && !gliding) shell = null
   glided(dt)
+  cut(shell, cam.position, G.p, strolling || gliding, walked || gliding ? dt : 0)
   // A hard knock shakes the view he walks in, not a talk, a page or a
   // staged scene. Anyone whose system asks for less motion gets none unless
   // they pick the gentle setting.
@@ -373,6 +387,7 @@ function frame(dt) {
     } else {
       // From here on `yaw` is the way the view has come round to, which
       // trails the turn the player has made by a twentieth of a second.
+      strolling = true
       swung = swung === null ? G.yaw : swung + wrap(G.yaw - swung) * (1 - Math.exp(-23 * dt))
       const yaw = swung
       // The camera goes a little ahead of Will the way he is going, more
@@ -526,7 +541,8 @@ function frame(dt) {
         wantTilt = min(wantTilt, 0.1)
         wantBack = min(wantBack, 1)
       }
-      if (styleTilt === null) {
+      const fresh = styleTilt === null
+      if (fresh) {
         styleTilt = wantTilt
         styleBack = wantBack
         styleTop = style.top
@@ -536,8 +552,14 @@ function frame(dt) {
         styleBack = damp(styleBack, wantBack, k, dt)
         styleTop = damp(styleTop, style.top, 3.2, dt)
       }
+      // Under a roof the room itself decides the distance, and the walls the
+      // camera passes are left out. A doorway keeps the room he came from.
+      const housed = roomView.on && roofed && !ride && !guard && !state.motion?.grip && !state.motion?.climb
+      const found = housed ? G.place.shell?.(p) : null
+      if (found !== undefined || !housed) shell = found || null
+      const roomy = framed(shell, p, anchor, orbit, zoom, inspecting, fresh ? 0 : dt)
       const h = clamp(
-        pitch + styleTilt + 0.079 * overShoulder + 0.1 * rail + dip + closeLift,
+        pitch + styleTilt + roomy.tilt + 0.079 * overShoulder + 0.1 * rail + dip + closeLift,
         -0.185,
         state.diving ? 0.41 : styleTop,
       )
@@ -548,11 +570,11 @@ function frame(dt) {
           : roofed
             ? min(2.81 + 0.64 * duel, zoom)
             : max(1.53 + 1.6 * mounted, zoom * styleBack * (1 + 0.4 * mounted) - 0.42 * overShoulder + 0.76 * rail + 0.32 * duel - 1.25 * throughWindow)
-      if (ride) {
+      if (ride || shell) {
         arm.reset()
         through = 0
         direction.set(-sin(orbit) * cos(h), sin(h), cos(orbit) * cos(h))
-        G.boom = damp(G.boom, desired, 7, dt)
+        G.boom = damp(G.boom, shell && !inspecting ? roomy.boom : desired, shell ? 5 : 7, dt)
       } else {
         const swing = (S.camera.walls === 'swing' || !!style.steers) && !inspecting
         G.boom = arm.follow(anchor, direction, orbit, h, desired, G.boom, dt, swing)
@@ -632,7 +654,7 @@ function frame(dt) {
   // Crossing a threshold changes the room in one step. Let the lens
   // widen or narrow gradually while the camera follows Will through.
   const room = inRoom() ? 1 : 0
-  inside = inside === null ? room : damp(inside, room, 7, dt)
+  inside = inside === null ? room : damp(inside, shell ? 0.35 : room, 7, dt)
   let fov =
     mode === 'object'
       ? 49

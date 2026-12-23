@@ -54,6 +54,9 @@ try {
       await game.shot(name)
     }
   }
+  // He runs for half a minute on one heading, so the view must not turn when
+  // somebody on the bridge brushes against him.
+  await game.setting({ 'camera.style': 'behind' })
   await game.at(-255,-5,-90)
   for (let t = 0; t < 8; t++) {
     await game.hold(['Shift','w'],4)

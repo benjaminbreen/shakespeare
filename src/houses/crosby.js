@@ -4,6 +4,7 @@
 import { Frame } from '../places/craft.js'
 import { finishes, windowLights, vault, bayWindow, screen, floor, surround } from './crosby-craft.js'
 import { furnish } from './crosby-rooms.js'
+import { plain } from '../places/shell.js'
 
 const half = Math.PI / 2
 const stone = 0xffefcf,
@@ -78,7 +79,7 @@ export function* crosby(site, parts) {
   }
 
   function foregate() {
-    house.room('foregate', 'Crosby Place · Foregate', -56, 27.83, -51.1, 32.17, y, 3.5)
+    house.room('foregate', 'Crosby Place · Foregate', -56, 27.83, -51.1, 32.17, y, 3.5).open = true
     house.box(-53.55, 16.415, 4.9, 22.83, 0, 9.4)
     house.box(-53.55, 34.585, 4.9, 4.83, 0, 9.4)
     house.box(-53.55, 30, 4.9, 4.34, 3.65, 8.15)
@@ -120,9 +121,10 @@ export function* crosby(site, parts) {
   }
 
   function* hall() {
-    house.room('hall', 'Crosby Place · Great hall', -44.9, 11.8, -36.27, south, y, 9.4)
+    const hall = house.room('hall', 'Crosby Place · Great hall', -44.9, 11.8, -36.27, south, y, 9.4)
     house.room('passage', 'Screens passage', -45.1, south, -36.27, 32.31, y, 3.47)
-    house.room('bay', 'Great hall · Bay window', -47.8, 16.03, -44.69, 20.08, y, 7.85)
+    const bay = house.room('bay', 'Great hall · Bay window', -47.8, 16.03, -44.69, 20.08, y, 7.85)
+    bay.joins = hall
     NS(-44.9, north, gallery, y, 10.2, [
       [13.75, 1.6, 2.3],
       [north + span * 3, span * 2, 8.35],
@@ -164,7 +166,7 @@ export function* crosby(site, parts) {
       for (let i = 4; i <= 8; i++) b.box(front - 0.05, 4.87, north + span * i, 0.19, 9.74, 0.13, shadow)
     }
     yield
-    bayWindow(b, house, west, north + span * 3, span)
+    bay.sides = bayWindow(b, house, west, north + span * 3, span)
     b.local(-45.1, 0, 28.03, -half, () => lamp(b, 0, 2.91, 0))
     lamps.push([[-45.61, 2.65, 28.03], 2.32])
     b.box(-35.99, 7.15, 16.25, 0.55, 8.99, 1.34, stone, null, 'stone')
@@ -282,9 +284,11 @@ function staircase(b, house) {
   // A return flight with ten treads each way fits the shortened north range.
   house.stair(-50, 8.76, y, -50, 6.2, 2.04, 1.56)
   house.stair(-48.25, 6.2, 2.04, -48.25, 8.35, 4.04, 1.56)
-  house.room('landing', 'The stair', -51.1, 5.1, -47.5, 6.29, 2.04, 8.67)
-  house.room('foot', 'Great parlour · Stair', -51.1, 8.68, -49.1, 9.15, y, 6.6)
-  house.room('head', 'Great chamber · Stair', -49.12, 8.3, -47.5, 9.15, 4.04, 8.67)
+  // The camera takes both flights and the landings as one tall room.
+  house.well = plain(-50.98, 5.56, -47.67, 8.5, y - 0.03, 8.7)
+  house.room('landing', 'The stair', -51.1, 5.1, -47.5, 6.29, 2.04, 8.67).shell = house.well
+  house.room('foot', 'Great parlour · Stair', -51.1, 8.68, -49.1, 9.15, y, 6.6).shell = house.well
+  house.room('head', 'Great chamber · Stair', -49.12, 8.3, -47.5, 9.15, 4.04, 8.67).shell = house.well
   b.box(-48.29, 3.944, 8.69, 1.59, 0.19, 0.69, oak, null, 'wood')
   b.box(-49.35, 1.935, 5.69, 3.5, 0.21, 1.02, oak, null, 'wood')
   b.box(-49.12, 2.02, 7.48, 0.19, 4.04, 2.55, 0xa47850, null, 'wood')

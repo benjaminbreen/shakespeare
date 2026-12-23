@@ -10,7 +10,8 @@ const { page } = game
 const refused = new Set()
 page.on('console', (m) => /GL_INVALID|too many errors/.test(m.text()) && refused.add(m.text().slice(0, 200)))
 try {
-  await page.addInitScript(() => localStorage.setItem('shakespeare-settings-1', JSON.stringify({ 'picture.quality': 'light' })))
+  // The plain camera, which looks along the street and not down at the road.
+  await page.addInitScript(() => localStorage.setItem('shakespeare-settings-1', JSON.stringify({ 'picture.quality': 'light', 'camera.style': 'behind' })))
   await game.open('city')
   assert.ok(await page.evaluate(async () => (await import('/src/game/stage.js')).lite), 'the light setting is not on')
   for (const [hour, sky] of [['morning', 'clear'], ['night', 'rain']]) {

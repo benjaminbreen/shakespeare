@@ -51,6 +51,8 @@ const groups = {
     ['hands', node('hands.mjs')],
     ['agility', node('agility.mjs')],
     ['camera', node('camera.mjs')],
+    // Will in plain sight, whichever way he faces, in every kind of room.
+    ['indoors', node('indoors.mjs')],
     ['finish', node('finish.mjs')],
     ['light-setting', node('light-setting.mjs')],
     ['unroll', node('unroll.mjs')],

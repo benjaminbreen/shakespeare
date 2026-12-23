@@ -32,6 +32,7 @@ import { cross } from '../game/crossing.js'
 import { blocked, screened, neighbourhood } from './place.js'
 import { frontages } from './fronts.js'
 import { streetEntries } from './entries.js'
+import { shell } from './shell.js'
 import { lay } from '../world/ground.js'
 import { frame, toLocal, toWorld, yawToWorld, midstream, boxToWorld } from '../world/thames.js'
 
@@ -68,6 +69,7 @@ export let heard = false,
 const [counterX, counterZ] = toWorld(-11, 13)
 const crow = { key: 'inn', name: 'The Crow', musician: { x: counterX, z: counterZ } }
 const inCrow = (x, z) => x < -4 && x > -13 && z > 7.96 && z < 16.04
+const taproom = shell(toWorld, { left: -12.6, right: -4.42, back: 8.16, front: 15.84, floor: lift, top: lift + 3.32 })
 // Ground collision uses the same detailed shells for both sides of a house.
 function open(x, z, r, height) {
   if (z < 0) {
@@ -140,6 +142,10 @@ export const bank = {
     if (floor?.level < 0 && floor.contains(x,z)) return floor
     const [lx, lz] = toLocal(x, z)
     return inCrow(lx, lz) ? crow : bank.entries?.roomAt(lx, lz)
+  },
+  shell(p) {
+    const [lx, lz] = toLocal(p.x, p.z)
+    return !bank.entries?.upper && inCrow(lx, lz) ? taproom : bank.entries?.shell(p.x, p.z) ?? null
   },
   walled(e, p) {
     if (country.beyond(e.x, e.z) > 0) return country.walled(e)

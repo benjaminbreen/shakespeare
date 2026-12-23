@@ -338,15 +338,16 @@ export function longGallery(site, kit) {
   const spring = west + 1.83
   const bays = [-31.85, -22.92, -13.67]
   const clear = 5.56
-  house.room('gallery', 'Elizabeth’s Long Gallery', west, north, east + 0.03, south, upper, crown)
+  const whole = house.room('gallery', 'Elizabeth’s Long Gallery', west, north, east + 0.03, south, upper, crown)
   deck(west, north, east, south, upper)
   ceiling(b, west, east, north, south, crown, 14, 2)
   ceiling(b, -9, 8, -6.5, 0.5, 9.1, 8, 3)
   lining(b)
   emblems(b, bays)
   // The circular end against the drum of the gatehouse.
+  const point = (t) => [spring - 1.99 * Math.sin(PI * t), centre + 1.99 * cos(PI * t)]
+  whole.sides = Array.from({ length: 15 }, (_, i) => point(i / 14))
   for (let i = 0; i < 14; i++) {
-    const point = (t) => [spring - 1.99 * Math.sin(PI * t), centre + 1.99 * cos(PI * t)]
     const p = point(i / 14),
       q = point((i + 1) / 14)
     const x = (p[0] + q[0]) / 2,
@@ -367,7 +368,7 @@ export function longGallery(site, kit) {
     panels(b, (a + l) / 2, north + 0.17, 0, l - a, upper)
     deck(l, -6.5, r, north, upper)
     ceiling(b, l, r, -6.5, north, crown, 3, 2)
-    house.room('gallery', 'The gallery · overlooking the Thames', l, -6.5, r, north + 0.02, upper, crown)
+    house.room('gallery', 'The gallery · overlooking the Thames', l, -6.5, r, north + 0.02, upper, crown).joins = whole
     for (const s of sides) {
       const m = u + (s * clear) / 2
       ns(m, -6.5, north, upper, crown)

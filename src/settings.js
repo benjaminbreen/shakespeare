@@ -33,7 +33,7 @@ export const groups = [
       choice(
         'camera.style',
         'Camera style',
-        'behind',
+        'guided',
         [
           ['behind', 'Behind Will'],
           ['above', 'From above'],
@@ -338,6 +338,7 @@ export const presets = {
   classic: {
     label: 'As before',
     values: {
+      'camera.style': 'behind',
       'camera.talkDistance': 1.8,
       'camera.talkLens': 41,
       'camera.talkHeight': 0.2,

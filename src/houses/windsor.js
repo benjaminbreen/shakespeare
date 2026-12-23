@@ -7,6 +7,7 @@ import { rng } from '../motion.js'
 import { longGallery, valley } from './windsor-gallery.js'
 import { furnish } from './windsor-work.js'
 import { finishMasonry } from './windsor-surfaces.js'
+import { plain } from '../places/shell.js'
 
 const { PI, sin, cos } = Math
 const ground = 0.04,
@@ -375,11 +376,17 @@ function stair({ b, house }, { wall, ew, ns, ceiling, deck }) {
     }
   }
   // Return the reveals around both corners of the stair, closing the void.
-  house.room('landing', 'The head of the stair', 2, 0.48, 8, 3.27, upper, 8.31)
+  const landing = house.room('landing', 'The head of the stair', 2, 0.48, 8, 3.27, upper, 8.31)
+  // On the stair the camera has the flight and the landing it climbs to.
+  house.well = {
+    ...plain(x - w / 2 + 0.07, 0.74, x + w / 2 - 0.07, z - 0.2, ground, 8.34),
+    back: -Infinity,
+    wide: { left: 2.24, right: 7.76, back: 0.74, front: z - 0.2, floor: ground, top: 8.34 },
+  }
   deck(2, 0.46, 8, 3.21, upper)
   ceiling(2, 0.5, 8, 11.2, 8.31)
   deck(2, 3.2, 2.96, 4.08, upper)
-  house.room('landing', 'The head of the stair', 2, 3.17, 2.96, 4.08, upper, 8.31)
+  house.room('landing', 'The head of the stair', 2, 3.17, 2.96, 4.08, upper, 8.31).joins = landing
   wall(2.49, 4.08, 0.98, 0.22, 0, 8.48)
   wall(7.01, 3.31, 2.02, 0.22, 0, 8.48)
   wall(8, 1.78, 0.34, 12.94, 0, 9.4)

@@ -12,6 +12,7 @@ import {
 import { makePerson } from '../players.js'
 import { londoner, roll } from '../people.js'
 import { world, cam, renderer, lite, scene } from './stage.js'
+import { roomView } from './room-view.js'
 import { wardrobe, inRoom, place } from './player.js'
 import { close, menu, applySettings, spoken, speaker } from './panels.js'
 import { tips } from './pointer.js'
@@ -226,6 +227,7 @@ export function startHooks() {
       t: G.t,
       ready: G.ready,
     })
+    window.roomView = roomView
     window.houseLife = roomState
     window.streetTools = () => G.props?.debug()
     window.streetMap = () => G.district?.blocks

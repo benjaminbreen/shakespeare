@@ -30,6 +30,8 @@ const walkTo = async (keys, seconds) => {
   console.log(keys, p.map((v) => v.toFixed(2)).join(' '), watch.phase, watch.x.toFixed(2), watch.notice)
 }
 try {
+  // The walks hold a key for a set time, so the view must not turn as he goes.
+  await page.addInitScript(() => localStorage.setItem('shakespeare-settings-1', JSON.stringify({ 'camera.style': 'behind' })))
   await game.open('magpie')
   const count = (await state()).notes
   assert.match((await motion()).guide.text, /chest/)

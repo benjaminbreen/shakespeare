@@ -4,6 +4,7 @@
 // reports where they are now. Scenery is merged into a few meshes for speed,
 // so the meshes themselves cannot say which book is which.
 import { Vector3 } from 'three'
+import { leftOut } from '../world/cutaway.js'
 
 const marks = []
 const sources = new Set()
@@ -134,7 +135,7 @@ export function pick(origin, direction, depth) {
     const along = cx * direction.x + cy * direction.y + cz * direction.z
     if (along < 0.15 || along > range(Math.max(m.r, m.tall || 0))) continue
     const off2 = cx * cx + cy * cy + cz * cz - along * along
-    if (off2 > m.r * m.r) continue
+    if (off2 > m.r * m.r || leftOut(m.x, m.y, m.z)) continue
     const enter = along - Math.sqrt(m.r * m.r - off2)
     if (depth != null && enter > depth + Math.max(0.12, m.r * 0.6)) continue
     hits.push({ m, enter, along, off: Math.sqrt(Math.max(0, off2)) / m.r })

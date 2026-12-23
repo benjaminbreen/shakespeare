@@ -45,6 +45,10 @@ const aligned = (r) => r.shown && !r.first && r.turn < 0.001
 try {
   await g.open('edge')
   await g.set({ hud: false })
+  // A new player has the style that walks with Will. The checks below hold a
+  // key and watch the view stay where it is, so they choose the plain one.
+  assert.equal((await g.view()).style, 'guided')
+  await g.setting({ 'camera.style': 'behind' })
   // Strafe past the weaver's open door. The camera used to swing between
   // opposite sides of Will and enter the shop while he stayed outdoors.
   await g.at(-3.85, 1.25, 90, 0.08)
@@ -92,8 +96,10 @@ try {
 
   await g.at(-3.85, 3, -90, 0.08)
   const inside = await frames(64, 'w')
-  assert(inside.every(aligned) && inside.at(-1).room)
-  assert(Math.abs(inside.at(-1).boom - 2.81) < 0.02)
+  // Indoors the camera leans to the middle of the room and keeps one distance.
+  assert(inside.every(r => r.shown && !r.first && (r.room || aligned(r))) && inside.at(-1).room)
+  assert(inside.at(-1).boom > 3.2 && inside.at(-1).boom < 4.2, 'the camera is ' + inside.at(-1).boom + ' m from him indoors')
+  assert(Math.abs(shifts(inside).at(-1)) < 0.01)
   assert(Math.min(...shifts(inside)) > -0.25)
 
   await g.at(0, 3, 0, 0.08)
@@ -142,7 +148,9 @@ try {
   // Under a roof the camera comes down to him, and climbs again outside.
   await g.at(-3.85, 3, -90, 0.08)
   const under = [...await frames(64, 'w'), ...await frames(60)]
-  assert(under.at(-1).room && under.at(-1).up < 2.6 && (await g.view()).mark === null)
+  await snap('above-indoors')
+  // It may stand over the ceiling, which is then left out, but no higher.
+  assert(under.at(-1).room && under.at(-1).up < 3.6 && (await g.view()).mark === null, 'up ' + under.at(-1).up)
   // The wheel brings it down the way it went up.
   await g.at(0, 3, 0, 0.08)
   await frames(60)
