@@ -70,6 +70,7 @@ const groups = {
     ['title', node('title.mjs')],
     // Nothing overlaps, one prompt at a time, messages in turn.
     ['screen', node('screen.mjs')],
+    ['calm-screen', node('calm-screen.mjs')],
     ['front', node('front.mjs')],
     ['south', node('south.mjs')],
     ['bankside', node('bankside.mjs')],

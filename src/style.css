@@ -369,18 +369,15 @@ nav button {
   border-radius: 50%;
   padding: 8px;
   color: #ffebb7;
-  background: #201c1bc9;
-  box-shadow:
-    0 0 0 1px currentColor,
-    inset 0 0 0 2px #2c201b,
-    inset 0 0 0 2.8px #e7c1839c;
+  background: #1c181694;
+  box-shadow: 0 0 0 1px #ffebb74d;
   transition:
-    transform 0.2s,
-    color 0.2s;
+    background 0.2s,
+    box-shadow 0.2s;
 }
 nav button:hover {
-  transform: translateY(-2px);
-  background: #63331e;
+  background: #1c1816d9;
+  box-shadow: 0 0 0 1px #ffebb7c4;
 }
 nav svg {
   fill: none;
@@ -553,6 +550,45 @@ small,
 }
 #moves span {
   transition: opacity 1.4s ease-in-out;
+}
+/* One at a time: the next comes up when the last has gone. */
+@media (pointer: fine) and (min-width: 691px) {
+  #moves span {
+    animation: hint 1.2s ease-out;
+  }
+  #moves span:not([hidden]) ~ span {
+    display: none;
+  }
+}
+@keyframes hint {
+  from {
+    opacity: 0;
+  }
+}
+/* While the pointer rests (src/game/hud.js) the buttons, the errand and the
+   Notebook leave the picture. They still take a press, and the pointer that
+   goes to press them brings them back. A finger has no pointer to rest, so
+   on a touch screen they stay. */
+nav,
+#streetNotes {
+  transition: opacity 0.3s ease-out;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 691px) {
+  #streetNotes {
+    order: -1;
+  }
+  #moves {
+    order: 1;
+  }
+  body:has(#hud[data-rest]) #tip:not(.held) {
+    opacity: 0;
+    transition: opacity 0.8s;
+  }
+  #hud[data-rest] :is(nav, #streetNotes:not(.news)),
+  #hud[data-rest] header[data-face='errand'] #hue:not(.news) {
+    opacity: 0;
+    transition: opacity 1.4s ease-in-out;
+  }
 }
 #moves span.learned {
   opacity: 0;

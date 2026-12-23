@@ -6,7 +6,7 @@ import { underWay } from '../reach.js'
 import { subjects } from './looks.js'
 import { vec } from '../game/session.js'
 
-const PAUSE = 2.4
+const PAUSE = 6
 export function skies({ g, memory, walled }) {
   const probe = vec(), probing = vec()
   let still = 0, due = 0, item = null

@@ -57,6 +57,11 @@ function glimmer(p) {
   p.fill(new Path2D('M0 -58Q4 -7 46 0Q5 4 0 58Q-4 4 -46 0Q-4 -7 0 -58Z'))
 }
 
+// How near Will must be to see one, in metres. A person he has talked to
+// before is marked only when he is close enough to talk again.
+export const reach = 8
+const dim = 5.5, close = 3.4
+
 export function marker(group, device, story, phase) {
   const disc = sprite(group, (p) => die(p, device, story))
   const sparkle = sprite(group, glimmer)
@@ -68,17 +73,17 @@ export function marker(group, device, story, phase) {
       const value = current ? 1 : 0
       emphasis = reduced ? value : T.MathUtils.damp(emphasis, value, 14, dt)
       const h = q.citizen.d.height * 0.01
-      const f = 1 - T.MathUtils.smoothstep(q.distance, 11, 17)
+      const f = known ? 1 - T.MathUtils.smoothstep(q.distance, close - 0.9, close) : 1 - T.MathUtils.smoothstep(q.distance, dim, reach)
       const depth = Math.hypot(cam.position.x - q.x, cam.position.y, cam.position.z - q.z)
-      const size = T.MathUtils.clamp(depth * 0.057, 0.32, 0.81) * (1 + 0.15 * emphasis)
+      const size = T.MathUtils.clamp(depth * 0.046, 0.27, 0.5) * (1 + 0.15 * emphasis)
       disc.position.set(q.x, h + 0.37 + Math.sin(a) * 0.033, q.z)
-      disc.visible = true
+      disc.visible = f > 0.01
       disc.scale.setScalar(size)
       disc.material.opacity = f * (known ? 0.68 + 0.32 * emphasis : 0.94)
       disc.material.rotation = Math.sin(a * 0.45) * 0.067
       const orbit = a * 0.85
       const pulse = Math.max(0, Math.sin(orbit)) ** 12
-      sparkle.visible = !reduced && pulse > 0.02 && ((story && !known) || current)
+      sparkle.visible = disc.visible && !reduced && pulse > 0.02 && ((story && !known) || current)
       if (sparkle.visible) {
         sparkle.position
           .set(Math.cos(orbit), Math.sin(orbit), 0.04)

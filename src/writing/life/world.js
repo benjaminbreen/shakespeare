@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { shops } from './goods.js'
-import { marker } from './world-sign.js'
+import { marker, reach } from './world-sign.js'
 
 // Link a service to a resident. Never put a second model or a second
 // collision body on the street. For a new district, supply its own cast.
@@ -93,7 +93,7 @@ export function createLifeWorld({ scene, cast = services }) {
     }
     if (hidden) return
     for (const q of targets.values()) {
-      if (q.distance > 17 || (q.person ? !q.person.root.visible : q.citizen.unseen)) continue
+      if (q.distance > reach || (q.person ? !q.person.root.visible : q.citizen.unseen)) continue
       q.sign ??= marker(group, q.device, q.kind === 'talk', q.citizen.index)
       const known = visits?.[q.id]?.talks > 0
       q.sign.update(q, cam, t, dt, nearest === q, known, reduce?.matches)

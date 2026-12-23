@@ -32,6 +32,9 @@ const learnedKey = 'sit-keys-learned'
 // Notebook stays, since it carries a count. The guide (H) always lists them
 // all, and under a finger they are buttons and stay (style.css).
 const presses = { KeyU: 0, KeyZ: 0 }
+// A hint that has been up this long goes, used or not. The guide has it.
+const patience = 32
+const shownFor = { walk: 0, look: 0, run: 0, jump: 0 }
 const learned = new Set()
 let dragged = 0
 
@@ -69,7 +72,31 @@ function learn(dt) {
   const travel = G.drag?.travel || 0
   if (travel > dragged) used.look += travel - dragged
   dragged = travel
-  for (const name in lessons) if (used[name] >= lessons[name]) teach(name, G.t)
+  // One hint is up at a time (style.css), the first not yet learned.
+  const up = Object.keys(lessons).find((name) => !learned.has(name))
+  if (up) shownFor[up] += dt
+  for (const name in lessons) if (used[name] >= lessons[name] || shownFor[name] > patience) teach(name, G.t)
+}
+
+// While the pointer rests, the picture has the screen to itself. The crow,
+// the compass with the date, and whatever Will can do now stay. The buttons,
+// the errand and the Notebook come back when the pointer moves, when a key
+// takes the focus to them, or for a while when one of them has news.
+const restAfter = 3200, newsFor = 9000, firstLook = 9000
+let stirred = 0
+const news = { hue: 0, streetNotes: 0 }
+function stir() {
+  stirred = performance.now()
+}
+function tell(id) {
+  news[id] = performance.now()
+}
+function rest() {
+  const now = performance.now(), plate = $('hud')
+  if (G.mode || G.hidden) stirred = now
+  const resting = now - stirred > restAfter && !held && !plate.querySelector('nav:hover, #hue:hover, #streetNotes:hover, nav :focus-visible')
+  if (plate.hasAttribute('data-rest') !== resting) plate.toggleAttribute('data-rest', resting)
+  for (const id in news) $(id).classList.toggle('news', now - news[id] < newsFor)
 }
 
 // The pointer has come onto the crest, or left the header.
@@ -202,6 +229,14 @@ export function startHud() {
     if (e.repeat || !(e.code in presses) || !G.ready || e.target.closest?.('input, textarea, [contenteditable]')) return
     if (++presses[e.code] === 3) teach(e.code, G.t)
   })
+  // A drag turns the view and is not a wish to see the buttons.
+  window.addEventListener('pointermove', (e) => {
+    if (!e.buttons && Math.abs(e.movementX) + Math.abs(e.movementY) > 1) stir()
+  })
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest?.('nav, header, #legend')) stir()
+  })
+  stirred = performance.now() + firstLook
   cameo.addEventListener('pointerenter', (e) => {
     if (e.pointerType !== 'touch') hold(true)
   })
@@ -220,6 +255,7 @@ export function startHud() {
   // A new errand is written in afresh.
   const errand = $('hue')
   new MutationObserver(() => {
+    tell('hue')
     if (header.dataset.face !== 'errand') return
     errand.classList.remove('fresh')
     void errand.offsetWidth
@@ -241,6 +277,7 @@ export function hud(dt) {
   strip()
   notices(dt, told ? null : passing)
   learn(dt)
+  rest()
   sitter.frame(held, performance.now() - letGo < 560)
 }
 
@@ -324,6 +361,7 @@ function strip() {
     // The first idea of all says where it has gone.
     if (scraps === 0 && count === 1 && !matchMedia('(pointer: coarse)').matches) say('N opens the Notebook')
     $('scraps').textContent = (scraps = count) || ''
+    tell('streetNotes')
   }
   const { near, quiet } = G.thief.status
   const keys = [(near || quiet) && 'KeyZ', count && 'KeyU', G.city?.world.score?.stage === 'chase' && 'KeyX'].filter(Boolean).join(' ')
