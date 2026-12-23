@@ -16,13 +16,14 @@ import { sights, vista as seen, paulAt } from './sights.js'
 import { crossing } from '../world/sites.js'
 import { watch } from '../things/labels.js'
 import { stopped, hidden } from './solids.js'
+import { screenedMesh, wall } from './screen.js'
 
 const { hypot, max, min } = Math
 
 export { beyond } from './lie.js'
 
 let ground = null, roads = null, stream = null, grown = null, built = null, beasts = null, rough = null, stood = null, open = false, whole = false
-const at = { x: 0, z: 0 }
+const at = { x: 0, z: 0, fine: 1 }
 
 // The height of the ground, as it is drawn. The river counts as its surface.
 export function height(x, z) {
@@ -118,16 +119,37 @@ function show(on) {
   open = on
   for (const o of all()) o.visible = on
 }
-// The light on the far water, and whether the country can be in the picture
-// at all: not from the middle of the City, down in the street.
+const street = 410
+// The light on the far water, and how far off anything can be seen: 410 metres
+// where the country cannot be in the picture at all, which is in the middle of
+// the City, down in the street.
 export function regard(cam, haze, height, t) {
   const eye = cam.position
-  if (!open) return false
+  if (!open) return street
   const seen = height > 9 || eye.x < -95 || openness(eye.x, eye.z) > 0
   for (const o of all()) o.visible = seen
-  if (seen) grown?.regard(cam, t)
+  if (seen) {
+    grown?.regard(cam, t)
+    beasts?.regard(cam, height < 7)
+    behindLondon(eye, height < 7)
+  }
   stream.tone.copy(haze).multiplyScalar(0.8)
-  return seen
+  return !seen ? street : (height < 7 && wall(cam)) || 2700
+}
+// Leave out what the City hides, looked at again as he moves and as more of
+// the country is made.
+const from = { x: 1e9, z: 1e9, low: false }
+let since = 0
+function behindLondon(eye, low) {
+  if (++since < 20 && low === from.low && hypot(eye.x - from.x, eye.z - from.z) < 5) return
+  since = 0
+  Object.assign(from, { x: eye.x, z: eye.z, low })
+  for (const list of [ground.group.children, roads.group.children, grown?.group.children || [], built?.far || []])
+    for (const m of list) {
+      if (m.isInstancedMesh) continue
+      if (low && screenedMesh(eye, m)) m.layers.disableAll()
+      else m.layers.set(0)
+    }
 }
 // Each frame. `inLondon` is false in the northern villages and indoors in
 // another place, which stand in numbers of their own.
@@ -139,6 +161,7 @@ export function update(p, inLondon, t = 0, { speed = 0, riding = false, night = 
   if (!open) return
   at.x = p.x
   at.z = p.z
+  at.fine = 0.55 + 0.45 * openness(p.x, p.z)
   Object.assign(will, { x: p.x, z: p.z, speed, riding })
   const until = performance.now() + budget
   // The town hides most of the country from its middle, so there the work
@@ -171,6 +194,7 @@ export function* arrive(p, inLondon) {
   if (!open) return
   at.x = p.x
   at.z = p.z
+  at.fine = 0.55 + 0.45 * openness(p.x, p.z)
   stream.update(at.z)
   if (openness(at.x, at.z) === 0 && at.x > -95) return
   ground.choose(at)

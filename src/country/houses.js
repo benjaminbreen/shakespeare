@@ -21,7 +21,7 @@ const { hypot, max, min, sin, cos, PI, floor } = Math
 
 // How near a village is before its houses are built, and how far off the
 // plain shapes take over from them.
-const horizon = 250, near = 420, away = 520, seen = 2300
+const horizon = 250, near = 420, away = 520, seen = 2300, broad = 1400
 
 const things = {
   church: { kind: 'Village', name: 'A parish church', also: '', note: 'Flint and rag, with a squat tower. Everyone in the parish was bound by law to come on Sundays.' },
@@ -117,7 +117,8 @@ export function houses(scene, height) {
   group.name = 'Country houses'
   scene.add(group)
   const material = plainMaterial(), plain = shapes(), live = new Map()
-  let far = null, farAt = null, town = []
+  const far = []
+  let farAt = null, town = []
 
   function* furnish(v, root, marks) {
     const note = (...q) => marks.push(mark({ root }, ...q))
@@ -279,22 +280,40 @@ export function houses(scene, height) {
         add(o, v.mill.x, height(v.mill.x, v.mill.z) + 3.4, v.mill.z, v.mill.turn + PI / 2, 2.2, 1.6, 3.6, 1.6, wallTone, roofTone, near - 40)
       }
     }
+    for (const m of far.splice(0)) { m.removeFromParent(); m.geometry.dispose() }
+    // A few great squares, so that those out of the picture are left out.
+    const squares = new Map()
+    for (let i = 0; i < o.turns.length; i++) {
+      const k = floor(o.seat[i * 4] / broad) + ',' + floor(o.seat[i * 4 + 2] / broad)
+      if (!squares.has(k)) squares.set(k, [])
+      squares.get(k).push(i)
+    }
+    for (const list of squares.values()) far.push(sheet(o, list))
+    group.add(...far)
+  }
+  function sheet(o, list) {
     const g = new T.InstancedBufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(plain.pos, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(plain.nor, 3))
     g.setAttribute('part', new T.Float32BufferAttribute(plain.part, 1))
     g.setIndex(plain.ix)
-    for (const [name, items, n] of [['seat', o.seat, 4], ['shape', o.shape, 4], ['wallHue', o.wall, 3], ['roofHue', o.roof, 3], ['turnsAt', o.turns, 1]]) g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(items), n))
-    g.instanceCount = o.turns.length
-    far?.geometry.dispose()
-    if (far) far.geometry = g
-    else {
-      far = new T.Mesh(g, material)
-      far.name = 'Houses far off'
-      far.frustumCulled = false
-      far.matrixAutoUpdate = false
-      group.add(far)
+    for (const [name, items, n] of [['seat', o.seat, 4], ['shape', o.shape, 4], ['wallHue', o.wall, 3], ['roofHue', o.roof, 3], ['turnsAt', o.turns, 1]]) {
+      const own = new Float32Array(list.length * n)
+      list.forEach((k, i) => { for (let j = 0; j < n; j++) own[i * n + j] = items[k * n + j] })
+      g.setAttribute(name, new T.InstancedBufferAttribute(own, n))
     }
+    g.instanceCount = list.length
+    const box = (g.boundingBox = new T.Box3()), at = new T.Vector3()
+    for (const k of list) {
+      const wide = o.shape[k * 4] + o.shape[k * 4 + 1] + 1
+      box.expandByPoint(at.set(o.seat[k * 4] - wide, o.seat[k * 4 + 1] - 2, o.seat[k * 4 + 2] - wide))
+      box.expandByPoint(at.set(o.seat[k * 4] + wide, o.seat[k * 4 + 1] + o.shape[k * 4 + 2] + o.shape[k * 4 + 3], o.seat[k * 4 + 2] + wide))
+    }
+    g.boundingSphere = box.getBoundingSphere(new T.Sphere())
+    const mesh = new T.Mesh(g, material)
+    mesh.name = 'Houses far off'
+    mesh.matrixAutoUpdate = false
+    return mesh
   }
 
   let job = null, last = null
@@ -316,9 +335,9 @@ export function houses(scene, height) {
     }
   }
   return {
-    group, work, update, skyline, live,
+    group, work, update, skyline, live, far,
     all(p) { for (let i = 0; i < 9 && !work(p, performance.now() + 1e6); i++) continue; for (const q of live.values()) q.rows?.update(p, true) },
     *arrive(p) { for (let i = 0; i < 60 && !work(p, performance.now() + 12); i++) yield; for (const q of live.values()) if (q.rows) yield* q.rows.arrive(p) },
-    stats: () => ({ villages: live.size, far: far?.geometry.instanceCount || 0 }),
+    stats: () => ({ villages: live.size, far: far.reduce((n, m) => n + m.geometry.instanceCount, 0) }),
   }
 }

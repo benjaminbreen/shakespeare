@@ -17,7 +17,7 @@ import { streetMemories } from '../town/memory.js'
 import { journal, street } from '../cheap/street.js'
 import { prepareMarket } from '../cheap/market.js'
 import { G, $, params, vec } from './session.js'
-import { scene, renderer } from './stage.js'
+import { scene, renderer, cam } from './stage.js'
 import { fitting, wardrobe, place } from './player.js'
 import { say, display, close, roam, record, inspect } from './panels.js'
 import { bank, endRide, wherry } from '../places/bankside.js'
@@ -25,6 +25,7 @@ import { cross } from './crossing.js'
 import { riverInSight } from '../world/thames.js'
 import * as country from '../country/index.js'
 import { quarterOf } from '../london/city.js'
+import { curtain } from '../london/curtain.js'
 import { clock } from '../world/clock.js'
 import { passers } from '../places/passers.js'
 import { octoberEvening } from '../houses/day.js'
@@ -461,7 +462,11 @@ export function shores(dt) {
     kept.district.update(G.t, eye)
     // The City's people keep their day while Will is across the river.
     kept.city.apart(dt, eye)
-  } else if (G.city) {
+    front.update(kept.district.root, cam.position)
+    return
+  }
+  front.lift()
+  if (G.city) {
     const seen = riverInSight(G.p.x) || country.beyond(G.p.x, G.p.z) > 0
     bank.root.visible = seen
     if (seen) {
@@ -475,6 +480,8 @@ export function shores(dt) {
 }
 
 const inLondon = () => G.place === bank || !!G.city
+// What the houses along the wharves hide from him across the river.
+const front = curtain()
 
 // Set Will down somewhere, then build what he sees in parts.
 function* settleIn(go) {

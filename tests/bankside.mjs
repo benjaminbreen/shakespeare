@@ -128,6 +128,47 @@ try {
   await game.key('e',6)
   const yard = await game.state()
   assert.ok(!yard.room && yard.local[0]>86 && yard.local[1]>-.1)
+  // From the wharf and from the lanes behind it much of the City and of the
+  // country beyond is left undrawn. None of that may have been in the picture,
+  // nor from the fields, where more shows over the roofs.
+  for (const [x, z, heading, least] of [[-362, -60, 90, 100], [-430, -150, 90, 100], [-400, 60, 90, 100], [-650, -60, 90, 0], [-560, 330, 80, 0], [-1250, -250, 80, 0]]) {
+    await game.at(x, z, heading)
+    await game.seconds(2)
+    const left = await game.page.evaluate(async () => {
+      const { renderer, scene, cam } = await import('/src/game/stage.js'), gl = renderer.getContext(), out = []
+      window.skipDrawing = false
+      window.advance()
+      scene.traverse((o) => { if (o.isMesh && !o.layers.isEnabled(0)) out.push(o) })
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight
+      const picture = () => {
+        renderer.setRenderTarget(null)
+        renderer.render(scene, cam)
+        const p = new Uint8Array(w * h * 4)
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, p)
+        return p
+      }
+      const a = picture()
+      for (const o of out) o.layers.enable(0)
+      const b = picture()
+      for (const o of out) o.layers.disable(0)
+      let n = 0
+      for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12
+      return { pieces: out.length, changed: n / (w * h) }
+    })
+    console.log('Left out at', x, z, left)
+    assert.ok(left.pieces > least, 'the hidden City is drawn')
+    assert.ok(left.changed < 0.0005, 'something that could be seen was left out')
+  }
+  // Past the middle of the river he is the City's, and it is all there again.
+  await game.at(-290, 212, 90)
+  await game.steps(20)
+  assert.equal(await game.page.evaluate(async () => {
+    const { G } = await import('/src/game/session.js')
+    if (!G.city) return 'still in Southwark'
+    let n = 0
+    G.district.root.traverse((o) => { if (o.isMesh && !o.layers.isEnabled(0)) n++ })
+    return n
+  }), 0)
   if (process.argv.includes('--views')) {
     await game.set({ hud: false })
     const world = (x, y, z) => [frame.x - z, frame.y + y, frame.z + x]

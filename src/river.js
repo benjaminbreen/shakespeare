@@ -203,7 +203,7 @@ export function day(scene, renderer) {
   clouds.wrapS = T.RepeatWrapping
   const val = (value) => ({ value })
   const reflected = new T.WebGLRenderTarget(832, 480)
-  const mirror = new T.PerspectiveCamera()
+  const mirror = new T.PerspectiveCamera(), lastLens = new T.Matrix4()
   const clip = new T.Matrix4(), view = new T.Frustum()
   const waterBounds = new T.Box3(
     vec(frame.x - 4, thames - 0.1, westWater),
@@ -521,8 +521,9 @@ gl_Position.z=gl_Position.w*.999999;}`,
     scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
     scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8091a8), wet.value * 0.7)
     // Hills a mile off are drawn wherever the country can be seen.
-    const depth = london && country.regard(cam, scene.fog.color, cam.position.y - heightAt(cam.position.x, cam.position.z), t) ? 2700 : 410
-    if (cam.far !== depth) {
+    const depth = london ? country.regard(cam, scene.fog.color, cam.position.y - heightAt(cam.position.x, cam.position.z), t) : 410
+    // In steps, so that it is not set afresh at every pace.
+    if (cam.far !== depth && (depth === 410 || depth === 2700 || Math.abs(cam.far - depth) > 40)) {
       cam.far = depth
       cam.updateProjectionMatrix()
     }
@@ -611,7 +612,7 @@ gl_Position.z=gl_Position.w*.999999;}`,
     const changed = lastWater !== surfaceMesh || t < reflectedAt ||
       lastEye.distanceToSquared(cam.position) > 0.12 ** 2 ||
       Math.abs(lastAngle.dot(cam.quaternion)) < 0.9999 ||
-      !cam.projectionMatrix.equals(mirror.projectionMatrix) ||
+      !cam.projectionMatrix.equals(lastLens) ||
       Math.abs(dusk - previousDusk) > 0.03
     watch(surfaceMesh)
     sighting.eye = cam
@@ -632,7 +633,14 @@ gl_Position.z=gl_Position.w*.999999;}`,
       previousDusk = dusk
       lastEye.copy(cam.position)
       lastAngle.copy(cam.quaternion)
+      lastLens.copy(cam.projectionMatrix)
       mirror.copy(cam, false)
+      // In London the water shows what stands along it. Fields a mile off
+      // are mirrored only out among them.
+      if (far < 0.3 && mirror.far > 410) {
+        mirror.far = 410
+        mirror.updateProjectionMatrix()
+      }
       mirror.position.y = 2 * (pond ? 0.008 : thames) - cam.position.y
       d.y *= -1
       mirror.lookAt(d.add(mirror.position))

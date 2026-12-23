@@ -10,6 +10,7 @@ import { rng } from '../motion.js'
 import { around, fieldAt } from './fields.js'
 import { beyond, bankside, toss } from './lie.js'
 import { stopped } from './solids.js'
+import { gaze, screened } from './screen.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, floor, abs } = Math
 const angle = (a) => atan2(sin(a), cos(a))
@@ -144,24 +145,42 @@ export function flocks(scene, height) {
       }
     return true
   }
-  // The plain shapes of all that are not alive near him.
-  function draw(x, z) {
+  // All that stand about him and are not alive near him.
+  const standing = []
+  let fresh = true
+  function gather(x, z) {
     stale = false
+    fresh = true
     cx = x
     cz = z
-    const n = { sheep: 0, cattle: 0, horses: 0 }
+    standing.length = 0
     for (const [key, list] of tiles) {
       if (hypot((floor(key / 65536 + 0.5) + 0.5) * tile - x, 0) > reach + 2 * tile) { tiles.delete(key); continue }
       for (const b of list) {
-        if (b.live || n[b.kind] >= 900) continue
-        const d = hypot(b.x - x, b.z - z)
-        if (d > reach) continue
-        const mesh = far[b.kind], k = n[b.kind]++
-        mesh.setMatrixAt(k, m4.compose(at.set(b.x, height(b.x, b.z), b.z), q4.setFromAxisAngle(up, b.a), scale.setScalar(b.size)))
-        const list = coats[b.kind]
-        tone.setHex(list[floor(b.tone * list.length)])
-        mesh.instanceColor.setXYZ(k, tone.r, tone.g, tone.b)
+        if (b.live || hypot(b.x - x, b.z - z) > reach) continue
+        b.y = height(b.x, b.z)
+        b.seat = m4.compose(at.set(b.x, b.y, b.z), q4.setFromAxisAngle(up, b.a), scale.setScalar(b.size)).toArray(b.seat || [])
+        const coat = coats[b.kind]
+        b.coat ||= tone.setHex(coat[floor(b.tone * coat.length)]).toArray()
+        standing.push(b)
       }
+    }
+  }
+  // Their plain shapes, for those that may be in the picture. `low` is whether
+  // the lens is down among the houses, where London may hide them.
+  const eye = gaze(), ball = new T.Sphere()
+  function regard(cam, low) {
+    if (!eye.moved(cam, fresh)) return
+    fresh = false
+    const n = { sheep: 0, cattle: 0, horses: 0 }
+    for (const b of standing) {
+      if (n[b.kind] >= 900) continue
+      ball.center.set(b.x, b.y + 0.8, b.z)
+      ball.radius = 2.5 + cam.position.distanceTo(ball.center) * 0.03
+      if (!eye.view.intersectsSphere(ball) || (low && screened(cam.position, b.x, b.z, 1, b.y + 2))) continue
+      const mesh = far[b.kind], k = n[b.kind]++
+      mesh.instanceMatrix.array.set(b.seat, k * 16)
+      mesh.instanceColor.array.set(b.coat, k * 3)
     }
     for (const kind in far) {
       far[kind].count = n[kind]
@@ -281,7 +300,7 @@ export function flocks(scene, height) {
 
   let last = 0
   return {
-    group, movers,
+    group, movers, regard,
     attach(fn) { emit = fn },
     work(p, until) {
       const whole = survey(p.x, p.z, until)
@@ -305,7 +324,7 @@ export function flocks(scene, height) {
           if (some) h.rig.near(will.x, will.z)
         }
       }
-      if (stale || hypot(will.x - cx, will.z - cz) > 40) draw(will.x, will.z)
+      if (stale || hypot(will.x - cx, will.z - cz) > 40) gather(will.x, will.z)
     },
     things(out) {
       if (!herds) return

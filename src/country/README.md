@@ -27,6 +27,7 @@ Drawing.
 - `weeds.js`: thistles, docks, stubble stalks, bracken and nettles near Will.
 - `flocks.js`: sheep, cattle and horses in their fields.
 - `sights.js`: scarecrows, and the views of a mill and of London that Will can observe.
+- `screen.js`: which of it London hides from him, so that it is not drawn. `src/london/curtain.js` does the same for the City's streets behind the wharves, seen from Southwark. Both work only for a lens at street level.
 
 `index.js` is what the rest of the game calls. `update` builds what has come into range, for a couple of milliseconds a frame. `regard` chooses what to draw for the camera. `height`, `free` and `wet` answer questions about a spot.
 

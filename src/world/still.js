@@ -44,3 +44,11 @@ object.updateMatrixWorld = function (force) {
   const children = this.children
   for (let i = 0, l = children.length; i < l; i++) children[i].updateMatrixWorld(force)
 }
+
+// A group whose parts are made where they stand and never move is not walked
+// through at all.
+export function rooted(group) {
+  group.matrixAutoUpdate = false
+  group.updateMatrixWorld = () => {}
+  return group
+}

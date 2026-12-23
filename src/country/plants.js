@@ -6,6 +6,8 @@ import * as T from 'three'
 import { stock } from './stock.js'
 import { growth, span } from './growth.js'
 import { beyond } from './lie.js'
+import { gaze } from './screen.js'
+import { rooted } from '../world/still.js'
 
 const { floor, hypot, max, min, abs, sin, cos, PI, sqrt } = Math
 
@@ -77,7 +79,7 @@ const lookOf = (list, form) => list[min(list.length - 1, floor(form * list.lengt
 
 export function* plants(scene, renderer, height) {
   const kit = yield* stock(renderer)
-  const group = new T.Group()
+  const group = rooted(new T.Group())
   group.name = 'Country plants'
   scene.add(group)
   const { pieces } = kit
@@ -203,23 +205,63 @@ export function* plants(scene, renderer, height) {
         yield
       }
     t.ready = true
+    loosen(t)
+    t.old?.removeFromParent()
+    t.old?.geometry.dispose()
+    t.old = null
     if (!seat.length) return
+    t.mesh = sheet({ seat, shape, rect, hue: tints }, new T.Box3(new T.Vector3(t.x0 - 9, low - 1, t.z0 - 9), new T.Vector3(t.x0 + broad + 9, high + 1, t.z0 + broad + 9)))
+    group.add(t.mesh)
+  }
+  function sheet(items, box) {
     const g = new T.InstancedBufferGeometry()
     g.setAttribute('position', card.attributes.position)
     g.setAttribute('normal', card.attributes.normal)
     g.setIndex(card.index)
-    for (const [name, items] of [['seat', seat], ['shape', shape], ['rect', rect], ['hue', tints]]) g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(items), 4))
-    g.instanceCount = seat.length / 4
-    g.boundingBox = new T.Box3(new T.Vector3(t.x0 - 9, low - 1, t.z0 - 9), new T.Vector3(t.x0 + broad + 9, high + 1, t.z0 + broad + 9))
-    g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere())
+    for (const name in items) g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(items[name]), 4))
+    g.instanceCount = items.seat.length / 4
+    g.boundingBox = box
+    g.boundingSphere = box.getBoundingSphere(new T.Sphere())
     const mesh = new T.Mesh(g, skin)
     mesh.name = 'Trees and hedges far off'
     mesh.matrixAutoUpdate = false
-    t.mesh = mesh
-    t.old?.removeFromParent()
-    t.old?.geometry.dispose()
-    t.old = null
-    group.add(mesh)
+    return mesh
+  }
+  // Four squares side by side are drawn as one while all of them are far off,
+  // and are parted again when one of them changes.
+  const fours = new Map()
+  function loosen(t) {
+    const k = floor(t.x0 / broad / 2) + ',' + floor(t.z0 / broad / 2), four = fours.get(k)
+    if (four?.mesh) {
+      four.mesh.removeFromParent()
+      four.mesh.geometry.dispose()
+      for (const q of four.tiles) if (q.mesh || q.old) (q.mesh || q.old).visible = true
+    }
+    fours.set(k, { due: true, mesh: null, tiles: null })
+  }
+  function join() {
+    for (const [k, four] of fours) {
+      if (!four.due) continue
+      four.due = false
+      const [u, v] = k.split(',').map(Number), all = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => far.get(u * 2 + a + ',' + (v * 2 + b))).filter(Boolean)
+      if (!all.length) fours.delete(k)
+      if (all.some((t) => !t.ready || !t.sparse)) continue
+      const tiles = all.filter((t) => t.mesh)
+      if (tiles.length < 2) continue
+      const items = {}, box = new T.Box3()
+      for (const name of ['seat', 'shape', 'rect', 'hue']) {
+        const list = tiles.map((t) => t.mesh.geometry.attributes[name].array), whole = (items[name] = new Float32Array(list.reduce((n, a) => n + a.length, 0)))
+        let n = 0
+        for (const a of list) { whole.set(a, n); n += a.length }
+      }
+      for (const t of tiles) {
+        box.union(t.mesh.geometry.boundingBox)
+        t.mesh.visible = false
+      }
+      Object.assign(four, { tiles, mesh: sheet(items, box) })
+      group.add(four.mesh)
+      return
+    }
   }
 
   const gap = (t, s, p) => hypot(max(0, t.x0 - p.x, p.x - t.x0 - s), max(0, t.z0 - p.z, p.z - t.z0 - s))
@@ -257,7 +299,7 @@ export function* plants(scene, renderer, height) {
     let done = false
     while (performance.now() < until) {
       job ??= next(p)
-      if (!job) { done = true; break }
+      if (!job) { join(); done = true; break }
       if (job.it.next().done) {
         if (job.t.near) fresh = true
         job = null
@@ -266,6 +308,7 @@ export function* plants(scene, renderer, height) {
     if (++sweep % 30 === 0) {
       for (const [k, t] of near) if (job?.t !== t && gap(t, fine, p) > 150) { near.delete(k); fresh = true }
       for (const [k, t] of far) if (job?.t !== t && gap(t, broad, p) > reach + 160) {
+        loosen(t)
         t.mesh?.removeFromParent()
         t.mesh?.geometry.dispose()
         far.delete(k)
@@ -276,16 +319,11 @@ export function* plants(scene, renderer, height) {
 
   // Choose the copies to draw: what may be in the picture, and what may
   // throw a shadow into it.
-  const view = new T.Frustum(), clip = new T.Matrix4(), ball = new T.Sphere(), last = new T.Vector3(1e9, 0, 0), aim = new T.Quaternion()
-  let zoom = 0
+  const eye = gaze(), { view } = eye, ball = new T.Sphere()
   function regard(cam, t) {
     kit.clock.value = t
-    if (!fresh && last.distanceToSquared(cam.position) < 0.8 && abs(aim.dot(cam.quaternion)) > 0.9996 && zoom === cam.projectionMatrix.elements[5]) return
+    if (!eye.moved(cam, fresh)) return
     fresh = false
-    last.copy(cam.position)
-    aim.copy(cam.quaternion)
-    zoom = cam.projectionMatrix.elements[5]
-    view.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     for (const p of sets) p.count = 0
     const { x, y, z } = cam.position
     for (const s of near.values()) {

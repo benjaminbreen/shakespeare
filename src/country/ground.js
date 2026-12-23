@@ -3,6 +3,7 @@
 // Until all four parts of a sheet are ready the whole one stays, so there is
 // never a hole in the ground.
 import * as T from 'three'
+import { rooted } from '../world/still.js'
 import { stocks, wet } from '../places/craft.js'
 import { warm } from '../world/chunks.js'
 import { dish, muddy } from './villages.js'
@@ -182,7 +183,7 @@ function read(list, roads, x, z) {
 const tint = new T.Color(), sward = new T.Color(0x7f8a3c)
 export function terrain(parent, height = (x, z) => dish(x, z, lie(x, z))) {
   materials()
-  const group = new T.Group()
+  const group = rooted(new T.Group())
   group.name = 'Country ground'
   parent.add(group)
   const sheets = new Map(), jobs = []
@@ -325,7 +326,9 @@ export function terrain(parent, height = (x, z) => dish(x, z, lie(x, z))) {
   const gap = (t, p) => hypot(max(0, t.x0 - p.x, p.x - t.x0 - t.size), max(0, t.z0 - p.z, p.z - t.z0 - t.size))
   const showing = new Set()
   // Show the sheets under this one if every part of them is ready.
-  const split = (t, p) => t.l > 0 && gap(t, p) < t.size * (t.l < 2 ? 0.9 : 1.05)
+  // From inside the town (`p.fine` below 1), over roofs and down the ends of
+  // lanes, rougher sheets will do.
+  const split = (t, p) => t.l > 0 && gap(t, p) < t.size * (t.l < 2 ? 0.9 : 1.05) * (p.fine ?? 1)
   function complete(t, p) {
     if (t.empty || !split(t, p)) return t.ready
     let all = true
@@ -443,7 +446,7 @@ const mud = new T.Color(0x86765c), mudFar = new T.Color().setRGB(0.16, 0.125, 0.
 const lot = 192
 export function highways(parent, height) {
   materials()
-  const group = new T.Group()
+  const group = rooted(new T.Group())
   group.name = 'Country roads'
   parent.add(group)
   const live = new Map()
