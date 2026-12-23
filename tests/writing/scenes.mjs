@@ -10,7 +10,7 @@ import { draftScene, pickIdeas, rankSituations, situations } from '../../src/wri
 import { initial, packText, readLedger, script } from '../../src/writing/ledger.js'
 import { isShakespeare, partOf, quotation } from '../../src/writing/parts.js'
 import { permitted } from '../../src/writing/projects.js'
-import { ideaSubjects, scoreScene, synergy, yardReaction } from '../../src/writing/score.js'
+import { ideaSubjects, ideaWorth, scoreScene, synergy, yardReaction } from '../../src/writing/score.js'
 
 const capital = (s) => s[0].toUpperCase() + s.slice(1)
 const ideas = []
@@ -107,6 +107,7 @@ assert(Math.min(...times) < 25, 'Slow to choose: ' + Math.min(...times))
 // Scoring. Credit stays with a line however it is rewritten, and goes with it.
 const { play, scene } = draftScene(picked)
 const pair = scene.cast.map((id) => cast.find((c) => c.id === id))
+for (const e of book) assert.match(ideaWorth(e), e.packet || e.kind === 'packet' ? /^$/ : /^Worth (2|8|15) in a scene\./, e.title)
 const s0 = scoreScene(book, [play], play, scene, pair)
 assert.equal(s0.ideas, 45)
 assert.equal(s0.synergy, 15)

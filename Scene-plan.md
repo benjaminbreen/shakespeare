@@ -1,8 +1,15 @@
 # From three ideas to a scene
 
-A plan, 22 December 2026. None of it is built. It would change the way into writing. The full play editor described in [Writing-plan.md](Writing-plan.md) stays.
+A plan, 22 December 2026. Stages 1 and 2 were built on 23 December. Stages 3 to 5 are still a plan, except that the stage and script already share a page. The full play editor described in [Writing-plan.md](Writing-plan.md) stays. For how it works now, see [the writing guide](src/writing/README.md#write-a-scene-from-ideas).
 
-## What happens now
+What was built differs from the plan in four ways.
+
+- There are fifteen situations.
+- Three ideas that share a subject earn 15. One idea that links the other two earns 12, and a pair earns 8.
+- An opening draft costs twenty minutes of Will's day. **Another scene** is free.
+- A connected model can write the middle of the scene. The plan left this out. It works only when the game runs from the project folder on a computer that has a key. The public site uses the built-in drafts.
+
+## What happened before
 
 From the street with one idea in hand, it takes twelve presses and six typed boxes to reach the first line of dialogue. The boxes are the title, the setting, the question, the predicament, what changes in the scene, and a role. It also costs fifty minutes of Will's day. Rehearsing takes two more presses.
 
@@ -85,4 +92,4 @@ Stages 1 and 2 belong together. Without the second, the new route is quicker but
 
 ## Not in this plan
 
-Acts and longer plots made from ideas, more than two players, a connected model writing the draft, and opening night.
+Acts and longer plots made from ideas, more than two players, and opening night.

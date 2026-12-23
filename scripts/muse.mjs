@@ -89,7 +89,7 @@ export function musePlugin() {
         }
         const site = req.headers['sec-fetch-site']
         const origin = req.headers.origin
-        if ((site && site !== 'same-origin') || (origin && new URL(origin).host !== req.headers.host)) return send(403, { error: 'Not from here' })
+        if ((site && site !== 'same-origin') || (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host))) return send(403, { error: 'Not from here' })
         if (req.method === 'GET') return send(200, { models: ready().map((id) => ({ id, name: models[id].name })) })
         if (req.method !== 'POST') return send(405, { error: 'Not that way' })
         const stop = new AbortController()

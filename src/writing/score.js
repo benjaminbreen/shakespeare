@@ -78,6 +78,14 @@ export function usedIdeaIds(plays, besides = null) {
 }
 
 const worth = { special: 15, rare: 8, ordinary: 2 }
+// What an idea brings to a scene, for the shelf and the suggestion box. A
+// packet is a whole plot, and counts by what is taken from it.
+export function ideaWorth(e) {
+  if (!e || e.packet || e.kind === 'packet') return ''
+  const on = ideaSubjects(e).slice(0, 2).map((k) => subjectNames[k].toLowerCase()).join(' and ')
+  return 'Worth ' + worth[tier(e)] + ' in a scene.' + (on ? ' About ' + on + '.' : '')
+}
+
 const spokenLines = (scene) => (scene?.lines || []).filter((l) => l.text?.trim() || l.tune)
 
 // 45 for the ideas, 15 for how well they belong together, 30 for the players

@@ -1,6 +1,6 @@
 import { catalogue, orders, categories, subjects, tier, tiers, rankNames, cap, marks } from './inspirations.js'
 import { woodcut, indexArt, motif } from './marks.js'
-import { advantage } from './advantages.js'
+import { ideaWorth } from './score.js'
 import { specialHints } from './specials.js'
 import { portrait } from './projects.js'
 const icons = {
@@ -157,7 +157,7 @@ export function inspirationShelf({
     const preview = (row, el) => {
       if (!row || !el || !el.isConnected || small.matches) return
       const { e, level, uses, cats } = row
-      const benefit = advantage(e)
+      const benefit = ideaWorth(e)
       const body = e.text.length > 300 ? e.text.slice(0, 297) + '…' : e.text
       info.innerHTML = `<div class="art">${woodcut(e)}</div><em>${marks[level]} ${rankNames[level]} · ${cats.map(cap).join(' · ')}</em><h4>${esc(e.title)}</h4><p>${esc(body)}</p>
      ${benefit ? '<p class="boon">' + esc(benefit) + '</p>' : ''}

@@ -24,21 +24,66 @@ The Notebook is one list. The best ideas come first, under **Brilliant**, **Dist
 
 Only what Will does puts an entry here. **F** observes a thing, keeps a line of talk, opens the coffer or learns a tune. Buying or stealing a paper, studying, finishing an errand and writing a note also add one. Walking past a place or a conversation adds nothing.
 
-**Use in Muse** carries an idea to the next play you open. **Muse**, at the foot of the list, takes you to your plays without preselecting a source.
+**Write a scene**, on an open entry, puts that idea first in the picker described below. A packet says **Use packet** and goes to the next play you open. When you came to the Notebook from a play, the button says **Use this** and takes the idea back there. **Plays**, at the foot of the list, takes you to your plays.
+
+## Write a scene from ideas
+
+1. Press **U** in the street. The Notebook opens with three ideas already chosen: the best unused ones that belong together. Click an idea in the list to add it. Click one at the top to take it out. One or two will do.
+2. Press **Enter** or **Write a scene**. This costs twenty minutes of the day.
+3. The scene opens on the stage with the script under it. Press **Play it**.
+4. Type in any line to change it. The arrow beside a line gives another wording. A small mark shows which idea a line came from, and Shakespeare’s own words are labelled.
+5. **Another scene** makes a different one from the same ideas, and **Undo** brings the last one back. Both are free. **Edit** shows the gesture, pace and pause of each line. **The whole play** opens the full editor.
+
+A scene is saved as a play with one scene in it.
+
+### The score
+
+| Part | Most | How it is counted |
+| --- | --- | --- |
+| Ideas | 45 | Common 2, Distinctive 8, Brilliant 15, for up to three. Half if the idea is already in another scene. |
+| Together | 15 | All three on one subject 15. One that links the other two 12. A pair 8. |
+| Players | 30 | Their skill, and how well they suit the kind of play. |
+| Practice | 10 | Two for each full rehearsal. |
+
+An idea counts while a line that came from it is still in the scene, however much the line is reworded. As each line ends the yard laughs, listens or coughs. A Common idea gets a cough.
+
+### How a draft is made
+
+`situations.js` holds fifteen short exchanges for two players, with places left open and two wordings for most lines. `parts.js` reads each idea as a person, a matter, a remark or a quotation. `draft.js` picks the situation that suits the ideas and fills the places. `score.js` finds the subjects ideas share and works out the score. All of this runs in the browser.
+
+`tests/writing/scenes.mjs` puts every idea into every situation (10,812 scenes) and looks for empty lines, repeated names, wrong articles and altered quotations.
+
+### Letting a model write the middle
+
+With `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local`, `npm run dev` offers a model to write the lines between the situation’s beginning and its ending. `scripts/muse.mjs` adds a `/muse` address to the development server and keeps the keys there. The browser never receives them. `connect.js` asks, and `revise.js` holds the instructions and checks the reply. Shakespeare’s words must come back exact, every idea must be used, and the length has a limit. If a reply fails, takes over thirty seconds, or the player presses **Don’t wait**, the built-in draft is used.
+
+A built copy of the game has no `/muse` and never asks. A public version would need a server function with its own limits, because each scene costs money.
+
+Choose the model under **Settings → Scenes from ideas are written with**. The scene’s credit line names it.
+
+I compared Haiku 5.5 and Luna 6 on 23 December 2026 with the names hidden. The reader was Claude, and Haiku is also a Claude model, so a person should read some of each before relying on it.
+
+| | Haiku 5.5 | Luna 6 |
+| --- | --- | --- |
+| Preferred, last two rounds (20 scenes) | 15 | 5 |
+| Usual wait | about 12 s | about 7.5 s at low effort, 24 s at medium |
+| Cost of a scene | about $0.0013 | about $0.0006 |
+
+In two earlier rounds, with weaker instructions, Luna was preferred 8 times and Haiku 5. Those rounds showed that a model given a rough draft mostly copies it, so it now writes only the middle. In the third round each model failed the checks once in twelve scenes. Haiku with its thinking switched off failed five times in eight. Haiku is the default.
 
 ## Tunes
 
 Go up to the singers in Cheapside and press **F** to learn their tune, or buy *A ballad of two wives* for 2d from Ruth near St Paul’s. Buying the sheet adds *Greensleeves* to the Notebook. Reading the sheet gives Will a separate idea for a scene. The pairing of words and music is invented.
 
-Select a tune and choose **Listen**. **Use in Muse** carries the tune to a play. In **Lines**, choose **＋ Music** to add a song, or drag the tune onto a speech to keep its words. Use the role and tune menus to change who sings and what they sing. **Entrance** brings that player on to a short passage. **Dance** plays the air faster. Change the cue back to **Speech** to remove the music and keep the words.
+Select a tune and choose **Listen**. **Write a scene** has one of the players sing it. **Use this** carries the tune back to the play you came from. In **Lines**, choose **＋ Music** to add a song, or drag the tune onto a speech to keep its words. Use the role and tune menus to change who sings and what they sing. **Entrance** brings that player on to a short passage. **Dance** plays the air faster. Change the cue back to **Speech** to remove the music and keep the words.
 
 For a song, try one line of verse per phrase. **Listen** marks each group of notes in turn. With a single tune selected, the offline Muse offers two new verses for that air through **Suggest** and **Another**. Edit the words or write your own.
 
-**Rehearse** plays the instruments and shows the words as captions. With the same number of lines and phrases, the caption changes on the first note of each phrase. Otherwise the whole verse stays visible. Each scene earns five points in the forecast if Ned has a song with words. Previewing is free. A complete take still costs fifteen minutes.
+**Rehearse** plays the instruments and shows the words as captions. With the same number of lines and phrases, the caption changes on the first note of each phrase. Otherwise the whole verse stays visible. A scene earns three points if Ned has a song with words. Previewing is free. A complete take still costs fifteen minutes.
 
 ## Start or continue a play
 
-Press **U** and select **New play** or a saved draft. To change plays, use **Muse** in the top bar or **Plays** in the editor. Each play remembers its step, act, scene and view. Work in progress survives a reload. Opening a blank page and leaving it empty does not add another untitled draft.
+Press **U**, then **Plays**, and select **New play** or a saved draft. To change plays, use **Muse** in the top bar or **Plays** in the editor. Each play remembers its step, act, scene and view. Work in progress survives a reload. Opening a blank page and leaving it empty does not add another untitled draft.
 
 1. Enter a working title. Press Enter or **Continue**.
 2. Choose a genre. **Discover more genres** leads to study and meetings.
@@ -68,9 +113,9 @@ Automatic order puts Brilliant entries first, then recent finds. Once the premis
 
 ### Distinctive and Brilliant entries
 
-These have a performance effect. In rehearsal an entry counts if the credited text still matches the premise, the current act or the scene being played. The best use earns one point, plus two for a suitable field and up to one each for genre and performer. A brilliant idea earns two more. A second distinct use adds one. Further uses add nothing. The total gain is capped at twelve before a possible one-point risk for each court secret. The forecast explains its contributors. These are experimental rehearsal rules. Public opening night and ticket income still need to be built.
+These raise the score of a scene, as set out under [The score](#the-score). The preview on the shelf and the suggestion box say what an idea is worth and what it is about.
 
-Some brilliant entries are packets, which supply several ideas. A packet has no performance effect of its own. Use the packet preview to accept individual fields and, where supplied, optionally append a new scene in the current act. You can also select a packet for a single suggestion. The invented plots have modern illustrations drawn for the game. They are not historical discoveries.
+Some brilliant entries are packets, which supply several ideas. A packet earns nothing by itself. Use the packet preview to accept individual fields and, where supplied, optionally append a new scene in the current act. You can also select a packet for a single suggestion. The invented plots have modern illustrations drawn for the game. They are not historical discoveries.
 
 | Find | How to unlock it |
 | --- | --- |
@@ -102,7 +147,7 @@ The game records selected visits, boat journeys, conversations, discoveries, the
 2. Press **N** to read the entry. Use **Muse** and choose **New play**. The full book is available throughout the editor. Filter ideas by type or search for a word.
 3. Drag the knight to the working title. Try the flower seller instead. On a phone, tap **Ideas**, choose an entry and tap **Suggest**. Edit the suggestion, ask for another or discard it. Accept a title, then confirm it to move to genre.
 4. Open **Plot map** to move a scene between acts and trace a role. Select the source link to see which features of the map have a historical precedent. The five acts, role tracing and editable map are our interpretation. Platt edits are provisional until you set the act.
-5. **Rehearse** runs the current scene on a live, simplified 3D stage with two roles and eight potential actors. Watch the cues or try one at a time. Keep the variation after a take or add it to the next script. The forecast illustrates how casting, forms and practice could matter. No public opening is implied. The player sees text and gestures, without spoken audio.
+5. **Rehearse** runs the current scene on a live, simplified 3D stage with two roles and eight potential actors. Watch the cues or try one at a time. Keep the variation after a take or add it to the next script. The score shows how the ideas, casting and practice count. No public opening is implied. The player sees text and gestures, without spoken audio.
 6. In **Visits**, talk twice to Kyd or Burbage to unlock revenge tragedy or casting. Study or talk with Marco three times and accept the Petrarch packet. Try it on a draft with an existing title. Check that the preview leaves it alone. Older saved lines acquire bracketed glosses. Three languages and six authored meetings are available. Visits shares its progress with street conversations. The Writing Lab retains the **Day** shortcuts to test intoxication. **Day** also offers the rival manuscript, rest and a way back to the green door.
 7. The sliders at top right open the writing settings. Try **Open Form**, change how much the Muse contributes, toggle reading notes or export a script. Click the illustration beside the selected memory to read about its status and see a real period page. The book uses twelve original vector drawings. The illustrations are modern stand-ins. The plan describes how to replace each motif with a documented image.
 
@@ -120,7 +165,7 @@ Use a full OpenAI-compatible chat completions URL and the actual served model ID
 
 ## Code and checks
 
-`src/main.js` loads `app.js` directly. `projects.js` manages setup, the play list and access to later views. `studio.css` styles Muse. The UI has its own shadow root. `shelf.js` controls the drawer. `inspirations.js` classifies and ranks entries. `advantages.js` scores rare sources in rehearsal. `specials.js` adds unlocks. `desk-sound.js` creates the desk sounds. `street.js` imports old material and records events from the walk. `field/` handles discoveries. `reader.js` owns the index and detail. `binding.js` draws the single leaf and the Almanack binding. `almanack.js` draws the spread and the night sky. `skyday.js`, `dispatches.js` and `chronicle.js` separate the sky, historical evidence and the player’s record. `ledger.js` validates the archive and clock. `muse.js` handles offline suggestions and optional model requests.
+`src/main.js` loads `app.js` directly. `projects.js` manages setup, the play list and access to later views. `studio.css` styles Muse. The UI has its own shadow root. `shelf.js` controls the drawer. `inspirations.js` classifies and ranks entries. `specials.js` adds unlocks. `desk-sound.js` creates the desk sounds. `street.js` imports old material and records events from the walk. `field/` handles discoveries. `reader.js` owns the index and detail. `binding.js` draws the single leaf and the Almanack binding. `almanack.js` draws the spread and the night sky. `skyday.js`, `dispatches.js` and `chronicle.js` separate the sky, historical evidence and the player’s record. `ledger.js` validates the archive and clock. `muse.js` handles offline suggestions and optional model requests.
 
 Run from the root after building. Browser tests use the project's Playwright installation and local browsers. Add `--inspect` to a browser test for review images.
 
@@ -135,7 +180,9 @@ node tests/writing/chronicle.mjs
 node tests/writing/night.mjs
 node tests/writing/projects.mjs
 node tests/writing/projects.mjs --webkit
-node tests/writing/advantages.mjs
+node tests/writing/scenes.mjs
+node tests/writing/revise.mjs
+node tests/writing/scene-flow.mjs --inspect
 node tests/writing/specials.mjs
 node tests/writing/shelf.mjs --inspect
 node tests/writing/shelf.mjs --webkit

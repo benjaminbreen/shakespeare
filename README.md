@@ -186,9 +186,9 @@ Find the letter sign by the fruit cart in Cheapside. When two merchants there ar
 
 ## Notebook and Almanack
 
-**N** opens the Notebook over your current view. It is one list with the best ideas first. Search and filters appear once there are twenty. Choose an idea, then use any arrow key or swipe to leaf through the rest. The book symbol switches the detail to paper. **U** opens Muse. Choose **New play** or resume a draft. Confirm title, genre, setting, then the question and predicament. The five acts and **Scenes** follow. Give a scene an action and name a role to open **Lines**.
+**N** opens the Notebook over your current view. It is one list with the best ideas first. Search and filters appear once there are twenty. Choose an idea, then use any arrow key or swipe to leaf through the rest. The book symbol switches the detail to paper. **U** picks three ideas that go together. Press **Enter** and they become a scene for two players on the stage. For a longer play, press **U**, then **Plays**. Choose **New play** or resume a draft. Confirm title, genre, setting, then the question and predicament. The five acts and **Scenes** follow. Give a scene an action and name a role to open **Lines**.
 
-Inside Muse, click Will’s portrait for more room. Hover or use Space to inspect an idea. Filter by rarity and subject. Shift-click or tap **+** to combine up to three entries. **?** shows clues to Brilliant finds. Better material can improve your rehearsal forecast.
+Inside Muse, click Will’s portrait for more room. Hover or use Space to inspect an idea. Filter by rarity and subject. Shift-click or tap **+** to combine up to three entries. **?** shows clues to Brilliant finds. Better ideas, and ideas that belong together, raise the score of a scene.
 
 **Y → Sleep until morning** closes the day. You can also sleep by the bed in [Will at Home](<release/Will at Home.html>). The Almanack opens with Will’s account, a wheel of the Sun and Moon, and a dated, linked news item. Choose **Events** to check the account. Open **N → Almanack** to revisit it. The game works offline. See [the writing guide](src/writing/README.md) for sources, optional model settings and save behaviour.
 
@@ -217,7 +217,7 @@ Listen for a smith through an open door, ropes and birds at the wharf and the ne
 
 Will can collect seven tunes, even with sound muted. The singers teach him *A King in Pawn*. Ride a wherry for *A Penny for the Crossing*, linger in the Crow for *The Ordinary* or at Paul’s Head for *The Carman’s Whistle*. Try the writing desk at St Helen’s for *The Green Casement*. Ask Ruth Saye at Windsor for the fourth part of her father’s air. Buy *A ballad of two wives* for 2d from Ruth in Paul’s Churchyard for *Greensleeves*.
 
-Open **N → Tunes** and choose **Listen** or **Use in Muse**. In **Lines**, choose **＋ Music**. Write a verse or try a suggestion. A song in rehearsal has instrumental accompaniment and timed words on screen. The same air can bring a player on or accompany a dance. See the [writing guide](src/writing/README.md#tunes).
+Open **N → Tunes** and choose **Listen** or **Write a scene**. In **Lines**, choose **＋ Music**. Write a verse or try a suggestion. A song in rehearsal has instrumental accompaniment and timed words on screen. The same air can bring a player on or accompany a dance. See the [writing guide](src/writing/README.md#tunes).
 
 The game includes [two adapted historical tunes and synthesized street voices](public/art/calls.txt). The [original instruments](public/art/instruments.txt) and [additional recordings](public/art/consort.txt) include a harpsichord lute stop for the lute and a plucked psaltery for the cittern. The [footsteps](public/art/footwork.txt) and [sounds of London](public/art/london.txt) include field recordings shared with Young Darwin. The bell pitches, performances and street scenes are imagined.
 

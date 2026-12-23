@@ -25,6 +25,7 @@ try {
   const openMuse = async () => {
     await page.waitForFunction(() => window.debugGame?.().ready)
     await page.keyboard.press('u')
+    await button('go:plays').click()
     await button('newPlay').waitFor()
   }
   const unavailable = async (cmd) => {

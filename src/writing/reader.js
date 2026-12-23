@@ -344,7 +344,7 @@ export function createReader({
     box.innerHTML = `<div class="cb-picks">${items
       .map(
         (e) =>
-          `<button type="button" class="cb-pill" data-leaf="unpick" data-id="${esc(e.id)}" title="Take out ${esc(e.title)}">${marks[tier(e)] ? '<i>' + marks[tier(e)] + '</i>' : ''}<span>${esc(e.title)}</span><b aria-hidden="true">×</b></button>`,
+          `<button type="button" class="cb-pill" data-leaf="unpick" data-id="${esc(e.id)}" title="Take out ${esc(e.title)}">${marks[tier(e)] ? '<i>' + marks[tier(e)] + '</i>' : ''}<span>${esc(called(e))}</span><b aria-hidden="true">×</b></button>`,
       )
       .join('')}</div>
       <div class="cb-pickbar">
@@ -352,6 +352,8 @@ export function createReader({
         <button type="button" class="cb-go" data-leaf="draftScene" title="Enter" ${items.length ? '' : 'disabled'}>Write a scene ↵</button>
       </div>`
   }
+  // Something overheard goes by its words, everything else by its name.
+  const called = (e) => (e.kind === 'voice' ? '“' + e.text + '”' : e.title)
   function row({ e, i }, j, pickCtx) {
     const voice = e.kind === 'voice'
     const label =
@@ -366,7 +368,7 @@ export function createReader({
             : isEvidence()
               ? e.source
               : [sections[e.kind], e.title !== e.place ? e.place : ''].filter(Boolean).join(' · ')
-    const text = voice ? '“' + e.text + '”' : e.title
+    const text = called(e)
     const isPicked = pickCtx?.set.has(e.id)
     const matchSub =
       pickCtx && !isPicked
@@ -734,7 +736,6 @@ export function createReader({
     return () => {
       observer.disconnect()
       document.body.removeAttribute('data-reading')
-      picking = false
       dom = null
     }
   }

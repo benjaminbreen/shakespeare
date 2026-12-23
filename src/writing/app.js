@@ -2,7 +2,7 @@ import { sessions } from './life/sessions.js'
 import backdrop from './backdrop.css?raw'
 import { inspirationShelf } from './shelf.js'
 import { tier, tiers, marks, rankNames } from './inspirations.js'
-import { advantage } from './advantages.js'
+import { ideaWorth } from './score.js'
 import { discoverSpecials } from './specials.js'
 import { woodcut } from './marks.js'
 import { deskSound } from './desk-sound.js'
@@ -299,6 +299,8 @@ export function installWriting(host) {
   function pickScene(first) {
     reader.startPick(first)
     open('book')
+    // Whoever goes on to the plays instead still has the idea in hand.
+    carry = !!first
   }
   const ideasOf = (ids) => ids.map((k) => s.book.find((e) => e.id === k)).filter(Boolean)
   async function writeScene(ideaIds, instead) {
@@ -994,7 +996,7 @@ export function installWriting(host) {
       const { engine, value } = res
       popup(
         `${head(esc(engine) + ' &nbsp; · &nbsp; ' + esc(label), esc(chosen.map((entry) => entry.title).join(' + ')))}
-   ${chosen.map((entry) => `<blockquote class="pick-extract">${esc(entry.text)}</blockquote>${advantage(entry) ? '<p class="rare-tip">✦ ' + esc(advantage(entry)) + '</p>' : ''}`).join('')} 
+   ${chosen.map((entry) => `<blockquote class="pick-extract">${esc(entry.text)}</blockquote>${ideaWorth(entry) ? '<p class="rare-tip">' + ideaWorth(entry) + '</p>' : ''}`).join('')} 
    ${old ? '<small>In the draft</small><p>' + esc(old) + '</p>' : ''}
    <label>New suggestion${f === 'genre' ? '<select id="proposal">' + options(genres(s), value) + '</select>' : '<textarea rows="3" id="proposal">' + esc(value) + '</textarea>'}</label>
    <div class="tools">${button('accept', view === 'setup' ? 'Use suggestion' : 'Accept · 10 min', 'primary')}${button('again', 'Another')}${button('dismiss', 'Leave it', 'link')}</div>
@@ -1432,11 +1434,10 @@ export function installWriting(host) {
       e = memory()
     switch (a) {
       case 'go':
+        carry &&= arg === 'plays' && reader.picking()
         if (arg === 'book') reader.browse()
-        carry = false
         return open(arg)
       case 'pickScene':
-        carry = false
         return pickScene(arg === 'this' ? e : null)
       case 'another':
         return writeScene(q.ideas, q)

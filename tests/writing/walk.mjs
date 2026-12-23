@@ -134,6 +134,7 @@ try {
       .locator(selector)
       .first()
       .evaluate((button) => button.click())
+  await tap('[data-do="go:plays"]')
   await tap('[data-do="resume:0"]')
   await tap('[data-do="go:platt"]')
   await tap('[data-trace="1"]')
