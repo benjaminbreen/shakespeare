@@ -31,6 +31,7 @@ page.on('request', (r) => {
 mkdirSync('review', { recursive: true })
 const sound = () => page.evaluate(() => window.soundCheck())
 const key = (k) => page.keyboard.press(k)
+const travel = (n) => page.evaluate((n) => window.travelTo(n), n)
 const move = (x, z, a = 1.5708) =>
   page.evaluate(([x, z, a]) => window.inspectView(x, z, a, 0.055, false), [x, z, a])
 const advance = (n) =>
@@ -148,7 +149,7 @@ try {
     await move(-62, -20, Math.PI)
     await walk(81)
     await key('b')
-    await key('7')
+    await travel('7')
     // At 6.3 m/s leave room to land and reverse before the conduit.
     await move(2.34, -20.25, 0)
     await walk(58)
@@ -163,7 +164,7 @@ try {
     await page.keyboard.up('s')
     await page.keyboard.up('Shift')
     await advance(18)
-    await key('1')
+    await travel('1')
     await move(0, 1.2, 0)
     await walk(81)
     await advance(31)

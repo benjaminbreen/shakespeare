@@ -20,6 +20,8 @@ import { clock } from '../world/clock.js'
 import { frame, toLocal } from '../world/thames.js'
 import { paused } from './front.js'
 import { crossingNow, cross } from './crossing.js'
+import { reset, visit } from './travel.js'
+import { walks } from '../places/settlements.js'
 import { inRose } from './panels.js'
 import { pace } from './stage.js'
 import { cameraState } from './camera.js'
@@ -158,6 +160,9 @@ export function startHooks() {
     // What there is to notice here, and what Will is attending to.
     Object.defineProperty(window, 'gameIdeas', { get: () => G.ideas, configurable: true })
     window.gameNews = { say, find }
+    // For the checks: the six views on Bankside, or a walk by its place in
+    // the list (7 the City, 8, 9, 0).
+    window.travelTo = (n) => (n > 0 && n < 7 ? reset(+n) : visit(Object.keys(walks)[(+n + 3) % 10]))
     window.debugGame = () => ({
       p: G.will.root.getWorldPosition(vec()).toArray(),
       // On Bankside and on the water, where Will is in Bankside's own

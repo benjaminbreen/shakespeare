@@ -25,6 +25,7 @@ page.on('request', (q) => {
 const state = () => page.evaluate(() => window.debugGame())
 
 const key = (k) => page.keyboard.press(k)
+const travel = (n) => page.evaluate((n) => window.travelTo(n), n)
 const click = (selector) =>
   page.evaluate(
     (s) =>
@@ -176,7 +177,7 @@ try {
       await choose('silver dish')
       await key('Escape')
       assert.equal((await state()).city.choice, 'share')
-      await key('7')
+      await travel('7')
       await key('t')
       await steps(20)
       await shot('candle')
@@ -184,10 +185,10 @@ try {
       await steps(20)
       await shot('moon')
       await key('t')
-      await key('8')
+      await travel('8')
       await steps(2)
       assert.equal((await state()).walk, 'edge')
-      await key('7')
+      await travel('7')
       await steps(22)
       await page.setViewportSize({ width: 390, height: 844 })
       await steps(3)
@@ -195,7 +196,7 @@ try {
       await click('#streetNotes')
       await shot('pocket')
       await key('Escape')
-      await key('1')
+      await travel('1')
       await steps(2)
       assert.equal((await state()).walk, 'bank')
     }

@@ -60,6 +60,7 @@ const proc = video
     )
   : null
 const key = (k) => page.keyboard.press(k)
+const travel = (n) => page.evaluate((n) => window.travelTo(n), n)
 const step = async (count = 1) =>
   page.evaluate((n) => {
     for (let i = 0; i < n; i++) window.advance()
@@ -130,7 +131,7 @@ try {
     [14, 1.46, -1.95],
     57,
   )
-  await key('8')
+  await travel('8')
   await shot(
     'fields',
     3.2,
@@ -149,7 +150,7 @@ try {
     [-15.81, 1.28, -32.33],
     50,
   )
-  await key('9')
+  await travel('9')
   await shot(
     'mary',
     3.8,
@@ -159,7 +160,7 @@ try {
     [14.53, 3.89, -17.4],
     49,
   )
-  await key('0')
+  await travel('0')
   await key('t')
   await step(25)
   await shot(
@@ -171,7 +172,7 @@ try {
     [8.63, 1.89, -11.42],
     54,
   )
-  await key('7')
+  await travel('7')
   await key('t')
   await step(32)
   await shot(
@@ -183,7 +184,7 @@ try {
     [-3.18, 4.11, -3.12],
     56,
   )
-  await key('1')
+  await travel('1')
   await key('t')
   await step(28)
   await shot(

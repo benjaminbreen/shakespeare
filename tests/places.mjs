@@ -24,6 +24,7 @@ page.on('request', (q) => {
 })
 const state = () => page.evaluate(() => window.debugGame())
 const key = (k) => page.keyboard.press(k)
+const travel = (n) => page.evaluate((n) => window.travelTo(n), n)
 const click = (s) => page.locator(s).first().click({ timeout: 8000 })
 const settle = () =>
   page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))
@@ -40,7 +41,7 @@ try {
   const names = ['city', 'edge', 'village', 'hamlet', 'bankside']
   if (!['rooms', 'look', 'layout'].some((v) => process.argv.includes(v))) {
     for (let i = 0; i < 5; i++) {
-      if (i > 0) await key('78901'[i])
+      if (i > 0) await travel('78901'[i])
       await shot(names[i])
     }
   } else {
@@ -55,7 +56,7 @@ try {
         await settle()
       }
       for (let i = 0; i < 4; i++) {
-        await key('7890'[i])
+        await travel('7890'[i])
         await settle()
         const original = await state()
         await key('g')
@@ -81,7 +82,7 @@ try {
         await key('v')
       }
       await page.setViewportSize({ width: 390, height: 844 })
-      await key('7')
+      await travel('7')
       await key('g')
       await click('#entry')
       const [download] = await Promise.all([
@@ -110,7 +111,7 @@ try {
       await settle()
       await shot('mobileloom')
       await click('#panel .x')
-      await key('1')
+      await travel('1')
       assert.equal((await state()).walk, 'bank')
     } else if (process.argv.includes('rooms')) {
       await key('g')
@@ -144,7 +145,7 @@ try {
       }
     } else if (process.argv.includes('look')) {
       for (let i = 0; i < 4; i++) {
-        if (i > 0) await key('7890'[i])
+        if (i > 0) await travel('7890'[i])
         await shot(names[i])
       }
       await key('t')
@@ -153,7 +154,7 @@ try {
       await key('t')
       await page.waitForFunction((t) => window.debugGame().t > t + 1.2, (await state()).t)
       await shot('blue')
-      await key('7')
+      await travel('7')
       await shot('lanterns')
       await key('t')
       await key('b')

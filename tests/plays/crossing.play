@@ -2,7 +2,7 @@
 # in plain sight all the way. Positions on Bankside are in the City's
 # numbers: its west stairs stand at about -352.9, -156.5.
 open bank
-key 3
+see (window.travelTo(3), true)
 step 5
 expect prompt === 'Take a wherry'
 # The City stands across the river and does not write on Bankside's page.

@@ -104,7 +104,7 @@ try {
   await start('place=bank')
   await breach(target, 'barrel')
 
-  await key('7')
+  await page.evaluate(() => window.travelTo(7))
   await until(null, (s) => s.walk === 'city' && s.ready)
   const shop = (await doors()).find((q) =>
     q.trade === 'goldsmith' && q.latch === 'shut' && q.door[1] > 16 && q.door[1] < 19)

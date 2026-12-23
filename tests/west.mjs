@@ -25,6 +25,7 @@ page.on('request', (q) => {
 const state = () => page.evaluate(() => window.debugGame())
 
 const key = (k) => page.keyboard.press(k)
+const travel = (n) => page.evaluate((n) => window.travelTo(n), n)
 const click = (selector) =>
   page.evaluate(
     (s) =>
@@ -194,10 +195,10 @@ try {
     assert((await page.locator('#panel').textContent()).includes('Oppression'))
     await click('#panel .choose')
     const words = (await state()).city.heard
-    await key('8')
+    await travel('8')
     await steps(2)
     assert.equal((await state()).walk, 'edge')
-    await key('7')
+    await travel('7')
     await steps(2)
     const back = await state()
     assert(back.city.restored && back.city.ideas.length === 1 && back.city.heard >= words)

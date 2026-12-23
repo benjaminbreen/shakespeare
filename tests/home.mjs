@@ -25,6 +25,7 @@ page.on('request', (q) => {
 const state = () => page.evaluate(() => window.debugGame())
 
 const key = (k) => page.keyboard.press(k)
+const travel = (n) => page.evaluate((n) => window.travelTo(n), n)
 const click = (selector) => page.evaluate((s) => document.querySelector(s).click(), selector)
 const move = (x, z, a, p = 0.048, fp = false) =>
   page.evaluate((args) => window.inspectView(...args), [x, z, a, p, fp])
@@ -184,7 +185,7 @@ try {
   await page.keyboard.up('w')
   await shot('walkin')
   assert.equal(await page.locator('#use').getAttribute('data-s'), 'Sit down to write')
-  await key('1')
+  await travel('1')
   await steps()
   assert.equal((await state()).walk, 'bank')
   await key('j')
