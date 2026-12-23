@@ -10,6 +10,7 @@ import { flameMaterial } from './wicks.js'
 import { finishBuild } from '../world/build.js'
 import { pack } from '../world/pack.js'
 import { abed } from '../world/lanterns.js'
+import { lift, swatch } from '../world/photographs.js'
 export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
 
@@ -74,53 +75,6 @@ function wave(r, n, sizes) {
     return sum
   }
 }
-// Record the crown, rounded shoulders, and joint of each paving stone in
-// the same pass that lays out its pigment. The canvas Y axis is inverted
-// relative to positive world Z. Store normal XZ in RG and height in B.
-function pavingRelief(n) {
-  const pixels = new Uint8ClampedArray(n * n * 4)
-  for (let i = 0; i < pixels.length; i += 4) {
-    pixels[i] = pixels[i + 1] = 128
-    pixels[i + 3] = 255
-  }
-  const map = new T.DataTexture(new Uint8Array(pixels.buffer), n, n)
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.flipY = map.generateMipmaps = map.needsUpdate = true
-  map.magFilter = T.LinearFilter
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.anisotropy = 4
-  function stone(x, y, w, h, r) {
-    x *= 0.5
-    y *= 0.5
-    w *= 0.25
-    h *= 0.25
-    r *= 0.5
-    const tilt = 0.082 * sin(y * 7 + w)
-    const shoulder = 2.5 + 1.25 * (1 + sin(w * 3.8 + y))
-    for (let j = max(0, floor(y)); j < min(n, y + 2 * h); j++) {
-      const v = j + 0.5 - y - h
-      for (let i = max(0, floor(x)); i < min(n, x + 2 * w); i++) {
-        const u = i + 0.5 - x - w
-        const a = abs(u) - w + r,
-          b = abs(v) - h + r
-        const dx = max(0, a),
-          dy = max(0, b)
-        const length = sqrt(dx * dx + dy * dy)
-        const inset = r - length - min(0, max(a, b))
-        if (inset <= 0) continue
-        const slope = 0.62 * max(0, 1 - inset / shoulder) ** 2
-        const sx = length ? dx / length : Number(a > b),
-          sy = length ? dy / length : Number(b >= a)
-        const idx = 4 * (j * n + i)
-        pixels[idx] = 128 + 127 * (Math.sign(u) * slope * sx + (0.064 * u) / w + tilt)
-        pixels[idx + 1] = 128 - 127 * (Math.sign(v) * slope * sy + (0.065 * v) / h - 0.6 * tilt)
-        pixels[idx + 2] = 255 * min(1, inset / shoulder)
-      }
-    }
-  }
-  return { map, stone }
-}
-
 // Trailing ivy and the bush over an alehouse window share one leaf.
 // The cut edge also throws a three-lobed shadow over the plaster.
 function ivy() {
@@ -207,6 +161,8 @@ function surface(key, relief) {
   const n = key === 'cloth' || key === 'lattice' ? 256 : 768
   const r = rng(435 + key.charCodeAt(1) * 7 + key.length * 31)
   const pick = (arr) => arr[floor(r() * arr.length)]
+  // Only shingles, thatch, cloth, lattice and the flecks that weather
+  // everything are still painted. The rest are photographs.
   return texture(n, n, (g) => {
     const tone = wave(r, n, [
       [3, 23],
@@ -217,99 +173,10 @@ function surface(key, relief) {
     ])
     g.fillStyle = '#e7e1d4'
     g.fillRect(0, 0, n, n)
-    if (key === 'wood') {
-      // Weathered oak seen close: broad bands of fast and slow growth,
-      // fine pores drawn out along the grain, the pale flecks of the rays,
-      // a few knots that the grain flows round, and the long black shakes
-      // that open as a timber dries. No band repeats at a regular distance,
-      // which would read as ridges.
-      const smooth = (step) => {
-        const list = Array.from({ length: Math.round(n / step) }, () => r() - 0.5)
-        return (q) => {
-          const t = (((q / n) % 1) + 1) % 1 * list.length, i = floor(t), f = t - i
-          return list[i] + (list[(i + 1) % list.length] - list[i]) * f * f * (3 - 2 * f)
-        }
-      }
-      const wide = smooth(64), band = smooth(17), ring = smooth(5.5), pore = smooth(1.6)
-      const knots = Array.from({ length: 5 }, () => [r(), r(), 0.012 + 0.02 * r()])
-      const shift = smooth(140)
-      pigment(g, n, (x, y) => {
-        const v = x / n, u = y / n
-        let q = y + 11 * sin(2 * PI * v + 9 * shift(y)) + 5 * sin(4 * PI * v + 2 * PI * u)
-        let knot = 0
-        for (const [a, b, size] of knots) {
-          let dx = Math.abs(v - a), dy = u - b
-          if (dx > 0.5) dx = 1 - dx
-          dy -= Math.round(dy)
-          if (dx > 0.3 || dy > 0.13 || dy < -0.13) continue
-          const e = Math.hypot(dx * 0.42, dy) / size
-          q += 900 * size * sin(max(-PI, min(PI, dy / size))) * Math.exp(-e * 0.9)
-          knot = max(knot, Math.exp(-e * e * 1.6) * (1 + 0.35 * sin(e * 13)))
-        }
-        const slow = pore(q + 3 * sin(2 * PI * (3 * v + u)))
-        return 26 * wide(q) + 34 * band(q) + 30 * ring(q) + 22 * slow + 0.75 * tone(x, y) + 13 * (r() - 0.5) - 88 * knot
-      })
-      for (let j = 0; j < 1500; j++) {
-        const x = r() * n, y = r() * n, l = 6 + r() * 46
-        g.strokeStyle = j % 3 ? '#5a412b2e' : '#fff6dd38'
-        g.lineWidth = 0.5 + r() * 1.1
-        for (const e of [0, -n]) {
-          g.beginPath()
-          g.moveTo(x + e, y)
-          g.lineTo(x + e + l, y + r() * 2 - 1)
-          g.stroke()
-        }
-      }
-      for (let j = 0; j < 34; j++) {
-        const y = r() * n, l = 90 + r() * 330, w = 0.8 + 2.3 * r() ** 3
-        let x = r() * n, v = y
-        for (let k = 0; k < 14; k++) {
-          const X = x + l / 14, V = v + r() * 2.6 - 1.3, thick = w * sin((PI * (k + 0.6)) / 14.6)
-          for (const e of [0, -n]) {
-            stroke(g, x + e, v, X + e, V, '#22160ccc', thick)
-            stroke(g, x + e, v + thick * 0.8, X + e, V + thick * 0.8, '#fff3d440', 0.8)
-          }
-          x = X
-          v = V
-        }
-      }
-    } else if (key === 'plaster' || key === 'earth' || key === 'noise') {
-      const lime = key === 'plaster',
-        noise = key === 'noise'
-      g.fillStyle = lime ? '#f5efdf' : noise ? '#8e8e8e' : '#dbd3c2'
+    if (key === 'noise') {
+      g.fillStyle = '#8e8e8e'
       g.fillRect(0, 0, n, n)
-      pigment(g, n, (x, y) => {
-        const t = tone(x, y)
-        return lime
-          ? t * 0.79 - max(0, -t - 12) * 1.45 + (r() - 0.5) * 22
-          : noise
-            ? t * 2.2 + (r() - 0.5) * 14
-            : t * 1.39 + (r() - 0.5) * 48
-      })
-      if (!noise)
-        for (let j = 0; j < (lime ? 7000 : 12540); j++) {
-          g.fillStyle = lime
-            ? pick(['#8f684121', '#fff8d951', '#72624f1e'])
-            : pick(['#735d413e', '#44241568', '#a969332d', '#ffffff54', '#7760483b'])
-          const a = r() ** 4 * (lime ? 6 : 4) + 0.31
-          g.beginPath()
-          g.ellipse(r() * n, r() * n, a, a * (0.12 + 0.48 * r()), r() * 3.14, 0, PI * 2)
-          g.fill()
-        }
-      if (lime)
-        for (let k = 0; k < 12; k++) {
-          let x = n * r(),
-            y = n * r(),
-            dx = 6 * r() - 3
-          for (let j = 0; j < 15; j++) {
-            const u = x + dx + 13 * r() - 6,
-              v = y + r() * 11
-            stroke(g, x, y, u, v, '#88644746', 0.65 + r())
-            stroke(g, x + 2, y, u + 2, v, '#fffdda94', 0.9)
-            x = u
-            y = v
-          }
-        }
+      pigment(g, n, (x, y) => tone(x, y) * 2.2 + (r() - 0.5) * 14)
     } else if (key === 'lattice') {
       // An unglazed light: a lattice of riven laths, set diagonally, over
       // the dark of the room. The gaps carry no colour so a lit room can
@@ -348,89 +215,36 @@ function surface(key, relief) {
         pigment(g, n, (x, y) => 0.86 * tone(x, y) + 19 * sin(((2 * PI * y) / n) * 4) - 17)
       }
     } else {
-      const tile = key === 'tiles' || key === 'shingles',
-        brick = key === 'brick',
-        stone = key === 'stone'
-      // Cobbles are rounded pebbles and rag about 14 by 20 cm, not squared setts.
-      const cobble = key === 'cobble'
-      const rows = brick ? 22 : tile ? 13 : stone ? 9 : 16
-      // A course of larger rag reduces the space available to its neighbour.
-      // Keep the top and bottom cuts fixed so both maps tile without a seam.
-      const cut = (j) => (j + (cobble ? 0.16 * sin((j * 10 * PI) / rows) : 0)) * n / rows
-      g.fillStyle = stone || brick ? '#988876' : cobble ? '#776b5c' : '#594139'
+      const rows = 13, count = 12, gap = 1.1, high = n / rows
+      g.fillStyle = '#594139'
       g.fillRect(0, 0, n, n)
       for (let j = 0; j < rows; j++) {
-        const height = cut(j + 1) - cut(j)
-        // Brick is laid in English bond, as in most Tudor walls: a course of
-        // stretchers, then a course of headers centred over their joints.
-        let left = (-(j % 2) * n) / (brick ? 40 : 19)
-        const count = brick ? (j % 2 ? 20 : 10) : tile ? 12 : stone ? 6 : 10 + floor(5 * r())
-        if (stone || cobble) left = (-r() * n) / count
-        const initial = left
+        const initial = (-(j % 2) * n) / 19
+        let left = initial
         for (let k = 0; k < count; k++) {
-          const end =
-            initial +
-            ((k +
-              1 +
-              (k === count - 1 ? 0 : (r() - 0.5) * (stone ? 0.48 : tile ? 0.16 : brick ? 0.05 : 0.48))) *
-              n) /
-              count
-          const w = end - left,
-            off = (r() - 0.5) * (tile ? 5 : cobble ? 3.2 : 1.7),
-            gap = tile ? 1.1 : brick ? 2.22 : stone ? 1.6 : 1.65 + 1.1 * r()
-          const base = brick
-            ? ['#c17c5b', '#ae6043', '#cc7950', '#b35f43', '#855040', '#b7654c']
-            : key === 'tiles'
-              ? ['#8d4632', '#b15a3b', '#a7593c', '#c06742', '#a2553e', '#974433']
-              : key === 'shingles'
-                ? ['#806346', '#946844', '#65452c', '#876645']
-                : cobble
-                  ? // Kentish rag, flint and river pebble: greys and dun browns.
-                    [
-                      '#a8987f',
-                      '#b2a185',
-                      '#90908b',
-                      '#a8957a',
-                      '#9a8a76',
-                      '#b5a589',
-                      '#aca89a',
-                      '#ae9475',
-                      '#867e74',
-                    ]
-                  : ['#c9bba2', '#d0c0a7', '#bead91', '#c6b698', '#c2b89e', '#b0a187', '#d5c4a8']
-          const color = pick(base),
-            y = cut(j) + gap + off,
-            rr = cobble ? min(w, height) * (0.13 + 0.28 * r()) : stone ? 3 + 5 * r() : tile ? 3 : 1.8
-          for (let x of [left, left + n, left - n]) {
+          const end = initial + ((k + 1 + (k === count - 1 ? 0 : (r() - 0.5) * 0.16)) * n) / count
+          const w = end - left, y = j * high + gap + (r() - 0.5) * 5
+          const color = pick(['#806346', '#946844', '#65452c', '#876645'])
+          for (const x of [left, left + n, left - n]) {
             if (x + w < 0 || x > n) continue
-            const l = x + gap,
-              bottom = y + height - gap * 2
-            relief?.stone(l, y, w - gap * 2, height - gap * 2, rr)
+            const l = x + gap, bottom = y + high - gap * 2
             g.fillStyle = color
             g.beginPath()
-            g.roundRect(l, y, w - gap * 2, height - gap * 2, rr)
+            g.roundRect(l, y, w - gap * 2, high - gap * 2, 3)
             g.fill()
             g.save()
             g.clip()
             const wash = g.createLinearGradient(x, y, x, bottom)
-            wash.addColorStop(0, tile ? '#150e0b00' : '#fff6d783')
+            wash.addColorStop(0, '#150e0b00')
             wash.addColorStop(0.17, '#ead19d0d')
             wash.addColorStop(0.56, '#43201108')
-            wash.addColorStop(0.92, tile ? '#120b08b0' : stone ? '#30130519' : '#30130527')
+            wash.addColorStop(0.92, '#120b08b0')
             wash.addColorStop(1, '#21130993')
             g.fillStyle = wash
-            g.fillRect(x, y, w, height)
+            g.fillRect(x, y, w, high)
             for (let q = 0; q < 24; q++) {
               const t = r()
-              stroke(
-                g,
-                x + w * t,
-                y + r() * height,
-                x + w * t + 0.17 * w,
-                y + height * r(),
-                q % 2 ? '#fffad90c' : '#200e0509',
-                2.3,
-              )
+              stroke(g, x + w * t, y + r() * high, x + w * t + 0.17 * w, y + high * r(), q % 2 ? '#fffad90c' : '#200e0509', 2.3)
             }
             stroke(g, l + 1, y, l + 1, bottom, '#ffe2ad42', 2.3)
             g.restore()
@@ -614,6 +428,34 @@ export const candle = `
        float near=exp(-table*table)*(.55+.45*sin((mortar.x+mortar.z)*1.25+wick*31.));
        vec3 flame=mix(vec3(1.,.31,.055),vec3(1.,.56,.19),near)*awake
          *(.02+hours*(.55+.7*fract(wick*7.31))*(.42+1.75*near));`
+// The surfaces that are photographs (world/photographs.js). `deep` is how
+// far the bottom of a joint is darkened, for the light that the slope of its
+// sides cannot show, about the picture's `mean` depth, so that the whole
+// keeps its colour and matches the plain far houses. `rise` steepens the relief or flattens it. The rest is
+// the shine of the raised parts; hollows have little.
+const photographed = {
+  wood: { deep: 0.6, mean: 0.86, rise: 1.15, shine: 16, gloss: 0x2c241b },
+  stone: { deep: 0.3, mean: 0.484, rise: 1, shine: 14, gloss: 0x1c1a16 },
+  plaster: { deep: 0.12, mean: 0.596, rise: 0.9, shine: 12, gloss: 0x12110e },
+  brick: { deep: 0.35, mean: 0.661, rise: 1, shine: 14, gloss: 0x1a1512 },
+  tiles: { deep: 0.4, mean: 0.88, rise: 1, shine: 18, gloss: 0x2a201a },
+  cobble: { deep: 0, mean: 0.662, rise: 1, shine: 26, gloss: 0x8a7b66 },
+  earth: { deep: 0.2, mean: 0.658, rise: 1, shine: 11, gloss: 0x0b0907 },
+}
+function layRelief(s, key) {
+  const { deep, mean, rise } = photographed[key]
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <map_fragment>', `#include <map_fragment>
+       vec3 laid=texture2D(normalMap,vNormalMapUv).rgb;
+       diffuseColor.rgb*=1.+${deep.toFixed(3)}*(laid.b-${mean.toFixed(3)});`)
+    .replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
+       specularStrength*=.2+.8*laid.b;`)
+    .replace('#include <normal_fragment_maps>', `normal=normalize(tbn*vec3((laid.rg*2.-1.)*${rise.toFixed(3)},1.));`)
+}
+function showRelief(m, key) {
+  m.onBeforeCompile = (s) => layRelief(s, key)
+  m.customProgramCacheKey = () => 'photograph-' + key
+}
 let shelf
 export function stocks() {
   return shelf || finishBuild(prepareStocks())
@@ -623,8 +465,7 @@ export function stocks() {
 // a few at a time as it opens (game/slices.js).
 export function* prepareStocks() {
   if (shelf) return shelf
-  const relief = pavingRelief(384)
-  const mats = { relief: relief.map }
+  const mats = {}
   for (const key of [
     'base',
     'wood',
@@ -641,7 +482,8 @@ export function* prepareStocks() {
     'cobble',
     'metal',
   ]) {
-    const map = ['base', 'metal'].includes(key) ? null : surface(key, key === 'cobble' ? relief : null)
+    const photo = photographed[key] ? swatch(key) : null
+    const map = photo ? photo.map : ['base', 'metal'].includes(key) ? null : surface(key)
     const metal = key === 'metal',
       glass = key === 'glass',
       wood = key === 'wood'
@@ -652,10 +494,14 @@ export function* prepareStocks() {
       shininess: metal ? 30 : glass ? 43 : 11,
       specular: metal ? 0x8f795c : glass ? 0x4b655f : wood ? 0x1d120c : 0x0b0907,
     })
-    if (key === 'cobble') m.normalMap = relief.map
-    else if (map && !glass) {
+    if (photo) {
+      m.normalMap = photo.relief
+      m.color.setScalar(lift[key] || 1)
+      Object.assign(m, { shininess: photographed[key].shine, specular: new T.Color(photographed[key].gloss) })
+      showRelief(m, key)
+    } else if (map && !glass) {
       m.bumpMap = map
-      m.bumpScale = wood ? 0.012 : key === 'brick' || key === 'tiles' ? 0.041 : 0.018
+      m.bumpScale = 0.018
     }
     mats[key] = m
     yield
@@ -663,6 +509,7 @@ export function* prepareStocks() {
   mats.glaze = new T.MeshPhongMaterial({
     vertexColors: true, side: T.DoubleSide, specular: 0x9b8969, shininess: 58,
   })
+  mats.relief = mats.cobble.normalMap
   mats.floor = mats.earth
   mats.glow = mats.glass.clone()
   mats.ivy = ivy()
@@ -681,10 +528,13 @@ export function* prepareStocks() {
   // Limewash inside a dwelling picks up its shade from the joists and
   // fittings. Keep the rain and mud shader on the walls facing the street.
   mats.lime = mats.plaster.clone()
-  mats.lime.bumpScale = 0.039
+  showRelief(mats.lime, 'plaster')
   // Worn flags in wet trades and kitchens. Read the same flecks as the
   // limewash in room space. Each stone has its own rounded, chipped edge.
   mats.flags = mats.lime.clone()
+  mats.flags.normalMap = null
+  mats.flags.bumpMap = mats.flags.map
+  mats.flags.customProgramCacheKey = () => 'worn-flags'
   mats.flags.specular.set(0x302821)
   mats.flags.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec2 flag;\n' + shader.vertexShader.replace(
@@ -715,7 +565,7 @@ export function* prepareStocks() {
   for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
     const mat = mats[key]
     const wall = key === 'stone' || key === 'brick' || key === 'plaster'
-    mat.customProgramCacheKey = () => key + '-october-8'
+    mat.customProgramCacheKey = () => key + '-october-9'
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
       s.vertexShader =
@@ -732,18 +582,7 @@ export function* prepareStocks() {
           '#include <map_fragment>',
           wall ? `#include <map_fragment>
        ${key === 'brick' ? `
-       // Each brick took its own place in the clamp and its own colour from
-       // the fire: pale and soft, red, or burnt to a dark plum near the flues.
-       // English bond, as the swatch is drawn.
-       float course=floor(22.*(1.-vMapUv.y));
-       float header=mod(course,2.);
-       vec2 brick=vec2(floor((vMapUv.x+.025*header)*(10.+10.*header)),course);
-       vec2 lot=fract(sin(vec2(dot(brick,vec2(12.99,78.23)),dot(brick,vec2(39.35,11.14))))*vec2(4375.85,2175.13));
-       float near=1.-smoothstep(.25,.75,fwidth(vMapUv.y)*22.);
-       float burnt=step(.93-.06*header,lot.y);
-       vec3 fired=mix(vec3(.74,.7,.72),vec3(1.24,1.2,1.12),lot.x);
-       fired=mix(fired,vec3(.36,.33,.4),burnt*(.55+.45*lot.x));
-       diffuseColor.rgb*=mix(vec3(.94,.9,.89),fired,near);
+       diffuseColor.rgb*=vec3(.94,.9,.89);
        diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,.76);` : ''}
        float ground=texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r;
        diffuseColor.rgb=weatherWall(diffuseColor.rgb,mortar,ground,powder,waterFilm,${key === 'plaster'});
@@ -807,6 +646,7 @@ export function* prepareStocks() {
        }
        #include <opaque_fragment>`,
         )
+      if (photographed[key]) layRelief(s, key)
     }
   }
   // Plain paving sheets (Paul's hill, courtyards) share the street muck.
@@ -899,7 +739,7 @@ export function* prepareStocks() {
   // No bump map: it was read through the sheet's own uv, square to the
   // world axes, and its 2.4 m repeat showed as regular bands across a field
   // at a low angle. The relief below is keyed to the world instead.
-  ground.bumpMap = null
+  ground.normalMap = null
   ground.customProgramCacheKey = () => 'trodden-ground-10'
   ground.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, bare: { value: new T.Color(BARE) } })
@@ -1117,6 +957,20 @@ export function heap(b, x, y, z, r, h, c, rand) {
       size, size * 0.6, size, i % 3 ? c : mul(c, 0.84), [rand(), rand() * 3, rand()])
   }
 }
+const laidFlat = new Set(['plaster', 'brick', 'stone', 'tiles', 'shingles'])
+// A gable or a hip has no square corners. Stretching the picture to its four
+// points would draw it out in slanting streaks, so it is laid flat on the face
+// at its true size, level with the first edge. Null for a face that is square.
+export function flatUV(a, b, c, d, size) {
+  const ab = b.map((v, i) => v - a[i]), wide = Math.hypot(...ab)
+  if (wide < 0.01 || Math.hypot(...ab.map((v, i) => v + d[i] - c[i])) < 0.12 * wide) return null
+  return [a, b, c, d].flatMap((p) => {
+    const to = p.map((v, i) => v - a[i])
+    const x = (to[0] * ab[0] + to[1] * ab[1] + to[2] * ab[2]) / wide
+    return [x / size[0], Math.hypot(...to.map((v, i) => v - (x * ab[i]) / wide)) / size[1]]
+  })
+}
+
 export class Frame extends Timber {
   // A round post of radius r standing h from its foot at y.
   pole(x, y, z, r, h, c, rot, skin = 'wood') {
@@ -1182,14 +1036,30 @@ export class Frame extends Timber {
       }
     }
   }
+  // A timber drawn as a single face, its grain also along the length.
+  strip(upright) {
+    const uv = this.bins.get('wood').uv, start = uv.length - 8, n = start / 8
+    const phase = floor(((n * 0.618034) % 1) * 64) / 64, offset = floor(((n * 0.434259) % 1) * 64) / 64
+    for (let i = start; i < uv.length; i += 2) {
+      const [u, v] = [uv[i], uv[i + 1]]
+      uv[i] = phase + (upright ? (v * scale.wood[1]) / scale.wood[0] : u)
+      uv[i + 1] = offset + (upright ? (u * scale.wood[0]) / scale.wood[1] : v)
+    }
+  }
+  lay(skin, a, b, c, d) {
+    const flat = flatUV(a, b, c, d, scale[skin]), coords = this.bins.get(skin).uv
+    if (flat) for (let i = 0; i < 8; i++) coords[coords.length - 8 + i] = flat[i]
+  }
   face(a, b, c, d, tint, skin = 'wood', uv, shade) {
-    const size = scale[skin]
+    const size = scale[skin], given = !!uv
     if (size && !uv)
       uv = [
         Math.hypot(...a.map((v, i) => v - b[i])) / size[0],
         Math.hypot(...c.map((v, i) => v - b[i])) / size[1],
       ]
     super.face(a, b, c, d, tint, skin, uv, shade ?? undefined)
+    if (uv?.length === 2 && laidFlat.has(skin)) this.lay(skin, a, b, c, d)
+    if (skin === 'wood' && uv.length === 2) this.strip(!given && uv[1] * size[1] > uv[0] * size[0])
     if (this.boards && skin === 'wood') {
       const w = Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
       const h = Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2])
@@ -1252,7 +1122,7 @@ export class Frame extends Timber {
   }
 }
 export const scale = {
-  tiles: [2.33, 1.97],
+  tiles: [2.1, 1.5],
   brick: [2.24, 1.39],
   plaster: [3.7, 3.12],
   lime: [3.7, 3.12],
@@ -1260,10 +1130,10 @@ export const scale = {
   glass: [1.1, 1.34],
   glow: [1.1, 1.34],
   lattice: [0.62, 0.62],
-  stone: [2.48, 1.95],
+  stone: [1.96, 1.54],
   straw: [2, 2],
   shingles: [1.68, 1.42],
   cloth: [0.54, 0.45],
   earth: [2.4, 2.4],
-  cobble: [2.6, 2.25],
+  cobble: [2, 2.13],
 }

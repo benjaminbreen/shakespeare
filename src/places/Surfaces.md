@@ -2,6 +2,17 @@
 
 This note covers the colour and finish of house timber, walls, roofs, window glass, street paving and open ground in every district. It says what each choice rests on and how sure we are. The code is shared: `timber`, `candle` and `muck` in `craft.js` are used by the City's houses (`building.js`), their far versions (`west/skyline.js`), Bankside's lane (`lane.js`), the far bank (`reach.js`), the City's ground (`land.js`) and the plain paving sheets (the `cobble` stock, used on Paul's hill and in courtyards).
 
+## Photographs
+
+Timber, limewash, stone, brick, roof tile, paving and bare earth are photographs of real surfaces, each with its relief, so the light picks out the grain, the joints and the edges. They took the place of swatches painted by the program. Lattice, thatch, shingles and glass are still painted.
+
+- `src/world/photographs.js` loads them. `scripts/surfaces/README.md` lists the sources (all CC0) and says how to make them again.
+- Each has the same average colour as the painted swatch it replaced. A house's tint multiplies the picture, so the palettes below did not change, and the far houses, which have the colour without the relief, still match the near ones.
+- `photographed` and `layRelief` in `craft.js` say how dark the joints are and how much each surface shines.
+- The first frame waits for the pictures. If one fails to come, the surface is one flat colour.
+- On a phone they load at half size.
+- The grain follows the length of every timber, upright in posts and studs, whether it is built as a box (`grain`) or as a flat strip (`strip`).
+
 ## Timber
 
 What the game does. Each house draws its frame colour from one weighted palette:
@@ -31,14 +42,14 @@ Not done. Will's lodging in St Helen's (`helens/lodging.js`) has its own hand-se
 What the game does.
 - Three houses in four are plain limewash, in a range of chalk whites and creams. The rest carry a colour wash: yellow and buff ochres, a dull red-ochre pink, or a grey lime. The list is `lime` and `washes` in `building.js`. Bankside's own fronts (`lane.js`) use the same range.
 - Painted woodwork (doors, shutters, stall boards) is red ochre or brown first, then bare or tarred oak, with a dull green now and then. Bright dyes are kept for the cloth and goods on the stalls.
-- Roofs are clay peg tile in orange-red, brown and soot-darkened tones. Old roofs carry broad darker patches, moss in the damp and a yellow-grey lichen (`roofWeather` in `craft.js`).
+- Roofs are plain clay peg tile, about 17 cm wide with 9 cm showing, laid in broken courses that sag a little, in orange-red, brown and soot-darkened tones. Old roofs carry broad darker patches, moss in the damp and a yellow-grey lichen (`roofWeather` in `craft.js`).
 - Plaster carries rain marks below sills and eaves, splash and a little green at the foot, patches where the daub shows through, and paler patches of newer limewash over repairs (`wallWeather`).
 - A flank that stands clear of its neighbours, at a street corner or beside a yard, is framed and glazed like a front. A flank against the next house is left plain. `fronts.js` works this out from the footprints, for every row in every district.
-- Brick is laid in English bond: a course of stretchers, then a course of headers. Each brick within about 15 m has its own tone, and roughly one in ten is burnt to a dark plum. Farther off the wall takes the average.
+- Brick is laid in English bond: a course of stretchers, then a course of headers. The photograph has the bond, the dark burnt headers and the worn edges in it.
 
 Basis.
 - Limewash over lath and daub was the ordinary finish. Confident.
-- English bond is the usual bond of Tudor brickwork, and dark overburnt headers are common in it. Confident of both from general knowledge; no source was checked for this change. The share of dark bricks is a guess.
+- English bond is the usual bond of Tudor brickwork, and dark overburnt headers are common in it. Confident of both from general knowledge; no source was checked for this change.
 - Ochre and red-ochre washes were cheap earth pigments and are recorded on English buildings of the period. How common they were in London streets is uncertain; one house in four is our estimate.
 - Blue and green paints needed costly pigments (azurite, verdigris, smalt). An earlier version of the game painted many walls teal and orange; we removed those. Fairly confident that such walls would have been rare.
 - Thatch was forbidden in London by the building assize of 1212 and roofs were tiled from then on. Confident. Thatch stays in the villages.
@@ -81,7 +92,7 @@ The game omits oiled cloth and paper windows. The transparent ground-floor windo
 ## Paving
 
 What the game does. One street surface for all districts:
-- Stones in a narrow range of dun greys and browns (Kentish ragstone, flint and river pebble in tone), rounded cobbles about 14 by 20 cm rather than squared setts.
+- Stones in a narrow range of dun greys and browns (Kentish ragstone, flint and river pebble in tone), irregular worn stones about 15 by 20 cm rather than squared setts.
 - Silt fills the joints everywhere and spreads over whole stones in broad patches, so the street is never spotless even when dry.
 - More dirt, darker and wetter, gathers at the feet of walls, round stalls and trees (the plan's blue in `land.js`), along Bankside's quay where carts stand, and in the kennels. Straw and dung show where the dirt is heaviest.
 - A kennel (gutter) runs down the middle of Bankside's lane, of Cheapside into the Poultry, of the lanes behind Cheapside's rows and of the surveyed streets. It is a lower, darker strip of smaller stones; in rain water runs in it.

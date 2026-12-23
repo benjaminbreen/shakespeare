@@ -1,0 +1,9 @@
+Shakespeare in Trouble
+Photographs of building materials and cloth
+
+The files photo-*.webp are made from photographs published by Poly Haven
+(polyhaven.com) and ambientCG (ambientcg.com). The names of the photographs
+and the script that turns them into these files are in scripts/surfaces.
+
+Creative Commons CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/

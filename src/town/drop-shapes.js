@@ -163,7 +163,7 @@ export const milkMaterial = () => {
       s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         vec2 p=vGround;
         float f=texture2D(powder,p*.058).r, grit=texture2D(powder,p*.5).r, chisel=texture2D(powder,p*.326).r;
-        vec2 stone=p*vec2(.399,.376)+vec2(f-.5,grit-.5)*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
+        vec2 stone=p*vec2(.5,.47)+vec2(f-.5,grit-.5)*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
         float high=mix(.35+.5*(texture2D(powder,p*1.9).r-.5),texture2D(relief,stone).b,setts);
         float a=atan(vAt.x,vAt.y), r=length(vAt);
         // How far it ran each way, and how deep it stands here.

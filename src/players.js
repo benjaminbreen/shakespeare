@@ -18,6 +18,7 @@ import { aimShoe, arcTime, bearing, bendLeg, hipJoint, pelvis, restingHeading, r
 import { S } from './settings.js'
 import { palm, fingers } from './players/hands.js'
 import { kinds, addLook, addDamp, dampPatterns, jointFold, lookUniforms, clothPatterns, skinPatterns, fitWear } from './players/surface.js'
+import { addFabric, fabricPatterns, fabricFragment } from './players/fabric.js'
 
 const { sin, cos, PI, abs, min, max } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -75,6 +76,7 @@ dressMaterial.onBeforeRender = (renderer, scene, camera, geometry, object) => fi
 dressMaterial.onBeforeCompile = function (s) {
   addLook(s)
   addDamp(s, this)
+  addFabric(s)
   s.vertexShader =
     'attribute vec2 surface;\nattribute vec4 worn;\nvarying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\nvarying vec3 vBend;\n' +
     s.vertexShader.replace(
@@ -85,6 +87,7 @@ dressMaterial.onBeforeCompile = function (s) {
     'varying vec2 vSurface;\nvarying vec3 fabric;\nvarying vec4 vWorn;\nvarying vec3 vRest;\nvarying vec3 vBend;\n' +
     lookUniforms +
     clothPatterns +
+    fabricPatterns +
     dampPatterns +
     s.fragmentShader
       .replace('#include <common>', '#include <common>\n' + skinPatterns)
@@ -99,45 +102,11 @@ dressMaterial.onBeforeCompile = function (s) {
    float textile=1.-isMetal-isSkin;
    // Metres of cloth under one pixel.
    float footprint=length(fwidth(fabric));
-   float fine=(1.-smoothstep(.18,.4,footprint*380.))*lookWeave;
-   float mid=(1.-smoothstep(.18,.4,footprint*240.))*lookWeave;
    float coarse=1.-smoothstep(.18,.4,footprint*45.);
-   // Threads run up and down a hanging garment. Project the weave on the
-   // planes the cloth faced in its binding pose and blend at the turns.
-   vec3 rest=normalize(vRest);
-   vec3 share=rest*rest;
-   share*=share;
-   share/=share.x+share.y+share.z;
-   vec2 weave=vec2(0.);
-   if(textile>.5&&mid+coarse>.001){
-     if(share.x>.01) weave+=share.x*clothWeave(fabric.zy,kind,fine,mid,coarse);
-     if(share.z>.01) weave+=share.z*clothWeave(fabric.xy,kind,fine,mid,coarse);
-     if(share.y>.01) weave+=share.y*clothWeave(fabric.xz,kind,fine,mid,coarse);
-   }
-   // Folds where the cloth bunches at the elbow, armpit, knee, waist and
-   // cuff: broken ridges running round the limb, a few centimetres apart,
-   // that light and shade like real gathers. Elsewhere long, shallow drape
-   // folds keep a sleeve or a leg from reading as a smooth tube. Both fade
-   // once a fold is narrower than a few pixels.
-   float bunch=1.-smoothstep(.2,.45,footprint*14.);
-   // The rolls slant round the limb, meet and part, and no two are the
-   // same depth.
-   float girth=(fabric.x+fabric.z)*7.;
-   float slip=clothNoise(vec2(girth*.8,fabric.y*9.)+11.);
-   vec2 across=vec2(girth*.6,fabric.y*30.+3.*slip+1.2*sin(girth*.9+fabric.y*8.));
-   float roll=clothNoise(across), small=clothNoise(across*vec2(1.7,2.2)+vec2(5.,1.7*slip));
-   float deep=.5+clothNoise(vec2(girth*.7,fabric.y*6.)+31.);
-   float gather=vWorn.z*textile*lookCreases*bunch*deep;
-   // Long, shallow folds hang down the cloth between the joints. A hat is
-   // stiffened felt and has none.
-   vec2 along=vec2((fabric.x-fabric.z)*24.+.6*sin(fabric.y*3.7+slip),fabric.y*1.9);
-   float hang=clothNoise(along)+.4*clothNoise(along*vec2(2.1,1.6)+17.)-.7;
-   float drape=hang*woven*lookCreases*bunch*(1.-.55*vWorn.z)*(1.-smoothstep(1.4,1.46,fabric.y));
-   float valley=gather*(smoothstep(.5,.12,roll)+.35*smoothstep(.45,.1,small));
-   float relief=.0002*weave.x+gather*(.036*roll+.011*small)+.014*drape;
+${fabricFragment}   float relief=0.;
    // A bent elbow or knee pushes the cloth into folds that fan out from the
    // inside of the joint, and draws it smooth over the point.
-   float folded=vBend.x*woven*lookCreases*bunch;
+   float folded=vBend.x*woven*lookCreases*(1.-smoothstep(.2,.45,footprint*14.));
    if(folded>.01){
      vec2 spoke=vec2(vBend.y,.066-vBend.z);
      float r=length(spoke),fan=atan(spoke.x,spoke.y);
@@ -147,7 +116,9 @@ dressMaterial.onBeforeCompile = function (s) {
      relief+=.0075*folded*wave;
      valley+=1.5*folded*max(0.,-wave);
    }
-   diffuseColor.rgb*=(1.+.8*weave.y)*(1.-.4*min(1.3,valley))*(1.+.3*drape);
+   diffuseColor.rgb*=max(0.,1.+tone)*(1.-.45*min(1.3,valley))*(1.+.36*crest);
+   // The ground of a damask is satin and gives back more light than its pile.
+   diffuseColor.rgb*=mix(1.,mix(1.6,.85,figure),figured);
    // Grime at the hems, cuffs and knees and splashed up from the street.
    // Sun and washing pale the shoulders. All of it in proportion to wear.
    float wear=vWorn.x;
@@ -159,9 +130,9 @@ dressMaterial.onBeforeCompile = function (s) {
    // Dust and mud: a little lighter than dark cloth, darker than pale.
    vec3 dirt=mix(diffuseColor.rgb*.62,vec3(.27,.22,.16),.55);
    diffuseColor.rgb=mix(diffuseColor.rgb,dirt,min(1.,.85*soil+.45*grime));
-   float tone=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+   float grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));
    float sun=wear*woven*(.12+.5*smoothstep(.35,.95,rest.y)*smoothstep(1.05,1.3,fabric.y));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone)*1.08+.015,.42*sun);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey)*1.08+.015,.42*sun);
    // Worn leather goes pale where it is scuffed.
    diffuseColor.rgb*=1.+isLeather*wear*.5*smoothstep(.55,.9,clothNoise(fabric.xy*vec2(90.,40.)+fabric.z*50.));
    // Hands: redder over the knuckles, and never one flat colour.
@@ -176,6 +147,7 @@ dressMaterial.onBeforeCompile = function (s) {
      diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.93,.86),soaked*isLinen);
      runs=soaked*(.12+.88*damp.z)*smoothstep(.64,.86,clothNoise(vec2((fabric.x-fabric.z)*118.,fabric.y*7.+damp.w*2.4)));
      relief=relief*(1.-.4*soaked)+.0011*runs;
+     lean*=1.-.4*soaked;
    }
    diffuseColor.rgb*=1.-clamp((1.-vSurface.y)*lookCreases,0.,.85);
  `,
@@ -184,14 +156,15 @@ dressMaterial.onBeforeCompile = function (s) {
         '#include <normal_fragment_maps>',
         `
    #include <normal_fragment_maps>
-   normal=clothBump(-vViewPosition,normal,relief,faceDirection);
+   normal=clothTilt(-vViewPosition,normal,
+     vec2(dFdx(relief)-dot(lean,fx),dFdy(relief)-dot(lean,fy)),faceDirection);
  `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `
    #include <roughnessmap_fragment>
-   roughnessFactor=mix(roughnessFactor,.96,isVelvet);
+   roughnessFactor=mix(roughnessFactor,mix(.55,.96,figure),isVelvet);
    roughnessFactor=mix(roughnessFactor,mix(.86,.6,min(1.,lookLeather)),isLeather*(1.-.4*wear));
    roughnessFactor=mix(roughnessFactor,mix(.8,.3,min(1.,lookMetal)),isMetal);
    roughnessFactor=mix(roughnessFactor,mix(.86,.5,lookSkinGlow),isSkin);
@@ -218,7 +191,7 @@ dressMaterial.onBeforeCompile = function (s) {
       float lit=clamp(dot(reflectedLight.directDiffuse,vec3(.4))/max(.03,dot(diffuseColor.rgb,vec3(.33))),0.,1.);
       // Velvet pile is dark face on and pale where it turns from the eye.
       // Where it has been crushed it catches the light at another angle.
-      float pile=isVelvet*lookVelvet*(.75+3.*weave.y)*(1.-.8*soaked);
+      float pile=isVelvet*lookVelvet*figure*(.75+1.5*tone)*(1.-.8*soaked);
       outgoingLight*=1.-clamp(pile,0.,1.)*.3*facing*facing;
       float sheen=.86*(1.+1.7*pile-.35*isLinen-.6*isLeather-.8*isMetal-.5*isSkin)*(1.-.4*wear*woven);
       sheen*=1.-.8*soaked;

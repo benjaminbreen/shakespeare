@@ -6,7 +6,7 @@
 // to the shaders stood still for a quarter of a minute. Asked for ahead of
 // time, the driver builds them on threads of its own.
 //
-//   warmUp      before the first frame: wait for the crowd's clothes, rehearse
+//   warmUp      before the first frame: wait for the crowd's clothes and the photographs, rehearse
 //               the frame, build what it asks for, hand the textures to the
 //               card, then draw with each program once, a few at a time
 //   afterFrame  later on: something with a new program is left out of the
@@ -16,6 +16,7 @@ import { scene, cam, renderer, lite, draw } from './stage.js'
 import { lens } from '../finish.js'
 import { loading } from './slices.js'
 import { begin, stock, work } from '../town/crowd/store.js'
+import { photographsReady } from '../world/photographs.js'
 
 // What besides the material decides its program, as a small number.
 const kindOf = (geometry, material, object) =>
@@ -135,6 +136,7 @@ export function* warmUp(frame) {
     work(16)
     yield nap()
   }
+  yield photographsReady()
   frame.set()
   yield
   const asked = new Map()

@@ -2,51 +2,14 @@
 // the grain follows a turned stool or a diagonal brace. Distances to the
 // four cut edges let the light catch a small bevel without subdividing it.
 import * as T from 'three'
-import { rng } from '../motion.js'
-import { texture } from '../rose/fabric.js'
+import { photograph } from '../world/photographs.js'
 
-const { min, max, floor, sin, PI } = Math
-
-function boards() {
-  // One image supplies colour, pore depth and the ray flecks of oak.
-  // Bend the growth lines round the knots instead of stamping a ring on top.
-  const rand = rng(9482)
-  return texture(1024,512,(g,w,h) => {
-    const img = g.createImageData(w,h), a = img.data
-    const lines = Float32Array.from({length:h}, () => rand() - 0.5)
-    const wave = Float32Array.from({length:w}, (_,x) => sin(2*PI*x/w))
-    for(let y=0, k=0; y<h; y++) {
-      const sway = sin(4*PI*y/h)
-      for(let x=0; x<w; x++,k+=4) {
-        const v = (y-154)/h, u = (x-284)/w
-        const d = 1/(1+340*(u*u*5+v*v))
-        const p = y + wave[x]*(3.6+3*sway) + 1.1*wave[3*x%w] + d*v*339
-        const t = p + 2.4*sin(p*.09817) + 0.5*wave[4*x%w]
-        const grain = lines[floor(t+h)%h]
-        const curl = sin(p*.18408 + 0.3*wave[x])
-        const ring = sin(t*.71177)
-        const pore = (ring*ring*ring*ring)*max(0,rand()-.62)
-        const knot = d*d*(0.7 + sin(35*d)*0.4)
-        const value = 130 + 16*curl + 20*grain + 11*ring - 48*pore - knot*111 + 14*(rand()-.5)
-        a[k] = value
-        a[k+1] = 130 + 38*grain + 22*ring - 159*pore + 12*(rand()-.5)
-        a[k+2] = 128
-        a[k+3] = 255
-      }
-    }
-    g.putImageData(img,0,0)
-    for(let i=0;i<3300;i++){
-      g.fillStyle = i%4 ? 'rgba(233,177,244,.26)' : 'rgba(62,46,74,.42)'
-      g.beginPath()
-      g.ellipse(rand()*w,rand()*h,1+rand()**3*12,0.25+rand()*.76,rand()*.09-.045,0,PI*2)
-      g.fill()
-    }
-  })
-}
+const { min, max } = Math
 
 export function oakMaterial() {
-  const map = boards()
-  map.colorSpace = T.NoColorSpace
+  // Red is the tone, green the height of the pores and blue the shine
+  // (scripts/surfaces/make.mjs).
+  const map = photograph('photo-oak.webp')
   const m = new T.MeshPhongMaterial({
     side: T.DoubleSide, vertexColors: true, map, bumpMap: map, specular: 0x4f3d29, shininess: 26,
   })
