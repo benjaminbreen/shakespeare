@@ -9,6 +9,7 @@ import { fall, wharfEdge } from '../south/plan.js'
 import { cart, gate } from '../south/hill.js'
 import { stall } from '../places/goods.js'
 import { baleModel } from '../places/street-cargo.js'
+import { faggots as heap, rick } from '../places/fuel.js'
 
 const { PI, cos, sin, min, floor, hypot } = Math
 const shade = (c, k) => mix(c, 0x000000, 1 - k)
@@ -96,25 +97,18 @@ function basket(b, x, y, z, r, h, fill, c = 0x8f7550) {
   b.cyl(x, y + h / 2, z, r, r * 0.8, h, c, 10, null, 'straw')
   if (fill !== null) b.cyl(x, y + h - 0.03, z, r * 0.9, r * 0.9, 0.04, fill, 10, null, 'base')
 }
+// A stack of cleft billets laid crosswise to the river, their cut ends out on
+// both faces, and a heap of faggots. The later goods on the quays follow from
+// the numbers that older stacks drew, so the rest of those are still taken.
 function billets(b, x, y, z, w, h, d, r) {
-  // A stack of cleft billets laid crosswise to the river, their pale cut
-  // ends out on both faces, and a few lying loose on top.
-  b.box(x, y + h / 2, z, d - 0.1, h, w, 0x6d5641, null, 'wood')
-  for (const side of both)
-    for (let k = 0; k < 26; k++) {
-      const u = (r() - 0.5) * (w - 0.16),
-        v = 0.07 + r() * (h - 0.14)
-      b.cyl(x + side * (d / 2 - 0.02), y + v, z + u, 0.06 + 0.03 * r(), 0.07, 0.14, mix(0xc6a479, 0x8a6a4a, r() * 0.7), 5, [0, r(), PI / 2], 'wood')
-    }
-  for (let k = 0; k < 3; k++) b.cyl(x + (r() - 0.5) * 0.4, y + h + 0.06, z + (r() - 0.5) * w, 0.07, 0.07, d, 0x7d6045, 6, [0, 0, PI / 2], 'wood')
+  const seed = floor(r() * 1e9)
+  for (let i = 0; i < 265; i++) r()
+  b.local(x, y, z, PI / 2, () => rick(b, { long: w, high: h + 0.1, deep: d, behind: true, stakes: true, coarse: 1.9, seed }))
 }
 function faggots(b, x, y, z, n, r) {
-  for (let i = 0; i < n; i++) {
-    const row = floor(i / 4),
-      k = i % 4
-    b.cyl(x + row * 0.02, y + 0.17 + row * 0.3, z + (k - 1.5) * 0.36 + (row % 2) * 0.18, 0.16, 0.18, 1.2, mix(0x7d6a50, 0x5e5141, r()), 7, [PI / 2, 0.05 * (r() - 0.5), 0], 'straw')
-    b.cyl(x + row * 0.02, y + 0.17 + row * 0.3, z + (k - 1.5) * 0.36 + (row % 2) * 0.18, 0.17, 0.17, 0.06, 0x4a3d2e, 7, [PI / 2, 0, 0], 'wood')
-  }
+  const seed = floor(r() * 1e9)
+  for (let i = 0; i < 2 * n - 1; i++) r()
+  b.local(x, y, z, 0, () => heap(b, n, seed))
 }
 function boards(b, x, y, z, len, n, c, a = 0) {
   b.local(x, y, z, a, () => {

@@ -1,4 +1,4 @@
-export { sweepings, drift, washing, lantern, ivy, herbPot, silks, weeds }
+export { sweepings, drift, washing, lantern, silks, weeds }
 
 // Shop fittings for the walk from Cheap to the bookstalls. These are
 // conjectural details. The plot walls supply positions for the brackets.
@@ -8,7 +8,10 @@ import { fabric, linen } from '../places/line-cloth.js'
 import { rng } from '../motion.js'
 import { streetGust } from '../world/air.js'
 import { mark, fronted } from '../things/labels.js'
-import { plants, wares } from '../things/catalogue.js'
+import { wares } from '../things/catalogue.js'
+import { ivy, vine } from '../places/climber.js'
+import { herbPot } from '../places/pots.js'
+import { against, fallenLeaf, flyingLeaf, leafTone, round } from '../places/leaf-fall.js'
 
 const { sin, cos, PI, abs, max, min } = Math
 const tau = 2 * PI,
@@ -17,7 +20,6 @@ const tau = 2 * PI,
   iron = 0x38251f,
   brass = 0xdca147
 const dye = [0x146767, 0x992e23, 0xd48722, 0x27536a, 0x7a2843]
-const withered = [0x99732c, 0xcc7330, 0xb0531b, 0xf2b83c, 0xe09432, 0x924128, 0xd5a048]
 const fresh = [0x466329, 0x627226, 0x73832a, 0x9c922f, 0x394e25]
 const sides = [-1, 1]
 
@@ -66,101 +68,6 @@ function leaf(b, p, a, w, l, c, tilt = 0.12) {
     b.face(root, vertex(u, l * 0.22), edge, centre, c, 'base', null, [0.73, 0.93, 1.18, 0.91])
     b.face(centre, edge, vertex(u * 0.68, l * 0.6), tip, c, 'base', null, [0.91, 1.18, 1.2, 0.86])
   }
-}
-
-function ivy(b, x, r, span = 1.75) {
-  b.local(x, 2.97, 0.24, 0, () => {
-    mark(b, 0, -0.7, 0, 0.55, plants.ivy, 0.75)
-    const rich = r() < 0.31
-    const colours = rich ? [0xaa431d, 0xbf6825, 0xbc8922, 0x8e4422, 0x84702a] : fresh
-    const angular = r() * 0.42
-    const side = r() < 0.5 ? -1 : 1
-    for (let j = 0; j < 3; j++) {
-      const u = (j - 1) * 0.187
-      const height = span * (j === 1 ? 1 : r() * 0.42 + 0.22)
-      const n = Math.ceil(height / 0.158)
-      const branch = (t) => [
-        u + side * (0.07 * sin(t * 7 + j) + t * angular),
-        -0.03 - t * height,
-        0.09 + 0.095 * sin(j * 5 + t * 3),
-      ]
-      const start = branch(0)
-      b.rod([u, 0, -0.27], start, 0.019, 0x625127, 4)
-      for (let i = 0; i < n; i++) {
-        const p = branch(i / n)
-        stem(b, p, branch((i + 1) / n), 0.009, 0x685424)
-        for (const m of sides) {
-          const k = (1 - (i / n) * 0.44) * (0.65 + 0.42 * r())
-          const c = colours[Math.floor(r() * colours.length)]
-          leaf(b, p, m * (0.47 + 0.95 * r()), 0.094 * k, 0.215 * k, c, 0.09 + r() * 0.42)
-        }
-      }
-    }
-    // Short runners along the underside of the projecting floor.
-    for (const m of sides) {
-      const length = 0.47 + r() * 0.86
-      let prior = [0, -0.025, 0.21]
-      for (let i = 0; i < 6; i++) {
-        const p = [
-          (m * (i + 1) * length) / 6,
-          -0.067 - 0.073 * sin(i + m * 1.04),
-          0.175 + 0.04 * sin(i * 0.72),
-        ]
-        stem(b, prior, p, 0.012, 0x69562c)
-        prior = p
-        leaf(b, p, m * (0.5 + 0.98 * r()), 0.095, 0.19, colours[i % 5], 0.26)
-        leaf(b, p, m * 2.11, 0.078, 0.144, colours[(i + 1) % 5], 0.45)
-      }
-    }
-  })
-}
-function stem(b, p, q, w, c) {
-  const a = Math.atan2(q[1] - p[1], q[0] - p[0])
-  const edge = (point, d) => [point[0] - sin(a) * d, point[1] + cos(a) * d, point[2]]
-  b.face(edge(p, w), edge(q, w), edge(q, -w), edge(p, -w), c, 'base')
-}
-
-// Pots stay inside the street edge already reserved by the
-// wall collision. The soil stain softens the seam between pottery and stone.
-function herbPot(b, x, r, land) {
-  b.local(x, 0, 0.23, 0, () => {
-    mark(b, 0, 0.36, 0, 0.3, plants.marigold)
-    const shade = new T.Vector3().applyMatrix4(b.frame)
-    land.spot(shade.x, shade.z, 0.38, 0.38, 0.73)
-    const clay = r() < 0.5 ? 0xa94d29 : 0x75712b
-    b.lathe(
-      0,
-      0,
-      0,
-      [
-        [0, 0.106],
-        [0.18, 0.158],
-        [0.267, 0.167],
-        [0.27, 0.184],
-        [0.314, 0.184],
-        [0.316, 0.158],
-        [0.292, 0.153],
-      ],
-      clay,
-      9,
-    )
-    b.cyl(0, 0.283, 0, 0.155, 0.155, 0.016, 0x39271e, 9)
-    b.cyl(0, 0.245, 0, 0.17, 0.169, 0.012, 0xdb994f, 9)
-    for (let j = 0; j < 7; j++) {
-      const a = j * 2.4
-      const k = 0.21 + r() * 0.29
-      const tip = [0.146 * sin(a), 0.283 + k, 0.117 * cos(a)]
-      stem(b, [0, 0.275, 0], tip, 0.008, 0x61711c)
-      for (const m of sides) {
-        leaf(b, [tip[0] * 0.67, tip[1] - 0.088, tip[2] * 0.67], m * 1.84, 0.036, 0.14, fresh[j % 5], 0.21)
-        leaf(b, [tip[0], tip[1] - 0.045, tip[2]], m * 2.44, 0.026, 0.094, fresh[(2 + j) % 5], 0.23)
-      }
-      if (j % 2 === 0) {
-        b.oval(...tip, 0.108, 0.065, 0.089, j % 4 ? 0xeb6620 : 0xf4b927)
-        b.oval(tip[0], tip[1] + 0.027, tip[2], 0.057, 0.029, 0.057, 0xffdc4c)
-      }
-    }
-  })
 }
 
 // A pole with dyed stuffs folded over it. Bands of warp colour follow the
@@ -248,25 +155,9 @@ function washing(b, x, z, X, Z, height, r) {
   }
 }
 
-// Triangular creases catch the light as leaves turn over in flight.
 function drift(root, r, clusters) {
-  const g = new T.BufferGeometry()
-  g.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      [
-        0, 0.032, -0.76, -0.35, 0.055, -0.28, -0.55, 0, 0.28, -0.26, 0.114, 0.45, 0, 0.094, 0.59, 0.29, 0.124,
-        0.46, 0.61, 0.012, 0.22, 0.31, 0.054, -0.264, 0.03, 0.17, 0.019,
-      ],
-      3,
-    ),
-  )
-  const index = []
-  for (let i = 0; i < 8; i++) index.push(8, i, (i + 1) % 8)
-  g.setIndex(index)
-  g.computeVertexNormals()
   const count = clusters ? clusters.reduce((sum, q) => sum + q[4], 0) : 75
-  const mesh = new T.InstancedMesh(g, new T.MeshLambertMaterial({ side: T.DoubleSide }), count)
+  const mesh = new T.InstancedMesh(flyingLeaf(), new T.MeshLambertMaterial({ side: T.DoubleSide }), count)
   root.add(mesh)
   mesh.name = 'October gusts'
   mesh.frustumCulled = false
@@ -286,8 +177,8 @@ function drift(root, r, clusters) {
   for (const [x, z, w, d, n] of groups)
     for (let i = 0; i < n; i++) {
       const id = showers.length
-      showers.push([x + w * (r() - 0.5), z + d * (r() - 0.5), r() * tau, r() * 3 + 1.3, r() * 0.078 + 0.044])
-      mesh.setColorAt(id, colour.set(withered[id % withered.length]))
+      showers.push([x + w * (r() - 0.5), z + d * (r() - 0.5), r() * tau, r() * 3 + 1.3, r() * 0.045 + 0.05])
+      mesh.setColorAt(id, colour.set(leafTone(id)))
       shownIds[id] = id
     }
   return (t, p) => {
@@ -316,7 +207,7 @@ function drift(root, r, clusters) {
       dummy.scale.setScalar(size * min(1, (47 * 47 - distance) / 500))
       dummy.updateMatrix()
       if (shownIds[shown] !== i) {
-        mesh.setColorAt(shown, colour.set(withered[i % withered.length]))
+        mesh.setColorAt(shown, colour.set(leafTone(i)))
         mesh.instanceColor.needsUpdate = true
         shownIds[shown] = i
       }
@@ -328,9 +219,9 @@ function drift(root, r, clusters) {
   }
 }
 
-// Scatter on uneven clusters along cart ruts, at the base of shop posts
-// and downwind of the yard trees. Keep the centre of the street readable.
-function sweepings(b, land, x, z, r, n = 23, leaves = false) {
+// Straw with a few leaves in it, on uneven clusters along cart ruts and at the
+// base of shop posts. Keep the centre of the street readable.
+function sweepings(b, land, x, z, r, n = 23) {
   land.spot(x, z, 0.62, 0.78, 0.33)
   const a = tau * r(),
     ca = cos(a),
@@ -340,38 +231,24 @@ function sweepings(b, land, x, z, r, n = 23, leaves = false) {
       v = (r() - 0.5) * 1.18
     const X = x + ca * u - sa * v,
       Z = z + sa * u + ca * v
-    const brown = leaves || i % 4 === 1
-    const k = brown ? 0.045 + r() * 0.068 : 0.044 + r() * 0.163
-    const w = brown ? k * (0.41 + 0.23 * r()) : 0.005 + r() * 0.007
-    const yaw = a + (r() - 0.5) * (brown ? 6 : 1.61),
+    if (i % 4 === 1) {
+      fallenLeaf(b, X, -0.002, Z, r)
+      continue
+    }
+    const k = 0.044 + r() * 0.163
+    const w = 0.005 + r() * 0.007
+    const yaw = a + (r() - 0.5) * 1.61,
       C = cos(yaw),
       S = sin(yaw)
     const point = (u, v, h) => [X + u * C + v * S, -0.004 + h, Z - u * S + v * C]
-    const c = brown ? withered[Math.floor(r() * withered.length)] : i % 3 === 1 ? 0xf3c76c : 0xc8934c
-    if (brown) {
-      const tip = point(k, 0, 0.021 * r())
-      const heel = point(-k * 0.87, 0, 0.008)
-      for (const m of sides)
-        b.face(
-          heel,
-          point(-0.4 * k, m * w, 0.003),
-          point(0.26 * k, 0.71 * w * m, 0.011),
-          tip,
-          c,
-          'scatter',
-          [X, Z],
-          [0.56, 0.89, m < 0 ? 0.86 : 1.17, 1],
-        )
-    } else {
-      b.face(
-        point(-k, -w * 0.18, 0),
-        point(-k, w * 0.24, 0.002),
-        point(k, w * 0.55, 0.008),
-        point(k, -w * 0.42, 0.009),
-        c,
-        'base',
-      )
-    }
+    b.face(
+      point(-k, -w * 0.18, 0),
+      point(-k, w * 0.24, 0.002),
+      point(k, w * 0.55, 0.008),
+      point(k, -w * 0.42, 0.009),
+      i % 3 === 1 ? 0xf3c76c : 0xc8934c,
+      'base',
+    )
   }
 }
 
@@ -425,11 +302,17 @@ export function* dressing({ root, land, plots, seed, lamps }) {
       for (const [kind, u, len] of items) {
         const pos = w * u
         if (kind === 'lantern') lantern(b, pos, lamps)
-        if (kind === 'ivy') ivy(b, pos, r, len)
-        if (kind === 'pot') herbPot(b, pos, r, land)
+        // Kept to the corner post, clear of the shop window.
+        if (kind === 'ivy') {
+          const post = w * (0.5 - abs(u)) + 0.12
+          ivy(b, { x: pos, z: 0.09, high: len, wide: 0.4, edge: u > 0 ? [-0.3, post] : [-post, 0.3], seed: Math.round(abs(z) * 10) })
+        }
+        if (kind === 'vine') vine(b, { x: pos, z: 0.09, arms: [[len, -0.42 * w - pos, 0.42 * w - pos]], seed: Math.round(abs(z) * 10) })
+        if (kind === 'pot') herbPot(b, pos, land)
         if (kind === 'braid') garland(b, pos, r)
         if (kind === 'cloth') silks(b, pos, r, len)
       }
+      against(b, 0, 0.14, 0, 16, r, { long: w * 0.95, out: 0.6 })
     })
     weeds(b, x - s * 0.39, z + s * 0.45 * w, r)
     sweepings(b, land, x - s * 0.9, z + s * 0.41 * w, r, 19)
@@ -438,7 +321,6 @@ export function* dressing({ root, land, plots, seed, lamps }) {
   // Two open shop doors on Cheap and a bookshop across the close.
   shop(-8, 5, [
     ['lantern', 0.184],
-    ['ivy', 0.446, 1.8],
     ['pot', 0.43],
   ])
   yield
@@ -449,14 +331,12 @@ export function* dressing({ root, land, plots, seed, lamps }) {
   ])
   shop(27, -93, [
     ['lantern', 0.44],
-    ['ivy', -0.455, 1.36],
     ['pot', 0.46],
   ])
 
   yield
   shop(-8, -13, [
     ['cloth', 0.29, 3],
-    ['ivy', 0.47, 2.27],
   ])
   shop(-8, -19, [
     ['lantern', 0.28],
@@ -464,7 +344,6 @@ export function* dressing({ root, land, plots, seed, lamps }) {
   ])
   shop(-8, -24, [
     ['cloth', -0.11, 1],
-    ['ivy', 0.43, 1.9],
   ])
   yield
   shop(-8, -30, [
@@ -474,29 +353,24 @@ export function* dressing({ root, land, plots, seed, lamps }) {
     ['pot', -0.441],
   ])
   shop(8, -25, [
-    ['ivy', -0.362, 1.86],
     ['lantern', 0.288],
   ])
   yield
   shop(8, -34, [
     ['lantern', 0.33],
-    ['ivy', 0.457, 2.21],
     ['braid', 0.068],
     ['braid', 0.129],
     ['pot', 0.281],
   ])
   shop(8, -40, [
-    ['ivy', -0.387, 1.6],
     ['pot', -0.427],
   ])
   shop(-8, -41, [
-    ['ivy', -0.42, 1.48],
     ['cloth', 0.26, 0],
   ])
 
   yield
   shop(8, -14, [
-    ['ivy', 0.242, 1.79],
     ['pot', 0.286],
   ])
   shop(8, -8, [
@@ -506,7 +380,6 @@ export function* dressing({ root, land, plots, seed, lamps }) {
   ])
   shop(8, 6, [
     ['cloth', 0.314, 1],
-    ['ivy', -0.449, 1.88],
   ])
   yield
   shop(8, 12, [
@@ -514,22 +387,21 @@ export function* dressing({ root, land, plots, seed, lamps }) {
     ['pot', 0.419],
   ])
   shop(8, 18, [
-    ['ivy', 0.438, 2.38],
+    ['ivy', 0.462, 2.7],
     ['pot', 0.397],
   ])
   shop(8, 24, [
     ['cloth', -0.264, 4],
     ['lantern', 0.32],
   ])
-  shop(8, 34, [['ivy', 0.396, 2.18]])
+  shop(8, 34, [])
 
   yield
   shop(-14.4, -49, [
     ['lantern', 0.283],
-    ['ivy', -0.447, 1.92],
   ])
   shop(-14.4, -59, [
-    ['ivy', 0.424, 2.23],
+    ['ivy', 0.46, 2.8],
     ['pot', 0.414],
   ])
   shop(-14.4, -69, [
@@ -539,24 +411,22 @@ export function* dressing({ root, land, plots, seed, lamps }) {
   yield
   shop(12.5, -48, [
     ['cloth', 0.251, 1],
-    ['ivy', -0.417, 1.79],
   ])
   shop(12.5, -58, [
     ['lantern', 0.31],
     ['pot', 0.4],
   ])
   shop(12.5, -63, [
-    ['ivy', 0.426, 1.92],
     ['pot', 0.447],
   ])
   shop(12.5, -73, [
     ['cloth', 0.254, 0],
-    ['ivy', -0.46, 1.97],
+    ['ivy', -0.46, 2.6],
   ])
 
   yield
   shop(27, -83, [
-    ['ivy', 0.362, 1.71],
+    ['vine', 0.45, 2.62],
     ['pot', 0.377],
   ])
   shop(27, -87, [['lantern', 0.34]])
@@ -565,16 +435,15 @@ export function* dressing({ root, land, plots, seed, lamps }) {
     ['pot', -0.42],
   ])
   shop(27, -109, [
-    ['ivy', 0.421, 2.51],
+    ['ivy', 0.462, 2.8],
     ['pot', 0.42],
   ])
   yield
   shop(27, -119, [
     ['lantern', 0.348],
-    ['ivy', -0.442, 1.8],
   ])
   shop(28.7, -137, [
-    ['ivy', 0.444, 1.6],
+    ['ivy', 0.46, 2.7],
     ['lantern', -0.36],
   ])
   shop(28.7, -151, [
@@ -583,8 +452,9 @@ export function* dressing({ root, land, plots, seed, lamps }) {
   ])
 
   yield
-  // Tendrils trail down the two high returns at the junction. Anchor on
-  // the gable end, clear of the scaffold and the shop shutters.
+  // Old ivy climbs the two high returns at the junction, on the gable end,
+  // clear of the scaffold and the shop shutters. The shop fronts themselves
+  // have little: a shopkeeper would cut it from his window.
   for (const [x, z] of [
     [-8, -30],
     [8, -34],
@@ -593,7 +463,9 @@ export function* dressing({ root, land, plots, seed, lamps }) {
     const lot = fronts.filter((q) => abs(q.x - x) < 0.89).sort((a, b) => abs(a.z - z) - abs(b.z - z))[0]
     if (lot && abs(lot.z - z) < 4.8) {
       const end = lot.z + (s * lot.w) / 2
-      frame(z).local(lot.x + s * 1.12, 2.61, end, s === 1 ? 0 : PI, () => ivy(frame(z), 0, r, 2.41))
+      // From the corner post it spreads over the head of the side window.
+      frame(z).local(lot.x + s * 0.45, 0, end, s === 1 ? 0 : PI,
+        () => ivy(frame(z), { z: 0.05, high: 3.8, wide: 1.25, lean: 0.75, edge: [-0.36, 4], clear: [[0.42, 0.85, 2.3, 2.2]], seed: 30 + s }))
     }
   }
 
@@ -618,28 +490,16 @@ export function* dressing({ root, land, plots, seed, lamps }) {
   ]) {
     for (let i = 0; i < 3; i++) sweepings(frame(z), land, x + (r() - 0.5) * 2, z + (r() - 0.5) * 3, r, 31)
   }
-  for (const [x, z] of [
-    [18.8, -82.2],
-    [14, -114],
-    [21, -133],
-    [-11, -118],
-    [-6, -97],
-    [2, -90],
-    [5, -82],
-    [11, -86],
-    [5, -88],
-    [17, -94],
-    [-12, -109],
-    [3, -29],
-    [-1, -32],
-    [1, -34],
-    [-4, -36],
-    [3, 6],
-    [5, -6],
-    [-2, 14],
-  ]) {
-    for (let i = 0; i < 5; i++)
-      sweepings(frame(z), land, x + (r() - 0.5) * 6, z + (r() - 0.5) * 7, r, 9, true)
+  // Leaves lie thick under the oaks of the churchyard and the close.
+  for (const [x, z] of [[18.8, -82.2], [14, -114], [21, -133], [-11, -118]]) {
+    for (let i = 0; i < 5; i++) land.spot(x + (r() - 0.5) * 6, z + (r() - 0.5) * 7, 0.62, 0.78, 0.33)
+    round(frame(z), x, z, 220, r, { near: 0.5, far: 4 })
+  }
+  // Elsewhere the wind has gathered a few in the ruts.
+  for (const [x, z] of [[-6, -97], [2, -90], [5, -82], [11, -86], [5, -88], [17, -94], [-12, -109],
+    [3, -29], [-1, -32], [1, -34], [-4, -36], [3, 6], [5, -6], [-2, 14]]) {
+    land.spot(x, z, 0.62, 0.78, 0.33)
+    round(frame(z), x, z, 26, r, { near: 0, far: 1.5 })
   }
   for (const q of sectors) {
     yield

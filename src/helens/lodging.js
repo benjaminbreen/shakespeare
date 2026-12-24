@@ -4,7 +4,10 @@ import * as T from 'three'
 import { Frame, mul, texture, timber } from '../places/craft.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
-import { plants, wares } from '../things/catalogue.js'
+import { wares } from '../things/catalogue.js'
+import { vine } from '../places/climber.js'
+import { pot } from '../places/pots.js'
+import { rick } from '../places/fuel.js'
 import { chamber } from './lodging-room.js'
 
 const { PI, cos, sin, abs } = Math
@@ -304,90 +307,18 @@ function envelope(b, lamps, chimneys, x, z) {
 }
 
 // Objects stay against the wall, clear of the stair door and the path.
-function threshold(b, x, z, block, land, R) {
+function threshold(b, x, z, block, land) {
   const footprint = (i, k, w, d) => {
     block?.(x + i, z + k, w, d, false)
     land?.spot(x + i, z + k, w * 0.84 + 0.08, d * 1.46, 0.78)
   }
   const wood = (i, y, k, w, h, d, c) => b.box(i, y, k, w, h, d, c, null, 'wood')
-  function leaf(i, h, k, w, angle, colour) {
-    const a = cos(angle) * w,
-      d = sin(angle) * w
-    b.face(
-      [i, h, k],
-      [i + 0.5 * a - d * 0.38, h - w * 0.324, k + 0.5 * d + a * 0.38],
-      [i + a, h - w, k + d],
-      [i + 0.5 * a + d * 0.38, h - w * 0.28, k + 0.5 * d - a * 0.38],
-      colour,
-      'base',
-      null,
-      [0.52, 0.89, 1.17, 0.83],
-    )
+  for (const [i, k, wide, herb] of [[-1.48, 0.45, 0.42, 'rosemary'], [-1.95, 0.36, 0.3, 'sage'], [1.514, 0.43, 0.38, 'marigold'], [4.939, 0.4, 0.34, 'rue']]) {
+    footprint(i, k, wide * 0.95, wide * 0.95)
+    pot(b, i, 0, k, { wide, herb, seed: Math.round(i * 100) })
   }
-  function pot(i, k, r, flowers = true) {
-    footprint(i, k, 1.84 * r, 1.77 * r)
-    if (flowers) mark(b, i, 1.7 * r, k, 1.5 * r, plants.marigold)
-    const c = flowers ? 0xb65c38 : 0x8c462e
-    const height = 1.394 * r
-    b.lathe(
-      i,
-      0,
-      k,
-      [
-        [0, 0.53 * r],
-        [0.06, 0.56 * r],
-        [height - 0.092, 0.881 * r],
-        [height - 0.066, r],
-        [height, r],
-        [height + 0.005, 0.908 * r],
-        [height - 0.052, 0.874 * r],
-      ],
-      c,
-      12,
-    )
-    b.cyl(i, height - 0.047, k, 0.897 * r, 0.897 * r, 0.008, 0x322119, 12)
-    for (let j = 0; j < 11; j++) {
-      const a = j * 2.42,
-        spread = r * (0.315 + R() * 0.839)
-      const u = i + spread * cos(a),
-        v = k + spread * sin(a)
-      const y = height + r * (1.14 + R() * 1.22)
-      const stem = [u, y, v]
-      b.rod([i + 0.4 * (u - i), height - 0.056, k + 0.4 * (v - k)], stem, 0.007, 0x63722e, 4, 0.004)
-      for (let p = 0; p < 4; p++) {
-        const f = 0.43 + p * 0.16
-        leaf(
-          i + (u - i) * f,
-          height + (y - height) * f,
-          k + (v - k) * f,
-          0.083 + 0.04 * R(),
-          a + p * 2.37,
-          p % 2 ? 0x70813b : 0x8e9435,
-        )
-      }
-      if (!flowers || j === 3 || j === 6) continue
-      for (let p = 0; p < 7; p++) {
-        const q = (p * PI * 2) / 7
-        b.oval(
-          u + 0.027 * cos(q),
-          y + 0.021 * sin(q),
-          v + 0.019 * sin(q),
-          0.041,
-          0.026,
-          0.021,
-          j % 3 ? 0xec9b25 : 0xf4c43b,
-          [0, 0, q],
-        )
-      }
-      b.oval(u, y, v + 0.016, 0.034, 0.036, 0.041, 0xa74f1d)
-    }
-  }
-  pot(-1.48, 0.521, 0.242)
-  pot(-1.988, 0.371, 0.167, false)
-  pot(1.514, 0.46, 0.227)
-  pot(4.939, 0.42, 0.202, false)
 
-  // Plain settle and an axe-split pile drying beneath the jetty.
+  // Plain settle and two stacks of billets drying beneath the jetty.
   b.local(3.36, 0, 0.532, 0, () => {
     footprint(3.36, 0.532, 2.297, 0.452)
     wood(0, 0.467, 0, 2.312, 0.083, 0.432, oak)
@@ -398,52 +329,16 @@ function threshold(b, x, z, block, land, R) {
     }
     wood(0, 0.209, 0, 2.055, 0.083, 0.084, old)
   })
-  for (let i = 0; i < 2; i++) {
-    const u = -4.241 + 1.112 * i
+  for (const [i, long, high] of [[0, 1.12, 0.62], [1, 0.96, 0.4]]) {
+    const u = -4.26 + 1.13 * i
     footprint(u, 0.421, 1.069, 0.529)
-    const n = i ? 3 : 4
     mark(b, u, 0.3, 0.42, 0.5, wares.logs)
-    for (let j = 0; j < n; j++)
-      for (let q = 0; q < 7 - j; q++) {
-        const h = 0.083 + j * 0.139,
-          v = u + (q - (6 - j) * 0.5) * 0.144
-        const k = 0.623 + 0.104 * R()
-        b.rod([v, h, 0.162], [v, h, k], 0.08, mul(oak, 0.605 + R() * 0.467), 6, 0.078)
-        b.rod([v, h, k], [v, h, k + 0.008], 0.066, mul(0xc29158, 0.683 + 0.462 * R()), 6)
-      }
+    b.local(u, 0, 0.43, 0, () => rick(b, { long, high, deep: 0.5, seed: 41 + i }))
   }
-  // Vine over the south-west corner, wiry stems across the fascia.
-  for (const side of [-1, 1]) {
-    const X = side * 5.918
-    const end = side < 0 ? 4.954 : 2.937
-    mark(b, X - side * 0.3, 0.2 + end * 0.5, 0.3, 0.5, plants.vine, end * 0.5)
-    let prev = [X, 0.118, 0.209]
-    for (let j = 0; j < 20; j++) {
-      const t = j / 19
-      const next = [
-        X + sin(j * 0.62) * 0.113 - side * 0.936 * t * t * t,
-        0.2 + t * end,
-        0.239 + 0.337 * Math.min(1, t * end * 0.441),
-      ]
-      b.rod(prev, next, 0.025, 0x604023, 5, 0.023)
-      prev = next
-      if (j < 4) continue
-      const len = 0.179 + R() * 0.49
-      const i = next[0] + (j % 2 ? 1 : -1) * len
-      b.rod(next, [i, next[1] + 0.264, next[2] + 0.055], 0.01, 0x635227, 4, 0.006)
-      for (let p = 0; p < 7; p++) {
-        const f = 0.24 + R() * 0.895
-        leaf(
-          next[0] + (i - next[0]) * f,
-          next[1] + 0.268 * f + R() * 0.166,
-          next[2] + 0.122 * R(),
-          0.156 + R() * 0.1,
-          R() * PI + 0.046,
-          [0x606e2e, 0x61703a, 0x899138, 0x78843e, 0xad6f2b][Math.floor(R() * 5)],
-        )
-      }
-    }
-  }
+  // Vines on both corner posts, the older on the south-west.
+  const jetty = (y) => 0.17 + 0.337 * Math.min(1, Math.max(0, (y - 2.1) * 2))
+  vine(b, { x: -5.9, z: 0.05, wall: jetty, arms: [[2.66, -0.25, 1.9], [4.75, -0.2, 1.25]], seed: 3 })
+  vine(b, { x: 5.9, z: 0.05, wall: jetty, arms: [[2.72, -1.7, 0.2]], seed: 8, red: 0.55 })
 }
 
 export function* lodging({ root, x, z, lamps, chimneys, seed, block, land }) {
@@ -454,7 +349,7 @@ export function* lodging({ root, x, z, lamps, chimneys, seed, block, land }) {
   quarries(b)
   b.local(x, 0, z, 0, () => envelope(b, lamps, chimneys, x, z))
   yield
-  b.local(x, 0, z, 0, () => threshold(b, x, z, block, land, rng(seed ^ 3982)))
+  b.local(x, 0, z, 0, () => threshold(b, x, z, block, land))
   yield
   b.local(x, 3.2, z, 0, () => {
     room = chamber(b, { x, z, root, lamps, random })

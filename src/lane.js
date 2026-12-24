@@ -3,6 +3,8 @@ import { southwark } from './bankside/streets.js'
 import { roadField } from './bankside/ground.js'
 import { placeCargo } from './places/street-cargo.js'
 import { aleWindow, balance, garland, quayWares } from './places/goods.js'
+import { ivy } from './places/climber.js'
+import { against, fallenLeaf } from './places/leaf-fall.js'
 import { fabric, linen } from './places/line-cloth.js'
 import { glazing, paneUV, casement } from './places/glazing.js'
 import { Frame, stocks, wet, glow, wind, timber as frameOf, muck, flatUV } from './places/craft.js'
@@ -263,38 +265,20 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
     box(P, x, y - 0.16, v, 0.24, 0.057, 0.24, iron)
     rod(P(x, y + 0.14, v), P(x, y + 0.246, v), 0.193, iron, 'flat', 4, 0.045)
   }
-  function ivy(P, x, y, z, count) {
+  // Ivy once hung here in strands of this many leaves. The street still takes
+  // the same numbers for them, or every house beyond would be a different one.
+  function strands(count) {
     for (let k = 0; k < count; k++) {
-      let X = x + R(-0.44, 0.44),
-        Y = y + R(-0.1, 0.1),
-        len = R(7, 27)
-      let stem = [X, Y + 0.12, z - 0.23]
-      for (let j = 0; j < len; j++) {
-        const w = R(0.042, 0.123),
-          a = R(-0.082, 0.082),
-          d = z + R(0, 0.105)
-        const tint = pick([0x82743b, 0x5b7037, 0x749445, 0x898343, 0x41563d, 0x909348, 0x98572d])
-        // Keep the attachment near the previous stem as the blade turns.
-        const lean = a * 0.84
-        if (!(j % 2)) {
-          const [i, k, t] = stem
-          waresFrame.face(
-            P(X - 0.005, Y, d), P(X + 0.005, Y, d),
-            P(i + 0.006, k, t), P(i - 0.006, k, t), 0x584832, 'base',
-          )
-          stem = [X, Y, d]
-        }
-        waresFrame.face(
-          P(X - w + lean, Y - w * 1.23 - a, d + w * 0.41),
-          P(X + w + lean, Y - w * 1.23 + a, d + w * 0.65),
-          P(X + w - lean, Y + w * 0.78 + a, d - w * 0.11),
-          P(X - w - lean, Y + w * 0.78 - a, d),
-          tint, 'ivy', [1, 1], [0.7, 1, 0.93, 0.76],
-        )
-        X += R(-0.092, 0.095)
-        Y -= R(0.036, 0.098)
-      }
+      R()
+      R()
+      const long = R(7, 27)
+      for (let j = 0; j < long; j++) for (let i = 0; i < 6; i++) R()
     }
+  }
+  // Ivy on the wall that P or Q faces, growing from the ground at x.
+  function climb(P, x, z, shape) {
+    const [u, , v] = P(x, 0, z), [U, , V] = P(x, 0, z + 1)
+    waresFrame.local(u, 0, v, Math.atan2(U - u, V - v), () => ivy(waresFrame, shape))
   }
 
   // Signboard cut to a scalloped outline, the crow holding a red berry.
@@ -717,8 +701,8 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
         for (const v of [-1, 1]) box(P, s * 2.64 + v * 0.966, 1.675, 0.101, 0.157, 3.35, 0.161, beam)
         box(P, s * 2.552, 0.276, 0.111, 2.667, 0.55, 0.184, 0xc0a78d, 'stone')
       }
-      ivy(Q, 3.52, 3.33, 0.255, 13)
-      ivy(P, 3.61, 3.29, 0.21, 7)
+      strands(20)
+      climb(Q, 3.8, 0.12, { high: 5.2, wide: 1.1, lean: -0.4, edge: [-9, 0.62], clear: [[-2.9, 0.8, -0.46, 2.6]], seed: 21 })
       cask(P, -3.27, 0.732, 0.455, 1.167)
       cask(P, -2.361, 0.692, 0.37, 0.89)
     } else {
@@ -765,7 +749,9 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
             if (R() < 0.55) cask(P, w * 0.29, 0.701, 0.378, 1.05)
             else crate(P, w * 0.28, 0.701, 0)
           }
-          if (R() < 0.81) ivy(P, w * 0.41, eave, 0.201, 10)
+          if (R() < 0.81) strands(10)
+          // About one front in five has a climber at its corner post.
+          if (address % 5 === 2) climb(P, w * 0.44, 0.13, { high: eave - 0.25, wide: 0.42, edge: [-0.3, 0.4], seed: address % 997 })
         }
         if (opt.corner) {
           const Q = side(opt.corner)
@@ -774,7 +760,10 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
             box(Q, (k - 0.5) * d * 0.313, eave * 0.5, 0, 0.194, eave, 0.14, beam)
           }
           box(Q, 0, 0.263, 0, d, 0.526, 0.19, 0xb29f8b, 'stone')
-          ivy(Q, -d * 0.4, eave, 0.158, 11)
+          strands(11)
+          // Between the window and the corner, and out under the upper windows.
+          const post = -d * 0.313 - 0.94 - 0.36
+          climb(Q, post, 0.1, { high: eave + 0.85, wide: 1.3, lean: 0.7, edge: [-d / 2 - post, 9], clear: [[0.3, 0.95, 2.25, 2.5]], seed: address % 991 })
         }
       }
     }
@@ -883,7 +872,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
                     timber,
                   )
               }
-              if (k === 1 && R() < 0.58) ivy(P, u, Y - H * 0.5, f + 0.16, 7)
+              if (k === 1 && R() < 0.58) strands(7)
               if (k === 0 && W < bw * 0.68)
                 for (const a of [-1, 1]) box(P, u + a * W * 0.637, Y, f + 0.085, 0.255, H, 0.087, paint)
             }
@@ -1236,43 +1225,28 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
   pavement.name = 'Quay and lane'
   pavement.receiveShadow = true
   scene.add(pavement)
-  // A little straw, fallen autumn foliage, shells and grit collect by the walls.
+  // A little straw, shells and grit collect by the walls.
   yield
-  for (let i = 0; i < 2661; i++) {
+  for (let i = 0; i < 1400; i++) {
     let x = R(-34, 34),
       z = R(0.14, 6.27)
-    if (i < 1600) {
+    if (i < 850) {
       x = pick([-1, 1]) * (3.98 - R() ** 1.9 * 3.98)
       z = R(5.72, 34.5)
     }
-    const a = R(0.021, 0.089),
-      b = a * R(0.19, 0.66),
+    const a = R(0.012, 0.045),
+      b = a * R(0.12, 0.5),
       t = R(0, 6.283)
     const p = (u, v, h) => [x + u * cos(t) - v * sin(t), h, z + v * cos(t) + u * sin(t)]
-    const c = pick([0xe7b759, 0x96371f, 0xcf8839, 0x6a5541, 0xbb9753, 0xb9a481, 0x955128, 0x6b4529])
-    // The vertices of a leaf share a pivot. Light gusts lift one edge
-    // first, then send it tumbling down the ruts.
-    const pivot = [x, z, x, z, x, z, x, z]
-    if (a > 0.048 && i % 3 === 0) {
-      const stem = p(-a, 0, 0.011), tip = p(a, 0, 0.018), ridge = p(0, 0, 0.023)
-      for (const side of [-1, 1]) {
-        const lobe = p(-a * 0.34, b * side, 0.011)
-        const corner = p(a * 0.44, b * side * 0.77, 0.009)
-        face('scatter', c, stem, lobe, corner, ridge, [0.57, 1.16, 0.82, 1.04], pivot)
-        face('scatter', c, ridge, corner, tip, tip, [1.12, 0.81, 0.93, 0.93], pivot)
-      }
-      continue
-    }
-    face(
-      'scatter',
-      c,
-      p(-a, 0, 0.008),
-      p(0, b, 0.018),
-      p(a, 0, 0.011),
-      p(0, -b, 0.013),
-      [0.8, 1.24, 0.92, 0.58], pivot,
-    )
+    // The corners share a pivot, so that a gust tumbles each bit whole.
+    waresFrame.face(p(-a, 0, 0.008), p(0, b, 0.014), p(a, 0, 0.01), p(0, -b, 0.011),
+      pick([0xc9a45f, 0x8f7350, 0x6a5541, 0xbb9753, 0xb9a481, 0x6b4529]), 'scatter', [x, z], [0.8, 1.2, 0.92, 0.58])
   }
+  // Leaves blown in from the gardens lie against the walls of the lane, and
+  // thinly along the quay.
+  for (let i = 0; i < 26; i++)
+    against(waresFrame, (i % 2 ? 1 : -1) * 3.9, 6.8 + 2.15 * (i >> 1), i % 2 ? -PI / 2 : PI / 2, 34, R, { long: 2.1, out: 0.9 })
+  for (let i = 0; i < 170; i++) fallenLeaf(waresFrame, R(-34, 34), 0.004, R(0.14, 6.27), R)
   waresFrame.complete()
   if (!cargo) placeCargo(scene, loads)
   yield

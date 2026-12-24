@@ -169,7 +169,7 @@ function goodsOf(trade, R, street, lot) {
       break
     case 'woodmonger':
       list.push({ kind: 'billets', r: 0.75, h: 0.9, wall: 0.95, depth: 0.35, reach: 0.8, face: 0 })
-      for (let i = 0; i < 2; i++) list.push({ kind: 'faggot', r: 0.22, h: 1.05, tilt: PI / 2, along: true, depth: 0.25, reach: 0.5 })
+      for (let i = 0; i < 2; i++) list.push({ kind: 'faggot', r: 0.16, h: 1.0, tilt: PI / 2, along: true, depth: 0.25, reach: 0.5 })
       break
     case 'chandler':
       list.push({ kind: 'crate', r: 0.3 + 0.06 * R(), h: 0.55 + 0.2 * R() }, { kind: 'crate', r: 0.28, h: 0.5 })

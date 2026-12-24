@@ -30,6 +30,7 @@ import { furnishSteps, roomTypes } from './interiors.js'
 import { parish, cross, pulpit } from './landmarks.js'
 import { grove } from './grove.js'
 import { cart, stall } from './goods.js'
+import { fallenLeaf } from './leaf-fall.js'
 import { sign, fires, windowLight } from './effects.js'
 const { PI, sin, cos, abs, hypot, floor } = Math
 const sides = [-1, 1],
@@ -680,7 +681,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     yield
   }
   // Gravel, bruised leaves and straw gather where foot traffic is lighter.
-  const litter = rng(seed + 734)
+  const litter = rng(seed + 734), fallen = rng(seed + 735)
   for (let i = 0; i < (house || yard ? 0 : urban ? 6740 : 1930); i++) {
     if (i % 1100 === 0) yield
     const span = urban ? 7.82 : id === 'edge' ? 4.74 : 3.8
@@ -692,19 +693,19 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       len = litter() ** 2
     const size = 0.013 + len * 0.058
     if (i % 3 === 0 || (yard && i % 4 === 0)) {
-      b.local(x, -0.006, z, rot, () => {
-        const leaf = i % 4 === 0 || (i >= 1930 && i % 7 === 1)
-        const w = leaf ? 0.52 : 0.045
-        b.face(
-          [-size, 0, -size * w],
-          [size, 0.005, -size * w * 0.47],
-          [size, 0.006, size * w * 0.56],
-          [-size, 0.008, size * w],
-          i % 2 ? 0x9b5726 : 0xc78d3f,
-          leaf ? 'scatter' : 'base',
-          leaf ? [0, 0] : undefined,
-        )
-      })
+      if (i % 4 === 0 || (i >= 1930 && i % 7 === 1)) fallenLeaf(b, x, -0.006, z, fallen)
+      else
+        b.local(x, -0.006, z, rot, () => {
+          const w = 0.045
+          b.face(
+            [-size, 0, -size * w],
+            [size, 0.005, -size * w * 0.47],
+            [size, 0.006, size * w * 0.56],
+            [-size, 0.008, size * w],
+            i % 2 ? 0x9b5726 : 0xc78d3f,
+            'base',
+          )
+        })
     } else if (i % (i >= 1930 ? 23 : 7) === 0) {
       b.ball(
         x,

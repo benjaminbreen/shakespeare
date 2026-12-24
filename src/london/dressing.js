@@ -13,7 +13,9 @@ import * as T from 'three'
 import { Frame, texture, heap } from '../places/craft.js'
 import { doorway as door } from '../places/building.js'
 import { sign, devices } from '../places/effects.js'
-import { ivyBush } from '../places/goods.js'
+import { bush as ivyBush } from '../places/climber.js'
+import { faggot, rick } from '../places/fuel.js'
+import { placed } from '../places/stem.js'
 import { castAsOne } from '../world/chunks.js'
 import { rng } from '../world/random.js'
 import { mark, fronted } from '../things/labels.js'
@@ -365,9 +367,10 @@ export function dressing(cell) {
   // Open ground beside the road: a laystall, a cart, a well.
   yards(b, segs, houses, ground, inCell, bank, R, cx, cz)
 
-  // One swinging painted board where the draw calls allow.
+  // One swinging painted board where the draw calls allow. A tavern's bush has
+  // its own skin, which does not cost the tavern its board.
   const inn = houses.find((H) => H.trade === 'inn' || H.trade === 'tavern')
-  if (inn && b.bins.size + !b.bins.has('wood') + !b.bins.has('base') <= 5) {
+  if (inn && b.bins.size - b.bins.has('ivy') + !b.bins.has('wood') + !b.bins.has('base') <= 5) {
     const device = [4, 7, 3, 2, 5, 6][floor(inn.r() * 6) % 6]
     const skin = 'device' + device
     if (boards.has(device)) b.material(skin, boards.get(device))
@@ -580,7 +583,10 @@ function bush(b, x, z0, r) {
   b.beam([x, y, z0], [x, y + 0.05, z1 + 0.08], 0.055, 0.055, 0x6b5440)
   b.beam([x, y - 0.42, z0 + 0.03], [x, y, z0 + 0.55], 0.035, 0.035, 0x6b5440)
   b.box(x, y - 0.18, z0 + 0.02, 0.09, 0.6, 0.02, iron, null, 'base')
-  ivyBush(b, x, y + 0.015, z1, r)
+  // An older bush drew this many numbers, on which the rest of the house hangs.
+  const seed = floor(r() * 1e6)
+  for (let i = 0; i < 544; i++) r()
+  ivyBush(b, x, y + 0.015, z1, seed)
 }
 
 // A board hung from an iron bracket, painted with a plain device in the
@@ -730,26 +736,12 @@ function butt(b, u, y, z0, r) {
 
 function firewood(b, u, y, z0, r) {
   mark(b, u, y + 0.4, z0 + 0.3, 0.6, things.billets)
-  const l = 1.1 + r() * 0.3, hgt = 0.55 + r() * 0.35, z = z0 + 0.27
-  // The stack, faced with the ends of split billets: close-laid, of all
-  // sizes, some standing out farther than others, the older ones grey.
-  b.box(u, y + hgt / 2 - 0.03, z - 0.02, l, hgt, 0.4, 0x3d2f22)
-  const own = rng(Math.floor(r() * 1e9))
-  const ends = [0xb68d60, 0xa57c50, 0xc19c6e, 0x94704a, 0x8d7a62, 0xaa8a5e]
-  const rows = Math.round(hgt / 0.115), across = Math.round(l / 0.128)
-  for (let row = 0; row < rows; row++)
-    for (let i = 0; i < across - (row % 2); i++) {
-      const size = 0.056 + own() * 0.014, out = 0.03 + own() * 0.05
-      const xx = u - l / 2 + (i + 0.5 + (row % 2) * 0.5) * (l / across) + (own() - 0.5) * 0.02
-      b.cyl(xx, y + 0.03 + row * (hgt / rows) + own() * 0.014, z + 0.18 + out / 2, size, size, out, ends[Math.floor(own() * ends.length)], own() < 0.45 ? 4 : own() < 0.5 ? 5 : 7, [PI / 2, own() * 6, 0])
-    }
-  // A few bound faggots of brushwood leant on the end.
+  const l = 1.1 + r() * 0.3, hgt = 0.55 + r() * 0.35, seed = floor(r() * 1e9)
+  b.local(u, y, z0 + 0.29, 0, () => rick(b, { long: l, high: hgt, deep: 0.44, seed }))
+  // A faggot or two of brushwood leant on the end.
   if (r() < 0.7)
-    for (let i = 0; i < 2; i++) {
-      const x = u + l / 2 + 0.15 + i * 0.12
-      b.rod([x, y - 0.02, z + 0.2], [x - 0.05, y + 0.95, z - 0.05], 0.12, 0x7c6644, 7)
-      b.cyl(x - 0.025, y + 0.45, z + 0.08, 0.13, 0.13, 0.04, 0x5a4a30, 7, [0.25, 0, 0])
-    }
+    for (let i = 0; i < 1 + (seed % 2); i++)
+      placed(b, u + l / 2 + 0.16 + i * 0.2, y - 0.03, z0 + 0.36 - i * 0.05, [-0.24, i * 0.3, 0.05], () => faggot(b, 0.95, 0.115, seed + i))
 }
 
 function barrow(b, u, y, z0, r) {

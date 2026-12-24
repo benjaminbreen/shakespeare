@@ -5,7 +5,7 @@ import { orchard, cole, turnips } from './produce.js'
 export { fish } from './produce.js'
 import { fabric } from './line-cloth.js'
 import { rng } from '../motion.js'
-import { mul } from '../rose/fabric.js'
+import { bush } from './climber.js'
 import { tint } from '../players/geometry.js'
 import { mark } from '../things/labels.js'
 import { foods, wares } from '../things/catalogue.js'
@@ -457,65 +457,6 @@ export function garland(b, x, y, z, seed, clock) {
   b.cyl(x, end[1] - 0.01, z, 0.046, 0.045, 0.024, 0xad5530, 7)
 }
 
-// One ivy leaf of about length l at p, hanging along t and turned out
-// along n. It is folded at the midrib and has two side lobes.
-function ivyLeaf(b, p, n, t, l, c, shade) {
-  const s = [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]]
-  const k = l / (Math.hypot(...s) || 1)
-  const at = (along, across, out = 0) =>
-    [0, 1, 2].map((i) => p[i] + t[i] * along * l + s[i] * across * k + n[i] * out * l)
-  const stem = at(-0.42, 0), mid = at(0.02, 0, 0.13), tip = at(0.62, 0)
-  for (const side of sides) {
-    const ear = at(-0.36, side * 0.34), lobe = at(0.08, side * 0.56), notch = at(0.17, side * 0.27)
-    b.face(mid, stem, ear, lobe, c, 'base', null, shade)
-    b.face(mid, lobe, notch, tip, side > 0 ? c : mul(c, 1.13), 'base', null, shade)
-  }
-}
-
-// The bush that was the sign of drink for sale: ivy tied at the stalks to
-// hang from a pole, its head heavier on one side. y is the underside of the
-// pole. The leaves are cut shapes in the plain skin, so a bush adds no draw
-// to the cell that holds it. The shape is invented; see
-// london/notes/street-furniture.md.
-export function ivyBush(b, x, y, z, r, size = 1) {
-  const green = [0x2f4a22, 0x3b5928, 0x4a6b2e, 0x35522a, 0x58752f]
-  const dry = [0x7c6a2e, 0x8a5a28, 0x6b5030]
-  const lean = (r() - 0.5) * 0.09
-  const cx = x + lean, cy = y - 0.37 * size
-  // The dark heart, where no light comes through.
-  for (const [u, v, w, d] of [[0, 0.03, 0.01, 0.31], [0.07, -0.08, 0.02, 0.23], [-0.06, 0.09, -0.03, 0.2]])
-    b.oval(cx + u * size, cy + v * size, z + w * size, d * size, d * size * 1.1, d * size, 0x1d2b16, [0.3, r() * 3, 0.2])
-  const n = 76
-  for (let i = 0; i < n; i++) {
-    const k = (i + 0.5) / n
-    const up = 1 - 2 * k, ring = Math.sqrt(1 - up * up), a = i * 2.39996 + r() * 0.7
-    const out = [ring * Math.cos(a), up, ring * Math.sin(a)]
-    // Narrow at the binding, full below, with sprigs standing proud.
-    const reach = (0.19 + 0.085 * r() + (i % 17 === 0 ? 0.085 : 0)) * size
-    const wide = (1 - 0.45 * Math.max(0, up)) * (out[0] * lean > 0 ? 1.14 : 0.94)
-    const p = [cx + out[0] * reach * wide, cy + out[1] * reach * 1.12, z + out[2] * reach * wide]
-    // Leaves hang tip down, a little out from the bunch.
-    const t = [out[0] * 0.55 + (r() - 0.5) * 0.7, -0.8 + (r() - 0.5) * 0.5, out[2] * 0.55 + (r() - 0.5) * 0.7]
-    const len = Math.hypot(...t)
-    const d = (t[0] * out[0] + t[1] * out[1] + t[2] * out[2]) / len
-    const face = out.map((v, j) => v - (d * t[j]) / len)
-    const fl = Math.hypot(...face) || 1
-    const c = i % 13 === 5 ? pick(r, dry) : pick(r, green)
-    const low = 0.78 + 0.22 * Math.max(0, up)
-    ivyLeaf(b, p, face.map((v) => v / fl), t.map((v) => v / len), (0.094 + 0.038 * r()) * size, c, [low, low, 1.08, 1.08])
-  }
-  // The stalks come together at the binding, which is corded to the pole.
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.05 + r()
-    b.rod([x + 0.015 * cos(a), y - 0.04, z + 0.015 * sin(a)],
-      [cx + 0.14 * size * cos(a), cy + 0.04 * size * (i % 3), z + 0.14 * size * sin(a)], 0.009, 0x57422a, 4)
-    if (i < 3)
-      b.rod([x + 0.012 * cos(a), y - 0.05, z + 0.012 * sin(a)],
-        [x + 0.075 * cos(a * 2), y + 0.07 + 0.03 * r(), z + 0.04 * sin(a * 2)], 0.007, 0x57422a, 4)
-  }
-  for (const dy of [-0.075, -0.045, -0.015]) b.cyl(x, y + dy, z, 0.042, 0.042, 0.022, 0xb59462, 8)
-}
-
 // A bush of ivy over the serving ledge. The sill and both brackets sit
 // against the wall, leaving the doorway and centre of the casement clear.
 export function aleWindow(b, x, y, w, z, seed) {
@@ -543,13 +484,6 @@ export function aleWindow(b, x, y, w, z, seed) {
     const u = -side * len * 0.41
     b.rod([u, 1.397, -0.08], [u, 1.397, 0.391], 0.023, iron, 5)
     b.rod([u, 1.404, 0.36], [u, 1.182, 0.36], 0.009, hemp, 5)
-    for (let j = 0; j < 42; j++) {
-      const a = j * 2.4, rad = 0.127 + r() * 0.113
-      const dx = cos(a), dz = sin(a)
-      const y = 1.277 - r() * 0.246
-      const point = (t, v) => [u + dx * t - dz * v, y - t * 0.73, 0.359 + dz * t + dx * v]
-      b.face(point(rad, -0.086), point(rad, 0.086), point(0.031, 0.076), point(0.031, -0.076),
-        pick(r, [0x687831, 0x829441, 0x56734c, 0x516032, 0xad732a]), 'ivy', [1, 1], [0.74, 1, 0.76, 0.67])
-    }
+    bush(b, u, 1.24, 0.36, seed, 0.72)
   })
 }

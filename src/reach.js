@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Frame, breeze, timber } from './places/craft.js'
 import { building } from './places/building.js'
+import { pile } from './places/fuel.js'
 import { floatHull, level as water, wakes, registerHull, hulls } from './thames-water.js'
 import { moorings, wildfowl } from './london/river-life.js'
 import { gustGLSL } from './world/air.js'
@@ -700,24 +701,31 @@ export function westernBarge(underway = false) {
     }
     for (const z of [0.5, 4.98]) m.quad([-1.62, 0.5, z], [1.62, 0.5, z], [0, y + 0.05, z], [0, y + 0.05, z], cloth[1])
   } else {
-    // Cleft billets stacked crosswise: a solid stack with the end grain
-    // showing, then faggots of brushwood bound in two places.
+    // Cleft billets stacked crosswise, the split ends out on both faces, then
+    // faggots of brushwood bound in two places. This mesh has flat paint only,
+    // so the stack is drawn here from the plan of the shared one.
+    const bark = [0x5e4d3b, 0x6f5d48, 0x4f4032], cut = [0xb08e64, 0x9c7c58, 0xa38460, 0x8d7a62]
     for (const [z0, z1] of [[-4.6, -3.4], [-2.7, -1.5]]) {
       const zc = (z0 + z1) / 2
-      m.box(0, 0.05, zc, 2.7, 1.05, z1 - z0 - 0.05, 0x6e5438)
-      for (let row = 0; row < 4; row++)
-        for (let i = -5; i <= 5; i++) {
-          const x = i * 0.25 + (row % 2) * 0.12, y = 0.18 + row * 0.25
-          if (Math.abs(x) > 1.25) continue
-          for (const z of [z0 - 0.001, z1 + 0.001])
-            m.quad([x - 0.1, y - 0.1, z], [x + 0.1, y - 0.1, z], [x + 0.1, y + 0.1, z], [x - 0.1, y + 0.1, z], (i + row) % 3 ? 0xb08e64 : 0x9c7c58)
+      m.box(0, 0.05, zc, 2.4, 0.9, z1 - z0 - 0.12, 0x2f261d)
+      for (const [i, q] of pile(2.7, 1.25, { seed: 5 - Math.round(z0), staked: true, coarse: 2 }).entries()) {
+        const out = 0.05 * ((i * 0.618) % 1), at = ([u, v], z) => [q.x - 1.35 + u, 0.05 + q.y + v, z]
+        for (const [j, p] of q.pts.entries()) {
+          const next = q.pts[(j + 1) % q.pts.length]
+          for (const z of [z0 - out, z1 + out]) m.tri(at(q.heart, z), at(p, z), at(next, z), cut[(i + (j === 1)) % 4])
+          if (q.open) m.quad(at(p, z0 - out), at(next, z0 - out), at(next, z1 + out), at(p, z1 + out), q.bark[j] ? bark[i % 3] : cut[(i + 1) % 4])
         }
-      m.box(0, 1.1, zc, 2.3, 0.18, z1 - z0 - 0.2, 0x7a5e40)
+      }
     }
     for (let i = 0; i < 9; i++) {
       const x = (i % 3) * 0.95 - 0.95, z = 3.4 + Math.floor(i / 3) * 0.05, y = 0.27 + Math.floor(i / 3) * 0.34
-      m.rod([x, y, z - 0.9], [x, y, z + 0.9], 0.2, i % 2 ? 0x6e5a3a : 0x7d6844, 0.18, 5, true)
-      for (const d of [-0.55, 0.55]) m.rod([x, y, z + d], [x, y, z + d + 0.05], 0.21, 0x9a8458, 0.21, 5)
+      m.rod([x, y, z - 0.8], [x, y, z + 0.8], 0.15, 0x3d3226, 0.15, 5)
+      for (let j = 0; j < 9; j++) {
+        const a = j * 0.7 + i, b = a + 0.3 * Math.sin(j * 5 + i), far = 0.16 + 0.03 * Math.sin(j * 3)
+        m.rod([x + far * Math.cos(a), y + far * Math.sin(a), z - 0.88 - 0.06 * (j % 3)],
+          [x + far * Math.cos(b), y + far * Math.sin(b), z + 0.9 + 0.05 * (j % 4)], 0.045, [0x6e5a3a, 0x7d6844, 0x5a4833][j % 3], 0.03, 3)
+      }
+      for (const d of [-0.55, 0.55]) m.rod([x, y, z + d], [x, y, z + d + 0.05], 0.225, 0x9a8458, 0.225, 7)
     }
   }
   lantern(m, 0.95, 6.6, 0.7)
