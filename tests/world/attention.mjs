@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { conversation } from '../../src/town/attention.js'
-import { Vector3 } from 'three'
+import { Object3D, Vector3 } from 'three'
 import { roll } from '../../src/people.js'
 import { makePerson } from '../../src/players.js'
 import { courtPerson } from '../../src/houses/costumes.js'
 import { makeRoom, reserved } from '../../src/houses/space.js'
 import { faceVisitor, notice } from '../../src/players/attention.js'
 import { road, walkTo } from '../../src/town/road.js'
-import { DT } from '../../src/lab/encounter.js'
+import { DT, figure } from '../../src/lab/encounter.js'
+import { pose, bookStack } from '../../src/lab/performance.js'
 
 const profile = roll.find((d) => d.kind === 'will')
 const will = makePerson(profile.kind, profile.slot, profile)
@@ -98,4 +99,23 @@ assert(hero.attention.weight > 0.99 && hero.attention.pitch > 0.15)
 other.root.visible = false
 for (let i = 0; i < 120; i++) attend(figures[0], walker, 3 + i * DT, DT)
 assert(!hero.attention)
-console.log('Eye lines, walls, post clearance, halberd and street spacing passed.')
+
+// Kit checks the books while waiting. When Will approaches he should
+// break off the glance and keep his attention on Will.
+const kit = roll.find((d) => d.name === 'Kit')
+const actor = makePerson(kit.kind, kit.slot, kit)
+const state = figure(kit, 1, 0, 0, 0)
+const f = { actor, books: bookStack(), body: {}, shadow: new Object3D(), soles: [{}, {}] }
+actor.spine.add(f.books)
+for (let i = 0; i < 720 && actor.head.rotation.x < 0.31; i++) {
+  state.clock += DT
+  pose(f, state)
+}
+assert(actor.head.rotation.x >= 0.31)
+for (let i = 0; i < 180; i++) {
+  state.clock += DT
+  notice(actor, will, 0, 0.62, 1.1, 0, DT)
+  pose(f, state)
+  if (i > 35) assert(actor.head.rotation.x < 0.2 && actor.head.rotation.y > 0.12)
+}
+console.log('Eye lines, books, walls, post clearance, halberd and street spacing passed.')

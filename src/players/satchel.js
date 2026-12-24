@@ -27,15 +27,14 @@ for (const x of [-1, 1]) for (const y of [-1.1, 1]) for (const z of [-1, 1]) cor
 // Where the strap takes the weight, at the two ends of the top edge.
 const rings = [new Vector3(-0.105, 0.085, 0), new Vector3(0.105, 0.085, 0)]
 
-const substeps = 5
 // A bag of books and papers against leather and wool. Mass is 1.
-const inertia = 1 / 0.0068
+const inertia = 1 / 0.013
 const give = 0.0011, // stretch of the strap, metres for each newton
-  rub = 0.36,
+  rub = 0.15,
   // He starts, stops and jumps several times harder than a man can. The bag
   // feels this much of it, level and upright; the rest carries it along.
-  level = 0.36,
-  rise = 0.32
+  level = 0.34,
+  rise = 0.33
 
 const scratch = { a: V(), b: V(), c: V(), d: V(), e: V(), f: V(), g: V(), n: V(), r: V(), q: Q(), k: Q() }
 const up = new Vector3(0, 1, 0)
@@ -62,7 +61,7 @@ const frame = () => ({
 })
 
 function begin(actor) {
-  const { satchel, strapEnds } = actor
+  const { satchel } = actor
   const restP = satchel.position.clone(),
     restQ = Q().setFromEuler(satchel.rotation)
   // The strap goes up over the far shoulder. The hooks stand for the points
@@ -85,9 +84,8 @@ function begin(actor) {
     x: V(), v: V(), q: Q(), w: V(), xp: V(), qp: Q(),
     now: frame(), was: frame(), mid: frame(),
     hipV: V(), hipW: V(), rootAt: V(), rootV: V(), lastV: V(),
-    flap: 0, flapV: 0, pen: [0, 0, 0, 0], slack: [0, 0], slackV: [0, 0],
+    flap: 0, flapV: 0, pen: [0, 0, 0, 0],
     knock: 0, live: false,
-    ends: strapEnds?.map((e) => ({ ...e, length: e.ring.clone().applyQuaternion(restQ).add(restP).distanceTo(e.root) })),
   }
 }
 
@@ -99,8 +97,6 @@ function place(b, f) {
   b.w.set(0, 0, 0)
   b.flap = b.flapV = b.knock = 0
   b.pen.fill(0)
-  b.slack.fill(0)
-  b.slackV.fill(0)
 }
 
 // Move and turn the body by a push p at arm r from its middle.
@@ -168,7 +164,12 @@ function solve(b, h, o) {
   b.v.x = o.flow.x + (b.v.x - o.flow.x) * drag
   b.v.y *= drag
   b.v.z = o.flow.z + (b.v.z - o.flow.z) * drag
-  b.w.multiplyScalar(exp(-(4 + 1.3 * o.drag) * h))
+  // The strap wraps around the doublet. Damp the slip against the hip
+  // at the bag's centre, including the hip's motion through a turn.
+  a.copy(b.restP).applyQuaternion(f.hipQ)
+  c.crossVectors(b.hipW, a).add(b.hipV).sub(b.v)
+  b.v.addScaledVector(c, 1 - exp(-o.friction * h))
+  b.w.lerp(b.hipW, 1 - exp(-33 * h))
   b.x.addScaledVector(b.v, h)
   turnBy(b.q, b.w.x * h, b.w.y * h, b.w.z * h)
 
@@ -189,9 +190,9 @@ function solve(b, h, o) {
   // to be twisted either.
   a.copy(b.restP).applyQuaternion(f.hipQ).add(f.hipP).sub(b.x)
   const gone = a.length()
-  if (gone > 0.07) b.x.addScaledVector(a, max(260 * (gone - 0.07) * h * h, gone - 0.31) / gone)
+  b.x.addScaledVector(a, max(92 * h * h, 1 - 0.16 / max(0.001, gone)))
   q.copy(f.hipQ).multiply(b.restQ).multiply(scratch.k.copy(b.q).invert())
-  const twist = (q.w < 0 ? -2 : 2) * 85 * h * h
+  const twist = (q.w < 0 ? -2 : 2) * 432 * h * h
   turnBy(b.q, q.x * twist, q.y * twist, q.z * twist)
   // The hips and trunk, then each thigh as it swings.
   q.copy(f.hipQ).invert()
@@ -230,10 +231,15 @@ function solve(b, h, o) {
       contact(b, r, n.copy(up), depth, a.set(0, 0, 0), h)
     }
 
+  // A collision can lift one corner in a single step. The two rings
+  // limit that twist and keep the resulting spin from feeding back.
+  const rest = scratch.k.copy(f.hipQ).multiply(b.restQ)
+  const angle = b.q.angleTo(rest)
+  if (angle > 0.36) b.q.slerp(rest, 1 - 0.36 / angle)
   b.v.copy(b.x).sub(b.xp).divideScalar(h)
   q.copy(b.qp).invert().premultiply(b.q)
   const s = (q.w < 0 ? -2 : 2) / h
-  b.w.set(q.x * s, q.y * s, q.z * s)
+  b.w.set(q.x * s, q.y * s, q.z * s).sub(b.hipW).clampLength(0, 4.2).add(b.hipW)
   // The strap creaks: it takes a little out of the bounce.
   if (taut === 2) {
     n.copy(f.hook[0]).add(f.hook[1]).multiplyScalar(0.5).sub(b.x).normalize()
@@ -242,7 +248,7 @@ function solve(b, h, o) {
   }
 }
 
-const o = { g: 9.81, drag: 0.5, ground: -1e9, flow: V() }
+const o = { g: 9.81, drag: 0.5, ground: -1e9, flow: V(), friction: 10, air: false }
 const deltaP = V(), deltaQ = Q()
 
 // Move the bag on by dt, and set the bones of the bag, its flap, its quill
@@ -254,7 +260,7 @@ const deltaP = V(), deltaQ = Q()
 //   hand    0 to 1, how firmly his own hand has hold of the bag
 export function hang(actor, dt, { ground = -1e9, fall = 0, water = null, hand = 0 } = {}) {
   if (!actor.satchel) return null
-  const { satchel, spine } = actor
+  const { satchel } = actor
   let b = actor.bag
   if (!b) b = actor.bag = begin(actor)
   const loose = S.motion.satchel
@@ -263,15 +269,19 @@ export function hang(actor, dt, { ground = -1e9, fall = 0, water = null, hand = 
     askedQ = deltaQ.copy(satchel.quaternion)
   frames(actor, b.now)
   const f = b.now
-  for (let i = 0; i < 2; i++) f.hook[i].copy(b.hooks[i]).applyQuaternion(f.chestQ).add(f.hipP)
+  const support = scratch.q.slerpQuaternions(f.hipQ, f.chestQ, 0.74)
+  for (let i = 0; i < 2; i++) f.hook[i].copy(b.hooks[i]).applyQuaternion(support).add(f.hipP)
   const jump = b.live ? f.hipP.distanceTo(b.was.hipP) : Infinity
-  if (!(dt > 0 && dt < 0.2) || jump > 0.9) {
+  const moved = !(dt > 0 && dt < 0.2) || jump > 0.9
+  const reversed = !moved && abs(f.hipQ.dot(b.was.hipQ)) < 0.92
+  const reset = moved || reversed
+  if (reset) {
     // Set down somewhere else: he arrives with the bag hanging still.
     place(b, f)
     copyFrame(b.was, f)
     b.live = true
     b.hipV.set(0, 0, 0)
-    dt = 1 / 60
+    if (moved) dt = 1 / 60
   }
   const was = b.was, mid = b.mid
   b.hipV.copy(f.hipP).sub(was.hipP).divideScalar(dt)
@@ -287,17 +297,26 @@ export function hang(actor, dt, { ground = -1e9, fall = 0, water = null, hand = 
   const root = scratch.a.copy(actor.root.position).multiplyScalar(f.k)
   const pace = scratch.b.copy(root).sub(b.rootAt).divideScalar(dt)
   b.rootAt.copy(root)
-  if (jump <= 0.9) {
-    const along = 1 - min(1, level * max(1, loose)), lift = 1 - min(1, rise * max(1, loose))
+  o.air = !!fall && !wet
+  // As he brakes the bag slips forward around his hip. In flight it
+  // lifts clear of the coat and loses less of its momentum to friction.
+  const brake = reset ? 0 : clamp((Math.hypot(b.rootV.x, b.rootV.z) - Math.hypot(pace.x, pace.z)) / (24 * dt), 0, 1)
+  // The back of the bag rides with the turning pelvis between strides.
+  // Let it slip when he brakes or leaves the ground.
+  o.friction = o.air ? 6 : 11 - 7 * brake
+  if (!reset) {
+    const along = 1 - min(1, (level + 0.37 * brake) * max(1, loose)), lift = 1 - min(1, rise * max(1, loose))
     b.v.x += along * clamp(pace.x - b.rootV.x, -4, 4)
     b.v.z += along * clamp(pace.z - b.rootV.z, -4, 4)
     // In the air both of them fall, he the faster.
-    b.v.y += fall && !wet ? lift * (pace.y - b.rootV.y) : clamp(lift * (pace.y - b.rootV.y), -5, 5)
-    if (fall && !wet) o.g *= 1 - lift
+    b.v.y += o.air ? lift * (pace.y - b.rootV.y) : clamp(lift * (pace.y - b.rootV.y), -5, 5)
+    if (o.air) o.g *= 1 - lift
     b.rootV.copy(pace)
-  } else b.rootV.set(0, 0, 0)
+  } else if (reversed) b.rootV.copy(pace).clampLength(0, 8)
+  else b.rootV.set(0, 0, 0)
   b.lastV.copy(b.v)
   b.hit = 0
+  const substeps = max(3, Math.ceil(dt * 300))
   const h = dt / substeps
   for (let i = 1; i <= substeps; i++) {
     const t = i / substeps
@@ -332,7 +351,10 @@ export function hang(actor, dt, { ground = -1e9, fall = 0, water = null, hand = 
     b.w.multiplyScalar(slow)
   }
   flutter(actor, b, dt, loose)
-  if (b.ends) follow(actor, b, dt)
+  // A sudden reversal changes his heading but can leave him running.
+  // Resume from the new velocity so the next frame sees no false start.
+  if (reversed) b.v.add(b.rootV)
+  fitStrap(actor)
   return b
 }
 function copyFrame(to, from) {
@@ -355,12 +377,12 @@ function flutter(actor, b, dt, loose) {
   pull.y -= o.g
   pull.clampLength(0, 70).applyQuaternion(scratch.q.copy(b.q).invert())
   const { flap } = actor
-  const n = 3
+  const n = max(2, Math.ceil(dt * 180))
   for (let i = 0; i < n; i++) {
     const h = dt / n
     // Outward is -z, and down is -y along the leather.
-    const swing = 7.5 * (-pull.z * cos(b.flap) + pull.y * sin(b.flap)) - 26 * b.flap
-    b.flapV = (b.flapV + swing * h) * exp(-7 * h)
+    const swing = (o.air ? 12.5 : 3) * (-pull.z * cos(b.flap) + pull.y * sin(b.flap)) - 82 * b.flap
+    b.flapV = (b.flapV + swing * h) * exp(-14 * h)
     b.flap += b.flapV * h
     if (b.flap < 0) {
       b.flap = 0
@@ -370,8 +392,8 @@ function flutter(actor, b, dt, loose) {
       b.flapV *= -0.1
     }
     for (let j = 0; j < 2; j++) {
-      const want = clamp((j ? 0.016 * pull.x : -0.016 * pull.z), -0.3, 0.3)
-      b.pen[2 + j] += (900 * (want - b.pen[j]) - 13 * b.pen[2 + j]) * h
+      const want = clamp((j ? 0.005 * pull.x : -0.005 * pull.z), -0.12, 0.12)
+      b.pen[2 + j] += (640 * (want - b.pen[j]) - 35 * b.pen[2 + j]) * h
       b.pen[j] = clamp(b.pen[j] + b.pen[2 + j] * h, -0.4, 0.4)
     }
   }
@@ -382,44 +404,58 @@ function flutter(actor, b, dt, loose) {
   }
 }
 
-// Each end of the strap goes with the bag, and the leather between it and
-// the body bows out when there is some to spare, or where the hip is in
-// its way. Every end has two bones on the chest: the end, and the bow.
-function follow(actor, b, dt) {
-  const { satchel, spine } = actor
-  const chest = scratch.q.copy(spine.quaternion).invert()
-  b.ends.forEach((e, i) => {
-    // The end of the strap, now, in the frame of the chest.
-    const at = scratch.a.copy(e.ring).applyQuaternion(satchel.quaternion).add(satchel.position).applyQuaternion(chest)
-    e.end.position.copy(at)
-    const whole = e.length, now = at.distanceTo(e.root)
-    const spare = clamp(whole - now, 0, 0.12)
-    const bow = sqrt(0.375 * spare * max(0.05, now))
-    b.slackV[i] += (240 * (bow - b.slack[i]) - 17 * b.slackV[i]) * dt
-    b.slack[i] = max(0, b.slack[i] + b.slackV[i] * dt)
-    // Outward from the trunk, and falling a little.
-    const mid = scratch.b.copy(at).add(e.root).multiplyScalar(0.5)
-    const n = scratch.n
-    const depth = trunk(b, scratch.c.copy(mid).addScaledVector(e.belly, 1), n)
-    if (!depth) n.set(mid.x, 0, mid.z).normalize()
-    // The bone carries a quarter of its travel to the middle of the leg.
-    e.bow.position.copy(e.bowHome).addScaledVector(n, 4 * (depth + 0.8 * b.slack[i]))
-    e.bow.position.y -= 2.2 * b.slack[i]
+// Measure along the fitted leather. The rows are closer together at the
+// shoulder and waist, so weighting by row number leaves a kink at each bend.
+export function bindStrap({ part, at, weigh }, spine, leather, { rows, columns, front, back }) {
+  const weights = []
+  const ends = rings.map((ring, side) => {
+    const start = side ? back : front, step = side ? 1 : -1
+    const tip = side ? rows - 1 : 0
+    const point = i => at(leather, i * columns + 6)
+    const base = point(start), home = point(tip)
+    const name = side ? 'back' : 'front'
+    const end = part(spine, home.x, home.y, home.z, 'Strap end ' + name)
+    const bow = part(spine, 0, 0, 0, 'Strap bow ' + name)
+    let last = base, length = 0
+    for (let i = start + step; i !== tip + step; i += step) {
+      const p = point(i)
+      length += last.distanceTo(p)
+      weights[i] = length
+      last = p
+    }
+    for (let i = start + step; i !== tip + step; i += step) {
+      const t = weights[i] / length
+      weights[i] = [[end, t], [bow, t * (1 - t)]]
+    }
+    const span = home.clone().sub(base)
+    return { ring, end, bow, base, home, span, axis: span.clone().normalize() }
   })
+  weigh(leather, i => weights[Math.floor(i / columns)])
+  return ends
 }
 
-// The two free legs of the strap, from the bag to where the leather lies
-// flat on the doublet. The strap is one ribbon of rows along a line of
-// `points`; `leg` says how many points each free leg takes in.
-export function strapWeights({ rows, columns, points, legs }) {
-  return (i) => {
-    const row = Math.floor(i / columns)
-    if (row >= rows) return null
-    const at = (row / (rows - 1)) * (points - 1)
-    const [front, back] = legs
-    const t = at < front ? at / front : at > points - 1 - back ? (points - 1 - at) / back : null
-    if (t == null) return null
-    // Straight from the body to the bag, plus the bow between.
-    return { leg: at < front ? 0 : 1, end: 1 - t, bow: t * (1 - t) }
+// A pull on either ring travels to the shoulder or round the ribs. Work
+// in the doublet's frame, including when the hips turn under the chest.
+// Use the same fit in the lab and after the bag has swung in the street.
+export function fitStrap({ satchel, strapEnds, spine }) {
+  const chest = scratch.q.copy(spine.quaternion).invert()
+  for (const { ring, end, bow, base, home, span, axis } of strapEnds) {
+    end.position.copy(ring).applyQuaternion(satchel.quaternion).add(satchel.position).applyQuaternion(chest)
+    const direction = scratch.a.copy(end.position).sub(base).normalize()
+    end.quaternion.setFromUnitVectors(axis, direction)
+    // Turn the width of the strip with the pull. Undo the sweep of the
+    // long axis about the end so the centre line stays taut.
+    bow.position.copy(span).applyQuaternion(end.quaternion).sub(span)
+    const move = scratch.b.copy(end.position).sub(home)
+    if (ring.x > 0) {
+      // The shoulder blade supports the leather as the bag comes in.
+      // A lifted bag gives it a little slack over the hollow of the back.
+      bow.position.z -= 0.9 * max(0, move.z) + 0.48 * clamp(move.y, 0, 0.075)
+    } else {
+      // The front length slides round the waist, close to the belt.
+      bow.position.x -= 1.25 * move.x
+      bow.position.y -= 0.83 * move.y
+      bow.position.z -= 0.8 * move.z
+    }
   }
 }

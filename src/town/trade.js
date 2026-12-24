@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { wares } from './wares.js'
-import { hold } from '../play/propModels.js'
+import { hold, support } from '../play/propModels.js'
 
 const { sin, cos, PI, abs, max, min, exp } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
@@ -322,7 +322,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     const handle = (l, x, y, z, lift, yaw = 0, roll = 0, mix = grip) => {
       if (mix <= 0.0001) return
       grasp(l, at(x, y, z), lift, yaw * l.d, roll * l.d, mix, cargo.quaternion)
-      const curl = sweep ? 1.01 : vessel ? 0.79 : drag ? 0.37 : 0.49
+      const curl = sweep ? 1.01 : vessel ? 0.79 : 0.49
       l.grasp?.(0.18 + mix * (curl - 0.18), 0.3 * (1 - mix), job === 'ballad' ? mix : 0)
     }
 
@@ -403,7 +403,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
           if (cup) handle(l, d * 0.015, 0.174, 0.006, 1.34, -0.882, -0.91, work * grip * (0.5 + 0.5 * offer))
         } else if (sheet) handle(l, d * 0.145, -0.048, 0, 1.922, -0.18, 0.097)
         else if (cup) handle(l, d * 0.013, 0.044, 0, 1.69, -0.214)
-        else handle(l, 0, -0.059, 0, 1.519, -0.23, 1.486)
+        else support(l, cargo, 0, -0.067, -0.002, 0.21, grip)
       }
       return
     }
@@ -411,7 +411,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     const lift = drag ? 0.084 * show + 0.066 * hit : 0.121 * show + 0.091 * hit
     cargo.position.set(
       0.023 * sway - 0.019 * air * show - 0.018 * swayStep,
-      0.212 + lift + 0.013 * sway + float,
+      (drag ? 0.269 : 0.212) + lift + 0.013 * sway + float,
       (drag || fruit ? 0.342 : 0.292) + reach + 0.071 * show - 0.041 * hit + advance + 0.086 * pass,
     )
     cargo.rotation.set(
@@ -426,26 +426,12 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       const release = d === air ? free : 0
       if (release) gesture(l)
       const mix = (1 - release) * grip
-      if (fruit) {
-        const support = d === air ? 0 : free
-        handle(
-          l,
-          d * (0.181 - 0.079 * support),
-          -0.007 - 0.069 * support,
-          0,
-          1.525,
-          -0.22,
-          0.413 + 0.92 * support,
-          mix,
-        )
-      } else if (drag) handle(l, d * 0.19, -0.082, 0, 1.524, -0.218, 0.779, mix)
-      else {
-        // When one hand calls to a passer-by, move the other underneath
-        // the roll of silk before releasing its outer end.
-        const support = d === air ? 0 : smooth(free, 0, 0.72)
-        handle(l, d * (0.18 - 0.123 * support), 0.033 - 0.106 * support,
-          -0.014 * support, 1.28 + 0.22 * support, -0.303, -0.662 + 2.02 * support, mix)
-      }
+      // Move the remaining hand under the centre before letting go with
+      // the other. Keep the fingers clear of the cloth hanging in front.
+      const shift = d === air ? 0 : smooth(free, 0, 0.72)
+      if (fruit) support(l, cargo, d * (0.119 - 0.1 * shift), -0.078, 0, 0.71 + 0.11 * shift, mix)
+      else if (drag) support(l, cargo, d * 0.15, -0.134, -0.009, 0.85, mix)
+      else support(l, cargo, d * (0.161 - 0.136 * shift), -0.073, -0.016, 0.92, mix)
     }
   }
   function dispose() {

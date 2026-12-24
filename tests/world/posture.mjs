@@ -43,6 +43,31 @@ for (const [stance, right] of Object.entries(expected))
     for (const l of a.limbs) assert(palm(a, l).y < 0.12, `${trade} still holds ${stance} on the move`)
   }
 
+// Both forearms should clear the front of a stout man's doublet.
+const broad = person(12345, 'Player', { stance: 'cross' })
+run(broad, 0, 2)
+for (const limb of broad.limbs) {
+  const arm = broad.spine.worldToLocal(limb.elbow.localToWorld(new Vector3(0, -0.18, 0)))
+  assert(arm.z > 0.21, 'Folded sleeve inside the doublet')
+}
+
+// A hand dropping from the chin has to travel nearly the length of
+// the torso. Check the whole move, even when speed changes in one tick.
+for (const stance of ['clasp', 'cross', 'behind', 'bothHips', 'chin']) {
+  const a = person(77151, 'Porter', { stance })
+  let last
+  for (let i = 0; i < 300; i++) {
+    const walk = i >= 60 && i < 125
+    a.update(i / 60, 1 / 60, walk ? 1.7 : 0, walk ? 'walk' : i < 200 ? 'idle' : 'talk')
+    const next = a.limbs.map((l) => palm(a, l))
+    for (const [j, p] of next.entries()) {
+      if (last) assert(last[j].distanceTo(p) < 0.1, `Abrupt arm movement in ${stance}`)
+      if (stance === 'behind') assert(Math.hypot(p.x, p.z) > 0.14, 'Hand moved through the hips')
+    }
+    last = next
+  }
+}
+
 // A load keeps its own hand.
 const laden = person(811, 'Maidservant', { carry: 'basket', stance: 'bothHips' })
 const empty = person(811, 'Maidservant', { carry: 'none', stance: 'bothHips' })

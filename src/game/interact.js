@@ -5,7 +5,7 @@ import { vitality } from '../world/vitality.js'
 // each key does.
 import { toggleSound } from '../sound.js'
 import { S, settings } from '../settings.js'
-import { G, $ } from './session.js'
+import { G, $, params } from './session.js'
 import { zoomBy } from './camera.js'
 import { styles } from './camera-styles.js'
 import { place } from './player.js'
@@ -41,39 +41,86 @@ export function nearby() {
   if (!mounted) roomOffers(offer,label,sm.swim || windowEntry || sm?.air || sm?.climb || sm?.grip)
   if (!windowEntry) rides(offer, !!choice)
   G.target = vitality.down || (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
-  if (document.body.classList.contains('swimming') !== !!sm.swim)
-    document.body.classList.toggle('swimming', !!sm.swim)
-  const item = G.props?.held || tableware.held
-  if (document.body.dataset.hold !== (item || '')) {
-    document.body.dataset.hold = item || ''
-    $('toss').textContent = (item === 'barrel' || (tableware.held && item !== 'log')) ? 'Throw' : item === 'pike' ? 'Thrust' : 'Swing'
-    $('verb').textContent = $('toss').textContent
+  const swim = !!sm.swim
+  if (lastSwim !== swim) {
+    lastSwim = swim
+    document.body.classList.toggle('swimming', swim)
   }
-  $('actionPad').hidden = !!(ride || sm.swim || G.mode)
+  const item = G.props?.held || tableware.held || ''
+  if (lastHold !== item) {
+    lastHold = item
+    document.body.dataset.hold = item
+    const verb = item === 'barrel' || (tableware.held && item !== 'log') ? 'Throw' : item === 'pike' ? 'Thrust' : 'Swing'
+    $('toss').textContent = verb
+    $('verb').textContent = verb
+  }
+  const padHidden = !!(ride || swim || G.mode)
+  if (lastPadHidden !== padHidden) {
+    lastPadHidden = padHidden
+    $('actionPad').hidden = padHidden
+  }
   prompted.label = label
   prompted.at = where
-  $('use').hidden = !G.target || !!G.mode
-  if ($('use').dataset.s !== label) {
+  const useHidden = !G.target || !!G.mode
+  if (lastUseHidden !== useHidden) {
+    lastUseHidden = useHidden
+    $('use').hidden = useHidden
+  }
+  if (lastUseLabel !== label) {
+    lastUseLabel = label
     $('use').innerHTML = '<kbd>E</kbd>' + label
     $('use').dataset.s = label
   }
-  const placeLabel = sm.swim
+  const placeLabel = swim
     ? 'The Thames'
     : G.place.entries?.upper?.name || G.place.placeName(G.p)
-  if ($('place').textContent !== placeLabel) $('place').textContent = placeLabel
+  if (lastPlaceLabel !== placeLabel) {
+    lastPlaceLabel = placeLabel
+    $('place').textContent = placeLabel
+  }
   shire()
 }
 
+let lastSwim = null,
+  lastHold = null,
+  lastPadHidden = null,
+  lastUseHidden = null,
+  lastUseLabel = null,
+  lastPlaceLabel = null
+
 // In the open country the line under the place's name gives the county. When he
 // comes back it says again what London last put there.
-let ours = '', town = ''
+let ours = '', town = '', lastCounty = null
 function shire() {
-  const line = $('county'), here = countyOf(G.p)
+  const here = countyOf(G.p)
+  if (here === ours && lastCounty !== null) return
+  const line = $('county')
   if (here) {
     if (line.textContent !== ours) town = line.textContent
     if (line.textContent !== here) line.textContent = here
-  } else if (ours && line.textContent === ours) line.textContent = town || G.place.label
+    lastCounty = here
+  } else if (ours && line.textContent === ours) {
+    lastCounty = town || G.place.label
+    line.textContent = lastCounty
+  }
   ours = here
+}
+
+// Guard sudden scene jumps (R for The Rose, J for St Helen's) with a brief
+// double-press confirmation in normal play. Automated checks and Shift bypass it.
+const confirmedAt = { KeyR: 0, KeyJ: 0 }
+function confirmJump(key, dest) {
+  if (params.has('check') || params.has('hooks') || G.keys.has('ShiftLeft') || G.keys.has('ShiftRight')) return true
+  const now = performance.now()
+  if (now - confirmedAt[key] < 3200) {
+    confirmedAt[key] = 0
+    return true
+  }
+  confirmedAt[key] = now
+  const letter = key === 'KeyR' ? 'R' : 'J'
+  const haul = G.thief?.status?.count ? ' · unsecured takings stay behind' : ''
+  say(`Press ${letter} again for ${dest}${haul}`, { now: true })
+  return false
 }
 
 export function action(key) {
@@ -127,7 +174,7 @@ export function action(key) {
     return
   }
   if (key === 'KeyJ') {
-    visit('helen')
+    if (confirmJump('KeyJ', 'St Helen’s')) visit('helen')
     return
   }
   if (key === 'KeyX') G.city?.world.whistle()
@@ -140,7 +187,7 @@ export function action(key) {
     say(skies[G.weather], { now: true })
   }
   if (key === 'KeyR') {
-    toRose()
+    if (confirmJump('KeyR', 'the Rose')) toRose()
     return
   }
   // Full stop and comma step forward and back through the ways the camera
@@ -177,8 +224,14 @@ export function action(key) {
       { now: true },
     )
   }
-  if (key === 'KeyP') pause()
-  if (key === 'KeyH' || key === 'Escape') {
+  if (key === 'KeyP' || key === 'Escape') {
+    if (G.hidden) {
+      G.hidden = false
+      document.body.classList.remove('hide')
+    }
+    pause()
+  }
+  if (key === 'KeyH') {
     G.hidden = false
     document.body.classList.remove('hide')
     help()

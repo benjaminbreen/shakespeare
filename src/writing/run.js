@@ -1,7 +1,8 @@
 import { cast, createStage } from './company.js'
 import { uid } from './ledger.js'
-import { rareAppeal } from './advantages.js'
-import { airs, arrangement, balladBonus, music, musicLabel, phraseGuide, setGesture, spoken, tuneSelect } from './tunes.js'
+import { marks, rankNames } from './inspirations.js'
+import { scoreScene, yardReaction } from './draft.js'
+import { airs, arrangement, music, musicLabel, phraseGuide, setGesture, spoken, tuneSelect } from './tunes.js'
 import { partFor } from '../audio/tunes.js'
 import { stageSound } from './stage-sound.js'
 
@@ -104,11 +105,19 @@ const style = `
 .wl-run .r-script {display:grid; gap:.2rem}
 .wl-run .r-title {display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin:.96rem 0 .5rem}
 .wl-run .r-title h3 {margin:0; font-size:1.3rem; font-weight:normal}
-.wl-run .r-line {display:grid; gap:.45rem; grid-template-columns:2.6rem minmax(7rem,16%) minmax(7rem,15%) minmax(0,1fr) 2.6rem; align-items:center; padding:.46rem .32rem; border-top:1px solid var(--rule)}
+.wl-run .r-line {display:grid; gap:.45rem; grid-template-columns:2.6rem minmax(7rem,16%) minmax(7rem,15%) minmax(0,1fr) auto; align-items:center; padding:.46rem .32rem; border-top:1px solid var(--rule)}
 .wl-run .r-line.r-active {background:color-mix(in srgb,var(--gold) 8%,transparent); box-shadow:inset 2px 0 var(--gold)}
 .wl-run .r-line [data-tune] {grid-column:2/-2; width:min(100%,22rem); color:var(--gold)}
-.wl-run [data-preview],.wl-run [data-delete] {border-color:transparent; background:transparent; color:var(--muted); font-size:1.12rem; padding:.2rem}
+.wl-run .r-acts {display:flex; align-items:center; gap:.15rem}
+.wl-run .r-meta {grid-column:4; display:flex; flex-wrap:wrap; gap:.4rem .75rem; align-items:center; font-size:.82rem; color:var(--muted)}
+.wl-run .r-mark {display:inline-flex; align-items:center; gap:.25rem}
+.wl-run .r-bard {color:var(--gold)}
+.wl-run .r-yard[data-yard=laughed] {color:var(--gold)}
+.wl-run .r-yard[data-yard=listened] {color:var(--ink); opacity:.8}
+.wl-run .r-yard[data-yard=coughed] {color:#d47a6a}
+.wl-run [data-preview],.wl-run [data-delete],.wl-run [data-alt] {border-color:transparent; background:transparent; color:var(--muted); font-size:1.12rem; padding:.2rem; min-width:2.1rem}
 .wl-run [data-preview] {font-size:.83rem; color:var(--gold)}
+.wl-run [data-alt] {font-size:1rem; color:var(--gold)}
 @container(max-width:790px){
  .wl-run .r-desk {grid-template-columns:1fr; gap:.75rem}
  .wl-run .r-stage {aspect-ratio:1.58}
@@ -116,8 +125,9 @@ const style = `
  .wl-run .r-notes {gap:.35rem}
  .wl-run .r-appeal {display:flex; gap:.25rem .5rem; align-items:baseline; flex-wrap:wrap}
  .wl-run .r-appeal strong {font-size:1.17rem}
- .wl-run .r-line {grid-template-columns:2.2rem minmax(0,1fr) minmax(0,1fr) 2.2rem; gap:.3rem}
+ .wl-run .r-line {grid-template-columns:2.2rem minmax(0,1fr) minmax(0,1fr) auto; gap:.3rem}
  .wl-run textarea {grid-column:1/-1; grid-row:2}
+ .wl-run .r-meta {grid-column:1/-1}
  .wl-run select {padding-inline:.3rem}
  .wl-run button,.wl-run select {min-height:44px}
 }
@@ -128,7 +138,7 @@ const style = `
 }
 `
 
-export function rehearse({ root, state, scene, play, collect, spend, change, edit, save }) {
+export function rehearse({ root, state, scene, play, collect, spend, change, edit, save, anotherScene }) {
   const panel = document.createElement('section')
   const known = airs(state.book)
   const choices = { ...gestures }
@@ -150,7 +160,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
           <div class="r-caption" aria-live="polite" aria-atomic="true"></div>
           <div class="r-track"><span></span></div>
           <div class="r-controls">
-            ${button('play', '▶ Rehearse')}${button('restart', 'Restart')}${button('next', 'Next ›')}
+            ${button('play', '▶ Play it')}${button('restart', 'Restart')}${button('next', 'Next ›')}${anotherScene ? button('another', '↻ Another scene') : ''}
             <small></small>
           </div>
         </div>
@@ -206,47 +216,31 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       .join('')
     appeal(pair)
   }
+  let lastScore = null
   function appeal(pair = [player(0), player(1)]) {
-    const rare = rareAppeal(state.book, play, scene, pair)
-    const bonus = balladBonus(lines, pair)
-    const comic = /comedy/i.test(play.genre)
-    const fit = pair.filter((p) =>
-      (comic ? /comedy|wit|asides/i : /leading|verse|lovers/i).test(p.skill),
-    ).length
-    const score = Math.max(
-      0,
-      Math.min(
-        99,
-        Math.round((pair[0].rating + pair[1].rating) * 34) +
-          fit * 5 +
-          (play.genre && !['Comedy', 'History', 'Tragedy', 'Free invention'].includes(play.genre) ? 7 : 0) +
-          (pair.some((p) => p.id === 'burbage') ? 19 : 0) +
-          Math.min(18, takes() * 3) +
-          rare.bonus + bonus,
-      ),
-    )
+    const sc = scoreScene(state.book, state.plays, play, scene, pair)
+    lastScore = sc
     $('.r-appeal strong').innerHTML =
-      `${score}<small>/100 · ${takes()} ${takes() === 1 ? 'take' : 'takes'}</small>`
+      `${sc.total}<small>/100 · ${sc.takes} ${sc.takes === 1 ? 'take' : 'takes'}</small>`
     $('.r-basis').textContent =
-      `Forecast for ${play.genre || 'this scene'} based on casting and practice${rare.items.length ? ', with what you noticed' : ''}.${pair.some((p) => p.id === 'burbage') ? ' Burbage draws a crowd.' : ''}`
-    if (lines.some((line) => line.gesture === 'song'))
-      $('.r-basis').textContent += bonus ? ' Ned sings your verse · +5.' : ' Give Ned a verse to sing for +5.'
+      `Ideas ${sc.ideas}/45 · Together ${sc.synergy}/15 · Cast ${sc.cast}/30 · Practice ${sc.practice}/10` +
+      (sc.synergyNote ? ` · ${sc.synergyNote}.` : '.') +
+      (pair.some((p) => p.id === 'burbage') ? ' Burbage draws a crowd.' : '')
     const details = $('.r-rare')
-    details.hidden = !rare.items.length
+    details.hidden = !sc.items.length
     if (details.hidden) return
     details.querySelector('summary').textContent =
-      'What you noticed · ' + (rare.bonus >= 0 ? '+' : '') + rare.bonus
+      'Ideas in this scene · +' + (sc.ideas + sc.synergy)
     details.querySelector('ul').innerHTML =
-      rare.items
+      sc.items
         .map(
           (item) =>
-            `<li><b>+${item.points}</b>${esc(item.title)}
-         <small>${esc(item.reason)}</small>
-         ${item.uses > 1 ? '<small>Only the second use adds another point.</small>' : ''}
-         ${item.risk ? '<small>−1 · Risk of offence at court</small>' : ''}
+            `<li><b>+${item.points}</b>${marks[item.rank] ? marks[item.rank] + ' ' : ''}${esc(item.title)}
+         <small>${esc(rankNames[item.rank])}${item.reused ? ' · half credit (used in an earlier scene)' : ''}</small>
        </li>`,
         )
-        .join('') + (rare.total > 12 ? '<li><small>Bonus limited to 12 points.</small></li>' : '')
+        .join('') +
+      (sc.synergy > 0 ? `<li><b>+${sc.synergy}</b>${esc(sc.synergyNote)}</li>` : '')
   }
   function improv() {
     const pick = scene.improv
@@ -260,10 +254,20 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   const prefix = scene.id + '-line'
   const pinned = (i) => play.locks?.includes(prefix + i)
   function script() {
+    const performed = takes() > 0
     $('.r-script').innerHTML =
       lines
-        .map(
-          (line, i) => `<div class="r-line" data-row="${i}">
+        .map((line, i) => {
+          const reaction = performed
+            ? yardReaction(line, { book: state.book, play, sharedSubjects: lastScore?.sharedSubjects || [] })
+            : ''
+          const meta = [
+            line.quoted ? '<span class="r-mark r-bard" title="Shakespeare’s own words">❖ Shakespeare</span>' : '',
+            reaction ? `<span class="r-mark r-yard" data-yard="${reaction}">Yard ${reaction}</span>` : '',
+          ]
+            .filter(Boolean)
+            .join('')
+          return `<div class="r-line" data-row="${i}">
       <button type="button" data-preview="${i}" aria-label="Preview line ${i + 1}" title="Preview line ${i + 1}">▶</button>
       <select data-speaker="${i}" aria-label="Speaker for line ${i + 1}">${[0, 1].map((j) => `<option value="${j}" ${line.speaker === j ? 'selected' : ''}>${esc(role(j))}</option>`).join('')}</select>
       <select data-gesture="${i}" aria-label="Gesture for line ${i + 1}">${Object.entries(choices)
@@ -273,16 +277,20 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         )
         .join('')}</select>
       <textarea rows="2" data-line="${i}" aria-label="Words or direction for line ${i + 1}" placeholder="${spoken(line) ? 'Write a line…' : 'Stage direction…'}">${esc(line.text)}</textarea>
-      <button type="button" data-delete="${i}" title="Remove line" aria-label="Remove line ${i + 1}">×</button>
+      <div class="r-acts">
+        ${line.alts?.length > 1 ? `<button type="button" data-alt="${i}" title="Try another wording" aria-label="Try another wording for line ${i + 1}">↻</button>` : ''}
+        <button type="button" data-delete="${i}" title="Remove line" aria-label="Remove line ${i + 1}">×</button>
+      </div>
       ${line.tune ? tuneSelect(line, i, known, esc) : ''}
-    </div>`,
-        )
+      ${meta ? `<div class="r-meta">${meta}</div>` : ''}
+    </div>`
+        })
         .join('') || '<small>Add a line to start rehearsing.</small>'
     for (const row of panel.querySelectorAll('[data-row]')) {
       if (!pinned(row.dataset.row)) continue
       const tip = 'Unlock this cue in Lines to edit it.'
       row.title = tip
-      for (const el of row.querySelectorAll('select,textarea,[data-delete]')) el.disabled = true
+      for (const el of row.querySelectorAll('select,textarea,[data-delete],[data-alt]')) el.disabled = true
       const mark = row.querySelector('[data-delete]')
       mark.textContent = '◆'
       mark.title = tip
@@ -293,7 +301,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     const playing = mode === 'playing'
     $('.r-business').hidden = playing || mode === 'paused'
     const playButton = $('[data-run=play]')
-    playButton.textContent = playing ? 'Ⅱ Pause' : mode === 'paused' ? '▶ Resume' : '▶ Rehearse'
+    playButton.textContent = playing ? 'Ⅱ Pause' : mode === 'paused' ? '▶ Resume' : takes() ? '▶ Rehearse' : '▶ Play it'
     playButton.disabled = $('[data-run=restart]').disabled = !lines.length
     $('[data-run=next]').disabled = index + 1 >= lines.length
     $('.r-controls small').textContent =
@@ -407,6 +415,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       '<span class="r-label">Take ' + takes() + ' · Improvised</span><span>' + esc(pick.title) + '</span>'
     controls()
     notes()
+    script()
     improv()
   }
   function tick(now) {
@@ -435,6 +444,22 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     if (!b || b.disabled || dead) return
     const d = b.dataset
     if (d.preview !== undefined) return preview(+d.preview)
+    if (d.alt !== undefined) {
+      const i = +d.alt
+      if (pinned(d.alt)) return
+      const line = lines[i]
+      if (!line?.alts?.length) return
+      const cur = line.text.trim()
+      if (cur && !line.alts.includes(cur)) line.alts = [cur, ...line.alts.slice(0, 3)]
+      const at = line.alts.indexOf(cur)
+      line.text = line.alts[(at + 1) % line.alts.length]
+      const area = $('[data-line="' + i + '"]')
+      if (area) area.value = line.text
+      if (index === i) show(line)
+      appeal()
+      edit()
+      return
+    }
     if (d.delete !== undefined) {
       if (pinned(d.delete)) return
       // Pins in the dialogue editor use indices within this scene.
@@ -463,6 +488,8 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         return cue(0)
       case 'next':
         return cue(index + 1, mode !== 'playing')
+      case 'another':
+        return anotherScene?.()
       case 'add':
         lines.push({ text: '', speaker: lines.length ? 1 - lines.at(-1).speaker : 0, gesture: 'speak' })
         script()
@@ -545,9 +572,18 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   panel.addEventListener('input', (e) => {
     if (e.target.disabled || e.target.dataset.line === undefined) return
     const i = +e.target.dataset.line
-    lines[i].text = e.target.value
-    if (play.sources.length || lines[i].tune) appeal()
-    if (index === i) show(lines[i])
+    const line = lines[i]
+    const wasQuoted = line.quoted
+    line.text = e.target.value
+    // Rewriting Shakespeare's exact wording clears the quotation badge while
+    // keeping the idea's credit (`ideaId`) intact on the line.
+    if (wasQuoted && !line.alts?.includes(line.text.trim())) {
+      delete line.quoted
+      const row = $('[data-row="' + i + '"]')
+      row?.querySelector('.r-bard')?.remove()
+    }
+    appeal()
+    if (index === i) show(line)
     edit()
   })
   assign()

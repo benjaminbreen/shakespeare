@@ -33,19 +33,37 @@ const difference = a => a.slice(1).map((x, i) => x - a[i])
 const peak = a => Math.max(...difference(difference(a)).map(Math.abs))
 // Changes in knee rotation (radians) and wrist and ankle travel (metres)
 // per pair of ticks. Catch a hard stop at the end of an otherwise good step.
-for (const [speed, limit] of [[1.5, 0.12], [2.14, 0.098], [5.18, 0.15]]) {
-  const { advance } = walker()
+for (const [speed, limit] of [[1.5, 0.12], [1.66, 0.12], [2.14, 0.098], [2.8, 0.14], [5.18, 0.15], [6.3, 0.18]]) {
+  const { advance, s } = walker()
   const legs = actor.limbs.map(() => ({ knee: [], heel: [], hand: [] }))
+  const hips = [], steps = []
+  let flight = 0
   for (let i = 0; i < 360; i++) {
     advance(speed)
     if (i < 88) continue
+    hips.push(actor.hips.rotation.y)
+    if (s.feet.step) {
+      steps.push(i)
+      const [first, second] = actor.limbs
+      const [same, opposite] = first.d === s.feet.step ? [first, second] : [second, first]
+      assert(local(opposite.wrist).z - local(same.wrist).z > 0.25, 'arm drive out of time with heel strike at ' + speed)
+    }
+    if (!s.feet.legs.some(a => a.planted)) flight++
     for (const [j, { knee, ankle, wrist }] of actor.limbs.entries()) {
       legs[j].knee.push(knee.rotation.x)
       legs[j].heel.push(local(ankle).z)
       legs[j].hand.push(local(wrist).z)
     }
   }
+  // Check the actual indoor, street and sprint controls. A normal walk
+  // always has support. A run alternates between support and flight.
+  const walk = speed <= 2.8
+  assert(walk ? flight === 0 : flight > 45 && flight < 180, speed + ' flight ' + flight)
+  const intervals = difference(steps)
+  assert(Math.max(...intervals) - Math.min(...intervals) <= 1, speed + ' uneven steps ' + intervals)
+  assert(Math.max(...hips) - Math.min(...hips) > 0.13, 'pelvis locked at ' + speed)
   for (const { knee, heel, hand } of legs) {
+    assert(walk ? Math.max(...knee) < 1.4 : Math.max(...knee) > 2, 'knee recovery at ' + speed)
     assert(peak(knee) < limit, speed + ' knee ' + peak(knee))
     assert(peak(heel) < 0.036, speed + ' ankle ' + peak(heel))
     assert(peak(hand) < 0.026, speed + ' wrist ' + peak(hand))

@@ -21,12 +21,14 @@ export function tooltips({ canvas, ray, depth, blocked }) {
     tidied = 0,
     shown = null,
     held = false
-  const find = (px, py) => {
+  const find = (px, py, sync = false) => {
     const r = ray(px, py)
     if (!r) return null
     // Read the depth of the picture only when something could be there.
     if (!pick(r.origin, r.direction, null)) return null
-    return pick(r.origin, r.direction, depth(px, py))
+    const d = depth(px, py, sync)
+    if (d === undefined) return undefined
+    return pick(r.origin, r.direction, d)
   }
   function place() {
     const w = tip.offsetWidth,
@@ -111,9 +113,11 @@ export function tooltips({ canvas, ray, depth, blocked }) {
         return
       }
       if (now - checked < (stale ? 0.07 : 0.22)) return
+      const found = find(x, y)
+      if (found === undefined) return
       checked = now
       stale = false
-      show(find(x, y))
+      show(found)
     },
     // A short click or tap on the street. True when the note took it.
     click(e) {
@@ -126,7 +130,7 @@ export function tooltips({ canvas, ray, depth, blocked }) {
       if (e?.pointerType === 'touch') {
         x = e.clientX
         y = e.clientY
-        show(find(x, y))
+        show(find(x, y, true))
       }
       if (!shown) return false
       held = true
@@ -134,7 +138,7 @@ export function tooltips({ canvas, ray, depth, blocked }) {
       return true
     },
     // For playtests: what is under a point of the window, and what is on show.
-    at: (px, py) => find(px, py)?.thing || null,
+    at: (px, py) => find(px, py, true)?.thing || null,
     shown: () => shown,
     held: () => held,
   }

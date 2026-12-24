@@ -115,7 +115,8 @@ void crowdStand(){
   int k=crowdFirst+gl_InstanceID;
   crowdWho=int(texelFetch(crowdList,ivec2((k/4)%${listWide},k/${4 * listWide}),0)[k%4]+.5);
   vec4 build=crowdLook(19),bearing=crowdLook(20);
-  float armsOut=crowdLook(21).x;
+  vec4 fit=crowdLook(21);
+  float armsOut=fit.x;
   vec4 place=crowdStance(0),turn=crowdStance(1),lean=crowdStance(4);
   // Widen the part to its wearer, about the bone it hangs on.
   float zone=bone.w/17.,below=floor(zone);
@@ -130,6 +131,23 @@ void crowdStand(){
   vec3 joint=home<${joints.length}?crowdJoints[home]:vec3(0.);
   if(home<3&&zone<13.5) joint=vec3(0.,hipHeight,0.);
   vec3 p=position,n=normal.xyz;
+  if(i==14){
+    // Fit in rest space so the cheeks and jaw turn with the head.
+    // Fade the changes above the temples where the hat is fitted.
+    vec3 h=p-joint;
+    vec4 profile=crowdLook(22);
+    float front=smoothstep(.028,.079,h.z);
+    float lower=1.-smoothstep(-.027,.053,h.y);
+    float mouth=front*(1.-smoothstep(.006,.024,abs(h.y-.008)))*(1.-smoothstep(.027,.051,abs(h.x)));
+    float eyes=front*(1.-smoothstep(.01,.027,abs(h.y-.072)))*smoothstep(0.,.019,abs(h.x))*(1.-smoothstep(.04,.065,abs(h.x)));
+    float width=1.+fit.y*(1.-.77*smoothstep(.05,.145,h.y))+.74*fit.w*lower+.66*profile.z*mouth;
+    float nose=front*(1.-smoothstep(.002,.02,abs(h.x)))*(1.-smoothstep(.002,.03,abs(h.y-.043)));
+    p.x=joint.x+h.x*width+sign(h.x)*eyes*crowdLook(23).w;
+    p.y+=fit.z*min(0.,h.y-.091)+profile.w*(1.-smoothstep(.009,.06,abs(h.y-.021)));
+    p.z+=profile.x*nose+profile.y*lower*front;
+    n.x/=width;
+    n.y/=1.+fit.z*(1.-smoothstep(.06,.1,h.y));
+  }
   p.xz=joint.xz+(p.xz-joint.xz)*wide;
   n.xz/=wide;
   if(zone>13.5&&zone<14.5) p.y=joint.y+(p.y-joint.y)*wide.x;
@@ -152,6 +170,7 @@ void crowdStand(){
   int region=int(mod(paint.w,16.)+.5);
   vec3 tone=paint.rgb/255.;
   crowdTint=vec4(2.*tone*tone*(region>0?crowdLook(region).rgb:vec3(1.)),1.);
+  if(paint.w>=112.) crowdTint.rgb=crowdLook(23).rgb;
 }
 `)
 }
@@ -183,8 +202,9 @@ function material(owner) {
       if(vWorn.x>1.5){
         vec2 p=(vWorn.yz-.5)*6.;
         float r=length(p),aa=clamp(.6*fwidth(r),.02,.5);
-        vec3 iris=mix(vec3(.012,.009,.01),vec3(.09,.055,.035),smoothstep(.45-aa,.45+aa,r));
-        diffuseColor.rgb=mix(iris,vec3(.62,.57,.52),smoothstep(.98-aa,.98+aa,r))*clamp(.85-.45*p.y,.3,1.);
+        vec3 iris=mix(vec3(.009,.006,.01),vColor.rgb*(1.3-.6*p.y),smoothstep(.44-aa,.44+aa,r));
+        iris*=1.-.62*smoothstep(.72,1.,r);
+        diffuseColor.rgb=mix(iris,vec3(.58,.53,.48),smoothstep(.98-aa,.98+aa,r))*clamp(.83-.45*p.y,.3,1.);
       }
       #include <normal_fragment_maps>`)
   }
@@ -235,11 +255,11 @@ export function drawing(group, capacity) {
     mesh.frustumCulled = false
     mesh.castShadow = mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
-    let eye = null
     mesh.onBeforeRender = (renderer, scene, camera) => {
-      // A second camera in the same frame is the river's mirror.
-      const view = camera === (eye ??= camera) ? 'main' : 'mirror'
-      see(camera, owner.lists[view], camera, 0)
+      // The river's mirror camera is marked in river.js and uses the lighter LOD.
+      const isMirror = !!camera.userData?.mirror
+      const view = isMirror ? 'mirror' : 'main'
+      see(camera, owner.lists[view], camera, isMirror ? 1 : 0)
       mesh.material.uniformsOfCrowd.crowdList.value = owner.lists[view].texture
       mesh.drawing = owner.lists[view]
     }

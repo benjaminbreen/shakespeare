@@ -63,6 +63,7 @@ import { suggest } from './muse.js'
 import { encounters } from './encounters.js'
 import { platt } from './platt.js'
 import { rehearse } from './run.js'
+import { draftScene, rankSituations } from './draft.js'
 import { street } from './street.js'
 import { save as gameSave } from '../world/save.js'
 import { vitality } from '../world/vitality.js'
@@ -259,6 +260,7 @@ export function installWriting(host) {
     save,
     host,
     close: () => open(''),
+    onDraft: (ideaIds) => draftFrom(ideaIds),
   })
   const market = sessions({
     host,
@@ -286,8 +288,54 @@ export function installWriting(host) {
       reader.browse()
       open('book')
     },
-    openDesk: () => open('plays'),
+    openDesk: () => openMuseOrPick(),
   })
+  function openMuseOrPick() {
+    if (s.book.length > 0 && !(demo && location.search.includes('check'))) {
+      reader.startPick()
+      open('book')
+    } else open('plays')
+  }
+  function draftFrom(ideaIds) {
+    const entries = ideaIds.map((k) => s.book.find((e) => e.id === k)).filter(Boolean)
+    if (!entries.length) return
+    const { play: drafted } = draftScene(entries, { situationIndex: 0, friends: s.friends })
+    const emptyIdx = s.plays.findIndex((p) => unused(p))
+    if (emptyIdx >= 0) {
+      s.plays[emptyIdx] = drafted
+      s.project = emptyIdx
+    } else {
+      s.project = s.plays.push(drafted) - 1
+    }
+    s.act = 0
+    s.scene = 0
+    sound('accept')
+    open('rehearse')
+  }
+  function cycleScene() {
+    const p = play(),
+      q = scene()
+    if (!q?.ideas?.length) return
+    const entries = q.ideas.map((k) => s.book.find((e) => e.id === k)).filter(Boolean)
+    if (!entries.length) return
+    const ranked = rankSituations(entries)
+    const cur = ranked.findIndex((sit) => sit.id === q.situation)
+    const nextIdx = cur >= 0 ? (cur + 1) % ranked.length : 1
+    const { play: drafted, scene: nextScene } = draftScene(entries, {
+      situationIndex: nextIdx,
+      friends: s.friends,
+    })
+    // Keep the same play & scene IDs so cycling does not create duplicate drafts
+    // or penalize ideas as already used in an earlier scene.
+    drafted.id = p.id
+    nextScene.id = q.id
+    drafted.sources.forEach((src) => { if (src.sceneId) src.sceneId = q.id })
+    s.plays[s.project] = drafted
+    s.act = 0
+    s.scene = 0
+    sound('select')
+    render(true)
+  }
   const theme = () => {
     layer.dataset.theme = String(s.settings.theme)
     layer.toggleAttribute('data-no-notes', !s.settings.learn)
@@ -514,7 +562,12 @@ export function installWriting(host) {
       host.leave()
       document.querySelector('main')?.setAttribute('inert', '')
     }
-    if (where === 'scope') where = 'plays'
+    if (where === 'scope') {
+      if (s.book.length > 0 && !(demo && location.search.includes('check'))) {
+        reader.startPick()
+        where = 'book'
+      } else where = 'plays'
+    }
     if (where === 'plays' && view !== 'book') carry = false
 
     if (!view) $('#alert').hidden = true
@@ -1317,6 +1370,7 @@ export function installWriting(host) {
           save,
           change,
           edit: revise,
+          anotherScene: scene().ideas?.length ? cycleScene : null,
         })
       else dest.innerHTML = empty()
     }
@@ -1354,6 +1408,10 @@ export function installWriting(host) {
         if (arg === 'book') reader.browse()
         carry = false
         return open(arg)
+      case 'pickScene':
+        reader.startPick()
+        carry = false
+        return open('book')
       case 'newPlay':
         return newPlay()
       case 'resume':

@@ -16,8 +16,17 @@ const willCard = {
   note: 'Twenty-nine years old this October. Venus and Adonis, printed this year, is the first book to carry his name.',
 }
 
+let worldBox = null
+const dropBox = () => { worldBox = null }
+if (typeof addEventListener === 'function') {
+  addEventListener('resize', dropBox)
+  addEventListener('scroll', dropBox, { passive: true })
+}
+if (typeof ResizeObserver === 'function' && world) new ResizeObserver(dropBox).observe(world)
+const canvasBox = () => worldBox || (worldBox = world.getBoundingClientRect())
+
 function sightline(px, py) {
-  const r = world.getBoundingClientRect()
+  const r = canvasBox()
   const origin = cam.getWorldPosition(vec())
   const far = vec(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2, 0.5).unproject(cam)
   return { origin, direction: far.sub(origin).normalize() }
@@ -44,9 +53,10 @@ export function startPointer() {
   tips = tooltips({
     canvas: world,
     ray: sightline,
-    depth(px, py) {
-      const r = world.getBoundingClientRect()
-      return picture.depthAt?.(px - r.left, py - r.top) ?? null
+    depth(px, py, sync = false) {
+      const r = canvasBox()
+      const d = picture.depthAt?.(px - r.left, py - r.top, sync)
+      return d === undefined ? undefined : d ?? null
     },
     blocked: () => !!G.mode || !!G.composition || !G.ready || !!G.writing?.active(),
   })

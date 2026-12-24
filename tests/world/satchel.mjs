@@ -28,7 +28,8 @@ let y = 0, vy = 0, air = false, v = 0
 const at = new Vector3(), bag = new Matrix4()
 // So many steps toward a speed, with the bag's furthest reach on the way.
 function go(steps, { speed = 0, turn = 0, jump = false, look } = {}) {
-  const seen = { low: new Vector3(9, 9, 9), high: new Vector3(-9, -9, -9), flap: 0, far: 0 }
+  const seen = { low: new Vector3(9, 9, 9), high: new Vector3(-9, -9, -9), flap: 0, far: 0, twist: 0, pen: 0, turnStep: 0 }
+  const previous = actor.satchel.quaternion.clone()
   for (let i = 0; i < steps; i++) {
     s.clock += DT
     v += max(-26 * DT, min(26 * DT, speed - v))
@@ -60,6 +61,10 @@ function go(steps, { speed = 0, turn = 0, jump = false, look } = {}) {
     seen.high.max(p)
     seen.flap = max(seen.flap, b.flap)
     seen.far = max(seen.far, p.distanceTo(rest))
+    seen.twist = max(seen.twist, b.restQ.angleTo(actor.satchel.quaternion))
+    seen.turnStep = max(seen.turnStep, previous.angleTo(actor.satchel.quaternion))
+    previous.copy(actor.satchel.quaternion)
+    seen.pen = max(seen.pen, Math.hypot(b.pen[0], b.pen[1]))
     look?.(i)
   }
   return seen
@@ -90,6 +95,7 @@ assert(span(run).y > 0.06, 'a run bounces it')
 const stop = go(40)
 assert(stop.low.x < -0.13 || stop.high.z > -0.13, 'when he stops, it runs on round his hip')
 const after = go(150)
+assert(span(after).length() < 0.012, 'the bag keeps swinging after the stop')
 assert(go(60).far < 0.05 && after, 'and hangs still again')
 go(120, { speed: 6.3 })
 const corner = go(60, { speed: 6.3, turn: PI })
@@ -100,11 +106,34 @@ assert(leap.flap > 0.3, 'and the flap flies up')
 for (const [name, q] of Object.entries({ walk, run, stop, corner, leap })) assert(q.far < 0.34, `the strap holds it: ${name} ${q.far.toFixed(2)}`)
 assert(caught / frames < 0.06, `the sleeve is in the bag in ${caught} of ${frames} frames`)
 
-// The strap reaches the bag, and stays outside the body's middle.
-go(30, { speed: 6.3 })
-actor.root.updateMatrixWorld(true)
-const ring = new Vector3(-0.113, 0.054, 0).applyMatrix4(actor.satchel.matrixWorld)
-assert(strap.some((id) => cloth.getVertexPosition(id, at).applyMatrix4(cloth.matrixWorld).distanceTo(ring) < 0.05), 'the strap ends at the bag')
+// Sample the raised centre of each row of leather in the doublet's frame.
+// The first and last rows must follow the actual corners even as the
+// hips turn against the shoulders. The buckle comes after row 96.
+const chest = new Matrix4()
+const row = i => cloth.getVertexPosition(strap[14 * i + 6], new Vector3()).applyMatrix4(chest)
+let left = Infinity, right = -Infinity
+function checkStrap() {
+  actor.root.updateMatrixWorld(true)
+  chest.copy(actor.spine.matrixWorld).invert()
+  bag.multiplyMatrices(chest, actor.satchel.matrixWorld)
+  chest.multiply(cloth.matrixWorld)
+  for (const [i, x] of [[0, -0.105], [96, 0.105]]) {
+    const ring = new Vector3(x, 0.085, 0).applyMatrix4(bag)
+    assert(row(i).distanceTo(ring) < 0.0001, 'strap pulled away from the bag')
+  }
+  // Below the shoulder blade, a loaded strap should follow a nearly
+  // straight path, clear of the hollow in the small of the back.
+  const top = row(72), end = row(96), middle = row(84)
+  for (let i = 76; i < 96; i += 4) {
+    const line = top.clone().lerp(end, (i - 72) / 24)
+    assert(row(i).distanceTo(line) < 0.018, 'kink in the strap')
+  }
+  assert(middle.z < -0.14, 'strap sank into the doublet')
+  left = min(left, middle.x)
+  right = max(right, middle.x)
+}
+go(90, { speed: 6.3, look: checkStrap })
+assert(right - left > 0.014, 'the pull on the bag never reached the middle of the back')
 
 // Set down elsewhere, it arrives hanging. A long frame does not throw it.
 s.x += 400
@@ -132,4 +161,19 @@ const was = S.motion.satchel
 S.motion.satchel = 0
 assert(go(60, { speed: 6.3 }).far < 1e-6, 'at nought the bag does not swing')
 S.motion.satchel = was
+
+// Measure sustained motion separately from the larger swing as he sets off.
+for (const speed of [2.14, 6.3]) {
+  go(90, { speed })
+  const stride = go(150, { speed })
+  const travel = span(stride).length()
+  assert(travel > 0.01 && travel < (speed < 3 ? 0.06 : 0.085), `satchel travel at ${speed} m/s was ${travel} m`)
+  assert(stride.twist < 0.2 && stride.turnStep < 0.06, 'bag twists or jerks in stride')
+  assert(stride.pen < 0.09 && stride.flap < 0.12, 'quill or flap whips back and forth in stride')
+}
+assert(corner.twist < 0.31 && corner.turnStep < 0.09, 'bag spins in a running turn')
+// An instantaneous change of heading should carry the bag with the hip.
+s.angle += PI
+const reverse = go(48, { speed: 2.14 })
+assert(reverse.twist < 0.3 && reverse.far < 0.13, 'satchel swung through Will on a reversal')
 console.log(`Satchel: walk ${(100 * span(walk).length()).toFixed(0)} cm, run ${(100 * span(run).length()).toFixed(0)} cm, jump up ${(100 * (leap.high.y - rest.y)).toFixed(0)} cm; sleeve in it ${caught}/${frames}.`)

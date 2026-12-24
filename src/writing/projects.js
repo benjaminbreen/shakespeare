@@ -47,6 +47,7 @@ export const changed = (p, step) => choices[step].some((k) => p[k] !== pending(p
 export const playwrightViews = ['plot', 'scene', 'lines', 'platt', 'rehearse']
 export function permitted(view, p, q) {
   if (!playwrightViews.includes(view)) return view
+  if (view === 'rehearse' && hasLines(q)) return view
   if (p.confirmed < 4) return 'setup'
   if (['lines', 'rehearse'].includes(view) && !canWrite(q)) return 'scene'
   if (view === 'rehearse' && !hasLines(q)) return 'lines'
@@ -87,6 +88,7 @@ export function playsPage({ s, esc, button, inspiration }) {
  <div class="plays-list">
  <h1><i>The</i> Muse</h1>
  ${inspiration ? `<p class="carry">With ${esc(inspiration.title)}</p>` : ''}
+ ${s.book.length ? button('pickScene', engraving('quill') + '<span>Write a scene<em>From up to three ideas</em></span><b>›</b>', 'resume-play') : ''}
  ${button('newPlay', engraving('quill') + '<span>New play</span><b>＋</b>', 'new-play')}
  ${drafts.length ? '<h2>Continue writing</h2>' : !inspiration ? '<p>Begin with a working title. Your drafts will be saved here.</p>' : ''}
  ${drafts.map(({ p, i }) => button('resume:' + i, `<span>${esc(displayTitle(p))}<em>${esc([p.genre, status(p)].filter(Boolean).join(' · '))}</em></span><b>›</b>`, 'resume-play')).join('')}

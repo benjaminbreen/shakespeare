@@ -25,8 +25,8 @@ export function notice(actor, other, angle, dx, dz, rise, dt, speaking = false) 
     if (!other && a.weight + a.close < 0.002) actor.attention = null
     return a
   }
-  const slot = actor.profile.slot || 0
-  const own = sin(slot * 2.39)
+  const id = actor.profile.personalSeed ?? actor.profile.slot ?? 0
+  const own = sin(id * 2.39)
   // Return a greeting once, with a smaller dip as the other person
   // starts a line. Stagger these beats between the two participants.
   if (other.say && other.say !== a.line) a.reply = 0

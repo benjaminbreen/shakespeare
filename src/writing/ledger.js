@@ -306,6 +306,9 @@ function portableLedger(raw) {
     text,
     gesture: choose(...gestures, ...Object.keys(music)),
     tune: optional(id),
+    ideaId: optional(id),
+    alts: optional(list(text, 4)),
+    quoted: optional(bool),
   })
   const actor = choose('constable', 'alice', 'burbage', 'ned', 'bess', 'hal', 'kit', 'anne')
   const role = record({ name: text, motive: text })
@@ -319,6 +322,8 @@ function portableLedger(raw) {
     lines: list(line),
     takes: count(),
     improv: optional((v) => (v === null ? null : improv(v))),
+    situation: optional(id),
+    ideas: optional(list(id, 6)),
   })
   const act = record({ text, scenes: list(scene, 500) })
   const source = record({

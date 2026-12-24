@@ -204,6 +204,41 @@ export function day(scene, renderer) {
   const val = (value) => ({ value })
   const reflected = new T.WebGLRenderTarget(832, 480)
   const mirror = new T.PerspectiveCamera()
+  mirror.userData.mirror = true
+  // Procedural sky/ground IBL for PBR metals and props. Re-baked only when
+  // the sky shifts enough to show, and skipped in light quality.
+  let pmrem = null, envRT = null
+  const envState = { dusk: -1, moon: -1, closed: -1, inside: -1 }
+  const envU = {
+    sky: val(new T.Color(0xbad8ff)),
+    ground: val(new T.Color(0xe2bcaa)),
+    horizon: val(new T.Color(0xd9dcd9)),
+    sun: val(new T.Color(0xffe2b8)),
+    sunDir: val(vec(0, 1, 0)),
+    sunStrength: val(1),
+  }
+  const envScene = new T.Scene()
+  envScene.add(
+    new T.Mesh(
+      new T.SphereGeometry(10, 16, 10),
+      new T.ShaderMaterial({
+        side: T.BackSide,
+        depthWrite: false,
+        uniforms: envU,
+        vertexShader: 'varying vec3 dir;void main(){dir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: `varying vec3 dir;
+uniform vec3 sky,ground,horizon,sun,sunDir;
+uniform float sunStrength;
+void main(){
+  vec3 d=normalize(dir);
+  vec3 col=d.y>=0.?mix(horizon,sky,smoothstep(0.,.65,d.y)):mix(horizon,ground,smoothstep(0.,.45,-d.y));
+  float g=max(0.,dot(d,sunDir));
+  col+=sun*(pow(g,28.)*.75+pow(g,4.)*.18)*sunStrength;
+  gl_FragColor=vec4(col,1.);
+}`,
+      }),
+    ),
+  )
   const clip = new T.Matrix4(), view = new T.Frustum()
   const waterBounds = new T.Box3(
     vec(frame.x - 4, thames - 0.1, westWater),
@@ -292,7 +327,7 @@ gl_Position.z=gl_Position.w*.999999;}`,
   )
   sky.renderOrder = 3
   const sea = new T.Mesh(
-    new T.PlaneGeometry(720, 116, 480, 100).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(720, 116, 180, 36).rotateX(-Math.PI / 2),
     new T.ShaderMaterial({
       uniforms: u,
       vertexShader: vertex,
@@ -372,8 +407,11 @@ gl_Position.z=gl_Position.w*.999999;}`,
   let dusk = 0.12,
     moon = 0,
     previousDusk = 0
-  const c = (h) => new T.Color(h)
-  const shade = (target, a, b, c2) => target.copy(c(a)).lerp(c(b), dusk).lerp(c(c2), moon)
+  const c1 = new T.Color(),
+    c2 = new T.Color(),
+    c3 = new T.Color()
+  const hex = (h) => c3.setHex(h)
+  const shade = (target, a, b, c) => target.setHex(a).lerp(c1.setHex(b), dusk).lerp(c2.setHex(c), moon)
   function draw(
     t,
     dt,
@@ -401,7 +439,7 @@ gl_Position.z=gl_Position.w*.999999;}`,
     // Hanging signs swing more in mist and most in rain.
     breeze.value = Math.min(1, 0.3 + 0.35 * mist + 0.7 * wet.value)
     glow.value = Math.min(1, 0.83 * dusk + moon + 0.12 * mist)
-    shower(t, room ? 0 : wet.value * (1 - 0.57 * moon))
+    shower(t, room ? 0 : wet.value * (1 - 0.57 * moon), dusk, moon)
     puffs(t)
     u.storm.value = 0.22 * mist + 0.58 * wet.value
     const L = S.light
@@ -510,16 +548,16 @@ gl_Position.z=gl_Position.w*.999999;}`,
     // Keep a little of the slate-blue sky in the distant city silhouette.
     if (london) {
       const riverAir = 1 - T.MathUtils.smoothstep(lateral, midstream, wharfEdge)
-      scene.fog.color.lerp(c(0x88a4be), 0.49 * riverAir * (1 - dusk) * (1 - moon))
+      scene.fog.color.lerp(hex(0x88a4be), 0.49 * riverAir * (1 - dusk) * (1 - moon))
       scene.fog.density *= 1 - 0.28 * riverAir * (1 - mist)
       // Out of the smoke one sees for a mile, on a clear day.
       const clear = 0.00074 * (1 + 0.5 * dusk) * L.haze + mist * 0.011 + wet.value * 0.0011
       scene.fog.density += (Math.min(scene.fog.density, clear) - scene.fog.density) * far
       // Hills go blue with distance.
-      scene.fog.color.lerp(c(0x93aac0), 0.62 * far * (1 - 0.8 * dusk) * (1 - moon) * (1 - mist))
+      scene.fog.color.lerp(hex(0x93aac0), 0.62 * far * (1 - 0.8 * dusk) * (1 - moon) * (1 - mist))
     }
-    scene.fog.color.lerp(c(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
-    scene.fog.color.lerp(c(moon > 0.5 ? 0x334161 : 0x8091a8), wet.value * 0.7)
+    scene.fog.color.lerp(hex(moon > 0.5 ? 0x394767 : 0xd8d8ce), mist * 0.47)
+    scene.fog.color.lerp(hex(moon > 0.5 ? 0x334161 : 0x8091a8), wet.value * 0.7)
     // Hills a mile off are drawn wherever the country can be seen.
     const depth = london && country.regard(cam, scene.fog.color, cam.position.y - heightAt(cam.position.x, cam.position.z), t) ? 2700 : 410
     if (cam.far !== depth) {
@@ -536,7 +574,7 @@ gl_Position.z=gl_Position.w*.999999;}`,
     const night = 1 - L.nightDark * moon * 0.62
     light.intensity =
       (3.92 - 0.85 * dusk - 2.3 * moon) * (1 - mist * 0.42 - wet.value * 0.52) * L.sun * (1 - 0.62 * closed) * (1 - 0.3 * L.nightDark * moon)
-    light.shadow.radius = L.shadowSoftness * (1 + 1.9 * closed)
+    light.shadow.radius = Math.min(3.8, L.shadowSoftness * (1 + 0.8 * closed))
     dome.intensity =
       (1.57 - 0.12 * dusk - 0.36 * moon + mist * 0.3 + 0.42 * closed * (1 - moon)) * (1 - 0.22 * shadeInside) * L.sky * night
     fill.intensity = (0.375 - 0.05 * dusk - 0.22 * moon) * (1 - 0.4 * shadeInside) * L.sky * night * (1 - 0.5 * closed)
@@ -545,6 +583,39 @@ gl_Position.z=gl_Position.w*.999999;}`,
     shade(rim.color, 0xb8defa, 0xffc298, 0x89baff)
     rim.intensity =
       (0.86 - 0.28 * dusk - 0.68 * moon) * (1 - 0.83 * shadeInside - 0.13 * wet.value) * L.sky * night * (1 - 0.55 * closed)
+    if (lightMode) {
+      if (scene.environment) scene.environment = null
+    } else {
+      const envDelta =
+        Math.abs(dusk - envState.dusk) +
+        Math.abs(moon - envState.moon) +
+        Math.abs(closed - envState.closed) +
+        Math.abs(shadeInside - envState.inside)
+      if (!envRT || envDelta > 0.14) {
+        pmrem ??= new T.PMREMGenerator(renderer)
+        envU.sky.value.copy(dome.color)
+        envU.ground.value.copy(dome.groundColor)
+        envU.horizon.value.copy(scene.fog.color)
+        envU.sun.value.copy(light.color)
+        envU.sunDir.value.copy(u.sunDir.value)
+        envU.sunStrength.value = (1 - 0.7 * closed) * (1 - 0.55 * moon) * (1 - 0.65 * shadeInside)
+        const auto = renderer.shadowMap.autoUpdate
+        renderer.shadowMap.autoUpdate = false
+        const prev = envRT
+        try {
+          envRT = pmrem.fromScene(envScene, 0.04)
+        } finally {
+          renderer.shadowMap.autoUpdate = auto
+        }
+        prev?.dispose()
+        envState.dusk = dusk
+        envState.moon = moon
+        envState.closed = closed
+        envState.inside = shadeInside
+      }
+      scene.environment = envRT.texture
+      scene.environmentIntensity = 0.45 * (1 - 0.5 * shadeInside) * (1 - 0.55 * moon) * L.sky
+    }
     given.sun.copy(light.color).multiplyScalar(light.intensity)
     given.sky.copy(dome.color).multiplyScalar(dome.intensity)
     given.haze.copy(scene.fog.color)
@@ -680,6 +751,7 @@ gl_Position.z=gl_Position.w*.999999;}`,
     reflectedAt = -Infinity
     lastWater = null
     shadowAt.set(1e9, 0, 0)
+    envState.dusk = -1
     sighting.known = sighting.waiting = sighting.open = false
     bounced.afresh()
     finish.afresh()

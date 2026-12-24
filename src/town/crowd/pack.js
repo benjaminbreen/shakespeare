@@ -2,7 +2,7 @@
 // the pieces of clothing in one mesh (cut.js) and all the movements in one
 // table (moves.js). It takes a second or two of work, so it is a generator,
 // and is run away from the game in a worker (worker.js) where there is one.
-import { make, patterns, reference, rest, bones, boneCount, tiers } from './cut.js'
+import { make, patterns, reference, rest, bones, boneCount, tiers, headBlock } from './cut.js'
 import { clips, goodsAs, heldAs, paces, study, table } from './moves.js'
 
 const byte = (x) => Math.max(0, Math.min(255, Math.round(x)))
@@ -54,6 +54,7 @@ export function* pack() {
   return {
     position, normal, bone, paint, stuff, index, pieces, clips, paces, goodsAs, heldAs, tiers, boneCount,
     joints: bones.map((name) => rest[name]), man: plain('man'), woman: plain('woman'),
+    heads: { man: headBlock(false), woman: headBlock(true), old: headBlock(false, 66), child: headBlock(false, 9) },
     table: { width: table.width, height: table.height, data: table.data },
   }
 }

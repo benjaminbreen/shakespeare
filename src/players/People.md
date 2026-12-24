@@ -16,7 +16,9 @@ The poor are not one type. There are labourers and their wives, poor widows, pen
 
 ## Faces and identity
 
-`src/players/features.js` blends two of twelve head shapes with a person's face settings. The lab's starting cast uses its own proportions. The nose tip and lip seam have fixed places in the mesh so a change of detail keeps the same profile. Use the portrait comparisons in the main README to inspect both versions.
+`src/players/features.js` blends two of twelve head shapes with a person's face settings. The lab's starting cast uses its own proportions. Each person keeps the same jaw shape, brow arch and lip proportions as they age. The nose tip and lip seam have fixed places in the mesh so a change of detail keeps the same profile.
+
+At a distance, residents share four head meshes. `src/town/crowd/dress.js` records how each face differs from its shared mesh. The vertex shader in `draw.js` adjusts the proportions of the head, jaw, chin, nose, mouth and eyes before turning the head. It also uses the resident's iris colour. Use the portrait comparisons in the main README to inspect the close views.
 
 Many residents share a starting figure. Its `slot` tells the lab which figure to edit. A generated resident's `personalSeed` determines their individual clothing details and movement. Keep the resident's local key when changing a street layout or moving a stall. The [town notes](../town/README.md) describe how residents keep their identities and memories across visits.
 

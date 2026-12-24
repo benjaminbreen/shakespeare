@@ -98,6 +98,7 @@ export function startInput() {
   // pinch to zoom, and the look waits until one of them lifts.
   let pinch = null
   const gap = (e) => hypot(e.clientX - G.drag.x, e.clientY - G.drag.y)
+  world.addEventListener('contextmenu', (e) => e.preventDefault())
   world.addEventListener('pointerdown', (e) => {
     if (busy()) return
     if (G.drag) {
@@ -153,9 +154,12 @@ export function startInput() {
         if (drag?.id === e.pointerId) {
           if (e.type === 'pointerup' && drag.travel < 7 && e.button === 0 && !G.mode) {
             // A press that does not move, on a named thing, keeps its note
-            // open. Otherwise a quick click swings or throws what Will holds.
-            const taken = !tableware.held && !G.props?.held && tips.click(e)
-            if (!taken && e.timeStamp - drag.start < 350) action('KeyQ')
+            // open. Otherwise a quick click acts only when Will holds something,
+            // is sneaking with a pebble ready, or is in a Magpie fight.
+            const armed = !!(tableware.held || G.props?.held)
+            const taken = !armed && tips.click(e)
+            const fighting = !!(G.place.heist?.guard.danger || G.place.heist?.guard.option)
+            if (!taken && e.timeStamp - drag.start < 350 && (armed || fighting || G.thief.canToss())) action('KeyQ')
           }
           G.drag = null
           pinch = null

@@ -6,7 +6,22 @@ import { stock } from '../../src/town/crowd/store.js'
 import { stanceTexels } from '../../src/town/crowd/draw.js'
 import { lookTexels } from '../../src/town/crowd/dress.js'
 
-const { cos, floor, sin } = Math
+const { abs, cos, floor, sin } = Math
+function ramp(a, b, value) {
+  const t = Math.min(1, Math.max(0, (value - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+function fitHead(p, joint, look) {
+  const [x, y, z] = p.map((v, i) => v - joint[i])
+  const [, breadth, length, jaw] = look(21), [tip, chin, lips, mid] = look(22)
+  const front = ramp(0.028, 0.079, z), lower = 1 - ramp(-0.027, 0.053, y)
+  const mouth = front * (1 - ramp(0.006, 0.024, abs(y - 0.008))) * (1 - ramp(0.027, 0.051, abs(x)))
+  const eyes = front * (1 - ramp(0.01, 0.027, abs(y - 0.072))) * ramp(0, 0.019, abs(x)) * (1 - ramp(0.04, 0.065, abs(x)))
+  const nose = front * (1 - ramp(0.002, 0.02, abs(x))) * (1 - ramp(0.002, 0.03, abs(y - 0.043)))
+  p[0] += x * (breadth * (1 - 0.77 * ramp(0.05, 0.145, y)) + 0.74 * jaw * lower + 0.66 * lips * mouth) + Math.sign(x) * eyes * look(23)[3]
+  p[1] += length * Math.min(0, y - 0.091) + mid * (1 - ramp(0.009, 0.06, abs(y - 0.021)))
+  p[2] += tip * nose + chin * lower * front
+}
 function half(x) {
   const s = x >> 15, e = (x >> 10) & 31, f = x & 1023
   return (s ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : (f / 1024) * 2 ** -14)
@@ -97,6 +112,7 @@ export function figureOf(draw, slot, tier = 0) {
       let joint = joints[home] || [0, 0, 0]
       if (home < 3 && zone < 13.5) joint = [0, man.hip, 0]
       const p = [...stock.position.subarray(3 * v, 3 * v + 3)]
+      if (i === 14) fitHead(p, joint, look)
       p[0] = joint[0] + (p[0] - joint[0]) * wide[0]
       p[2] = joint[2] + (p[2] - joint[2]) * wide[1]
       if (zone > 13.5 && zone < 14.5) p[1] = joint[1] + (p[1] - joint[1]) * wide[0]
@@ -110,7 +126,7 @@ export function figureOf(draw, slot, tier = 0) {
       const paint = stock.paint.subarray(4 * v, 4 * v + 4), region = paint[3] % 16
       vertices.push({
         x: (cs * q[0] + sn * q[2]) * breadth + x, y: q[1] + y, z: (cs * q[2] - sn * q[0]) * breadth + z, bone: home,
-        region, colour: region ? [...look(region).subarray(0, 3)] : null,
+        region, colour: paint[3] >= 112 ? [...look(23).subarray(0, 3)] : region ? [...look(region).subarray(0, 3)] : null,
       })
     }
     return { name: stock.names[number], vertices }

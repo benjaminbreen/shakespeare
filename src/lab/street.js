@@ -3,6 +3,7 @@ import { streetArt } from './street-art.js'
 import { setupStreet } from './street-ui.js'
 import { meeting, tick, clamp, gestures, DT } from './encounter.js'
 import { performer, pose } from './performance.js'
+import { hang } from '../players/satchel.js'
 import { notebook, readFrame, pack } from './memories.js'
 import { foley } from './street-fx.js'
 import { icon } from './icons.js'
@@ -14,6 +15,13 @@ const { hypot, min, max, cos, sin, abs } = Math
 const label = (b, text) => {
   b.textContent = text
   return b
+}
+
+// Fit the bag after the last torso and arm adjustments, as in town.
+function streetPose(f, s, marks) {
+  const step = pose(f, s, marks)
+  if (f.actor.satchel) hang(f.actor, DT, { ground: 0, hand: 0.8 * (f.body.pick || 0) })
+  return step
 }
 
 export function createStreet({ toast, saveFile, choose, edit }) {
@@ -239,7 +247,7 @@ export function createStreet({ toast, saveFile, choose, edit }) {
     })
     for (const s of sim.people) {
       const f = actors[s.index]
-      const down = pose(f, s, marks && !s.index)
+      const down = streetPose(f, s, marks && !s.index)
       s.feet = f.body.feet
       if (down && s.speed > 0.25) {
         const p = sim.people[0],
@@ -323,7 +331,7 @@ export function createStreet({ toast, saveFile, choose, edit }) {
     actors = sim.people.map((s) => performer(scene, s.d, s.carry))
     for (const s of sim.people) {
       s.dx = s.dz = 0
-      pose(actors[s.index], s, marks && !s.index)
+      streetPose(actors[s.index], s, marks && !s.index)
       s.feet = actors[s.index].body.feet
     }
     acc = 0
@@ -386,7 +394,10 @@ export function createStreet({ toast, saveFile, choose, edit }) {
       { solo, m, performers } = film
     position = clamp(position, 0, m.frames.length - 1)
     if (position < film.pos) {
-      for (const f of performers) f.body = {}
+      for (const f of performers) {
+        f.body = {}
+        f.actor.bag = undefined
+      }
       film.pos = -1
     }
     for (let i = film.pos + 1; i <= position; i++) {
@@ -394,7 +405,7 @@ export function createStreet({ toast, saveFile, choose, edit }) {
       film.rows = performers.map((f, j) => {
         const row = readFrame(pair[solo ? 1 : j])
         row.d = f.actor.profile
-        pose(f, row, marks && (solo || j === 1))
+        streetPose(f, row, marks && (solo || j === 1))
         return row
       })
       if (i === m.first && position === i) sound.hit(m)

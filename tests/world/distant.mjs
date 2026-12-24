@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { Color, Group } from 'three'
 import { roll, londoner } from '../../src/people.js'
 import { distant, furthest } from '../../src/town/distant.js'
+import { make, regions } from '../../src/town/crowd/cut.js'
 import { finish, stock } from '../../src/town/crowd/store.js'
 import { drawn, figureOf, span } from './crowd-pose.mjs'
 
@@ -43,15 +44,26 @@ const load = (loaded) => render({}, { job: 'porter', loaded }).length
 assert.equal(load(true), load(false) + 1)
 
 // The colours are those the close figure is dyed with.
+for (const { paint } of make('hands')) {
+  for (let i = 3; i < paint.length; i += 4)
+    assert.equal(paint[i], regions.skin, 'Hand vertex lost the resident’s skin colour')
+}
 const linear = (hex) => new Color(hex).toArray()
 const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.02)
-for (const [field, start] of [['hatColor', 'hat'], ['outerColor', 'cloak'], ['skin', 'face']]) {
+for (const [field, start] of [['hatColor', 'hat'], ['outerColor', 'cloak'], ['skin', 'face'], ['iris', 'face']]) {
   const colour = '#156276'
   const parts = render({ hat: 'broad', outer: 'cloak', [field]: colour })
   const part = parts.find((p) => p.name.includes(start))
   assert(part, 'nothing called ' + start + ' among ' + parts.map((p) => p.name))
   assert(part.vertices.some((v) => v.colour && near(v.colour, linear(colour))), start + ' is not dyed ' + colour)
 }
+
+// Two sitters in the same clothes still differ in the shared drawing.
+const broadFace = piece(render({ faceWidth: 1, length: -1, jaw: 1 }), 'face')
+const longFace = piece(render({ faceWidth: -1, length: 1, jaw: -1 }), 'face')
+assert.equal(broadFace.name, longFace.name)
+assert(wide(broadFace) > wide(longFace) + 0.018, 'the crowd lost the width of the face')
+assert(bottom(broadFace) > bottom(longFace) + 0.022, 'the crowd lost the length of the jaw')
 
 // Every sort of person, standing and walking and at each thing they do:
 // feet on the ground and everything in its place.

@@ -1,5 +1,5 @@
 import { Color, MathUtils } from 'three'
-import { rings, sweep } from './sculpt.js'
+import { rings, sheet, sweep } from './sculpt.js'
 import { kinds } from './surface.js'
 import { S } from '../settings.js'
 
@@ -14,12 +14,13 @@ export function palm(b, side, skin, bare) {
     b,
     24,
     [
-      [-0.091, 0, 0],
-      [-0.088, 0.009, 0.032],
-      [-0.081, 0.016, 0.041],
-      [-0.071, 0.019, 0.044],
-      [-0.055, 0.021, 0.041],
-      [-0.039, 0.023, 0.038],
+      [-0.095, 0, 0],
+      [-0.093, 0.006, 0.031],
+      [-0.089, 0.011, 0.039],
+      [-0.082, 0.016, 0.042],
+      [-0.072, 0.018, 0.043],
+      [-0.055, 0.019, 0.042],
+      [-0.039, 0.022, 0.038],
       [-0.025, 0.024, 0.034],
       [-0.011, 0.023, 0.031],
       [0, 0.024 * (bare || 1), 0.029 * (bare || 1)],
@@ -34,23 +35,41 @@ export function palm(b, side, skin, bare) {
     ([x, y, z], a, sn, c) => {
       const grip = ramp(-y, 0.01, 0.072)
       const inner = Math.max(0, -side * sn)
-      const pad = ramp(c, 0, 0.7) * inner * sin(PI * ramp(-y, 0.01, 0.075))
+      const pad = ramp(c, 0, 0.7) * inner * sin(PI * ramp(-y, 0.01, 0.085))
+      // Round the heel and flatten the palm across the four knuckles.
+      // Base the curve on the actual width of this section. At the closed
+      // end all the vertices must meet, regardless of their angle.
+      const across = z / 0.043
+      const breadth = 1 + 0.11 * grip * (2 * sn * c) ** 2
+      const back = Math.max(0, side * sn)
+      const knuckle = back * ramp(-y, 0.045, 0.082) * sin(PI * z / 0.0205) ** 2
       return [
-        x - side * (0.008 * grip * c * c + 0.009 * pad),
-        y + grip * (0.008 * c * c - 0.004 * c),
-        z + 0.002 * grip,
-        1 - 0.11 * inner * grip + 0.08 * pad,
+        x * breadth - side * (0.009 * grip * across ** 2 + 0.01 * pad - 0.0016 * knuckle),
+        y + grip * (0.006 * across ** 2 - 0.005 * across),
+        z * breadth,
+        1 - 0.14 * inner * grip + 0.12 * pad + 0.065 * knuckle,
       ]
     },
   )
 }
 
+// A nail follows the curve of the fingertip. Round the corners in plan
+// and sink the cuticle just under the skin.
+function nailPlate(b, fine, colour, at) {
+  sheet(b, fine ? 6 : 4, fine ? 5 : 3, (u, v) => {
+    const t = 2 * u - 1
+    const w = t * (1 - 0.38 * (2 * v - 1) ** 4)
+    const h = v + (0.15 - 0.23 * v) * t * t
+    return [...at(w, h), 0.91 + 0.1 * v + 0.14 * v ** 8]
+  }, colour)
+}
+
 // Both joints of each finger belong to the costume mesh. Blending across
 // the knuckle keeps the skin continuous as the hand opens to make a point.
 export function fingers(rig, wrist, side, skin, scale, fine) {
-  const { part, blend } = rig
+  const { part, blend, nails = true } = rig
   const slim = S.figures.build === 'tailored'
-  const nail = new Color(skin).lerp(new Color(0xffceba), 0.23)
+  const nail = new Color(skin).lerp(new Color(0xffceba), 0.17)
   const joints = []
   for (let i = 0; i < 4; i++) {
     const len = [0.072, 0.08, 0.074, 0.059][i]
@@ -75,33 +94,32 @@ export function fingers(rig, wrist, side, skin, scale, fine) {
         ]
         const rows = [
           section(1.02, 0, 0.97),
-          section(1, 0.48, 1.04),
-          section(0.96, 0.72, 1.07),
-          section(0.89, 0.82, 1.06),
-          section(0.76, 0.8, 0.97),
-          section(0.7, 0.86, 1),
+          section(1, 0.44, 1.02),
+          section(0.95, 0.72, 1.05),
+          section(0.87, 0.81, 1.03),
+          section(0.76, 0.8, 0.98),
+          section(0.7, 0.87, 1),
           section(0.57, 0.87, 1),
           section(0.46, 0.98, 1.04),
           section(0.38, 0.96, 1),
-          section(0.19, 0.99, 0.98),
-          section(0.06, 1.08, 0.97),
-          section(-0.08, 1.12, 0.95),
-          section(-0.22, 0.85, 0.86),
+          section(0.2, 1.01, 0.98),
+          section(0.08, 1.12, 0.96),
+          section(-0.04, 1.2, 0.99),
+          section(-0.18, 1.02, 0.93),
+          section(-0.28, 0, 0.88),
         ]
         // Street hands keep the same bends with fewer rings between them.
-        const profile = fine ? rows : [0, 2, 3, 5, 7, 9, 10, 12].map((j) => rows[j])
-        rings(b, fine ? 10 : 7, profile, skin)
-        if (fine)
-          b.ball(
-            side * (width * 0.73 * scale - 0.72 * curl),
-            -len * 0.883,
-            0,
-            0.0027,
-            0.012,
-            width * 1.15 * scale,
-            nail,
-            [0, 0, -side * curl * 52],
-          )
+        const profile = fine ? rows : [0, 1, 2, 3, 5, 7, 9, 11, 13].map((j) => rows[j])
+        rings(b, fine ? 12 : 8, profile, skin)
+        if (nails) nailPlate(b, fine, nail, (w, h) => {
+          const t = 0.775 + h * 0.187
+          const r = width * scale
+          return [
+            side * (r * (0.865 - 0.19 * w * w - 0.09 * h ** 3) - curl * ramp(t, 0.65, 1)),
+            -len * t,
+            w * r * 0.5 * side,
+          ]
+        })
       },
     )
     const tip = part(root, 0, -0.45 * len, 0, 'Fingertip')
@@ -114,8 +132,9 @@ export function fingers(rig, wrist, side, skin, scale, fine) {
     sweep(
       b,
       [
-        [0, 0.017, -0.012, 0.015, 0.88],
-        [-0.003, 0.003, 0, 0.018],
+        [0.008, 0.019, -0.013, 0, 0.88],
+        [0.004, 0.012, -0.009, 0.015, 0.9],
+        [-0.003, 0.003, -0.002, 0.019],
         [-0.009, -0.009, 0.01, 0.016],
         [-0.014, -0.019, 0.017, 0.014],
         [-0.019, -0.032, 0.021, 0.012],
@@ -127,12 +146,25 @@ export function fingers(rig, wrist, side, skin, scale, fine) {
       skin,
       fine ? 12 : 8,
     )
-    if (fine)
-      b.ball(-side * 0.023 * scale, -0.042, 0.033 * scale, 0.013, 0.014, 0.003, nail, [0, 0, -0.35 * side])
+    if (nails) nailPlate(b, fine, nail, (w, h) => [
+      (-0.021 - 0.006 * h - 0.0066 * w * side) * scale * side,
+      -0.036 - 0.014 * h + 0.0027 * w * side,
+      (0.0346 - 0.002 * w * w - 0.002 * h * h) * scale,
+    ])
   })
   blend(thumb, wrist, (y) => ramp(y, -0.018, 0.009))
 
   return grasping(joints, thumb, side)
+}
+
+// With a rigid handle the short outer fingers and the long middle ones
+// reach it at different angles. Each pair gives the bend at the knuckle
+// and the next joint. The last three values turn the opposing thumb.
+const grips = {
+  book: [[0.06, 0.05], [0.12, 0.1], [0.16, 0.05], [0.04, 0.1], [0.29, 0.32, 0.4]],
+  corner: [[0.53, 1.08], [0.58, 1], [0.55, 1.08], [0.34, 1.03], [-0.07, 0.11, -0.31]],
+  bow: [[0.64, 1.8], [1.06, 1.35], [1.04, 1.2], [0.42, 1.35], [0.46, 0.32, 0.18]],
+  staff: [[0.6, 1.45], [0.3, 1.7], [0.16, 1.75], [0.2, 1.25], [0.55, 0.32, 0.58]],
 }
 
 // How a hand closes: `curl` bends the fingers, `spread` parts them and
@@ -141,18 +173,36 @@ export function grasping(joints, thumb, side) {
   // Across a sheet the fingertips must lie in one plane. The short
   // outside finger extends a little further and the thumb opposes them.
   const flat = [0.363, 0.404, 0.36, 0.16]
-  return (curl, spread, paper = 0) => {
+  function grasp(curl, spread, paper = 0, support = 0) {
     for (let i = 0; i < joints.length; i++) {
       const { root, tip } = joints[i]
       const bend = MathUtils.lerp(curl * (0.84 + i * 0.135), flat[i], paper)
       root.rotation.set((i - 1.5) * (0.037 + 0.085 * spread), 0, -side * 0.68 * bend)
       tip.rotation.z = -side * 1.23 * bend
     }
-    thumb.rotation.set(0.32 * curl - 0.24 * spread, -side * 0.28 * curl, -side * 0.16 * spread)
+    // Oppose the fingertips around a handle. Under a weight the thumb
+    // lies out nearly level with the heel of the hand.
+    const grip = ramp(curl, 0.64, 1.12)
+    thumb.rotation.set(
+      0.32 * curl - 0.24 * spread + 0.39 * grip - 0.33 * support,
+      -side * (0.28 * curl + 0.16 * grip),
+      side * (0.74 * support - 0.16 * spread - 0.22 * grip),
+    )
     if (paper) {
       thumb.rotation.x = MathUtils.lerp(thumb.rotation.x, 0.29, paper)
       thumb.rotation.y = MathUtils.lerp(thumb.rotation.y, -side * 0.05, paper)
       thumb.rotation.z = MathUtils.lerp(thumb.rotation.z, side * 0.04, paper)
     }
   }
+  grasp.around = (kind) => {
+    const angles = grips[kind]
+    for (let i = 0; i < joints.length; i++) {
+      const { root, tip } = joints[i]
+      root.rotation.set(0, 0, -side * angles[i][0])
+      tip.rotation.z = -side * angles[i][1]
+    }
+    const [x, y, z] = angles[4]
+    thumb.rotation.set(x, -side * y, -side * z)
+  }
+  return grasp
 }

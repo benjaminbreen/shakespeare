@@ -17,8 +17,8 @@ let probe = null
 // Metres from the camera to the surface under a point of the canvas, in CSS
 // pixels from its top-left corner. Null for the sky, in light quality, or
 // before the first frame.
-export function depthAt(x, y) {
-  return probe ? probe.depth(x, y) : null
+export function depthAt(x, y, sync = false) {
+  return probe ? probe.depth(x, y, sync) : null
 }
 // The line of sight through the same point, with the camera last drawn.
 export function rayAt(x, y) {
@@ -27,8 +27,8 @@ export function rayAt(x, y) {
 // Was a point of the world hidden in the last frame drawn, behind something
 // at least `margin` metres nearer the camera. False when it cannot be told:
 // off the picture, in light quality, or before the first frame.
-export function coveredAt(point, margin = 0.5) {
-  return probe ? probe.covered(point, margin) : false
+export function coveredAt(point, margin = 0.5, sync = false) {
+  return probe ? probe.covered(point, margin, sync) : false
 }
 // How many frames have been drawn. A caller that asks about the last frame
 // can tell from this whether it is a new one.
@@ -38,7 +38,13 @@ export let drawn = 0
 // light quality, and how to turn that depth into metres (`common`, below).
 export const over = new Set()
 export const under = { depth: null, clipRange: new T.Vector2(), frustum: new T.Vector2(), pixel: new T.Vector2() }
-if (location.search.includes('check')) window.finishCheck = { lens, depthAt, rayAt, coveredAt }
+if (location.search.includes('check'))
+  window.finishCheck = {
+    lens,
+    depthAt: (x, y) => depthAt(x, y, true),
+    rayAt,
+    coveredAt: (point, margin) => coveredAt(point, margin, true),
+  }
 
 // Perspective depth is the distance along the view axis. The ray for each
 // pixel has its forward component set to one in camera space.
@@ -136,11 +142,12 @@ void main(){
 }`)
 const settleSink = unroll(`
 uniform sampler2D sunk;
+uniform vec2 blurAxis;
 void main(){
-  ivec2 at=ivec2(gl_FragCoord.xy), edge=textureSize(sunk,0)-1;
+  ivec2 at=ivec2(gl_FragCoord.xy), edge=textureSize(sunk,0)-1, dir=ivec2(blurAxis);
   float d=texelFetch(sunk,at,0).g, sum=0., all=0.;
-  for(int i=-2;i<2;i++) for(int j=-2;j<2;j++){
-    vec2 s=texelFetch(sunk,clamp(at+ivec2(i,j),ivec2(0),edge),0).rg;
+  for(int i=-2;i<2;i++){
+    vec2 s=texelFetch(sunk,clamp(at+dir*i,ivec2(0),edge),0).rg;
     float w=max(.0001,1.-abs(s.g-d)/(.02+.06*d));
     sum+=w*s.r;
     all+=w;
@@ -259,7 +266,8 @@ vec3 paving(vec3 colour,vec3 view,float d,float film,float level){
   }
   vec2 tilt=ripples*(1.-.64*film)+drop*.071;
   vec3 r=reflect(view,normalize(up+vec3(tilt.x,0.,tilt.y)*viewToWorld));
-  float low=0., high=.21;
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
+  float low=0., high=.10+.19*jitter;
   // Each step looks further than the last. At the first thing met, halve the
   // last step three times to find its edge.
   ${step.repeat(10)}
@@ -411,7 +419,7 @@ void main(){
   c=max(vec3(0.),mix(vec3(dot(c,vec3(.24,.68,.08))),c,saturation));
   vec2 q=tex-.5;
   c*=1.-min(1.,.39*vignette*dot(q,q)*dot(q,q));
-  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
+  float grain=fract(52.982*fract(dot(gl_FragCoord.xy+mod(floor(seconds*24.),256.)*vec2(17.,31.),vec2(.0671,.00584))))-.5;
   c+=vec3(.011,.010,.009)*grain*grainAmount;
   // With the lens open the next pass blurs this picture. Alpha carries the
   // blur each pixel wants, and the colour, as light, is weighted by it.
@@ -432,7 +440,7 @@ const soften = unroll(`
 varying vec2 tex;
 uniform sampler2D sharp;
 uniform vec2 pixel;
-uniform float reach, grainAmount, hush, lift;
+uniform float reach, grainAmount, hush, lift, seconds;
 const int taps=36;
 const mat2 turn=mat2(-.7373688,.6754903,-.6754903,-.7373688);
 float spreadOf(float share){
@@ -479,7 +487,7 @@ void main(){
     vec2 q=tex-.5;
     c=mix(c,dim,off)*(1.-hush*.62*smoothstep(.10,.52,dot(q,q)*1.35));
   }
-  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
+  float grain=fract(52.982*fract(dot(gl_FragCoord.xy+mod(floor(seconds*24.),256.)*vec2(17.,31.),vec2(.0671,.00584))))-.5;
   c+=vec3(.011,.010,.009)*grain*grainAmount;
   gl_FragColor=vec4(c,1.);
 }`)
@@ -548,6 +556,7 @@ export function finishingPass(renderer, light) {
     settle: { value: 1 },
     inside: { value: 0 },
     sunk: { value: null },
+    blurAxis: { value: new T.Vector2(1, 0) },
     aureole: { value: null },
     murk: { value: 0 },
     hdr: { value: 0 },
@@ -628,7 +637,38 @@ export function finishingPass(renderer, light) {
   const pupils = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }))
   let looked = -1, open = 0
   const stood = new T.Vector3()
+  let box = null
+  const dropBox = () => { box = null }
+  const dom = renderer.domElement
+  if (typeof addEventListener === 'function') {
+    addEventListener('resize', dropBox)
+    addEventListener('scroll', dropBox, { passive: true })
+  }
+  if (typeof ResizeObserver === 'function' && dom) new ResizeObserver(dropBox).observe(dom)
+  const bounds = () => box || (box = dom.getBoundingClientRect())
+  const gl = renderer.getContext?.()
+  const hasPbo = Boolean(gl?.PIXEL_PACK_BUFFER && typeof gl.fenceSync === 'function' && typeof gl.getBufferSubData === 'function')
+  function makeSlot() {
+    if (!hasPbo) return null
+    const pbo = gl.createBuffer()
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo)
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, 4, gl.STREAM_READ)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    return { pbo, sync: null, pending: null, ready: null }
+  }
+  const depthSlot = makeSlot(),
+    coverSlot = makeSlot()
+  function dropSlot(slot) {
+    if (!slot) return
+    if (slot.sync) gl.deleteSync(slot.sync)
+    slot.sync = null
+    slot.pending = null
+    slot.ready = null
+  }
   function release() {
+    dropSlot(depthSlot)
+    dropSlot(coverSlot)
+    box = null
     target?.dispose()
     small?.dispose()
     mid?.dispose()
@@ -655,48 +695,106 @@ export function finishingPass(renderer, light) {
   // The direction through a point of the canvas, in the camera's own space.
   // A view offset is already part of the projection.
   function sight(x, y) {
-    const box = renderer.domElement.getBoundingClientRect()
-    if (!seen.drawn || !box.width || !box.height || x < 0 || y < 0 || x > box.width || y > box.height) return null
-    const u = x / box.width,
-      v = 1 - y / box.height
+    const b = bounds()
+    if (!seen.drawn || !b.width || !b.height || x < 0 || y < 0 || x > b.width || y > b.height) return null
+    const u = x / b.width,
+      v = 1 - y / b.height
     along.set(2 * u - 1, 2 * v - 1, 0.5).applyMatrix4(seen.unproject).normalize()
     return [u, v]
   }
+  function decode(meta) {
+    const d = ((bytes[0] << 16) | (bytes[1] << 8) | bytes[2]) / 16777215
+    const flat = meta.near / (1 - d * (1 - meta.near / meta.far))
+    // The sky is drawn without depth and stays on the far plane.
+    if (!(flat < meta.far * 0.97)) return null
+    return flat / -meta.alongZ
+  }
+  function pollSlot(slot) {
+    if (!slot?.sync) return
+    const status = gl.clientWaitSync(slot.sync, 0, 0)
+    if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, slot.pbo)
+      try {
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes)
+      } finally {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      }
+      gl.deleteSync(slot.sync)
+      slot.sync = null
+      slot.ready = { ...slot.pending, value: decode(slot.pending) }
+      slot.pending = null
+    } else if (status === gl.WAIT_FAILED) {
+      gl.deleteSync(slot.sync)
+      slot.sync = null
+      slot.pending = null
+    }
+  }
+  function sampleTarget(u, v, slot, meta) {
+    uniforms.spot.value.set(u, v)
+    // Leave the frame's own count of draw calls as it was.
+    const info = renderer.info,
+      reset = info.autoReset,
+      calls = info.render.calls,
+      triangles = info.render.triangles
+    info.autoReset = false
+    try {
+      renderer.setRenderTarget(point)
+      renderer.render(reader, screen)
+      if (slot) {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, slot.pbo)
+        try {
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+        } finally {
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+        }
+        slot.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        slot.pending = meta
+        gl.flush()
+      } else {
+        renderer.readRenderTargetPixels(point, 0, 0, 1, 1, bytes)
+      }
+    } finally {
+      renderer.setRenderTarget(null)
+      info.autoReset = reset
+      info.render.calls = calls
+      info.render.triangles = triangles
+    }
+  }
   probe = {
-    depth(x, y) {
+    depth(x, y, sync = false) {
       const at = target && sight(x, y)
       if (!at) return null
-      uniforms.spot.value.set(...at)
-      // Leave the frame's own count of draw calls as it was.
-      const info = renderer.info,
-        reset = info.autoReset,
-        calls = info.render.calls,
-        triangles = info.render.triangles
-      info.autoReset = false
-      try {
-        renderer.setRenderTarget(point)
-        renderer.render(reader, screen)
-        renderer.readRenderTargetPixels(point, 0, 0, 1, 1, bytes)
-      } finally {
-        renderer.setRenderTarget(null)
-        info.autoReset = reset
-        info.render.calls = calls
-        info.render.triangles = triangles
+      const meta = { x, y, frame: drawn, near: seen.near, far: seen.far, alongZ: along.z }
+      if (sync || !depthSlot) {
+        sampleTarget(at[0], at[1], null, meta)
+        return decode(meta)
       }
-      const d = ((bytes[0] << 16) | (bytes[1] << 8) | bytes[2]) / 16777215
-      const flat = seen.near / (1 - d * (1 - seen.near / seen.far))
-      // The sky is drawn without depth and stays on the far plane.
-      if (!(flat < seen.far * 0.97)) return null
-      return flat / -along.z
+      pollSlot(depthSlot)
+      const r = depthSlot.ready
+      const fresh = r && Math.hypot(r.x - x, r.y - y) < 3 && drawn - r.frame <= 12
+      if (!depthSlot.sync && (!fresh || r.frame !== drawn)) sampleTarget(at[0], at[1], depthSlot, meta)
+      return fresh ? r.value : undefined
     },
-    covered(point, margin) {
+    covered(pt, margin, sync = false) {
       if (!target || !seen.drawn) return false
-      const box = renderer.domElement.getBoundingClientRect()
-      const away = place.setFromMatrixPosition(seen.world).distanceTo(point)
-      place.copy(point).applyMatrix4(seen.clip)
+      const b = bounds()
+      const away = place.setFromMatrixPosition(seen.world).distanceTo(pt)
+      place.copy(pt).applyMatrix4(seen.clip)
       if (Math.abs(place.x) > 1 || Math.abs(place.y) > 1 || place.z > 1) return false
-      const d = probe.depth(((place.x + 1) / 2) * box.width, ((1 - place.y) / 2) * box.height)
-      return d !== null && d < away - margin
+      const x = ((place.x + 1) / 2) * b.width,
+        y = ((1 - place.y) / 2) * b.height
+      if (sync || !coverSlot) {
+        const d = probe.depth(x, y, true)
+        return d !== null && d < away - margin
+      }
+      pollSlot(coverSlot)
+      const r = coverSlot.ready
+      const hit = Boolean(r && drawn - r.frame <= 30 && r.value !== null && r.value < r.away - r.margin)
+      if (!coverSlot.sync) {
+        const at = sight(x, y)
+        if (at) sampleTarget(at[0], at[1], coverSlot, { away, margin, frame: drawn, near: seen.near, far: seen.far, alongZ: along.z })
+      }
+      return hit
     },
     ray(x, y) {
       if (!sight(x, y)) return null
@@ -847,9 +945,14 @@ export function finishingPass(renderer, light) {
         renderer.setRenderTarget(hollows[0])
         renderer.render(sinking, screen)
         uniforms.sunk.value = hollows[0].texture
+        uniforms.blurAxis.value.set(1, 0)
         renderer.setRenderTarget(hollows[1])
         renderer.render(settling, screen)
         uniforms.sunk.value = hollows[1].texture
+        uniforms.blurAxis.value.set(0, 1)
+        renderer.setRenderTarget(hollows[0])
+        renderer.render(settling, screen)
+        uniforms.sunk.value = hollows[0].texture
       }
       if (air * P.shafts > 0.002 || P.bloom > 0.001) {
         renderer.setRenderTarget(small)
