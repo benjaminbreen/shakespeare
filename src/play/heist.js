@@ -101,7 +101,7 @@ export function magpie({ root, yard, recipe }, game) {
           witness: 'Ned',
           kind: 'voice',
           title: 'The watchman’s fee',
-          text: '“He owes me sixpence for watching the door and a shilling for keeping my mouth shut.”',
+          text: '“He oweth me sixpence for watching the door, and a shilling for holding my tongue.”',
           place: 'The Magpie',
           tags: ['debt', 'overheard', 'secret'],
           rarity: 'rare',
@@ -159,8 +159,8 @@ export function magpie({ root, yard, recipe }, game) {
           listening < 1.1
             ? 'Hidden  ·  Listen…'
             : listening < 2.2
-              ? '“He owes me sixpence for watching the door…”'
-              : '“…and a shilling for keeping my mouth shut.”',
+              ? '“He oweth me sixpence for watching the door…”'
+              : '“…and a shilling for holding my tongue.”',
         meter: min(1, listening / 3.15),
       }
     }

@@ -200,7 +200,7 @@ export function generated(district, game, preparedHouse) {
     // Will speaks to one of them.
     talk(person, s) {
       if (close && person.story) return listen(home(s), person)
-      const [line, ask, answer] = person.words || ['Good day.', 'Good day.', 'Good day to you.']
+      const [line, ask, answer] = person.words || ['God give you good day.', 'And you.', 'God be with you.']
       const say = (text, buttons) => {
         s.focus = s.town.meet(person)
         game.display('speech', person.title || 'A neighbour', person.name, '<p>“' + text + '”</p>', buttons)

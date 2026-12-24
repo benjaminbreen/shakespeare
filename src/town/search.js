@@ -223,7 +223,7 @@ export function search(kit) {
       stage('asking')
       const near = (p) => !p.journey
       hunt.teller = nearest(s, 9, (p) => near(p) && hunt.deed.saw[p.id]) || nearest(s, 7, near)
-      speak(s, 'Which way did he go?', 'talk', hunt.teller, 2)
+      speak(s, 'Which way went he?', 'talk', hunt.teller, 2)
       kit.say('The ' + hunt.title + ' is asking ' + (hunt.name || 'in the street'))
     },
     asking(t) {
@@ -270,7 +270,7 @@ export function search(kit) {
           hunt.walked = 0
           hunt.teller = p
           hunt.ask = t + 1.9
-          speak(s, hunt.asked++ % 2 ? 'Which way?' : (hunt.marks ? 'A man in ' + describe() : cap(describe())) + '. Did you see him?', 'talk', p, 1.9)
+          speak(s, hunt.asked++ % 2 ? 'Which way?' : (hunt.marks ? 'A man in ' + describe() : cap(describe())) + '. Saw you him?', 'talk', p, 1.9)
           world.order(p, { x: p.x, z: p.z }, c, 'point', t + 2.6)
           return
         }
@@ -370,7 +370,7 @@ export function search(kit) {
       h.officer.until2 = sim.clock + 40
       h.officer.exit = ways.from(h.officer)
       if (how === 'lost' || how === 'away') {
-        speak(h.officer, 'He’s gone. Look to your purses.', 'talk', null, 3)
+        speak(h.officer, 'He is gone. Look to your purses.', 'talk', null, 3)
         kit.say('The ' + h.title + ' has given up')
       }
     }

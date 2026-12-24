@@ -117,67 +117,104 @@ const trades = {
 trades.country.waterman = trades.town.waterman = [{ job: 'local', title: 'Waterman', until: 2 }]
 
 // What one of them says when Will speaks to them: their line, Will's
-// reply, and their answer.
+// reply, and their answer. Anyone may be given any of these, so no line
+// depends on being a man or a woman.
+//
+// How people speak here, and the books it was learnt from, is in
+// src/audio/Speech.md. Three of these rest on particular reports. Three
+// people of Warboys were hanged at Huntingdon in April 1593 for bewitching a
+// gentleman's children. Leonard Digges's almanac gives bells heard further
+// than usual as a sign of rain. Country people did turn Londoners away.
 const talk = {
   country: [
-    ['The plough stuck again this morning.', 'What on?', 'Me, mostly.'],
-    ['You’re from London.', 'How can you tell?', 'You’re looking at the cows.'],
-    ['The squire wants his hedge mended.', 'Will you mend it?', 'When he mends my roof.'],
-    ['We had a player through here once.', 'Was he any good?', 'He left before supper. So, no.'],
-    ['Rain by tonight.', 'How do you know?', 'My knee says so. It’s never wrong.'],
-    ['The pigs are in the wood for the acorns.', 'Do they come back?', 'Fatter than they went.'],
-    ['The apples are all in.', 'A good year?', 'For the wasps.'],
+    ['The plough stuck fast again this morning.', 'Upon what?', 'Upon me, sir, for the most part.'],
+    ['You are a London man.', 'How know you that?', 'You look upon a cow as if she would speak.'],
+    ['The squire would have his hedge mended.', 'And will you mend it?', 'Ay, sir, when he mends my roof.'],
+    ['We had a player here once, at Whitsuntide.', 'Was he a good one?', 'He was gone before supper. Judge you, sir.'],
+    ['We shall have rain ere night.', 'Who told you so?', 'My knee, sir. It never lied to me yet.'],
+    ['The hogs are in the wood after the acorns.', 'And come they home again?', 'Fatter than they went. I would I might go with them.'],
+    ['The apples are all in.', 'Is it a good year?', 'For the wasps, sir, an excellent year.'],
+    ['Come you from London, sir?', 'Ay, this day.', 'Then stand you there, and I’ll stand here, and God be with us both.'],
+    ['They will lodge no Londoners at the alehouse.', 'I am in good health.', 'So was the last, sir. He lies by the church wall.'],
+    ['How far call you it to London?', 'Two hours, on foot.', 'So near? God keep it there.'],
+    ['We are sowing the wheat.', 'Is corn dear?', 'Good cheap, sir, God be thanked. There be fewer to eat it.'],
+    ['I hear the bells of London very plain to-day.', 'What doth that signify?', 'Rain, saith the almanac. Or another dead.'],
+    ['This was all common when I was young.', 'And whose is it now?', 'Ask the sheep. They have it, and we have the hedge.'],
+    ['My son is gone for a soldier into Brittany.', 'What hear you of him?', 'Nothing. I tell them that is good news.'],
+    ['My cow is bewitched. She gives no milk.', 'How old is she?', 'Nineteen, come Lammas.'],
+    ['They hanged three for witches at Huntingdon this year.', 'What had they done?', 'They were poor, sir, and a gentleman’s children fell sick.'],
+    ['The parson hath preached against the football.', 'And do you heed him?', 'Ay, sir. We play it further off.'],
   ],
   town: [
-    ['They put the rent up at Michaelmas.', 'Will you move?', 'Where to? They put it up there too.'],
-    ['The plague bill is down this week.', 'That’s good news.', 'Not for the sexton.'],
-    ['The playhouses are shut for the sickness.', 'Not for ever.', 'Tell my brother. He played a queen.'],
-    ['I walked to Moorfields for my washing.', 'Did you find it?', 'Someone else found it first.'],
-    ['Do you know the time?', 'Near enough.', 'Then you know more than the church clock.'],
-    ['My master says I’ll make a good tailor.', 'Will you?', 'He says it about the dog as well.'],
+    ['They have raised the rent at Michaelmas.', 'Will you remove?', 'Whither, sir? They have raised it there too.'],
+    ['The bill is down this week, God be thanked.', 'That is good news.', 'To all but the sexton.'],
+    ['They have shut up the playhouses for the sickness.', 'Not for ever, I hope.', 'Pray tell my brother so. He played the queen, and now he carries coals.'],
+    ['I went to Moorfields for my washing.', 'And found it?', 'No, sir. Another had found it before me.'],
+    ['Know you what’s o’clock?', 'Near enough.', 'Then you know more than the church clock doth.'],
+    ['My master swears I shall come to good.', 'And shall you?', 'He swears as much of the dog.'],
+    ['The French King is gone to Mass.', 'And what say they of it?', 'That Paris is a great city, and a Mass is soon over.'],
+    ['My children are at nurse in the country, out of the sickness.', 'When saw you them?', 'In June. She held them up to me across a field.'],
+    ['They have washed the red cross off my neighbour’s door.', 'Then all is well with him?', 'The house is to let, sir.'],
+    ['I have laid my cloak to pawn till Christmas.', 'Are you not cold?', 'Ay. But the cloak is warm.'],
+    ['My bedfellow swears I talk in my sleep.', 'What say you?', 'I know not. But all the house is grown very civil.'],
+    ['I stood three hours at the sermon at Paul’s Cross.', 'What was the text?', '“Be patient, brethren.”'],
+    ['My brother went to sea with my Lord of Cumberland.', 'Came he home rich?', 'He came home brown, sir.'],
+    ['This is a good street for a man with money.', 'And for a man with none?', 'It is as long, and colder.'],
   ],
 }
 
 // What two friends say when they stop together, line about.
 const meet = {
   country: [
-    ['Morning.', 'Is it? I’ve been up since four.'],
-    ['Heard about the miller?', 'Everyone’s heard about the miller.', 'Not this.'],
-    ['How’s your mother?', 'Louder.'],
-    ['Going to market?', 'If the cart holds.'],
-    ['Where’s your husband?', 'At the alehouse, saying he’s at work.'],
+    ['God give you good day, gossip.', 'Day? I have had the best of it. I was up at four.'],
+    ['Heard you of the miller?', 'All the world hath heard of the miller.', 'Not this.'],
+    ['How doth your mother?', 'Well, I thank God, and louder.'],
+    ['Go you to market?', 'Ay, if the cart hold.'],
+    ['Where is your master?', 'At the alehouse, and swears he is at work.'],
+    ['’Tis a fair day.', 'We shall pay for it.'],
+    ['How goeth the world with you?', 'It goeth, neighbour. I stand still.'],
+    ['There was a Londoner at the well.', 'What did you?', 'I left him the well.'],
+    ['They say the sickness is come to the next parish.', 'They say so every week.', 'Ay, and every week of a nearer.'],
+    ['Lend me your ladder.', 'You have my ladder.', 'Then lend me your patience, till I find it.'],
+    ['Your hog hath been in my garden.', 'Did he any hurt?', 'He hath digged it very well. He might have left the cabbages.'],
+    ['What said the parson?', 'That we must all die.', 'He said as much last week.', 'Ay, but now he hath a cough, and means it.'],
+    ['Have you paid the tithe?', 'I gave him the tenth pig.', 'Was it a good one?', 'It was the tenth.'],
   ],
   town: [
-    ['The sickness is down this week.', 'God keep it down.'],
-    ['How’s your mother?', 'Louder.'],
-    ['Where’s your husband?', 'At the alehouse, saying he’s at work.'],
-    ['Did you get your money?', 'Half of it.', 'Which half?', 'The half he spent.'],
-    ['Cold this morning.', 'Colder in our house.'],
+    ['The sickness is less this week.', 'God keep it so.'],
+    ['How doth your mother?', 'Well, I thank God, and louder.'],
+    ['Where is your master?', 'At the alehouse, and swears he is at work.'],
+    ['Have you had your money of him?', 'Half of it.', 'Which half?', 'The half that he hath spent.'],
+    ['’Tis cold to-day.', 'Ay, but ’tis colder in our house.'],
+    ['What, are you not gone into the country?', 'Who would have me there?'],
+    ['I saw you at church on Sunday.', 'And I saw you asleep.'],
+    ['Come and sup with us.', 'What have you?', 'Good company.', 'I have supped, I thank you.'],
+    ['They say you are to be married.', 'They say so to me too.', 'And shall you?', 'I am like to be the last that hears of it.'],
   ],
 }
 
 const cries = {
   apple: ['Pippins, fine pippins!', 'Ripe apples!'],
   bread: ['Hot bread!', 'New loaves!'],
-  sweep: ['Brooms! New brooms!'],
+  sweep: ['Brooms! New brooms!', 'Brooms! Green brooms!'],
 }
 
 // Lines the town speaks for anyone here: a greeting for Will from someone
 // who has met him, friends passing, and a knock in the street.
 export const voice = {
   source: 'commons',
-  known: (s) => (s.memory.wrong ? 'Careful this time.' : s.memory.favour ? 'Good to see you again.' : 'Back again?'),
-  met: (s, friend, period) => (period ? 'Evening, ' : 'Morning, ') + friend.name + '.',
+  known: (s) => (s.memory.wrong ? 'Have a care this time.' : s.memory.favour ? 'Well met again, friend.' : 'What, here again?'),
+  met: (s, friend, period) => (period ? 'Good even, ' : 'Good morrow, ') + friend.name + '.',
   bump: (s, moving) =>
     !moving
-      ? 'Sorry, I didn’t see you.'
+      ? 'I cry you mercy. I saw you not.'
       : s.memory.wrong > 1
-        ? 'You again!'
+        ? 'What, you again!'
         : s.humour === 'merry'
-          ? 'Steady!'
+          ? 'Soft, soft!'
           : s.humour === 'proud'
-            ? 'Watch where you walk.'
-            : 'Mind yourself!',
+            ? 'Look where you walk, fellow.'
+            : 'Have a care!',
 }
 
 // The book of people for a walk in town or country.
@@ -226,92 +263,296 @@ export const street = {
     broker: ['Old doublets, good as new!', 'A cloak, sir? Worn but twice.'],
     apple: ['Pippins, fine pippins!', 'Ripe costards! Who buys my costards?'],
     bread: ['Hot bread!', 'New loaves!'],
-    hawker: ['Hot codlings, hot!', 'Buy any garters, any points?', 'Small coal, small coal!', 'Buy a mat for your bed!', 'Ink, good ink!', 'Old shoes for some brooms!'],
+    hawker: ['Hot codlings, hot!', 'Buy any garters, any points?', 'Pins, points, garters!', 'Hot spice gingerbread, hot!', 'Small coal, small coal!', 'Buy a mat for your bed!', 'Ink, good ink!', 'Old shoes for some brooms!'],
     milk: ['Milk, maids, milk!', 'Buy my new milk!'],
-    ballad: ['A new ballad of a monstrous fish!', 'A doleful ballad of the sickness, but a penny!', 'Come, buy a ballad, sung to a merry tune!'],
+    ballad: ['A new ballad of a monstrous fish!', 'A doleful ballad of the sickness, but a penny!', 'A new ballad, to the tune of Fortune my foe!', 'Come, buy a ballad, sung to a merry tune!'],
     water: ['Water, fresh water!', 'Who lacks water from the conduit?'],
     waterman: ['Oars! Oars! Westward ho!', 'Eastward ho! Sculls, sculls!', 'Oars, sir? Over the water?'],
     beggar: ['Good your worship, a penny for the poor!', 'Of your charity, masters, remember the poor!'],
     prisoner: ['Remember the poor prisoners of Ludgate!', 'Some bread for the poor debtors, for God’s sake!'],
     watch: ['Hang out your lights! A lantern and a whole candle!', 'Look to your fire and your locks!'],
-    bell: ['Past nine of the clock, and a cold night.', 'Look well to your fire and your candle!'],
+    bell: ['Past nine of the clock, and a cold night.', 'Maids in your smocks, look well to your locks, your fire and your light, and God give you good night.', 'Look well to your fire and your candle!'],
     tapster: ['Good ale, good beer! Step in, masters!', 'Anon, anon, sir!'],
   },
   // A person who has met Will before.
   known: {
-    plain: ['Good morrow again, master.', 'You again, sir? Well met.', 'God give you good day, sir.'],
-    player: ['Here’s the player again! No plays, I hear, while the sickness lasts.', 'The player! How do your company fare, with the playhouses shut?'],
-    wrong: ['Keep your elbows to yourself this time, sir.', 'Mind where you walk. I remember you.', 'Not you again! Stand off.'],
-    favour: ['God bless you, sir, for your kindness.', 'My friend! What may I do for you?', 'There goes an honest man. Good day, sir!'],
+    plain: [
+      'What, again, master? Well met.', 'God give you good day, sir. I know your face.', 'You again, sir? Well met.',
+      'Both alive yet, sir? God be thanked.', 'God save you, sir. You are become a neighbour.', 'Well met again, sir. How do you?',
+      'What cheer, master?',
+    ],
+    player: [
+      'Here is the player again! No plays, I hear, while the sickness lasts.',
+      'The player! How fares your company, with the playhouses shut?',
+      'When do you play again, sir? I had as lief be out of the world as out of the playhouse.',
+      'I saw you die once, sir. You did it very well.',
+      'Speak us a speech, sir. Something with a king in it.',
+      'I paid my penny to see you a king, sir. And here you walk in the dirt like a Christian.',
+      'You are he that hath the poem out. My cousin reads it to us. She leaves things out.',
+    ],
+    wrong: [
+      'Keep your elbows to yourself this time, sir.', 'Look where you walk. I remember you.', 'What, you again? Stand off!',
+      'I know you, sir, and I would I did not.', 'I have a bruise of yours, sir. I keep it for the constable.', 'Go by, sir, go by. Not so near.',
+    ],
+    favour: [
+      'God bless you, sir, for your kindness.', 'My friend! What may I do for you?', 'There goes an honest man. God give you good day, sir!',
+      'God requite you, sir. I forget not a good turn.', 'I have told all my neighbours of you, sir. Nothing but good.',
+      'I have you in my prayers, sir, between the Queen and my mother.',
+    ],
   },
   // A knock in the street, by rank of the one knocked.
   bump: {
-    low: ['By your leave!', 'Hold hard, master!', 'Mind my load!'],
-    mid: ['Have a care, sir!', 'Softly, softly!', 'What, are you blind?'],
-    high: ['Out of my way, fellow!', 'Do you know whom you jostle?', 'Insolent knave!'],
-    again: ['Again? Are you drunk this early?', 'Twice! Have you no eyes?'],
-    still: ['Your pardon. I did not see you there.', 'Cry you mercy, sir.'],
+    low: ['By your leave!', 'Hold there, master!', 'Have a care of my load!', 'Soft, master, I am not a door!', 'Nay, go through me, master. ’Tis the shortest way.'],
+    mid: ['Have a care, sir!', 'Soft and fair, sir!', 'What, have you no eyes?', 'Look before you, man!', 'Is the street so narrow?', 'Are you in haste to your own burying?'],
+    high: ['Stand by, sirrah! Wilt thou take the wall of me?', 'Know you whom you thrust, fellow?', 'Saucy knave!', 'Back, fellow! Hast thou no manners?', 'Keep the kennel, knave. The wall is mine.'],
+    again: ['What, again? Art thou drunk, man?', 'Twice, by the mass! Art thou blind?', 'Once is mischance, sir. Twice is a trade.', 'Come a third time, and we’ll be married.'],
+    still: ['I cry you mercy, sir. I saw you not.', 'Cry you mercy, sir.', 'Pardon me, sir. I looked another way.', 'By your leave, sir. The street is full to-day.'],
   },
-  met: { morning: ['Good morrow, ', 'God speed, ', 'Well met, '], evening: ['Good even, ', 'God give you good night, '] },
+  met: { morning: ['Good morrow, ', 'God speed you, ', 'Well met, ', 'God save you, '], evening: ['Good even, ', 'God give you good even, ', 'God give you good night, '] },
   // What one of them says when Will speaks to them, by kind.
+  //
+  // Behind some of these: the sermon of Thomas White, printed in 1578, that
+  // laid the plague to plays. The watermen's petition to have the Rose opened
+  // again, which has no date but is thought to be of 1591 or 1592. The three
+  // subsidies voted in April 1593. The proclamations for fish days, to keep up
+  // the fishing fleet. The order that no huckster buy in a market before the
+  // bell. The plague orders that shut a house up with a warder at the door,
+  // and swore poor women to view the dead.
   talk: {
-    shop: ['What do you lack, sir? Walk in, walk in.', 'Trade is slow. The sickness keeps the country folk away.', 'Master’s within, if you want a bargain made.'],
-    master: ['Rents up at Michaelmas and custom down. God mend it.', 'The parish wants another rate for the infected. As if I had it.', 'I knew a player once. He owed me four shillings.'],
-    work: ['I can talk and work, but not well together.', 'Four years more of my indenture. Then a shop of my own, God willing.'],
-    passer: ['The bill was up again at Paul’s this week. Some say it’s falling.', 'I must be at the market before the best is gone.', 'Good day to you. I cannot stay.'],
-    porter: ['Make way! This is heavier than it looks.', 'Up from the quay, and down again. All day.'],
-    water: ['A penny the tankard, sir, carried to your door.', 'The conduit runs slow today. There’s a long line of us.'],
-    hawker: ['Will you buy? No? Then let me pass, master.', 'I’ve walked from Aldgate to Fleet Bridge and sold three.'],
-    gentle: ['Good day.', 'Stand aside, fellow. Ah, a player, is it? I saw you once at the Theatre.'],
-    servant: ['My master walks fast. Forgive me, sir.', 'I follow where he goes and carry what he buys.'],
-    law: ['The term’s begun and every fool in England has a suit.', 'Michaelmas term. They say it may be moved out of London for the sickness.'],
-    watch: ['Who goes there? Oh, it’s you. Get you home, sir.', 'Have you a light, sir? It’s an ill time to walk without one.'],
-    beggar: ['God bless you, master, if you have a penny.', 'I was a soldier in the Low Countries. Look what it left me.'],
-    prisoner: ['Ten pound I owe, and I’ll owe it till I die in here.', 'A penny for the box, sir. God reward you.'],
-    waterman: ['Over the water, sir? The Rose is shut, but the bear garden is not.', 'A sculler is cheaper than oars, if you’re not proud.'],
-    child: ['Are you a player? Say something!', 'My mother says I’m not to talk to strangers.'],
-    preach: ['Repent! The sickness is God’s scourge for the sins of this City!', 'Will you hear the word, sir?'],
-    searcher: ['Keep off, sir. This house is shut up by order.', 'We’re sworn to view the dead. Stand away.'],
-    cutpurse: ['Good day, good day.', 'I’ve nothing to say to you, master.'],
-    tapster: ['Anon, sir! Will you step in?', 'Small beer or double, sir?'],
+    shop: [
+      'What do you lack, sir? Come in, come in. Looking costs you nothing.',
+      'We sell little, sir. The country folk dare not come near us for the sickness.',
+      'My master is within, sir, if you would come to a price.',
+      'Seven years to learn to say “What do you lack?”. I had it the first morning.',
+      'What lack you, sir? For I lack my dinner.',
+      'Buy something, sir, I pray you. My master counts how many I let go by.',
+      'You will buy nothing, I see it well. Stay and talk, then, till he looks out.',
+      'There were three of us in the garret at Easter. I have the bed to myself now.',
+    ],
+    master: [
+      'Rents up at Michaelmas, sir, and custom down. God amend it.',
+      'They will have another rate of us for the infected. I have paid two already.',
+      'I knew a player once, sir. He oweth me four shillings yet.',
+      'Trusting engendereth the fever. I sell for ready money.',
+      'My wife and children are in the country. I never knew a house so quiet, nor so dear.',
+      'Three subsidies the Parliament hath granted, and I must find my part of all three.',
+      'I buried two prentices in August. They were good boys.',
+      'One swallow makes not the spring, nor one customer the market.',
+    ],
+    work: [
+      'I can talk, sir, and I can work, but the one mars the other.',
+      'I have served my seven years, sir. Now I serve for wages, and ’tis the same stool.',
+      'There is work enough. They that had it are dead.',
+      'Monday I work for the landlord, and Tuesday for the baker. I have not yet found my own day.',
+      'Speak up. A man loseth his ears at this trade before his teeth.',
+    ],
+    passer: [
+      'The new bill is up at Paul’s. They say it falleth.',
+      'I must to market, sir, before the best be gone.',
+      'God give you good day, sir. I cannot stay.',
+      'Every morning I look first at my neighbour’s door, and then at my own.',
+      'God save you, sir. Nay, no nearer, I pray you.',
+      'We had hardly a Bartholomew Fair this year. The children ask me when it will be August again.',
+      'I carry an onion in my sleeve against the sickness. I have neither the sickness nor a friend.',
+      'I went to a play once, sir. I liked the jig.',
+      'I would it were Christmas, and all of us here to see it.',
+    ],
+    porter: [
+      'Up from the quay, sir, and down again, and so to bed.',
+      'I carry all things, sir, but news.',
+      'A man’s back is his freehold. I let mine out by the day.',
+      'I have borne sugar all my life, sir, and never tasted it but by falling.',
+      'There goes a gentleman with four men’s wages on his back, and he stoopeth not.',
+    ],
+    water: [
+      'A penny the tankard, sir, brought to your door.',
+      'The conduit runneth slow to-day. There were a score before me.',
+      'Three gallons, and it groweth at every step.',
+      'The water is free. ’Tis the stairs they pay for.',
+      'They that are shut up must drink too. I set it down, and knock, and go.',
+      'I know every kitchen in this ward, and which of them wash.',
+    ],
+    hawker: [
+      'Will you buy, sir? No? Be gone, then, for you will buy nothing, I see well.',
+      'I have gone from Aldgate to Fleet Bridge, and sold three.',
+      'Half my customers are in the country, sir, and half in the churchyard. You are the third half.',
+      'Cry it softly, the beadle tells me. Who ever bought of a whisper?',
+      'They buy out at the window now, and let down a basket, and will not hear the price.',
+      'I sell by the penny, and am cozened by the halfpenny.',
+      'Buy of me, sir, and I’ll love you. Look, and I’ll live.',
+    ],
+    gentle: [
+      'God give you good day.',
+      'Stand aside, fellow. What, a player? I saw you once at the Theatre.',
+      'A player? I thought they had sent you all into the country.',
+      'All the world is at Windsor, sir, and I have not been sent for.',
+      'I keep in London, because I owe money here. In the country they would find me.',
+      'I have a Venus and Adonis under my pillow, sir. You need not tell the author.',
+      'This street stinks, and I have lost my pomander.',
+    ],
+    servant: [
+      'I must not be left behind, sir. Pardon me.',
+      'I follow, sir, and carry what is bought, and like what is liked.',
+      'They gave me this coat, sir. They have not yet given me any thing to put in the purse of it.',
+      'I am not talking with you, if any body turn about.',
+      'I walk three paces behind. I know no faces in London. I know backs.',
+    ],
+    law: [
+      'The term is kept at St Albans, sir. I have a cause there, a bed at Barnet, and a horse at neither.',
+      'Michaelmas term, sir, and Westminster Hall as empty as a drum.',
+      'The law is gone to St Albans for his health. The fees are very well.',
+      'I must have this copied by night. They pay by the sheet, whether any man read it or no.',
+      'Go not to law for a goose. You shall win it, and pay for it with a cow.',
+    ],
+    watch: [
+      'Who goes there? O, is it you? Get you home, sir.',
+      'Have you no light, sir? ’Tis ill walking without one.',
+      'I have borne this bill since eighty-eight, and never hurt any man with it but myself.',
+      'We be four to the ward, and two of us can run.',
+      'All’s well, sir. Or if it be not, it is in the next ward.',
+    ],
+    beggar: [
+      'God bless you, master, if you have a penny. God bless you, if you have none.',
+      'I was at the wars in the Low Countries, master. See what they left me.',
+      'I had a house at midsummer, master, and five in it.',
+      'They whip me out at Aldgate, master, and I come in again at Bishopsgate.',
+      'Give me nothing, then, but say “God help you”. There be some that will not say so much.',
+      'I have a passport to beg my way home, master. It saith not where that is.',
+    ],
+    prisoner: [
+      'Ten pound I owe, and shall owe it till I die here.',
+      'A penny for the box, sir. God reward you.',
+      'My creditor goes by every day, and puts off his hat to me.',
+      'I pay for my bed here, sir. So they think to cure me of debt.',
+      'There is no house in London so safe against thieves.',
+    ],
+    waterman: [
+      'Over the water, sir? The Rose is shut, and the bears keep holiday.',
+      'Take a sculler, and you be not proud. Oars are dear.',
+      'We put up a petition once to have the Rose open again, sir. No man loveth a play like a hungry waterman.',
+      'Since they shut the playhouses, I carry none but preachers. They pay in blessings.',
+      'The Bridge was made for wise men to go over, sir, and fools to go under. Which are you?',
+    ],
+    child: [
+      'Are you a player? Say something!',
+      'My mother saith I must not talk with strangers.',
+      'Can you roar, sir? I can.',
+      'I can hold my breath from that door to this. It is for the sickness.',
+      'Will you be the Spaniard? Nobody will be the Spaniard.',
+      'We play at burying. I was the sexton to-day, but I must be the dead man to-morrow.',
+      'I have lost a tooth, and I did not weep.',
+    ],
+    preach: [
+      'Repent! This sickness is the scourge of God for the sins of this City!',
+      'Will you hear the word, sir, or go by it?',
+      'The cause of plagues is sin, and the cause of sin are plays!',
+      'You smile, sir. So did they in Jerusalem.',
+      'They have shut the playhouses, and left open the alehouses!',
+    ],
+    searcher: [
+      'Keep off, sir. This house is shut up by order.',
+      'I am sworn to this work, sir. Stand away.',
+      'They knock from within, at night. And I knock again, that they may know I am here.',
+      'No neighbour will drink with me now, sir. I drink with the sexton.',
+      'I bring them bread, and they ask me what day it is.',
+    ],
+    cutpurse: [
+      'God give you good day, sir. A good cloak, that.',
+      'I have nothing to say to you, master.',
+      'You should wear your purse within your doublet. There be knaves abroad.',
+      'A great press of people. I love a press.',
+    ],
+    tapster: [
+      'Anon, anon, sir! Will you step in?',
+      'Small beer, sir, or double?',
+      'Come in, sir. At the door you do but let in the cold.',
+      'The sickness never loved strong beer. All my dead drank small.',
+    ],
   },
-  // Two friends who stop to talk, line about.
+  // Two friends who stop to talk, line about. "How goeth the world" and its
+  // answer are from John Eliot's phrase book of 1593. The King of France
+  // went to Mass in July of that year. Dogs were killed in time of plague.
   meet: [
-    ['How many this week?', 'Fewer than last week, the bill says. Hundreds still.', 'God keep us.'],
-    ['Have you heard the playhouses stay shut till Christmas?', 'Good. Fewer cutpurses in the fields.'],
-    ['Will you to Paul’s on Sunday?', 'If the preacher’s short.'],
-    ['Your boy has run off again.', 'He’ll come back when he’s hungry.'],
-    ['Coals are dear this winter.', 'Everything is dear but the dead.'],
-    ['Did you pay the scavenger?', 'He was paid. The street was not swept.'],
-    ['The court is at Windsor for the sickness.', 'And the court’s money with it.'],
-    ['Is your master within?', 'Within and in a temper.'],
-    ['A fine day.', 'Too fine for October. Mark me, it will rain.'],
-    ['They have shut up the house by the church.', 'Whose house?', 'The cordwainer’s. Two children.'],
+    ['How many are dead this week?', 'Fewer than the last, saith the bill. Yet many hundreds.', 'God keep us.'],
+    ['They say the playhouses shall be shut till Christmas.', 'So much the better. There will be fewer cutpurses in the fields.'],
+    ['Will you to Paul’s on Sunday?', 'Ay, if the preacher be short.', 'He is a little man. But he hath a long glass.'],
+    ['Your boy is run away again.', 'He will come home when he is hungry.'],
+    ['Coals are dear.', 'Every thing is dear, neighbour, but the dead.'],
+    ['Have you paid the scavenger?', 'I have paid him. He hath not swept.'],
+    ['The Court is at Windsor for the sickness.', 'Ay, and the Court’s money with it.'],
+    ['Is your master within?', 'Within, and in a choler.'],
+    ['A fair day, neighbour.', 'Too fair for October. We shall have rain.'],
+    ['They have shut up the house by the church.', 'Whose house?', 'The shoemaker’s. He hath two children.'],
+    ['How goeth the world with you?', 'Sick in my purse, and lusty of body.', 'Courage, neighbour. The one will cure the other.'],
+    ['What news out of France?', 'The King is gone to Mass.', 'God send him a short one.'],
+    ['What news?', 'None, God be thanked.'],
+    ['Is your brother come home from the wars?', 'The most part of him.'],
+    ['Heard you the bell all night?', 'I have left hearing it.'],
+    ['Where had you that cloak?', 'Of the broker, good cheap.', 'Whose was it before?', 'I asked him not, nor do you ask me.'],
+    ['I dreamt of you last night.', 'Did I pay you?', 'No.', 'Then it was a true dream.'],
+    ['Lend me a shilling till Saturday.', 'Which Saturday?', 'I see you know me.'],
+    ['You look not well, neighbour.', 'Softly! They will shut me up.', 'What is it, then?', 'A surfeit of herrings.'],
+    ['They are killing the dogs again.', 'I have mine under the bed.', 'And doth he keep quiet?', 'Better than the children.'],
+    ['What saith the almanac?', 'That it will rain, or else be fair.', 'Then it is a true one.'],
+    ['These strangers work upon holidays.', 'They have children to feed.', 'So have I.', 'Then you know why.'],
+    ['There is another paper on the Dutch church wall.', 'What saith it?', 'I cannot read.', 'No more could he that wrote it.'],
+    ['I have sold my horse.', 'To him that asked for it?', 'To him that did not look in his mouth.'],
+    ['Go you not into the country?', 'They will have no Londoners there.', 'You were born in Kent.', 'So I told them. They bade me tell it further off.'],
+    ['My neighbour takes tobacco against the sickness.', 'Doth it keep it off?', 'It keeps us all off.'],
+    ['Three subsidies! Who is to pay three?', 'They that paid two.'],
+    ['When shall I have my money?', 'When I have mine.', 'Of whom?', 'Of you, if you remember.'],
+    ['Your mistress keeps a good table.', 'I have heard her say so.'],
+    ['He hath married her, then.', 'He hath married the shop.'],
+    ['They hanged a man at Tyburn for a horse.', 'Was it a good horse?', 'It was lame.'],
+    ['My grandam had a Saint Anne over her bed.', 'And what is there now?', 'The mark where she was.'],
+    ['What is the matter yonder?', 'Nothing. But there are twenty looking on it.'],
+    ['They say the Spaniard will come again.', 'He must lie with the prentices, then. We have no beds.'],
+    ['Come no nearer. I hear you well enough.', 'I have washed me in vinegar.', 'So I smell.'],
+    ['Shall we have a pot of ale?', 'I have business.', 'So have I.', 'Two pots, then.'],
+    ['The baker’s loaf is less every week.', 'Buy two, then.', 'What, two of nothing?'],
+    ['You owe me for a goose.', 'It was a tough goose.', 'It was a tough debt.'],
+    ['God save you, gossip.', 'And you, if there be any left over.'],
   ],
   // Talk afterwards about what happened in the street.
   gossip: {
-    noise: [['What was that crash?', 'Some prentice dropped his master’s goods.'], ['Did you hear that?', 'I heard it. Half of Cheap heard it.']],
-    chase: [['Did they take him?', 'Not they. Down an alley like an eel.'], ['A cutpurse, in broad day!', 'Look to your purse, then.']],
-    fall: [['Did you see him go down?', 'Flat in the kennel, the poor soul.'], ['Somebody knocked him down.', 'Some gallant in a hurry.']],
-    fight: [['What was the quarrel?', 'Who knows? Words, then fists.']],
+    noise: [
+      ['What noise was that?', 'Some prentice hath let fall his master’s goods.'], ['Heard you not that?', 'Ay, marry, and half Cheap heard it.'],
+      ['Is it the Spaniard?', 'It is the cooper.'], ['God save us, what was that?', 'A dear one, whatsoever it was.'],
+    ],
+    chase: [
+      ['What, have they taken him?', 'Not they, faith. He slipped away like an eel.'], ['A cutpurse, in broad day!', 'Look to your purse, then.'],
+      ['Saw you his face?', 'I saw the soles of his shoes.'], ['Why ran you not after him?', 'What, and leave my own purse here alone?'],
+      ['He had a very honest face.', 'They have all honest faces. It is half the trade.'],
+    ],
+    fall: [
+      ['Saw you how he fell?', 'Flat in the kennel, poor soul.'], ['One struck him down.', 'Some gallant in haste, I warrant you.'],
+      ['Is he hurt?', 'He sweareth too well for a hurt man.'],
+    ],
+    fight: [
+      ['What was the quarrel?', 'God knoweth. First words, and then fists.'], ['Who had the better of it?', 'He that went home.'],
+      ['Should we not have parted them?', 'Ay, we should. It is well they have done.'],
+    ],
   },
   // Short shouts.
   shout: {
     thief: ['My purse! Stop thief!', 'Thief! Cutpurse! Stop him!'],
     chase: ['Stop thief!', 'There he goes!', 'After him!'],
-    drop: ['Take it, then, take it!'],
-    away: ['He’s gone!', 'Lost him.'],
-    caught: ['Here’s your purse, mistress!'],
-    grab: ['Mine!', 'Quick, before she comes!'],
-    scold: ['Leave those, you thieving brats!', 'Off! Those are mine!'],
-    ball: ['To me! To me!', 'Kick it here!'],
-    drive: ['Take your football to Finsbury Field!', 'Out of the street, you rogues, before I fetch the constable!'],
-    help: ['Here, take my arm.', 'Are you hurt, friend?'],
-    laugh: ['Ha! Look at him!', 'Down he goes!'],
-    quarrel: [['This is my pitch.', 'Since when?', 'Since before you were breeched.'], ['Go cry somewhere else.', 'The street is the Queen’s, not yours.']],
-    yield: ['Your worship.', 'By your leave, sir.'],
-    rain: ['Under the pentice, quick!'],
-    shut: ['Put up the shutters, boy.'],
+    drop: ['Take it, then, take it!', 'There! I have it not!'],
+    away: ['He is gone!', 'We have lost him.', 'Let him go. He is younger than I.'],
+    caught: ['Here is your purse, mistress!'],
+    grab: ['Mine!', 'Quickly, ere she come!', 'Take two, take two!'],
+    scold: ['Let them alone, you thieving boys!', 'Hands off! Those are mine!', 'I know your mothers, every one of you!'],
+    ball: ['To me! To me!', 'Strike it hither!'],
+    drive: ['Take your football to Finsbury Field!', 'Out of the street, you rogues, or I’ll fetch the constable!', 'There’s glass in these windows, you knaves!'],
+    help: ['Here, take my arm.', 'Alas, are you hurt?', 'Up, up. There’s no bone broken.'],
+    laugh: ['Ha! Look upon him!', 'Down he goes!', 'He hath found the kennel!'],
+    quarrel: [
+      ['This is my standing.', 'Since when?', 'Since before thou wert weaned.'], ['Go cry in another street.', 'The street is the Queen’s, and not thine.'],
+      ['Thou hast a voice like a saw.', 'And thou a face to be cut with it.'], ['Call me that again.', 'I know not how to call thee worse.'],
+    ],
+    yield: ['Your worship.', 'By your leave.', 'God save your worship.'],
+    rain: ['Under the pentice, quickly!'],
+    shut: ['Shut up the shop, boy.'],
   },
 }
 
@@ -320,54 +561,106 @@ export const street = {
 // each market sold; the cries and talk are our own wording in the manner of
 // the Cries of London. "Fast!" was the archer's call to hold the shot.
 Object.assign(street.cries, {
-  herbs: ['Rosemary and bays! Thyme, sweet thyme!', 'Parsley, sage, good herbs for your pot!', 'Fresh sallets, fresh!'],
+  herbs: ['Rosemary and bays! Thyme, sweet thyme!', 'Parsley, sage, good herbs for your pot!', 'Fresh sallets, fresh!', 'Buy any rue? Buy any wormwood?'],
   meal: ['Good meal, good wheaten meal!', 'Fine flour, mistress, ground this week.'],
   poultry: ['Fat capons! Good hens!', 'A goose, mistress, a fat goose for Sunday!', 'Pigeons, young pigeons!'],
   dairy: ['New butter! New laid eggs!', 'Good Essex cheese! Butter, sweet butter!', 'Eggs, mistress, twelve a penny?'],
   wool: ['Good fleece, good Cotswold wool!'],
   leather: ['Good neat’s leather! Calf, fine calf!'],
-  onions: ['Onions, good onions!', 'Ropes of onions! Good garlic!'],
-  salt: ['White salt! Bay salt!'],
+  onions: ['Onions, good onions!', 'Ropes of onions! Good garlic!', 'Hard onions, hard!'],
+  salt: ['White salt! Bay salt!', 'Salt, salt, white Worcestershire salt!'],
   oranges: ['Fine oranges, sweet oranges!', 'Oranges and lemons, fine oranges!'],
   hay: ['Good hay, sweet hay!'],
   water: ['Water! Fresh Thames water!', 'Who’ll have water?'],
 })
+// The Act of 1542 bade every man under sixty keep a bow. The Tower gunners
+// practised in the Artillery Yard. Salt came from the Bay of Bourgneuf, in
+// the country of the French wars, and oranges from Spain, war or no war.
 Object.assign(street.talk, {
-  stall: ['Look you, all fresh this morning.', 'Feel the weight of it, sir.', 'The market bell has not rung yet; I sell at my own price.'],
-  flesh: ['A shoulder of mutton, sir? Killed yesterday at the shambles.', 'No flesh on Friday, sir, but Thursday’s a good day for beef.', 'The clerk of the market weighed it himself.'],
-  cook: ['Hot pies and roast meat, sir! A penny the piece.', 'The best goose in Eastcheap, and the dearest.'],
-  herbs: ['Rosemary keeps the plague off, so they say. Buy a sprig.', 'Rue and wormwood for the sickness, sir.'],
-  meal: ['Corn is dear this year. Blame the rain, not me.', 'Ground at Stratford mill, sir, good and dry.'],
-  poultry: ['Up from Essex before dawn, these hens.', 'Feel that breast, mistress. Fat as an alderman.'],
-  dairy: ['I walked in from Islington with these eggs, and not one broke.', 'Butter, sir, from my own cow.'],
-  wool: ['Spun or raw, sir? I have both.'],
-  leather: ['Tanned in Bermondsey, sir. It will outlast your shoes.'],
-  fish: ['Fresh off the boat this tide, sir.', 'Herrings for Friday, sir? A fish day, mind.'],
-  onions: ['Onions from Flanders, sir, the sweetest.'],
-  salt: ['Bay salt from France, for your fish and your flesh.'],
-  oranges: ['Oranges, come up the river this week, sweet as honey.'],
-  farrier: ['Hold his head, will you? He kicks.', 'Shoe him? Twopence, and he’ll go to York.'],
-  hay: ['Good meadow hay, for your nag or your bed.'],
-  customer: ['Too dear, too dear.', 'I came for a capon, not a lecture.', 'My mistress sent me for eggs.'],
-  whitster: ['Mind the cloth, sir! Don’t tread on it.', 'Three days in the sun and it comes up white.', 'Fetch the water, Nan, it’s drying in streaks.'],
-  cloth: ['Keep off the tenters, sir. That cloth is wet.', 'Stretch it straight and the searchers pass it.'],
-  archer: ['Every man under sixty should shoot, the statute says.', 'A fair shot, that one. Two bows’ length short.', 'The bowyers would have us all buy new.'],
-  gunner: ['The Tower gunners practise here, sir. Keep well back.', 'Powder is dear, so we fire seldom.'],
-  looker: ['He’ll not hit the clout today.', 'My money’s on the tall one.'],
-  sexton: ['Another three today. The ground won’t take many more.', 'Lime, then earth, then lime. That is the order.', 'Stand off, sir. They died of the sickness.'],
-  mourner: ['He was well on Monday.', 'Pray for him, sir.'],
-  raker: ['The raker’s cart comes Saturday. Till then it lies.', 'Mind your feet, sir.'],
-  traveller: ['We came up from Norwich in four days.', 'Is the carrier for Oxford in this yard?', 'Have they a bed, think you, or must I lie in the hay?'],
-  idler: ['There was a hanging here last month. Did you see it?', 'They say a lord will lose his head here before Christmas.'],
+  stall: [
+    'Look you, sir, all fresh this morning.', 'Take it up, sir, turn it about. It hath nothing to hide.',
+    'When the bell rings the hucksters may buy. Till then ’tis all for honest housekeepers.',
+    'Buy of me, sir. My neighbour is an honest man, God help his customers.', 'You ask the price, as if it were my fault.',
+  ],
+  flesh: [
+    'A shoulder of mutton, sir? Killed but yesterday.', 'No flesh of a Friday, sir. But Thursday is a very hungry day.',
+    'This was a Welshman. He walked all the way on purpose.', 'Tripe is good cheap, sir, and no man need know of it.',
+    'The clerk of the market weighed it himself. He was the heavier for it.',
+  ],
+  cook: [
+    'Hot pies and roast meat, sir! A penny the piece.', 'What is in it? Crust, for certain.',
+    'The best goose in London, and the dearest.', 'Stand in the smoke, sir, and welcome. Half the town dines so.',
+  ],
+  herbs: [
+    'Rosemary, sir? They wear it to weddings and to buryings, and I ask not which.', 'Rue and wormwood against the sickness. It is bitter, so it must do good.',
+    'Smell to it, and you shall not smell the street.', 'What ails you? I have a leaf for most things.',
+  ],
+  meal: [
+    'Corn is good cheap this year, sir. There be fewer to eat it.', 'Ground at Stratford mill, sir, good and dry. Stratford at Bow. Is there another?',
+    'An honest miller hath a golden thumb, they say. Mine is but flesh.',
+  ],
+  poultry: [
+    'Up out of Essex before day, sir, these hens.', 'Feel the breast of her, sir. Fat as an alderman.', 'A capon? He never had a care in his life but to be fat.',
+  ],
+  dairy: [
+    'I came in from Islington with these eggs, and not one broken.', 'Butter, sir, of my own cow. I can tell you her name.',
+    'Essex cheese. You may eat it, or mend your shoes with it.',
+  ],
+  wool: ['Cotswold, sir. The sheep went better clothed than I.', 'I sold all this to a merchant for Middelburg. Now he is dead, and I have it to sell again.'],
+  leather: ['Tanned at Bermondsey, sir. It will outlast the shoemaker.', 'Smell to it. So you know it is leather, and so my wife knows it is I.'],
+  fish: [
+    'Fresh off the boat this tide, sir.', 'Herrings for Friday, sir? Eat fish, and maintain the navy.', 'Smell to it, sir! Nay, not so near.',
+    'He was in the sea yesterday, and thought no harm.',
+  ],
+  onions: ['Onions of Flanders, sir, the sweetest that ever made you weep.', 'Peel one and hang it up in your chamber. It draweth the infection. Then buy another.'],
+  salt: ['Bay salt out of France, sir, for your fish and your flesh.', 'The wars make it dear. A man cannot fight and rake salt too.'],
+  oranges: ['Oranges, sir, come up the river this week, as sweet as honey.', 'They grew in Spain, and came over without leave.'],
+  farrier: ['Hold his head, sir, I pray you. The other end is mine.', 'Shoe him? Two pence, sir, and he’ll go to York.', 'For want of a nail the shoe is lost. And I sell the nails.'],
+  hay: ['Good meadow hay, sir, for your nag or your bed.', 'This is for a gentleman’s horse. He lieth softer than I.'],
+  customer: [
+    'A penny more than last week, and a pennyworth less of it.', 'I came for a capon, sir, and not for a sermon.', 'I am sent for eggs. If I talk, they will be chickens.',
+    'I smell to all, and buy but one, and they love me not for it.', 'There were seven at our table, and I buy for seven yet. I cannot learn it.',
+  ],
+  whitster: [
+    'Mind the cloth, sir! Tread not on it.', 'Three days in the sun, sir, and it comes up white. I come up brown.', 'Fetch the water, Nan, it drieth in streaks.',
+    'There’s many a lord’s shirt here. They lie down with the rest.',
+  ],
+  cloth: ['Keep off the tenters, sir. That cloth is wet.', 'Stretch it true, and the searchers will pass it. Stretch it more, and they must be spoken with.'],
+  archer: [
+    'Every man under threescore must shoot, sir, by the statute. It saith not that he must hit.', 'A fair shot, that. Two bows short.',
+    'They are all for the caliver now. ’Tis nothing but noise.', 'The bowyers would have every man buy new.',
+  ],
+  gunner: ['The gunners of the Tower shoot here, sir. Stand well back.', 'Powder is dear. We shoot seldom, and pray much.', 'What say you, sir? You must speak louder.'],
+  looker: ['He will not hit the mark to-day.', 'My money is on the tall one.', 'I shot better at his age. All men did.', 'The wind, ever the wind. I never knew an archer miss of himself.'],
+  sexton: [
+    'Three more to-day. The ground will not take many more.', 'Lime, and then earth, and then lime. That is the order.', 'Stand off, sir. They died of the sickness.',
+    'The rich lie within the church, and the poor lie here, and the digging is all one.', 'I digged for my own brother on Tuesday. I made it a good one.',
+  ],
+  mourner: ['He was well on Monday.', 'They will let me come no nearer. Which is it, can you see?', 'I have his hat. I know not what to do with a hat.', 'God hath him. I would he had asked me.'],
+  raker: ['The cart cometh on Saturday. Till then it lieth.', 'Look to your shoes, sir.', 'Rich man’s dirt and poor man’s dirt. I never could tell them asunder.'],
+  traveller: [
+    'We came up from Norwich in four days.', 'Is the carrier for Oxford in this yard, sir?', 'Have they a bed, think you, or must I lie in the hay?',
+    'At every town they asked me if I came from London. Now I am here, nobody asks me.', 'I am come up to law, sir, and they tell me the law is gone to St Albans. I came through St Albans.',
+  ],
+  idler: [
+    'There was a hanging here last month. Saw you it?', 'They say a lord shall lose his head here before Christmas.', 'I am not idle. I wait.',
+    'I have stood here since morning, and seen nothing, and had a very good place for it.',
+  ],
 })
 Object.assign(street.shout, {
-  haggle: ['How much? For that?', 'I’ll give you threepence and no more.', 'Is it fresh? Let me smell it.', 'You had it cheaper last week.'],
-  ask: ['Fourpence, and cheap at that.', 'Fivepence to you, mistress.', 'Take it for threepence, then, and go.', 'Fresh as the morning, I swear it.'],
-  sold: ['Done, then.', 'God be with you, mistress.'],
-  stall: ['Off with you! This is my pitch!', 'Away! Go cry your wares in Thames Street!', 'Move off or I call the clerk of the market!'],
-  pitch: ['I’ll stand where I please.', 'Hard words for a poor woman.', 'Keep your stall, then.'],
-  fast: ['Fast! Fast there!', 'Hold! Someone in the range!'],
-  range: ['Are you mad, sir? Out of the shot!', 'Fast, I say! Get off the range, man!', 'Do you want an arrow in you?'],
-  shoot: ['Loose!', 'Now then.', 'Well shot!', 'Short. Again.'],
-  stallThief: ['Thief! He has her purse!', 'Stop him! Cutpurse in the market!'],
+  haggle: [
+    'What’s the price? What, for that?', 'By my fay, I’ll give thee three pence. Not a farthing more.', 'Is it fresh, say you? Come, let me smell to it.',
+    'I had it better cheap last week.', 'You ask too much by a great deal.', 'You mock me, surely.', 'Let us have but one word. What is it?',
+  ],
+  ask: [
+    'At a word, four pence. ’Tis good cheap.', 'Five pence to you, mistress.', 'I love not many words. Take it for three pence, and be gone.', 'As fresh as May, by my troth.',
+    'Not a farthing less. I have children.', 'What offer you, then?', 'Take it or leave it, mistress. It will not weep.',
+  ],
+  sold: ['Done, then.', 'Well, there’s the money.', 'God be with you.', 'I was ever a fool at market.'],
+  stall: ['Off with you! This is my standing!', 'Away! Go cry your wares in another street!', 'Get you gone, or I’ll call the clerk of the market!', 'I pay for this ground, huswife!'],
+  pitch: ['I’ll stand where I list.', 'Hard words for a poor woman.', 'Keep your stall, then, and much good may it do you.'],
+  fast: ['Fast! Fast there!', 'Hold! There’s one before the mark!'],
+  range: ['What, man, art thou mad? Stand from the mark!', 'Fast, I say! Stand wide, man!', 'Would you have an arrow in you?'],
+  shoot: ['Loose!', 'Now for it.', 'Well shot, by my troth!', 'Short. Again.', 'Wide, wide, as wide as Kent!'],
+  stallThief: ['Thief! He hath her purse!', 'Stop him! A cutpurse in the market!'],
 })

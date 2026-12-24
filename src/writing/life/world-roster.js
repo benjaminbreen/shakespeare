@@ -72,9 +72,9 @@ const visitors = [
     ],
     exchange: [
       'book',
-      'A man may lose a thousand crowns at sea and sleep sound.',
+      'A man may lose a thousand crowns at sea, and sleep sound.',
       'And your friend?',
-      'He has lost a leaf of paper and sleeps never.',
+      'He hath lost a leaf of paper, and sleeps never.',
     ],
   },
   {

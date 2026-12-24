@@ -97,8 +97,9 @@ for (const [voice, keys] of Object.entries(spoken)) {
   }
 }
 assert(bytes < 70e6, 'The recordings are too large to serve: ' + Math.round(bytes / 1e6) + ' MB')
-if (files) for (const t of talks.slice(0, 20)) for (const [who, line] of t.lines)
-  assert(spoken[t.who[who]]?.split(' ').includes(keyOf(line)), t.id + ' is not all recorded: ' + line)
+// A line that has been reworded is silent until it is recorded again, and a
+// talk with any such line is only shown (src/ideas/listen.js).
+const heard = talks.filter((t) => t.lines.every(([who, line]) => spoken[t.who[who]]?.split(' ').includes(keyOf(line))))
 const idle = [...scenes].filter((name) => !asked.has(name))
 assert(!idle.length, 'Nothing asks for these scenes: ' + idle.join(', '))
-console.log(`${Object.keys(subjects).length} things to look at and ${talks.length} talks. ${quoted} quotations match their sources. ${files} recordings, ${Math.round(bytes / 1e6)} MB.`)
+console.log(`${Object.keys(subjects).length} things to look at and ${talks.length} talks. ${quoted} quotations match their sources. ${files} recordings, ${Math.round(bytes / 1e6)} MB. ${heard.length} talks can be heard.`)

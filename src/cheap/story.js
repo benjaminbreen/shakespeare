@@ -162,7 +162,7 @@ export function story(town, announce) {
           o,
           [
             relay[min(3, s.memory.news - 1)],
-            pick(['God save his stockings!', 'Does his queen know of it?', 'Tell it again, slower.']),
+            pick(['God save his stockings!', 'Doth his queen know of it?', 'Tell it again, and softly.']),
           ],
           'apparel',
           3,
@@ -211,7 +211,7 @@ export function story(town, announce) {
         ? 'Come, basket. We are banished ten feet.'
         : choice === 'stay'
           ? 'Very well. Who’ll buy a silver dish for an apple?'
-          : 'A man who buys my apples shall have a look at your silver!'
+          : 'He that buys my apples shall have a look at your silver!'
     speak(who, line, 'fruit', choice === 'move' ? 'scold' : 'laugh', 4.6, 5, who === Miles ? Joan : Miles)
     if (choice === 'share') {
       order(Miles, point(-3.53, -4.68), Joan, 'work', t + 32)

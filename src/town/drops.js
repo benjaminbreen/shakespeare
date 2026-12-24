@@ -43,22 +43,22 @@ const odds = {
 const cries = {
   apple: ['My apples! All over the street!', 'There go my apples.'],
   onion: ['My onions! In the dirt!', 'There go my onions.'],
-  egg: ['My eggs! God help me, my eggs!', 'Broken! Every one I had to sell.'],
-  loaf: ['My bread! Look at it now.', 'Those loaves are for supper!'],
+  egg: ['My eggs! God help me, my eggs!', 'Broken! All that I had to sell.'],
+  loaf: ['My bread! Look upon it now!', 'Those loaves are for supper!'],
   fish: ['My fish, in the kennel!', 'Catch them, they are paid for!'],
-  books: ['My books! Out of the mud!', 'Have a care, those are not mine!'],
-  book: ['My book!', 'Not in the mud!'],
+  books: ['My books! Out of the mire!', 'Have a care, they are none of mine!'],
+  book: ['My book!', 'Not in the mire!'],
   pail: ['The milk! All the milk!', 'A whole morning’s milk, gone.'],
   ballad: ['My ballads! Catch them!', 'A penny a sheet, and there they go.'],
-  lantern: ['My lantern!', 'There is a horn pane cracked, I’ll wager.'],
+  lantern: ['My lantern!', 'There is a horn cracked, I warrant you.'],
   mercer: ['That is silk!', 'My mistress’s silk, on the stones!'],
-  goldsmith: ['The cup! If it is dented…', 'God’s mercy, the cup!'],
-  apothecary: ['The physic! Is it whole?', 'That jar is bespoke!'],
+  goldsmith: ['The cup! If it be bruised…', 'God’s mercy, the cup!'],
+  apothecary: ['The physic! Is it whole?', 'That pot is bespoke!'],
   stick: ['My stick.', 'Give an old body room.'],
-  other: ['Now see what is done.', 'Oh, for pity’s sake.'],
+  other: ['See what you have done now.', 'O, for pity’s sake.'],
 }
-const thanks = ['God a mercy.', 'I thank you, sir.', 'That is kindly done.']
-const lost = ['Let the dogs have it.', 'It is spoiled now.', 'I cannot stay for it.']
+const thanks = ['God a mercy.', 'I thank you, sir.', 'That is kindly done.', 'God reward you.']
+const lost = ['Let the dogs have it.', 'It is marred now.', 'I cannot stay for it.']
 // What the neighbours call it, and the food it makes on the ground.
 const called = {
   apple: 'a basket of apples', onion: 'a basket of onions', egg: 'a basket of eggs', loaf: 'a basket of loaves',

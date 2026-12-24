@@ -18,7 +18,7 @@ const characters = [
     'Groom of the chamber',
     'servant',
     48,
-    'Mind the rushes. I found a spur in them and the horse is still to seek.',
+    'Mind the rushes. I found a spur in them, and the horse is yet to seek.',
     'a silver spur',
     'The fellow went home with one heel a gentleman and the other a beggar.',
   ],
@@ -28,9 +28,9 @@ const characters = [
     'Keeper of the napery',
     'maid',
     56,
-    'Two cloths go up. One comes down. I shall lay the table next upon my apron.',
+    'Two cloths go up, and one comes down. I shall lay the table next upon my apron.',
     'a napkin marked with a lark',
-    'My bird came back to me, with a gravy stain for a shadow.',
+    'My bird is come home to me, with a gravy stain for a shadow.',
   ],
   [
     'finch',
@@ -68,7 +68,7 @@ const characters = [
     'Soldier lately from Flushing',
     'soldier',
     29,
-    'At the siege the pay was always due next Friday. Here they have put off Friday.',
+    'At the siege we were ever to be paid next Friday. Here they have put off Friday.',
     'a folded reckoning of wages',
     'They have paid me in full, if you reckon promises by the pound.',
   ],
@@ -78,9 +78,9 @@ const characters = [
     'Serjeant of a company',
     'soldier',
     51,
-    'You may recognise my men. They have patches where their badges should be.',
+    'You may know my men. They have patches where their badges should be.',
     'a muster roll with a torn corner',
-    'There were six more men on the roll than in the boat. The six had full pay.',
+    'There were six more men upon the roll than in the boat. Those six had full pay.',
   ],
   [
     'joyce',
@@ -88,9 +88,9 @@ const characters = [
     'Gentlewoman of the chamber',
     'lady',
     43,
-    'She has asked for a pen twice. A third asking here is a dismissal.',
+    'She hath asked twice for a pen. If she ask a third time, somebody must leave the Court.',
     'a pen cut for a very small hand',
-    'She struck out a king with a single stroke. A small pen will do it.',
+    'She struck out a king with one stroke. A small pen will do it.',
   ],
   [
     'helen',
@@ -98,7 +98,7 @@ const characters = [
     'Maid of honour',
     'lady',
     19,
-    'At home I had a looking-glass. Here I have twenty, and every one can talk.',
+    'At home I had one looking-glass. Here I have twenty, and they can all talk.',
     'a glove perfumed with amber',
     'The glove is mine. The letter in the thumb was there when I bought it.',
   ],
@@ -110,7 +110,7 @@ const characters = [
     33,
     'You may have my place by the window if you will bear the draught and the questions.',
     'a little case of pins',
-    'I sat between two enemies and was asked to pin their sleeves together.',
+    'I sat between two enemies, and was prayed to pin their sleeves together.',
   ],
   [
     'greville',
@@ -118,9 +118,9 @@ const characters = [
     'A gentleman usher',
     'courtier',
     47,
-    'I keep the door. My poor brother has been six weeks on the wrong side of it.',
+    'I keep the door. My poor brother hath been six weeks on the wrong side of it.',
     'a petition folded into quarters',
-    'The door will open for a better coat. My brother has sent for one.',
+    'The door will open to a better coat. My brother hath sent for one.',
   ],
   [
     'george',
@@ -128,9 +128,9 @@ const characters = [
     'A suitor for office',
     'courtier',
     26,
-    'Pray look. Did he put my paper in his sleeve, or did he give it back to you?',
+    'I pray you, look. Did he put my paper in his sleeve, or did he give it you again?',
     'a fair copy of a suit',
-    'I wrote my own commendation. Even so I could scarce fill half the page.',
+    'I wrote my own commendation, and yet I could scarce fill half the leaf.',
   ],
   [
     'kit',
@@ -138,9 +138,9 @@ const characters = [
     'A clerk of the signet',
     'courtier',
     35,
-    'No sand on that sheet. It goes away wet. I have orders to make haste slowly.',
+    'No sand upon that sheet. It goes away wet. I am commanded to make haste slowly.',
     'a leaf pricked for a seal',
-    'There is room beneath the name for one more lie, in a small hand.',
+    'There is room beneath the name for one lie more, in a small hand.',
   ],
   [
     'ruth',
@@ -158,9 +158,9 @@ const characters = [
     'Turnbroach',
     'servant',
     18,
-    'You can tell the hour by my cheek. At eleven it is done on both sides.',
+    'You may tell the hour by my cheek. At eleven it is roasted on both sides.',
     'a kitchen tally split down the middle',
-    'The goose is for the board. The dripping goes to the boy. That is the law here.',
+    'The goose is for the board, and the dripping for the boy. That is the law here.',
   ],
 ]
 export const authored = Object.fromEntries(
@@ -373,11 +373,11 @@ function visitor(role, post, seed) {
     'Clay',
   ])
   const [trade, line] = {
-    lady: ['A lady of the Presence', 'One learns a great deal here by being asked to wait.'],
+    lady: ['A lady of the Presence', 'A woman may learn much here, by being bid to wait.'],
     courtier: ['Gentleman in waiting', 'Your hat, sir. There is a cloth of estate in this room.'],
-    soldier: ['A soldier with a petition', 'My captain knows my worth. I wish he would tell the paymaster.'],
-    guard: ['Yeoman on duty', 'The room beyond is kept for better company.'],
-    servant: ['A groom on duty', 'I have worn the heel off one shoe today.'],
+    soldier: ['A soldier with a petition', 'My captain knows my worth. I would he might tell it to the paymaster.'],
+    guard: ['Yeoman on duty', 'The chamber beyond is kept for better company.'],
+    servant: ['A groom on duty', 'I have worn the heel off one shoe to-day.'],
     maid: ['A woman of the wardrobe', 'I can pick out my stitches in a room full of gowns.'],
   }[role]
   return {
@@ -390,7 +390,7 @@ function visitor(role, post, seed) {
     seed,
     details: { outdoor: post === 'gate' || post === 'stable', age: 20 + Math.floor(r() * 30) },
     item: 'a folded bill',
-    reply: 'It bears no name. That is how I know it for mine.',
+    reply: 'It bears no name. By that I know it for mine.',
   }
 }
 export function roster(service, seed, commission) {

@@ -70,7 +70,7 @@ export function errands(game, state, staff, windsor, save, swing) {
         'porter',
         state.porterSaw === staff.porter.name
           ? 'You were a little taller when I let you in. Come, whose coat is that?'
-          : 'Our perfumer’s man has gone to dinner. He left his coat inside the gate, there by the pan. Will you have his wages too?',
+          : 'Our perfumer’s man is gone to dinner. He hath left his coat within the gate, there by the pan. Will you have his wages too?',
         [
           [
             'Which way to the hall?',
@@ -78,7 +78,7 @@ export function errands(game, state, staff, windsor, save, swing) {
               speak(
                 g,
                 'porter',
-                'Straight on. Turn left through the screen. The chimney’s on your right, against the great bay.',
+                'Straight on, and turn to the left through the screen. The chimney is on your right hand, over against the great bay.',
               ),
           ],
           [
@@ -96,7 +96,7 @@ export function errands(game, state, staff, windsor, save, swing) {
           speak(
             g,
             'porter',
-            'The harbinger must first allow it. Ask in the lodging on the east side for the man who sleeps in town.',
+            'The harbinger must first allow it. Ask in the lodging on the east side for the man that lies in the town.',
           ),
       ],
       [
@@ -137,7 +137,7 @@ export function errands(game, state, staff, windsor, save, swing) {
       g,
       'porter',
       state.list
-        ? 'The harbinger has allowed you the other half of Hugh’s bed. Mind his feet.'
+        ? 'The harbinger hath allowed you the other half of Hugh’s bed. Have a care of his feet.'
         : 'Up with the linen? The women keep it in the east range. The stair is over against it, across the court.',
       choices,
     )
@@ -152,7 +152,7 @@ export function errands(game, state, staff, windsor, save, swing) {
           () => {
             state.linen = 'returned'
             state.silence = true
-            finish('“You will do well here. Your eyes are open and your mouth is shut.”')
+            finish('“You will do well here. Your eyes are open, and your mouth is shut.”')
           },
         ],
         ...(state.heard['answer-1'] || state.heard['bed-1']
@@ -167,8 +167,8 @@ export function errands(game, state, staff, windsor, save, swing) {
                     g,
                     'keeper',
                     state.heard['answer-1']
-                      ? 'She may give Mr Bacon the place or keep him waiting a year. Who will tell me where my napkin went?'
-                      : 'Across the door, was it? That explains the draught up his back.',
+                      ? 'She may give Mr Bacon the place, or she may keep him a year waiting. Who will tell me what is become of my napkin?'
+                      : 'Across the door, was it? Then I know how he took cold in his back.',
                   )
                 },
               ],
@@ -180,8 +180,8 @@ export function errands(game, state, staff, windsor, save, swing) {
         g,
         'keeper',
         state.linen === 'delivered'
-          ? 'Back already? You have left the linen with Nicholas, I hope.'
-          : 'Two fine sheets and a towel. Count them yourself. There was a napkin short last Tuesday and I paid for it.',
+          ? 'What, come again so soon? You have left the linen with Nicholas, I hope.'
+          : 'Two fine sheets and a towel. Count them yourself. There was a napkin wanting last Tuesday, and I paid for it.',
         [
           [
             'Who will take them?',
@@ -189,7 +189,7 @@ export function errands(game, state, staff, windsor, save, swing) {
               speak(
                 g,
                 'keeper',
-                'Nicholas. Turn left at the stair head. He knows Hugh’s coat, but he’ll want to know where you lie. Read the paper beside the bed.',
+                'Nicholas. Turn left at the stair head. He knows Hugh’s coat, but he will ask you where you lie. Read the paper beside the bed.',
               ),
           ],
         ],
@@ -199,20 +199,20 @@ export function errands(game, state, staff, windsor, save, swing) {
     state.keeperSaw = true
     save()
     if (state.trusted)
-      return speak(g, 'keeper', 'Once is enough. I would have the hall smell sweet, not the whole parish.')
+      return speak(g, 'keeper', 'Once is enough. I would have the hall smell sweet, and not the whole parish.')
     speak(
       g,
       'keeper',
       recognised
-        ? 'I know you, sir, though I like the coat. What have you come for this time?'
-        : 'My man has a scar above his eye. What business have you in his coat, or out of it?',
+        ? 'I know you, sir, though I like the coat. What are you come for this time?'
+        : 'My man hath a scar above his eye. What business have you in his coat, or out of it?',
       [
         [
           'Relief for the perfumer. To sweeten the hall.',
           () => {
             if (!job) return speak(g, 'keeper', 'Then fetch his coat and his pan. You left both at the gate.')
             state.trusted = true
-            finish('“The coals in the chimney, mind. Leave the gentlemen to their business.”')
+            finish('“The coals in the chimney, look you. Leave the gentlemen to their business.”')
           },
         ],
         [
@@ -221,7 +221,7 @@ export function errands(game, state, staff, windsor, save, swing) {
             speak(
               g,
               'keeper',
-              'Take it round by the Close. And if you burn my stair I shall know who did it.',
+              'Go about with it by the Close. And if you burn my stair, I shall know who did it.',
             ),
         ],
       ],
@@ -235,7 +235,7 @@ export function errands(game, state, staff, windsor, save, swing) {
         g,
         'usher',
         state.linen === 'carried'
-          ? 'That bundle is right enough. Fetch the coat belonging to it. I’ll answer for no strangers.'
+          ? 'The bundle is well enough. Fetch the coat that belongs to it. I’ll answer for no strangers.'
           : 'I can take the linen here. The linen, friend. Go down again and ask Mistress Kent.',
       )
     const choices = [
@@ -263,7 +263,7 @@ export function errands(game, state, staff, windsor, save, swing) {
       g,
       'usher',
       state.caught
-        ? 'Again? This time let me have a straight answer. Where do you lie?'
+        ? 'What, again? Let me have a plain answer this time. Where do you lie?'
         : 'Whose fellow are you, and where do you lie?',
       choices,
     )
@@ -438,7 +438,7 @@ export function errands(game, state, staff, windsor, save, swing) {
         'guest',
         state.service
           ? 'You have your errand. Keep to the wall.'
-          : 'My fellow has a wart by his nose. Will you have one of those too?',
+          : 'My fellow hath a wart by his nose. Will you have one of those too?',
         [
           [
             'What are they waiting for?',
@@ -447,7 +447,7 @@ export function errands(game, state, staff, windsor, save, swing) {
                 g,
                 'guest',
                 clock.minutes >= octoberEvening
-                  ? 'A word from her Majesty. One will have it she gave her consent and the other will have it she did not.'
+                  ? 'A word from her Majesty. One will have it that she gave her consent, and the other will have it that she did not.'
                   : 'A place. There are more men at court than there are places. That is why we stand.',
               ),
           ],
@@ -459,7 +459,7 @@ export function errands(game, state, staff, windsor, save, swing) {
         g,
         'chamberer',
         state.service
-          ? 'The used linen is in the last window bay, past the chimney. Pass by the chair and keep to the left for the gallery. The first door on your left is the closet. Be quick.'
+          ? 'The foul linen is in the last window bay, past the chimney. Go by the chair, and keep to the left hand for the gallery. The first door on your left is the closet. Be quick.'
           : 'Carry your linen to Nicholas. I cannot answer for a stranger in the closet.',
       )
     },
@@ -468,15 +468,15 @@ export function errands(game, state, staff, windsor, save, swing) {
         g,
         'watch',
         windsor
-          ? 'We walk the gallery in turns. When I reach the chimney, the windows are all in my eyes.'
-          : 'Through the little door beside the bay, back across the court. Saves passing Mistress Agnes twice.',
+          ? 'We walk the gallery in turns. When I come to the chimney, the light of the windows is all in my eyes.'
+          : 'Through the little door by the bay, and over the court again. So you need not pass Mistress Agnes twice.',
       )
     },
     answer(g) {
       const line = windsor
         ? clock.minutes >= octoberEvening
-          ? 'If you print the one answer on one side and the other on the back, you shall be right whichever way it falls.'
-          : 'Laugh, sir. You have not tried sleeping across the door of a man with the stone.'
+          ? 'Print the one answer on the one side, and the other on the back, and you shall be right which way soever it fall.'
+          : 'Laugh, sir. You never lay across the door of a man that had the stone.'
         : state.exposed
           ? 'You might as well have been at table with us. Your nose was there.'
           : 'You have the words. Let us see you prove I spoke them.'

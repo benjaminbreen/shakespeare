@@ -280,8 +280,8 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
           speak(
             s,
             will.z > -55
-              ? 'West, past the broken Cross. Go left of the conduit and keep the little church on your right. Then look across the yard for a white dog on red.'
-              : 'Stand by the outdoor pulpit with the great church behind you. Look for a white dog on a red board across the yard.',
+              ? 'West, past the broken Cross. Go left of the conduit, and keep the little church on your right hand. Then look over the yard for a white dog on red.'
+              : 'Stand by the pulpit, with the great church behind you, and look over the yard for a white dog on a red board.',
             [],
             'dedication',
           ),
@@ -290,7 +290,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     if (s === leaf.peter && leaf.state.status === 'carry') {
       speak(
         s,
-        'My Venus! You haven’t read the margins, have you?',
+        'My Venus! You have not read the margins, have you?',
         [['Give it back. Why did you change the colour?', () => leaf.returnPage(s, speak)]],
         'firstLines',
       )
@@ -300,13 +300,13 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     if (score.stage === 'return' && J) {
       speak(
         s,
-        'There’s my tassel! You have it safe?',
+        'There’s my tassel! Have you it safe?',
         [
           [
             'Put the purse back in his hand.',
             () => {
               world.finish()
-              speak(s, 'Every penny! If ever you need a witness, find James at the Cross.', [], 'singing')
+              speak(s, 'Every penny! If ever you need a witness, ask for James at the Cross.', [], 'singing')
             },
           ],
         ],
@@ -317,7 +317,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     if (!world.period && world.active() && s === score.thief) {
       speak(
         s,
-        'Softly, Will. You saw a purse. You never saw me take it.',
+        'Softly, Will. You saw a purse. You saw not how I came by it.',
         [
           [
             'Ask for it quietly.',
@@ -332,7 +332,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
             () => {
               world.resolve()
               mem.wrong++
-              speak(s, 'Here! Take it. A dozen eyes upon me and not one saw how I came by it.', [], 'singing')
+              speak(s, 'Here, take it! A dozen eyes upon me, and never a one saw how I came by it.', [], 'singing')
             },
           ],
         ],
@@ -347,8 +347,8 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
           speak(
             s,
             s.name === 'Joan'
-              ? 'Miles says I must stand ten feet from his door. How am I to sell apples if I am to stand in the air?'
-              : 'The goldsmiths want ten feet of clear ground. My customers must climb over Joan’s basket! What say you?',
+              ? 'Miles saith I must stand ten feet from his door. What, am I to sell apples standing in the air?'
+              : 'The goldsmiths would have ten feet of clear ground. My customers must climb over Joan’s basket! What say you?',
             [
               ['Ask Joan to shift her basket.', () => settle('move')],
               ['Stand up for Joan’s place.', () => settle('stay')],
@@ -365,7 +365,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
         () => {
           mem.wrong = 0
           mem.favour++
-          speak(s, 'There, we are even. Mind how you go.', [], 'neighbours')
+          speak(s, 'There, we are even. Look where you go.', [], 'neighbours')
         },
       ])
     }
@@ -380,7 +380,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
             s,
             witness
               ? world.seek()
-              : 'Ask the singers by the bookshop. Or whistle for the little spotted dog.',
+              : 'Ask the singers by the stationer’s. Or whistle for the little spotted dog.',
             [],
             'singing',
           )
@@ -394,7 +394,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
             mem.wrong++
             speak(
               s,
-              'Search me, then. Empty as a church on a wet Monday. I shall remember you.',
+              'Search me, then. As empty as a church of a wet Monday. I shall remember you.',
               [],
               'singing',
             )
@@ -429,7 +429,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
           mem.news = 1
           mem.shared = true
           mem.favour++
-          speak(s, 'A king in his shirt! Wait till I tell ' + s.friend + '.', [], 'apparel')
+          speak(s, 'A king in his shirt! I must go tell ' + s.friend + '.', [], 'apparel')
         },
       ])
     }
@@ -440,10 +440,10 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
         source === s.name
           ? line
           : choice === 'stay'
-            ? 'Bless you, Will. I shall keep my place.'
+            ? 'God bless you, Will. I shall keep my place.'
             : choice === 'move'
               ? 'At last, a clear way to my counter.'
-              : 'I have just the dish for it.'
+              : 'I have the very dish for it.'
       speak(s, response, [], 'fruit')
     }
     const welcome = mem.wrong
@@ -457,14 +457,14 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     if (verdict && ['Miles', 'Joan'].includes(s.name)) {
       const thanks =
         verdict === 'share'
-          ? 'Apples and silver, Will! Our best day’s trade.'
+          ? 'Apples and silver, Will! We had never such a day.'
           : verdict === 'move'
             ? s.name === 'Miles'
               ? 'I can see the street again. Thank you, Will.'
-              : 'See how far my poor apples have to travel now.'
+              : 'See how far my poor apples must travel now.'
             : s.name === 'Joan'
               ? 'They have left me my place, Will. Have a pippin.'
-              : 'A basket at my elbow all day. Thank you kindly.'
+              : 'A basket at my elbow all the day long. I thank you kindly.'
       speak(
         s,
         thanks,
