@@ -36,14 +36,14 @@ void main(){
 const fragment = unroll(`
 varying vec2 tex, spot;
 uniform highp sampler2D depth;
-uniform vec2 clipRange, frustum, pixel, body, reach;
+uniform vec2 clipRange, clipTerms, frustum, pixel, body, reach;
 uniform vec3 base, up, lean, tint;
 uniform vec4 him;
 uniform float soil;
 uniform float amount, seconds, traced, seed, quiet;
 float inside(vec2 p){
   float d=textureLod(depth,p,0.).x;
-  float z=clipRange.x/(1.-d*(1.-clipRange.x/clipRange.y));
+  float z=clipRange.x/(clipTerms.x+clipTerms.y*d);
   vec3 q=vec3((p*2.-1.)*frustum,-1.)*z-base;
   float h=dot(q,up);
   vec3 side=q-up*h;
@@ -90,7 +90,7 @@ void main(){
 export function glows(ground = null) {
   const blank = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   blank.needsUpdate = true
-  const shared = { depth: { value: blank }, clipRange: { value: under.clipRange }, frustum: { value: under.frustum }, seconds: { value: 0 }, traced: { value: 0 }, him: { value: new T.Vector4() } }
+  const shared = { depth: { value: blank }, clipRange: { value: under.clipRange }, clipTerms: { value: under.clipTerms }, frustum: { value: under.frustum }, seconds: { value: 0 }, traced: { value: 0 }, him: { value: new T.Vector4() } }
   const geometry = new T.PlaneGeometry(2, 2)
   const scene = new T.Scene(), screen = new T.Camera()
   scene.matrixAutoUpdate = false

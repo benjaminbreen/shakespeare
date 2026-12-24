@@ -9,6 +9,7 @@
 // out of doors the whole of it is one test that fails. It holds only for the
 // player's own view: the shadows, the river's mirror and the small pictures
 // on the screen see the walls as they are (`during`).
+import { atLens } from './true-depth.js'
 import * as T from 'three'
 
 const val = (value) => ({ value })
@@ -97,7 +98,7 @@ function shade(soft) {
     // The card writes no depth where it tests none, so let every pixel pass.
     depthFunc: T.AlwaysDepth,
     depthWrite: !soft,
-    vertexShader: 'void main(){gl_Position=vec4(position.xy,-.9,1.);}',
+    vertexShader: `void main(){gl_Position=vec4(position.xy,${atLens},1.);}`,
     fragmentShader: `uniform vec4 roomLens,roomCutA,roomCutB,roomCutC;uniform mat3 turn;uniform vec3 stand,low,high;uniform float share,edge;
 // Where a line of sight comes in through a wall that has gone.
 float enters(vec4 wall,vec3 look){

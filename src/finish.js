@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { S } from './settings.js'
 import { air as far } from './world/radiance.js'
+import { depthTerms, trueDepth } from './world/true-depth.js'
 import { lamplight, lampHaze } from './world/lanterns.js'
 import { unroll } from './world/unroll.js'
 import { during } from './world/cutaway.js'
@@ -37,7 +38,7 @@ export let drawn = 0
 // what it may need to know of the frame beneath: its depth, which is null in
 // light quality, and how to turn that depth into metres (`common`, below).
 export const over = new Set()
-export const under = { depth: null, clipRange: new T.Vector2(), frustum: new T.Vector2(), pixel: new T.Vector2() }
+export const under = { depth: null, clipRange: new T.Vector2(), clipTerms: new T.Vector2(), frustum: new T.Vector2(), pixel: new T.Vector2() }
 if (location.search.includes('check'))
   window.finishCheck = {
     lens,
@@ -51,10 +52,10 @@ if (location.search.includes('check'))
 const common = `
 varying vec2 tex;
 uniform sampler2D picture, depth;
-uniform vec2 pixel, clipRange;
+uniform vec2 pixel, clipRange, clipTerms;
 float distanceAt(vec2 p){
   float d=textureLod(depth,p,0.).x;
-  return clipRange.x/(1.-d*(1.-clipRange.x/clipRange.y));
+  return clipRange.x/(clipTerms.x+clipTerms.y*d);
 }
 `
 
@@ -522,7 +523,7 @@ void main(){
     vec2 p=(vec2(float(i),float(j))+.5)*.125;
     vec3 c=clamp(textureLod(picture,p,0.).rgb,vec3(0.),vec3(2.));
     vec2 q=p-vec2(.5,.45);
-    float w=exp(-3.*dot(q,q))*(textureLod(depth,p,0.).x>.99995?.16:1.);
+    float w=exp(-3.*dot(q,q))*(distanceAt(p)>clipRange.y*.68?.16:1.);
     sum+=w*log(.012+dot(c,vec3(.24,.68,.08)));
     n+=w;
   }
@@ -532,17 +533,21 @@ void main(){
   gl_FragColor=vec4(vec3(was>.1 && was<9.?mix(was,want,settle):want),1.);
 }`)
 
-// Write the 24 bits of one depth sample into three bytes. The far plane
-// would round up past the last whole number a float holds, so cap it.
+// Write one depth sample into three bytes: its 24 bits, or, where depth is kept
+// the other way round (world/true-depth.js), the first 24 of a float's. The far
+// plane would round up past the last whole number a float holds, so cap it.
 const sounding = `
 uniform highp sampler2D depth;
 uniform vec2 spot;
+uniform float turned;
 void main(){
-  highp uint n=uint(min(16777215.,textureLod(depth,spot,0.).x*16777215.+.5));
+  float d=textureLod(depth,spot,0.).x;
+  highp uint n=turned>.5?floatBitsToUint(d)>>6u:uint(min(16777215.,d*16777215.+.5));
   gl_FragColor=vec4(float(n>>16u),float((n>>8u)&255u),float(n&255u),255.)/255.;
 }`
 
 export function finishingPass(renderer, light) {
+  const deep = trueDepth(renderer), bits = new DataView(new ArrayBuffer(4))
   let target, small, mid, hollows, ring
   const size = new T.Vector2()
   const uniforms = {
@@ -584,6 +589,8 @@ export function finishingPass(renderer, light) {
     sunDepth: { value: null },
     pixel: { value: new T.Vector2() },
     clipRange: { value: new T.Vector2() },
+    clipTerms: { value: new T.Vector2() },
+    turned: { value: 0 },
     focus: { value: 1 },
     dense: { value: false },
     weight: { value: 1 },
@@ -703,8 +710,9 @@ export function finishingPass(renderer, light) {
     return [u, v]
   }
   function decode(meta) {
-    const d = ((bytes[0] << 16) | (bytes[1] << 8) | bytes[2]) / 16777215
-    const flat = meta.near / (1 - d * (1 - meta.near / meta.far))
+    const n = (bytes[0] << 16) | (bytes[1] << 8) | bytes[2], k = meta.near / meta.far
+    if (deep.ok) bits.setUint32(0, n << 6)
+    const flat = meta.near / (deep.ok ? k + bits.getFloat32(0) * (1 - k) : 1 - (n / 16777215) * (1 - k))
     // The sky is drawn without depth and stays on the far plane.
     if (!(flat < meta.far * 0.97)) return null
     return flat / -meta.alongZ
@@ -847,7 +855,7 @@ export function finishingPass(renderer, light) {
         // card can draw to such a buffer.
         ...(floats ? { type: T.HalfFloatType } : { colorSpace: T.SRGBColorSpace }),
         samples: Math.min(dense ? 2 : 4, renderer.capabilities.maxSamples),
-        depthTexture: new T.DepthTexture(w, h),
+        depthTexture: new T.DepthTexture(w, h, deep.ok ? T.FloatType : T.UnsignedIntType),
         generateMipmaps: false,
       })
       const stride = dense ? 5 : 4
@@ -868,6 +876,8 @@ export function finishingPass(renderer, light) {
       uniforms.pixel.value.set(1 / w, 1 / h)
     }
     uniforms.clipRange.value.set(camera.near, camera.far)
+    depthTerms(camera, deep.ok, uniforms.clipTerms.value)
+    uniforms.turned.value = Number(deep.ok)
     const projection = camera.projectionMatrix.elements
     scale.set(1 / projection[0], 1 / projection[5], -1)
     uniforms.frustum.value.set(scale.x, scale.y)
@@ -897,7 +907,7 @@ export function finishingPass(renderer, light) {
     const reset = renderer.info.autoReset
     try {
       renderer.setRenderTarget(target)
-      during(renderer, scene, camera, () => renderer.render(scene, camera))
+      during(renderer, scene, camera, () => deep.draw(camera, () => renderer.render(scene, camera)))
       note(camera)
       renderer.info.autoReset = false
       const shadow = light.shadow
@@ -993,6 +1003,7 @@ export function finishingPass(renderer, light) {
       }
       under.depth = target.depthTexture
       under.clipRange.copy(uniforms.clipRange.value)
+      under.clipTerms.copy(uniforms.clipTerms.value)
       under.frustum.copy(uniforms.frustum.value)
       under.pixel.copy(uniforms.pixel.value)
       ontop(camera)

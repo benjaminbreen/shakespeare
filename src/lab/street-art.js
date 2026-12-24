@@ -1,3 +1,4 @@
+import { farPlane } from '../world/true-depth.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeLane } from '../lane.js'
@@ -79,7 +80,8 @@ function sky(scene) {
       vertexShader: `varying vec3 d;
     void main(){
       d=position;
-      gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;
+      gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+      gl_Position.z=${farPlane};
     }`,
       fragmentShader: skyFragment.replace(
         'gl_FragColor=vec4(col,1.);',

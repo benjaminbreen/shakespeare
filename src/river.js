@@ -1,3 +1,4 @@
+import { farPlane } from './world/true-depth.js'
 import { firelight } from './things/firelight.js'
 import * as T from 'three'
 import { glow, wet, wind, indoors, breeze } from './places/craft.js'
@@ -138,6 +139,14 @@ void main(){
   vec4 uv=reflectMatrix*vec4(world.x,level,world.z,1.);
   vec2 screen=uv.xy/uv.w*.5+.5;
   vec2 offset=vec2((rs.x*v.z-rs.y*v.x)*.13, dot(rs,v.xz)*.37);
+  // A ripple may not look past the water's edge on the near side. The mirror
+  // sees only the dark underside of the bank there.
+  vec3 back=vec3(cameraPosition.x-world.x,0.,cameraPosition.z-world.z);
+  float away=(turn*back).z;
+  float room=min(.8,away>0.?-pos.y/away:(pos.y+97.9)/max(-away,.001));
+  vec4 bank=reflectMatrix*vec4(world.x+back.x*max(room,0.),level,world.z+back.z*max(room,0.),1.);
+  float edge=(bank.y/bank.w*.5+.5-screen.y)*.92;
+  offset.y=edge<0.?max(offset.y,edge):min(offset.y,edge);
   vec3 refl=texture2D(reflection,clamp(screen+offset,.002,.998)).rgb;
   float bars=sin(2.21*pos.y+1.6*n1.z+.37*time);
   vec3 deep=mix(vec3(.026,.091,.099),vec3(.154,.229,.18),.44+.55*n1.z+.13*bars);
@@ -164,6 +173,25 @@ void main(){
 
 // The way to the sun or the moon, as it is drawn in the sky.
 export const inTheSky = new T.Vector3(0, 1, 0)
+
+// Leave out of a mirror view all that lies under the water: move the near side
+// of what it sees to the surface (Lengyel, 2005). The mirror looks up from
+// below, and a quay wall that goes down to the bed would stand in its way.
+const waterline = new T.Plane(), corner = new T.Vector4(), cutting = new T.Vector4()
+function clipBelow(mirror, y) {
+  waterline.normal.set(0, 1, 0)
+  waterline.constant = -y
+  waterline.applyMatrix4(mirror.matrixWorldInverse)
+  cutting.set(waterline.normal.x, waterline.normal.y, waterline.normal.z, waterline.constant)
+  const P = mirror.projectionMatrix.elements
+  corner.set((Math.sign(cutting.x) + P[8]) / P[0], (Math.sign(cutting.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14])
+  cutting.multiplyScalar(2 / cutting.dot(corner))
+  P[2] = cutting.x
+  P[6] = cutting.y
+  P[10] = cutting.z + 1
+  P[14] = cutting.w
+  mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert()
+}
 
 export function day(scene, renderer) {
   const light = new T.DirectionalLight(0xffe6bb, 2.1)
@@ -318,7 +346,7 @@ void main(){
       depthWrite: false,
       vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 // Behind the farthest hill, however near the sphere itself.
-gl_Position.z=gl_Position.w*.999999;}`,
+gl_Position.z=${farPlane};}`,
       fragmentShader: skyFragment.replace(
         'gl_FragColor=vec4(col,1.);',
         `gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
@@ -718,6 +746,7 @@ gl_Position.z=gl_Position.w*.999999;}`,
       mirror.lookAt(d.add(mirror.position))
       mirror.updateMatrixWorld()
       u.reflectMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
+      clipBelow(mirror, (pond ? 0.008 : thames) - 0.03)
       if (pond) {
         pond.reflection.value = reflected.texture
         pond.project.value.copy(u.reflectMatrix.value)

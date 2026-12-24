@@ -59,6 +59,8 @@ The game also waits for the crowd's clothes before its first frame. They are cut
 
 Solid things are drawn in five bands by distance, nearest first, so less is drawn and then covered (`setOpaqueSort` in [stage.js](../game/stage.js)).
 
+The player’s view keeps depth the other way round, in floating point ([true-depth.js](true-depth.js)), so timbers and windows across the river do not flicker against their walls. A shader in the main scene that writes its own `gl_Position.z` takes `farPlane` or `atLens` from there. The mirror of the river is cut off at the waterline (`clipBelow` in [river.js](../river.js)).
+
 ## Checks
 
 - `npm run check -- world` checks coordinates, crossings, routes, saved state and the simulation.
