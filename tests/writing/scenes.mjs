@@ -1,7 +1,7 @@
 // Every idea in the game put into every situation, both wordings: nobody is
 // nameless or doubled, no line is empty or left with a gap in it, the talk
 // passes from one to the other, and every idea is credited on a line. Then
-// choosing, scoring and saving.
+// choosing, scoring and saving. Every fortieth scene is also put on the stage.
 import assert from 'node:assert/strict'
 import { subjects } from '../../src/ideas/looks.js'
 import { talks } from '../../src/ideas/talks.js'
@@ -10,6 +10,7 @@ import { draftScene, pickIdeas, rankSituations, situations } from '../../src/wri
 import { initial, packText, readLedger, script } from '../../src/writing/ledger.js'
 import { isShakespeare, partOf, quotation } from '../../src/writing/parts.js'
 import { permitted } from '../../src/writing/projects.js'
+import { acts, direct, marks, thingNames } from '../../src/writing/staging.js'
 import { ideaSubjects, ideaWorth, scoreScene, synergy, yardReaction } from '../../src/writing/score.js'
 
 const capital = (s) => s[0].toUpperCase() + s.slice(1)
@@ -34,6 +35,29 @@ const bad = /undefined|null|\{|\}|  | ,|\bthe (?:an?|the|my|your)\b|\ban? (?:an?
 const fine = /\ba (?:one|once|uni|use)|\ban hour|the a’|for a (?:a|the)/i
 let made = 0
 const seen = new Set()
+// Everybody comes in before speaking and has gone by the end, walks only where
+// there are boards, and does nothing that the stage has no way to show.
+function stage(scene, where) {
+  const { beats } = direct(scene)
+  const on = [false, false], hidden = [false, false]
+  beats.forEach((b, i) => {
+    const at = `${where}, line ${i}: ${scene.lines[i].stage || 'no staging'}`
+    assert(Number.isFinite(b.lasts) && b.lasts > 0 && b.lasts < 30, `${b.lasts} seconds in ${at}`)
+    for (const c of b.cues) {
+      assert(Number.isFinite(c.t) && c.t >= 0, 'A cue out of time in ' + at)
+      if (c.does === 'enter') on[c.who] = true
+      if (c.does === 'within') hidden[c.who] = true
+      if (c.does === 'say') assert(on[c.who] || hidden[c.who], 'Nobody there to speak in ' + at)
+      if (c.does === 'act') assert(acts[c.act] && (!c.thing || thingNames[c.thing]), `${c.act} ${c.thing} in ${at}`)
+      if (c.does === 'exit') on[c.who] = false
+      for (const [x, z] of c.path || []) assert(Math.abs(x) < 4.6 && z < -0.5 && z > -7, `Walks to ${x}, ${z} in ${at}`)
+    }
+    for (const text of [b.print.how, b.print.other, ...b.print.before, ...b.print.after]) assert(!/undefined|NaN|\{/.test(text), at + ' → ' + text)
+  })
+  if (!/\bstay\b/.test(scene.lines.at(-1).stage)) assert(!on[0] && !on[1], 'Somebody is left on the stage in ' + where)
+}
+for (const sit of situations) for (const part of ['set', 'stage']) assert(typeof sit[part] === 'string', `${sit.id} has no ${part}`)
+assert(marks.front && marks.near)
 function look(list, sit, turn) {
   const { play, scene } = draftScene(list, { situationId: sit.id, turn })
   const where = `${sit.id}/${turn}: ${list.map((e) => e.title).join(' + ')}`
@@ -56,6 +80,7 @@ function look(list, sit, turn) {
     } else before = null
   }
   for (const e of list) assert(scene.lines.some((l) => l.ideaId === e.id), 'No credit for ' + e.title + ' in ' + where)
+  if (made % 41 === 0) stage(scene, where)
   return scene
 }
 // A single idea takes the first wording in one situation and the second in the

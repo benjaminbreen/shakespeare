@@ -310,7 +310,8 @@ export function playTune(id, style = 'air', offset = 0, actor = null) {
   return here.stop
 }
 
-export function stageCue(name) {
+// `side` runs from -1 to 1 across the stage.
+export function stageCue(name, side = 0) {
   if (!active()) return
   if (name === 'cough') cough(action, .48, -.52)
   // Three or four people in a yard that is otherwise empty.
@@ -326,7 +327,23 @@ export function stageCue(name) {
     action.play('wood', .41, -.23, .85)
     action.play('timber', .34, -.12, .91, .097)
   }
-  if (name === 'step') action.play('wood', .36, between(-.24,.24), between(.83,1.03))
+  if (name === 'step') action.play('wood', between(.17,.25), side || between(-.24,.24), between(.83,1.03))
+  if (name === 'stamp') {
+    action.play('wood', .5, side, .74)
+    action.play('timber', .3, side, .7, .02)
+  }
+  if (name === 'knee') action.play('timber', .2, side, .84)
+  if (name === 'knock') {
+    action.play('wood', .55, side, 1.18)
+    action.play('timber', .24, side, 1.25, .012)
+  }
+  if (name === 'door') action.play('door', .34, side, between(.92,1.06))
+  if (name === 'cloth') action.play('cloth', .34, side, .8)
+  if (name === 'coins') for (const t of [0, .07, .16]) action.play('clink', .17, side, between(1.05,1.4), t)
+  if (name === 'clink') action.play('clink', .2, side, 1.1)
+  if (name === 'blade') action.play('clink', .18, side, .72)
+  if (name === 'set') action.play('wood', .22, side, 1.3)
+  if (name === 'slap') action.play('leather', .5, side, 1.2)
   log('stage', { name })
 }
 

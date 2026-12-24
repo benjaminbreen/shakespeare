@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { rng } from '../../motion.js'
 const { sin, cos, PI } = Math
-export function handbill(scene) {
+// A printed sheet with its origin where the hand takes it, near the foot, and
+// the print towards the holder, like the other papers (props.js).
+export function handbill() {
   const R = rng(4135)
-  // A single broadside, held by a corner. The printed rules suggest
-  // columns of type at stage distance.
+  // A single broadside. The printed rules suggest columns of type at stage
+  // distance.
   const paper = document.createElement('canvas')
   paper.width = 384
   paper.height = 512
@@ -97,37 +99,14 @@ export function handbill(scene) {
     paperGeometry,
     new T.MeshStandardMaterial({ map: print, roughness: 1, side: T.DoubleSide }),
   )
+  const attr = paperGeometry.attributes.position
+  for (let i = 0; i < attr.count; i++) {
+    const u = (i % 13) / 12, v = Math.floor(i / 13) / 9
+    // Turned about, so that the print faces the reader.
+    attr.setXYZ(i, (0.5 - u) * 0.211, 0.23 - v * 0.29, 0.014 * sin(u * PI * 2.1 - 0.4) + 0.012 * sin(v * 5.3) * v)
+  }
+  paperGeometry.computeVertexNormals()
   broadside.castShadow = true
   broadside.receiveShadow = true
-  scene.add(broadside)
-  broadside.visible = false
-  const grip = new T.Vector3()
-  function holdPaper(alice, t, lift) {
-    const wrist = alice.limbs[1].wrist
-    wrist.localToWorld(grip.set(-0.022, -0.075, 0.026))
-    const attr = paperGeometry.attributes.position
-    broadside.position.copy(grip)
-    broadside.rotation.set(
-      -0.14 + 0.091 * sin(t * 4) + lift * 0.12,
-      -0.37 + 0.24 * lift,
-      -0.21 + 0.08 * cos(5 * t) + lift * 0.34,
-    )
-    for (let i = 0; i < attr.count; i++) {
-      const u = (i % 13) / 12,
-        v = Math.floor(i / 13) / 9
-      attr.setXYZ(
-        i,
-        (u - 0.078) * 0.211 + 0.018 * sin(t * 4.5 + v * 2) * v,
-        v * -0.29 + 0.022 - 0.024 * u * u,
-        0.018 * (sin(u * PI * 2.1 - 0.4) + sin(v * 1.7 * PI + 0.4)) * 0.51 +
-          v * sin(t * 5 + u * 3) * 0.014 -
-          0.016 * (1 - v),
-      )
-    }
-    attr.needsUpdate = true
-    paperGeometry.computeBoundingSphere()
-    paperGeometry.computeVertexNormals()
-  }
-
-  return { mesh: broadside, holdPaper }
+  return broadside
 }

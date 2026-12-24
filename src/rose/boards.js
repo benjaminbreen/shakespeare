@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Frame, profile, texture, mul, oak, dark, black, red, yellow, green, lime, plank } from './fabric.js'
 import { at, deck, mix, dist, col, ground, along, tiers } from './plan.js'
 import { rng } from '../motion.js'
-const { PI, sin, cos } = Math,
+const { PI, sin, cos, abs } = Math,
   tau = PI * 2
 const brass = 0xd49a41,
   slate = 0x374645,
@@ -170,10 +170,25 @@ function hang(b, x, w, h, z, parted = false) {
       }
   }
 }
-function frons(b, p, q, center, h) {
+// One leaf of a side door, from the middle of the doorway to the jamb on side `d`.
+function doorLeaf(b, d, o) {
+  const m = o * 0.5 * d
+  b.box(m, 1.26, 0, o - 0.018, 2.515, 0.114, dark)
+  for (let j = 0; j < 4; j++) {
+    const y = j * 0.56 + 0.384
+    b.box(m, y, 0.063, o - 0.164, 0.465, 0.034, 0x395954)
+    b.box(m, y, 0.083, o - 0.22, 0.412, 0.021, 0x89613e, null, 'wood')
+    b.box(m, y, 0.105, o - 0.315, 0.342, 0.037, 0x4e4940)
+    b.box(m, y, 0.135, 0.123, 0.123, 0.044, yellow, [0, 0, 0.785])
+  }
+  b.ball(0.128 * d, 1.2, 0.179, 0.075, 0.092, 0.094, brass)
+  for (const y of [0.31, 2.01]) b.box(m, y, -0.077, 0.738, 0.083, 0.055, black)
+}
+const doorHalf = 0.79, curtainHalf = 1.27
+function frons(b, p, q, center, h, moving) {
   b.along(p, q, deck, (w) => {
     const l = w / 2,
-      o = center ? 1.27 : 0.79
+      o = center ? curtainHalf : doorHalf
     // Inner and outer faces of the three planes and the two lateral doorways.
     for (let d of [-1, 1]) {
       const x = (d * (o + l)) / 2
@@ -203,23 +218,9 @@ function frons(b, p, q, center, h) {
     b.box(0, 2.583, 0.208, 2 * o + 0.608, 0.21, 0.23, 0x733126)
     b.box(0, 2.708, 0.22, 2 * o + 0.73, 0.07, 0.29, brass)
     if (center) {
-      hang(b, 0, o * 2, 2.467, 0.068)
+      if (!moving) hang(b, 0, o * 2, 2.467, 0.068)
       for (let k = 0; k < 13; k++) b.ball((k - 6) * 0.185, 2.363, 0.124, 0.269, 0.23, 0.072, 0x792320)
-    } else {
-      for (let d of [-1, 1]) {
-        const m = o * 0.5 * d
-        b.box(m, 1.26, 0, o - 0.018, 2.515, 0.114, dark)
-        for (let j = 0; j < 4; j++) {
-          const y = j * 0.56 + 0.384
-          b.box(m, y, 0.063, o - 0.164, 0.465, 0.034, 0x395954)
-          b.box(m, y, 0.083, o - 0.22, 0.412, 0.021, 0x89613e, null, 'wood')
-          b.box(m, y, 0.105, o - 0.315, 0.342, 0.037, 0x4e4940)
-          b.box(m, y, 0.135, 0.123, 0.123, 0.044, yellow, [0, 0, 0.785])
-        }
-        b.ball(0.128 * d, 1.2, 0.179, 0.075, 0.092, 0.094, brass)
-        for (const y of [0.31, 2.01]) b.box(m, y, -0.077, 0.738, 0.083, 0.055, black)
-      }
-    }
+    } else if (!moving) for (const d of [-1, 1]) doorLeaf(b, d, o)
     for (const [y, d, k] of [
       [2.813, 0.076, black],
       [2.881, 0.088, yellow],
@@ -261,7 +262,89 @@ function frons(b, p, q, center, h) {
     }
   })
 }
-export function boards(parent, p) {
+// The leaves of the two side doors and the hangings between them as pieces that
+// move, for players who have to come through them. `boards` leaves them out if
+// it is told to. Left and right are the player's, facing the yard.
+export function openings(parent, p) {
+  const [a, n, e, d] = p.stage
+  const doors = {}
+  for (const [name, u, v] of [
+    ['right', a, n],
+    ['left', e, d],
+  ]) {
+    const frame = new T.Group()
+    const m = mix(u, v, 0.5)
+    frame.position.set(m[0], deck, m[1])
+    frame.rotation.y = Math.atan2(u[1] - v[1], v[0] - u[0])
+    parent.add(frame)
+    doors[name] = [-1, 1].map((side) => {
+      const leaf = new T.Group()
+      leaf.position.x = side * doorHalf
+      frame.add(leaf)
+      const b = new Frame(leaf)
+      b.local(-side * doorHalf, 0, 0, 0, () => {
+        doorLeaf(b, side, doorHalf)
+        // A strip on one leaf covers the join.
+        if (side > 0) b.box(0, 1.26, -0.05, 0.07, 2.515, 0.03, dark)
+      })
+      b.complete()
+      return { side, leaf }
+    })
+  }
+  // Two widths of cloth on one rod. They are gathered towards the ends.
+  const across = 56, down = 16
+  const place = mix(n, e, 0.5)
+  const hangings = new T.Group()
+  hangings.position.set(place[0], deck, place[1])
+  hangings.rotation.y = Math.atan2(n[1] - e[1], e[0] - n[0])
+  parent.add(hangings)
+  const geometry = new T.BufferGeometry()
+  const count = 2 * (across + 1) * (down + 1)
+  const pos = new T.BufferAttribute(new Float32Array(count * 3), 3), color = new Float32Array(count * 3), index = []
+  const at = (w, i, j) => ((w * (across + 1) + i) * (down + 1) + j)
+  for (const w of [0, 1])
+    for (let i = 0; i <= across; i++)
+      for (let j = 0; j <= down; j++) {
+        const c = mul(j > 13 && j < 16 ? brass : 0xaf2425, 0.48 + 0.52 * (1 + cos((10 * PI * i) / across)) * 0.5)
+        color.set([c.r, c.g, c.b], at(w, i, j) * 3)
+        if (i < across && j < down) {
+          // The two run opposite ways, and both show their faces to the yard.
+          const [a, b, c, d] = [at(w, i, j), at(w, i + 1, j), at(w, i + 1, j + 1), at(w, i, j + 1)]
+          if (w) index.push(a, d, c, a, c, b)
+          else index.push(a, b, c, a, c, d)
+        }
+      }
+  geometry.setAttribute('position', pos)
+  geometry.setAttribute('color', new T.BufferAttribute(color, 3))
+  geometry.setIndex(index)
+  const cloth = new T.Mesh(geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, side: T.DoubleSide }))
+  hangings.add(cloth)
+  let drawn = -1
+  // Nought is closed, and one is open wide enough for a bed.
+  function draw(k, sway = 0) {
+    if (abs(k - drawn) < 0.002 && !sway) return
+    drawn = k
+    for (const w of [0, 1])
+      for (let i = 0; i <= across; i++)
+        for (let j = 0; j <= down; j++) {
+          const v = j / down, u = i / across, fold = 10 * PI * u
+          const gap = -0.012 + k * (0.52 + 0.2 * sin(v * PI * 0.8))
+          const deep = 0.055 + 0.05 * k
+          pos.setXYZ(at(w, i, j),
+            (w ? 1 : -1) * curtainHalf * (u + (1 - u) * gap),
+            2.467 * (1 - v) + 0.02 * cos(fold) + 0.059,
+            0.068 + deep * cos(fold) + 0.038 * sin(v * 4 + u * 2) + sway * v * sin(3 * u + 2 * v))
+        }
+    pos.needsUpdate = true
+    geometry.computeVertexNormals()
+  }
+  draw(0)
+  geometry.computeBoundingSphere()
+  geometry.boundingSphere.radius += 0.5
+  // The pelmet that hides the rod stays with the wall.
+  return { doors, hangings: { mesh: cloth, draw } }
+}
+export function boards(parent, p, moving = false) {
   const b = new Frame(parent),
     R = rng(171)
   paints ??= painted()
@@ -356,7 +439,7 @@ export function boards(parent, p) {
     [n, e, true],
     [e, d, false],
   ])
-    frons(b, u, v, center, h)
+    frons(b, u, v, center, h, moving)
   // A light pitched cover. Slight skew retained where the stage meets the rear wall.
   const ridge = 11.49
   const left = [-5.396, 1.2 + along(-5.396)],

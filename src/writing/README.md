@@ -32,7 +32,7 @@ Only what Will does puts an entry here. **F** observes a thing, keeps a line of 
 2. Press **Enter** or **Write a scene**. This costs twenty minutes of the day.
 3. The scene opens on the stage with the script under it. Press **Play it**.
 4. Type in any line to change it. The arrow beside a line gives another wording. A small mark shows which idea a line came from, and Shakespeare’s own words are labelled.
-5. **Another scene** makes a different one from the same ideas, and **Undo** brings the last one back. Both are free. **Edit** shows the gesture, pace and pause of each line. **The whole play** opens the full editor.
+5. **Another scene** makes a different one from the same ideas, and **Undo** brings the last one back. Both are free. **Edit** shows who says each line and how, where each of the two goes, what they do and what with. **The whole play** opens the full editor.
 
 A scene is saved as a play with one scene in it.
 
@@ -53,13 +53,29 @@ An idea counts while a line that came from it is still in the scene, however muc
 
 `tests/writing/scenes.mjs` puts every idea into every situation (10,812 scenes) and looks for empty lines, repeated names, wrong articles and altered quotations.
 
+### How a scene is staged
+
+Each line carries its staging as a few plain words in `stage`, such as `enter left, front, slow, read letter / sit`. Before the stroke is the speaker, and after it is the other player. `staging.js` holds the whole vocabulary: four ways in and out, twenty or so places to go, about fifty things to do and twenty-one things to hold. `direct` turns a scene into timed walks and actions. The printed directions come from the same words, so the script says what the players do. A line with no staging is given some, by the kind of line it is: forward for a long speech, near to press somebody, off to refuse, still for quick talk. The same scene is always staged the same way.
+
+`situations.js` gives each situation its furniture and properties (`set`), staging for its fixed lines (`stage`) and a speech for one player alone at the start (`alone`), which about six drafts in ten use. Half of all drafts change left and right.
+
+`company.js` plays the result. `company/rose.js` has the playhouse, the doors and hangings that open, the tiring house behind them, the light and the view. `company/acting.js` has the walking and the business, and `company/props.js` and `company/furniture.js` the things.
+
+What it rests on:
+
+- Entrances by two doors, from behind the hangings, and above “at a window” are common in printed plays, and so are people who enter “alone” to tell the audience how things stand. See Dessen and Thomson, *A Dictionary of Stage Directions in English Drama, 1580–1642*.
+- Clothes, furniture and small properties did the work of scenery. A carried light meant night, since plays were given by day.
+- Guesses: that the doors open towards the yard, the furniture of each scene, the clothes seen hanging in the tiring house, and the exact gestures.
+
 ### Letting a model write the middle
 
-With `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local`, `npm run dev` offers a model to write the lines between the situation’s beginning and its ending. `scripts/muse.mjs` adds a `/muse` address to the development server and keeps the keys there. The browser never receives them. `connect.js` asks, and `revise.js` holds the instructions and checks the reply. Shakespeare’s words must come back exact, every idea must be used, and the length has a limit. If a reply fails, takes over seventy-five seconds, or the player presses **Don’t wait**, the built-in draft is used.
+With `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local`, `npm run dev` offers a model to write the lines between the situation’s beginning and its ending. `scripts/muse.mjs` adds a `/muse` address to the development server and keeps the keys there. The browser never receives them. `connect.js` asks, and `revise.js` holds the instructions and checks the reply. Shakespeare’s words must come back exact, every idea must be used, and the length has a limit. If nothing has come after twenty-eight seconds the same thing is asked again with less thought, and the first answer is used. If a reply fails, takes over seventy-five seconds, or the player presses **Don’t wait**, the built-in draft is used.
 
 A built copy of the game has no `/muse` and never asks. A public version would need a server function with its own limits, because each scene costs money.
 
-The scenes are written in the manner of plays of the 1590s. The instructions carry short exchanges and stage directions from printed plays (`period.js`), and the fixed first and last lines in `situations.js` are worded to match. In a blind test on 23 December 2026 a person read eight scenes in three versions. They preferred the earlier instructions twice, these instructions twice, and these with more thinking four times, so scenes are asked for at medium effort. A scene then takes about 30 seconds and costs about 0.4 cents.
+The scenes are written in the manner of plays of the 1590s. The instructions carry short exchanges and stage directions from printed plays (`period.js`), and the fixed first and last lines in `situations.js` are worded to match. In a blind test on 23 December 2026 a person read eight scenes in three versions. They preferred the earlier instructions twice, these instructions twice, and these with more thinking four times, so scenes are asked for at medium effort. A scene then takes 20 to 50 seconds and costs about 0.4 cents.
+
+The model also writes the staging of its own lines and may rewrite the opening speech. It chooses from the words in `staging.js`: where the speaker goes, what they do and with what, and what the other does meanwhile. It is told what stands on the stage, where the two are and what each has in hand. `accept` leaves out what cannot be done, such as sitting where there is no seat or giving away a thing that the ending needs.
 
 Choose the model under **Settings → Scenes and answers are written with**. The scene’s credit line names it.
 
@@ -153,7 +169,7 @@ The game records selected visits, boat journeys, conversations, discoveries, the
 2. Press **N** to read the entry. Use **Muse** and choose **New play**. The full book is available throughout the editor. Filter ideas by type or search for a word.
 3. Drag the knight to the working title. Try the flower seller instead. On a phone, tap **Ideas**, choose an entry and tap **Suggest**. Edit the suggestion, ask for another or discard it. Accept a title, then confirm it to move to genre.
 4. Open **Plot map** to move a scene between acts and trace a role. Select the source link to see which features of the map have a historical precedent. The five acts, role tracing and editable map are our interpretation. Platt edits are provisional until you set the act.
-5. **Rehearse** runs the current scene on a live, simplified 3D stage with two roles and eight potential actors. Watch the cues or try one at a time. Keep the variation after a take or add it to the next script. The score shows how the ideas, casting and practice count. No public opening is implied. The player sees text and gestures, without spoken audio.
+5. **Rehearse** runs the current scene on a 3D stage of the Rose with two roles and eight potential actors, who come in, walk, use properties and go out. Watch the cues or try one at a time. Keep the variation after a take or add it to the next script. The score shows how the ideas, casting and practice count. No public opening is implied. The player sees text and gestures, without spoken audio.
 6. In **Visits**, talk twice to Kyd or Burbage to unlock revenge tragedy or casting. Study or talk with Marco three times and accept the Petrarch packet. Try it on a draft with an existing title. Check that the preview leaves it alone. Older saved lines acquire bracketed glosses. Three languages and six authored meetings are available. Visits shares its progress with street conversations. The Writing Lab retains the **Day** shortcuts to test intoxication. **Day** also offers the rival manuscript, rest and a way back to the green door.
 7. The sliders at top right open the writing settings. Try **Open Form**, change how much the Muse contributes, toggle reading notes or export a script. Click the illustration beside the selected memory to read about its status and see a real period page. The book uses twelve original vector drawings. The illustrations are modern stand-ins. The plan describes how to replace each motif with a documented image.
 

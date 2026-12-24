@@ -308,6 +308,7 @@ function portableLedger(raw) {
     tune: optional(id),
     ideaId: optional(id),
     alts: optional(list(text, 4)),
+    stage: optional(text),
   })
   const actor = choose('constable', 'alice', 'burbage', 'ned', 'bess', 'hal', 'kit', 'anne')
   const role = record({ name: text, motive: text })
@@ -322,6 +323,7 @@ function portableLedger(raw) {
     takes: count(),
     improv: optional((v) => (v === null ? null : improv(v))),
     situation: optional(id),
+    set: optional(text),
     ideas: optional(list(id, 6)),
     by: optional(text),
   })

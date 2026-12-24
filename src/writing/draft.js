@@ -4,6 +4,7 @@ import { verses } from './muse.js'
 import { partOf } from './parts.js'
 import { ideaSubjects, subjectNames, usedIdeaIds } from './score.js'
 import { situations } from './situations.js'
+import { dice, flipStage, thingNames } from './staging.js'
 
 // From one to three ideas to a scene that can be played. No model is needed:
 // a situation gives the beginning and the end, and each idea gives what
@@ -142,17 +143,17 @@ const sayings = ['There is a saying for this.', 'What is it that people say?', '
 
 // The ideas are tried in each order, and the one that needs the fewest words
 // put in between is kept, with a line of Shakespeare's last if it can be.
-function write(ideas, sit, turn) {
+function write(ideas, sit, turn, alone) {
   const orders = (list) => (list.length < 2 ? [list] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest])))
   let best
   for (const order of orders(ideas.map(partOf))) {
-    const made = compose(order, sit, turn)
+    const made = compose(order, sit, turn, alone)
     if (!best || made.cost < best.cost) best = made
   }
   return best
 }
 
-function compose(parts, sit, turn) {
+function compose(parts, sit, turn, alone) {
   const got = castParts(parts, sit)
   const names = { a: got.a?.part || sit.a, b: got.b?.part || sit.b }
   if (names.a === names.b) names[got.b && !got.a ? 'a' : 'b'] = got.a && got.b ? 'Second ' + names.b : names.a === sit.a ? sit.b : sit.a
@@ -165,6 +166,10 @@ function compose(parts, sit, turn) {
     B: 'the ' + names.b.toLowerCase(),
     m: thing?.matter || sit.m,
   }
+  // The property that stands for what they talk of. If an idea has changed
+  // that, it is the like of it, or something that the yard cannot see into.
+  const prop = !thing || !sit.prop ? '' : Object.keys(thingNames).find((x) => new RegExp('\\b' + x + '\\b', 'i').test(words.m)) || 'bundle'
+  const swap = (s) => (prop && s ? s.replaceAll(sit.prop, prop) : s)
   const fill = (s) => capital(s.replace(/\{(\w)\}/g, (_, k) => words[k]).trim()).replace(/([.?!] )(\p{Ll})/gu, (_, stop, ch) => stop + ch.toUpperCase())
   const other = { a: 'b', b: 'a' }
   const lines = []
@@ -173,7 +178,7 @@ function compose(parts, sit, turn) {
   const add = (side, wordings, more = {}) => {
     const alts = [...new Set([].concat(wordings).filter(Boolean).map(fill))]
     const pick = turn % 2 && alts.length > 1 && !more.keep ? 1 : 0
-    lines.push({ side, text: alts[pick], alts, gesture: more.gesture || 'speak', ...(more.id && { ideaId: more.id }), ...(more.tune && { tune: more.tune }) })
+    lines.push({ side, text: alts[pick], alts, gesture: more.gesture || 'speak', ...(more.stage && { stage: swap(more.stage) }), ...(more.id && { ideaId: more.id }), ...(more.tune && { tune: more.tune }) })
   }
   // Whoever did not speak last speaks next. If the words can only belong to
   // the one who has just spoken, the other says something short first.
@@ -182,22 +187,24 @@ function compose(parts, sit, turn) {
     cost += 2
     add(other[side], [go[(turn + lines.length) % go.length], go[(turn + lines.length + 1) % go.length]])
   }
-  const [open, close] = sit.says.split('...').map((half) => half.trim().split('\n').map((x) => x.trim()).filter(Boolean))
-  const say = (row) => {
+  const halves = (text) => text.split('...').map((half) => half.trim().split('\n').map((x) => x.trim()).filter(Boolean))
+  const [open, close] = halves(sit.says), [opened, closed] = halves(sit.stage)
+  const say = (row, stage) => {
     if (row.startsWith('*')) {
       // A word to the yard about the other one.
       const about = got[other[row[1]]]
-      if (about?.kind === 'person') add(row[1], [about.text], { gesture: 'aside', id: about.id })
+      if (about?.kind === 'person') add(row[1], [about.text], { gesture: 'aside', id: about.id, stage })
       return
     }
     const [, side, gesture, text] = row.match(/^([ab])(?:\[(\w+)\])? (.*)$/)
-    add(side, text.split(' | '), { gesture })
+    add(side, text.split(' | '), { gesture, stage })
   }
   const beats = parts.filter((p) => !(p.kind === 'person' && (got.a === p || got.b === p)))
-  open.forEach((row) => {
-    if (!row.startsWith('~')) return say(row)
+  if (alone) add(sit.alone.who, sit.alone.says.split(' | '), { gesture: 'aside', stage: sit.alone.stage })
+  open.forEach((row, i) => {
+    if (!row.startsWith('~')) return say(row, opened[i])
     // Nothing to talk about if both ideas were the people themselves.
-    if (beats.length) say(row.slice(1))
+    if (beats.length) say(row.slice(1), opened[i])
   })
   const opening = lines.length
   const order = { move: 0, person: 1, saying: 2, song: 3, thing: 4, line: 5 }
@@ -234,7 +241,7 @@ function compose(parts, sit, turn) {
   if (last() === first) cost += beats.at(-1)?.own ? 0 : 1
   if (last() === first) add(other[first], beats.at(-1)?.own ? praise[sit.genre] : ['And that is all you have to say?', 'I never thought of that.'])
   const ending = lines.length
-  close.forEach(say)
+  close.forEach((row, i) => say(row, closed[i]))
 
   const persons = [got.a, got.b].filter(Boolean)
   const title =
@@ -246,6 +253,7 @@ function compose(parts, sit, turn) {
     names,
     action: fill(sit.action),
     conflict: fill(sit.conflict),
+    set: swap(sit.set),
     lines: lines.map(({ side, alts, ...line }) => ({ speaker: side === 'a' ? 0 : 1, ...line, ...(alts.length > 1 && { alts }) })),
   }
 }
@@ -256,7 +264,11 @@ export function draftScene(ideas, { situationIndex = 0, situationId = null, frie
   const ranked = rankSituations(list, avoid)
   const sit =
     ranked.find((s) => s.id === situationId) || ranked[((situationIndex % ranked.length) + ranked.length) % ranked.length]
-  const made = write(list, sit, turn)
+  const roll = dice(list.map((e) => e.id).join() + sit.id + turn)
+  const made = write(list, sit, turn, roll() < 0.6)
+  // The doors change places in half of all scenes.
+  const flip = roll() < 0.5
+  if (flip) for (const l of made.lines) if (l.stage) l.stage = flipStage(l.stage)
   const play = blankPlay(made.title)
   Object.assign(play, { genre: sit.genre, confirmed: 4, setting: sit.setting, theme: sit.theme, conflict: made.conflict })
   const scene = blankScene(made.title)
@@ -268,6 +280,7 @@ export function draftScene(ideas, { situationIndex = 0, situationId = null, frie
     ],
     cast: sit.cast.map((id) => (id === 'burbage' && !friends.includes('burbage') ? 'kit' : id)),
     lines: made.lines,
+    set: flip ? flipStage(made.set) : made.set,
     situation: sit.id,
     ideas: list.map((e) => e.id),
   })

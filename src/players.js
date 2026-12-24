@@ -1315,7 +1315,8 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     // and free arm recover as the body comes out of a bend.
     bank = live ? lerp(bank, T.MathUtils.clamp(turnRate * 0.101, -1, 1), f) : 0
     slow = live && !sit ? lerp(slow, T.MathUtils.clamp((pace - speed) * 0.54, 0, 1), f) : 0
-    seated = lerp(seated, +sit, f)
+    // A player on the stage lets themself down at their own pace.
+    seated = acting?.seated ?? lerp(seated, +sit, f)
     // A line that has been said through leaves the speaker at rest.
     const line = M.speech === 'words' ? self.say || self.aside : null
     if (!line) script = null

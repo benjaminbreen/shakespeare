@@ -1,4 +1,5 @@
 import { cast, createStage } from './company.js'
+import { acts, direct, doors, marks as places, poses, readStage, thingNames, writeStage } from './staging.js'
 import { uid } from './ledger.js'
 import { marks, rankNames, tier } from './inspirations.js'
 import { isShakespeare } from './parts.js'
@@ -79,10 +80,11 @@ const style = `
 .wl-run .r-desk { display:grid; grid-template-columns:minmax(0,1fr) minmax(14rem,23%); gap:1rem }
 .wl-run .r-frame { border:1px solid var(--rule); background:var(--panel); border-radius:4px; overflow:hidden }
 .wl-run .r-stage { width:100%; aspect-ratio:1.91; max-height:49vh; min-height:185px; background:#251818; color:#f4d1a2 }
-.wl-run .r-caption {padding:.55rem 1rem; text-align:center; font-size:1.16rem; min-height:4.1em; display:grid; align-content:center; overflow-wrap:anywhere; max-height:9em; overflow:auto}
+.wl-run .r-caption {padding:.55rem 1rem; text-align:center; font-size:1.16rem; min-height:5.7em; display:grid; align-content:center; overflow-wrap:anywhere; max-height:9em; overflow:auto}
 .wl-run .r-caption i{font-style:italic; color:var(--muted)}
 .wl-run .r-caption span:last-child {white-space:pre-line}
 .wl-run .r-caption .r-verse {display:block; color:var(--gold)}
+.wl-run .r-caption .r-told {color:inherit}
 .wl-run .r-track {height:3px; background:var(--rule)}
 .wl-run .r-track span {display:block; height:100%; width:100%; background:var(--gold); transform:scaleX(0); transform-origin:left}
 .wl-run .r-controls {display:flex; gap:.4rem; align-items:center; padding:.5rem; flex-wrap:wrap}
@@ -127,6 +129,15 @@ const style = `
 .wl-run .r-read [data-how=move] textarea {font-style:italic; color:var(--muted)}
 .wl-run .r-read .r-meta {grid-column:2; padding:0 .36rem .12rem}
 .wl-run .r-read [data-alt] {min-height:0; opacity:.6}
+.wl-run .r-read :is(.r-enter,.r-other,.r-exit) {margin:0; font-style:italic; color:var(--muted); grid-column:2}
+.wl-run .r-read .r-enter {grid-column:1/-1; text-align:center; padding:.5rem 0 .2rem}
+.wl-run .r-read .r-exit {text-align:end; padding-top:.2rem}
+.wl-run .r-read .r-other {padding:0 .36rem}
+.wl-run .r-caption .r-seen {font-size:.92em; padding-top:.15rem}
+.wl-run .r-stagework {grid-column:2/-2; display:flex; flex-wrap:wrap; gap:.2rem .9rem}
+.wl-run .r-stagework label {display:flex; align-items:baseline; gap:.3rem; font-size:.94rem; color:var(--muted); white-space:nowrap}
+.wl-run .r-stagework select {width:auto; max-width:13rem; font-size:.94rem; min-height:0; padding:.1rem .2rem; border-color:transparent; background:transparent; color:var(--ink)}
+.wl-run .r-stagework select:is(:hover,:focus-visible) {border-color:var(--rule)}
 .wl-run .r-read .r-line:is(:hover,:focus-within) [data-alt] {opacity:1; color:var(--gold)}
 .wl-run .r-parts {display:grid; grid-template-columns:1fr auto; gap:.1rem .6rem; font-size:.94rem; margin:0}
 .wl-run .r-parts :is(dt,dd) {margin:0}
@@ -214,7 +225,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   root.replaceChildren(panel)
   let stage
   try {
-    stage = createStage($('.r-stage'))
+    stage = createStage($('.r-stage'), sound.noise)
   } catch (err) {
     $('.r-stage').textContent = 'The 3D stage needs WebGL 2. You can still read the scene through.'
     console.warn('Stage unavailable', err)
@@ -223,6 +234,16 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   const track = $('.r-track span')
   const caption = $('.r-caption')
   const lines = scene.lines
+  // Who goes where, and when. It is worked out again after any change.
+  const tuned = (line) => line.tune && partFor(line.tune, arrangement(gesture(line)))
+  const shows = () => /\b(?:sheet|libel|broadside)\b/i.test(scene.action + ' ' + lines.map((l) => l.text).join(' '))
+  let plan, shown
+  const blocked = () => (plan ||= direct({ ...scene, lines: lines.map((l) => ({ ...l, gesture: gesture(l) })) }, tuned))
+  const changed = () => (plan = null)
+  function mount() {
+    if (shown === blocked()) return
+    stage?.load((shown = plan), shows())
+  }
   const takes = () => (Number.isSafeInteger(scene.takes) ? scene.takes : 0)
   let mode = 'idle',
     index = -1,
@@ -313,10 +334,12 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     `<textarea rows="${full ? 2 : 1}" data-line="${i}" aria-label="Words or direction for line ${i + 1}" placeholder="${spoken(line) ? 'Write a line…' : 'Stage direction…'}">${esc(line.text)}</textarea>`
   const reading = (line, i) => {
     const g = gesture(line)
-    const how = g === 'speak' ? '' : g === 'song' ? musicLabel(line) : choices[g][0].toLowerCase()
-    return `<button type="button" class="r-who" data-preview="${i}" title="Hear this line">${esc(role(line.speaker))}${how ? '<em>' + esc(how) + '</em>' : ''}</button>
+    const { print } = blocked().beats[i]
+    const how = spoken(line) ? (g === 'song' ? musicLabel(line) : print.how) : ''
+    return `${print.before.map((p) => `<p class="r-enter">${esc(p)}</p>`).join('')}<button type="button" class="r-who" data-preview="${i}" title="Hear this line">${esc(role(line.speaker))}${how ? '<em>' + esc(how) + '</em>' : ''}</button>
       ${words(line, i)}
-      <div class="r-acts">${alter(line, i)}</div>`
+      <div class="r-acts">${alter(line, i)}</div>
+      ${print.other ? `<p class="r-other">${esc(print.other)}</p>` : ''}${print.after.map((p) => `<p class="r-exit">${esc(p)}</p>`).join('')}`
   }
   const editing = (line, i) => `
       <button type="button" data-preview="${i}" aria-label="Preview line ${i + 1}" title="Preview line ${i + 1}">▶</button>
@@ -332,13 +355,58 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         ${alter(line, i)}
         <button type="button" data-delete="${i}" title="Remove line" aria-label="Remove line ${i + 1}">×</button>
       </div>
-      ${line.tune ? tuneSelect(line, i, known, esc) : ''}`
+      ${line.tune ? tuneSelect(line, i, known, esc) : ''}
+      <div class="r-stagework">${moves(line, i)}</div>`
+  // What the two of them do during a line, as four menus. “As they will” leaves
+  // it to the players.
+  const pick = (i, key, label, chosen, options) =>
+    `<label>${label}<select data-stage="${i}" data-part="${key}">${[['', 'as they will'], ...options]
+      .map(([v, name]) => `<option value="${v}" ${v === (chosen || '') ? 'selected' : ''}>${esc(name)}</option>`)
+      .join('')}</select></label>`
+  const doing = [...Object.entries(poses), ...Object.entries(acts).filter(([, a]) => a.print).map(([id, a]) => [id, a.print.replace(' {t}', '')])]
+  const through = { left: 'the left door', right: 'the right door', curtain: 'the hangings', above: 'the gallery' }
+  const ins = Object.keys(doors).map((d) => ['enter ' + d, 'comes in by ' + through[d]])
+  const outs = Object.keys(doors).map((d) => ['exit ' + d, 'goes out by ' + through[d]])
+  function moves(line, i) {
+    const { me, they } = readStage(line.stage)
+    const standing = Object.entries(places).filter(([id]) => !['stool', 'chair', 'bench', 'table', 'bed', 'stall'].includes(id) || (scene.set || '').includes(id))
+    const going = [...standing.map(([id, m]) => [id, m.menu]), ...ins, ...outs]
+    const where = (p) => (p.exit ? 'exit ' + p.exit : p.to || (p.enter ? 'enter ' + p.enter : ''))
+    return (
+      pick(i, 'to', 'Goes', where(me), going) +
+      (spoken(line) ? pick(i, 'act', 'Does', me.act || me.pose, doing) : '') +
+      (acts[me.act]?.thing ? pick(i, 'thing', 'With', me.thing || acts[me.act].thing, Object.entries(thingNames)) : '') +
+      pick(i, 'theirTo', esc(role(1 - line.speaker)) + ' goes', where(they), going) +
+      pick(i, 'theirAct', 'and', they.act || they.pose, doing)
+    )
+  }
+  function restage(line, part, value) {
+    const now = readStage(line.stage)
+    const who = part.startsWith('their') ? now.they : now.me
+    if (part === 'to' || part === 'theirTo') {
+      const [first, ...rest] = value.split(' ')
+      delete who.exit
+      if (first === 'enter' || first === 'exit') {
+        who[first] = rest.join(' ')
+        delete who.to
+        if (first === 'exit') delete who.enter
+      } else if (value) who.to = value
+      else for (const key of ['to', 'enter']) delete who[key]
+    } else if (part === 'thing') who.thing = value
+    else {
+      for (const key of ['thing', 'act', 'pose']) delete who[key]
+      if (value) who[poses[value] ? 'pose' : 'act'] = value
+    }
+    line.stage = writeStage(now) || undefined
+    if (!line.stage) delete line.stage
+  }
   function fit(area) {
     if (full || !area) return
     area.style.height = 'auto'
     area.style.height = area.scrollHeight + 2 + 'px'
   }
   function script() {
+    changed()
     const box = $('.r-script')
     box.classList.toggle('r-read', !full)
     $('.r-title h3').textContent = full ? (known.length ? 'Words, gestures & music' : 'Words & gestures') : 'The script'
@@ -390,15 +458,34 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     if (mode !== 'finished') $('[data-row="' + index + '"]')?.classList.add('r-active')
   }
   let verses, guide, phrase
+  // A long speech is shown a sentence or two at a time, as it is spoken.
+  const count = (s) => s.split(/\s+/).length
+  function phrases(text) {
+    const parts = []
+    for (const s of text.match(/[^.?!]+[.?!]*[”’"]*\s*/g) || [text]) {
+      if (parts.length && count(parts.at(-1) + s) <= 22) parts[parts.length - 1] += s
+      else parts.push(s)
+    }
+    return parts.map((s) => s.trim())
+  }
   function show(line) {
     const words = line.text.trim() || choices[gesture(line)][1] || '…'
-    const label = [role(line.speaker), line.gesture === 'aside' ? 'aside' : musicLabel(line)].filter(Boolean).join(' · ')
+    const print = lines[index] === line ? blocked().beats[index].print : { before: [], how: line.gesture === 'aside' ? 'aside' : '', other: '', after: [] }
+    const label = [role(line.speaker), musicLabel(line) || (spoken(line) ? print.how : '')].filter(Boolean).join(' · ')
+    const seen = [...print.before, print.other].filter(Boolean).join(' ')
     const sung = line.gesture === 'song' && line.text.trim()
     verses = sung ? words.split(/\n+/) : []
     guide = sung ? phraseGuide(line.tune) : []
     if (verses.length !== guide.length) verses = []
+    const beat = lines[index] === line && blocked().beats[index]
+    const told = !sung && spoken(line) && beat && count(words) > 26
+    if (told) {
+      verses = phrases(words)
+      guide = verses.map((_, i) => ({ at: beat.lead + (beat.say * verses.slice(0, i).reduce((n, v) => n + count(v), 0)) / count(words) }))
+      verses = verses.map((v, i) => (i ? '' : '“') + v + (i === verses.length - 1 ? '”' : ''))
+    }
     phrase = -1
-    caption.innerHTML = `<span class="r-label">${esc(label)}</span><span>${sung ? '<span class="r-verse">' + esc(words) + '</span>' : line.tune && !line.text.trim() ? '♪' : spoken(line) ? '“' + esc(words) + '”' : '<i>' + esc(words) + '</i>'}</span>`
+    caption.innerHTML = `<span class="r-label">${esc(label)}</span><span>${sung ? '<span class="r-verse">' + esc(words) + '</span>' : told ? '<span class="r-verse r-told"></span>' : line.tune && !line.text.trim() ? '♪' : spoken(line) ? '“' + esc(words) + '”' : '<i>' + esc(words) + '</i>'}</span>${seen ? `<i class="r-seen">${esc(seen)}</i>` : ''}`
     sing()
     caption.scrollTop = 0
   }
@@ -419,7 +506,8 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     mode = 'idle'
     index = -1
     stage?.pause(false)
-    stage?.cue(0, 'silent')
+    mount()
+    stage?.rest()
     track.style.transform = 'scaleX(0)'
     caption.innerHTML =
       '<span class="r-label">The Rose · Rehearsal</span><span>' +
@@ -427,14 +515,8 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       '</span>'
     controls()
   }
-  function prop() {
-    stage?.setSheet(
-      /\b(?:sheet|libel|broadside)\b/i.test(scene.action + ' ' + lines.map((l) => l.text).join(' ')),
-    )
-  }
   function assign() {
     stage?.setCast([player(0).id, player(1).id])
-    prop()
     notes()
   }
   function pause() {
@@ -455,25 +537,19 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     if (!lines[i]) return
     cancel()
     index = i
-    const line = lines[i],
-      g = gesture(line)
+    const line = lines[i]
     elapsed = 0
-    const part = line.tune && partFor(line.tune, arrangement(g))
-    duration = part ? part.duration :
-      g === 'speak' || g === 'aside'
-        ? Math.min(16, 1.28 + line.text.trim().split(/\s+/).length * 0.295)
-        : g === 'double'
-          ? 2.2
-          : 1.95
+    mount()
+    duration = blocked().beats[i].lasts
     stage?.pause(false)
-    stage?.cue(line.speaker, g, duration, part?.pulse)
+    stage?.play(i)
     sound.cue(line)
     show(line)
     track.style.transform = 'scaleX(' + index / lines.length + ')'
     if (preview) {
       mode = 'preview'
       controls()
-      if (line.tune) frame = requestAnimationFrame(tick)
+      if (line.tune || verses.length) frame = requestAnimationFrame(tick)
     } else {
       mode = 'playing'
       resume()
@@ -485,7 +561,10 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     scene.improv = invention(scene)
     if (spend(15) || dead) return
     const pick = scene.improv
-    stage?.cue(pick.speaker, pick.gesture)
+    // Everyone has gone in, and one of them comes back out through the hangings.
+    const more = { ...pick, stage: 'enter curtain, front, stay / stay' }
+    stage?.load((shown = direct({ id: pick.id, roles: scene.roles, lines: [more] })))
+    stage?.play(0)
     sound.cue(pick)
     caption.innerHTML =
       '<span class="r-label">Take ' + takes() + ' · Improvised</span><span>' + esc(pick.title) + '</span>'
@@ -534,6 +613,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       line.text = line.alts[(at + 1) % line.alts.length]
       const area = $('[data-line="' + i + '"]')
       if (area) area.value = line.text
+      changed()
       fit(area)
       mark(i)
       if (index === i) show(line)
@@ -552,7 +632,6 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         })
       lines.splice(+d.delete, 1)
       appeal()
-      prop()
       script()
       reset()
       edit()
@@ -632,30 +711,40 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       edit()
     } else if (d.speaker !== undefined) {
       lines[+d.speaker].speaker = Number(value)
+      script()
       appeal()
       edit()
       cue(+d.speaker, true)
     } else if (d.tune !== undefined) {
       lines[+d.tune].tune = value
+      changed()
       edit()
       cue(+d.tune, true)
     } else if (d.gesture !== undefined) {
       const line = lines[+d.gesture]
       const before = choices[gesture(line)][1]
       setGesture(line, value, known[0])
+      if (!spoken(line)) restage(line, 'act', '')
       if (!line.text.trim() || line.text === before) line.text = choices[value][1]
       script()
       $('[data-gesture="' + d.gesture + '"]').focus({ preventScroll: true })
       appeal()
       edit()
       cue(+d.gesture, true)
-    } else if (d.line !== undefined) prop()
+    } else if (d.stage !== undefined) {
+      restage(lines[+d.stage], d.part, value)
+      script()
+      panel.querySelector(`[data-stage="${d.stage}"][data-part="${d.part}"]`)?.focus({ preventScroll: true })
+      edit()
+      cue(+d.stage, true)
+    }
   })
   panel.addEventListener('input', (e) => {
     if (e.target.disabled || e.target.dataset.line === undefined) return
     const i = +e.target.dataset.line
     const line = lines[i]
     line.text = e.target.value
+    changed()
     fit(e.target)
     mark(i)
     appeal()

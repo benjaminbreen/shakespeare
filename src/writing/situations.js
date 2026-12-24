@@ -11,6 +11,10 @@
 // `named` is the title when an idea supplies one of the two people.
 // `suits` are the parts that belong on one side. `only` marks a side that
 // makes no sense as anyone else.
+//
+// `set` is what stands on the stage and what each has about them, and `stage`
+// says how each line of `says` is played, row for row (staging.js). `alone` is
+// a speech to the yard by whoever comes in first. Some drafts begin with it.
 
 export const situations = [
   {
@@ -33,6 +37,8 @@ export const situations = [
     conflict: 'One has come about something. The other is behind the door.',
     action: '{A} knocks. {B} is at home, and says not.',
     want: ['To be let in.', 'To be thought to be out.'],
+    set: '',
+    alone: { who: 'b', stage: 'enter curtain, front, slow, tell', says: `I have paid no man since midsummer, and I owe four. If any of them should knock, I am from home. I have practised it. | There be four men in London would have money of me, and one is come into the street. I am not within. I have told myself so all this morning.` },
     says: `
 a Come forth, {b}. I can hear you hold your breath. | Open the door, {b}. I saw your shadow stir.
 b There is nobody within. | I am not at home.
@@ -46,6 +52,19 @@ a You know what. ’Tis about {m}. | Nobody sent me. ’Tis about {m}.
 ...
 b If I open to you, you will in. | I know you. If I open it, you will but come through it.
 a Be quick, then. There’s one I owe comes but two streets behind me. | Then for pity’s sake, open. There is one comes after me.`,
+    stage: `
+within, knock / enter curtain, centre, start
+hush
+within
+left door, peep
+within
+left door, listen
+within
+front left
+left door, beckon / enter left, sill
+...
+left door, no
+left, quick, search, exit curtain / exit curtain`,
   },
   {
     id: 'debt',
@@ -66,6 +85,8 @@ a Be quick, then. There’s one I owe comes but two streets behind me. | Then fo
     conflict: 'The money was due at Michaelmas, and it is October.',
     action: '{A} comes for the money. {B} has kept everything but that.',
     want: ['The money, or something in place of it.', 'Another quarter.'],
+    set: 'stool right; b purse',
+    alone: { who: 'b', stage: 'enter right, front, slow, show purse', says: `I owe money, and this is the day. I have sold the bed, the pot and the looking-glass. I have kept this purse, to put the money in. | Michaelmas is gone, and I have had no quiet since. I have made ready a very good speech for whoever comes. I have nothing else to give them.` },
     says: `
 a You promised me {m} at Michaelmas. | It was due at Michaelmas, {b}. Look upon the leaves.
 b I did so, and promised it most handsomely. | And I meant it. Nobody ever meant a thing more.
@@ -78,6 +99,18 @@ b I have a hole, and a little purse about it. | Nothing. But I have kept the pur
 a ’Tis cold here. Have you no fire? | You shiver. And so do I.
 b The wood went to pay the baker. Take my coat, if you will. | I burnt the chair on Sunday. You may have my coat.
 a You are very good. I’ll bring it again at Michaelmas. | But until quarter day. I promise it.`,
+    stage: `
+enter left, near / enter right, stool, sit
+rise, heart
+front left
+near
+show purse
+front right
+point / stool, sit
+...
+shiver / shiver
+near, give coat
+wear coat, exit left / shiver, exit right`,
   },
   {
     id: 'letter',
@@ -99,6 +132,8 @@ a You are very good. I’ll bring it again at Michaelmas. | But until quarter da
     conflict: 'A letter has come that knows too much.',
     action: '{B} brings a letter. {A} opens it.',
     want: ['To know who wrote it.', 'To be paid, and gone.'],
+    set: 'table centre, stool beside right; b letter',
+    alone: { who: 'b', stage: 'enter left, front, show letter', says: `I was told, the house with the green door. They are all green. This one hath a light in it, and it shall serve. | I have walked from Aldgate with this letter, and been at three wrong doors. I cannot read it. The next that comes, with a troubled face, shall have it.` },
     says: `
 b I was bid put this in your own hand, {a}. | A letter, {a}. I was to give it to none but you.
 a Who sent it? | I know not the seal.
@@ -112,6 +147,19 @@ a Here’s a whole side about {m}. | No. After that it goes on to {m}.
 ...
 b I have mistook. This is for the next house. | Pardon me. I have the wrong house. It is not for you.
 a How comes it, then, that every word is true? | Leave it here. Nobody ever understood me so well.`,
+    stage: `
+enter left, near, give letter / enter right, right
+show letter
+shrug
+front left
+read letter, front right
+near
+read letter, pace
+front right
+near, point
+...
+near, plead
+hide letter, exit right / double, exit left`,
   },
   {
     id: 'wager',
@@ -133,6 +181,8 @@ a How comes it, then, that every word is true? | Leave it here. Nobody ever unde
     conflict: 'A shilling, that one of them cannot help speaking of it.',
     action: '{A} bets that {B} cannot keep off one subject.',
     want: ['To win a shilling by talking.', 'To win a shilling by not talking.'],
+    set: 'table centre, stool beside left, stool beside right; a cup; b candle',
+    alone: { who: 'b', stage: 'enter right, front, show candle', says: `There is but one left, and that one will not go home. There is ninepence drunk, and sixpence paid. I shall have the rest before this candle be out. | All the honest folk are gone home, and there is one left. I will set down this candle, and yawn. It hath never failed but with this one.` },
     says: `
 a I’ll lay you a shilling you cannot keep from speaking of {m}. | A shilling says you will be talking of {m} before I have drunk this off.
 b For how long? | I never speak of it.
@@ -145,6 +195,18 @@ b[silent] Presses both lips together, and looks on the candle. | Hums, and will 
 ...
 a You have said it. Pay me. | There! You spoke of it. That’s my shilling.
 b You said it first, {a}, and twice. | I did but answer you. You said it first.`,
+    stage: `
+enter left, stool, sit / enter right, table, down candle
+stool, sit
+point
+yes
+open
+silent
+open
+drink cup
+...
+rise, stamp / start
+rise, laugh, exit right / angry, exit left`,
   },
   {
     id: 'window',
@@ -165,6 +227,8 @@ b You said it first, {a}, and twice. | I did but answer you. You said it first.`
     conflict: 'One of them believes that they are to be married.',
     action: '{A} stands under the window of {B}, with a speech ready.',
     want: ['To be told again.', 'To be let sleep.'],
+    set: '; a flower',
+    alone: { who: 'a', stage: 'enter left, front, show flower', says: `This is the house, and that is the window. I have a speech of forty lines, and I had it perfect as far as the bridge. | That is the window. I have brought a flower and a speech. The flower hath borne the journey better.` },
     says: `
 a Are you awake, {b}? | Is that your light, {b}?
 b I am now, and so is the street. | It was. You have waked the dog, too.
@@ -177,6 +241,18 @@ b Say what is left of it, then. ’Tis cold with the window open. | Say it quick
 a And yet you said yes, on Tuesday, out at this window. | You were kinder on Tuesday. You leaned out there, and said yes.
 b On Tuesday I was in Kent. | On Tuesday I was at my aunt’s, in Kent.
 a Who is it, then, that I must marry? | Who was it, then, that said yes?`,
+    stage: `
+enter left, centre
+enter above
+open
+show flower
+shiver
+front
+centre, plead
+...
+kneel
+no
+rise, front, exit left / laugh, exit above`,
   },
   {
     id: 'will',
@@ -198,6 +274,8 @@ a Who is it, then, that I must marry? | Who was it, then, that said yes?`,
     conflict: 'The will is short, and {B} sat up a whole year for it.',
     action: '{A} reads a will beside a curtained bed.',
     want: ['To get to the end of the page.', 'To hear a larger number.'],
+    set: 'bed left, stool right; a will; b napkin',
+    alone: { who: 'b', stage: 'enter right, front, slow, weep', says: `A year have I sat by him. I have fed him, and turned him, and laughed at the same jest every night. Now shall I have my wages. | He is gone, and I sat by him to the end. I wept at the burying of his brother, for practice. I look to have the house.` },
     says: `
 b Read it again, and softly. | Is that all he hath left me?
 a ’Tis plain enough. To you he gives {m}. | It says, to you, {m}. It says that you will know why.
@@ -211,6 +289,19 @@ a He speaks of that. He says you kept him waking. | ’Tis here. He thought you 
 ...
 b Well, he was a hard old man, and I never loved him. | I may say it now. He was a mean old man, and smelt of onions.
 a Not so loud. He lies behind that curtain. He would needs hear how you took it. | I would speak lower. He is not dead. He is in the bed.`,
+    stage: `
+enter right, stool, sit / enter curtain, centre, read will
+read will
+rise, near
+read will, off
+front left
+pace, weep
+near, point
+front right
+near, point
+...
+front right, laugh
+bed, hush, exit curtain / cover, quick, exit right`,
   },
   {
     id: 'throne',
@@ -232,6 +323,8 @@ a Not so loud. He lies behind that curtain. He would needs hear how you took it.
     conflict: 'Everyone has been promised everything, and nobody has had it.',
     action: '{B} has waited since Easter to speak to {A}.',
     want: ['To be done with the morning.', 'To be given an answer.'],
+    set: 'chair back; a crown on; b letter',
+    alone: { who: 'b', stage: 'enter left, front, show letter', says: `I have stood in that passage since Easter, and worn out two pair of shoes in it. Today I have it all in a paper. I have practised how to kneel. | Since Easter have I waited, behind a man that waited since Christmas. He is dead, and I have his place. I will be heard today.` },
     says: `
 b May it please you, {a}, I have waited since Easter. | They told me Thursday, {a}. That was at Easter.
 a What is it? There be forty behind thee. | Be short. The passage is full.
@@ -246,6 +339,20 @@ a I promise every man. ’Tis the most part of the work. | It costs nothing, and
 a Sit here awhile, and keep it warm. I would stretch my legs. | Take the chair awhile. I have not seen the garden since March.
 b[bow] Sits down. Finds that it fits. | Sits on the edge, and then not on the edge.
 b Who is next there? | The next. And be short.`,
+    stage: `
+enter left, left, kneel / enter curtain, chair, sit
+beckon
+show letter
+yes
+open
+rise
+open
+open
+near, bow
+...
+rise, near, give crown
+chair, sit, wear crown
+yes, stay / front left, laugh, exit left`,
   },
   {
     id: 'watch',
@@ -267,6 +374,8 @@ b Who is next there? | The next. And be short.`,
     conflict: 'One has a lantern. The other has something under a coat.',
     action: '{A} stops {B} in the dark, and wishes it had been someone smaller.',
     want: ['To have a quiet night.', 'To get to the end of the lane.'],
+    set: '; a lantern; b spoon',
+    alone: { who: 'b', stage: 'enter right, front, quick, show spoon', says: `Twelve spoons, and every one silver. They lay in a dining chamber, doing no good to anybody. I would be home with them before the watch wakes. | I went in for bread, and came out with twelve spoons. I am still hungry. Softly, now. They ring if I run.` },
     says: `
 a Stand! Who goes there? | Stand, in the Queen’s name!
 b Who is it asks? | Nobody. I was going home.
@@ -283,6 +392,22 @@ a I should have thee before the justice. | I could take thee up for that.
 b Then you must wake him. | ’Tis a long way, and I should talk all the way there.
 a Go thy ways home, then. Take my lantern. The lane is full of thieves. | Get thee home. Here, take the lantern. There be thieves about.
 b So I have heard. | I’ll bring it again. I am almost sure of it.`,
+    stage: `
+enter left, left / enter right, right, quick, start
+off, hide spoon
+near, point
+open
+bow
+front left
+near
+shrug
+front right
+beckon, near
+...
+stamp
+off, shrug
+near, give lantern
+bow, exit left / quick, search, exit right`,
   },
   {
     id: 'part',
@@ -303,6 +428,8 @@ b So I have heard. | I’ll bring it again. I am almost sure of it.`,
     conflict: 'The company is one man short, and it has started to rain.',
     action: '{A} needs somebody to play a king. {B} only came in out of the rain.',
     want: ['A king, by three o’clock.', 'To be left alone, and dry.'],
+    set: 'bench right; a crown',
+    alone: { who: 'a', stage: 'enter curtain, front, show crown', says: `My king is in bed with a fever, and the trumpet sounds at three. I have the crown, and nobody to put beneath it. | We play at three, and I have no king. He sent his crown, and word that he is sick. A crown will not stand up by itself.` },
     says: `
 a You there. Can you stand still, and look sorry? | You. Did you ever wear a crown?
 b I came in but out of the rain. | I do but wait till the rain be done.
@@ -317,6 +444,20 @@ b I know how that goes. I had a shop. | That is easy. I had a shop, till Lammas.
 a Hold there. Where did you learn to play? | That was well done. Who taught you that?
 b I did not play. | Nobody. That was but myself.
 a I know it. Do it again at three. | Then for God’s sake, do not learn. We begin at three.`,
+    stage: `
+enter curtain, centre / enter left, bench, sit
+shiver
+near, show crown / rise
+front left
+open
+near, give crown
+wear crown
+front right
+off, listen
+...
+near
+shrug
+hand, exit curtain / exit curtain`,
   },
   {
     id: 'bargain',
@@ -327,6 +468,7 @@ a I know it. Do it again at three. | Then for God’s sake, do not learn. We beg
     a: 'Seller',
     b: 'Buyer',
     m: 'a very good hat',
+    prop: 'hat',
     open: true,
     suits: {
       a: 'pedlar apothecary mercer merchant landlady barber innkeeper surgeon widow diplomat thief fiddler rogue shepherdess witch',
@@ -338,6 +480,8 @@ a I know it. Do it again at three. | Then for God’s sake, do not learn. We beg
     conflict: 'There is something at the back of the stall that is not to be shown.',
     action: '{B} sees something at the back of the stall. {A} would rather not say where it came from.',
     want: ['To sell it before anyone asks.', 'To have it for fourpence.'],
+    set: 'stall left; a hat; b purse',
+    alone: { who: 'a', stage: 'enter curtain, front left, show hat', says: `This was left upon my board on Monday, and nobody by it. I waited an hour, as an honest man would. Now it is for sale. | One came here on Monday, and talked, and went away without this. I called after them. I did not call very loud.` },
     says: `
 a What do you lack? | Fine wares! What do you lack?
 b What’s that, there at the back? | How sell you that one, behind you?
@@ -352,6 +496,20 @@ a Fourpence! I have children to keep. | Fourpence! I would sooner bury it.
 ...
 b Keep it. I have such another at home. | Then I’ll go home to my own.
 a You had. You left it here on Monday. | This is your own. You left it here on Monday.`,
+    stage: `
+enter curtain, stall, beckon / enter right, centre, search
+stall, point
+show hat
+no
+heart
+front
+stall, count purse
+stamp
+open
+think
+...
+off, hide purse
+show hat, exit curtain / double, exit right`,
   },
   {
     id: 'sickbed',
@@ -372,6 +530,8 @@ a You had. You left it here on Monday. | This is your own. You left it here on M
     conflict: '{B} would like to be told the truth, but not that one.',
     action: '{A} looks at the tongue of {B}, and says nothing for too long.',
     want: ['To be paid before Friday.', 'To be told something better.'],
+    set: 'bed left, stool right; a flask',
+    alone: { who: 'a', stage: 'enter right, front, show flask', says: `My next patient is rich, and old, and hath no kin. On Monday I sent a drink of my own making. I am come to see if it hath done any good. | I have three patients. One is mended, and will not pay. One is dead, and cannot. I must be very careful of this one.` },
     says: `
 a Put forth your tongue. | Let me see the tongue.
 b[silent] Puts it out, and tries to see it too. | Puts out a very long tongue.
@@ -385,6 +545,19 @@ a I know it. I was at his burying. | A careful man. I was at his burying.
 ...
 b You have used me kindly. I have left you all that I have. | I should tell you. I have left you all of it.
 a Let me see that tongue again. | Then lie still. And take no more of what I gave you on Monday.`,
+    stage: `
+enter right, near / enter curtain, bed, sit
+tongue
+plead
+show flask
+front right
+tell
+near, yes
+open
+beckon / stool, sit
+...
+heart
+rise, near, stay / tongue, stay`,
   },
   {
     id: 'return',
@@ -406,6 +579,8 @@ a Let me see that tongue again. | Then lie still. And take no more of what I gav
     conflict: 'A stranger knows too much about the house.',
     action: '{A} comes to the kitchen door of {B}, and seems to know the step.',
     want: ['To be known without having to say it.', 'To hear him say it.'],
+    set: 'table centre, stool beside left; a staff; b bread',
+    alone: { who: 'b', stage: 'enter curtain, front, slow, show bread', says: `Ten years have I set two trenchers on this table. I could not tell you why. ’Tis a small thing, and none of the neighbours hath seen it. | There is one loaf, and I still cut it for two. Ten years. I eat the other half standing, and say nothing of it.` },
     says: `
 a Is this the house with the blue door? | There was a house here with a blue door.
 b It was blue. What would you have? | It hath been brown these ten years.
@@ -419,6 +594,19 @@ b He was taller. They are all taller, once they be gone. | Thinner than you. And
 ...
 a You have mended the third stair. He would ever forget it in the dark. | There was a loose brick there. He kept sixpence behind it.
 b Sit down. He is dead, whoever you be, and the meat grows cold. | Well, sit down. He is dead. But you have his stomach.`,
+    stage: `
+enter left, left / enter curtain, table, down bread
+near
+think
+off, no
+front right
+near, heart
+no
+front left
+plead
+...
+back, point
+near, hand, stay / stay`,
   },
   {
     id: 'match',
@@ -439,6 +627,8 @@ b Sit down. He is dead, whoever you be, and the meat grows cold. | Well, sit dow
     conflict: 'There are three daughters, and only one of them is any use to {B}.',
     action: '{B} has come to ask for a daughter, and has not said which.',
     want: ['To be rid of the noisy ones first.', 'To be asked to dinner.'],
+    set: 'bench right; b flower',
+    alone: { who: 'b', stage: 'enter left, front, show flower', says: `I have a clean band, a flower, and eleven pounds in the world. I hope the first question is about the flower. | I have but to say, sir, your daughter. It is three words. I said them very well to a horse, in Smithfield.` },
     says: `
 b I am come about your daughter, {a}. | I would marry your daughter, {a}.
 a Which? I have three. | I have three. You must be plainer.
@@ -452,6 +642,19 @@ a She talks. I have not made an end of a sentence since she was four years old. 
 ...
 b And who is that upon the stairs, that hath not said a word? | Which is the quiet one, then, at the top of the stairs?
 a She that sent for you. | She chose you a month since. The rest of us were told but today.`,
+    stage: `
+enter left, near, bow / enter right, bench, sit
+rise, tell
+show flower
+no
+front right
+near
+pace, cover
+front left
+off, open
+...
+back, point
+hand, exit curtain / exit curtain`,
   },
   {
     id: 'cell',
@@ -472,6 +675,8 @@ a She that sent for you. | She chose you a month since. The rest of us were told
     conflict: 'It is the last night, and they have run out of things to say.',
     action: '{B} sits up with {A}, who is to die in the morning.',
     want: ['Not to be left alone.', 'To be kind, and not to be asked.'],
+    set: 'stool right; b candle',
+    alone: { who: 'a', stage: 'enter curtain, front, slow, tell', says: `Six hours. I have told the stones in this wall, and there are four hundred and nine. I find I would know if I told them right. | They took my knife, and my belt, and left me a window. I have looked out at it all night. There is a cat goes over that wall as if it were nothing.` },
     says: `
 b It is past two. You should lie down. | You should sleep.
 a I shall have time for it tomorrow. Is that for me, that hammering? | What for? And what do they build there, in the yard?
@@ -485,6 +690,19 @@ a What takes longest. | Something slow.
 ...
 a And the others, before me. Did none of them run? | Did nobody ever try that door?
 b It was never locked. None of them ever tried it. | It hath no lock. You are the first that asked.`,
+    stage: `
+enter left, near / enter curtain, stool, sit
+listen
+off
+open
+rise, near
+down candle
+think
+front left
+near, open
+...
+left, point
+show key, exit right / left door, double, stay`,
   },
   {
     id: 'deed',
@@ -506,6 +724,8 @@ b It was never locked. None of them ever tried it. | It hath no lock. You are th
     conflict: 'It is done, and it cannot be put back.',
     action: '{A} comes down the stair to {B}. Upstairs, nobody is awake.',
     want: ['To have it undone.', 'To get through the night.'],
+    set: '; a cup; b candle',
+    alone: { who: 'b', stage: 'enter right, front, slow, listen', says: `The dog hath eaten the meat, and sleeps. The boy hath drunk the wine, and sleeps. I have done my part. There is but one thing stirring now in all the house. | I have put out every light but this. I told the servants I was ill. It was the last true thing I shall say to them.` },
     says: `
 b Is it done? | Did he wake?
 a He thanked me for the wine. | He said my name.
@@ -521,5 +741,20 @@ b We said we would not talk of it. | Thou must not think of it so.
 a[double] Someone knocks at the gate below. | There is a knock, and then another.
 a Who knocks, at this hour? | There. Didst thou hear it?
 b ’Tis his knock. | Let it knock. There is nobody left to come.`,
+    stage: `
+enter right, centre / enter left, left, slow, start
+front left, wring
+near, hand
+off, point
+near, take cup
+show cup
+front right
+take cup
+front left
+pace, wring
+...
+knocking, start / listen
+near, listen
+knocking, slow, hand, exit right / slow, exit right`,
   },
 ]

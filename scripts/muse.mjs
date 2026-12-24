@@ -59,6 +59,28 @@ async function askLuna({ key, system, user, schema, effort = 'low', signal }) {
   return { text: choice.message.content, used: [data.usage.prompt_tokens, data.usage.completion_tokens] }
 }
 
+// A scene is worth a longer think, but now and then a model thinks until it has
+// no room left to write. If nothing has come after 28 seconds the same thing is
+// asked again with less thought, and the first answer is used.
+export async function patiently(ask, job, signal, wait = 28000) {
+  const over = new AbortController(), either = AbortSignal.any([signal, over.signal].filter(Boolean))
+  let hurry, timer
+  const soon = new Promise((go) => {
+    hurry = go
+    timer = setTimeout(go, wait)
+  })
+  const long = ask({ ...job, effort: 'medium', signal: either })
+  long.catch(hurry)
+  try {
+    return await Promise.any([long, soon.then(() => ask({ ...job, effort: 'low', signal: either }))])
+  } catch (e) {
+    throw e.errors?.[0] || e
+  } finally {
+    clearTimeout(timer)
+    over.abort()
+  }
+}
+
 const read = (req, limit) =>
   new Promise((done, fail) => {
     let body = ''
@@ -100,16 +122,16 @@ export function musePlugin() {
           const { model, scene, talk } = JSON.parse(await read(req, 20000))
           const id = ready().includes(model) ? model : ready()[0]
           if (!id) return send(503, { error: 'No key' })
-          // A scene is worth a longer think. An answer in the street is not.
-          let job
+          let job, ask = models[id].ask
           if (talk) {
             const { manner, answerShape } = await server.ssrLoadModule('/src/writing/talk.js')
             job = { system: manner, user: JSON.stringify(talk), schema: answerShape, effort: 'low' }
           } else {
             const { rules, shape } = await server.ssrLoadModule('/src/writing/revise.js')
-            job = { system: rules.middle, user: JSON.stringify(scene), schema: shape, effort: 'medium' }
+            job = { system: rules.middle, user: JSON.stringify(scene), schema: shape }
+            ask = (job) => patiently(models[id].ask, job, stop.signal)
           }
-          const reply = await models[id].ask({ ...job, key: env[models[id].key], signal: stop.signal })
+          const reply = await ask({ ...job, key: env[models[id].key], signal: stop.signal })
           send(200, { model: models[id].name, text: reply.text })
         } catch (e) {
           // A provider may quote part of a wrong key when it refuses it.
