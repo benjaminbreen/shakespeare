@@ -16,30 +16,30 @@ const rounds = [
   {
     key: 'hew', name: 'Hew Stroud', title: 'Mercer', kind: 'player', job: 'mercer',
     home: toWorld(109, 12), pitch: waymarks.get('city.start').point, leave: 540, back: 947, pace: 1.24,
-    lines: ['The silk’s for Cheap. Pray it keeps dry over the bridge.',
-      'Feel how little it weighs. Now guess what it cost me.',
-      'If the boy’s left the shop unbarred in Clink Street, I’ll know it soon enough.'],
+    lines: ['The silk is for Cheap. Pray God it keep dry over the Bridge.',
+      'Feel how light it is. Now guess what it cost me.',
+      'If the boy hath left the shop unbarred in Clink Street, I shall hear of it soon enough.'],
   },
   {
     key: 'alys', name: 'Alys Parr', title: 'Fruit seller', kind: 'woman', job: 'apple',
     home: toAtlas('village', 0, 3), pitch: [0, 136], leave: 457, back: 893, pace: 1.09,
-    lines: ['I’ve come from Stoke with the last of the windfalls.',
-      'Come, master, a pennyworth! Bruised on one cheek and sweet on the other.',
-      'Home to Stoke. There’ll be a pie of what I have left.'],
+    lines: ['I am come from Stoke with the last of the windfalls.',
+      'Come, master, a pennyworth! Bruised on the one cheek, and sweet on the other.',
+      'Home to Stoke. There shall be a pie of what is left.'],
   },
   {
     key: 'barnard', name: 'Barnard Rowe', title: 'Carrier', kind: 'porter', job: 'carrier',
     home: [-164.5, -5], pitch: toAtlas('edge', 0, 4), leave: 489, back: 776, pace: 1.45,
-    lines: ['Letters for a weaver in Spital Fields. No time for a pot.',
-      'He reads each line twice and speaks his answer to the wall.',
-      'Back to Eastcheap with his answer. If I run, I shall catch my dinner.'],
+    lines: ['Letters for a weaver in Spital Fields. I cannot stay for a pot.',
+      'He reads every line twice, and speaks his answer to the wall.',
+      'Back to Eastcheap with his answer. If I run, I may overtake my dinner.'],
   },
   {
     key: 'joice', name: 'Joice Peck', title: 'Baker', kind: 'woman', job: 'bread',
     home: waymarks.get('bank.roseYard').point, pitch: waymarks.get('city.cornhill').point, leave: 417, back: 709, pace: 1.32,
-    lines: ['All the way from Maiden Lane, and still warm beneath the cloth.',
+    lines: ['All the way from Maiden Lane, and warm yet beneath the cloth.',
       'A loaf for the prentice makes a dinner for the pigeons.',
-      'I’ll go over the bridge. A boat would take half my profit.'],
+      'I’ll over the Bridge. A boat would eat half my gain.'],
   },
 ]
 
@@ -96,7 +96,7 @@ export function greetTraveller(world, s) {
   s.memory.visits++
   s.stay = world.sim.clock + 3.6
   const line = s.journey.lines[s.stage]
-  const first = s.memory.wrong ? 'A little room, Will! ' : s.memory.visits > 1 ? 'Here again, Will? ' : ''
+  const first = s.memory.wrong ? 'A little room, Will! ' : s.memory.visits > 1 ? 'What, here again, Will? ' : ''
   world.speak(s, first + line, 'neighbours', 'talk', 3.6, 6, world.will)
   recall()
 }

@@ -140,17 +140,17 @@ const rows = [
 // Rounds cross the street intersections and turn through the same gates
 // as Will. Each stop below has a clear line to the next on the same road.
 export const borough = {
-  ostler: ['Rob', 'Ostler', 'Two bays for London and a grey for Kent.', 'And for me?', 'The leather of your shoes.'],
-  cellarer: ['Ralph','Cellarer','The cask over the door is the smallest we own.', 'Where are the rest?', 'Down below. Take the far door and you come out by the palace yard.'],
-  groom: ['Mathew','Groom','The bridge has houses on it. Imagine living over the tide.', 'Would you?', 'I like my floor to keep still.'],
-  rose: ['Dorothy','Seamstress','I have mended a king and half a dozen soldiers.', 'Who pays for the thread?', 'The king, when I can catch him.'],
-  gardener: ['Rose','Gardener','We had a fine crop of onions.', 'What became of it?', 'The players wanted tears.'],
-  pier: ['Margery','Fish seller','The tide has turned.', 'Can I get to the other side?', 'At Queenhithe there are steps, if you have a mind to swim.'],
-  grapes: ['Nicholas','Porter','The tavern has a way through to the yard.', 'Will they let me through?', 'Walk as though you had a barrel to fetch.'],
-  hauler: ['Luke','Carrier','At the Rose they took me for a player.', 'And gave you a part?', 'The heavy end of a beam.'],
-  buyer: ['Grace','Market woman','I came for a pennyworth of apples.', 'And now?', 'I have a basket and no penny.'],
-  bearMan: ['Harry','Waterman','You can smell the bears from the stairs.', 'Can the bears smell you?', 'That is why I keep to the stairs.'],
-  church: ['Ellen','Baker','The bells at St Saviour’s have startled my horse.', 'Where is he now?', 'Back at the stable, eating my dinner.'],
+  ostler: ['Rob', 'Ostler', 'Two bays for London, and a grey for Kent.', 'And for me?', 'The leather of your shoes, sir.'],
+  cellarer: ['Ralph','Cellarer','That cask over the door is the least we have.', 'Where are the rest?', 'Below. Go out at the far door, and you come to the palace yard.'],
+  groom: ['Mathew','Groom','There be houses upon the Bridge. They lie all night over the tide.', 'Would not you?', 'I love a floor that stands still.'],
+  rose: ['Dorothy','Seamstress','I have mended a king and half a dozen soldiers.', 'Who pays for the thread?', 'The king, when I can take him.'],
+  gardener: ['Rose','Gardener','We had a good crop of onions.', 'What became of it?', 'The players had need of tears.'],
+  pier: ['Margery','Fish seller','The tide is turned.', 'Can I get over the water?', 'There be steps at Queenhithe, sir, if you have a mind to swim.'],
+  grapes: ['Nicholas','Porter','There is a way through the tavern to the yard.', 'Will they let me pass?', 'Walk as if you had a barrel to fetch.'],
+  hauler: ['Luke','Carrier','They took me for a player once, at the Rose.', 'And gave you a part?', 'Ay, the heavy end of a beam.'],
+  buyer: ['Grace','Market woman','I came for a pennyworth of apples.', 'And now?', 'I have a basket, and no penny.'],
+  bearMan: ['Harry','Waterman','You may smell the bears from the stairs.', 'Can the bears smell you?', 'That is why I keep to the stairs.'],
+  church: ['Ellen','Baker','The bells of St Saviour’s have frighted my horse.', 'Where is he now?', 'In the stable again, eating my dinner.'],
 }
 for (const [line, kind, job, seed, humour, route] of [
   ['ostler','porter','sweep',214,'quick',['horses','stable','yard','inn','yard','stable']],
@@ -175,11 +175,14 @@ for (const [line, kind, job, seed, humour, route] of [
 
 // What two of them say when they stop together, line about.
 const pairs = [
-  ['Alice', 'Anne', 'bankside', 'Has the king’s robe come back?', 'Only the sleeves.'],
+  ['Alice', 'Anne', 'bankside', 'Is the king’s robe come home?', 'The sleeves are.'],
+  ['Alice', 'Anne', 'bankside', 'He would have his doublet let out.', 'Is he grown so fat?', 'No. He bought it of a fat man.'],
   ['Kit', 'Ned', 'bankside', 'Read me a line.', 'Not for nothing.', 'For ale, then.', 'Done.'],
-  ['John', 'Simon', 'bankside', 'Any fares?', 'One. He wanted to swim.'],
-  ['James', 'Agnes', 'bankside', 'Is my book bound?', 'Your book is. Your bill isn’t.'],
-  ['Bess', 'Hal', 'bankside', 'The cask by the stairs.', 'Which one?', 'The full one.'],
+  ['Kit', 'Ned', 'bankside', 'When will the Rose open?', 'When God please.', 'And what are you till then?', 'A vagabond, by the statute. It is a good part.'],
+  ['John', 'Simon', 'bankside', 'Any fares?', 'One. He would swim.'],
+  ['John', 'Simon', 'bankside', 'How is trade?', 'Dead men pay no fare.', 'And the living?', 'Are gone into the country.'],
+  ['James', 'Agnes', 'bankside', 'Is my book bound?', 'Your book is. Your bill is not.'],
+  ['Bess', 'Hal', 'bankside', 'The cask by the stairs.', 'Which of them?', 'The full one.', 'There is no full one.', 'There was.'],
 ]
 
 // Watermen called for fares with the way they would row.
@@ -190,17 +193,17 @@ const calls = {
 
 const voice = {
   source: 'bankside',
-  known: (s) => (s.memory.wrong ? 'Mind your elbows today, Will.' : s.memory.favour ? 'Will! I owe you one.' : 'Morning, Will.'),
-  met: (s, friend, period) => (period ? 'Evening, ' : 'Morning, ') + friend.name + '.',
+  known: (s) => (s.memory.wrong ? 'Keep in your elbows to-day, Will.' : s.memory.favour ? 'Will! I owe you a good turn.' : 'God give you good day, Will.'),
+  met: (s, friend, period) => (period ? 'Good even, ' : 'Good morrow, ') + friend.name + '.',
   bump: (s, moving) =>
     !moving
-      ? 'Sorry, Will. Didn’t see you.'
+      ? 'Cry you mercy, Will. I saw you not.'
       : s.memory.wrong > 1
-        ? 'Again, Will?'
+        ? 'What, again, Will?'
         : s.humour === 'merry'
-          ? 'Steady, Will!'
-          : 'Watch where you’re going!',
-  stir: { porter: 'Mind your backs!' },
+          ? 'Softly, Will!'
+          : 'Look where you go, man!',
+  stir: { porter: 'By your leave there! Mind your backs!' },
 }
 
 // Bankside's people for the town. `words` gives each their name and trade;

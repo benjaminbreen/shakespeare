@@ -194,7 +194,13 @@ export function listener({ g, memory, view, keepIdea, speak, attend, prepare, di
     attend(talk.secret ? 1 : 0.86)
     view.talk({ title: talk.secret ? 'A secret' : 'Overheard', first: memory.state.listened || 0 })
     memory.listen()
-    now.wait = prepare([...lines.map(([w, line]) => [line, talk.who[w]]), [talk.then?.[0], 'will']].filter((l) => l[0])).then(() => now && (now.wait = null), () => now && (now.wait = null))
+    now.wait = prepare([...lines.map(([w, line]) => [line, talk.who[w]]), [talk.then?.[0], 'will']].filter((l) => l[0])).then((read) => {
+      if (!now) return
+      now.wait = null
+      // A talk is heard whole or only shown. Some lines have been reworded
+      // since they were recorded.
+      now.mute = !!read && read.slice(0, lines.length).some((r) => !r)
+    }, () => now && (now.wait = null))
     g.composition = now.shot.step(0)
   }
   function say() {
@@ -206,7 +212,7 @@ export function listener({ g, memory, view, keepIdea, speak, attend, prepare, di
     const was = now.i ? talk.lines[now.i - 1] : null
     view.said({ name: called(s, w), line, meaning, before: was && { line: was[1], kept: now.kept === now.i - 1 }, n: now.i, of: talk.lines.length, kept: now.kept })
     const { x, z } = face(s), pan = max(-0.5, min(0.5, ((x - g.p.x) * cos(g.yaw) + (z - g.p.z) * sin(g.yaw)) * 0.22))
-    const heard = speak(line, { voice: talk.who[w], close: { pan } })
+    const heard = now.mute ? 0 : speak(line, { voice: talk.who[w], close: { pan } })
     now.len = heard ? heard + 0.5 : 1.55 + line.length * 0.05
     mouth(s, { text: line, seconds: heard || 0 })
     mouth(other, null)

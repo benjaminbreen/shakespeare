@@ -130,7 +130,7 @@ export const people = [
       ['The empty stool', 'Leave a stool for the dead man. Let no one sit there.'],
       ['A guilty guest', 'Now bring the murderer to supper. Give him that stool.'],
       ['A second serving', 'Bid the boy serve two portions. See how our guest takes it.'],
-      ['No ghost', 'You need no ghost tonight. Save the sheet.'],
+      ['No ghost', 'You need no ghost to-night. Save the sheet.'],
     ],
   },
   {
@@ -156,7 +156,7 @@ export const people = [
       ['Measure', 'A fathom is as long as a sailor’s arms. Which sailor?'],
       ['The knot', 'My father taught me a knot that tells who tied it.'],
       ['The bundle', 'This parcel came to me bound with his knot. He died in May.'],
-      ['An apprentice', 'Aye, there was one lad that knew his trick.'],
+      ['An apprentice', 'Ay, there was one lad that knew his trick.'],
     ],
   },
 ]
@@ -215,7 +215,7 @@ export const exchanges = {
       scene: 'He flicks both ships away with a turn of the wrist.',
       replies: [
         ['Then tell me what the letter held.'],
-        ['I know a man who insures ships.', 'He pushes your purse away. He cares nothing for the ships.'],
+        ['I know a man will warrant ships.', 'He pushes your purse away. He cares nothing for the ships.'],
       ],
     },
     {
@@ -233,7 +233,7 @@ export const exchanges = {
       replies: [
         ['A man hanged by a single thread?'],
         [
-          'The gentleman wants a new coat?',
+          'The gentleman would have a new coat?',
           'She shakes her head. That thread could undo the man who wore it.',
         ],
       ],
@@ -269,7 +269,7 @@ export const exchanges = {
     {
       scene: 'She weighs the letter in one hand and the portrait in the other.',
       replies: [
-        ['The dearer one goes to the pawnshop.', 'She crosses herself. She asks about pardon.'],
+        ['The dearer of them goes to the broker.', 'She crosses herself. She asks about pardon.'],
         ['A king may pardon. A mother may not.'],
       ],
     },

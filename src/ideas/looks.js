@@ -148,7 +148,7 @@ export const subjects = {
         see: 'He has stopped with his head low and his nostrils working. He can smell where the others went, and he will not go on.',
         like: [
           ['a good duke arrested'],
-          ['a bridegroom', 'A bridegroom. Washed, ribboned, and led in by someone else.'],
+          ['a bridegroom', 'A bridegroom. Washed, trimmed, and led in by someone else.'],
           ['a new clerk', 'A new clerk on his first day at the Exchequer.'],
         ],
         line: 'And as the butcher takes away the calf, and binds the wretch, and beats it when it strains, bearing it to the bloody slaughter-house.', from: '2h6', tags: ['death', 'court', 'tragedy'],
@@ -209,7 +209,7 @@ export const subjects = {
         like: [
           ['a dog at a sad parting'],
           ['a great lord', 'A great lord in his gallery. Everyone bows, and he looks at the wall.'],
-          ['a playgoer', 'A gentleman on a stool at the side of the stage.'],
+          ['a man at a play', 'A gentleman on a stool at the side of the stage.'],
         ],
         line: 'I think Crab my dog be the sourest-natured dog that lives.', from: 'tgv', tags: ['family', 'comedy'],
       },
@@ -354,7 +354,7 @@ export const subjects = {
     looks: [
       {
         show: 'crowing',
-        see: 'He crows, and then looks about to see who has noticed the sun come up.',
+        see: 'He crows, and then looks about to see who has marked the sun come up.',
         like: [
           ['a trumpet before a ghost'],
           ['an author', 'An author. He believes the morning is by him.'],
@@ -457,10 +457,10 @@ export const subjects = {
         line: 'A golden mesh t’entrap the hearts of men faster than gnats in cobwebs.', from: 'mv', tags: ['love', 'painting', 'comedy'],
       },
       {
-        see: 'Small, hunched and patient. Every thread round him has been arranged to suit him.',
+        see: 'Small, crook-backed and patient. Every thread round him has been arranged to suit him.',
         like: [
           ['a crooked duke'],
-          ['a moneylender', 'A moneylender. He lives well, and at the edge of things.'],
+          ['a usurer', 'A usurer. He lives well, and at the edge of things.'],
           ['a prompter', 'The book-keeper at the side of the stage. Every string comes back to him.'],
         ],
         line: 'Why strew’st thou sugar on that bottled spider, whose deadly web ensnareth thee about?', from: 'r3', tags: ['king', 'murder', 'history'],
@@ -476,8 +476,8 @@ export const subjects = {
         see: 'One wing has been burnt already tonight, and it has gone back.',
         like: [
           ['a suitor'],
-          ['a gambler', 'A gambler. He says the candle owes him.'],
-          ['a playwright', 'A playwright, on the morning after the last one failed.'],
+          ['a gamester', 'A gamester. He says the candle owes him.'],
+          ['a maker of plays', 'A maker of plays, on the morning after the last one failed.'],
         ],
         line: 'Thus hath the candle sing’d the moth. O, these deliberate fools!', from: 'mv', tags: ['love', 'folly', 'comedy'],
       },
@@ -566,7 +566,7 @@ export const subjects = {
         see: 'It has stopped behind the sack with one foot lifted. It is listening to you.',
         like: [
           ['an old counsellor behind a curtain'],
-          ['a playwright', 'You, most evenings.'],
+          ['a maker of plays', 'You, most evenings.'],
           ['a maidservant', 'A maidservant with a bowl of soup and no wish to go in yet.'],
         ],
         line: 'How now? A rat? … Dead for a ducat, dead!', from: 'ham', cut: true, tags: ['murder', 'secret', 'tragedy'],
@@ -597,7 +597,7 @@ export const subjects = {
     looks: [
       {
         show: 'smith', frame: 1.06, sit: 0.4,
-        see: 'The hammer has stopped halfway. The iron in his tongs is going grey. The neighbour has not finished the story.',
+        see: 'The hammer has stopped half way. The iron in his tongs is going grey. The neighbour has not finished the story.',
         like: [
           ['bad news coming'],
           ['a deaf husband', 'A husband who has heard his name and hopes it was not.'],
@@ -663,7 +663,7 @@ export const subjects = {
         show: 'beggar', frame: 0.8,
         see: 'Both arms are wrapped round what there is of the coat. It does not stop the shaking.',
         like: [
-          ['what a king never noticed'],
+          ['what a king never saw'],
           ['a church', 'A church after the reformers. The wind has the use of it.'],
           ['a rich man', 'A rich man, seen from the far end.'],
         ],
@@ -821,10 +821,10 @@ export const subjects = {
     looks: [
       {
         show: 'ballad', frame: 0.68,
-        see: 'This is the fish, in the woodcut. It came ashore and sang, and five justices have put their hands to it.',
+        see: 'This is the fish, in the picture. It came ashore and sang, and five justices have put their hands to it.',
         like: [
           ['a pedlar’s best lie'],
-          ['a history', 'A history of England. It also has woodcuts.'],
+          ['a history', 'A history of England. It also has pictures.'],
           ['a miracle', 'A miracle, reduced from sixpence.'],
         ],
         line: 'Here’s another ballad, of a fish that appeared upon the coast on Wednesday the fourscore of April, forty thousand fathom above water.', from: 'wt', tags: ['trick', 'song', 'comedy'],
@@ -841,7 +841,7 @@ export const subjects = {
         like: [
           ['honourable murderers'],
           ['a barber', 'A barber. He also asks after your family.'],
-          ['a diplomat', 'A diplomat. The apron is better cut.'],
+          ['an ambassador', 'An ambassador. The apron is better cut.'],
         ],
         line: 'Let us be sacrificers, but not butchers, Caius.', from: 'jc', tags: ['murder', 'honour', 'tragedy'],
       },
@@ -1000,7 +1000,7 @@ export const subjects = {
     looks: [
       {
         show: 'camel',
-        see: 'That one has a hump. A moment ago it had two, and a neck.',
+        see: 'That one has a great back. A moment ago it had two, and a neck.',
         like: [
           ['a camel'],
           ['a weasel', 'A weasel. It has the back for it.'],
@@ -1078,7 +1078,7 @@ export const subjects = {
         like: [
           ['a chance in war'],
           ['a feast', 'A feast. He has come in with the cheese.'],
-          ['a proposal', 'A proposal of marriage. She said yes on Tuesday, to someone else.'],
+          ['an offer', 'An offer of marriage. She said yes on Tuesday, to someone else.'],
         ],
         line: 'There is a tide in the affairs of men, which, taken at the flood, leads on to fortune.', from: 'jc', tags: ['war', 'fortune', 'tragedy'],
       },
@@ -1272,7 +1272,7 @@ export const subjects = {
         see: 'Sheets and shirts and somebody’s smock, and nobody watching them.',
         like: [
           ['a rogue’s holiday'],
-          ['ghosts', 'Ghosts. The smock is the most frightening.'],
+          ['ghosts', 'Ghosts. The smock is the most dreadful.'],
           ['a family', 'A family with nobody in it.'],
         ],
         line: 'The white sheet bleaching on the hedge, with, hey! the sweet birds, O, how they sing!', from: 'wt', tags: ['theft', 'song', 'comedy'],
@@ -1311,7 +1311,7 @@ export const subjects = {
     looks: [
       {
         show: 'glover', frame: 0.6,
-        see: 'It is kidskin. He turns it inside out over his thumb, and the seams are as neat as the front.',
+        see: 'It is kid leather. He turns it inside out over his thumb, and the seams are as neat as the front.',
         like: [
           ['a sentence, to a good wit'],
           ['a courtier', 'A courtier. He goes on either hand.'],
@@ -1331,7 +1331,7 @@ export const subjects = {
         like: [
           ['a player and his trade'],
           ['a spy', 'A spy who has been too long at it.'],
-          ['a gambler', 'A gambler. It never comes off the fingers.'],
+          ['a gamester', 'A gamester. It never comes off the fingers.'],
         ],
         line: 'My nature is subdued to what it works in, like the dyer’s hand.', from: 'son', tags: ['theatre', 'shame', 'verse'],
       },

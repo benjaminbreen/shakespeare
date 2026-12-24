@@ -50,17 +50,17 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
   function clerk() {
     talk(
       'clerk',
-      'I have sold your book twice this morning. One man asked for Venus, the other for the little book with no author. I made him turn a leaf.',
+      'I have sold your book twice this morning. One man asked for Venus, and the other for the little book that hath no author. I made him turn a leaf.',
       [-1.206, 1.579, -2.964],
       [
-        ['What price did you get?', daybook],
+        ['What had you for it?', daybook],
         ['Who owns the copy?', imprint],
         [
           'Who is at work behind the screen?',
           () =>
             talk(
               'clerk',
-              'Judith Bell. Go round the right end of my counter. If you spoil one of her sheets she will set you to folding till supper.',
+              'Judith Bell. Go about by the right end of my counter. If you mar one of her sheets, she will set you to folding till supper.',
               [-1.206, 1.579, -2.964],
             ),
         ],
@@ -71,7 +71,7 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
   function imprint() {
     show(
       'Whose book is it?',
-      'Your name to the dedication, Master Field’s below the anchor, and our dog at the foot of the page. If a man wants another hundred copies, which of you three may print them?',
+      'Your name to the dedication, Master Field’s beneath the anchor, and our dog at the foot of the page. If a man would have a hundred more of them, which of you three may print them?',
       [0, 1.319, -2.808],
       [0, 1.158, -3.019],
       [
@@ -117,7 +117,7 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
   function fold() {
     show(
       'Four leaves',
-      'Now the first page and the last make one cover. I could sell you the whole argument of the book and leave the middle here on the bench.',
+      'Now the first page and the last make one cover. I could sell you the whole argument of the book, and leave the middle of it here on the bench.',
       eye,
       aim,
       [
@@ -143,10 +143,10 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
   function packer() {
     const line =
       book.result === lost
-        ? 'Ned came home with a cloak. You can read a letter through it. He has paid enough for it to buy a good one.'
+        ? 'Ned is come home with a cloak. You may read a letter through it. He hath paid enough for it to have bought a good one.'
         : book.result
-          ? 'Ned says he owes you a supper. Get him to play for you instead. It will be a better bargain.'
-          : 'My brother Ned has a place at last. A gentleman heard him play and took him to the Paul’s Head to settle his wages. Why do you look at me so?'
+          ? 'Ned saith he oweth you a supper. Bid him play to you instead. You shall have the better bargain.'
+          : 'My brother Ned hath a place at last. A gentleman heard him play, and hath him to the Paul’s Head to agree upon his wages. Why look you upon me so?'
     talk(
       'packer',
       line,
@@ -216,10 +216,10 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
   function drawer() {
     const speech =
       result === lost
-        ? 'One glass short. I charged it to the young fellow. If he wants his money back, let him find me his gentleman.'
+        ? 'I want a glass. I set it upon the young fellow’s score. If he will have his money again, let him find me his gentleman.'
         : result
-          ? 'Two glasses safe, a cloak over, and my gentleman out of the door like a hare. He never waited for the change.'
-          : 'Two in the little room. A gentleman and his man, I took them for, till the gentleman asked his man for money. Take the right arch and you can see them through the hatch.'
+          ? 'Two glasses safe, a cloak over, and my gentleman out at the door like a hare. He never stayed for his money.'
+          : 'Two in the little room. A gentleman and his man, I took them for, till the gentleman asked his man for money. Go by the arch on the right hand, and you may see them through the hatch.'
     talk('drawer', speech, bar, [
       ['Read the reckoning', reckon],
       ['Look at the tap', tap],
@@ -228,7 +228,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
   function tables() {
     show(
       'Three and five',
-      'Do me a kindness. Keep your eye on that throw. The last time I turned to call for wine I came back to a pair of sixes.',
+      'Do me a kindness, sir. Keep your eye upon that throw. The last time I turned to call for wine, I came back to a pair of sixes.',
       [1.935, 1.708, -3.305],
       [2.798, 0.968, -3.31],
       [
@@ -237,7 +237,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
           () =>
             talk(
               'player',
-              'The fellow beyond the screen, when he can spare the time. He came in wearing a cloak you would sooner give a dog than a Christian.',
+              'The fellow beyond the screen, when he can be spared. He came in with a cloak that you would sooner give to a dog than to a Christian.',
               [2.658, 1.281, -3.216],
             ),
         ],
@@ -297,7 +297,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
           () =>
             show(
               'The first quarter’s wages',
-              'With my meat and lodging, sir? My sister says I must be sure of that.',
+              'With my meat and lodging, sir? My sister bade me be sure of that.',
               ned,
               [-1.201, 1.153, -10.02],
               [['Listen', bargain]],
@@ -341,7 +341,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
     }[how]
     const line =
       how === lost
-        ? 'He left me his cloak. I paid for his glass.'
+        ? 'He left me his cloak, and I paid for his glass.'
         : 'I had ten pounds a year for the time it takes to sweeten a cup of wine.'
     keep('bargain', 'A place in service', line, 'Ned Bell', printed)
     show(how === lost ? 'One cup short' : 'Two cups safe', text, wine, table, [
@@ -362,7 +362,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
     talk(
       'musician',
       result === lost
-        ? 'He left me his cloak. I paid for his glass. Pray, sir, if you see my sister, say only that the place was taken.'
+        ? 'He left me his cloak, and I paid for his glass. Pray you, sir, if you see my sister, say only that the place was taken.'
         : 'I had ten pounds a year for the time it takes to sweeten a cup of wine. What shall I tell my sister?',
       ned,
       [

@@ -77,7 +77,7 @@ const people = [
       work(by('foot', 0.1, -0.6), S, 8),
       pass(by('head', 9.5, 0)),
     ],
-    exchange: ['stair', 'Harry has the oars. I have the patience.', 'Patience for what?', 'For Harry.'],
+    exchange: ['stair', 'Harry hath the oars, and I have the patience.', 'Patience for what?', 'For Harry.'],
     calls: ['Sculler, sir? Sculler!'],
   },
   {
@@ -98,9 +98,9 @@ const people = [
     ],
     exchange: [
       'neighbours',
-      'Oysters off the boat this morning. Smell them and tell me I lie.',
+      'Oysters off the boat this morning. Smell to them, and say I lie.',
       'I believe you.',
-      'Then buy a dozen and believe me twice.',
+      'Then buy a dozen, and believe me twice.',
     ],
     calls: ['Fine oysters! New oysters!', 'Oysters by the hundred!'],
   },
@@ -125,9 +125,9 @@ const people = [
     ],
     exchange: [
       'neighbours',
-      'Every bale on this wharf goes up that hill on somebody’s back.',
-      'Yours today?',
-      'Mine every day, and Owen’s when I can find him.',
+      'Every bale upon this wharf goes up that hill on some man’s back.',
+      'Upon yours to-day?',
+      'Upon mine every day, and Owen’s when I can find him.',
     ],
   },
   {
@@ -149,9 +149,9 @@ const people = [
     ],
     exchange: [
       'neighbours',
-      'Mind the gutter, master. It runs fast below the brow.',
+      'Look to the gutter, master. It runs fast below the brow.',
       'Is it always so steep?',
-      'Only going up.',
+      'Only going up, master.',
     ],
   },
   {
@@ -175,8 +175,8 @@ const people = [
     exchange: [
       'neighbours',
       'My cart will not turn in this lane. I have told the lane so.',
-      'What did it answer?',
-      'Nothing. It is a London lane.',
+      'What answer made it?',
+      'None. It is a London lane.',
     ],
   },
   {
@@ -217,8 +217,8 @@ const people = [
     exchange: [
       'commons',
       'You have the look of a man with a will to prove.',
-      'Only a play to write.',
-      'Then you want a lawyer of another sort.',
+      'I have but a play to write.',
+      'Then you want another sort of lawyer.',
     ],
   },
   {
@@ -241,9 +241,9 @@ const people = [
     ],
     exchange: [
       'commons',
-      'I copy three hands a day, and none of them my own.',
-      'Whose today?',
-      'A widow’s claim, the answer to it, and the answer to that.',
+      'I write three hands a day, and none of them my own.',
+      'Whose to-day?',
+      'A widow’s complaint, the answer to it, and the answer to that.',
     ],
   },
   {
@@ -266,9 +266,9 @@ const people = [
     ],
     exchange: [
       'benet',
-      'I was married at St Benet’s. I mean to be buried there, but not this week.',
+      'I was married at St Benet’s, and I mean to be buried there. But not this week.',
       'I am glad of it.',
-      'So is my lodger. He would have to sweep me out.',
+      'So is my lodger. He must sweep me out.',
     ],
   },
   {
@@ -292,7 +292,7 @@ const people = [
       'benet',
       'The wind brings the river up into the porch.',
       'Is that why you sweep?',
-      'I sweep. The wind decides why.',
+      'I sweep, sir. The wind knows why.',
     ],
   },
   {
@@ -318,9 +318,9 @@ const people = [
     ],
     exchange: [
       'neighbours',
-      'We are let out till the bell. Do not tell the usher you saw me.',
+      'We are let out till the bell, sir. Tell not the usher you saw me.',
       'Where should you be?',
-      'At my Latin. Hob has it.',
+      'At my Latin, sir. Hob hath it.',
     ],
   },
   {
@@ -340,19 +340,22 @@ const people = [
       rest([-40, -70.4], W, 4),
       pass([-60, -66]),
     ],
-    exchange: ['neighbours', 'Jack has my grammar and I have his dinner.', 'A fair trade?', 'Ask me after dinner.'],
+    exchange: ['neighbours', 'Jack hath my grammar, and I have his dinner.', 'Is that a fair change?', 'Ask me after dinner.'],
   },
 ]
 
 // Talk between two of the zone, as tales.js `pairs`.
 export const hillPairs = [
-  ['Harry', 'Abel', 'stair', 'Is the tide with us?', 'It turns within the hour.', 'Then we row against it after.', 'As we do every day.'],
-  ['Davy', 'Owen', 'neighbours', 'Up the hill or along?', 'Up. Always up.', 'Who laid out this street?', 'A man with nothing to carry.'],
+  ['Harry', 'Abel', 'stair', 'Is the tide with us?', 'It turns within the hour.', 'Then we must row against it.', 'When did we other?'],
+  ['Davy', 'Owen', 'neighbours', 'Up the hill, or along?', 'Up. Ever up.', 'Who laid out this street?', 'One that had nothing to carry.'],
   ['Lancelot', 'Clement', 'commons', 'Is the libel copied?', 'Twice, sir. Once fair.', 'And the other?', 'Fair enough for a proctor.'],
-  ['Jack', 'Hob', 'neighbours', 'Construe it for me.', 'Construe it yourself.', 'You can have my cake.', 'Then it means what you like.'],
+  ['Jack', 'Hob', 'neighbours', 'Construe it for me.', 'Construe it thyself.', 'Thou shalt have my cake.', 'Then it means what thou wilt.'],
   ['Joyce', 'Barnaby', 'benet', 'You have swept round me twice, Barnaby.', 'You have stood in the dust twice, mistress.'],
   ['Kate', 'Joyce', 'neighbours', 'A dozen for your supper, Joyce?', 'Half a dozen. I eat alone.', 'Then eat slowly.'],
   ['Roger', 'Davy', 'neighbours', 'Will your back take the hill with a full load?', 'It takes it. I follow.'],
+  ['Harry', 'Abel', 'stair', 'They have shot the Bridge at the ebb again.', 'Who hath?', 'I cannot tell yet. They have found but the boat.'],
+  ['Lancelot', 'Clement', 'commons', 'What is the cause to-day?', 'A lady who was married to two men, sir.', 'And what would she have?', 'Neither.'],
+  ['Kate', 'Joyce', 'neighbours', 'You had a dozen yesterday.', 'I had company yesterday.', 'And to-day?', 'To-day I had oysters.'],
 ]
 
 // The evidence behind the zone's lines, as tales.js `records`. Each says

@@ -16,12 +16,12 @@ export const paces = { proud: 1.01, quick: 1.57, merry: 1.24, bold: 1.09, wry: 1
 // first part of Henry the Sixth (I. ii); the rest are written for the game.
 const dripping = [
   'You look like a drowned mouse, Will.',
-  'What, did the waterman throw you in?',
+  'What, did the waterman cast you in?',
   'Is the Bridge down, that you must swim?',
-  'Get you to a fire, before you take a chill.',
-  'There are boats for that, Will, at a penny a man.',
-  'Stand off a little. You drip.',
-  'Have you walked here along the bottom of the Thames?',
+  'Get you to a fire, before you take cold.',
+  'There be boats for that, Will, at a penny a man.',
+  'Stand off a little. You drop like a gutter.',
+  'What, came you hither along the bottom of the Thames?',
 ]
 
 export function population({

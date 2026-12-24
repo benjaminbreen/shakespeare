@@ -20,23 +20,23 @@ const voices = {
   book: [
     'Hugh',
     'A parish clerk',
-    'When you have done with your pen, master, lend it me. I have more names than nibs.',
+    'When you have done with your pen, master, lend it me. I have more names than ink.',
   ],
   cloth: ['Alice', 'A laundress', 'He would hang me for hanging a sheet.'],
-  errand: ['Simon', 'A porter', 'North to the fields empty. South to the river bent double.'],
-  silk: ['Judith', 'A mercer’s maid', 'My mistress buys by the yard and pays me by the inch.'],
+  errand: ['Simon', 'A porter', 'North to the fields empty, and south to the river bent double.'],
+  silk: ['Judith', 'A mercer’s maid', 'My mistress buys by the yard, and pays me by the inch.'],
   pack: ['Rob', 'A carrier', 'You may know a gentleman by how little he can carry.'],
-  bill: ['Walter', 'At Crosby Place', 'A man might have his dinner in that window and never know it rained.'],
-  note: ['Isabel', 'A neighbour', 'My sister keeps a room as well. It comes with a view of the wall.'],
+  bill: ['Walter', 'At Crosby Place', 'A man might dine in that window, and never know it rained.'],
+  note: ['Isabel', 'A neighbour', 'My sister hath a chamber to let too. It hath a very fair prospect of the wall.'],
   key: [
     'Edmund',
     'A serving man',
-    'Mind the gate at the lower end. They have mended the lock and lost the key.',
+    'Look to the gate at the lower end. They have mended the lock, and lost the key.',
   ],
   player: [
     'Edward',
     'A player',
-    'I know a part of six hundred words. Find me a supper and I’ll speak it backwards.',
+    'I have a part of six hundred lines. Find me a supper, and I’ll speak it backward.',
   ],
 }
 export const neighbour = (key) => voices[key]?.[0]

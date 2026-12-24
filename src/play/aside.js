@@ -6,22 +6,22 @@ import { deskNoise, readAloud } from '../sound.js'
 const exchanges = {
   letter: [
     ['The seal is whole.', 'I know. I lent him the very knife that lifted it.'],
-    ['I know that hand.', 'You ought to. You taught it to write another name.'],
-    ['I have my pardon here.', 'Then pray the hangman reads.'],
+    ['I know that hand.', 'You should. You taught it to write another name.'],
+    ['I have my pardon here.', 'Then pray the hangman can read.'],
   ],
   book: [
     ['I die on the first page.', 'Keep thy beard on. Thou art the judge in the next act.'],
-    ['My king has but one line.', 'Aye, but all the company must kneel to hear it.'],
-    ['He has cut the ghost.', 'Then who will tell the widow where the money is?'],
+    ['My king has but one line.', 'Ay, but all the company must kneel to hear it.'],
+    ['He hath cut out the ghost.', 'Then who will tell the widow where the money is?'],
   ],
   ring: [
     ['My mother was buried in this ring.', 'Then a good morrow to the sexton.'],
-    ['Shall I put it on?', 'Wait till the bells have done tolling for the first wife.'],
+    ['Shall I put it on?', 'Stay till the bells have done tolling for the first wife.'],
     ['See how the stone catches the light.', 'Turn it over. There is his name.'],
   ],
   silk: [
     ['I cut it from his sleeve.', 'Better the sleeve than what was in it.'],
-    ['This little scrap was once a queen’s.', 'I saw her play the butcher yesterday.'],
+    ['This little rag was once a queen’s.', 'I saw her play the butcher yesterday.'],
     ['Know you this silk?', 'I know the stitch. My wife did it for her lover.'],
   ],
   purse: [

@@ -193,7 +193,7 @@ try {
   assert.equal((await state()).walk, 'helen')
   // Timed for the walking pace out of doors, 2.8 m/s (game/player.js).
   await page.keyboard.down('w')
-  await steps(98)
+  await steps(79)
   await page.keyboard.up('w')
   await shot('front')
   assert.equal(await page.locator('#use').getAttribute('data-s'), 'Go up to Will’s room')

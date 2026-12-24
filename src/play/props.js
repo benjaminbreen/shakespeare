@@ -419,8 +419,8 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
     s.stay = sim.clock + 0.85
     s.greet = sim.clock + 33
     const lines = tool
-      ? ['Those are my best stockings!', 'Easy, Will!', 'Mind my head!']
-      : ['A runaway cask!', 'Have a care, Will!', 'Hold it there!']
+      ? ['Those are my best stockings!', 'Softly, Will!', 'Mind my head!']
+      : ['A runaway cask!', 'Have a care, Will!', 'Stay it there!']
     world.speak(s, lines[s.index % 3], 'neighbours', s.firm ? 'scold' : 'point', 2.35, 6, will)
     // Whatever they held may go too (town/drops.js).
     objects.startled?.(s, nx, nz, force, tool)

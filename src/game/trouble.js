@@ -179,7 +179,7 @@ export function trouble(g) {
         name: ['Amos Webbe', 'John Pratt', 'Giles Cole', 'Humfrey Lee', 'Roger Dawes'][seed % 5],
         profile: forWork({ ...profile, job: title, streetDetail: true }, 'local'),
         stops: [{ x: at.x, z: at.z, a: 0, seconds: 1, action: 'idle' }],
-        own: { talk: (s) => converse(s, 'Good day to you. Keep the peace.') },
+        own: { talk: (s) => converse(s, 'God give you good day. Keep the peace.') },
       }
       remember('officers', 1593, [row])
       return g.town.admit(row, zone)
@@ -374,7 +374,7 @@ export function trouble(g) {
       } else if (r.good && speaks && d < 5) {
         cooled.set(s.id, g.t + 70)
         nextWord = g.t + 6
-        if (now && now.stage !== 'after') world.speak(s, 'The ' + now.kind + ' is asking for you. Go another way.', 'street', 'talk', 3.4, 5, world.will)
+        if (now && now.stage !== 'after') world.speak(s, 'The ' + now.kind + ' asks for you. Go another way.', 'street', 'talk', 3.4, 5, world.will)
         else world.speak(s, book.known.favour[2], 'street', 'bow', 2.8, 3, world.will)
       } else if (r.doubt && d < 6) {
         // Half of what they remember. They look twice.
@@ -390,14 +390,14 @@ export function trouble(g) {
     const nerve = { bold: 0.7, quick: 0.55, proud: 0.4, wry: 0.25, merry: 0.15 }[s.humour] ?? 0.3
     if (serious && speaks && now?.officer && now.stage !== 'after' && world.random() < nerve) {
       nextWord = g.t + 3
-      world.speak(s, 'That’s him! ' + (q.named ? 'Will, the player!' : cap(clothes(look)) + '!'), 'street', 'point', 2.6, 6, world.will)
+      world.speak(s, 'That’s he! ' + (q.named ? 'Will, the player!' : cap(clothes(look)) + '!'), 'street', 'point', 2.6, 6, world.will)
       if (hunt.cry(world.will)) tell('Someone has pointed you out', true)
       return
     }
     // Known for it, days after or streets away: they may send for him again.
     if (serious && speaks && !now && q.s > 0.22 && g.t - lastCall > 75 && world.random() < nerve * 0.45) {
       nextWord = g.t + 5
-      world.speak(s, 'That’s him that took ' + (q.deed.thing || 'it') + '!', 'street', 'point', 2.8, 6, world.will)
+      world.speak(s, 'That’s he that took ' + (q.deed.thing || 'it') + '!', 'street', 'point', 2.8, 6, world.will)
       tell(q.named ? 'They know you for ' + (q.deed.thing || 'a blow') + ' ' + inStreet(q.deed.street) : 'They know ' + clothes(q.marks), true, 3.4)
       cry(q.deed, s)
       return
@@ -410,7 +410,7 @@ export function trouble(g) {
     world.order(s, clear ? to : { x: s.x, z: s.z }, world.will, speaks ? 'point' : 'listen', t + 2.6, false, 1.3)
     if (speaks && d < 5) {
       nextWord = g.t + 9
-      world.speak(s, pick(q.deed.what === 'blow' || q.deed.what === 'fight' ? ['Stand off from me.', 'Keep your hands to yourself.'] : ['Mind your purse.', 'Keep a hand on your purse.']), 'street', 'scold', 2.4, 3)
+      world.speak(s, pick(q.deed.what === 'blow' || q.deed.what === 'fight' ? ['Stand off from me.', 'Keep your hands to yourself.'] : ['Look to your purse.', 'Keep your hand upon your purse.']), 'street', 'scold', 2.4, 3)
     }
   }
   // Will speaks to someone who holds something against him. They do not
@@ -420,7 +420,7 @@ export function trouble(g) {
     if (shelter(s)) return true
     const r = regard(s)
     if (!r.bad || r.sum > -0.1 || !grave(r.bad.deed)) return false
-    world.speak(s, r.bad.deed.what === 'theft' || r.bad.deed.what === 'attempt' ? 'I’ll have no dealings with you.' : 'I’ve nothing to say to you.', 'street', 'scold', 2.8, 6, world.will)
+    world.speak(s, r.bad.deed.what === 'theft' || r.bad.deed.what === 'attempt' ? 'I’ll have nothing to do with you.' : 'I have nothing to say to you.', 'street', 'scold', 2.8, 6, world.will)
     if (g.t > nextNews) tell('They know about the ' + (r.bad.deed.what === 'fight' ? 'blow' : 'theft') + ' ' + inStreet(r.bad.deed.street))
     return true
   }
@@ -435,7 +435,7 @@ export function trouble(g) {
     const now = hunt.now
     if (!now?.officer || now.stage === 'after' || now.stage === 'held' || now.sees) return false
     if (!(friend(s) || regard(s).sum > 0.1) || !housed(s)) return false
-    converse(s, 'The ' + now.title + ' is asking for you. Step in here a while.', [
+    converse(s, 'The ' + now.title + ' asks for you. Step in here a while.', [
       ['Go in', () => {
         close()
         spend(20)
@@ -491,14 +491,14 @@ export function trouble(g) {
       choices.push(['Give it back' + (goods ? '' : '  ·  ' + d.pence + 'd'), () => {
         if (goods) g.thief.drop()
         else g.writing.takings([{ pence: -d.pence }], 0, 'gave back ' + d.thing)
-        free('See that it’s the last. Now get you gone.', 'gave')
+        free('See it be the last. Now get you gone.', 'gave')
       }])
     }
     const fee = round(4 + 16 * d.w)
     if (!goods && g.writing.purse().pence >= fee) {
       choices.push(['Pay for the harm  ·  ' + fee + 'd', () => {
         g.writing.takings([{ pence: -fee }], 0, 'paid for ' + (d.thing || 'a blow'))
-        free('That will mend it. Do it again and you’ll go to ' + (prisons[here.id]?.short || prisons[here.id]?.name || 'the cage') + '.', 'paid')
+        free('That will mend it. Do it again, and you go to ' + (prisons[here.id]?.short || prisons[here.id]?.name || 'the cage') + '.', 'paid')
       }])
     }
     const friend = speaksFor(by)
@@ -506,7 +506,7 @@ export function trouble(g) {
       choices.push(['Ask ' + friend.name.split(' ')[0] + ' to speak for you', () => {
         friend.memory.favour--
         g.thief.drop()
-        world.speak(friend, 'I know him. He’s an honest man.', 'street', 'talk', 3, 7, by)
+        world.speak(friend, 'I know him. He is an honest man.', 'street', 'talk', 3, 7, by)
         free('Then I take your word for him. Go, and go quietly.', 'spoken')
       }])
     }
@@ -521,7 +521,7 @@ export function trouble(g) {
     // The last button of the panel closes it. Here that is Run.
     g.town.attend(by)
     g.focus = g.town.figure(by).actor
-    display('speech', by.title, by.name, '<p>“' + (officer ? 'Stand still.' : 'I have him!') + ' They say you ' + accused(d) + '. What do you say?”</p>', choices)
+    display('speech', by.title, by.name, '<p>“' + (officer ? 'Stand still.' : 'I have him!') + ' They say you ' + accused(d) + '. What say you?”</p>', choices)
   }
   const accused = (d) => ({ theft: 'took ' + d.thing, attempt: 'put your hand to ' + d.thing }[d.what] || 'struck a ' + (d.her ? 'woman' : 'man'))
   // Someone within call who thinks well of him.

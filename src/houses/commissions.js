@@ -64,11 +64,11 @@ function request(job) {
     )
   if (type === 'witness')
     return (
-      'Find out what ' +
+      'Learn what ' +
       target.name +
-      ' said about ' +
+      ' said of ' +
       target.item +
-      '. I want the very words. Be quick. ' +
+      '. I would have the very words. Be quick. ' +
       other.name +
       ' would pay to have them first.'
     )
@@ -77,9 +77,9 @@ function request(job) {
     source.item +
     ' for ' +
     target.name +
-    '. Put it in the right hand. If ' +
+    '. Put it into the right hand. If ' +
     other.name +
-    ' asks, you have seen nothing.'
+    ' ask for it, you have seen nothing.'
   )
 }
 
@@ -189,15 +189,15 @@ export function commissions(game, state, store) {
       if (who.id === other.id && (type !== 'witness' || job.report)) {
         speak(
           type === 'witness'
-            ? 'A penny for the very words. Two if you speak them plainly.'
-            : 'I can save you the stairs. Give me what ' + first(source) + ' sent.',
+            ? 'A penny for the very words. Two, if you speak them plainly.'
+            : 'I can save you the stair. Give me what ' + first(source) + ' sent.',
           [
             [
               type === 'witness' ? 'Repeat the words' : 'Betray the confidence',
               () =>
                 finish(
                   'sold',
-                  'Your friend counts the money. You should count the watchman’s steps. He always turns at the chimney.',
+                  'Your friend counts the money. You should count the watchman’s steps. He turns ever at the chimney.',
                 ),
             ],
             ['Refuse', () => speak('Your discretion will grow very dear to you.')],
@@ -211,12 +211,12 @@ export function commissions(game, state, store) {
             [password[1], () => finish('kept', target.reply + ' Give my name at the stair.')],
             [
               password[2],
-              () => finish('lost', 'That is not the answer. I shall not send you with the next word.'),
+              () => finish('lost', 'That is not the answer. I shall not trust you with the next word.'),
             ],
           ]
           speak(password[0] + ' And the answer?', job.reverse ? answers.reverse() : answers)
         } else if (type === 'parcel') {
-          speak('What did ' + first(source) + ' send?', [
+          speak('What hath ' + first(source) + ' sent me?', [
             [
               'Hand over ' + source.item,
               () => finish('kept', source.reply + ' Say I sent you, if the usher asks.'),
