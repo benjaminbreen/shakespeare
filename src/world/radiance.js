@@ -133,10 +133,17 @@ function alter() {
 				vec2 p1 = ( base + ( 3. + s ) / 7. ) / grain;
 				vec2 p2 = ( base + s / w2 + 2. ) / grain;
 				float z = shadowCoord.z;
-				shadow = (
-					w0.y * ( w0.x * texture( shadowMap, vec3( p0.x, p0.y, z ) ) + 7. * texture( shadowMap, vec3( p1.x, p0.y, z ) ) + w2.x * texture( shadowMap, vec3( p2.x, p0.y, z ) ) ) +
-					7. * ( w0.x * texture( shadowMap, vec3( p0.x, p1.y, z ) ) + 7. * texture( shadowMap, vec3( p1.x, p1.y, z ) ) + w2.x * texture( shadowMap, vec3( p2.x, p1.y, z ) ) ) +
-					w2.y * ( w0.x * texture( shadowMap, vec3( p0.x, p2.y, z ) ) + 7. * texture( shadowMap, vec3( p1.x, p2.y, z ) ) + w2.x * texture( shadowMap, vec3( p2.x, p2.y, z ) ) )
+				// The middle and the four corners settle it wherever they agree, which
+				// is nearly everywhere. Only the edge of a shadow needs the other four.
+				vec4 far = vec4(
+					texture( shadowMap, vec3( p0.x, p0.y, z ) ), texture( shadowMap, vec3( p2.x, p0.y, z ) ),
+					texture( shadowMap, vec3( p0.x, p2.y, z ) ), texture( shadowMap, vec3( p2.x, p2.y, z ) ) );
+				float heart = texture( shadowMap, vec3( p1.x, p1.y, z ) );
+				shadow = heart;
+				if ( dot( abs( far - heart ), vec4( 1. ) ) > .001 || heart * ( 1. - heart ) > .001 ) shadow = (
+					dot( far, vec4( w0.x * w0.y, w2.x * w0.y, w0.x * w2.y, w2.x * w2.y ) ) + 49. * heart +
+					7. * ( w0.y * texture( shadowMap, vec3( p1.x, p0.y, z ) ) + w2.y * texture( shadowMap, vec3( p1.x, p2.y, z ) ) +
+						w0.x * texture( shadowMap, vec3( p0.x, p1.y, z ) ) + w2.x * texture( shadowMap, vec3( p2.x, p1.y, z ) ) )
 				) / 144.;` + sampling.slice(to)
   swap('lights_fragment_begin', 'IncidentLight directLight;', `IncidentLight directLight;
 vec3 airAt=cameraPosition-vViewPosition*mat3(viewMatrix);

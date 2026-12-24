@@ -454,7 +454,7 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
       if (bearded && trim.lip) {
         // The skin under a beard is dark with the roots of it, so that no
         // bare face shows between the hairs.
-        const lip = 0.8 * ss((0.045 - 0.45 * noseDrop - 0.012 * (u / mouth) - y) / 0.008) * ss((v - 0.011) / 0.005) * ss((mouth + 0.004 - u) / 0.012)
+        const lip = (trimmed ? 0.42 : 0.8) * ss((0.045 - 0.45 * noseDrop - 0.012 * (u / mouth) - y) / 0.008) * ss((v - 0.011) / 0.005) * ss((mouth + 0.004 - u) / 0.012)
         color.lerp(roots, 0.62 * max(lip, grows(x, y, sat(u / 0.158))))
       }
       if (ageLines > 0.21) {
