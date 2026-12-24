@@ -14,6 +14,7 @@ import { Frame, texture, heap } from '../places/craft.js'
 import { doorway as door } from '../places/building.js'
 import { sign, devices } from '../places/effects.js'
 import { ivyBush } from '../places/goods.js'
+import { cask, wheel } from '../places/cooperage.js'
 import { castAsOne } from '../world/chunks.js'
 import { rng } from '../world/random.js'
 import { mark, fronted } from '../things/labels.js'
@@ -794,8 +795,7 @@ function tippedCart(b, u, y, z0, r) {
     b.beam(p(s * 0.8, 2.1, 0), p(s * 0.55, 3.4, -0.1), 0.06, 0.06, c)
     // Wheels on the ground at the bottom of the bed.
     const wx = u + s * 1.18, wy = y + 0.62
-    b.cyl(wx, wy, z - 0.05, 0.62, 0.62, 0.07, 0x6a5440, 18, [0, 0, PI / 2])
-    b.cyl(wx + s * 0.05, wy, z - 0.05, 0.1, 0.1, 0.22, 0x5a4636, 8, [0, 0, PI / 2])
+    wheel(b, wx, wy, z - 0.05, 0.62, 0x86694c, [0, 0, PI / 2], 12)
   }
   b.rod([u - 1.28, y + 0.62, z - 0.05], [u + 1.28, y + 0.62, z - 0.05], 0.05, 0x6b5442, 6)
   for (let k = 0.1; k < 2.1; k += 0.22) b.beam(p(-0.6, k, 0.03), p(0.6, k, 0.03), 0.18, 0.03, 0x8d7355)
@@ -1144,8 +1144,7 @@ function dray(b, p, g, R) {
     for (const s of [-0.5, 0.5]) {
       b.beam([-1.4, 0.48, s], [1.2, 0.5, s], 0.09, 0.09, c)
       b.beam([1.2, 0.5, s * 0.8], [2.8, 0.15, s * 0.7], 0.07, 0.07, c)
-      b.cyl(-0.2, 0.42, s * 1.12, 0.42, 0.42, 0.08, 0x5e4a38, 16, [PI / 2, 0, 0])
-      b.cyl(-0.2, 0.42, s * 1.2, 0.08, 0.08, 0.16, 0x4d3c2e, 8, [PI / 2, 0, 0])
+      wheel(b, -0.2, 0.42, s * 1.14, 0.42, 0x7d654b, [PI / 2, 0, 0])
     }
     b.rod([-0.2, 0.42, -0.62], [-0.2, 0.42, 0.62], 0.05, 0x5e4a38)
     b.box(2.8, 0.06, 0, 0.3, 0.14, 0.4, 0x6b5a48)
@@ -1153,8 +1152,7 @@ function dray(b, p, g, R) {
     const n = 2 + floor(R() * 2)
     for (let i = 0; i < n; i++) {
       const x = -0.9 + i * 0.72
-      b.cyl(x, 0.85, 0, 0.27, 0.27, 0.62, 0x6b4a2e, 10, [PI / 2, 0, 0])
-      for (const k of [-0.24, 0.24]) b.cyl(x, 0.85, k, 0.29, 0.29, 0.04, 0x3f3027, 10, [PI / 2, 0, 0])
+      cask(b, x, 0.85, 0, 0.29, 0.66, 0x94704a, [PI / 2, 0, 0])
     }
     mark(b, -0.5, 0.85, 0, 0.6, wares.cask)
   })

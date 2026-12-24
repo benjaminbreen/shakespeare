@@ -480,7 +480,9 @@ export function grove(parent, seed = 1593) {
           [thick * 0.41, thick * 0.32, 0.003], bark, 5, wood, 0.13,
         )
       }
-    if (pollard) oval(stemAt(topOf), thick * 1.42, thick * 1.1, thick * 1.42, bark, far ? 7 : 9)
+    // The knuckled head where the rods were cut, winter after winter: a
+    // little wider than the trunk, dark with old wounds and lost in the shoots.
+    if (pollard) oval(stemAt(topOf - 0.012), thick * 1.24, thick * 0.92, thick * 1.24, tint(bark, 0.52), far ? 7 : 9)
 
     // How far this tree has turned, and to what.
     const colour = tint(choose(r, o.green), rnd(0.9, 1.14)), turned = new T.Color(choose(r, o.turned))

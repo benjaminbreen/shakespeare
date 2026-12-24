@@ -9,6 +9,7 @@ import { fall, wharfEdge } from '../south/plan.js'
 import { cart, gate } from '../south/hill.js'
 import { stall } from '../places/goods.js'
 import { baleModel } from '../places/street-cargo.js'
+import { cask as streetCask } from '../places/cooperage.js'
 
 const { PI, cos, sin, min, floor, hypot } = Math
 const shade = (c, k) => mix(c, 0x000000, 1 - k)
@@ -76,12 +77,7 @@ function cask(b, x, y, z, r, len, a = 0, c = 0x7a5a3c, lying = true) {
   b.local(x, y, z, a, () => {
     const rot = lying ? [0, 0, PI / 2] : null
     const cy = lying ? r : len / 2
-    b.cyl(0, cy, 0, r * 0.88, r * 0.88, len, c, 10, rot, 'wood')
-    b.cyl(0, cy, 0, r, r, len * 0.5, mix(c, 0x9a7a55, 0.2), 10, rot, 'wood')
-    for (const k of [-0.38, 0.38]) {
-      const off = lying ? [k * len, cy, 0] : [0, cy + k * len, 0]
-      b.cyl(off[0], off[1], off[2], r * 0.94, r * 0.94, 0.05, 0x4a3a2c, 10, rot, 'wood')
-    }
+    streetCask(b, 0, cy, 0, r, len, mix(c, 0x9a7a55, 0.25), rot)
     if (lying) for (const s of both) b.box(s * len * 0.3, 0.06, 0, 0.12, 0.12, r * 1.6, 0x5d4a38, null, 'wood')
   })
 }

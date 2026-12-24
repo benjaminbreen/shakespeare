@@ -5,7 +5,7 @@
 // the distance they roll, and the shafts ride in the tugs of the cart saddle.
 import * as T from 'three'
 import { Frame } from '../places/craft.js'
-import { turned } from '../places/turnery.js'
+import { cask as streetCask } from '../places/cooperage.js'
 import { cart as marketCart } from '../places/goods.js'
 import { rng } from '../motion.js'
 import { tint } from './rig.js'
@@ -105,28 +105,8 @@ function cargo(b, load, r) {
     for (const z of [mid - 0.6, mid + 0.6]) b.box(0, bedTop + 0.58, z, 1.3, 0.025, 0.03, hemp)
   }
 }
-// The load shares a single mesh with the whole team. Give the casks
-// closed, recessed heads and show the hoop shadows on the staves.
-const lower = [
-  [-0.466, 0, 0.74], [-0.466, 0.781, 0.49], [-0.5, 0.792, 1.18], [-0.5, 0.841, 1.43],
-  [-0.461, 0.873, 0.76], [-0.456, 0.91, 0.41], [-0.399, 0.93, 0.51],
-  [-0.396, 0.899, 0.84], [-0.287, 0.949, 0.88, 0.21], [-0.283, 0.987, 0.42],
-  [-0.243, 0.992, 0.54], [-0.239, 0.96, 0.72, 0.23],
-]
-const barrel = [...lower, [0, 1, 1, 0.26], ...lower.map(([h, ...rest]) => [-h, ...rest]).reverse()]
-
-function cask(b, x, y, z, rad, len, r, rot) {
-  const col = tint(0xb58453, 0.8 + r() * 0.3)
-  const m = new T.Matrix4().compose(
-    new T.Vector3(x, y, z),
-    new T.Quaternion().setFromEuler(new T.Euler(...(rot || [0, 0, 0]))),
-    new T.Vector3(1, 1, 1),
-  )
-  const saved = b.frame
-  b.frame = saved.clone().multiply(m)
-  turned(b, 0, 0, 0, barrel, col, 'base', 10, rad, len)
-  b.frame = saved
-}
+// The load shares a single mesh with the whole team.
+const cask = (b, x, y, z, rad, len, r, rot) => streetCask(b, x, y, z, rad, len, tint(0xb58453, 0.8 + r() * 0.3), rot, 'base')
 
 // The cart as bones: the body at the axle and a wheel each side.
 // `horse` is the size of the horse in the shafts, to set the shafts' length
