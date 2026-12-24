@@ -79,11 +79,24 @@ A hand leaves its place to make a point in talk and goes back afterwards. A hand
 
 ## Skin, cloth and hair
 
-The shaders are in `surface.js`, `likeness.js` and `players.js`. On skin, sunlight goes a little way past the edge of the shade and reddens there. Folds gather at the joints and hang down the cloth between them. Wool shows its nap before its weave, because most broadcloth was fulled and shorn. Hair shines in bands across the strands. The bright edge on the sunny side of a figure goes out in the shade of a house (see "Light between the houses" in `src/world/README.md`).
+The shaders are in `surface.js`, `likeness.js` and `players.js`. On skin, sunlight goes a little way past the edge of the shade and reddens there. Folds gather at the joints and hang down the cloth between them. Wool shows its nap before its weave, because most broadcloth was fulled and shorn. Hair has a low, broken shine that runs across the strands. The bright edge on the sunny side of a figure goes out in the shade of a house (see "Light between the houses" in `src/world/README.md`).
 
 The cloth itself comes from photographs (`fabric.js`, and `scripts/surfaces/README.md` for the sources). One stack of eight pictures holds broadcloth, velvet, linen, leather, knitting, a damask and two sheets of folds, and the shader picks by the `kind` of each piece. The same shader dresses Will, the people near him and the crowd.
 
 Half of those who wear velvet have it figured, with a pomegranate in a net of pointed ovals. That is the commonest type on the Italian and Spanish velvets and damasks of the sixteenth century. The figure was drawn for the game after the general type and does not copy one surviving piece. The share of half is a guess. Whether a person has it follows from their `wear`, so it is the same near and far.
+
+## Hair, beards and hands
+
+Will and the people near him have hair made of some hundreds of narrow ribbons. Each starts in the scalp, is combed over the skull and falls from there, and the shader draws the single hairs on it and cuts away the gaps. The scalp and the chin are tinted beneath, so no pale skin or dark gap shows at the edge.
+
+- `skull.js` gives the shape of the head, and `strands.js` lays a ribbon along a line.
+- `tresses.js` has the cuts of hair and the hairline, and `whiskers.js` has the beards and moustaches. A person's cut comes from their own seed, so it is the same at every distance.
+- `lockMaterial` in `likeness.js` draws the hairs.
+- `coiffure.js` puts these together. The crowd beyond a few metres keeps the older thick locks and carved beards, which are cheaper. The settings `figures.hair` and `figures.faceHair` bring those back for close figures too.
+
+The cuts follow the general look of English portraits of men in the 1580s and 1590s: hair brushed up and back from the brow and covering the tops of the ears, with a pointed, short or full beard and a brushed-out moustache. They do not copy a particular sitter. *Guesses*: how far each hairline has gone back with age, how the cuts are shared out among trades, and the plain knot at the back of the head for women seen without a coif. Most women's hair was covered, so there is less to go on.
+
+`hands.js` draws the palm, thumb and fingers over one solid hand, so that they join without a seam. The bones and grips are the same as before. The creases at the knuckles are shading, in `players.js`. Cuffs turn inward at the wrist and have a dark lining (`wardrobe.js`).
 
 ## Carried things and trade poses
 

@@ -80,7 +80,8 @@ vec3 skinLight(vec3 albedo,vec3 n,vec3 v,vec3 l,vec3 sun,vec3 open,vec3 ambient,
 
 // Where on the body each vertex of a costume lies, for the cloth shader:
 // x the wear of the whole outfit, y soil at hems, cuffs, collars and knees,
-// z cloth gathered at a joint, w the knuckles of a bare hand. Measured once
+// z cloth gathered at a joint, w the knuckles of a bare hand. On a finger y
+// is the place along it and z the back of it (see hands.js). Measured once
 // in the binding pose from the skeleton, so any costume that shares the
 // rig gets it, including one sewn or swapped after the figure was built.
 const ramp = (x, a, b) => {
@@ -144,7 +145,7 @@ function wearOf(geometry, mesh) {
     local[3 * i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
     local[3 * i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
     const kind = Math.round(surface.getX(i))
-    if (!woven(kind) && kind !== kinds.leather) continue
+    if (!woven(kind) && kind !== kinds.leather && kind !== kinds.skin) continue
     const key = skinIndex.getX(i) * 8 + kind
     if (!(low.get(key) <= local[3 * i + 1])) low.set(key, local[3 * i + 1])
     if (!(high.get(key) >= local[3 * i + 1])) high.set(key, local[3 * i + 1])
@@ -185,9 +186,21 @@ function wearOf(geometry, mesh) {
         gather = 0.04 + 0.4 * ramp(-z, -0.01, 0.049) * bell(y / 0.05) + 0.5 * (1 - ramp(above, 0, 0.078))
       }
     } else if (kind === kinds.skin) {
-      if (name === 'Wrist') knuckle = bell((y + 0.088) / 0.008) * ramp(x * Math.sign(position.getX(i) || 1), -0.005, 0.012)
-      else if (name === 'Finger') knuckle = 0.8 * bell(y / 0.008)
-      else if (name === 'Fingertip') knuckle = 0.6 * bell(y / 0.006)
+      // A finger and the palm lie together at the knuckle, so both are
+      // measured from the wrist there and take the same colour.
+      const side = Math.sign(position.getX(i) || 1), at = skeleton.bones[bone].position
+      const digit = name === 'Finger'
+      if (digit || name === 'Wrist') {
+        const [px, py, pz] = digit ? [x + at.x, y + at.y, z + at.z] : [x, y, z]
+        knuckle = 0.8 * bell((py + 0.079 - 0.009 * ramp(-pz, 0.018, 0.024)) / 0.008) * ramp(px * side, -0.003, 0.012)
+      }
+      if (digit || name === 'Thumb') {
+        // The thumb has one joint fewer. Stop short of the place of the last.
+        const reach = -y / 0.074
+        soil = digit ? 0.1 + 0.9 * Math.min(1, Math.max(0, y / low.get(key))) : 0.1 + 0.9 * Math.min(0.62, Math.max(0, reach * 1.18))
+        gather = digit ? ramp(x * side, -0.004, 0.004) : ramp(z + 0.4 * x * side, 0.004, 0.012)
+        if (digit) knuckle = Math.max(knuckle, 0.6 * bell((y / low.get(key) - 0.45) / 0.07) * gather)
+      }
     }
     out[4 * i] = wear
     out[4 * i + 1] = Math.min(1, soil)

@@ -464,7 +464,7 @@ function head(who, { age = 30, beard = 'clean', style = 'wave', covered = false,
   const root = new Figure()
   const kit = {
     bare: !covered, collar: 'band', hat: covered && !who.d.female, veil: covered && who.d.female, cut: 1,
-    hairMat: lockMaterial({ base: plainCloth }, false), figure: root,
+    hairMat: lockMaterial({ base: plainCloth }, false), figure: root, crowd: true,
   }
   const traits = { ...headBlock(who.d.female, age), beard, hairStyle: style, freckles: 0, pocks: 0, mole: 0, scar: false, earrings: false, stubble: 0, grey: 0, veins: 0 }
   traits.hair = linear(dark).getHex()

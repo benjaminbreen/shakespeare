@@ -7,6 +7,9 @@ import { complexion } from './likeness.js'
 import { coiffure } from './coiffure.js'
 import { streetPattern } from './detail.js'
 import { pinna } from './ear.js'
+import { section, skull } from './skull.js'
+import { hairline } from './tresses.js'
+import { growth, trimming, whiskers } from './whiskers.js'
 import { S } from '../settings.js'
 import { look } from './surface.js'
 
@@ -28,43 +31,6 @@ function cubic(pts, t) {
     return p + (m + (3 * (q - p) - 2 * m - n + (2 * (p - q) + m + n) * r) * r) * r
   })
 }
-// Horizontal cuts. The lower jaw turns in below the ear. The upper
-// sections meet the same hair and hat blocks for every face.
-const skull = [
-  [-0.085, 0.005, 0.106, 0.094],
-  [-0.078, 0.048, 0.146, 0.056],
-  [-0.057, 0.087, 0.168, 0.006],
-  [-0.034, 0.110, 0.169, -0.033],
-  [-0.010, 0.123, 0.169, -0.060],
-  [0.016, 0.132, 0.174, -0.088],
-  [0.046, 0.142, 0.176, -0.116],
-  [0.078, 0.151, 0.175, -0.148],
-  [0.107, 0.157, 0.173, -0.168],
-  [0.135, 0.16, 0.170, -0.182],
-  [0.158, 0.162, 0.173, -0.189],
-  [0.181, 0.164, 0.177, -0.191],
-  [0.222, 0.166, 0.174, -0.185],
-  [0.257, 0.16, 0.161, -0.172],
-  [0.294, 0.144, 0.136, -0.15],
-  [0.325, 0.115, 0.103, -0.121],
-  [0.349, 0.072, 0.06, -0.089],
-  [0.361, 0.001, -0.015, -0.016],
-]
-
-// Interpolate slopes in height units. The closely spaced cuts at the
-// nostrils can then meet the much longer bridge without a hard corner.
-function section(points, y, axis) {
-  let i = 0
-  while (i < points.length - 2 && y > points[i + 1][0]) i++
-  const a = points[i], b = points[i + 1]
-  const lo = points[max(0, i - 1)], hi = points[min(i + 2, points.length - 1)]
-  const h = b[0] - a[0], t = sat((y - a[0]) / h)
-  const slope = (l, m, r) =>
-    (m[axis] - l[axis]) * (r[axis] - m[axis]) <= 0 ? 0 : (r[axis] - l[axis]) / (r[0] - l[0])
-  const m = h * slope(lo, a, b), n = h * slope(a, b, hi)
-  return mix(a[axis], b[axis], ss(t)) + t * (1 - t) * (m * (1 - t) - n * t)
-}
-
 function fittedHeight(y, traits) {
   return y + (traits.faceLength - 0.18 * traits.youth) * min(0, y - 0.169) -
     traits.chinHeight * ss((0.004 - y) / 0.07) +
@@ -120,9 +86,16 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
   lipLower.lerp(skin, fade + 0.08)
   const browColor = tint(hair, 0.75)
   const softHair = S.figures.faceHair === 'soft'
+  // The crowd's heads are cut from this one with the hair and the beard as
+  // solid pieces (cut.js), and so is every beard when `bold` is chosen.
+  const haired = !kit.crowd && S.figures.hair === 'strands'
+  const bearded = !kit.crowd && softHair
+  const scalp = haired ? hairline(traits, kit).cover : null
+  const trim = trimming(traits)
   const crevice = tint(undertone, 0.62)
   const freckles = random(id + 41)
   const speck = col(0x8a4b2b).lerp(skin, 0.35)
+  const roots = tint(traits.whiskers ?? hair, 0.8).lerp(skin, 0.12)
   // Use a separate stream for the smaller features. Recutting a lid
   // shouldn't change the freckle pattern or the growth of the beard.
   const feature = random(id ^ 0x2a1317)
@@ -180,6 +153,21 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
       }
     }
   }
+  // How far each movement of the face carries a point of it.
+  function muscles(x, y) {
+    const dx = abs(x),
+      q = x / mouth,
+      lipY = y - line(x)
+    return {
+      lipY,
+      corner: ss((mouth + 0.03 - dx) / 0.03) * ss((0.05 - abs(lipY)) / 0.035) * min(1.09, q * q),
+      jaw: ss((0.026 - y) / 0.066),
+      opening: ss((0.003 - lipY) / 0.007),
+      lip: ss(1 - q * q) * ss((0.058 - abs(lipY)) / 0.037),
+      purse: ss((0.049 - abs(lipY)) / 0.034) * ss((1.85 - abs(q)) / 1.12),
+      cheek: gauss((dx - 0.085) / 0.036, (y - 0.093) / 0.029),
+    }
+  }
   function panel(n, m, fn, material = 'base', reverse = false, wrap = false) {
     const steps = panelSteps(n, m, fn, material, reverse, wrap)
     while (!steps.next().done);
@@ -227,12 +215,8 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
             blinkX = closed[0] - rest[0]
             blink = closed[1] - rest[1]
           }
-          const lipY = y - line(x)
-          const corner =
-            part === 'whiskers'
-              ? ss(u * 1.4) * 0.9
-              : ss((mouth + 0.03 - dx) / 0.03) * ss((0.05 - abs(lipY)) / 0.035) * min(1.09, q * q)
-          const jaw = ss((0.026 - y) / 0.066)
+          const near = muscles(x, y)
+          const corner = part === 'whiskers' ? ss(u * 1.4) * 0.9 : near.corner
           const opening =
             part === 'mouth'
               ? 1 - v
@@ -240,11 +224,10 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
                 ? 0
                 : part === 'lowerLip'
                   ? 1
-                  : ss((0.003 - lipY) / 0.007)
-          const lip = ss(1 - q * q) * ss((0.058 - abs(lipY)) / 0.037)
-          const purse = ss((0.049 - abs(lipY)) / 0.034) * ss((1.85 - abs(q)) / 1.12)
+                  : near.opening
+          const { lipY, jaw, lip, purse } = near
           const arch = brow ? 1 : part === 'cheek' ? 0.8 * gauss((dx - eye) / 0.05, (y - 0.173) / 0.017) : 0
-          const cheek = pupil || edge ? 0 : gauss((dx - 0.085) / 0.036, (y - 0.093) / 0.029) * (lid ? v : 1)
+          const cheek = pupil || edge ? 0 : near.cheek * (lid ? v : 1)
           moving.push([
             k,
             x,
@@ -419,6 +402,7 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
         0.0052 * traits.lipFullness * g(D / 0.015) * ss(1.2 - abs(q) ** 2))
     )
   }
+  const grows = growth(trim, { mouth, line })
   function tone(x, y, c) {
     const g = gauss,
       u = abs(x),
@@ -465,7 +449,13 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
           ss((0.029 - y + 0.052 * (u / 0.14) ** 2) / (stubble ? 0.079 : 0.046)) *
           ss((u + abs(v) - 0.021) / 0.04)
         const grain = stubble ? 0.34 + 0.045 * sin(x * 229) * sin(347 * y + id) : trimmed ? 0.16 : 0.47
-        color.lerp(hair, grain * shadow)
+        color.lerp(hair, grain * shadow * (bearded && !stubble ? 0.4 : 1))
+      }
+      if (bearded && trim.lip) {
+        // The skin under a beard is dark with the roots of it, so that no
+        // bare face shows between the hairs.
+        const lip = 0.8 * ss((0.045 - 0.45 * noseDrop - 0.012 * (u / mouth) - y) / 0.008) * ss((v - 0.011) / 0.005) * ss((mouth + 0.004 - u) / 0.012)
+        color.lerp(roots, 0.62 * max(lip, grows(x, y, sat(u / 0.158))))
       }
       if (ageLines > 0.21) {
         k -= 0.054 * w * gauss((y - 0.208 - 0.002 * cos(x * 49)) / 0.003, x / 0.092)
@@ -603,6 +593,7 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
         const speck = 0.988 + 0.025 * rand(),
           mottle = 1 + 0.016 * sin(x * 83 + id) * sin(y * 71 + 1.7 * id) + 0.01 * sin(x * 37 - y * 53 + id)
         const light = k * mix(speck, mottle, min(1, S.figures.skinDetail))
+        if (scalp) h.lerp(tint(hair, 0.5), 0.75 * scalp(x, y, z))
         // Keep freckles and skin grain in the head's rest frame while it
         // speaks. These coordinates are separate from the lips and eyes.
         return S.figures.skinDetail
@@ -974,20 +965,20 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
   function beard() {
     const long = traits.beard === 'full',
       pointed = traits.beard === 'pointed'
-    const whiskers = traits.beard === 'moustache'
-    if (!pointed && !long && !whiskers && traits.beard !== 'short') return
+    const lipOnly = traits.beard === 'moustache'
+    if (bearded || !trim.lip) return
     const color = tint(traits.whiskers ?? hair, 0.86)
     const len = traits.beardLength || 0
     // Keep the cut and curl across changes in mesh density.
-    const trim = random(id ^ 0x277a4f03)
-    const sweep = traits.will ? 0.59 : trim(), thickness = 0.76 + 0.52 * trim()
+    const roll = random(id ^ 0x277a4f03)
+    const sweep = traits.will ? 0.59 : roll(), thickness = 0.76 + 0.52 * roll()
     const greyTip = col(0xd8c7b7)
     const cols = fine ? 32 : 20
     part = 'whiskers'
     for (const d of [-1, 1]) {
-      const curl = (whiskers ? 0.021 + 0.025 * len : pointed ? 0.005 + 0.031 * sweep : -0.004 + len * 0.009)
+      const curl = (lipOnly ? 0.021 + 0.025 * len : pointed ? 0.005 + 0.031 * sweep : -0.004 + len * 0.009)
         + d * 0.002 * (traits.asymmetry || 0)
-      const spread = mouth + (whiskers || pointed ? 0.01 + 0.028 * sweep : 0.016)
+      const spread = mouth + (lipOnly || pointed ? 0.01 + 0.028 * sweep : 0.016)
       panel(
         cols,
         fine ? 10 : 7,
@@ -1021,7 +1012,7 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
         d < 0,
       )
     }
-    if (whiskers) return
+    if (lipOnly) return
     part = 'beard'
     if (kit.collar === 'ruff') chinStart = moving.length
     const density = long ? 0.024 : pointed ? 0.015 : 0.008
@@ -1104,14 +1095,14 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
     const count = pointed ? (fine ? 13 : 8) : long ? 25 : 20
     for (let i = 0; i < count; i++) {
       const a = span * ((2 * (i + 0.5)) / count - 1)
-      const start = 0.12 + 0.48 * trim()
-      const tipY = long ? 0.005 + 0.011 * trim() : pointed ? 0.003 + 0.005 * trim() : 0.002 + 0.003 * trim()
+      const start = 0.12 + 0.48 * roll()
+      const tipY = long ? 0.005 + 0.011 * roll() : pointed ? 0.003 + 0.005 * roll() : 0.002 + 0.003 * roll()
       const tone =
-        trim() < grey * grey * 0.83
+        roll() < grey * grey * 0.83
           ? color.clone().lerp(greyTip, grey * 0.22)
-          : tint(color, 0.89 + 0.27 * trim())
+          : tint(color, 0.89 + 0.27 * roll())
       const radius = (pointed ? 0.0068 : 0.016) * (1 - (0.5 * abs(a)) / span)
-      const wave = 0.042 + trim() * 0.085
+      const wave = 0.042 + roll() * 0.085
       panel(
         fine ? 8 : 5,
         6,
@@ -1135,9 +1126,47 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
       )
     }
   }
+  // The same beard as ribbons of hair, drawn into the mesh of the hair.
+  // Each hair keeps to the lip that it grows on when the mouth opens.
+  function ribbonBeard(bin) {
+    const sidewise = (a, y) => {
+      const [w, f, r] = cross(y), c = cos(a), x = sin(a) * w
+      return [x, y, (f + r) / 2 + (c * (f - r)) / 2 + (c > 0 ? detail(x, y, c) : 0)]
+    }
+    const facing = (a, y) => {
+      const h = 0.004
+      const [p, q] = [sidewise(a - 0.03, y), sidewise(a + 0.03, y)]
+      const [e, g] = [sidewise(a, max(-0.084, y - h)), sidewise(a, y + h)]
+      const u = q.map((v, k) => v - p[k]), w = g.map((v, k) => v - e[k])
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+      const l = Math.hypot(...n) || 1
+      return n.map((v) => v / l)
+    }
+    facing.front = surface(0, -0.05)
+    const made = whiskers({
+      b, traits, kit, fine,
+      face: { mouth, line, surface, skinAt: sidewise, facing, spread: { noseDrop, wide: cross(0.03)[0] } },
+    })
+    const list = []
+    for (const { first, size, rows, root } of made) {
+      const { opening } = muscles(root[0], root[1])
+      for (let k = first; k < first + size * (rows + 1); k += 3) {
+        const [x, y, z] = [bin.pos[k], bin.pos[k + 1], bin.pos[k + 2]]
+        // A hair goes where its root goes, and gives only a little to the
+        // face beneath the rest of it.
+        const { corner, jaw, lip, purse, cheek } = muscles(root[0] + 0.25 * (x - root[0]), root[1] + 0.25 * (y - root[1]))
+        list.push([k, x, y, z, 0, 0, jaw, corner, opening * lip, cheek, 0, purse, 0, (1 - opening) * lip, 0])
+      }
+    }
+    if (!list.length) return null
+    return (attribute) => {
+      strandsOfBeard = { attribute, ...weigh(list, attribute.array) }
+    }
+  }
+  let strandsOfBeard = null
   // When the chin dips, bend the free ends forward along the ruff.
   // Work in the doublet's frame, where the linen stays level.
-  function clearRuff(pos, rows) {
+  function clearRuff(pos, weights, rows, first) {
     const neck = parent.parent
     neck.updateMatrix()
     const m = neck.matrix.elements
@@ -1146,7 +1175,7 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
       nz = m[9] * parent.scale.z
     const gap = neck.position.y * 0.098
     const lift = 1 / max(0.25, ny + 0.55 * nz)
-    for (let i = rows.length - 1; i >= 0 && rows[i] >= chinStart * strideSize; i--) {
+    for (let i = rows.length - 1; i >= 0 && rows[i] >= first; i--) {
       const k = weights[rows[i]]
       const depth = 0.012 - gap - (nx * pos[k] + ny * pos[k + 1] + nz * pos[k + 2])
       if (depth <= 0) continue
@@ -1155,25 +1184,34 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
       pos[k + 2] += 0.55 * bend
     }
   }
+  // Each row starts with the vertex and its fitted position, followed by
+  // the weights computed by panel. Keep the hot loop on contiguous data.
+  function weigh(list, fitted) {
+    const weights = new Float64Array(list.length * strideSize)
+    const rows = new Uint32Array(list.length)
+    for (let i = 0; i < list.length; i++) {
+      const row = rows[i] = i * strideSize
+      const k = list[i][0]
+      weights.set(list[i], row)
+      weights[row + 1] = fitted[k]
+      weights[row + 2] = fitted[k + 1]
+      weights[row + 3] = fitted[k + 2]
+    }
+    return { weights, rows }
+  }
+  // Of those rows, the ones that the pattern for the street draws.
+  function rowsOf(pattern, count, { weights, rows }) {
+    const used = new Uint8Array(count), indices = pattern.geometry.index.array
+    for (let i = pattern.first; i < pattern.first + pattern.count; i++) used[indices[i]] = 1
+    return rows.filter((row) => used[weights[row] / 3])
+  }
+  const strideSize = 15
   yield* head()
   yield
   furrows()
   beard()
   shape(b.bins.get('base'))
-  // Each row starts with the vertex and its fitted position, followed by
-  // the weights computed by panel. Keep the hot loop on contiguous data.
-  const strideSize = 15
-  const weights = new Float64Array(moving.length * strideSize)
-  const rows = new Uint32Array(moving.length)
-  const fitted = b.bins.get('base').pos
-  for (let i = 0; i < moving.length; i++) {
-    const row = rows[i] = i * strideSize
-    const k = moving[i][0]
-    weights.set(moving[i], row)
-    weights[row + 1] = fitted[k]
-    weights[row + 2] = fitted[k + 1]
-    weights[row + 3] = fitted[k + 2]
-  }
+  const { weights, rows } = weigh(moving, b.bins.get('base').pos)
   moving.length = 0
   yield
   b.finish(base, { base: complexion(mats) })
@@ -1184,10 +1222,7 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
     const pattern = streetPattern(geometry, b.panels)
     figure.patterns.push(pattern)
     b.panels.length = 0
-    const used = new Uint8Array(position.count)
-    const indices = geometry.index.array
-    for (let i = pattern.first; i < indices.length; i++) used[indices[i]] = 1
-    streetRows = rows.filter((row) => used[weights[row] / 3])
+    streetRows = rowsOf(pattern, position.count, { weights, rows })
   }
   position.setUsage(T.DynamicDrawUsage)
   uv.setUsage(T.DynamicDrawUsage)
@@ -1210,9 +1245,14 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
   cache.clear()
   lines.clear()
   yield
-  const hairMotion = coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape)
+  const hairMotion = coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape, bearded ? ribbonBeard : null)
+  cache.clear()
+  lines.clear()
   if (figure) {
-    figure.patterns.push(streetPattern(parent.getObjectByName('Hair').children[0].geometry, b.panels))
+    const { geometry } = parent.getObjectByName('Hair').children[0]
+    const pattern = streetPattern(geometry, b.panels)
+    figure.patterns.push(pattern)
+    if (strandsOfBeard) strandsOfBeard.street = rowsOf(pattern, geometry.attributes.position.count, strandsOfBeard)
     b.panels = null
     figure.drawFace = drawFace
   }
@@ -1299,23 +1339,9 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
     if (!figure?.defer) drawFace(false)
   }
 
-  function drawFace(far, changed) {
-    if (!dirty && !changed) return
-    dirty = false
-    const { shut, raise, open, grin, press, bite, lift, tuck, smileFold, uneven, innerBrow, round,
-      gaze, close, tired, up } = frame
-    const showTeeth = ss((open - 0.002) / 0.006) * (1 - 0.8 * max(0, round))
-    if (showTeeth !== lastTeeth) {
-      for (const [i, k] of teeth.entries()) {
-        for (let j = 0; j < 3; j++) color.array[k + j] = mix(toothColor[i][j], ivory[j], showTeeth)
-      }
-      color.clearUpdateRanges()
-      color.addUpdateRange(teeth[0], teeth.at(-1) + 3 - teeth[0])
-      color.needsUpdate = true
-      lastTeeth = showTeeth
-    }
-    const pos = position.array
-    const active = far ? streetRows : rows
+  // Carry the listed corners of a mesh with the muscles of the face.
+  function bendFace(pos, weights, active) {
+    const { shut, raise, open, grin, press, bite, lift, tuck, smileFold, uneven, innerBrow, round, gaze } = frame
     // Move the oral lining clear of the skin only while the lips part.
     const lining = 0.0019 * ss(open / 0.007)
     for (let i = 0; i < active.length; i++) {
@@ -1340,8 +1366,30 @@ export function* portraitSteps(parent, mats, traits, kit, fine) {
         z - open * 0.29 * jaw + round * purse * 0.008 + smileSide * (0.38 * cheek - 0.43 * corner)
         + blinkZ * lid - lip * 0.004 * bite + purse * 0.002 * press + lining * inside
     }
-    if (chinStart >= 0) clearRuff(pos, active)
+  }
+  function drawFace(far, changed) {
+    if (!dirty && !changed) return
+    dirty = false
+    const { shut, open, smileFold, round, gaze, close, tired, up } = frame
+    const showTeeth = ss((open - 0.002) / 0.006) * (1 - 0.8 * max(0, round))
+    if (showTeeth !== lastTeeth) {
+      for (const [i, k] of teeth.entries()) {
+        for (let j = 0; j < 3; j++) color.array[k + j] = mix(toothColor[i][j], ivory[j], showTeeth)
+      }
+      color.clearUpdateRanges()
+      color.addUpdateRange(teeth[0], teeth.at(-1) + 3 - teeth[0])
+      color.needsUpdate = true
+      lastTeeth = showTeeth
+    }
+    bendFace(position.array, weights, far ? streetRows : rows)
+    if (chinStart >= 0) clearRuff(position.array, weights, far ? streetRows : rows, chinStart * strideSize)
     position.needsUpdate = true
+    if (strandsOfBeard) {
+      const { attribute, weights, rows, street } = strandsOfBeard, active = far ? street : rows
+      bendFace(attribute.array, weights, active)
+      if (trim.chin && kit.collar === 'ruff') clearRuff(attribute.array, weights, active, 0)
+      attribute.needsUpdate = true
+    }
     const glance = close ? gaze * 0.72 : 0,
       down = tired ? 0.38 : 0
     // Keep both irises on a common sightline. Slide the lids over the

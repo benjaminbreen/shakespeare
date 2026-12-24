@@ -33,6 +33,7 @@ for (let seed = 1; seed <= 10000; seed++) {
   assert(t.lid > 0.6 && t.lipFullness > 0.4, 'Collapsed feature on ' + seed)
 }
 
+const mix = (a, b, t) => a + (b - a) * t
 function measure(profile, fine) {
   const { kind, seed } = profile
   const actor = makePerson(kind, seed, { ...profile, streetDetail: true }, fine)
@@ -66,18 +67,37 @@ function measure(profile, fine) {
   assert(corners[0] < 0 && corners[1] > 0, 'Overlapping eyes on ' + seed)
   assert(jaw < cheeks * 1.02, 'Jaw bulge on ' + seed)
   if (profile.beard === 'pointed') {
-    // Follow the left boundary of the beard down the chin. Any daylight
-    // between the two in profile shows up as a positive gap here.
+    // The hairs of the beard are ribbons in the mesh of the hair, each with
+    // its root at 0 along the uv. Follow the roots down the front of the
+    // chin. One that stands off the skin would show daylight in profile, and
+    // one sunk deep would come out of the chin below the beard's edge.
+    const hair = actor.head.getObjectByName('Hair').children[0].geometry.attributes
+    // Where the skin of one row passes a given x. A cleft makes the middle of
+    // the chin a poor guide to the skin on either side of it.
+    const skin = (j, x) => {
+      for (let i = middle(j) - 8; i < middle(j) + 8; i++) {
+        const [from, to] = [pos.getX(i), pos.getX(i + 1)]
+        if ((from - x) * (to - x) > 0) continue
+        const t = (x - from) / (to - from || 1)
+        return [mix(pos.getY(i), pos.getY(i + 1), t), mix(pos.getZ(i), pos.getZ(i + 1), t)]
+      }
+      return [pos.getY(middle(j)), pos.getZ(middle(j))]
+    }
     let checked = 0
-    for (let i = 0; i < uv.count; i++) {
-      if (uv.getX(i) !== -7) continue
-      if (uv.getY(i) === 1) break
-      const y = pos.getY(i)
-      let j = 1
-      while (j < rows && pos.getY(middle(j)) < y) j++
-      const a = middle(j - 1), b = middle(j)
-      const t = (y - pos.getY(a)) / (pos.getY(b) - pos.getY(a))
-      assert(pos.getZ(i) <= pos.getZ(a) + (pos.getZ(b) - pos.getZ(a)) * t, 'Detached beard on ' + seed)
+    for (let i = 0; i < hair.uv.count; i++) {
+      const [x, y, z] = [hair.position.getX(i), hair.position.getY(i), hair.position.getZ(i)]
+      if (hair.uv.getY(i) !== 0 || Math.abs(x) > 0.012 || y > 0 || z < 0) continue
+      // The way out of the skin from the nearest part of the profile.
+      let near = Infinity, gap = 0
+      for (let j = 1; j <= rows; j++) {
+        const a = skin(j - 1, x), b = skin(j, x)
+        const [dy, dz, ey, ez] = [b[0] - a[0], b[1] - a[1], y - a[0], z - a[1]]
+        const t = Math.max(0, Math.min(1, (ey * dy + ez * dz) / (dy * dy + dz * dz)))
+        const away = Math.hypot(ey - t * dy, ez - t * dz)
+        if (away < near) [near, gap] = [away, away * Math.sign(ez * dy - ey * dz)]
+      }
+      assert(gap <= 0, 'Detached beard on ' + seed)
+      assert(gap > -0.01, 'Buried beard on ' + seed)
       checked++
     }
     assert(checked > 5)

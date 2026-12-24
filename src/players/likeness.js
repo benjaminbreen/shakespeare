@@ -1,5 +1,5 @@
 // Adapted from the Plague Simulator V2 portrait renderer.
-import { Color, DoubleSide } from 'three'
+import { Color, CustomBlending, DoubleSide, MaxEquation, OneFactor, ZeroFactor } from 'three'
 // The skin and cloth shaders read the sunlight by names this file defines.
 import '../world/radiance.js'
 import { features } from './features.js'
@@ -388,77 +388,104 @@ export function fibres(shader, gain) {
   )
 }
 
-// A bundle of hairs shines in bands across the strands. The first band is
-// the colour of the light, thrown back off the outside of each hair. The
-// second lies nearer the root and takes the colour of the hair, having gone
-// through it.
-const strands = `
+// Each hair is told from its neighbours by its number across the ribbon it
+// lies in (see strands.js). The hairs hang together by fives, and both start
+// and stop at different places, so a ribbon frays at its ends. When a hair is
+// narrower than a dot of the picture only its five are drawn, and farther off
+// only the ribbon, and stray hairs not at all, or the head would glitter as
+// it moves.
+const hairs = `
+     float v=lockUV.y, share=vAlong.w, thin=fwidth(lockUV.x);
+     float lane=floor(lockUV.x), five=floor(lockUV.x*.2);
+     float single=1.-smoothstep(.34,1.,thin), bunch=1.-smoothstep(1.6,4.6,thin);
+     float round=2.*fract(lockUV.x)-1., broad=2.*fract(lockUV.x*.2)-1.;
+     float h1=lockHash(lane), h2=lockHash(lane+37.3), h3=lockHash(lane+71.9);
+     float g1=lockHash(five+11.7), g2=lockHash(five+53.1), g3=lockHash(five+95.9);
+     if(share>.004){
+       float stop=mix(.5,1.,g1), start=.17*g2;
+       float few=step(mix(h3,g3,.5),mix(.12,1.,share));
+       float body=1.34*few*(1.-smoothstep(stop-.3,stop,v+.14*(h1-.5)))*smoothstep(start,start+.06,v+.05*h2);
+       float edge=clamp(1.4*thin,.06,.9);
+       float drawn=1.-smoothstep(body-edge,body+edge,abs(round));
+       float some=1.2*step(g3,mix(.1,1.,share))*(1.-smoothstep(stop-.32,stop,v))*smoothstep(start,start+.08,v);
+       edge=clamp(.28*thin,.06,.9);
+       float locks=1.-smoothstep(some-edge,some+edge,abs(broad));
+       float sum=clamp(1.2*(1.-smoothstep(.55,.95,v))*smoothstep(.0,.2,v),0.,1.)*share*share;
+       diffuseColor.a=smoothstep(.12,.88,mix(sum,mix(locks,drawn,single),bunch));
+       if(diffuseColor.a<.03) discard;
+     } else diffuseColor.a=1.;
+     // Wet hair is nearly black and hangs in points.
+     float drenched=smoothstep(.3,.95,damp.x);
+     // No two hairs are quite one colour, nor any two bunches of them.
+     float group=sin(lockUV.x*.41+.9*sin(3.*v+lane*.013))+.6*sin(lockUV.x*.93-2.*v);
+     float grain=single*(.3*(h1-.5)+.15*(.4-round*round))+bunch*(.2*(g3-.5)+.13*(.35-broad*broad));
+     float fibre=(grain+.06*group)*(1.+.9*drenched);
+     diffuseColor.rgb*=max(.1,1.+fibre*mix(.62,1.,min(1.,lookHairGloss)));
+     diffuseColor.rgb*=1.-.7*drenched;
+`
+// Hair is lit as a mass, by the shape of the head beneath it, with each hair
+// a little rounded. A ribbon seen from behind faces the same way.
+const lie = `
+     vec3 run=normalize(vAlong.xyz+vec3(0.,1e-5,0.));
+     normal=normalize(vNormal);
+     vec3 over=normalize(cross(normal,run)+vec3(1e-5));
+     normal=normalize(normal+over*(.42*single*round+.2*bunch*broad+.1*cos(lockUV.x*.41+.9*sin(3.*v+lane*.013))));
+`
+// It shines in bands across the strands. The first band is the colour of the
+// light, thrown back off the outside of each hair. The second lies nearer the
+// root and takes the colour of the hair, having gone through it. Every hair
+// has its bands at a slightly different place, which breaks them up.
+const shine = `
     #if NUM_DIR_LIGHTS > 0
     {
-      // The way the hair falls over the head, laid along its surface.
-      vec3 run=-viewMatrix[1].xyz+.2*viewMatrix[0].xyz;
-      run-=normal*dot(run,normal);
-      float size=length(run);
-      if(size>.02){
-        run/=size;
-        vec3 v=normalize(vViewPosition), l=directionalLights[0].direction;
-        float jag=.11*fibre+.05*sin(w*3.+v.x);
-        vec3 a=normalize(run+normal*(.12+jag)), b=normalize(run-normal*(.16-jag));
-        vec3 hs=normalize(l+v), hu=normalize(viewMatrix[1].xyz+v);
-        float s1=dot(a,hs), s2=dot(b,hs), k1=dot(a,hu), k2=dot(b,hu);
-        float faced=smoothstep(-.25,.55,dot(normal,l))*min(1.,size*2.);
-        vec3 through=sqrt(max(diffuseColor.rgb,vec3(0.)));
-        vec3 sunny=airDirect*faced*(.035*pow(max(0.,1.-s1*s1),70.)+.13*through*pow(max(0.,1.-s2*s2),16.));
-        // The sky does the same, softly, in the shade.
-        vec3 dome=reflectedLight.indirectDiffuse/max(vec3(.03),diffuseColor.rgb);
-        vec3 cool=dome*smoothstep(-.1,.8,dot(normal,viewMatrix[1].xyz))*
-          (.012*pow(max(0.,1.-k1*k1),34.)+.09*through*through*pow(max(0.,1.-k2*k2),9.));
-        outgoingLight+=lookHairGloss*(sunny*(1.+.5*drenched)+cool*(1.-.35*drenched));
-      }
+      vec3 eye=normalize(vViewPosition), l=directionalLights[0].direction;
+      float jag=.26*single*(h2-.5)+.16*bunch*(g2-.5)+.05*group;
+      vec3 a=normalize(run+normal*(.1+jag)), b=normalize(run-normal*(.2-jag));
+      vec3 hs=normalize(l+eye), hu=normalize(viewMatrix[1].xyz+eye);
+      float s1=dot(a,hs), s2=dot(b,hs), k2=dot(b,hu);
+      float faced=smoothstep(-.2,.6,dot(normal,l));
+      float some=.35+1.3*h3*single+.65*(1.-single);
+      vec3 through=sqrt(max(diffuseColor.rgb,vec3(0.)));
+      vec3 sunny=airDirect*faced*some*(.011*pow(max(0.,1.-s1*s1),90.)+.05*through*pow(max(0.,1.-s2*s2),14.));
+      // The sky does the same, softly, in the shade.
+      vec3 dome=reflectedLight.indirectDiffuse/max(vec3(.03),diffuseColor.rgb);
+      vec3 cool=dome*smoothstep(-.1,.8,dot(normal,viewMatrix[1].xyz))*some*.05*through*through*pow(max(0.,1.-k2*k2),8.);
+      outgoingLight+=lookHairGloss*(sunny*(1.+1.6*drenched)+cool);
     }
     #endif`
 
-// Fine strands follow the direction of a whole lock in UV space. Filter
-// them away when they are narrower than a pixel, especially in motion.
+// The ribbons are cut out by how much of each dot a hair covers. The colour
+// is written whole and the coverage only thins it, so the alpha of what lies
+// behind must stand: the picture uses it to tell a wet street (finish.js).
 export function lockMaterial(mats, player) {
   if (!mats.base) return
   if (!player && mats.locks) return mats.locks
   const m = mats.base.clone()
   if (!player) mats.locks = m
-  m.roughness = 0.86
+  m.roughness = 0.9
   m.side = DoubleSide
+  m.alphaToCoverage = true
+  m.blending = CustomBlending
+  m.blendSrc = OneFactor
+  m.blendDst = ZeroFactor
+  m.blendSrcAlpha = m.blendDstAlpha = OneFactor
+  m.blendEquationAlpha = MaxEquation
   m.damp = mats.damp
   m.onBeforeCompile = function (shader) {
     addLook(shader)
     addDamp(shader, this)
     shader.vertexShader =
-      'varying vec2 lockUV;\n' +
-      shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nlockUV=uv;')
+      'attribute vec4 along;\nvarying vec2 lockUV;\nvarying vec4 vAlong;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nlockUV=uv;vAlong=vec4(normalMatrix*along.xyz,along.w);')
     shader.fragmentShader =
-      'varying vec2 lockUV;\nuniform vec4 damp;\n' +
+      'varying vec2 lockUV;\nvarying vec4 vAlong;\nuniform vec4 damp;\nfloat lockHash(float n){return fract(sin(n*12.9898)*43758.5453);}\n' +
       lookUniforms +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-     #include <color_fragment>
-     float v=lockUV.y;
-     float w=lockUV.x*6.2831853+.042*sin(5.*v+lockUV.x*8.);
-     float bend=.46*sin(7.*w+2.*v)+.12*sin(9.*v)+.36*sin(8.*v+2.*w);
-     float coarse=1.-smoothstep(.093,.39,fwidth(w));
-     float fine=1.-smoothstep(.029,.105,fwidth(w));
-     float fibre=coarse*(.18*sin(w*8.-bend)+.14*cos(w*4.+v-.5));
-     fibre+=fine*(.23*sin(w*24.+bend)+.17*cos(w*33.+v*2.)+.13*sin(w*51.-4.*bend));
-     float wisps=1.-smoothstep(.012,.052,fwidth(w));
-     fibre+=wisps*(.14*sin(w*77.+3.*bend)+.09*cos(w*113.-4.*v));
-     float sheen=pow(max(0.,sin(8.*v+1.12*sin(w*2.)-.7+bend)),8.);
-     // Wet hair is nearly black and hangs in points.
-     float drenched=smoothstep(.3,.95,damp.x);
-     fibre*=1.+.9*drenched;
-     diffuseColor.rgb*=1.+fibre*mix(.62,1.,min(1.,lookHairGloss))+.08*coarse*sheen*lookHairGloss;
-     diffuseColor.rgb*=1.-.7*drenched;
-   `,
-      ).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.55,drenched);').replace('#include <opaque_fragment>', strands + '\n#include <opaque_fragment>')
-    fibres(shader, 0.7)
+      shader.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + hairs)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + lie)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.55,drenched);')
+        .replace('#include <opaque_fragment>', shine + '\n#include <opaque_fragment>')
+    fibres(shader, 0.4)
   }
   return m
 }
