@@ -201,7 +201,7 @@ export function trouble(g) {
     look = lookOf(g.writing.worn())
     hunt = search({
       world, trail, ways, look: worn, say: tell,
-      hidden: () => !!g.ride || !!world.will.storey || world.will.y > 2.2 || !!world.will.motion?.swim || !!indoors(),
+      hidden: () => !!g.ride || !!g.hands?.hidden || !!world.will.storey || world.will.y > 2.2 || !!world.will.motion?.swim || !!indoors(),
       company, joins, taken, over,
       account: (s, h) => known.knows(s, { deed: h.deed, s: 0 })?.marks,
     })
@@ -309,6 +309,22 @@ export function trouble(g) {
     // The constable is fetched for a theft from a person, not for a loaf.
     if (item?.actor !== false) cry(d, s)
     return d
+  }
+  // Who can see a man at work on someone else's crate (src/hands), and what
+  // comes of it when one of them calls out.
+  function watchers(at) {
+    return world && !guarded() && !indoors() ? witnesses(at) : []
+  }
+  function crate(at, { broken = false, name = 'a crate', by = null } = {}) {
+    const s = by || watchers(at)[0]
+    if (!s) return null
+    const d = write({ what: broken ? 'break' : 'attempt', w: broken ? 0.42 : 0.3, thing: name, at }, [s])
+    if (!d) return null
+    if (s.index) world.speak(s, broken ? 'That’s none of yours! Stop him!' : 'What are you about there? Thief!', 'street', 'scold', 2.8, 6, world.will)
+    world.fuss(at, 8, [s])
+    tell(seenLine(d), true, 4)
+    cry(d, s)
+    return s
   }
   // The witness as the town has them. Someone of a household is not one of
   // the town's people and is only remembered by name.
@@ -679,6 +695,10 @@ export function trouble(g) {
     update,
     leave,
     theft,
+    watchers,
+    crate,
+    // What this person thinks of him: below nothing is bad.
+    liked: (s) => (world && known.list.length ? regard(s).sum : 0),
     tell,
     refuses: (s) => !!(s && world?.snub?.(s)),
     // Whether this person keeps a hand on their purse.

@@ -858,6 +858,15 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     addresses: lots.length + survey.length, doors: active.size, eaves: eaves.size,
     interiors: [...active].filter(q => q.room).length,
   })
-  return { shell: inner, stats, sleep, below, register, lots, survey, step, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
+  // Whether a door is fastened at this hour, for the pointer (src/hands).
+  const locked = (q) => access(q, hour()) === 'locked' && !q.swing
+  // The doors near Will, for the pointer, and where a point of the street is
+  // seen from one of them: x along the front, z out from it.
+  const doors = () => Array.from(active, (q) => {
+    const [x, z] = q.at(q.doorX, 0.02)
+    return (q.mark ??= { x, y: q.baseY + lift + 1.02, z, r: q.doorWidth * 0.47, tall: 0.62, thing: { kind: q.trade === 'house' ? 'House' : 'Shop', name: q.name }, door: q })
+  })
+  const before = (q, X, Z) => q.rel(...local(X, Z))
+  return { shell: inner, stats, locked, doors, before, sleep, below, register, lots, survey, step, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
     setDown, wall, warmFloor, get upper() { return upper } }
 }

@@ -196,8 +196,8 @@ function cask(b) {
 }
 const tintHoop = [0x86532c, 0x7a4629, 0x654123, 0x75492c]
 
-function crate(b) {
-  b.box(0, 0.494, 0, 0.702, 0.975, 0.702, 0x402719, null, 'wood')
+// The top of a packing case: five planks held by two battens, nailed down.
+function crateLid(b) {
   for (let j = -2; j <= 2; j++)
     b.box(0, 0.968, j * 0.145, 0.734, 0.037, 0.141, mul(0xd99b5a, 1 + 0.09 * j), null, 'wood')
   tally(b, -0.062, 0.988, 0.045, 0.176)
@@ -209,19 +209,36 @@ function crate(b) {
         [x + 0.01, 1.011, z - 0.01], [x - 0.01, 1.011, z - 0.01], 0x614536)
     }
   }
+}
+// Its four sides. With `stove` the upper boards of the front (+z) are
+// broken through.
+function crateSides(b, stove = false) {
+  const wood = [0x91623d, 0xb5845c, 0xd1a870, 0xc89a5f, 0xc18b5b]
   for (let i = 0; i < 4; i++) b.local(0, 0, 0, i * PI / 2, () => {
+    const gone = stove && !i
     // The battens cover the ends of the planks. Just the fronts and
     // the shadow lines between them need to be drawn.
     for (let j = 0; j < 5; j++) {
       const y = 0.006 + j * 0.192, top = y + 0.185
+      if (gone && j > 1) {
+        // What is left at each end, split along the grain.
+        for (const s of sides) {
+          const end = s * (0.355 - 0.1 - 0.075 * ((j * 7 + s) % 3))
+          for (const [a, c, cut] of [[y, y + 0.07, 0.03], [y + 0.07, y + 0.12, -0.05], [y + 0.12, top, 0.012]]) {
+            const p = [[s * 0.355, a, 0.37], [end - s * cut, a, 0.366], [end - s * cut * 0.4, c, 0.376], [s * 0.355, c, 0.37]]
+            b.face(...(s < 0 ? p : p.reverse()), wood[j], 'wood', [0.2, 0.1, 0.18 * j], [0.8, 1, 1, 0.9])
+          }
+        }
+        continue
+      }
       b.face([-0.355, y, 0.37], [0.355, y, 0.37], [0.355, top, 0.37], [-0.355, top, 0.37],
-        [0x91623d, 0xb5845c, 0xd1a870, 0xc89a5f, 0xc18b5b][j], 'wood', [0.46, 0.22, 0.18 * j], [0.68, 0.73, 0.95, 1.02])
+        wood[j], 'wood', [0.46, 0.22, 0.18 * j], [0.68, 0.73, 0.95, 1.02])
     }
     for (const s of sides)
       b.beam([s * 0.322, 0, 0.38], [s * 0.322, 1, 0.38], 0.087, 0.038, 0xe9bb87)
     const lean = i % 2 ? -1 : 1
-    b.beam([-0.255 * lean, 0.123, 0.387], [0.255 * lean, 0.868, 0.387], 0.077, 0.033, 0xdca76b)
-    for (const y of [0.071, 0.919]) {
+    if (!gone) b.beam([-0.255 * lean, 0.123, 0.387], [0.255 * lean, 0.868, 0.387], 0.077, 0.033, 0xdca76b)
+    for (const y of gone ? [0.071] : [0.071, 0.919]) {
       b.beam([-0.282, y, 0.386], [0.282, y, 0.386], 0.083, 0.031, 0xbb8656)
       for (const x of [-0.18, 0.18])
         b.face([x - 0.012, y, 0.403], [x, y - 0.013, 0.403], [x + 0.012, y, 0.403], [x, y + 0.014, 0.403],
@@ -233,6 +250,11 @@ function crate(b) {
         [x + 0.01, y + 0.012, 0.401], [x - 0.01, y + 0.012, 0.401], 0x563f32)
     }
   })
+}
+function crate(b) {
+  b.box(0, 0.494, 0, 0.702, 0.975, 0.702, 0x402719, null, 'wood')
+  crateLid(b)
+  crateSides(b)
 }
 
 export function placeCargo(root, loads, owner = root) {
@@ -260,7 +282,9 @@ export function placeCargo(root, loads, owner = root) {
       const { x, y, z, r, h } = p
       const seed = rng(round(x * 13001 + z * 6197))
       const angle = kind === 'barrel' ? seed() * 2 * PI : 0
-      mesh.setColorAt(i, mul(washes[Math.floor(seed() * washes.length)], 0.84 + 0.33 * seed()))
+      const tint = mul(washes[Math.floor(seed() * washes.length)], 0.84 + 0.33 * seed())
+      mesh.setColorAt(i, tint)
+      let body = null
       function draw(X, Z, leanX = 0, leanZ = 0, yaw = 0) {
         const Y = y ?? heightAt(X, Z)
         if (y == null) slope.setFromUnitVectors(up, axis.set(-slopeAt(X, Z, 1, 0), 1, -slopeAt(X, Z, 0, 1)).normalize())
@@ -272,13 +296,18 @@ export function placeCargo(root, loads, owner = root) {
         if (tilt) pose.rotateOnAxis(axis.set(leanZ / tilt, 0, -leanX / tilt), tilt)
         pose.rotateY(angle + yaw)
         pose.scale.set(r / 0.4, h, r / 0.4)
+        // One that has been opened is drawn by its casing (src/hands/crate.js).
+        if (body?.casing) {
+          body.casing.put(root, pose.position, pose.quaternion)
+          pose.scale.setScalar(0)
+        }
         pose.updateMatrix()
         mesh.setMatrixAt(i, pose.matrix)
         mesh.instanceMatrix.needsUpdate = true
         mesh.boundingSphere = null
       }
       draw(x, z)
-      if (!p.fixed) scene.add({ ...p, draw })
+      if (!p.fixed) scene.add({ ...p, tint, draw, bind: (b) => (body = b) })
     }
   }
 }
@@ -353,7 +382,7 @@ export function baleModel(b, w, h, d, c, cord = 0x6a5a40) {
 
 // The same cask and packing case, for builders that keep their own
 // instanced batches (src/london/loose/models.js).
-export { cask as caskModel, crate as crateModel }
+export { cask as caskModel, crate as crateModel, crateLid, crateSides }
 
 export function streetCargo(district, road, limits, goods, folk) {
   placeCargo(district.root, cargoSites(district, road, limits, goods, folk))

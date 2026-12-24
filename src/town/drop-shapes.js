@@ -66,6 +66,34 @@ const apple = (b) => {
   b.kind = F.plain
   b.rod([0, 0.034, 0], [0.006, 0.052, 0], 0.003, 0x4a3520, 4)
 }
+// Out of a broken crate (src/hands).
+const orange = (b) => {
+  b.kind = F.plain
+  b.ball(0, 0, 0, 0.074, 0.068, 0.074, 0xda7614, null, 12)
+  b.cyl(0, 0.0325, 0, 0.0035, 0.005, 0.004, 0x5e6a2c, 6)
+}
+const tennis = (b) => {
+  b.kind = F.hide
+  b.ball(0, 0, 0, 0.063, 0.063, 0.063, 0xe6dcc6, null, 12)
+  b.kind = F.twine
+  for (const turn of [0, Math.PI / 2]) b.local(0, 0, 0, turn, () => hoop(b, 0, 0.0312, 0.0312, 0.001, 0x9a8a6c))
+}
+const shard = (b, sugar) => {
+  b.kind = sugar ? F.plain : F.glaze
+  if (sugar) for (const [x, y, z, s] of [[0, 0, 0, 0.04], [0.016, 0.004, 0.01, 0.026], [-0.013, -0.004, 0.012, 0.024]]) b.box(x, y, z, s, s * 0.8, s * 0.9, 0xf0eadc, [x * 20, z * 40, 0.3])
+  else for (const [x, z, a] of [[0, 0, 0.3], [0.012, 0.01, 1.4]]) b.box(x, 0, z, 0.05, 0.003, 0.028, 0xaebfc2, [0, a, 0])
+}
+const playing = (b) => {
+  b.kind = F.paper
+  b.box(0, 0, 0, 0.057, 0.0012, 0.088, 0xefe5cc)
+  b.kind = F.plain
+  b.box(0, 0.0009, 0, 0.03, 0.0006, 0.055, 0xa62c22)
+}
+const board = (b) => {
+  b.kind = F.oak
+  b.box(0, 0, 0, 0.3, 0.018, 0.105, 0xb98d5a)
+  b.box(0.19, 0, 0.02, 0.1, 0.015, 0.045, 0xc89f6b)
+}
 const onion = (b) => {
   b.kind = F.paper
   b.ball(0, 0, 0, 0.074, 0.066, 0.074, 0xc08a3e, null, 10)
@@ -234,6 +262,11 @@ const builders = {
   sheet: () => [bake(sheetOfVerse), 'dropPaper'],
   apple: () => [bake(apple), 'apple'],
   onion: () => [bake(onion), 'onion'],
+  orange: () => [bake(orange), 'orange'],
+  tennis: () => [bake(tennis), 'tennis'],
+  shard: (of) => [bake((b) => shard(b, of === 'sugar')), 'shard'],
+  card: () => [bake(playing), 'dropCard'],
+  board: () => [bake(board), 'dropBoard'],
   cabbage: () => [bake(cabbage), 'cabbage'],
   turnip: () => [bake(turnip), 'turnip'],
   egg: () => [bake(egg), 'egg'],

@@ -121,7 +121,8 @@ const range = (r) => Math.min(70, Math.max(10, r * 55))
 // The thing a ray from the eye meets first. depth is the distance to the
 // surface drawn at that pixel, when known: a thing behind it is hidden.
 export function pick(origin, direction, depth) {
-  const hits = []
+  const hits = [],
+    past = []
   for (const m of all()) {
     let cx = m.x - origin.x,
       cy = m.y - origin.y,
@@ -137,8 +138,8 @@ export function pick(origin, direction, depth) {
     const off2 = cx * cx + cy * cy + cz * cz - along * along
     if (off2 > m.r * m.r || leftOut(m.x, m.y, m.z)) continue
     const enter = along - Math.sqrt(m.r * m.r - off2)
-    if (depth != null && enter > depth + Math.max(0.12, m.r * 0.6)) continue
-    hits.push({ m, enter, along, off: Math.sqrt(Math.max(0, off2)) / m.r })
+    const seen = depth == null || enter <= depth + Math.max(0.12, m.r * 0.6)
+    ;(seen ? hits : past).push({ m, enter, along, off: Math.sqrt(Math.max(0, off2)) / m.r })
   }
   if (!hits.length) return null
   hits.sort((a, b) => a.enter - b.enter)
@@ -151,6 +152,12 @@ export function pick(origin, direction, depth) {
     if (h.enter > first.enter + first.m.r * 2 + 0.1) break
     if (h.m.r < best.m.r * 0.8 || (h.m.r < best.m.r * 1.25 && h.off < best.off - 0.001)) best = h
   }
-  return { thing: best.m.thing, x: best.m.x, y: best.m.y, z: best.m.z, distance: best.along }
+  // Will is often in front of what he is busy with. Then it is the thing the
+  // player means, and not him.
+  if (best.m.self) {
+    const behind = hits.concat(past).filter((h) => !h.m.self && h.along > best.along - 0.3 && h.along < best.along + 4.5 && h.off < 0.85).sort((a, b) => a.off - b.off)[0]
+    if (behind) best = behind
+  }
+  return { thing: best.m.thing, x: best.m.x, y: best.m.y, z: best.m.z, distance: best.along, m: best.m }
 }
 export const count = () => marks.length

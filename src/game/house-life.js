@@ -245,7 +245,7 @@ function updateFire(dt) {
 
 // Leave the collision capsule at the clear spot beside the furniture.
 // The pelvis and camera travel to the seat, then return to that spot.
-function rest(f) {
+export function rest(f) {
   const bed = f.kind === 'bed'
   const x = G.p.x - f.x,
     z = G.p.z - f.z

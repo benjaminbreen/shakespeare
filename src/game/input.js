@@ -157,7 +157,7 @@ export function startInput() {
             // open. Otherwise a quick click acts only when Will holds something,
             // is sneaking with a pebble ready, or is in a Magpie fight.
             const armed = !!(tableware.held || G.props?.held)
-            const taken = !armed && tips.click(e)
+            const taken = !armed && !G.sense && tips.click(e)
             const fighting = !!(G.place.heist?.guard.danger || G.place.heist?.guard.option)
             if (!taken && e.timeStamp - drag.start < 350 && (armed || fighting || G.thief.canToss())) action('KeyQ')
           }

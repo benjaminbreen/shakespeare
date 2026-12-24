@@ -6,6 +6,7 @@ import { physical } from '../things/physical.js'
 import { objectField } from '../things/field.js'
 import { heightAt } from '../world/ground.js'
 import { rollStep, settled } from '../things/rolling.js'
+import { stir } from '../london/stir.js'
 
 const { abs, hypot, max, min, exp, sin, cos } = Math
 export const propRadius = p => physical[p.kind].carry.radius
@@ -209,6 +210,7 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
       p.vz += cos(angle) * speed
       rock(p, sin(angle), cos(angle), speed, tool === 'pike' ? 0 : 0.8)
       knock(p, speed + 0.63)
+      if (p.kind === 'crate') stir.emit({ kind: 'struck', x: p.x, z: p.z, t: sim.clock, body: p, by: 'will' })
     }
   }
   // Resolve the small, liftable casks before they make their own flight
@@ -300,9 +302,16 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
   function pointed(out) {
     for (const p of byId.values()) {
       if (p.held || p.gone) continue
-      const mid = p.h / 2
-      out.push({ x: p.x + mid * p.leanX, y: p.y + mid + (p.bed || 0), z: p.z + mid * p.leanZ,
-        r: (p.type.roll ? p.round : p.r) + 0.045, tall: max(0, mid - p.r), thing: p.card ?? physical[p.kind].card })
+      const mid = p.h / 2, open = p.casing
+      const m = { x: p.x + mid * p.leanX, y: p.y + mid + (p.bed || 0), z: p.z + mid * p.leanZ,
+        r: (p.type.roll ? p.round : p.r) + 0.045, tall: max(0, mid - p.r), thing: open?.card ?? p.card ?? physical[p.kind].card, body: p }
+      // What an opened crate holds may be worth a look.
+      if (open?.look) {
+        m.look = open.look
+        m.y = p.y + p.h * 0.52
+        m.tall = 0
+      }
+      out.push(m)
     }
   }
   const debug = () => Array.from(byId.values(), ({ id, kind, x, y, z, r, h, vx, vz, leanX, leanZ, yaw, active }) =>

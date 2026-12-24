@@ -16,6 +16,7 @@ import { endRide } from '../places/bankside.js'
 import { lightFingers } from '../play/thief.js'
 import { trouble } from './trouble.js'
 import { installIdeas } from '../ideas/index.js'
+import { installHands } from '../hands/index.js'
 
 export function startWriting() {
   G.writing = installWriting({
@@ -46,4 +47,5 @@ export function startWriting() {
   G.trouble = trouble(G)
   G.thief = lightFingers(G, scene)
   G.ideas = installIdeas()
+  G.hands = installHands(scene)
 }

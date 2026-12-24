@@ -278,7 +278,11 @@ export function loose(context) {
     qa.multiply(qb.setFromAxisAngle(Y, (e.piece.yaw ?? 0) + p.yaw))
     if (kind === 'bale') pool.set(e, p.x, y, p.z, qa, p.r, p.h, p.r)
     else if (fixed) pool.set(e, p.x, y, p.z, qa, 1, 1, 1)
-    else pool.set(e, p.x, y, p.z, qa, p.r, p.len ?? p.h, p.r)
+    else if (p.casing) {
+      // An opened crate is drawn by its casing (src/hands/crate.js).
+      p.casing.put(host.root, scratch.set(p.x, y, p.z), qa)
+      pool.set(e, p.x, -200, p.z, qa, 0.001, 0.001, 0.001)
+    } else pool.set(e, p.x, y, p.z, qa, p.r, p.len ?? p.h, p.r)
     const w = p.box ? p.box * 2.5 : p.r * 2.6
     pool.shadow(e, p.x, ground, p.z, (e.piece.yaw ?? 0) + p.yaw, w, kind === 'barrow' ? 1.9 : w)
   }
@@ -387,7 +391,7 @@ export function loose(context) {
     const item = {
       id: piece.id, kind, x: piece.x, z: piece.z, r: piece.r, h: piece.h,
       bounds, card: piece.card, tilt: piece.tilt, axis: piece.axis, chock: piece.chock,
-      draw: () => draw(e), bind: (p) => { e.p = p },
+      tint: piece.tint, draw: () => draw(e), bind: (p) => { e.p = p },
       walls, event, lay, water: ground.water,
     }
     if (piece.tilt) item.tilt = piece.tilt

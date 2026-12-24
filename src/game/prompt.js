@@ -39,7 +39,8 @@ export function nearest() {
 // Put it on the screen. `waits` holds both back while something more
 // pressing is being said.
 export function prompt(waits) {
-  const which = (G.prompt = waits ? '' : nearest())
+  // A note that is asking what he should do has the screen to itself.
+  const which = (G.prompt = waits || G.picked?.() ? '' : nearest())
   $('use').toggleAttribute('data-waits', which !== 'E')
   G.ideas?.label(which === 'F')
   const act = $('act'),

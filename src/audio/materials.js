@@ -94,6 +94,20 @@ export function materials(action, world) {
       case 'bleat':
         world.play(name, 0.42 * outside, pan, between(0.89, 1.08), name === 'mew' ? 0.32 : 0)
         break
+      // A cat under his hand: a soft beat, in and out with her breath.
+      case 'purr':
+        for (let i = 0; i < 46; i++) {
+          const breath = 0.45 + 0.55 * Math.abs(Math.sin((i / 46) * Math.PI * 2))
+          action.hit(i < 23 ? 148 : 126, 92, 0.2 * amount * breath, 0.034, pan, i * 0.041, 1.2)
+        }
+        break
+      // A man doing a lion, inside a head of paste and canvas.
+      case 'roar':
+        action.play('snort', 0.52 * amount, pan, 0.4)
+        action.play('snort', 0.34 * amount, pan, 0.53, 0.16)
+        action.hit(210, 84, 0.24 * amount, 1.15, pan, 0.03, 1.5)
+        action.hit(430, 150, 0.17 * amount, 0.92, pan, 0.07, 2.2)
+        break
       default:
         return false
     }

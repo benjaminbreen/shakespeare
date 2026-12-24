@@ -3490,6 +3490,134 @@ body.nohints #panel .settings .status {
 #tip.held em {
   display: none;
 }
+/* When there is something Will could do about it, the note stands beside the
+   thing, joined to it by a thin line, and lists them. */
+canvas.can {
+  cursor: pointer;
+}
+#tip.asks {
+  --lead: 0px;
+  --at: 24px;
+  min-width: 212px;
+  max-width: min(310px, calc(100vw - 20px));
+  padding: 9px 34px 8px 16px;
+  background: linear-gradient(90deg, #130f0de0, #130f0dc4 62%, #130f0d00);
+}
+#tip.asks::before {
+  content: '';
+  position: absolute;
+  top: var(--at);
+  right: 100%;
+  width: var(--lead);
+  height: 1px;
+  background: linear-gradient(270deg, #d5af69, #d5af6955);
+  transform-origin: right;
+  animation: lead 0.28s 0.04s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+#tip.asks.flip {
+  border-left: 0;
+  border-right: 1px solid #d5af69;
+  padding: 9px 16px 8px 34px;
+  text-align: right;
+  background: linear-gradient(270deg, #130f0de0, #130f0dc4 62%, #130f0d00);
+}
+#tip.asks.flip::before {
+  right: auto;
+  left: 100%;
+  background: linear-gradient(90deg, #d5af69, #d5af6955);
+  transform-origin: left;
+}
+@keyframes lead {
+  from {
+    transform: scaleX(0);
+  }
+}
+#tip.asks p {
+  margin: 2px 0 0;
+  color: #d9ccae;
+  font-style: italic;
+}
+#tip ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+#tip li {
+  animation: verb 0.26s calc(0.07s + var(--i) * 0.045s) ease-out both;
+}
+#tip.settled li {
+  animation: none;
+}
+@keyframes verb {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+}
+#tip.flip li {
+  animation-name: verb-flip;
+}
+@keyframes verb-flip {
+  from {
+    opacity: 0;
+    transform: translateX(5px);
+  }
+}
+#tip button {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 3px 0;
+  color: #f4e8cd;
+  font:
+    17px/1.3 Fell,
+    serif;
+  text-shadow: 0 1px 3px #000;
+  cursor: pointer;
+  transition: color 0.12s;
+}
+#tip button kbd {
+  all: unset;
+  display: inline-block;
+  width: 17px;
+  color: #b39a6b;
+  font-size: 12.5px;
+}
+#tip.flip button kbd {
+  float: right;
+  width: 17px;
+  line-height: 22px;
+}
+#tip button i {
+  display: inline;
+  margin-left: 9px;
+  color: #a99c7e;
+  font-size: 13.5px;
+  transition: color 0.12s;
+}
+#tip button:hover,
+#tip button:focus-visible {
+  color: #f1c877;
+}
+#tip button:hover i,
+#tip button:focus-visible i {
+  color: #cdb98d;
+}
+@media (pointer: coarse) {
+  #tip button {
+    padding: 11px 0;
+  }
+  #tip button kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tip.asks::before,
+  #tip li {
+    animation: none;
+  }
+}
 @media (max-width: 700px) {
   #tip {
     font-size: 14px;
