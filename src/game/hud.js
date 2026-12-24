@@ -406,7 +406,8 @@ function promptText(text) {
 }
 function courseHud() {
   const { heist } = G.place
-  const theft = G.thief.hint()
+  const work = G.hands?.hint()
+  const theft = G.thief.hint() || work
   const cue = $('cue'),
     lip = $('lip'),
     errand = $('errand')
@@ -417,6 +418,8 @@ function courseHud() {
   // What he must do in the room he is in, or to come by what flies past.
   const room = active && !G.thief.busy ? G.writing?.field.clue : null
   let hint = active && theft && !grip && !heist?.guard.danger ? theft : courseHint || room
+  // At work on something, or asked what he will do, he wants no other advice.
+  if (hint && hint !== work && !hint.danger && (G.hands?.busy || G.picked?.())) hint = null
   // Advice and a prompt are not both given. Advice on a theft comes before a
   // prompt about something else, and a prompt before any other advice.
   const taking = !!hint && offer.theft && !hint.meter

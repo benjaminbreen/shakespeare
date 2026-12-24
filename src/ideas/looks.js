@@ -12,6 +12,7 @@
 // thoughts are mostly proverbs in use in the sixteenth century. That any
 // line began in a London street in October 1593 is invented.
 import { among, inTheOpen } from './stages/pen.js'
+import { crates } from './looks-crates.js'
 
 // The works quoted, and when they are generally thought to have been written.
 export const works = {
@@ -57,6 +58,7 @@ export const works = {
 //   size would not do
 // hour, rain: when a look can be had. 0 morning, 1 evening, 2 night.
 export const subjects = {
+  ...crates,
   snail: {
     is: /\| a snail/i, name: 'the snail', frame: 0.17, tags: ['snail', 'nature'],
     first: ['As slow as a snail.', 'You have used the snail’s horns already. They are in Venus and Adonis.'],

@@ -83,7 +83,7 @@ export function installIdeas() {
   // In the water there is nothing to be had but what floats by him.
   const swims = () => !!G.walker?.motion.swim
   const free = (afloat = false) =>
-    !G.mode && !G.ride && !G.mount && !G.rest && !G.thief?.busy && !G.place.heist?.locked && !vitality.down &&
+    !G.mode && !G.ride && !G.mount && (!G.rest || G.rest.f.outside) && !G.hands?.busy && !G.hands?.hidden && !G.thief?.busy && !G.place.heist?.locked && !vitality.down &&
     (afloat || !swims()) && !G.walker?.motion.climb && !G.writing?.active()
   const at = vec()
   // Where a thing's label stands in the window, or null.
@@ -148,6 +148,9 @@ export function installIdeas() {
       if (q.talk) for (const [i, s] of q.faces.entries()) glowing.push({ key: q.key + i, kind: q.kind, x: s.x, y: s.y - 0.02, z: s.z, r: 0.3, tall: 0.8, strength: strength(q) })
       else glowing.push({ key: q.key, kind: q.kind, x: q.m.x, y: q.m.y, z: q.m.z, r: q.m.r, tall: q.m.tall, strength: strength(q) })
     }
+    // What he has picked out to do something with has the thin line too.
+    const chosen = G.hands?.mark()
+    if (chosen) glowing.splice(5, 9), glowing.push({ key: 'chosen', kind: 'look', x: chosen.x, y: chosen.y, z: chosen.z, r: chosen.r, tall: chosen.tall || 0, strength: 0.85, quiet: true })
     glow.update(dt, glowing, G.p)
     tend(list.filter((q) => q.who && q.kind === 'look' && !q.part).map((q) => ({ who: q.who, name: subjects[q.key].looks[memory.look(q.key, g, q.m)]?.show })), g)
   }
@@ -185,6 +188,9 @@ export function installIdeas() {
       life: life?.about(),
     }),
     offer: (q) => look.start(q),
+    // Whether a thing the pointer has found would give him anything, and if
+    // so what it is: the subject's key (src/hands).
+    gives: (m) => sense.can(m),
     busy: (id) => ear.engaged(id),
     get life() {
       return life

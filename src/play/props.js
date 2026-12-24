@@ -858,7 +858,7 @@ export function streetProps(group, world, actor, ui, effect, entries, positions 
       if (p.away || !drawings[i].mesh.visible) return
       const { x, y, z } = drawings[i].mesh.position
       const r = radius(p)
-      out.push({ x, y, z, r: r + 0.06, tall: p.lean ? length(p) - r : 0, thing: physical[p.kind].card })
+      out.push({ x, y, z, r: r + 0.06, tall: p.lean ? length(p) - r : 0, thing: physical[p.kind].card, tool: true })
     })
   }
   function remember() {

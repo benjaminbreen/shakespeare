@@ -109,6 +109,7 @@ function render(now) {
   pose(dt)
   G.place.update(G.t, dt, G)
   G.thief.update(dt)
+  G.hands?.update(dt)
   shores(dt)
   G.ideas?.update(dt)
   camera(dt)
@@ -167,6 +168,7 @@ function render(now) {
     city: G.city,
   })
   G.thief.pose()
+  G.hands?.pose()
   finishRooms(dt)
   // Whose shadows the lanterns throw.
   shadows(G.ride ? null : G.will.root.position, 1.72, G.town.onStreet)

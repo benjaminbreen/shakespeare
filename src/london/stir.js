@@ -16,6 +16,7 @@
 //         'fight'  dogs, or people, at odds
 //         'fall'   somebody knocked down
 //         'break'  a door forced
+//         'struck' a loose thing hit with a club or a pike   body: the thing
 //         'drop'   a beast lets something go: y, items (town/drop-shapes.js),
 //                  size, vx, vz. The town drops it and sets `piece`, the
 //                  first thing dropped, on the event

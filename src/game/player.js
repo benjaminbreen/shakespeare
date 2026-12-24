@@ -103,7 +103,7 @@ export function walk(dt) {
   const [low, high] = tiltRange()
   G.pitch = clamp(G.pitch + dt * (held('PageDown') - held('PageUp')), max(low, -0.91), min(high, 1.07))
   const { yaw, stickX, stickY } = G
-  const locked = G.sense || G.place.heist?.locked || G.thief.busy || G.rest || vitality.down
+  const locked = G.sense || G.place.heist?.locked || G.thief.busy || G.rest || vitality.down || (G.hands?.hidden && !G.hands.busy)
   const x = locked ? 0 : held('KeyD') - held('KeyA') + stickX,
     f = locked ? 0 : held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stickY
   // His paces, in metres a second: stooping at the desk's errands, a run,
@@ -118,6 +118,8 @@ export function walk(dt) {
           ? 1.66
           : 2.8) / max(1, hypot(x, f))
   const input = { x: (x * cos(yaw) + f * sin(yaw)) * k, z: (x * sin(yaw) - f * cos(yaw)) * k, time: G.t, rain: G.weather === 2 }
+  // Sent over to something by a click (src/hands), until he is steered away.
+  if (!locked) Object.assign(input, G.hands?.steer(!!(x || f), dt))
   // The town poses Will from his own record, so the look goes there.
   const view = regard(),
     ease = 1 - Math.exp(-6 * dt)

@@ -32,12 +32,27 @@ function sightline(px, py) {
   return { origin, direction: far.sub(origin).normalize() }
 }
 
+// Where a thing is in the window now: its middle, and how far it reaches to
+// either side of that, in pixels. Null when it is behind the eye.
+function standing(m) {
+  const g = m.body || m.who || m, r = canvasBox()
+  const p = vec(g.x, m.body ? m.body.y + m.body.h * 0.55 : m.y, g.z)
+  const far = p.distanceTo(cam.position)
+  p.project(cam)
+  if (p.z > 1) return null
+  return {
+    x: r.left + ((p.x + 1) * r.width) / 2,
+    y: r.top + ((1 - p.y) * r.height) / 2,
+    r: (m.r / far) * cam.projectionMatrix.elements[5] * (r.height / 2),
+  }
+}
+
 export function startPointer() {
   watch(() => {
     const { will, p } = G
     const out = []
     const stand = (o, h, thing) => out.push({ x: o.x, y: o.y + 0.86 * h, z: o.z, r: 0.3, tall: 0.82 * h, thing })
-    if (will.root.visible && !G.first && !G.ride) stand(p, will.height, willCard)
+    if (will.root.visible && !G.first && !G.ride) stand(p, will.height, willCard), (out.at(-1).self = true)
     for (const m of G.place.household?.people || []) {
       if (m.root.visible) {
         // One card each, so that whoever is being watched can be followed.
@@ -48,6 +63,7 @@ export function startPointer() {
       }
     }
     G.ideas?.things(out)
+    if (!G.ride && G.place.entries && !G.place.entries.upper) for (const m of G.place.entries.doors()) out.push(m)
     return out.concat(G.town.things())
   })
   tips = tooltips({
@@ -58,8 +74,16 @@ export function startPointer() {
       const d = picture.depthAt?.(px - r.left, py - r.top, sync)
       return d === undefined ? undefined : d ?? null
     },
-    blocked: () => !!G.mode || !!G.composition || !G.ready || !!G.writing?.active(),
+    // What he could do with it, and the doing of it (src/hands).
+    verbs: (m) => G.hands?.verbs(m) || null,
+    run: (m, verb) => G.hands.run(m, verb),
+    learned: () => !G.hands || G.hands.learned,
+    where: standing,
+    // He has gone off on some other business.
+    leaves: () => !!(G.hands?.going || G.hands?.busy || G.moving > 0.4),
+    blocked: () => !!G.mode || !!G.sense || !!G.composition || !G.ready || !!G.writing?.active(),
   })
+  G.picked = () => tips.asking()
   // For scripts and the console: what the game says a point of the window is,
   // what the note is showing, and the titles the books are drawn from.
   window.gameThings = {

@@ -436,7 +436,7 @@ export function lightFingers(g, scene) {
     return { ...result, items }
   }
   function take(spot) {
-    if (action || rest || !spot.prop || (!quiet() && !here.heist) || g.ride) return
+    if (action || rest || !spot.prop || (!quiet() && !here.heist && !spot.open) || g.ride) return false
     const variant = spot.boxed ? 'box' : spot.cloth ? 'cloth' : spot.deck ? 'ground' : 'lift'
     action = {
       spot,
@@ -448,6 +448,7 @@ export function lightFingers(g, scene) {
     mover().vx = mover().vz = 0
     toast = null
     streetSound('bump', 0.52, 0)
+    return true
   }
   function reach(dt) {
     const a = action
@@ -462,7 +463,7 @@ export function lightFingers(g, scene) {
     }
     a.q += dt / a.duration
     if (!a.grabbed) {
-      if ((spot.actor && !spot.live) || range(spot.point, p) > 1.79 || (!quiet() && !here.heist)) {
+      if ((spot.actor && !spot.live) || range(spot.point, p) > 1.79 || (!quiet() && !here.heist && !spot.open)) {
         message('Out of reach')
         action = null
         return
@@ -709,6 +710,8 @@ export function lightFingers(g, scene) {
     reset,
     update,
     before,
+    // Out of an opened crate (src/hands), which needs no creeping up on.
+    take: (spot) => take(spot),
     offers,
     hint,
     pose,

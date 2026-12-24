@@ -236,6 +236,8 @@ export function camera(dt) {
   const gliding = passage.for > 0
   if (!strolling && !gliding) shell = null
   glided(dt)
+  // On its way back to him it may pass where he stands.
+  if (gliding && !G.first && !G.ride && hypot(cam.position.x - G.p.x, cam.position.z - G.p.z) < 0.6 && cam.position.y < G.p.y + 2.1) G.will.root.visible = false
   cut(shell, cam.position, G.p, strolling || gliding, walked || gliding ? dt : 0)
   // A hard knock shakes the view he walks in, not a talk, a page or a
   // staged scene. Anyone whose system asks for less motion gets none unless
@@ -440,7 +442,7 @@ function frame(dt) {
       bladeView = damp(bladeView, bladeSide * duel * 0.79, 7.8, dt)
       // Look along Will's reaching arm. Pick a side once on approach
       // so a swaying belt cannot flip the camera during the lift.
-      const subject = G.thief.subject
+      const subject = G.thief.subject || G.hands?.subject
       const close = subject && !grip && !fighting && !inspecting && !state.motion?.air
       if (close) {
         const dx = subject.x - p.x,

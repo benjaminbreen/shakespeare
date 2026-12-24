@@ -276,4 +276,23 @@ const fall = ({ m, g, root }) => {
   }
 }
 
-export const things = { apple, seasons, onion, herbs, bread, ale, sheet, cloth, drop, slab, opening, corner, buck, fall }
+// Down into an opened crate, from the side it was opened on (src/hands).
+const crate = ({ m }) => {
+  const c = m.body?.casing
+  if (!c) return null
+  let t = 0
+  const p = m.body
+  return {
+    hidden: true, near: 0.3,
+    step(dt) {
+      t += dt
+      c.goods.step?.(t, c.call)
+    },
+    view: (stage) => {
+      const at = c.point(0, 0.66, stage === 'thought' ? 0.05 : 0.14)
+      return { x: at.x, y: at.y, z: at.z, foot: p.y, frame: stage === 'thought' ? 0.74 : 0.5, face: c.face(), level: 0.92, flat: true }
+    },
+  }
+}
+
+export const things = { crate, apple, seasons, onion, herbs, bread, ale, sheet, cloth, drop, slab, opening, corner, buck, fall }

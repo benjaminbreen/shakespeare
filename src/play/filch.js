@@ -176,9 +176,9 @@ export function keepsake(kind, seed = 0) {
   return group
 }
 
-const pulse = (q, a, b, c, d) => ease(q, a, b) * (1 - ease(q, c, d))
-const angle = (x, y, z) => new Quaternion().setFromEuler(new Euler(x, y, z, 'XYZ'))
-const pose = (joint, w, x, y, z) => joint.quaternion.slerp(angle(x, y, z), w)
+export const pulse = (q, a, b, c, d) => ease(q, a, b) * (1 - ease(q, c, d))
+export const angle = (x, y, z) => new Quaternion().setFromEuler(new Euler(x, y, z, 'XYZ'))
+export const pose = (joint, w, x, y, z) => joint.quaternion.slerp(angle(x, y, z), w)
 
 // The eyes lead both the glance across the room and the look back at
 // the satchel. These are optional inputs for makePerson.update.
@@ -195,7 +195,7 @@ export function filchLook(q, variant = 'lift') {
 
 // Keep the supporting shoe where the walking solver left it. During a
 // long reach, step in with the right foot and recover over the left.
-function plant({ hips, limbs, L }, q, advance, height, weight, stride, squat) {
+export function plant({ hips, limbs, L }, q, advance, height, weight, stride, squat) {
   const step = pulse(q, 0.04, 0.29, 0.71, 1)
   const move = vec(-0.035, height, advance).sub(hips.position).multiplyScalar(weight)
   const local = move.clone().applyQuaternion(hips.quaternion.clone().invert())
@@ -236,7 +236,7 @@ function plant({ hips, limbs, L }, q, advance, height, weight, stride, squat) {
 // Pose the palm in the actor's local axes, independent of the lean of
 // the shoulders. hold() solves the two bones backwards from that point.
 const socket = vec(0.024, -0.094, 0.003)
-function palm(actor, limb, point, rotation, weight) {
+export function palm(actor, limb, point, rotation, weight) {
   const { hips, spine } = actor
   const back = hips.quaternion.clone().multiply(spine.quaternion).invert()
   const contact = limb.d < 0 ? socket : vec(-socket.x, socket.y, socket.z)

@@ -16,6 +16,7 @@ import { pause } from './front.js'
 import { rides } from './riding.js'
 import { offer as prompted, cost } from './prompt.js'
 import { county as countyOf } from '../country/index.js'
+import { tips } from './pointer.js'
 
 export function nearby() {
   const { ride } = G
@@ -43,6 +44,10 @@ export function nearby() {
   if (person && !windowEntry && where && where !== person[2] && !where.broad && cost(person[2].x, person[2].z) < cost(where.x, where.z)) offer(...person)
   if (!mounted) roomOffers(offer,label,sm.swim || windowEntry || sm?.air || sm?.climb || sm?.grip)
   if (!windowEntry) rides(offer, !!choice)
+  G.hands?.offers(offer, label)
+  // While a note is open and asking what he should do, E answers that.
+  // At work on something he has no hand free for it.
+  if (tips?.asking() || G.hands?.busy) choice = null
   G.target = vitality.down || (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice
   const swim = !!sm.swim
   if (lastSwim !== swim) {
@@ -134,6 +139,8 @@ export function action(key) {
     else G.ideas.key(key)
     return
   }
+  // A note that offers him things to do is answered first (src/hands).
+  if (!G.mode && (tips?.key(key) || G.hands?.key(key))) return
   if (key === 'KeyG') {
     if (G.mode === 'playback') close()
     if (G.mode === 'atlas') close()

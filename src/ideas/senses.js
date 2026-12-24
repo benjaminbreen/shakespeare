@@ -64,6 +64,14 @@ export function senses(g, memory, extra, taken) {
     out.sort((a, b) => a.d - b.d)
     list = out
   }
+  // The same questions, asked of one thing he has pointed at.
+  function can(m) {
+    const key = m.look || subjectOf(m.thing)
+    if (!key || !open(key) || m.aloft) return null
+    const s = subjects[key]
+    if (s.person ? (m.who === undefined && !m.stands) || m.who?.speed > 0.35 : !!m.who) return null
+    return gives(key, m) ? key : null
+  }
   const d3 = (q) => q.d - q.m.r
   // The road's line of sight stops at a stall or a low wall that Will can
   // see over. What stands on it, or beyond it and higher, still counts.
@@ -79,6 +87,7 @@ export function senses(g, memory, extra, taken) {
   }
   return {
     update,
+    can,
     get list() {
       return list
     },
