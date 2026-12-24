@@ -2,6 +2,7 @@
 // Each arm is drawn looking out along its own +Z. The facades use the same convention.
 import { Matrix4 } from 'three'
 import { mul } from '../places/craft.js'
+import { pinnacle, moulding, mullion, LIFT } from '../places/carving.js'
 
 const { PI, sin, cos, abs } = Math
 const sides = [-1, 1]
@@ -51,12 +52,14 @@ cathedralBlocks.push([0, -westEnd - 1.51, 10.62, 3.02])
 // A strip with independently profiled inner and outer edges. Flat quads keep
 // stone mouldings much cheaper than cylinders made for each arch segment.
 function band(b, inner, outer, n, c, skin = 'base') {
+  // Dressings on the photograph of stone are lifted to stay paler than walls.
+  const shade = skin === 'stone' ? [LIFT, LIFT, LIFT, LIFT] : undefined
   let a = inner(0),
     d = outer(0)
   for (let i = 1; i <= n; i++) {
     const q = inner(i / n),
       r = outer(i / n)
-    b.face(a, q, r, d, i % 3 === 1 ? mul(c, 0.94) : c, skin)
+    b.face(a, q, r, d, i % 3 === 1 ? mul(c, 0.94) : c, skin, null, shade)
     a = q
     d = r
   }
@@ -78,7 +81,7 @@ function foil(b, x, y, z, r, light = 0x31424a, n = 10) {
   jewel(b, x, y, z, r, light, n)
   ring(b, x, y, z + 0.012, r, 0.21 * r, honey, n, 0.055)
 }
-function arch(b, x, y, z, r, rise, w, depth, c, round = false, n = 5, fill = null) {
+function arch(b, x, y, z, r, rise, w, depth, c, round = false, n = 5, fill = null, skin = 'base') {
   for (const s of sides) {
     const course = (width, offset) => (t) => {
       const u = round ? cos(PI * 0.5 * t) : 1 - t * t,
@@ -88,11 +91,11 @@ function arch(b, x, y, z, r, rise, w, depth, c, round = false, n = 5, fill = nul
     const edge = course(0, 0)
     if (fill != null)
       band(b, (t) => [x, y + rise * (round ? sin(PI * 0.5 * t) : t * (1.24 - 0.24 * t)), z], edge, n, fill)
-    band(b, edge, course(w, depth), n, c)
+    band(b, edge, course(w, depth), n, c, skin)
   }
 }
 function line(b, x, y, z, w, h, c, skin = 'base') {
-  b.wall([x - w / 2, z], [x + w / 2, z], y, y + h, c, skin)
+  b.wall([x - w / 2, z], [x + w / 2, z], y, y + h, c, skin, skin === 'stone' ? [LIFT, LIFT, LIFT, LIFT] : undefined)
 }
 
 // Recessed lights. Stone is real relief. Exterior glass stays cool and dark
@@ -102,18 +105,20 @@ function light(b, x, y, z, w, h, lights = 2, { round = false, deep = false, louv
     rise = round ? r : Math.min(r * 1.49, h * 0.42),
     spring = y + h - rise
   const trim = deep ? 0.24 : 0.15,
-    shade = louvre ? 0x24212a : 0x313944
-  arch(b, x, spring, z + 0.025, r, rise, trim, 0.28, worn, round, deep ? 10 : 5, shade)
-  arch(b, x, spring, z + 0.305, r + trim, rise + trim, trim * 0.62, 0.048, chalk, round, deep ? 10 : 5)
+    shade = louvre ? 0x24212a : 0x313944,
+    // Windows within reach of the eye get chamfered tracery.
+    near = y < 8 && !louvre
+  arch(b, x, spring, z + 0.025, r, rise, trim, 0.28, worn, round, deep ? 10 : 5, shade, 'stone')
+  arch(b, x, spring, z + 0.305, r + trim, rise + trim, trim * 0.62, 0.048, chalk, round, deep ? 10 : 5, null, 'stone')
   line(b, x, y, z + 0.025, w, spring - y + 0.002, shade)
   for (const s of sides) {
-    b.box(x + s * (r + trim * 0.72), (y + spring) / 2, z + 0.157, trim * 1.7, spring - y, 0.35, honey)
+    b.box(x + s * (r + trim * 0.72), (y + spring) / 2, z + 0.157, trim * 1.7, spring - y, 0.35, chalk, null, 'stone')
     if (deep) {
-      b.cyl(x + s * (r + 0.13), (y + spring) / 2, z + 0.348, 0.094, 0.13, spring - y, rag, 7)
-      b.box(x + s * (r + 0.13), spring, z + 0.217, 0.46, 0.28, 0.54, chalk)
+      b.cyl(x + s * (r + 0.13), (y + spring) / 2, z + 0.348, 0.094, 0.13, spring - y, chalk, 7, null, 'stone')
+      b.box(x + s * (r + 0.13), spring, z + 0.217, 0.46, 0.28, 0.54, chalk, null, 'stone')
     }
   }
-  b.box(x, y - 0.08, z + 0.152, w + trim * 4, 0.235, 0.56, rag, [0.17, 0, 0])
+  moulding(b, x, y - 0.22, z, w + trim * 4, 0.28, 0.45, chalk, { slope: 0.62 })
   const pitch = w / lights
   const top = lights === 1 ? spring : spring - 0.23
   for (let i = 0; i < lights; i++) {
@@ -139,13 +144,14 @@ function light(b, x, y, z, w, h, lights = 2, { round = false, deep = false, louv
     }
     if (i) {
       const p = u - pitch / 2
-      if (deep) b.box(p, (y + top) / 2, z + 0.142, 0.154, top - y, 0.245, honey)
-      else line(b, p, y, z + 0.128, 0.119, top - y, rag)
+      if (near) mullion(b, p, y, top, z + 0.05, deep ? 0.19 : 0.16, deep ? 0.23 : 0.14, chalk)
+      else if (deep) b.box(p, (y + top) / 2, z + 0.142, 0.154, top - y, 0.245, chalk, null, 'stone')
+      else line(b, p, y, z + 0.128, 0.119, top - y, chalk, 'stone')
     }
     if (lights > 1 && !round) {
       const u0 = (pitch - 0.14) * 0.5,
         h0 = Math.min(0.68 * pitch, rise * 0.53)
-      arch(b, u, top, z + 0.135, u0, h0, 0.118, 0.078, rag, false, 4, 0x394757)
+      arch(b, u, top, z + 0.135, u0, h0, 0.118, 0.078, chalk, false, 4, 0x394757, 'stone')
       if (deep) {
         arch(b, u, top + h0 * 0.32, z + 0.211, u0 * 0.46, h0 * 0.46, 0.069, 0.03, chalk, true, 4)
         for (const s of sides)
@@ -238,26 +244,22 @@ function rose(b, x, y, z, r) {
   })
 }
 
+// A crocketed spirelet h high standing on y, r across its foot.
 function finial(b, x, y, z, h, r, c = chalk) {
-  b.cyl(x, y + h * 0.46, z, 0.038, r, h * 0.925, c, 4, [0, PI / 4, 0])
-  b.box(x, y + h * 0.91, z, r * 0.42, r * 0.38, r * 0.42, rag)
-  b.oval(x, y + h, z, r * 0.426, r * 0.85, r * 0.426, c)
+  pinnacle(b, x, y - h * 0.667, z, h * 1.667, r, c, { shaft: false })
+}
+// The unseen sides keep a bare spike.
+function spike(b, x, y, z, h, r, c = chalk) {
+  b.cyl(x, y + h * 0.5, z, 0.038, r, h, c, 4, [0, PI / 4, 0])
 }
 function tabernacle(b, x, y, z, rich = false) {
-  b.box(x, y + 0.96, z, 1.03, 1.92, 1.03, honey)
-  b.box(x, y + 1.92, z, 1.28, 0.23, 1.28, chalk)
+  b.box(x, y + 0.96, z, 1.03, 1.92, 1.03, honey, null, 'stone')
+  b.box(x, y + 1.92, z, 1.28, 0.23, 1.28, chalk, null, 'stone')
   if (rich) {
     line(b, x, y + 0.17, z + 0.521, 0.59, 1.08, soot)
     arch(b, x, y + 1.25, z + 0.522, 0.296, 0.46, 0.088, 0.085, chalk, false, 4, soot)
-    b.box(x, y + 0.24, z + 0.59, 0.61, 0.186, 0.31, rag)
-    for (const s of sides) b.cyl(x + s * 0.436, y + 0.852, z + 0.471, 0.091, 0.121, 1.66, chalk, 6)
-    for (const s of sides)
-      for (let i = 0; i < 3; i++)
-        b.oval(x + s * (0.42 - 0.113 * i), y + 2.43 + i * 0.662, z, 0.26, 0.373, 0.243, rag, [
-          0,
-          0,
-          -s * 0.63,
-        ])
+    moulding(b, x, y + 0.12, z + 0.515, 0.66, 0.2, 0.22, chalk)
+    for (const s of sides) b.cyl(x + s * 0.436, y + 0.852, z + 0.471, 0.091, 0.121, 1.66, chalk, 6, null, 'stone')
   }
   finial(b, x, y + 1.98, z, 2.71, 0.84, honey)
 }
@@ -284,9 +286,10 @@ function flyer(b, x, a, q, width) {
     (t) => section(t, -1, false),
     (t) => section(t, 1, false),
     7,
-    worn,
+    chalk,
+    'stone',
   )
-  b.beam(section(0, 0, true), section(1, 0, true), 0.238, width + 0.217, chalk, 'base')
+  b.beam(section(0, 0, true), section(1, 0, true), 0.238, width + 0.217, chalk, 'stone')
 }
 
 // Draw the side wall from outside. A pier begins at z=0, the wall plane.
@@ -300,22 +303,24 @@ function pier(b, x, rich) {
     [17.4, y, 1.181, 1.54, caen],
   ]) {
     b.box(x, (base + top) / 2, d * 0.49, w, top - base, d, c, null, 'stone', [w / 2.4, (top - base) / 1.95])
-    b.box(x, top + 0.014, d * 0.5, w + 0.092, 0.183, d + 0.085, honey)
-    b.box(x, top + 0.196, d - 0.089, w + 0.036, 0.153, 0.587, chalk, [0.72, 0, 0])
+    // A drip course, then a weathered slope back to the thinner stage above.
+    b.box(x, top, d * 0.48, w + 0.07, 0.13, d * 0.96, chalk, null, 'stone')
+    const inset = top > 17.4 ? 0.1 : top > 12.4 ? 0.26 : top > 5.3 ? 0.25 : top > 1.3 ? 0.33 : 0.23
+    moulding(b, x, top - 0.1, d, w + 0.11, 0.52, 0.09, chalk, { slope: 0.8, inset })
   }
   b.box(x, 20.26, 0.77, 1.177, 3.33, 1.42, caen, null, 'stone')
-  b.box(x, 21.94, 0.74, 1.413, 0.31, 1.6, worn)
-  b.box(x, 22.181, 0.74, 1.53, 0.22, 1.72, chalk)
+  b.box(x, 21.94, 0.74, 1.413, 0.31, 1.6, chalk, null, 'stone')
+  moulding(b, x, 22.03, 1.54, 1.53, 0.3, 0.13, chalk)
   tabernacle(b, x, 22.245, 0.766, rich)
   flyer(b, x, [19.15, 0.21], [26.89, high - aisle - 0.14], 0.749)
-  b.box(x, 28.491, high - aisle + 0.159, 0.847, 10.84, 0.54, honey)
-  b.box(x, 33.766, high - aisle + 0.14, 1.056, 0.32, 0.86, chalk)
+  b.box(x, 28.491, high - aisle + 0.159, 0.847, 10.84, 0.54, chalk, null, 'stone')
+  moulding(b, x, 33.6, high - aisle + 0.43, 1.056, 0.32, 0.14, chalk, { inset: 0.56 })
   finial(b, x, 33.9, high - aisle + 0.115, 2.37, 0.735)
   if (rich) {
     // Worn stone course ends and a projecting drip over each crypt bay.
     for (let i = 0; i < 3; i++)
-      b.box(x + 0.342 * cos(x + 4 * i), 1.8 + i * 1.06, 2.303, 0.598, 0.166, 0.046, i === 1 ? soot : rag)
-    b.box(x, 16.79, 1.959, 0.362, 0.29, 0.934, rag, [-0.08, 0, 0])
+      b.box(x + 0.342 * cos(x + 4 * i), 1.8 + i * 1.06, 2.303, 0.598, 0.166, 0.046, i === 1 ? soot : rag, null, 'stone')
+    b.box(x, 16.79, 1.959, 0.362, 0.29, 0.934, chalk, [-0.08, 0, 0], 'stone')
     b.box(x, 16.817, 2.389, 0.147, 0.132, 0.124, recess)
   }
 }
@@ -329,8 +334,7 @@ function crypt(b, x, z, w) {
 function stringcourses(b, width, choir) {
   const heights = choir ? [0.527, 1.114, 4.69, 5.011, 16.51, 17.16, 17.52] : [0.61, 1.13, 10.94, 16.62, 17.47]
   for (const h of heights) {
-    b.box(0, h, 0.126, width + 0.082, 0.225, 0.45, h < 1 ? worn : honey)
-    if (h === 17.16 || h === 4.69) b.box(0, h - 0.224, 0.081, width, 0.232, 0.23, soot)
+    moulding(b, 0, h - 0.13, 0, width + 0.082, 0.27, 0.34, h < 1 ? honey : chalk)
   }
 }
 
@@ -340,7 +344,7 @@ function* sideWall(b, length, marks, s, gothic, choir, eave, rich, distant) {
   yield* b.localSteps(s * aisle, 0, (length + aisle) * 0.5, (s * PI) / 2, function* () {
     if (!distant) stringcourses(b, span, choir)
     for (const y of [22.56, eave - 1.27, eave - 0.27, eave])
-      b.box(s * 3.5, y, offset + 0.081, span + 7, 0.262, 0.52, honey)
+      moulding(b, s * 3.5, y - 0.15, offset, span + 7, 0.3, 0.34, chalk)
     const station = (z) => s * ((length + aisle) * 0.5 - z)
     if (!distant) light(b, station(11.45), 22.972, offset, 3.15, eave - 24.88, 2)
     for (let i = 1; i < marks.length; i++) {
@@ -357,8 +361,8 @@ function* sideWall(b, length, marks, s, gothic, choir, eave, rich, distant) {
           const u = station(marks[i]) + s * 0.57
           b.box(u, 10.97, 0.764, 1.377, 21.94, 1.574, honey)
           b.beam([u, 21, 0.137], [u, 27.15, offset], 1.212, 0.843, honey, 'base')
-          finial(b, u, 21.95, 0.764, 4.496, 0.974)
-          finial(b, u, eave, offset, 2.336, 0.702)
+          spike(b, u, 21.95, 0.764, 4.496, 0.974)
+          spike(b, u, eave, offset, 2.336, 0.702)
         }
       } else if (gothic) {
         light(b, x, choir ? 5.66 : 3.84, 0, width, choir ? 9.86 : 11.36, 3, { deep: rich })
@@ -477,8 +481,9 @@ function frontPiers(b, east) {
         [17.498, h, 1.38, 1.42, caen],
       ]) {
         b.box(x, (y + top) / 2, d * 0.49, w, top - y, d, c, null, 'stone', [w / 2.42, (top - y) / 1.9])
-        b.box(x, top, d * 0.5, w + 0.17, 0.233, d + 0.208, chalk)
-        b.box(x, top + 0.18, d - 0.189, w + 0.122, 0.153, 0.666, honey, [0.59, 0, 0])
+        b.box(x, top, d * 0.48, w + 0.12, 0.16, d * 0.96, chalk, null, 'stone')
+        const inset = top > 17.4 ? 0.25 : top > 12.6 ? 0.3 : top > 5.1 ? 0.19 : top > 1.4 ? 0.2 : 0.3
+        moulding(b, x, top - 0.12, d, w + 0.17, 0.58, 0.11, chalk, { slope: 0.8, inset })
       }
       if (east && inner) {
         emptyNiche(b, x, 7.18, 1.878, 3.265)
@@ -501,7 +506,7 @@ function eastFront(b) {
     const h = 5.98 - 1.542 * abs(i)
     light(b, i * 1.772, 33.179, 0, 1.105, h, 1)
   }
-  b.box(0, 32.356, 0.217, high * 2, 0.471, 0.694, honey)
+  moulding(b, 0, 32.12, 0, high * 2, 0.5, 0.56, chalk)
   frontPiers(b, true)
   finial(b, 0, 43.554, 0, 1.625, 0.644)
 }
@@ -551,8 +556,8 @@ function otherFront(b, nave, north, full, south = false) {
       for (const k of sides) light(b, s * 11.53 + k * 1.624, 29, 0.512, 1.981, 8.424, 1, { louvre: true })
     } else {
       light(b, s * 10.83, 3.26, 0, 4.267, 11.936, 3)
-      b.box(s * 10.731, 1.26, 0.09, 8.8, 0.343, 0.44, honey)
-      b.box(s * 10.731, 17.469, 0.09, 8.8, 0.387, 0.47, honey)
+      moulding(b, s * 10.731, 1.09, 0, 8.8, 0.36, 0.31, chalk)
+      moulding(b, s * 10.731, 17.27, 0, 8.8, 0.4, 0.33, chalk)
     }
   }
   if (!full && !north && !south) {
@@ -565,8 +570,8 @@ function otherFront(b, nave, north, full, south = false) {
   if (!south || north || full) portal(b, north)
   for (let i = -1; i <= 1; i++)
     light(b, 3.641 * i, 11.696, 0, 2.98, 8.493 - abs(i) * 1.932, 1, { round: true, deep: north })
-  b.box(0, 11.036, 0.171, high * 2, 0.522, 0.641, chalk)
-  b.box(0, 20.532, 0.171, high * 2, 0.392, 0.641, honey)
+  moulding(b, 0, 10.78, 0, high * 2, 0.54, 0.5, chalk)
+  moulding(b, 0, 20.33, 0, high * 2, 0.42, 0.5, chalk)
   // A plainer wheel for the conjectural transept, distinct from the east rose.
   jewel(b, 0, 26.727, 0.132, 4.526, 0x35434a, 40)
   for (const r of [1.277, 4.46, 4.792]) ring(b, 0, 26.727, 0.155, r, 0.285, rag, 36, 0.156)
@@ -602,19 +607,20 @@ function crossing(b) {
     [60.381, 0.663, 0.231, rag],
     [62.064, 0.841, 0.277, chalk],
   ])
-    b.box(0, y, 0, half * 2 + w, h, half * 2 + w, c)
+    b.box(0, y, 0, half * 2 + w, h, half * 2 + w, chalk, null, 'stone')
   for (let i = 0; i < 4; i++)
     b.local(0, 0, 0, (i * PI) / 2, () => {
       for (const side of sides) {
         const p = side * (half - 0.597)
-        b.box(p, 46.55, half + 0.177, 1.243, 31, 0.76, rag)
-        b.box(p, 47.451, half + 0.533, 0.452, 28.752, 0.367, chalk)
-        for (const y of [42.42, 49.918, 58.72, 61.992]) b.box(p, y, half + 0.314, 1.446, 0.427, 1.242, honey)
+        b.box(p, 46.55, half + 0.177, 1.243, 31, 0.76, honey, null, 'stone')
+        b.box(p, 47.451, half + 0.533, 0.452, 28.752, 0.367, chalk, null, 'stone')
+        for (const y of [42.42, 49.918, 58.72, 61.992])
+          b.box(p, y, half + 0.314, 1.446, 0.427, 1.242, chalk, null, 'stone')
         // Paired deep flyers tie the tower back to the clerestory.
         flyer(b, p, [34.13, half + 6.421], [39.989, half + 0.061], 0.893)
         flyer(b, p, [39.148, half + 6.421], [45.338, half + 0.061], 0.72)
         b.box(p, 37.29, half + 6.471, 1.32, 9.591, 1.414, caen, null, 'stone')
-        b.box(p, 42.114, half + 6.471, 1.609, 0.331, 1.82, chalk)
+        b.box(p, 42.114, half + 6.471, 1.609, 0.331, 1.82, chalk, null, 'stone')
         finial(b, p, 42.238, half + 6.471, 2.94, 0.931, honey)
       }
       for (let j = -2; j <= 2; j++) light(b, j * 2.714, 44.692, half, 1.751, 4.724, 1, { louvre: true })
