@@ -14,9 +14,12 @@ const gilt = 0xddad54,
 const linen = 0xffebc6
 
 function plume(person, kit, side, height, colour, count) {
+  // Pinned to the band: at the side of a tall hat, further out on a flat cap.
+  const flat = person.profile.hat === 'flat' && person.profile.outfit !== 'velvet'
+  const pin = flat ? 0.112 : 0.092, low = flat ? 0.142 : 0.122
   for (let i = 0; i < count; i++) {
-    const dx = side * 0.117,
-      dy = 0.152 + 0.012 * i,
+    const dx = side * pin,
+      dy = low + 0.012 * i,
       dz = 0.045 - 0.026 * i
     const centre = (t) => [
       dx + side * (0.079 + 0.038 * i) * sin((t * PI) / 2),
@@ -47,8 +50,8 @@ function plume(person, kit, side, height, colour, count) {
   }
   kit.piece(person.head, (b) => {
     b.kind = K.metal
-    b.ball(side * 0.116, 0.159, 0.048, 0.019, 0.042, 0.043, gilt, null, 8)
-    b.ball(side * 0.124, 0.159, 0.05, 0.013, 0.026, 0.031, 0x8c2c24, null, 8)
+    b.ball(side * pin, low + 0.004, 0.047, 0.015, 0.03, 0.031, gilt, null, 10)
+    b.ball(side * (pin + 0.006), low + 0.004, 0.048, 0.01, 0.019, 0.022, 0x8c2c24, null, 10)
   }, [kit.hat, kit.hat, kit.hat])
 }
 
@@ -101,17 +104,17 @@ function flapCap(b, cloth) {
     6,
     (u, v) => {
       const a = (u - 0.5) * 3.25
-      const r = 0.114 + (0.031 + 0.028 * cos(a)) * v
-      return [r * sin(a), 0.136 - 0.009 * v + 0.014 * (1 - cos(a)) * v, r * cos(a), 0.8 + 0.21 * v]
+      const r = 0.1 + (0.027 + 0.026 * cos(a)) * v
+      return [r * sin(a), 0.118 - 0.009 * v + 0.014 * (1 - cos(a)) * v, r * cos(a), 0.8 + 0.21 * v]
     },
     cloth,
   )
   const flap = (u, v) => {
     const a = PI + (u - 0.5) * 3.46
-    const r = 0.116 + 0.006 * v + 0.003 * sin(17 * a)
+    const r = 0.1 + 0.006 * v + 0.002 * sin(17 * a) * v
     return [
       r * sin(a),
-      0.132 - v * (0.15 - 0.066 * cos(a)),
+      0.116 - v * (0.14 - 0.062 * cos(a)),
       r * cos(a) * 1.23 - 0.019,
       0.9 + 0.09 * sin(17 * a),
     ]
@@ -221,10 +224,12 @@ export function headpiece(person, kit, role) {
     plume(person, kit, -1, 0.197, d.variant === 3 ? d.colors[1] : linen, 2)
   if (role === 'guard' && d.hat !== 'none' && d.variant === 1) plume(person, kit, 1, 0.126, d.colors[0], 1)
   if (role === 'guard' && d.hat !== 'none' && d.variant === 4) plume(person, kit, -1, 0.177, d.colors[0], 2)
+  // A helmet is worn over a cap, low on the brow.
+  if (role === 'soldier' && d.hat === 'bonnet')
+    kit.piece(person.head, (b) => helmet(b, d), [0.82 * kit.hat, 0.83 * kit.hat, 0.86 * kit.hat])
   kit.piece(
     person.head,
     (b) => {
-      if (role === 'soldier' && d.hat === 'bonnet') helmet(b, d)
       if (role === 'servant' && d.hat === 'bonnet' && d.variant === 4) flapCap(b, d.hatColor)
       if (role === 'lady' && d.hat === 'none')
         pearls(
@@ -232,13 +237,6 @@ export function headpiece(person, kit, role) {
           d,
           person.head.userData.lobe.map((n) => n / kit.hat),
         )
-      if (role === 'maid' && d.hat === 'coif') {
-        const path = Array.from({ length: 29 }, (_, i) => {
-          const a = (i / 28 - 0.5) * PI
-          return [0.116 * sin(a), 0.065 + 0.076 * cos(a), 0.135 * cos(a) - 0.032, 0.0046]
-        })
-        sweep(b, path, linen, 6)
-      }
     },
     [kit.hat, kit.hat, kit.hat],
   )

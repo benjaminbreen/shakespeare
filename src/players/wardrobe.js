@@ -5,6 +5,7 @@ import { tau, tint } from './geometry.js'
 import { sheet, rings, sweep } from './sculpt.js'
 import { kinds as K } from './surface.js'
 import { S } from '../settings.js'
+import { hanging } from './folds.js'
 import { pleated, kerchief, partlet, keys, knife, penner, tools, purse, badge } from './layers.js'
 
 const { sin, cos, abs, max, min, PI } = Math
@@ -150,7 +151,8 @@ function neck(b, d, at) {
   const clearance = min(0.029, max(0, (ruff ? 0.588 : 0.579) - (d.chinY ?? 0.59)))
   const lower = (c) => clearance * (0.2 + 0.8 * max(0, c))
   const band = ([x, y, z, l], a, s, c, j, v) => [x, y - v * lower(c), z, l]
-  if (d.collar === 'kerchief' || d.collar === 'partlet') {
+  // Only the shirt's band shows inside a hood closed under the chin.
+  if (d.collar === 'kerchief' || d.collar === 'partlet' || (d.hooded && !ruff)) {
     // The smock's standing band, then the kerchief or partlet over it.
     rings(
       b,
@@ -164,7 +166,7 @@ function neck(b, d, at) {
       band,
     )
     if (d.collar === 'kerchief') kerchief(b, at, d)
-    else partlet(b, at, d)
+    else if (d.collar === 'partlet') partlet(b, at, d)
     return
   }
   const small = d.collar === 'small'
@@ -683,12 +685,12 @@ export function sleeve(b, d, fore, side) {
   const color = shirt ? body : coat ? lerp(body, accent, 0.18) : accent
   const stuff = fine ? K.velvet : blouse ? K.linen : K.cloth
   const broad = coat || blouse
-  const wing = fine || jerkin || d.outfit === 'waistcoat'
+  const wing = fine || jerkin || d.outfit === 'waistcoat' || (d.outfit === 'doublet' && !rolled)
   const padded = S.figures.build === 'padded'
   const folds = S.figures.folds
   const n = fine ? 32 : 24
   const phase = seedAngle(d) + side * 0.78
-  const elbow = [0, broad && !rolled ? 0.053 : 0.046, broad && !rolled ? 0.059 : 0.052, -0.005, 0.92]
+  const elbow = [0, broad && !rolled ? 0.05 : 0.046, broad && !rolled ? 0.056 : 0.052, -0.005, 0.92]
   const bell = (t) => Math.exp(-t * t)
   // Bow the outside of the sleeve over the biceps. The heavier cloth
   // hangs low at the back and gathers diagonally on the inside of the arm.
@@ -733,8 +735,7 @@ export function sleeve(b, d, fore, side) {
   }
   b.kind = stuff
   if (!fore) {
-    const breadth = (fine ? 0.071 : blouse ? 0.071 : coat ? 0.069 : 0.06) + (padded ? 0.008 : 0)
-    const head = wing ? [0.241, 0.059, 0.064, 0, 0.64] : [0.241, breadth * 0.94, breadth * 1.06]
+    const breadth = (fine ? 0.065 : blouse ? 0.065 : coat ? 0.061 : 0.056) + (padded ? 0.008 : 0)
     const roll = [0.057, 0.054, 0.06, -0.002, 0.65]
     const rows = [rolled ? roll : elbow]
     if (!rolled) {
@@ -742,28 +743,21 @@ export function sleeve(b, d, fore, side) {
       rows.push([0.045, 0.051, 0.056, -0.001, 0.8])
     }
     if (blouse && folds) {
-      rows.push(
-        [0.069, breadth * 0.91, breadth * 1.02, 0.003],
-        [0.078, breadth * 0.94, breadth * 1.05, 0.003, 1.06],
-        [0.089, breadth * 0.88, breadth * 0.97, 0.003, 0.75],
-        [0.1, breadth * 0.94, breadth * 1.04, 0.005],
-      )
+      rows.push([0.069, breadth * 0.9, breadth * 1.01, 0.003], [0.087, breadth * 0.92, breadth * 1.03, 0.003])
     } else rows.push([0.067, breadth * 0.79, breadth * 0.91, 0.001], [0.087, breadth * 0.89, breadth, 0.004])
     rows.push(
       [0.121, breadth * 0.938, breadth * 1.04, 0.006],
       [0.163, breadth, breadth * 1.11, 0.007],
       [0.199, breadth * 0.994, breadth * 1.09, 0.005],
-      [0.222, breadth * (wing ? 0.9 : 0.95), breadth * (wing ? 1 : 1.07), 0.003, wing ? 0.9 : 1],
-      head,
+      [0.241, breadth * 0.985, breadth * 1.075, 0.002],
+      // The head is set into the armhole and follows the slope of the shoulder.
+      [0.272, breadth * 0.985, breadth * 1.07],
+      [0.299, breadth * 0.95, breadth * 1.02],
+      [0.322, breadth * 0.84, breadth * 0.92],
+      [0.341, breadth * 0.62, breadth * 0.71],
+      [0.353, breadth * 0.33, breadth * 0.4],
+      [0.357, 0],
     )
-    if (!wing)
-      rows.push(
-        [0.278, breadth * 1.03, breadth * 1.12],
-        [0.308, breadth * 1.025, breadth * 1.09],
-        [0.333, breadth * 0.866, breadth * 0.96],
-        [0.352, breadth * 0.59, breadth * 0.71],
-        [0.365, 0],
-      )
     const at = panel(rows, color, blouse ? 0.056 : fine ? 0.011 : 0.032)
     if (fine) {
       // Velvet panes twist as they rise. Use every row of the puff beneath
@@ -788,32 +782,32 @@ export function sleeve(b, d, fore, side) {
       braid(at, 0.046, 0.006, trim, 0.0034)
     }
     if (wing) {
-      // Only the wing covers the shoulder. Turn its lower edge under to
-      // meet the gathered sleeve instead of nesting two shoulder caps.
+      // A wing: a stiffened welt sewn into the armhole that stands over the
+      // head of the sleeve, deepest at the outside and gone at the armpit.
       b.kind = fine ? K.velvet : K.cloth
-      const w = (fine ? 0.083 : 0.075) + (padded ? 0.009 : 0)
-      const cap = panel(
-        [
-          head,
-          [0.242, w * 0.96, w, 0, 0.54],
-          [0.246, w, w * 1.06, 0, 0.84],
-          [0.254, w, w * 1.07],
-          [0.268, w * 0.98, w * 1.05],
-          [0.298, w * 0.92, w],
-          [0.327, w * 0.79, w * 0.89],
-          [0.352, w * 0.57, w * 0.67],
-          [0.366, w * 0.34, w * 0.4],
-          [0.373, 0],
-        ],
-        body,
-      )
-      braid(cap, 0.251, 0.007, fine ? trim : tint(body, 0.56))
-      braid(cap, 0.264, 0.0023, fine ? trim : tint(body, 1.49))
+      const deep = fine ? 0.058 : jerkin ? 0.054 : 0.042
+      const lift = fine ? 0.72 : 0.5
+      const brim = [[0, -0.002, 0.35], [0.03, 0.009, 0.7], [0.1, 0.0125, 1.05], [0.3, 0.012, 1], [0.6, 0.009, 1], [0.85, 0.0045, 0.94], [1, 0, 0.7]]
+      const cap = (u, j, pad = 0) => {
+        const a = mix(-1.95, 1.95, u) + (side * PI) / 2
+        const reach = sin(PI * u) ** 1.15
+        const [v, off, l] = brim[j]
+        const p = at(a, 0.345 - deep * reach * (1 - v) - 0.012 * (1 - reach), 0.002 + off * lift * (0.1 + 0.9 * reach) + pad)
+        p[3] *= l
+        return p
+      }
+      sheet(b, 28, brim.length - 1, (u, v, i, j) => cap(u, j), body)
+      const bind = (v0, v1, col) =>
+        sheet(b, 28, 1, (u, v) => {
+          const [p, q] = [cap(u, 2, 0.0014), cap(u, 3, 0.0014)], t = mix(v0, v1, v)
+          return p.map((n, k) => mix(n, q[k], t))
+        }, col)
+      bind(0.05, 0.55, fine ? trim : tint(body, 0.62))
       if (fine) {
         b.kind = K.metal
-        for (let i = 0; i < 8; i++) {
-          const [x, y, z] = cap((tau * i) / 8 + side * 0.12, 0.275, 0.001)
-          b.ball(x, y, z, 0.0085, 0.0085, 0.0085, gold, null, 6)
+        for (let i = 1; i < 8; i++) {
+          const [x, y, z] = cap(i / 8, 4, 0.002)
+          b.ball(x, y, z, 0.006, 0.006, 0.006, gold, null, 6)
         }
       }
       b.kind = stuff
@@ -857,8 +851,8 @@ export function sleeve(b, d, fore, side) {
       d.skin,
     )
   } else {
-    const wrist = [coat ? -0.166 : -0.207, broad ? 0.046 : 0.035, broad ? 0.051 : 0.039, 0, 0.79]
-    const w = broad ? 0.066 : 0.052
+    const wrist = [coat ? -0.166 : -0.207, broad ? 0.043 : 0.035, broad ? 0.048 : 0.039, 0, 0.79]
+    const w = broad ? 0.057 : 0.0475
     const rows = [wrist]
     if (!coat) {
       if (folds) rows.push([-0.196, w * 0.82, w * 0.9], [-0.184, w * 0.76, w * 0.84, 0, 0.76])
@@ -1145,13 +1139,13 @@ export function hose(b, d, side) {
 // must pass through the bodice so the camera never sees into the waist.
 function waistband(b, at, color, pad) {
   const steps = [
-    [0.059, -0.008, 0.68],
-    [0.056, pad - 0.003, 0.81],
-    [0.059, pad, 1],
-    [0.081, pad, 1],
-    [0.094, pad, 1],
-    [0.098, pad - 0.003, 1.1],
-    [0.099, -0.044, 0.85],
+    [0.064, -0.008, 0.55],
+    [0.0625, pad - 0.003, 0.75],
+    [0.066, pad, 1],
+    [0.08, pad + 0.001, 1.03],
+    [0.092, pad, 1],
+    [0.0955, pad - 0.003, 1.06],
+    [0.0965, -0.044, 0.8],
   ]
   sheet(
     b,
@@ -1205,7 +1199,7 @@ function apron(b, d, at, hem) {
   // Keep a separate UV island for the loose apron, including patch and thread.
   // The band and ties remain fixed to the garment underneath.
   for (let i = from; i < uv.length; i += 2) uv[i] += 2
-  waistband(b, at, hide ? leather : cloth, 0.025)
+  waistband(b, at, hide ? leather : cloth, d.female ? 0.012 : 0.02)
   if (hide) {
     const z = at(0, 0.076, 0.031)[2]
     b.kind = K.metal
@@ -1244,25 +1238,35 @@ export function skirt(b, d) {
     if (coat) {
       // The skirts stand clear of full breeches, which would push through.
       const full = { loose: 1.2, trunk: 1.12, canions: 1.08 }[d.breeches] || 1
-      coatSurface = pattern(
+      const plain = pattern(
         [
-          [-0.286, 0.26 * full, 0.211 * full, 0, 0.79],
+          [-0.286, 0.26 * full, 0.211 * full, 0, 0.94],
           [-0.089, 0.225 * full, 0.17 * full],
-          [0.023, 0.224 * mix(1, full, 0.6), 0.156 * mix(1, full, 0.6)],
-          [0.088, 0.163, 0.116, 0, 0.68],
+          [0.023, 0.216 * mix(1, full, 0.6), 0.15 * mix(1, full, 0.6)],
+          [0.088, 0.163, 0.116, 0, 0.8],
         ],
-        14,
-        0.021,
+        0,
+        0,
         phase,
         d.wear,
       )
+      // Pleated into the waist at the sides and behind.
+      const fold = hanging('gown', { flip: d.seed % 2 > 0 })
+      coatSurface = (a, y, pad = 0) => {
+        const u = (((a / tau) % 1) + 1) % 1, down = (0.088 - y) / 0.374
+        const [out, , light] = fold(u, 0.62 * down)
+        const some = 0.5 * MathUtils.smoothstep(sin(PI * u), 0.15, 0.6)
+        const p = plain(a, y, pad + out * some)
+        p[3] *= mix(1, mix(0.3, 1.1, light), 0.75 * min(1, 2 * some))
+        return p
+      }
       const pt = (u, v, pad = 0) => {
         const slit = 0.036 + 0.45 * (1 - v) ** 1.47
         return coatSurface(mix(slit, tau - slit, u), mix(-0.278, 0.088, v), pad)
       }
-      sheet(b, 60, 8, (u, v) => pt(u, v), body)
-      sheet(b, 60, 1, (u, v) => pt(u, 0.016 + 0.038 * v, 0.003), tint(body, 0.52))
-      for (let s of [0, 0.983]) sheet(b, 3, 8, (u, v) => pt(s + 0.017 * u, v, 0.004), sleeve)
+      sheet(b, 88, 10, (u, v) => pt(u, v), body)
+      sheet(b, 88, 1, (u, v) => pt(u, 0.016 + 0.038 * v, 0.003), tint(body, 0.52))
+      for (let s of [0, 0.983]) sheet(b, 3, 10, (u, v) => pt(s + 0.017 * u, v, 0.004), sleeve)
     }
     if (d.apron !== 'none') {
       const at = pattern(
@@ -1307,18 +1311,40 @@ export function skirt(b, d) {
   ]
   const covered = d.apron !== 'none'
   const cloth = covered && gown ? body : skirtColor
-  const at = cut(b, d, profile, cloth, 21, covered ? 0.031 : 0.045, 92)
+  // The cloth is pleated into the band and falls in folds of its own.
+  const fold = hanging('skirt', { closed: true, turn: phase * 1.7, flip: d.seed % 2 > 0 })
+  const plain = pattern(profile, 0, 0, phase, d.wear)
+  const top = profile.at(-1)[0], size = width / 0.346
+  const at = (a, y, pad = 0) => {
+    const [out, round, light] = fold(a / tau, (top - y) / (top - hem))
+    const p = plain(a, y, pad + out * size)
+    const s = size * round / max(0.1, Math.hypot(p[0], p[2]))
+    p[0] += p[2] * s
+    p[2] -= p[0] * s
+    p[3] *= mix(0.18, 1.1, light)
+    return p
+  }
+  // An apron or an overskirt bridges the folds beneath it instead of following
+  // each one.
+  const bridge = (a, y, pad = 0) => {
+    let out = -1
+    for (let k = -5; k <= 5; k++) out = max(out, fold(a / tau + 0.0085 * k, (top - y) / (top - hem))[0] - 0.00045 * k * k)
+    const p = plain(a, y, pad + (out + 0.002) * size)
+    return p
+  }
+  const columns = 120, rows = 20
+  sheet(b, columns, rows, (u, v) => at(u * tau, mix(hem, top, v)), cloth, { wrap: true })
   // Align the woven borders to the pleats so their edges follow the cloth.
   for (const [y, width, color] of [
     [0.043, 0.028, tint(skirtColor, 0.59)],
     [0.074, 0.009, tint(skirtColor, 1.39)],
   ]) {
-    const half = gown && !covered ? 8 : 46
+    const half = gown && !covered ? 10 : columns / 2
     sheet(
       b,
       half * 2,
       1,
-      (u, v) => at(((2 * u - 1) * tau * half) / 92, hem + y + (v - 0.5) * width, 0.005),
+      (u, v) => at(((2 * u - 1) * tau * half) / columns, hem + y + (v - 0.5) * width, 0.005),
       gown ? trim : color,
     )
   }
@@ -1328,10 +1354,15 @@ export function skirt(b, d) {
     // The overskirt opens to show the decorated forepart of the petticoat.
     function over(u, v, off = 0) {
       const aperture = 0.47 * (1 - v) + 0.094
-      return at(mix(aperture, tau - aperture, u), mix(hem + 0.023, 0.079, v), 0.016 + off)
+      const a = mix(aperture, tau - aperture, u), y = mix(hem + 0.023, 0.079, v), down = (top - y) / (top - hem)
+      // It lies over the folds beneath and has some of its own.
+      const [own, , light] = fold(a / tau + 0.37, down)
+      const p = bridge(a, y, 0.007 + (0.02 + 0.6 * own) * size * min(1, 5 * down) + off)
+      p[3] *= mix(0.35, 1.08, light)
+      return p
     }
-    sheet(b, 92, 40, (u, v) => over(u, v), body)
-    for (let s of [0, 0.981]) sheet(b, 3, 40, (u, v) => over(s + u * 0.019, v, 0.008), trim)
+    sheet(b, 112, 26, (u, v) => over(u, v), body)
+    for (let s of [0, 0.981]) sheet(b, 3, 26, (u, v) => over(s + u * 0.019, v, 0.005), trim)
     for (let j = 0; j < 5; j++) {
       const y = hem + 0.16 + 0.129 * j,
         span = 0.14 - 0.018 * j
@@ -1342,8 +1373,8 @@ export function skirt(b, d) {
     }
   }
   b.kind = gown ? K.velvet : K.cloth
-  if (covered) apron(b, d, at, hem + 0.103)
-  else waistband(b, at, lerp(body, trim, 0.27), gown ? 0.03 : 0.013)
+  if (covered) apron(b, d, bridge, hem + 0.103)
+  else waistband(b, at, lerp(body, trim, 0.27), gown ? 0.016 : 0.01)
   // A woman's knife, purse or keys hang from her girdle over the skirt.
   gear(b, { ...d, gear: d.gear ?? 'none' }, (a, y, pad = 0) => at(a, y, pad + 0.03), 0.07)
   return profile

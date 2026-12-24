@@ -126,14 +126,14 @@ ${fabricFragment}   float relief=0.;
    // Grime at the hems, cuffs and knees and splashed up from the street.
    // Sun and washing pale the shoulders. All of it in proportion to wear.
    float wear=vWorn.x;
-   float ground=1.-smoothstep(.04,.5,fabric.y);
-   float blot=smoothstep(.25,.8,clothNoise(fabric.xz*34.+fabric.y*vec2(22.,47.)))*(.7+.3*clothNoise(fabric.xy*160.));
+   float ground=1.-smoothstep(.02,.36,fabric.y);
+   float blot=.5+.3*clothNoise(vec2((fabric.x+fabric.z)*90.,fabric.y*55.))*(.4+.6*clothNoise(fabric.xy*230.+fabric.z*140.));
    float soil=wear*textile*clamp(vWorn.y+.6*ground,0.,1.)*blot;
    // A worn garment is grubby all over in broad patches, not only at the hems.
    float grime=wear*wear*textile*smoothstep(.3,.75,clothNoise(fabric.xy*7.+fabric.z*5.));
    // Dust and mud: a little lighter than dark cloth, darker than pale.
    vec3 dirt=mix(diffuseColor.rgb*.62,vec3(.27,.22,.16),.55);
-   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,min(1.,.85*soil+.45*grime));
+   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,min(1.,.72*soil+.16*grime));
    float grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));
    float sun=wear*woven*(.12+.5*smoothstep(.35,.95,rest.y)*smoothstep(1.05,1.3,fabric.y));
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey)*1.08+.015,.42*sun);
@@ -883,7 +883,7 @@ export function creases(name, g, pos, first) {
 }
 
 export function tailor(d, shape) {
-  const { breadth, bulk, waist, hipSpan, arm, leg, torso, hatSize, calfScale, compact } = shape
+  const { breadth, bulk, waist, hipSpan, arm, leg, torso, hatSize, hatWidth = hatSize, hatBack = hatSize, calfScale, compact } = shape
   const slide = (a, b, t) => lerp(a, b, T.MathUtils.smoothstep(t, 0, 1))
   return function fit(name, g, pos, first) {
     const { pos: q, norm: n } = g
@@ -918,13 +918,15 @@ export function tailor(d, shape) {
           // the waist and belly beneath, so below the chest it takes the
           // figure's widest measure instead.
           if (y < 0.36 && g.uv[(2 * k) / 3 + 1] > outerMark - 0.5) {
-            const t = 1 - T.MathUtils.smoothstep(y, 0.2, 0.36)
+            const t = 1 - T.MathUtils.smoothstep(y, 0.02, 0.36)
             xScale = lerp(xScale, max(1, breadth, hipSpan), t)
             zScale = lerp(zScale, max(1, bulk, hipSpan), t)
           }
         }
       } else if (name === 'Head') {
-        xScale = yScale = zScale = hatSize
+        xScale = hatWidth
+        yScale = hatSize
+        zScale = z < 0 ? hatBack : hatSize
       } else if (name === 'Wrist') {
         xScale = zScale = 1 + d.limbs * 0.102 + compact * 0.35
       } else if (name === 'Shoulder' || name === 'Elbow') {
@@ -1030,11 +1032,13 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   // give a child any height, even before the body has been refitted.
   d.neckScale = 1 + youth * T.MathUtils.clamp(0.4 * (headSize - 1.48), -0.22, 0.055)
   d.neckWidth = 1 + 0.075 * d.weight + 0.37 * traits.faceBreadth + 0.27 * traits.jawAngle - (female ? 0.04 : 0)
-  const hatSize = headSize * (1 + 0.21 * traits.faceBreadth + 0.3 * traits.crownWidth)
+  // A hat is as wide as the head it is made for (portrait.js, warp).
+  const hatSize = headSize * (1 + 0.1 * traits.faceBreadth + 0.15 * traits.crownWidth)
+  const hatWidth = headSize * (1 + 0.25 * traits.faceBreadth + traits.crownWidth)
   // Will can be wet through while everybody round him is dry, so his cloth,
   // skin and hair are his own.
   const mats = will ? { base: materials.base, damp: { value: new T.Vector4() } } : materials
-  const costume = rig(root, tailor(d, { ...measurements, hatSize }), will ? ownDress(mats.damp) : dressMaterial)
+  const costume = rig(root, tailor(d, { ...measurements, hatSize, hatWidth, hatBack: hatSize * (1 + max(0, traits.skull || 0)) }), will ? ownDress(mats.damp) : dressMaterial)
   const { part, blend, foldsAt, finish } = costume
   const hips = part(root, 0, hip, 0, 'Hips', (b) => {
     if (d.outfit === 'shirt') b.ball(0, 0.004, 0, 0.312, 0.184, 0.154, colors[2])
@@ -1078,6 +1082,8 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   blend(spine, head, (y, x, kind) =>
     kind === kinds.skin ? T.MathUtils.smoothstep(y - head.position.y, -0.08, 0.009) : 0,
   )
+  // The cape of a hood lies on the shoulders and stays there.
+  if (['hood', 'rail', 'mantle'].includes(d.hat)) blend(head, spine, (y) => T.MathUtils.smoothstep(-y, 0.02, 0.1))
   const face = group(head)
   face.scale.set(0.513 * headSize, 0.54 * headSize, 0.527 * headSize)
   yield

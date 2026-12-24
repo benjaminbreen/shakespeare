@@ -6,6 +6,7 @@
 import { tau, tint } from './geometry.js'
 import { sheet, rings, sweep } from './sculpt.js'
 import { kinds as K } from './surface.js'
+import { hanging } from './folds.js'
 
 const { sin, cos, abs, max, min, PI } = Math
 const both = [-1, 1]
@@ -29,6 +30,20 @@ function lookup(rows, y) {
     [k, u, w] = rows[i + 1]
   const t = max(0, min(1, (y - h) / (k - h)))
   return [mix(x, u, t), mix(z, w, t)]
+}
+
+// The same rows joined by a smooth curve, so that no corner shows.
+function curved(rows, y) {
+  let i = 0
+  while (i < rows.length - 2 && rows[i + 1][0] > y) i++
+  const at = (k) => rows[max(0, min(rows.length - 1, k))]
+  const A = at(i - 1), B = at(i), C = at(i + 1), D = at(i + 2)
+  const h = C[0] - B[0], t = max(0, min(1, (y - B[0]) / h)), t2 = t * t, t3 = t2 * t
+  return [1, 2].map((c) => {
+    const m0 = i ? ((C[c] - A[c]) / (C[0] - A[0])) * h : C[c] - B[c]
+    const m1 = D === C ? C[c] - B[c] : ((D[c] - B[c]) / (D[0] - B[0])) * h
+    return (2 * t3 - 3 * t2 + 1) * B[c] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * C[c] + (t3 - t2) * m1
+  })
 }
 
 // Outer layers carry a mark in their texture coordinates (v moved up by
@@ -78,91 +93,103 @@ export function beneath(d, skirt) {
 export function cloak(b, d, at, long, money = 1, under = beneath(d)) {
   marked(b, () => drawCloak(b, d, at, long, money, under))
 }
+// Move a point of the plain shape by one of the simulated folds: out from the
+// body and round it.
+function crease(p, [out, round, light], size, lift = 0, dark = 0.18) {
+  const r = max(0.08, Math.hypot(p[0], p[2])), o = (out * size + lift) / r, t = (round * size) / r
+  return [p[0] * (1 + o) + p[2] * t, p[1], p[2] * (1 + o) - p[0] * t, mix(dark, 1.1, light)]
+}
 function drawCloak(b, d, at, long, money, under) {
   const color = d.outerColor
   const hem = long ? (d.female ? under[0][0] + 0.38 : -0.5) - 0.04 * abs(sin(d.seed)) : -0.035 - 0.05 * abs(sin(d.seed * 3))
-  const phase = d.seed * 0.37
   // Below the shoulders the cloak is an ellipse, deeper behind than in
-  // front, and never closer to the body than the garment beneath.
-  const rows = [
-    [0.49, 0.245, 0.14],
-    [0.462, 0.3, 0.162],
-    [0.43, 0.318, 0.172],
-    [0.36, 0.335, 0.18],
-    [0.2, 0.345, 0.19],
-    [0.0, 0.35, 0.2],
-    [-0.25, 0.356, 0.212],
-    [-0.55, 0.363, 0.226],
-    [-0.9, 0.375, 0.245],
-  ].map(([y, x, z]) => {
+  // front, and never closer to the body than the garment beneath. A short one
+  // lies on the back, behind the arms, and need not go round them.
+  const rows = (long
+    ? [
+        [0.49, 0.246, 0.134],
+        [0.462, 0.288, 0.155],
+        [0.43, 0.299, 0.167],
+        [0.36, 0.307, 0.178],
+        [0.2, 0.327, 0.19],
+        [0.0, 0.346, 0.2],
+        [-0.25, 0.352, 0.212],
+        [-0.55, 0.36, 0.226],
+        [-0.9, 0.372, 0.245],
+      ]
+    : [
+        [0.49, 0.244, 0.134],
+        [0.462, 0.28, 0.153],
+        [0.43, 0.292, 0.168],
+        [0.36, 0.3, 0.196],
+        [0.2, 0.312, 0.226],
+        [0.0, 0.322, 0.25],
+        [-0.3, 0.336, 0.268],
+      ]).map(([y, x, z]) => {
     // A long cloak stands off the arms hanging inside it.
     if (long && y < 0.4) {
-      x += d.outfit === 'coat' || d.outfit === 'gown' ? 0.03 : 0.015
+      x += (d.outfit === 'coat' || d.outfit === 'gown' ? 0.02 : 0.005) * ramp(0.4 - y, 0, 0.2)
       // Most room at the hands, which swing a little forward inside.
       z += y < 0.2 ? 0.065 : 0.045
     }
     // Clear the full head of a sleeve: a gentleman's wings, a gown's puffs.
-    if (y > 0.4) {
-      const puff = d.outfit === 'gown' ? 0.045 : d.outfit === 'velvet' ? (long ? 0.045 : 0.035) : d.outfit === 'coat' ? 0.022 : 0.008
-      x += y > 0.48 ? 0.56 * puff : puff
-    }
+    const puff = d.outfit === 'gown' ? 0.03 : d.outfit === 'velvet' ? 0.018 : d.outfit === 'coat' ? 0.012 : 0.004
+    if (y > 0.15) x += puff * (y > 0.48 ? 0.56 : ramp(y, 0.18, 0.42))
     if (y > 0.15) return [y, x, z]
     const [X, Z] = lookup(under.slice().reverse(), max(under[0][0], min(y, under.at(-1)[0])))
-    return [y, max(x, X), max(z, Z)]
+    return [y, max(x, long ? X : 0), max(z, Z)]
   })
   const top = neckline(d)
   // A long cloak hangs over the arms, so its section is squarer than an
   // ellipse: full at the sides, where the elbows and hands move inside it.
-  const round = long ? (c) => Math.sign(c) * abs(c) ** 0.6 : (c) => Math.sign(c) * abs(c) ** 0.85
+  const round = long ? (c) => Math.sign(c) * abs(c) ** 0.7 : (c) => Math.sign(c) * abs(c) ** 0.9
   const carrying = long && ['basket', 'pail', 'lantern', 'book', 'bundle', 'bowl'].includes(d.carry)
   const leaning = long && ['stick', 'staff', 'crutch', 'bill'].includes(d.aid)
+  const fold = hanging('cloak', { flip: d.seed % 2 > 0 })
   // The hem falls 0.29 below the height named, past the shoulder cape.
   const span = 0.29 + (top - hem)
-  function point(u, v, pad = 0) {
+  function point(u, down, pad = 0) {
     // v runs from the neck to the hem, u from one front edge round the back.
+    // More rows go to the shoulders, where the cloth turns.
+    const v = down ** 1.5
     const y = top - v * span + 0.012 * (1 - abs(2 * u - 1)) * v
     // A long cloak closes over the arms. A short one is worn back on the
     // shoulders, its fronts falling behind the arms so the sleeves show.
-    const opening = long ? mix(0.16, 0.42, ramp(v, 0, 0.35)) : mix(0.16, 1.72, ramp(v, 0.05, 0.45))
+    const opening = long ? mix(0.16, 0.42, ramp(v, 0, 0.35)) : mix(0.3, 2.06, ramp(top - y, 0.01, 0.27))
     // A long cloak parts on the side where the arm comes forward to carry.
     const parted = carrying ? opening + 0.75 * ramp(v, 0.12, 0.4) : opening
     const partedRight = leaning ? opening + 0.6 * ramp(v, 0.12, 0.4) : opening
     const a = mix(partedRight, tau - parted, u)
-    const fold = sin(9 * a + phase + 2 * v) * ramp(v, 0.15, 1)
     const back = max(0, -cos(a))
+    let p
     if (y > 0.49) {
       // Lie on the shoulders, blending from the bodice into the cloak shape.
       const t = ramp(y, 0.49, top)
       // Stand off over the head of the sleeve, fuller on a woman's smock.
       // Wider over a gentleman's shoulder wings or a gown's puffed sleeve heads.
       const over =
-        (d.female ? (d.outfit === 'gown' ? 0.065 : 0.05) : d.outfit === 'velvet' ? 0.055 : d.outfit === 'coat' ? 0.028 : 0.016) *
+        (d.female ? (d.outfit === 'gown' ? 0.055 : 0.036) : d.outfit === 'velvet' ? 0.05 : d.outfit === 'coat' ? 0.022 : 0.014) *
         sin(a) ** 2
       const [x0, , z0] = at(a, y, 0.008 + 0.012 * (1 - t) + over + pad)
       const [X, Z] = lookup(rows, 0.49)
       const x1 = (X + pad) * round(sin(a)),
         z1 = (Z * (1 + 0.1 * back) + pad) * round(cos(a)) - 0.012
-      return [mix(x1, x0, t), y, mix(z1, z0, t), 0.9 + 0.1 * t]
+      p = [mix(x1, x0, t), y, mix(z1, z0, t)]
+    } else {
+      const [X, Z] = curved(rows, y)
+      p = [(X + pad) * round(sin(a)), y, (Z * (1 + 0.12 * back) + pad) * round(cos(a)) - 0.012]
     }
-    const [X, Z] = lookup(rows, y)
-    // Folds stand out from the clearance, never in towards the body. A
-    // short cloak stands a little further off, clear of the swinging elbow.
-    const r = (1 + 0.02 * (fold + 1)) * (long ? 1 : 1 + 0.09 * ramp(0.43 - y, 0, 0.15) + 0.03 * ramp(0.1 - y, 0, 0.2))
-    return [
-      (X * r + pad) * round(sin(a)),
-      y,
-      (Z * (1 + 0.12 * back) * r + pad) * round(cos(a)) - 0.012,
-      0.82 + 0.15 * fold + 0.06 * back,
-    ]
+    // The folds stand out from the clearance over the arms.
+    return crease(p, fold(u, v), long ? 1 : 0.85, (long ? 0.018 : 0.012) * ramp(v, 0.08, 0.5))
   }
   b.kind = money >= 3 ? K.velvet : K.cloth
-  const n = long ? 22 : 14
-  sheet(b, 72, n, (u, v) => point(u, v), color, outward)
+  const n = long ? 27 : 22
+  sheet(b, 104, n, (u, v) => point(u, v), color, outward)
   // Edges turned back on the inside, or guarded with braid on a rich cloak.
-  const edge = money >= 3 ? d.colors[3] : tint(color, 0.7)
-  for (const s of [0, 0.985]) sheet(b, 1, n, (u, v) => point(s + 0.015 * u, v, 0.003), edge, outward)
-  for (const v of money >= 3 ? [0.985, 0.94] : [0.985])
-    sheet(b, 72, 1, (u, f) => point(u, v + 0.012 * f, 0.003), edge, outward)
+  const edge = money >= 3 ? d.colors[3] : tint(color, 0.8)
+  for (const s of [0, 0.985]) sheet(b, 2, n, (u, v) => point(s + 0.015 * u, v, 0.0025), edge, outward)
+  for (const v of money >= 3 ? [0.99, 0.96] : [0.99])
+    sheet(b, 104, 1, (u, f) => point(u, v + 0.009 * f, 0.0025), edge, outward)
   // A standing collar would push through the outer turn of a ruff.
   if (!pleated(d))
     rings(
@@ -179,7 +206,7 @@ function drawCloak(b, d, at, long, money, under) {
   // Cord ties at the throat.
   b.kind = K.cloth
   for (const s of both) {
-    const [x, y, z] = point(s < 0 ? 0.003 : 0.997, 0.04, 0.004)
+    const [x, y, z] = point(s < 0 ? 0.003 : 0.997, 0.117, 0.004)
     sweep(
       b,
       [
@@ -208,12 +235,14 @@ function drawGown(b, d, at, skirt, money) {
   // cloth of the gown's own colour, or fur on a rich man's black gown.
   const facing = d.facing ?? (d.rank === 'clergy' ? 0x232026 : money >= 3 && dark(color) ? 0x4a3727 : tint(color, 0.66))
   const hem = female ? skirt[0][0] - 0.004 : -0.78
-  const phase = d.seed * 0.53
   const chest = 0.34
+  // The cloth is gathered into a yoke behind the shoulders and falls from it
+  // in deep folds. The fronts hang plain.
+  const yoke = female ? 0.4 : 0.45
+  const fold = hanging('gown', { flip: d.seed % 2 > 0 })
   function shell(a, y, pad = 0) {
-    if (y >= chest) return at(a, y, 0.02 + 0.012 * ramp(y, 0.5, chest) + pad)
-    const [x0, , z0] = at(a, chest, 0.032)
-    const fold = sin(11 * a + phase + 6 * y) * ramp(-y, -0.2, 0.5)
+    if (y >= chest) return at(a, y, 0.016 + 0.014 * ramp(y, 0.5, chest) + pad)
+    const [x0, , z0] = at(a, chest, 0.03)
     if (female) {
       // Out over the hips of the petticoat beneath.
       const [X, Z] = lookup(skirt.slice().reverse(), min(y, skirt.at(-1)[0]))
@@ -221,99 +250,125 @@ function drawGown(b, d, at, skirt, money) {
       const sx = sin(a),
         cz = cos(a)
       // Clear the petticoat's pleats, which stand out up to 0.045.
-      const x1 = (X + 0.055) * sx * (1 + 0.03 * (fold + 1)),
-        z1 = (Z + 0.055) * cz * (1 + 0.03 * (fold + 1))
-      return [mix(x0, x1, t) + pad * sx, y, mix(z0, z1, t) + pad * cz, 0.85 + 0.15 * fold]
+      return [mix(x0, (X + 0.05) * sx, t) + pad * sx, y, mix(z0, (Z + 0.05) * cz, t) + pad * cz, 1]
     }
     // A man's gown hangs from the shoulders and flares a little to the hem,
-    // fullest behind, clear of the breeches beneath.
+    // fullest behind, clear of the breeches beneath. The arms come out of it
+    // and lie against its sides.
     const [X, Z] = lookup(beneath(d).slice().reverse(), max(-0.44, min(y, 0.1)))
-    const flare = ramp(y, chest, -0.05)
-    const spread = 0.06 * flare + 0.09 * ramp(y, -0.05, hem)
-    const r = 1 + 0.03 * (fold + 1)
-    const len0 = Math.hypot(x0, z0) || 1
-    const need = Math.hypot(X * sin(a), Z * cos(a)) - len0
-    // Room at the hips for the purse, penner or knife at the belt.
-    const belt = 0.03 * sin(a) ** 2 * ramp(y, -0.3, -0.12) * ramp(y, 0.2, 0.05)
-    const grow = max(spread, need * flare) + belt
-    return [
-      (x0 + ((grow + pad) * x0) / len0) * r,
-      y,
-      (z0 + ((grow * (cos(a) < 0 ? 1.3 : 1) + pad) * z0) / len0) * r,
-      0.84 + 0.14 * fold,
-    ]
+    const side = sin(a) ** 2, r0 = Math.hypot(x0, z0) || 1
+    const need = Math.hypot((X - 0.012) * sin(a), Z * cos(a)) - r0
+    const spread = 0.13 * ramp(y, chest, hem) + 0.02 * (1 - side) * ramp(y, chest, 0)
+    const grow = max(spread, need * ramp(y, 0.16, -0.08))
+    return [x0 + ((grow + pad) * x0) / r0, y, z0 + ((grow * (cos(a) < 0 ? 1.2 : 1) + pad) * z0) / r0, 1]
   }
   const top = neckline(d)
   const point = (u, v, pad = 0) => {
     const y = mix(top, hem, v)
     // A small boy's long coat is closed to the hem, and so is a friar's gown.
-    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : (d.age ?? 30) < 7 || d.closed ? 0.05 : mix(0.22, 0.52, ramp(v, 0.1, 1))
-    return shell(mix(opening, tau - opening, u), y, pad)
+    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : (d.age ?? 30) < 7 || d.closed ? 0.05 : mix(0.22, 0.46, ramp(v, 0.1, 1))
+    const a = mix(opening, tau - opening, u), p = shell(a, y, pad)
+    if (y > yoke) return p
+    // The arms press the folds flat at the sides.
+    const pressed = sin(a) ** 4 * ramp(y, 0.42, 0.3) * ramp(y, -0.25, -0.1)
+    const down = (yoke - y) / (yoke - hem)
+    return crease(p, fold(u, down), (female ? 0.85 : 1) * (1 - 0.65 * pressed), 0.012 * ramp(down, 0.1, 0.5) * (1 - pressed))
   }
   b.kind = money >= 3 && !female ? K.velvet : K.cloth
-  sheet(b, 84, 28, (u, v) => point(u, v), color, outward)
+  sheet(b, 112, 30, (u, v) => point(u, v), color, outward)
   // Turned-back fronts and the hem.
-  b.kind = money >= 3 ? K.velvet : K.cloth
+  b.kind = K.cloth
   // Broad where it turns back below the collar, narrowing to a hand's
   // breadth down the front.
-  const width = (v) => (female ? 0.022 : mix(0.05, 0.022, ramp(v, 0.05, 0.35)))
-  sheet(b, 2, 28, (u, v) => point(width(v) * u, v, 0.004), facing, outward)
-  sheet(b, 2, 28, (u, v) => point(1 - width(v) + width(v) * u, v, 0.004), facing, outward)
-  sheet(b, 84, 1, (u, f) => point(u, 0.988 + 0.012 * f, 0.003), facing, outward)
-  // A broad collar lying on the shoulders.
+  const width = (v) => (female ? 0.022 : mix(0.052, 0.026, ramp(v, 0.05, 0.35)))
+  // The facing is thick, and rolls over at its inner edge.
+  const roll = (u) => 0.0035 + 0.007 * sin(PI * u) ** 0.6
+  for (const s of [0, 1])
+    sheet(b, 5, 30, (u, v) => point(s ? 1 - width(v) * (1 - u) : width(v) * u, v, roll(u)), facing, outward)
+  sheet(b, 112, 2, (u, f) => point(u, 0.982 + 0.018 * f, 0.003 + 0.003 * sin(PI * f)), facing, outward)
+  // A flat collar turned down on the shoulders, square behind.
   sheet(
     b,
-    48,
-    4,
+    56,
+    6,
     (u, v) => {
       const a = mix(0.25, tau - 0.25, u)
-      const back = max(0, -cos(a))
-      const y = mix(top + 0.003, (female ? 0.5 : 0.455) - 0.02 * back, v)
-      return at(a, y, 0.028 + 0.006 * v)
+      const back = max(0, -cos(a)), corner = sin(PI * u) ** 0.4
+      const y = mix(top + 0.006, (female ? 0.507 : 0.478) - (female ? 0.02 : 0.042) * back ** 2, v * corner)
+      const p = at(a, y, 0.02 + 0.012 * sin(PI * min(1, v * 1.04)) ** 0.5 + 0.004 * v)
+      p[3] = 0.72 + 0.3 * sin(PI * v) ** 0.5
+      return p
     },
     facing,
     outward,
   )
 }
 
-// The upper sleeve of a gown, puffed over the shoulder. A man's gown also
-// has a long hanging sleeve behind the arm.
+// The upper sleeve of a gown, gathered into the armhole and open above the
+// elbow. A man's gown also has a long hanging sleeve behind the arm, which
+// goes on from it.
 export function gownSleeve(b, d, side, money = 2) {
   const color = d.outerColor
+  const facing = d.facing ?? (d.rank === 'clergy' ? 0x232026 : money >= 3 && dark(color) ? 0x4a3727 : tint(color, 0.66))
   b.kind = money >= 3 && !d.female ? K.velvet : K.cloth
-  // Wide enough to cover a full smock sleeve gathered beneath it.
-  const r = d.female ? 0.106 : 0.102
+  const r = d.female ? 0.088 : 0.084
+  const low = d.female ? -0.17 : -0.232
+  // Gathers at the head run down and open out. No two are the same width.
+  const gather = (a, y) => {
+    const n = sin(9 * a + d.seed + 0.9 * sin(3 * a + d.seed)) + 0.4 * sin(5 * a - d.seed)
+    return (n * 0.036 * ramp(y, 0.066, 0.04) * mix(1, 0.62, ramp(y, 0.03, low)))
+  }
+  const body = ([x, y, z, l], a) => {
+    const g = gather(a, y)
+    // The head slopes with the shoulder and tucks into the gown.
+    return [x * (1 + g) - side * 0.5 * max(0, y - 0.012), y - 0.012 * side * sin(a) * ramp(y, 0, low), z * (1 + g), l * (0.93 + 2.6 * g)]
+  }
   rings(
     b,
-    30,
+    44,
     [
-      [-0.2, r * 0.88, r * 0.93, 0, -0.004],
-      [-0.18, r * 0.95, r * 1.01, 0, -0.006],
-      [-0.09, r, r * 1.06, 0, -0.008],
-      [-0.01, r * 0.98, r * 1.05, 0, -0.006],
-      [0.04, r * 0.82, r * 0.88, 0, -0.004],
-      [0.062, r * 0.5, r * 0.55],
-      [0.07, 0],
+      [low + 0.05, r * 0.86, r * 0.9, 0, -0.006, 0.3],
+      [low + 0.004, r * 0.98, r * 1.03, 0, -0.006, 0.6],
+      [low, r * 1.01, r * 1.06, 0, -0.006, 0.9],
+      [low + 0.012, r * 1.02, r * 1.08, 0, -0.006],
+      [low * 0.62, r * 1.02, r * 1.09, 0, -0.007],
+      [low * 0.3, r * 1.01, r * 1.08, 0, -0.007],
+      [-0.012, r * 0.97, r * 1.05, 0, -0.006],
+      [0.016, r * 0.86, r * 0.96, 0, -0.004],
+      [0.036, r * 0.68, r * 0.78, 0, -0.002],
+      [0.05, r * 0.42, r * 0.5],
+      [0.056, 0],
     ],
     color,
-    ([x, y, z, l], a) => [x * (1 + 0.04 * sin(8 * a)), y, z * (1 + 0.04 * sin(8 * a)), l * (0.9 + 0.1 * sin(8 * a))],
+    body,
   )
+  // Its edge is guarded like the fronts.
+  const stuff = b.kind
+  b.kind = K.cloth
+  rings(b, 44, [0, 0.4, 1].map((t) => [low + 0.004 + 0.026 * t, r * 1.03 + 0.004 * sin(PI * t), r * 1.09 + 0.004 * sin(PI * t), 0, -0.006]), facing, body)
   if (d.female) return
   // The hanging sleeve: a flattened tube falling behind the arm to the
   // knee, with the arm passing out through a slit at the elbow.
+  b.kind = stuff
+  const long = 0.45
   rings(
     b,
-    16,
-    [
-      [-0.66, 0, 0, 0, -0.06],
-      [-0.65, 0.044, 0.02, 0, -0.06],
-      [-0.4, 0.048, 0.024, 0, -0.064],
-      [-0.2, 0.05, 0.026, 0, -0.07],
-      [-0.12, 0.052, 0.03, 0, -0.062],
-    ],
-    tint(color, 0.95),
-    ([x, y, z, l], a) => [x, y, z, l * (0.86 + 0.14 * cos(a))],
+    28,
+    [0, 0.012, 0.05, 0.2, 0.45, 0.7, 0.88, 1].map((t) => {
+      const w = t === 0 ? 0 : mix(0.052, 0.066, 1 - t) * (t < 0.02 ? 0.96 : 1)
+      return [low - long + (long + 0.05) * t, w, t === 0 ? 0 : mix(0.02, 0.034, t), 0, mix(-0.07, -0.058, t)]
+    }),
+    color,
+    ([x, y, z, l], a) => {
+      const f = sin(4 * a + d.seed + side + 5 * y) * ramp(y, low + 0.05, low - 0.12)
+      return [x * (1 + 0.08 * f) + side * 0.006, y, z + 0.007 * f, l * (0.92 + 0.12 * f)]
+    },
   )
+  b.kind = K.cloth
+  rings(b, 28, [0, 1].map((t) => [low - long + 0.012 + 0.022 * t, 0.0545, 0.023, 0, -0.07]), facing, ([x, y, z, l], a) => {
+    const f = sin(4 * a + d.seed + side + 5 * y)
+    return [x * (1 + 0.08 * f) + side * 0.006, y, z + 0.007 * f, l]
+  })
 }
 
 // A kerchief: a square of linen folded corner to corner, laid over the
@@ -321,23 +376,33 @@ export function gownSleeve(b, d, side, money = 2) {
 export function kerchief(b, at, d) {
   b.kind = K.linen
   const cloth = d.outdoor ? tint(d.colors[2], 1.24) : linen
+  const border = d.outdoor ? d.colors[3] : tint(cloth, 0.86)
   for (const side of both) {
+    // One end is laid over the other and pinned where they cross.
+    const over = side > 0 ? 0.006 : 0
     const point = (u, v, pad = 0) => {
-      const a = side * mix(0.17 + u * 1.1, 0.01 + 0.057 * u, v)
-      return at(a, mix(0.534 - 0.053 * u, 0.303 + 0.064 * u, v), 0.006 + 0.009 * sin(u * PI) + pad)
+      const a = side * mix(0.15 + 1.12 * u, -0.05 + 0.13 * u, v ** 1.15)
+      const y = mix(0.537 - 0.05 * u, 0.315 + 0.05 * u, v)
+      // Soft folds run with the edge and draw together at the pin.
+      const f = sin(PI * (3.1 * u + 0.25) + 0.7 * sin(5 * v))
+      const p = at(a, y, 0.01 + over + 0.0035 * f * sin(PI * min(1, u * 1.1)) + 0.004 * sin(PI * v) + pad)
+      p[3] = (p[3] ?? 1) * (0.93 + 0.1 * f)
+      return p
     }
-    sheet(b, 10, 8, (u, v) => point(u, v), cloth)
-    for (const t of [0.11, 0.23])
-      sheet(b, 1, 8, (u, v) => point(t + 0.023 * u, v, 0.001), d.outdoor ? d.colors[3] : tint(cloth, 0.86))
+    sheet(b, 16, 14, (u, v) => point(u, v), cloth, { reverse: side < 0 })
+    for (const t of d.outdoor ? [0.05, 0.14] : [0.02])
+      sheet(b, 2, 14, (u, v) => point(t + 0.034 * u, v, 0.0012), border, { reverse: side < 0 })
   }
   // Behind, the point of the fold falls between the shoulder blades.
   sheet(
     b,
-    16,
-    6,
+    28,
+    10,
     (u, v) => {
-      const a = PI + (2 * u - 1) * mix(1.3, 0.02, v)
-      return at(a, mix(0.535, 0.33, v), 0.007 + 0.004 * sin(PI * u))
+      const w = 2 * u - 1, f = sin(9 * w + 2 * v)
+      const p = at(PI + w * mix(1.88, 0.03, v ** 1.1), mix(0.537 - 0.05 * abs(w) ** 6, 0.335, v), 0.01 + 0.0025 * f * (1 - v) + 0.002 * sin(PI * v))
+      p[3] = (p[3] ?? 1) * (0.95 + 0.06 * f * (1 - v))
+      return p
     },
     cloth,
   )

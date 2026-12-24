@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { group, tau } from './geometry.js'
 import { random } from './random.js'
+import { bearingOf, boneAt, middle } from './skull.js'
 import { pitch, strands } from './strands.js'
 import { plaits, tresses } from './tresses.js'
 import { S } from '../settings.js'
@@ -378,20 +379,20 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
   const pos = fall.children[0].geometry.attributes.position
   grown?.(pos)
   pos.setUsage(T.DynamicDrawUsage)
-  // The wardrobe can put a cap on the existing figure at any time.
-  // Compress only the crown and let the loose ends keep moving below it.
+  // The wardrobe can put a cap on the existing figure at any time. Press the
+  // hair flat on the crown, within the block that hats are made on (caps.js),
+  // and let the loose ends keep moving below it.
+  const wide = 1 + 0.25 * (traits.faceBreadth || 0) + (traits.crownWidth || 0), deep = 1 + (traits.skull || 0)
   function tuckCrown(coords) {
     for (let k = 0; k < coords.length; k += 3) {
-      const x = coords[k],
-        y = coords[k + 1],
-        z = coords[k + 2] + 0.023
-      const w = ss((y - 0.085 - 0.29 * z) / 0.078)
-      const reach = Math.hypot(x / 0.196, z / 0.221)
-      const limit = 1 - 0.5 * ss((y - 0.254) / 0.16)
-      const fit = 1 - w * (1 - min(1, limit / max(0.001, reach)))
-      coords[k] = x * fit
-      coords[k + 1] = y - 0.039 * ss((y - 0.253) / 0.15)
-      coords[k + 2] = z * fit - 0.023
+      const x = coords[k] / wide, y = coords[k + 1], long = coords[k + 2] < 0 ? deep : 1, z = coords[k + 2] / long
+      const w = ss((y - 0.105 - 0.13 * z) / 0.05)
+      if (!w) continue
+      const [a, t, r] = bearingOf([x, y, z])
+      const fit = 1 - w * (1 - min(1, (boneAt(a, t) + 0.008) / r))
+      coords[k] = middle[0] + x * wide * fit
+      coords[k + 1] = middle[1] + (y - middle[1]) * fit
+      coords[k + 2] = (middle[2] + (z - middle[2]) * fit) * long
     }
     return coords
   }

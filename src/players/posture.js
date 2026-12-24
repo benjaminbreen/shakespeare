@@ -126,8 +126,8 @@ export function posture(profile, chance, built, jacket) {
     torso: built.torso,
     hipSpan: built.hipSpan,
     tabs: profile.female ? 0 : 1,
-    belly: max(0, 0.055 * profile.weight + 0.05 * profile.waist) + (profile.female ? 0.012 : 0),
-    side: 0.165 * (max(built.waist, built.hipSpan) - 1) + (profile.female ? 0.018 : 0),
+    belly: (profile.outer === 'gown' ? 0.05 : 0) + max(0, 0.055 * profile.weight + 0.05 * profile.waist) + (profile.female ? 0.012 : 0),
+    side: (profile.outer === 'gown' ? 0.03 : 0) + 0.165 * (max(built.waist, built.hipSpan) - 1) + (profile.female ? 0.018 : 0),
     chest: clamp(front + 0.055 * built.arm, 0.192, 0.316),
   }
   // Each pose has the same targets for as long as the figure wears this coat.

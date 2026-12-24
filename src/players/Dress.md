@@ -18,7 +18,7 @@ A person is built from the skin out: linen, body garment, legs, an outer layer, 
 
 - *Short cloak*: the common outdoor garment of men of most ranks above labourer. Gentlemen's cloaks are of brighter cloth with guards (bands of contrasting cloth or lace) at the edge.
 - *Long cloak*: for travelling and wet weather, worn by men and women.
-- *Long gown*: older men of standing, merchants, aldermen, lawyers and ministers. Civic gowns were faced with fur; we give them a brown fur-coloured facing. Ministers' gowns are black with black facings. Men's gowns have short puffed upper sleeves with a long hanging sleeve behind the arm.
+- *Long gown*: older men of standing, merchants, aldermen, lawyers and ministers. Civic gowns were faced with fur; we give them a brown fur-coloured facing. Ministers' gowns are black with black facings. Men's gowns have a loose upper sleeve gathered into the armhole and open above the elbow, where the arm comes out, with a long hanging sleeve behind it.
 - *Women's gown*: a loose gown worn open over the kirtle and petticoat by citizens' and merchants' wives.
 - *Coarse coat*: labourers and porters.
 
@@ -52,7 +52,8 @@ A person is built from the skin out: linen, body garment, legs, an outer layer, 
 
 ## Head
 
-- *Felt hat*: the common hat of men and of many women out of doors. Crowns vary in height and brims in width. The band is a twisted cord or a plain ribbon tied at the side.
+- *Felt hat*: the common hat of men and of many women out of doors. Crowns vary in height and brims in width; the three shapes of crown are a tall round one, a flat-topped one and a soft one gathered into the band. The band is a twisted cord or a plain ribbon tied at the side. A gentleman's may have an ostrich feather.
+- *Velvet bonnet*: a gentleman's, pleated into a jewelled band, with a narrow brim.
 - *Copotain*: a tall, narrowing felt hat with a small rounded top, worn by men and women of the middling and better sort in the 1590s.
 - *Flat cap*: apprentices, older citizens and ministers. The household notes cite London Museum's knitted wool cap A6341.
 - *Knitted bonnet*: labourers and watermen.
@@ -66,6 +67,20 @@ A person is built from the skin out: linen, body garment, legs, an outer layer, 
 - *Cloak over the head*: a woman's long cloak drawn up over the head in the rain.
 
 In the wet, women are spread across a hat over the coif, a hood, a kerchief, a rail and a cloak over the head, so that a rainy street is not a row of identical hoods.
+
+## How hats fit
+
+Every hat is made on one block in `caps.js`, which is the size of the head with the hair pressed flat. The band sits a finger or two above the brows and lower at the nape. The hat takes the wearer's own width and depth of head from the portrait, and `clear` pushes out any part of a crown that would cut into the head, the hair or a coif. `coiffure.js` presses the hair flat above the band. A helmet is larger, because it is worn over a cap.
+
+## How cloth falls
+
+The folds of skirts, gowns, cloaks and coat skirts are worked out beforehand. `scripts/cloth/make.mjs` hangs a pleated petticoat, a gown gathered into a yoke and a cloak cut from part of a circle on a figure, as a simulation of real cloth, and saves the folds in `folds-data.js`. `folds.js` reads them. The garments in `layers.js` and `wardrobe.js` decide how wide a thing is, and the saved folds decide how it falls. Each person's are turned or mirrored, so that neighbours differ. Run `node scripts/cloth/make.mjs` again after changing a cut there; it takes under a minute.
+
+The hands and arms of someone in a gown come out through its sleeves and lie outside it.
+
+## Sleeves and shoulders
+
+Doublets, jerkins and women's waistcoats have a wing, a stiffened welt sewn into the armhole that stands over the head of the sleeve. It is deepest on a gentleman's velvet and narrowest on a plain doublet. Coats have none. *Uncertain*: how far down the social scale wings were usual in 1593.
 
 ## Cloaks and gowns
 

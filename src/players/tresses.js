@@ -122,7 +122,7 @@ export function tresses({ b, traits, kit, fine, lock }) {
 
   // Under a hat or a coif only what comes out below the band is wanted.
   // A coif sits farther back and shows the hair drawn away from the brow.
-  const hidden = ([, y, z]) => !bare && y > 0.2 + 0.29 * (z + 0.023) && !(veil && z > 0.05 && y < 0.33)
+  const hidden = ([, y, z]) => !bare && y > 0.215 + 0.13 * z && !(veil && z > 0.05 && y < 0.33)
 
   // Comb one lock from its root: over the skull, then free.
   function march(a, t, lift, longest) {

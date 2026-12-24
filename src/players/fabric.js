@@ -88,9 +88,9 @@ export const fabricFragment = `
        h+=(1.-side)*t;leanH.xy+=(1.-side)*t.rg/hangs;
        if(gather>.02){t=clothTap(fabric.xy+.11,fx.xy,fy.xy,rolls,7.);g+=(1.-side)*t;leanG.xy+=(1.-side)*t.rg/rolls;}
      }
-     lean+=.52*drape*leanH+.34*gather*leanG;
-     crest=1.5*drape*(h.b-.5);
-     valley=gather*smoothstep(.55,.0,g.b)+.5*drape*smoothstep(.3,.0,h.b);
+     lean+=.2*drape*leanH+.34*gather*leanG;
+     crest=.42*drape*(h.b-.5);
+     valley=gather*smoothstep(.55,.0,g.b)+.16*drape*smoothstep(.3,.0,h.b);
    }
    float girth=(fabric.x+fabric.z)*7.;
 `
