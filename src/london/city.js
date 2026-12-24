@@ -2,17 +2,18 @@ import * as T from 'three'
 import { layers } from './layers.js'
 import { heart } from './heart.js'
 import { plant } from './greenery.js'
-import { quarter } from './plots.js'
+import { quarter, corners } from './plots.js'
+import { calling } from './callings.js'
 import { landmark } from './landmarks.js'
 import { frontages } from '../places/fronts.js'
-import { design } from '../places/building.js'
+import { design, frontage } from '../places/building.js'
 import { chimneySmoke } from '../places/effects.js'
-import { frame, toWorld } from '../world/thames.js'
+import { frame, toLocal, toWorld } from '../world/thames.js'
 import { wharfEdge, fall } from '../south/plan.js'
 import { BARE, Frame, stocks } from '../places/craft.js'
 import { channels, circuit } from './plan.js'
 import { smithfield } from './smithfield.js'
-import { dressing } from './dressing.js'
+import { dressing, sites, within } from './dressing.js'
 import { tiled } from '../world/chunks.js'
 import { finishBuild } from '../world/build.js'
 
@@ -261,6 +262,7 @@ function walled(x,z) {
 }
 // `site`, if given, is the place that built the heart of the City by hand:
 // its list of solid blocks, its seed and its ground sheet's surface(x, z).
+// `site.register` is the place's register of doors (places/entries.js).
 // The survey holds no plots there, so without it the layers leave that
 // ground alone (heart.js).
 export function buildQuarter(root,id,site=null) {
@@ -300,13 +302,13 @@ export function* prepareQuarter(root,id,site=null) {
   // What stands in the street (dressing.js) is made a 40 m cell at a
   // time as Will comes near, and dropped behind him.
   const cells=new Map(), dressed=new Set()
+  const claims=sites(bank)
   let laid=0
   for(const lot of plan.plots) {
     if(++laid%60===0)yield
     const s=Math.sin(lot.angle), c=Math.cos(lot.angle)
     const x=lot.x+s*lot.depth/2, z=lot.z+c*lot.depth/2
-    const y=height(x)
-    const back=height(lot.x-s*lot.depth/2)
+    let y=height(x)
     const water=bank ? lot.x>frame.x-34 : lot.x< -226
     const model={
       seed:lot.seed,width:lot.width,depth:lot.depth,levels:lot.back?lot.levels:Math.max(2,lot.levels),
@@ -315,6 +317,27 @@ export function* prepareQuarter(root,id,site=null) {
     // A back range faces its yard and keeps no shop.
     if(lot.back)model.shopFront=false
     else {
+      const claimed=claims.get(lot.seed), poor=bank||lot.way<4.7||!within([lot.x,lot.z])
+      lot.calling={...calling({lot,model,bank,poor,site:!!claimed}),poor}
+      model.trade=lot.calling.trade
+      // A house shut up for the plague keeps its painted door and padlock,
+      // and so does one behind a conduit or the stocks.
+      if(site?.register && !lot.calling.shut && (!claimed||claimed.kind==='sheriff')){
+        const entry={...frontage(model),shutter:true,name:lot.calling.name}
+        // The floor is level. It lies at the sill, or higher where the
+        // hill climbs behind the front, with a step or two at the door.
+        const sill=height(x+c*entry.doorX+s*.3)
+        const floor=max(sill,...corners(lot).map(([u])=>height(u)-.06))
+        entry.rise=floor-sill
+        if(entry.rise<.47){
+          y=floor
+          model.entry=entry
+          const [X,Z]=bank?toLocal(x,z):[x,z]
+          site.register({...entry,x:X,z:Z,a:lot.angle+(bank?Math.PI/2:0),y:bank?0:y,
+            width:lot.width,depth:lot.depth,district:model.district,seed:lot.seed,
+            trade:lot.calling.trade,name:lot.calling.name,keeper:lot.calling.keeper,plot:lot})
+        }
+      }
       const i=floor(lot.x/size), j=floor(lot.z/size), k=i*1024+j
       if(!cells.has(k))cells.set(k,{x:(i+.5)*size,z:(j+.5)*size,lots:[]})
       cells.get(k).lots.push({...lot,y,model})
@@ -333,7 +356,7 @@ export function* prepareQuarter(root,id,site=null) {
     })
     houses.plot({
       x,y,z,a:lot.angle,
-      footing:Math.max(.25,y-back+.25),
+      footing:max(.25,y-min(...corners(lot).map(([u])=>height(u)))+.25),
       design:{...model,open:[clear(-1),clear(1)]},
     },false,water?riverside:null)
   }
@@ -363,7 +386,8 @@ export function* prepareQuarter(root,id,site=null) {
   // Houses, monuments and fences, and what the layers have built to stay:
   // garden walls, stalls, churchyard walls. Not what moves.
   let lively=null
-  const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r) || !!lively?.fixed(x,z,r)
+  const fenced=(x,z,r)=>fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
+  const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fenced(x,z,r) || !!lively?.fixed(x,z,r)
   yield
   lively=yield* layers({
     id,bank,district,plan,cells,size,height,solid,spots:[],
@@ -454,12 +478,17 @@ export function* prepareQuarter(root,id,site=null) {
     },
     blocked(x,z,r=.28){
       const [u,v]=bank?toWorld(x,z):[x,z]
-      return solid(u,v,r) || lively.blocked(u,v,r)
+      return !!plan.stands(u,v,r) || fenced(u,v,r) || !!lively.fixed(u,v,r) || lively.blocked(u,v,r)
     },
     // What stands on the ground beyond the plan's own houses: fences and
     // whatever the layers have put up. In the quarter's own axes.
-    fenced:(x,z,r=.28)=>fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r) || lively.blocked(x,z,r),
+    fenced:(x,z,r=.28)=>fenced(x,z,r) || lively.blocked(x,z,r),
     screens:(x,y,z)=>lively.screens(x,y,z),
+    // Whether a camera in the place's own numbers would stand in a wall.
+    hides(x,y,z){
+      const [u,v]=bank?toWorld(x,z):[x,z]
+      return !!plan.hides(u,y,v,.21) || fenced(u,v,.21) || !!lively.fixed(u,v,.21) || lively.blocked(u,v,.21)
+    },
     layer:name=>lively.named(name),
     name:(x,z)=>bank?plan.street(...toWorld(x,z)):plan.street(x,z),
     open(x,z,r=.28) {

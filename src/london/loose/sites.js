@@ -71,7 +71,8 @@ export function cellPieces(cell, ctx, ground, extra = []) {
     const known = lot.model.trade
     if (lot.model.waterside) trade = roll < 0.42 ? 'quay' : 'house'
     // A shop that already shows its trade gets the loads that go with it.
-    else if (known) trade = fits[known] ?? 'house'
+    else if (fits[known]) trade = fits[known]
+    else if (known === 'house') trade = 'house'
     else if (shop)
       for (const [name, p] of trades) {
         sum += p

@@ -11,6 +11,7 @@ import { plate } from './plate.js'
 import { orchard } from './produce.js'
 import { scales, splitLoaf, standingCup } from './turnery.js'
 import { panel } from './house-cloth.js'
+import { newTrades, shelfPiece, counterPiece } from './trade-goods.js'
 
 const { PI, sin, cos, min, max, floor, abs } = Math
 const both = [-1, 1]
@@ -445,6 +446,8 @@ function shop(m) {
               m.band(u, 0.112, 0, 0.061, 0.215, m.dye, 9)
               for (const v of [0.009, 0.22]) m.band(u, v, 0, 0.074, 0.018, ash, 9)
             }
+          } else if (newTrades.includes(trade)) {
+            for (const j of both) shelfPiece(m, j * 0.24, 0, m.pattern + (j > 0), 0.36)
           } else {
             m.jug(-0.201, 0, -0.03, 1.13, glaze[m.pattern])
             m.bowl(0.211, 0, 0.063, 0.153, rust)
@@ -503,6 +506,10 @@ function stock(m, y, j, w) {
     // Leave a gap here and there in a long run of goods.
     const slot = (i * 7 + j * 3 + (o.seed >>> 3)) % 13
     if (n >= 4 && slot === 0) continue
+    if (newTrades.includes(o.trade)) {
+      shelfPiece(m, x, y, slot + j, min(0.36, w / n - 0.04))
+      continue
+    }
     switch (o.trade) {
       case 'stationer':
         if (R() < 0.27) {
@@ -570,6 +577,7 @@ function warp(m) {
 
 function display(m) {
   const { o, b, box, bowl, jug, s, pick, dye, R } = m
+  if (newTrades.includes(o.trade)) return counterPiece(m)
   switch (o.trade) {
     case 'stationer':
       letter(m)

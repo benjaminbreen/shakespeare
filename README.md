@@ -71,7 +71,7 @@ Search for a street or alley by name to highlight its course. Choose one of 60 p
 
 Try walking west through Ludgate over the Fleet to the Temple, then return by Fetter Lane, Holborn and Newgate. East of the bridge, walk from Billingsgate through Tower Street to Tower Hill. From Aldgate, Houndsditch leads around the outside of the wall into Spital Fields. Across the river you can go south past the Tabard to St George’s and return by Long Lane, Bermondsey Street and St Olave’s Street.
 
-See the [London plan](src/world/README.md), [street sources](src/london/Sources.md) and [building sources](src/london/Buildings.md). The city is compressed, and many plots and the precise paths through them are imagined. Most of the new houses have closed doors. The game map also has a **Map sources** entry.
+See the [London plan](src/world/README.md), [street sources](src/london/Sources.md) and [building sources](src/london/Buildings.md). The city is compressed, and many plots and the precise paths through them are imagined. You can go into most houses along its streets, though not one shut up for the plague. The game map also has a **Map sources** entry.
 
 ## On foot from Cheapside to Stoke Newington
 
@@ -268,11 +268,11 @@ Jumps and sprint reversals work on the ordinary walks, including Bankside. Look 
 
 ## Doors and windows
 
-Look for The Sun on the Bankside wharf. When the door stands open, walk straight in. At a closed door press **E** to try the latch. The rooms behind ordinary street fronts keep the same layout and furnishings each time you return to that address. Inside, look around and press **E** to examine the work on the table.
+Look for The Sun on the Bankside wharf. When the door stands open, walk straight in. At a closed door press **E** to try the latch. The same goes for the shops, alehouses and homes along the streets on both sides of the river. The rooms behind ordinary street fronts keep the same layout and furnishings each time you return to that address. Inside, look around and press **E** to examine the work on the table.
 
-Most homes are locked. Shops open at seven in the morning, bakers at six. Both close at six in the evening. Alehouses open at six and stay open until midnight. These hours are game rules. The White Greyhound and other story locations keep their own arrangements.
+About half the homes are on the latch by day, and every house bolts its door from nine at night until five. More than half the shops stand open to the street in trading hours. Shops open at seven in the morning, bakers at six. Both close at six in the evening. Alehouses open at six and stay open until midnight. These hours are game rules. The White Greyhound and other story locations keep their own arrangements.
 
-Pick up a pike or barrel with **E**, face the door and press **Q**. A broken latch stays broken in a saved game. For a quieter way in, leave both hands free and face the ledge above the front window. Catch it with **Space**, shimmy into position and press **E**. If you have climbed onto the ledge, press **C** to lower yourself first. Turn towards the door from inside and press **E** to unbolt it.
+Pick up a pike or barrel with **E**, face the door and press **Q**. A broken latch stays broken in a saved game. For a quieter way in, leave both hands free and face the ledge above the front window. Catch it with **Space**, shimmy into position and press **E**. If you have climbed onto the ledge, press **C** to lower yourself first. Houses in the wider city have no ledge to climb. Turn towards the door from inside and press **E** to unbolt it.
 
 ## Inside a house
 

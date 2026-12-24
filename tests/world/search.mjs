@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { population } from '../../src/town/population.js'
 import { roll } from '../../src/people.js'
 import { quarter } from '../../src/london/plots.js'
+import { calling } from '../../src/london/callings.js'
 import { townsfolk } from '../../src/london/townsfolk.js'
 import { grounds } from '../../src/london/grounds.js'
 import { search } from '../../src/town/search.js'
@@ -17,7 +18,8 @@ for (const lot of plan.plots) {
   if (lot.back) continue
   const i = Math.floor(lot.x / size), j = Math.floor(lot.z / size), k = i * 1024 + j
   if (!cells.has(k)) cells.set(k, { x: (i + 0.5) * size, z: (j + 0.5) * size, lots: [] })
-  cells.get(k).lots.push({ ...lot, y: 0, model: { seed: lot.seed, width: lot.width, depth: lot.depth, levels: lot.levels, district: 'city' } })
+  const model = { seed: lot.seed, width: lot.width, depth: lot.depth, levels: lot.levels, district: 'city' }
+  cells.get(k).lots.push({ ...lot, y: 0, model, calling: calling({ lot, model, bank: false, poor: false }) })
 }
 const solid = (x, z, r = 0.28) => !!plan.obstruction(x, z, r)
 const context = {

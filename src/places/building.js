@@ -10,6 +10,7 @@ import { aleWindow, fish, garland, foldedWool } from './goods.js'
 import { panel as print } from './house-cloth.js'
 import { fabric } from './line-cloth.js'
 import { glazing, paneUV, casement } from './glazing.js'
+import { newTrades, windowPieces } from './trade-goods.js'
 import { shopGlass } from './quarries.js'
 import { plate } from './plate.js'
 import { pitcher, turned } from './turnery.js'
@@ -471,7 +472,7 @@ function counter(b, m, r, x, w) {
     const X = span(l + 0.16, h - 0.16, k / ceil(w / 1.31))
     b.beam([X, low - 0.442, 0.055], [X, low - 0.047, 0.431], 0.072, 0.072, m.oak)
   }
-  const cloth = m.trade === 'mercer' || r() < 0.48
+  const cloth = m.trade === 'mercer' || (r() < 0.48 && !newTrades.includes(m.trade))
   const skin = cloth ? 'cloth' : 'wood'
   const mercer = ['mercer', 'weaver', 'cloth'].includes(m.trade)
   const baker = m.trade === 'bakehouse'
@@ -546,7 +547,8 @@ function counter(b, m, r, x, w) {
     }
     return
   }
-  if (m.trade === 'goldsmith') {
+  if (newTrades.includes(m.trade)) windowPieces(b, m, l, h, low)
+  else if (m.trade === 'goldsmith') {
     plane(l + 0.02, h - 0.02, low, high, -0.411, 0x531e22, 'cloth')
     rect(x, low + 0.044, 0.236, w, 0.024, 0.566, 0x63222a, 'cloth')
     for (let band = 0; band < 2; band++) {
@@ -657,7 +659,7 @@ function counter(b, m, r, x, w) {
     }
     for (const side of sides) garland(b, x + side * w * 0.342, 2.304, 0.04, m.seed + side)
   }
-  if (m.entry) return // The projecting roof shelters this shutter.
+  if (m.entry && !m.entry.shutter) return // The projecting roof shelters this shutter.
   const shade = cloth ? m.stain : m.frame
   const n = ceil(w / 0.32)
   const deep = cloth ? 0.824 : 0.581
@@ -701,6 +703,7 @@ export function frontage(o) {
       floors: m.per.slice(1), eave: m.eave, ridge: m.ridge, front: m.jetty,
       along: m.frontGable, twins: m.twins, chimney: m.chimney, thatch: m.thatch,
     },
+    start, end,
     windowX: start + bay / 2, awningWidth: min(3.72, bay + 0.14),
     leadwork: shop ? [0, 0, 0] : paneUV(m.glazing, width, m.city ? 1.351 : 1.171, max(2, round(width / 0.454))),
   }
@@ -710,6 +713,7 @@ export function frontage(o) {
 // door, and whether it keeps a shop: the same draws as groundFront below.
 // Street dressing uses it to stand things clear of doors and stalls.
 export function doorway(o) {
+  if (o.entry) return { x: o.entry.doorX, w: o.entry.doorWidth, shop: o.entry.shop, start: o.entry.start, end: o.entry.end }
   const m = design(o), r = rng(m.seed ^ 23761), w = m.w
   const doorW = min(1.27, w * 0.215)
   const x = (r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551))
@@ -799,6 +803,12 @@ function groundFront(b, m) {
   if (m.entry) {
     fill(jamb, jamb + doorW, m.entry.doorHeight, 3.05, true, true)
     rect(doorX, 0.019, -0.015, doorW, 0.041, 0.396, 0xaa9175, 'stone')
+    // Steps down to a street that falls away: the same as entries.js walks on.
+    const { rise = 0 } = m.entry, steps = rise > 0.03 ? ceil(rise / 0.19) : 0
+    for (let k = 1; k <= steps; k++) {
+      const top = -rise * k / (steps + 1), under = -rise - 0.12
+      rect(doorX, (top + under) / 2, (k - 0.5) * 0.3, doorW + 0.4, top - under, 0.3, 0xaa9175, 'stone')
+    }
     for (const s of sides) rect(doorX + s * (doorW / 2 + 0.048), 1.15, -0.164, 0.098, 2.3, 0.108, m.frame)
     rect(doorX, 2.3, -0.164, doorW + 0.22, 0.128, 0.112, oak)
   }

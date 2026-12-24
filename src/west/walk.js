@@ -56,7 +56,7 @@ export function* westWalk(site) {
   const { root, block, land, plot, tree, plants } = site
   // The way south to the river lays its sloping ground before any house is built.
   const south = yield* southWalk(site)
-  const extension = yield* prepareQuarter(root, "city", { blocks: site.blocks, seed: site.seed, surface: land.surface })
+  const extension = yield* prepareQuarter(root, "city", { blocks: site.blocks, seed: site.seed, surface: land.surface, register: site.register })
   const { row } = streets(site)
   const monuments = []
   function* landmark(name, [x, z], a, draw, solids, range, show) {

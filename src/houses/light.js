@@ -45,9 +45,14 @@ export function* houseLight(house, fixtures, castle) {
 // The room, like the camera, can be in either of the two Thames frames.
 export function streetLight(q, solids) {
   const pitch = 0.22
+  // A house at an angle stores its light in its own axes. The shader turns
+  // each point the same way (`lens` in src/finish.js).
+  const [ox, oz, c, s] = q.lens || [0, 0, 1, 0]
+  const turned = ([x, y, z]) => [(x - ox) * c - (z - oz) * s, y, (z - oz) * c + (x - ox) * s]
+  const at = (p) => turned(q.viewAt(p))
   function bounds(i, k, w, d, h, kind) {
-    const [x, y, z] = q.viewAt([i - w / 2, 0, k - d / 2])
-    const [X, Y, Z] = q.viewAt([i + w / 2, h, k + d / 2])
+    const [x, y, z] = at([i - w / 2, 0, k - d / 2])
+    const [X, Y, Z] = at([i + w / 2, h, k + d / 2])
     return { x: min(x,X), y, z: min(z,Z), X: max(x,X), Y, Z: max(z,Z), kind }
   }
   const room = bounds(0, -q.depth / 2, q.width - 0.32, q.depth - 0.32, 2.82)
@@ -62,19 +67,20 @@ export function streetLight(q, solids) {
   for (const side of [-1, 1])
     walls.push(bounds(side * (q.width / 2 - 0.12), -q.depth / 2, 0.1, q.depth, 2.82))
   walls.push(bounds(0, -q.depth + 0.14, q.width, 0.12, 2.82))
-  const fixtures = q.lamps.map(({pos, power}) => [pos.toArray(), power * 0.64])
+  const fixtures = q.lamps.map(({pos, power}) => [turned(pos.toArray()), power * 0.64])
   // Light reaches further into the room than along the wall. Rotate
   // the footprint too, including the side casement in Will's chamber.
-  const across = Math.abs(q.viewAt([1, 0, 0])[0] - q.viewAt([0, 0, 0])[0]) < .5
+  const across = Math.abs(at([1, 0, 0])[0] - at([0, 0, 0])[0]) < .5
   const windows = (q.windows || [[q.windowX, 1.54, -0.68]]).map(([x, y, z, side = false]) => {
     const alongX = across !== side
-    return [...q.viewAt([x, y, z]), alongX ? 4.25 : 3.33, 3.07, alongX ? 3.33 : 4.25]
+    return [...at([x, y, z]), alongX ? 4.25 : 3.33, 3.07, alongX ? 3.33 : 4.25]
   })
   // Street rooms are small and must be lit in the same frame.
   const job = bake({ rooms: [room], walls }, fixtures, windows, origin, size, pitch)
   let step = job.next()
   while (!step.done) step = job.next()
   const field = step.value
+  field.lens = q.lens
   field.open = q.swing ?? 0
   field.door = new Vector3(...q.viewAt([q.doorX, 1.09, -0.41]))
   return field

@@ -374,6 +374,7 @@ export function chamber(parent, q, level, local, bank) {
     depth: q.depth,
     doorX: q.doorX,
     windowX: q.windowX,
+    lens: q.lens,
     contains(X, Z) {
       const { x, z } = rel(X, Z)
       return x > bounds.left && x < bounds.right && z > bounds.back && z < bounds.front

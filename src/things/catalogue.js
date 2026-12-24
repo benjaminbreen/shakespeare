@@ -92,6 +92,17 @@ export const wares = {
   pump: entry('Object', 'Pump', '', 'A bored elm trunk with a leather valve inside, worked by a handle.'),
 }
 
+// What lies in the shops of the wider city (src/places/trade-goods.js).
+export const goods = {
+  shoes: entry('Goods', 'A pair of shoes', '', 'Neat’s leather, sewn with waxed thread and tied over the instep with a latchet. A plain pair cost about a shilling.'),
+  gloves: entry('Goods', 'Gloves', '', 'Kid, sheepskin or dogskin, dressed soft with alum. John Shakespeare of Stratford was a glover.'),
+  knives: entry('Goods', 'Knives', '', 'People carried their own knife to table. London cutlers stamped each blade with a maker’s mark.'),
+  ironware: entry('Goods', 'Ironware', '', 'Pots, nails, hinges and horseshoes. Much of the iron came from the furnaces of the Weald.'),
+  mutton: entry('Food', 'Mutton', '', 'The commonest meat of the City after beef. Butchers were forbidden to sell it in Lent.'),
+  pie: entry('Food', 'A raised pie', '', 'Meat baked in a thick standing crust. A cook’s shop sold them hot, and would bake what a customer brought.'),
+  arrows: entry('Goods', 'Arrows', '', 'Ash or birch shafts, goose feathers and iron heads. In Grub Street Stow remembered bowyers, fletchers and bowstring-makers.'),
+}
+
 // Loose things of the surveyed streets (src/london/loose.js). See
 // src/london/notes/loose-things.md for what each rests on.
 export const loose = {

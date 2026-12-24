@@ -222,7 +222,7 @@ export function generated(district, game, preparedHouse) {
     free(x, z, r, height = 0) {
       if (city && outside.beyond(x, z) > 0) return outside.free(x, z, r, height)
       if (!inside(limits, x, z) && !district.open?.(x, z, r)) return false
-      if (city && (expansion.obstruction(x,z,r) || greenery().blocked(x,z,r) || quarterOf('city')?.fenced(x,z,r))) return false
+      if (city && (expansion.stands(x,z,r) || greenery().blocked(x,z,r) || quarterOf('city')?.fenced(x,z,r))) return false
       if (heist && height < 1.25 && !heist.free(x, z, r)) return false
       return !blocked(r <= .8 ? nearby(x,z) : place.blocks, x, z, r, height) && (!house || household.free(x, z, r))
     },
@@ -233,6 +233,8 @@ export function generated(district, game, preparedHouse) {
       if (city && outside.beyond(x, z) > 0) return outside.height(x, z)
       const room = district.roomAt(x, z)
       if (room?.street) return room.baseY + room.floor
+      const step = city && district.entries.step(x, z)
+      if (step != null && step !== false) return step
       return (room ? (room.floor ?? 0.036) : 0.001) + heightAt(x, z)
     },
     setDown(x, z, level = 0) {
@@ -255,7 +257,7 @@ export function generated(district, game, preparedHouse) {
     },
     // A camera under the ground of a slope is hidden as well.
     walled: (e, p) => (city && outside.beyond(e.x, e.z) > 0 ? outside.walled(e) : null) ?? district.entries.wall(e) ?? (
-      (city && (bridgeScreen(e.x, e.y, e.z) || !!expansion.obstruction(e.x,e.z,.15) || quarterOf('city')?.screens(e.x, e.y, e.z))) || e.y < place.groundAt(e.x, e.z) + 0.14 ||
+      (city && (bridgeScreen(e.x, e.y, e.z) || !!expansion.hides(e.x,e.y,e.z,.15) || quarterOf('city')?.screens(e.x, e.y, e.z))) || e.y < place.groundAt(e.x, e.z) + 0.14 ||
       underRoof(place, e, heist ? e : p) ||
       house?.screens(e) || household?.veiled?.(e, p) ||
       screened(nearby(e.x,e.z), e.x, e.y, e.z)),

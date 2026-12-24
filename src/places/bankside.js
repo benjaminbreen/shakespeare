@@ -159,7 +159,7 @@ export const bank = {
       (!!bank.roomAt(p.x, p.z) && (y > 2.835 || y < 0.165)) ||
       // The beam over the inn door.
       (y > 2.33 && abs(x + 4) < 0.43 && abs(z - 12) < 1.3) ||
-      extension.blocked(x, z, .21) ||
+      extension.hides(x, e.y, z) ||
       screened(nearby(x, z), x, y, z)
     )
   },
@@ -177,8 +177,10 @@ export const bank = {
     if (z < 0 && shelfHeight(p.x, p.z) !== null)
       return wharves.some(q => q.dir > 0 && abs(p.z - q.east) <= q.w / 2) ? 'The timber quay' : 'The foreshore'
     if (z < 0 && !pier(x, z)) return 'On the Thames'
+    const room = bank.entries.roomAt(x, z)
+    if (room) return room.name
     if (x > core.east || z > core.south) return extension.name(x, z) || 'Southwark'
-    return bank.entries.roomAt(x, z)?.name || banksideName(x, z) || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
+    return banksideName(x, z) || (inCrow(x, z) ? crow.name : z < 0 ? 'Water stairs' : z < 6 ? 'The wharf' : 'Bankside')
   },
   offers(s, offer) {
     if (s.ride) {
@@ -268,16 +270,16 @@ export function* buildBankside() {
   reach = yield* prepareReach(bankside, true, cry)
   yield
   // The sward keeps out of the lane's houses and whatever stands on them.
+  bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
   extension = yield* prepareQuarter(bankside, 'bank', {
+    register: bank.entries.register,
     covered: (x, z) => {
       const [lx, lz] = toLocal(x, z)
       // A whole box counts, a house with its door open as much as a shut one.
-      return inCrow(lx, lz) || !!bank.entries?.roomAt(lx, lz) ||
+      return inCrow(lx, lz) || !!bank.entries.roomAt(lx, lz) ||
         nearby(lx, lz).some((b) => b.bottom === undefined && lx > b.x - 0.4 && lx < b.X + 0.4 && lz > b.z - 0.4 && lz < b.Z + 0.4)
     },
   })
-  yield
-  bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
   yield
   const loads = []
   const fronts = frontages(bankside, 'bank', 185)

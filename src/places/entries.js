@@ -16,9 +16,10 @@ import { standing, clock } from '../world/clock.js'
 import { prune } from '../things/labels.js'
 import { streetSound } from '../sound.js'
 import { stir } from '../london/stir.js'
+import { blocked } from '../world/solids.js'
 import { frame, toLocal, toWorld } from '../world/thames.js'
 
-const { sin, cos, abs, min, max, PI } = Math
+const { sin, cos, abs, min, max, ceil, PI } = Math
 const latches = save.section('broken-doors')
 const hour = () => clock.held == null ? clock.hour() : standing[clock.held]
 const identity = (x, z) => [x, z]
@@ -79,6 +80,11 @@ function release(group) {
 
 // Each district has one register. In Bankside the boxes and street mesh
 // use lane coordinates, while movement, views and handholds use the world.
+//
+// The houses of the wider city (london/city.js) are in the same register.
+// Each stands at its own street's angle, so it keeps its walls and furniture
+// in its own axes and answers for them when the survey asks (`clear`, `seen`).
+// Its shop shutter is part of the front, and it has no ledge to climb.
 export function streetEntries(root, blocks, id, seed, rooms = []) {
   const bank = id === 'bank'
   const world = bank ? toWorld : identity, local = bank ? toLocal : identity
@@ -86,6 +92,8 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   const sub = bank ? 'bank' : id + '-' + seed
   const broken = new Set(latches.read(sub) || [])
   const lots = [], decks = [], active = new Set()
+  // The houses of the wider city, and those with a step at the door.
+  const survey = [], steps = new Map()
   // Movement and camera collision query these boxes several times per
   // frame. Keep those lookups local even along the full Cheapside walk.
   const below = []
@@ -96,6 +104,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
   const frustum = new T.Frustum(), projection = new T.Matrix4()
   let last, screens, here, fixed, lastHour, upper
   const panel = new T.Object3D()
+  const tone = new T.Color()
   const district = spatialCells(), viewCells = district.viewer()
   const eaves = new Set()
   function awnings(tile) {
@@ -107,18 +116,21 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     group.name = 'Window ledges'
     root.add(group)
     eaves.add(tile)
+    if (shared) lend(tile)
   }
   function removeAwnings(tile) {
     release(tile.roof)
     tile.roof = null
     eaves.delete(tile)
+    if (shared) reclaim(tile)
   }
   function register(o) {
     const q = address(o)
-    const { x, z, a, y = 0, width: w, depth: d, doorX: u, doorWidth: span } = q
-    const c = Math.round(cos(a)), s = Math.round(sin(a))
+    const { x, z, a, y = 0, width: w, depth: d, doorX: u, doorWidth: span, plot } = q
+    const c = plot ? cos(a) : Math.round(cos(a)), s = plot ? sin(a) : Math.round(sin(a))
     q.id = o.previousId ?? id + '.' + o.seed + '.' + Math.round(x * 100) + '.' + Math.round(z * 100)
-    q.index = lots.length
+    q.index = plot ? -1 : lots.length
+    q.screen = plot ? null : q.index
     q.broken = broken.has(q.id)
     q.floor = 0.021
     q.baseY = y
@@ -132,7 +144,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       return [X, j + y + lift, Z]
     }
     q.yaw = -a - (bank ? frame.turn : 0)
-    q.box = (i, k, W, D, high = true) => {
+    q.box = plot ? (i, k, W, D, high = true) => ({ x: i - W / 2, X: i + W / 2, z: k - D / 2, Z: k + D / 2, high }) : (i, k, W, D, high = true) => {
       const [X, Z] = q.project(i, k)
       const rx = (c ? W : D) / 2, rz = (c ? D : W) / 2
       return { x: X - rx, X: X + rx, z: Z - rz, Z: Z + rz, high }
@@ -160,18 +172,25 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       q.backOpen = q.box(far,.64-d,.08,1.14)
     }
     if (q.shop) q.parts.push(q.box(q.windowX, 0.02, w - span - 0.95, 1.04, false))
-    const shell = q.box(0, -d / 2 + 0.24, w, d + 0.66)
-    // Keep the map and route graph at one footprint per address. At
-    // close range the same box yields walls, the current leaf and fittings.
-    Object.defineProperty(shell, 'parts', { value: q.parts })
-    blocks.push(shell, { ...q.box(u, 0, span, 0.28, 'lintel'), bottom: y + q.doorHeight - 0.06 })
-    for (let i = cell(shell.x - 1); i <= cell(shell.X + 1); i++) {
-      for (let j = cell(shell.z - 1); j <= cell(shell.Z + 1); j++) {
-        const k = key(i, j)
-        if (!cells.has(k)) cells.set(k, [])
-        cells.get(k).push(q)
+    const shell = plot ? around(q, -d - 0.1, 0.6) : q.box(0, -d / 2 + 0.24, w, d + 0.66)
+    if (plot) own(q)
+    else {
+      // Keep the map and route graph at one footprint per address. At
+      // close range the same box yields walls, the current leaf and fittings.
+      Object.defineProperty(shell, 'parts', { value: q.parts })
+      blocks.push(shell, { ...q.box(u, 0, span, 0.28, 'lintel'), bottom: y + q.doorHeight - 0.06 })
+    }
+    const file = (map, box, margin) => {
+      for (let i = cell(box.x - margin); i <= cell(box.X + margin); i++) {
+        for (let j = cell(box.z - margin); j <= cell(box.Z + margin); j++) {
+          const k = key(i, j)
+          if (!map.has(k)) map.set(k, [])
+          map.get(k).push(q)
+        }
       }
     }
+    file(cells, shell, 1)
+    if (q.rise > 0.03) file(steps, around(q, 0, 1.2), 0)
     q.sight = new T.Box3().setFromPoints([-1, 1].map((side) =>
       new T.Vector3(...q.viewAt([u + side * (span / 2 + 0.15), side < 0 ? 0 : q.doorHeight, side * 0.27]))))
     q.wallCount = q.parts.length
@@ -183,6 +202,12 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     const ready = ['open', 'broken'].includes(access(q, hour()))
     q.swing = ready ? 1 : 0
     if (ready) q.parts[5] = q.swung
+    if (plot) {
+      survey.push(q)
+      q.coveredWindow = true
+      district.at(...plotPoint(id, x, z)).items.push(q)
+      return
+    }
     lots.push(q)
     // The outer edge projects beyond the jetty so Will can stand on
     // the roof and lower himself by hand in front of the window.
@@ -202,8 +227,72 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     })
   }
 
+  // The square to the axes that holds a house at an angle, between two
+  // depths measured from its front.
+  function around(q, back, front) {
+    const w = q.width / 2, box = { x: Infinity, X: -Infinity, z: Infinity, Z: -Infinity }
+    for (const i of [-w, w]) for (const k of [back, front]) {
+      const [x, z] = q.project(i, k)
+      box.x = min(box.x, x)
+      box.X = max(box.X, x)
+      box.z = min(box.z, z)
+      box.Z = max(box.Z, z)
+    }
+    return box
+  }
+  // What a house at an angle tells the survey (london/plots.js) about a
+  // point inside its footprint. It is solid until its room is furnished.
+  function own(q) {
+    const lintel = q.baseY + lift + q.doorHeight - 0.06
+    q.clear = (X, Z, r) => {
+      if (!q.room) return false
+      const at = q.rel(...local(X, Z))
+      return !blocked(q.parts, at.x, at.z, r)
+    }
+    q.seen = (X, Y, Z, r) => {
+      if (!q.room) return false
+      const { x, z } = q.rel(...local(X, Z))
+      if (Y > lintel && abs(z) < 0.14 + r) return false
+      return !q.parts.some(b => b.high && x > b.x - r && x < b.X + r && z > b.z - r && z < b.Z + r)
+    }
+    q.plot.house = q
+    // Its axes in the world, so its light can be stored square to the room.
+    const [X, Z] = q.at(0, 0)
+    q.lens = [X, Z, cos(q.yaw), -sin(q.yaw)]
+  }
+  // A step or two at a door on the hill, for the feet that use it.
+  function step(X, Z) {
+    if (!steps.size) return null
+    const [x, z] = local(X, Z)
+    for (const q of steps.get(key(cell(x), cell(z))) || []) {
+      const at = q.rel(x, z), n = ceil(q.rise / 0.19)
+      if (abs(at.x - q.doorX) > q.doorWidth / 2 + 0.2 || at.z < -0.03 || at.z > n * 0.3) continue
+      return q.baseY + lift - q.rise * ceil(at.z / 0.3) / (n + 1)
+    }
+    return null
+  }
+  // Far doorways need no screen, so the houses of the wider city share a few
+  // hundred between them as Will goes about.
+  const spare = 512
+  let shared, free
+  function lend(tile) {
+    for (const q of tile.items) if (q.plot && q.screen == null && free.length) {
+      q.screen = free.pop()
+      shared.setColorAt(q.screen, tone.setHex(q.stain).multiplyScalar(0.62))
+      cover(q, !q.room)
+    }
+    if (shared.instanceColor) shared.instanceColor.needsUpdate = true
+  }
+  function reclaim(tile) {
+    for (const q of tile.items) if (q.plot && q.screen != null) {
+      cover(q, false)
+      free.push(q.screen)
+      q.screen = null
+      q.covered = undefined
+    }
+  }
   function cover(q, on) {
-    if (q.covered === on) return
+    if (q.covered === on || q.screen == null) return
     q.covered = on
     panel.position.set(q.x, q.baseY + 1.1, q.z)
     panel.rotation.y = q.a
@@ -212,10 +301,22 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     if (on) panel.scale.set(q.doorWidth + 0.38, 2.37, 0.04)
     else panel.scale.setScalar(0)
     panel.updateMatrix()
-    screens.setMatrixAt(q.index, panel.matrix)
-    screens.instanceMatrix.needsUpdate = true
+    const mesh = q.plot ? shared : screens
+    mesh.setMatrixAt(q.screen, panel.matrix)
+    mesh.instanceMatrix.needsUpdate = true
   }
   function finish() {
+    if (survey.length) {
+      shared = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), spare)
+      shared.name = 'Doorways of the wider city'
+      // They move about with Will, so no one sphere holds them.
+      shared.frustumCulled = false
+      free = Array.from({ length: spare }, (_, i) => i)
+      panel.scale.setScalar(0)
+      panel.updateMatrix()
+      for (const i of free) shared.setMatrixAt(i, panel.matrix)
+      root.add(shared)
+    }
     if (!lots.length) return
     screens = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial({ color: 0x351e13 }), lots.length)
     screens.name = 'Distant doorways'
@@ -317,7 +418,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     // The named shops and Will's upstairs room have no moving shop
     // front. Keep them on the same light budget as a streamed address.
     fixed = rooms.find(q => q.lighting && q.has(x, z))?.lighting
-    if (!lots.length) return
+    if (!lots.length && !survey.length) return
     const dt = last == null ? 0 : min(0.1, t - last)
     last = t
     const h = hour()
@@ -327,7 +428,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     // boundaries require a pass through the entire address book.
     if (Math.floor(h) !== lastHour) {
       lastHour = Math.floor(h)
-      for (const q of lots) if (h < q.opens || h >= q.closes) q.unlatched = false
+      for (const list of [lots, survey]) for (const q of list) if (h < q.opens || h >= q.closes) q.unlatched = false
     }
     for (const q of active) {
       if ((x - q.x) ** 2 + (z - q.z) ** 2 <= 28 ** 2) continue
@@ -485,7 +586,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     const q = upper || roomAt(...local(X, Z))
     if (!q?.room) return null
     if (q.shell?.of !== q.room) {
-      const s = upper ? chamberShell(q) : fitted(q.at, q.width, q.depth, q.baseY + lift + q.floor)
+      const s = upper ? chamberShell(q) : fitted(q.at, q.width, q.depth, q.baseY + lift + q.floor, null, q.shop ? -0.53 : undefined)
       q.shell = Object.assign(s, { of: q.room, tall: tallIn(s, q.room) })
     }
     return q.shell
@@ -636,7 +737,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
         return true
       }
     }
-    if ((ledge || level===1) && !q.storeys[1].garret && !q.storeys[1].roof &&
+    if ((ledge || level===1) && !q.plot && !q.storeys[1].garret && !q.storeys[1].roof &&
         abs(at.x-q.windowX)<1.03 && (ledge || at.z>f.front-1.29)) {
       const a={stepX:q.windowX,stepZ:ledge?q.storeys[1].front-.985:q.lip-.335,yaw:ledge?0:PI}
       offer(ledge?'Climb in · Bedchamber':q.balcony?'Climb out · Balcony':'Climb out · Window ledge',()=>cross(actor,q,level,1-level,a,true,s))
@@ -729,33 +830,34 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
         return false
       }
       const locked = !inside && access(q, hour()) === 'locked' && q.swing === 0
+      const [X, Z] = q.at(q.doorX, 0), sill = { x: X, z: Z }
       if (locked) {
         offer('Try the door · ' + q.name, () => {
           streetSound('wood', 0.6, 0, p)
           say((q.trade === 'house' ? 'Locked.' : 'Shut until ' + q.opens + ' in the morning.') +
-            ' Try a pike, a thrown barrel or the ledge above the window.')
-        })
+            (q.plot ? ' A pike or a thrown barrel would break the latch.' : ' Try a pike, a thrown barrel or the ledge above the window.'))
+        }, sill)
       } else if (q.swing < 0.81) {
         offer((inside ? 'Unbolt' : 'Open') + ' · ' + q.name, () => {
           q.unlatched = true
           if (inside) q.exiting = true
           furnish(q)
           streetSound('latch', 1, 0, p)
-        })
+        }, sill)
       } else {
         offer(inside ? 'Step outside' : 'Enter · ' + q.name, () => {
           const [X, Z] = q.at(q.doorX, inside ? 0.91 : -1.16)
           if (s.place.free(X, Z, 0.3)) place(X, Z, q.yaw + (inside ? PI : 0), 0.067)
-        })
+        }, sill)
       }
       return false
     }
     return false
   }
   const stats = () => ({
-    addresses: lots.length, doors: active.size, eaves: eaves.size,
+    addresses: lots.length + survey.length, doors: active.size, eaves: eaves.size,
     interiors: [...active].filter(q => q.room).length,
   })
-  return { shell: inner, stats, sleep, below, register, lots, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
+  return { shell: inner, stats, sleep, below, register, lots, survey, step, active, decks, finish, roomAt, extendsWalk, offers, impact, update, view, light, field,
     setDown, wall, warmFloor, get upper() { return upper } }
 }

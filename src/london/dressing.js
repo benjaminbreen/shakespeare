@@ -175,7 +175,7 @@ const wall = (() => {
   ring.push([-262, ring.at(-1)[1]], [-262, ring[0][1]])
   return ring
 })()
-function within([x, z]) {
+export function within([x, z]) {
   let inside = false
   for (let i = 0, j = wall.length - 1; i < wall.length; j = i++) {
     const [a, b] = wall[i], [c, d] = wall[j]
@@ -299,37 +299,15 @@ export function dressing(cell) {
     const at = (u, v) => [lot.x + c * u + s * v, lot.z - s * u + c * v]
     const street = nearest(...at(0, lot.depth / 2 + 1))
     const width = street?.s.road.width ?? 4
-    const name = street?.s.road.name ?? ''
-    const r = rng(lot.seed ^ 0x5d1e5)
-    const poor = bank || width < 4.7 || !within([lot.x, lot.z])
-    const house = { lot, c, s, front, at, width, name, r, poor, door: doorway(lot), site: fixed.get(lot.seed) }
-    return house
+    // What the house is was settled with its door (callings.js).
+    const { front: trade, shut, drawn, poor } = lot.calling
+    const r = rng(0)
+    r.restore(drawn)
+    return { lot, c, s, front, at, width, name: lot.street, r, poor, trade, shut, door: doorway(lot), site: fixed.get(lot.seed) }
   })
   // Local ground height in a lot's frame, so things stand on the road
   // even where the street falls across a front.
   const local = (H, u, v) => ground(...H.at(u, v)) - H.lot.y
-
-  // Assign trades. The fronts are not shops of any one trade, so only
-  // what shows in the street is chosen here.
-  for (const H of houses) {
-    const r = H.r
-    const main = H.width >= 5.8
-    const great = H.name === 'Long Southwark' || H.name === 'Aldgate Street' || H.name === 'Holborn' || H.name === 'Fleet Street' || H.name === 'Bishopsgate Street'
-    const t = r()
-    H.trade = H.site ? 'site'
-      : t < (great ? 0.06 : main ? 0.022 : 0.004) ? 'inn'
-      : t < (great ? 0.075 : main ? 0.034 : 0.007) ? 'tavern'
-      : t < (main ? 0.085 : 0.05) + (H.poor ? 0.025 : 0) ? 'alehouse'
-      : 'house'
-    // The plague: about one house in thirty, more in lanes and suburbs.
-    let p = 1 / 58
-    if (H.width >= 7.5) p *= 0.5
-    else if (H.width >= 5.8) p *= 0.8
-    else if (H.width < 4.7) p *= 1.8
-    if (bank) p *= 1.8
-    else if (H.poor) p *= 1.5
-    H.shut = H.trade !== 'inn' && H.trade !== 'site' && r() < p
-  }
 
   for (const H of houses) {
     const { lot } = H

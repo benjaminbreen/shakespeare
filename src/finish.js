@@ -218,6 +218,7 @@ uniform float street, rain, seconds;
 uniform vec2 focal;
 uniform highp sampler3D roomField;
 uniform vec3 lowCorner, roomScale;
+uniform vec4 lens; // where a room at an angle to the axes stands, and its turn
 uniform vec4 threshold;
 uniform float evening, night, lamps, flicker;
 
@@ -319,7 +320,8 @@ void main(){
     float light=(.43-cloud)*lit*(1.-smoothstep(59.,113.,d))*movingShade;
     daylight*=vec3(1.)+light*vec3(.43,.314,.161);
   }
-  vec3 uvw=(world-lowCorner)*roomScale;
+  vec2 plan=world.xz-lens.xy;
+  vec3 uvw=(vec3(plan.x*lens.z-plan.y*lens.w,world.y,plan.y*lens.z+plan.x*lens.w)-lowCorner)*roomScale;
   if(roomScale.x>0. && all(greaterThan(uvw,vec3(0.))) && all(lessThan(uvw,vec3(1.)))){
     // Light is sampled in the same space as the walls, even on moving cloth.
     vec4 light=textureLod(roomField,uvw,0.);
@@ -578,6 +580,7 @@ export function finishingPass(renderer, light) {
     roomField: { value: null },
     lowCorner: { value: new T.Vector3() },
     roomScale: { value: new T.Vector3() },
+    lens: { value: new T.Vector4(0, 0, 1, 0) },
     threshold: { value: new T.Vector4(0, 0, 0, -1) },
     lamps: { value: 1 },
     flicker: { value: 1 },
@@ -890,6 +893,7 @@ export function finishingPass(renderer, light) {
       else uniforms.threshold.value.w = -1
       uniforms.lowCorner.value.copy(field.origin)
       uniforms.roomScale.value.copy(field.scale)
+      uniforms.lens.value.set(...(field.lens || [0, 0, 1, 0]))
     } else uniforms.roomScale.value.setScalar(0)
     uniforms.evening.value = evening
     uniforms.night.value = night

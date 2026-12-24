@@ -93,7 +93,7 @@ export function frontages(root, district, horizon = 148) {
     const { x, y = 0, z, a, device, design, footing, signX } = lot
     if (lot.print) design.open ??= exposure(lot)
     b.local(x, y, z, a, () => {
-      building(b, { ...design, entry: near && design.entry, shopFront: design.entry?.shop, quality: near ? 'near' : 'far' })
+      building(b, { ...design, entry: near && design.entry, shopFront: design.entry ? design.entry.shop : design.shopFront, quality: near ? 'near' : 'far' })
       if (footing > 0.03)
         b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
       if (!near || device == null) return

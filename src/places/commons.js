@@ -56,6 +56,7 @@ const shopTrades = {
   stationer: 'Stationer', mercer: 'Mercer', cloth: 'Draper', weaver: 'Weaver',
   goldsmith: 'Goldsmith', bakehouse: 'Baker', grocer: 'Grocer', potter: 'Potter',
   fruit: 'Fruit seller', fish: 'Fish seller',
+  leather: 'Craftsman', iron: 'Craftsman', meat: 'Grocer', arrows: 'Craftsman',
 }
 
 // A counter or a bench has its own occupant. Leave both hands free for

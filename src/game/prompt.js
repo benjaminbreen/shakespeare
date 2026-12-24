@@ -22,7 +22,7 @@ const AT_HAND = 1,
   TALK = 1.2,
   // How much nearer the other must be before the prompt changes hands.
   HOLD = 0.45
-const cost = (x, z, d = hypot(x - G.p.x, z - G.p.z)) => d - FACING * cos(atan2(x - G.p.x, G.p.z - z) - G.yaw)
+export const cost = (x, z, d = hypot(x - G.p.x, z - G.p.z)) => d - FACING * cos(atan2(x - G.p.x, G.p.z - z) - G.yaw)
 
 // 'E', 'F' or ''.
 export function nearest() {

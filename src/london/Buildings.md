@@ -1,6 +1,6 @@
 # Buildings and walkers on the London streets
 
-The street plans set the position, bearing and available plot for each building. [The models](landmarks.js) fit those plots. Heights, bay counts, colours, ornament and clearances are estimates for the game. The game compresses entire precincts such as Bridewell and the Charterhouse into single buildings. Most doors are closed.
+The street plans set the position, bearing and available plot for each building. [The models](landmarks.js) fit those plots. Heights, bay counts, colours, ornament and clearances are estimates for the game. The game compresses entire precincts such as Bridewell and the Charterhouse into single buildings. Most of these landmarks keep their doors closed, but the houses and shops along the streets open. [callings.js](callings.js) decides what each one is.
 
 ## Evidence for the buildings
 

@@ -19,11 +19,13 @@ for (let seed = 0; seed < 1000; seed++) {
   const home = address(plot)
   homes[access(home, 10)]++
   assert.deepEqual(address(plot), home)
-  assert.equal(access(home, 23), home.latch)
+  // Bolted at night, whatever the latch does by day.
+  for (const hour of [4.9, 21, 23]) assert.equal(access(home, hour), 'locked')
+  assert.equal(access({ ...home, unlatched: true }, 23), 'open')
 }
-assert(homes.locked > 700 && homes.locked < 850)
-assert(homes.shut > 100 && homes.shut < 250)
-assert(homes.open > 20 && homes.open < 100)
+assert(homes.locked > 450 && homes.locked < 550)
+assert(homes.shut > 370 && homes.shut < 490)
+assert(homes.open > 40 && homes.open < 110)
 
 const sun = address({ seed: 4115496093, name: 'The Sun', trade: 'inn' })
 assert.equal(sun.name, 'The Sun')

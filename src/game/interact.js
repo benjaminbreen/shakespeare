@@ -14,7 +14,7 @@ import { visit } from './travel.js'
 import { clock, periodAt, reading } from '../world/clock.js'
 import { pause } from './front.js'
 import { rides } from './riding.js'
-import { offer as prompted } from './prompt.js'
+import { offer as prompted, cost } from './prompt.js'
 import { county as countyOf } from '../country/index.js'
 
 export function nearby() {
@@ -37,7 +37,10 @@ export function nearby() {
     if (!tableware.held && !G.rest) G.thief.offers(offer,label)
     prompted.theft = label !== before
   } else prompted.theft = false
+  // Someone standing by a door keeps the offer while Will faces them.
+  const person = where && /^(Talk to|Trade with) /.test(label) ? [label, choice, where] : null
   const windowEntry = !sm.swim && !ride && !mounted && !G.thief.busy && G.place.entries?.offers(G, offer, { say, place, record })
+  if (person && !windowEntry && where && where !== person[2] && !where.broad && cost(person[2].x, person[2].z) < cost(where.x, where.z)) offer(...person)
   if (!mounted) roomOffers(offer,label,sm.swim || windowEntry || sm?.air || sm?.climb || sm?.grip)
   if (!windowEntry) rides(offer, !!choice)
   G.target = vitality.down || (sm?.air && !windowEntry) || sm?.climb || G.thief.busy ? null : choice

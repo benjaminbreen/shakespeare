@@ -30,15 +30,20 @@ export function address(o) {
     // Game hours. Bakers start with the market bell.
     opens: home ? 0 : pub ? 6 : o.trade === 'bakehouse' ? 6 : 7,
     closes: home ? 24 : pub ? 24 : 18,
-    latch: home ? (roll < 0.76 ? 'locked' : roll < 0.95 ? 'shut' : 'open') :
-      pub || roll < 0.32 ? 'open' : 'shut',
+    // By day half the homes are on the latch, and more than half the shops
+    // stand open to the street.
+    latch: home ? (roll < 0.5 ? 'locked' : roll < 0.93 ? 'shut' : 'open') :
+      pub || roll < 0.58 ? 'open' : 'shut',
   }
 }
 
 export function access(q, hour) {
   if (q.broken) return 'broken'
   if (hour < q.opens || hour >= q.closes) return 'locked'
-  return q.unlatched ? 'open' : q.latch
+  if (q.unlatched) return 'open'
+  // Every household bolts its door at night.
+  if (q.trade === 'house' && (hour < 5 || hour >= 21)) return 'locked'
+  return q.latch
 }
 
 // Test the moving shaft or barrel against the door slab in house coordinates.

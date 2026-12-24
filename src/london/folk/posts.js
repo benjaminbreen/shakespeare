@@ -4,7 +4,6 @@
 // Every post has a fixed seed, so the same person keeps the same door.
 // Posts are in the axes of the place's town (the context's toPlace).
 import { doorway } from '../../places/building.js'
-import { pickTrade } from './kinds.js'
 
 const { sin, cos, atan2, hypot, floor, PI } = Math
 // A whole number from a seed and a salt, the same on every visit.
@@ -78,19 +77,23 @@ export function posts(context, graph) {
       const door = doorway(m)
       const fx = lot.x + s * lot.b,
         fz = lot.z + c * lot.b
-      // Out from the door, and the middle of the shop window.
-      const qx = fx + c * door.x + s * 0.75,
-        qz = fz - s * door.x + c * 0.75
+      // Beside the door, so the way in is clear, and the middle of the
+      // shop window.
+      const mid = (door.start + door.end) / 2
+      const by = door.x + Math.sign(mid - door.x) * (door.w / 2 + 0.3)
+      const qx = fx + c * by + s * 0.75,
+        qz = fz - s * by + c * 0.75
       const name = plan.street(qx + s * 1.5, qz + c * 1.5, 2) || plan.street(qx, qz, 3) || ''
       const [x, z] = place(qx, qz)
       const a = lot.angle + turn
-      const mid = (door.start + door.end) / 2
       const [wx, wz] = place(fx + c * mid + s * 0.62, fz - s * mid + c * 0.62)
       const district = m.district
-      const trade = door.shop ? pickTrade(name, qx, qz, district, unit(lot.seed, 3)) : null
+      // The keeper sells what the shop does (callings.js). The door of a
+      // house shut up for the plague has nobody at it.
+      const trade = lot.calling.shut ? null : lot.calling.keeper
       add({
         key: 'door/' + lot.seed,
-        type: door.shop ? 'shop' : 'house',
+        type: trade ? 'shop' : 'house',
         seed: lot.seed,
         x,
         z,
@@ -101,6 +104,7 @@ export function posts(context, graph) {
         street: name,
         district,
         trade,
+        shut: lot.calling.shut,
         wide: !!name && plan.roads.some((r) => r.name === name && r.width >= 6),
       })
     }
@@ -181,11 +185,10 @@ export function posts(context, graph) {
       add({ key: 'ring/' + name + '/' + k, type: 'ring', role: 'listener', ring, seed: hash(rx * 13 + rz, 32 + k), x: n.x + sin(t) * r, z: n.z + cos(t) * r, a: t + PI, street: name, district: 'city' })
     }
   }
-  // Houses shut up for the plague, mostly in the poorer suburbs: a warder
-  // at the door and two searchers in the morning.
-  for (const p of out.filter((p) => p.type === 'house')) {
-    const odds = bank ? 0.012 : p.district === 'edge' ? 0.008 : 0.003
-    if (unit(p.seed, 41) >= odds) continue
+  // Some of the houses with a red cross on the door have a warder at it,
+  // and two searchers in the morning.
+  for (const p of out.filter((p) => p.shut)) {
+    if (unit(p.seed, 41) >= 0.35) continue
     p.plague = true
     const a = p.a
     add({ key: 'plague/' + p.seed + '/warder', type: 'plague', role: 'warder', house: p, seed: hash(p.seed, 42), x: p.x + cos(a) * 1.3, z: p.z - sin(a) * 1.3, a, street: p.street, district: p.district })

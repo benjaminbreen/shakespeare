@@ -244,9 +244,9 @@ export function startHooks() {
       })
       return { geometries: geometries.size, bones: bones.size }
     }
-    window.streetDoors = () => G.place.entries?.lots.map((q) => ({
+    window.streetDoors = () => G.place.entries && [...G.place.entries.lots, ...G.place.entries.survey].map((q) => ({
       id: q.id, trade: q.trade, name: q.name, latch: q.latch, broken: q.broken,
-      swing: q.swing, built: !!q.room, yaw: q.yaw, door: q.at(q.doorX, 0),
+      swing: q.swing, built: !!q.room, yaw: q.yaw, rise: q.rise || 0, door: q.at(q.doorX, 0),
       approach: q.at(q.doorX, 1.3), window: q.at(q.windowX, q.lip + 1.35),
       inside: q.at(q.doorX, -1.15), width: q.width, depth: q.depth,
     }))

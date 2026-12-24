@@ -24,10 +24,11 @@ export function shell(at, faces) {
 // A shop or a house fitted out by interiors.js, whose posts stand the same
 // distance from the outside of every house. The sides clear the painted cloths
 // and the back what hangs there. The front clears the open door and the sill,
-// and the top comes under the beams.
+// and the top comes under the beams. A shop's front also clears the case
+// behind its window (`front`).
 // `solids` are its furniture as [i, k, width, depth, tall].
-export const fitted = (at, width, depth, base, solids) => shell(at, {
-  left: 0.4 - width / 2, right: width / 2 - 0.4, back: 0.5 - depth, front: -0.46, floor: base - 0.02, top: base + 2.59,
+export const fitted = (at, width, depth, base, solids, front = -0.46) => shell(at, {
+  left: 0.4 - width / 2, right: width / 2 - 0.4, back: 0.5 - depth, front, floor: base - 0.02, top: base + 2.59,
   tall: solids && ((a, b) => solids.some(([i, k, w, d, tall]) => tall && Math.abs(a - i) < w / 2 && Math.abs(b - k) < d / 2)),
 })
 const level = (x, z) => [x, z]

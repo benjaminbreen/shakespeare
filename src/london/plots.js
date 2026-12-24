@@ -41,13 +41,14 @@ function grid() {
       })
     },
     overlaps:p=>visit(p,k=>bins.get(k)?.some(q=>intersects(p,q))),
-    at(x,z,r) {
+    // `but` passes over an obstacle, as a house whose door stands open.
+    at(x,z,r,but) {
       // All obstacles get a one metre margin in the index.
       const rows=bins.get(key(bin(x),bin(z)))
       if(!rows)return
       for(const p of rows) {
         const u=x-p.x,v=z-p.z
-        if(abs(u*p.c-v*p.s)<p.a+r && abs(u*p.s+v*p.c)<p.b+r)return p
+        if(abs(u*p.c-v*p.s)<p.a+r && abs(u*p.s+v*p.c)<p.b+r && (!but || !but(p)))return p
       }
     },
   }
@@ -59,7 +60,7 @@ function plan(bank) {
   const ditches=[]
   function block(p) {
     reserve.insert(p)
-    solids.insert({...p,rx:p.rx+1,rz:p.rz+1})
+    solids.insert({...p,plot:p,rx:p.rx+1,rz:p.rz+1})
   }
   // Keep all frontages, including those of alleys at acute angles, clear.
   for(const {name,width,points} of roads)for(let i=1;i<points.length;i++){
@@ -140,6 +141,8 @@ function plan(bank) {
               p.x-p.rx < -258 || p.x+p.rx>430)continue
           if(reserve.overlaps(p))continue
           p.seed=Math.floor(random()*2147483647)
+          p.street=name
+          p.way=width
           p.levels=open?2:2+(random()<.68?1:0)+(random()<.18?1:0)
           plots.push(p)
           block(p)
@@ -175,6 +178,11 @@ function plan(bank) {
   }
   return {plots,walls,buildings,roads,ditches,
     obstruction:(x,z,r=.28)=>solids.at(x,z,r)||(water.at(x,z,r)&&!routes.at(x,z,-r)),
+    // The same for a body or the camera, which can pass an open door. A
+    // house with a door of its own answers for its walls and furniture
+    // (src/places/entries.js).
+    stands:(x,z,r=.28)=>solids.at(x,z,r,p=>p.plot.house?.clear(x,z,r))||(water.at(x,z,r)&&!routes.at(x,z,-r)),
+    hides:(x,y,z,r=.15)=>solids.at(x,z,r,p=>p.plot.house?.seen(x,y,z,r)),
     street:(x,z,r=2)=>routes.at(x,z,r)?.name,
   }
 }

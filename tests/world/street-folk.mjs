@@ -3,6 +3,7 @@
 // come and go with him, keep off the houses and stay within the budget;
 // the same people stand at the same doors when he returns; a cutpurse is
 // chased and two hawkers quarrel over a pitch.
+import { calling } from '../../src/london/callings.js'
 import assert from 'node:assert/strict'
 import { population } from '../../src/town/population.js'
 import { roll } from '../../src/people.js'
@@ -21,7 +22,8 @@ for (const lot of plan.plots) {
     j = Math.floor(lot.z / size),
     k = i * 1024 + j
   if (!cells.has(k)) cells.set(k, { x: (i + 0.5) * size, z: (j + 0.5) * size, lots: [] })
-  cells.get(k).lots.push({ ...lot, y: 0, model: { seed: lot.seed, width: lot.width, depth: lot.depth, levels: lot.levels, district: 'city' } })
+  const model = { seed: lot.seed, width: lot.width, depth: lot.depth, levels: lot.levels, district: 'city' }
+  cells.get(k).lots.push({ ...lot, y: 0, model, calling: calling({ lot, model, bank: false, poor: false }) })
 }
 const solid = (x, z, r = 0.28) => !!plan.obstruction(x, z, r)
 const context = {
