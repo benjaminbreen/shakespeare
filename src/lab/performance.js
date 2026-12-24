@@ -241,7 +241,7 @@ function clearRims({ cargo, actor, body }, s, dt) {
       lift = max(lift, moving * near * smooth((p.h / actor.height - 0.64) / 0.28))
     }
     lifts[hand] += clamp(lift - lifts[hand], -dt * 4.7, dt * 8.3)
-    if (lifts[hand]) hold(limb, side, 0.25 + 0.12 * stride, 0.17 + 0.024 * stride, lifts[hand])
+    if (lifts[hand]) hold(limb, side, 0.25 + 0.145 * stride, 0.17 + 0.024 * stride, lifts[hand])
   }
 }
 

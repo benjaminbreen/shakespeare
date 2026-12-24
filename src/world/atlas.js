@@ -6,7 +6,7 @@ const quarter = Math.PI / 2
 export const regions = {
   city: { name: 'City of London', start: [2.64, 13.02, -.079, .051], turn: 0 },
   bank: { name: 'Bankside', turn: 0 },
-  helen: { name: 'St Helen’s', start: [-32.5, 2.84, .992, -.119], turn: quarter },
+  helen: { name: 'St Helen’s', start: [-31.65, 2.5, .992, -.119], turn: quarter },
   edge: { name: 'Spital Fields', start: [-1.15, 4.25, .63, -.03], turn: quarter },
   hamlet: { name: 'Shacklewell', start: [-2.47, 7, .311, .05], turn: quarter },
   village: { name: 'Stoke Newington', start: [-1.91, 4.64, .438, -.075], turn: quarter },
