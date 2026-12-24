@@ -4,7 +4,7 @@
 // the end of Kent Street. See notes/grounds.md for the evidence.
 import { colour, note, patch, blot, mound, shade, sides, tub, cord, shed, trestle } from './kit.js'
 import { walls } from './fields.js'
-import { ivyBush } from '../../places/goods.js'
+import { bush as ivyBush } from '../../places/climber.js'
 
 const { sin, cos, PI, floor, hypot, atan2, max, min } = Math
 
@@ -140,7 +140,7 @@ function* alestake(S, r) {
   // The stake leans out over the street with the bush tied at its end.
   b.rod([-1.3, y, -0.6], [-1.3, y + 3.2, -0.1], 0.07, colour.oakGrey, 6)
   b.rod([-1.3, y + 3.0, -0.2], [-1.3, y + 3.3, 1.6], 0.05, colour.oakGrey, 5)
-  ivyBush(b, -1.3, y + 3.25, 1.6, r, 1.35)
+  ivyBush(b, -1.3, y + 3.25, 1.6, Math.floor(r() * 1e6), 1.35)
   // A bench and a cask on a stand, pots and a jug on the board.
   const top = trestle(S, 0.6, -0.5, 0, 1.3, 0.55, 0.72, 0x8a6a48)
   b.box(0.6, y + 0.42, 0.15, 1.5, 0.06, 0.3, 0x8a6a48, null, 'wood')

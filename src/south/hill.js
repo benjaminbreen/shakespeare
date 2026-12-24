@@ -6,6 +6,7 @@ import { tavernNeighbour } from '../world/parcels.js'
 import { fall, axis, fronts, paulsHead as tavern } from './plan.js'
 import { tone, hall, facade, pierced, course, framing, strip, both } from './kit.js'
 import { building, frontage } from '../places/building.js'
+import { faggots, rick } from '../places/fuel.js'
 import { tavernDoor } from './tavern-door.js'
 import { tint } from '../players/geometry.js'
 const { PI, floor, sin, cos } = Math
@@ -293,9 +294,8 @@ export function woodmongers(b, solid) {
       if (side === 'w' && f.i === f.n - 1) {
         const u = f.len * 0.55,
           g = f.ground(u)
-        for (let k = 0; k < 4; k++)
-          for (let j = 0; j < 5 - k; j++) b.cyl(u - 1.0 + j * 0.2 + k * 0.1, g + 0.1 + k * 0.17, -2.6, 0.09, 0.09, 1.6, 0x9c7a52, 6, [PI / 2, 0, 0], 'wood')
-        b.box(u + 0.8, g + 0.7, -3.2, 0.9, 1.4, 1.6, 0x8a6a48, null, 'wood')
+        b.local(u - 0.62, g, -2.7, 0, () => rick(b, { long: 1.4, high: 1.15, deep: 1.05, seed: 7 }))
+        b.local(u + 0.8, g, -3.1, 0, () => faggots(b, 7, 4))
       }
     },
     chimneys: [[-216, -183.5, 0.9]],

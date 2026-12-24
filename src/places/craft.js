@@ -7,6 +7,7 @@ import { oakMaterial, cutBoards, finishVessels } from './oak.js'
 import { mountFittings } from '../things/fittings.js'
 import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
+import { paintSprigs } from './sprigs.js'
 import { finishBuild } from '../world/build.js'
 import { pack } from '../world/pack.js'
 import { abed } from '../world/lanterns.js'
@@ -75,56 +76,40 @@ function wave(r, n, sizes) {
     return sum
   }
 }
-// Trailing ivy and the bush over an alehouse window share one leaf.
-// The cut edge also throws a three-lobed shadow over the plaster.
-function ivy() {
-  const map = texture(192, 192, (g) => {
-    g.beginPath()
-    g.moveTo(95, 30)
-    g.quadraticCurveTo(56, 13, 24, 25)
-    g.lineTo(39, 47)
-    g.quadraticCurveTo(16, 54, 6, 83)
-    g.quadraticCurveTo(35, 72, 49, 108)
-    g.quadraticCurveTo(70, 161, 102, 185)
-    g.quadraticCurveTo(102, 141, 142, 101)
-    g.quadraticCurveTo(154, 81, 185, 76)
-    g.quadraticCurveTo(173, 52, 146, 45)
-    g.lineTo(165, 17)
-    g.quadraticCurveTo(136, 17, 95, 30)
-    const wash = g.createLinearGradient(12, 60, 175, 46)
-    wash.addColorStop(0, '#fffeeb')
-    wash.addColorStop(0.46, '#bbbf9e')
-    wash.addColorStop(0.53, '#e9edc6')
-    wash.addColorStop(1, '#fbffe9')
-    g.fillStyle = wash
-    g.fill()
-    g.clip()
-    for (const [x, y] of [[10, 81], [179, 73], [29, 27], [161, 19], [101, 180]]) {
-      g.beginPath()
-      g.moveTo(95, 28)
-      g.quadraticCurveTo((95 + x) / 2, y * 0.41, x, y)
-      g.strokeStyle = '#fffbe780'
-      g.lineWidth = 2.8
-      g.stroke()
-    }
-  })
-  const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.35 })
+// The cut-out sprigs of sprigs.js, for climbers, the alehouse bush and pot
+// herbs. A sprig is held at the top of its tile, of which the sheet has two
+// rows, and moves more the farther it is from there. It throws its own shape
+// as a shadow.
+function* ivy() {
+  const map = yield* paintSprigs()
+  const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.4 })
   const depth = m.windShadow = new T.MeshDepthMaterial({
     depthPacking: T.RGBADepthPacking, map, alphaTest: m.alphaTest, side: T.DoubleSide,
   })
   m.addEventListener('dispose', () => depth.dispose())
-  m.onBeforeCompile = depth.onBeforeCompile = (s) => {
+  const sway = (s) => {
     Object.assign(s.uniforms, { wind, breeze, wet })
     s.vertexShader = gustGLSL + 'uniform float wind,wet;\n' + s.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>
-        if (uv.y<1.) {
-          vec3 p=(modelMatrix*vec4(position,1.)).xyz;
-          float gust=streetGust(wind,p.xz);
-          float flutter=sin(4.6*wind+5.4*p.y-3.7*dot(p.xz,downwind));
-          float flex=(.006+.052*gust)*(1.-.42*wet)*(1.-uv.y);
-          vec2 shift=downwind*(.58+.49*flutter);
-          transformed+=flex*(vec3(shift.x,.52*flutter,shift.y)*mat3(modelMatrix));
-        }`)
+        float free=1.-fract(uv.y*2.);
+        vec3 p=(modelMatrix*vec4(position,1.)).xyz;
+        float gust=streetGust(wind,p.xz);
+        float flutter=sin(4.6*wind+5.4*p.y-3.7*dot(p.xz,downwind));
+        float flex=(.004+.034*gust)*(1.-.42*wet)*free;
+        vec2 shift=downwind*(.58+.49*flutter);
+        transformed+=flex*(vec3(shift.x,.52*flutter,shift.y)*mat3(modelMatrix));`)
+  }
+  depth.onBeforeCompile = sway
+  m.onBeforeCompile = (s) => {
+    sway(s)
+    s.fragmentShader = s.fragmentShader
+      // A leaf seen from behind is lit by the normal it was given.
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        normal*=faceDirection;nonPerturbedNormal=normal;`)
+      // Small leaves would thin out in the smaller copies of the sheet.
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 texel=vMapUv*vec2(2048.,1024.);
+        diffuseColor.a*=1.+.16*max(0.,log2(max(dot(dFdx(texel),dFdx(texel)),dot(dFdy(texel),dFdy(texel)))));`)
   }
   return m
 }
@@ -563,7 +548,7 @@ export function* prepareStocks() {
   mats.relief = mats.cobble.normalMap
   mats.floor = mats.earth
   mats.glow = mats.glass.clone()
-  mats.ivy = ivy()
+  mats.ivy = yield* ivy()
   mats.scatter = scatter()
   mats.flame = flameMaterial()
   const noise = surface('noise')

@@ -9,6 +9,7 @@
 //
 // A layer of layers.js. Walls, pales, hedges and the small buildings are
 // solid; an open gate is a way through.
+import { rick } from '../places/fuel.js'
 import * as T from 'three'
 import { Frame, stocks } from '../places/craft.js'
 import { grove } from '../places/grove.js'
@@ -492,12 +493,10 @@ export function yards(context) {
       b.local(x, y, z, turn, () => {
         mark(b, 0, 0.5, 0, 0.9, notes.wood)
         const l = 1.6 + r() * 0.8, hgt = 0.7 + r() * 0.5
-        b.box(0, hgt / 2 - 0.03, 0, l, hgt, 0.5, 0x6e5640, null, 'wood')
-        for (let row = 0; row < 5; row++)
-          for (let i = 0; i < 8; i++) {
-            const xx = -l / 2 + 0.1 + (i * (l - 0.2)) / 7 + (row % 2) * 0.05
-            b.cyl(xx, 0.07 + (row * hgt) / 5.2, 0.25, 0.06 + r() * 0.02, 0.06, 0.04, 0xb0875a, 6, [PI / 2, 0, 0])
-          }
+        // The rest of the yard follows from the numbers an older stack drew.
+        const seed = Math.floor(r() * 1e9)
+        for (let i = 0; i < 39; i++) r()
+        rick(b, { long: l, high: hgt, deep: 0.52, stakes: true, coarse: 1.25, seed })
         // A pentice of boards over it on two posts.
         for (const s of [-1, 1]) b.box((s * l) / 2, 0.75, -0.3, 0.09, 1.6, 0.09, 0x6d6251, null, 'wood')
         b.box(0, 1.5, -0.05, l + 0.3, 0.04, 0.9, 0x75695a, [0.3, 0, 0], 'wood')

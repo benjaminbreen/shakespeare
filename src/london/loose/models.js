@@ -6,6 +6,7 @@ import { warm } from '../../world/chunks.js'
 import * as T from 'three'
 import { Frame, stocks, mul } from '../../places/craft.js'
 import { baleModel, caskModel, crateModel } from '../../places/street-cargo.js'
+import { faggot, rick } from '../../places/fuel.js'
 import { contact } from '../../inn.js'
 
 const { sin, cos, PI, floor, abs, hypot, max, round } = Math
@@ -142,17 +143,6 @@ function pin(b) {
   ], 0xd2b07a, 12)
   b.cyl(0, 0.7, 0, 0.47, 0.47, 0.04, 0x6b3c22, 12, null, 'wood')
 }
-// Brushwood bound with two withies, standing on its end; it is drawn
-// lying, as it is found.
-function faggot(b) {
-  const tones = [0x7d6248, 0x6a5038, 0x8c7050, 0x5e4630]
-  for (let i = 0; i < 22; i++) {
-    const a = i * 2.39996, r = 0.82 * Math.sqrt((i + 0.5) / 22)
-    const x = sin(a) * r, z = cos(a) * r
-    b.rod([x, -0.02, z], [x * 1.05 + 0.04 * sin(i), 1.04, z * 1.05], 0.09 + 0.04 * ((i * 7) % 3), tones[i % 4], 4)
-  }
-  for (const y of [0.28, 0.72]) b.cyl(0, y, 0, 0.96, 0.96, 0.06, 0x9a8a5a, 10, null, 'wood')
-}
 // A wooden wheelbarrow: a box on a wheel, two handles and two legs.
 // Front (the wheel) along +z.
 function barrow(b) {
@@ -190,15 +180,6 @@ function ladder(b) {
     b.rod([-0.21, top[1] * u, top[2] * u], [0.21, top[1] * u, top[2] * u], 0.018, 0x8a7a5c, 4)
   }
 }
-// Billets stacked against a wall, ends out, in a block 1.4 m by 0.9 m.
-function billets(b) {
-  const tones = [0xb08860, 0xa07850, 0xc09a6c, 0x8c6844]
-  for (let row = 0; row < 6; row++)
-    for (let i = 0; i < 9 - (row > 3 ? 1 : 0); i++) {
-      const x = -0.62 + i * 0.155 + (row % 2) * 0.07, y = 0.075 + row * 0.14
-      b.cyl(x, y, 0, 0.075, 0.07, 0.62, tones[(i + row * 3) % 4], 6, [PI / 2, 0, 0], 'wood')
-    }
-}
 // Short straw wedges a cooper leaves under a lying cask.
 function chock(b) {
   b.face([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 1, 0.5], [-0.5, 1, 0.5], 0x8d6a45, 'wood')
@@ -215,7 +196,8 @@ const kinds = {
   apple: { skin: 'base', build: apple, centred: true },
   pail: { skin: 'wood', build: pail },
   tub: { skin: 'wood', build: tub },
-  faggot: { skin: 'wood', build: faggot },
+  // Standing on its end, a unit high; it is drawn lying, as it is found.
+  faggot: { skin: 'wood', build: (b) => faggot(b, 1, 1) },
   barrow: { skin: 'wood', build: barrow, fixed: true, cast: true },
   stool: { skin: 'wood', build: stool, fixed: true },
   ball: { skin: 'base', build: football, centred: true },
@@ -223,7 +205,7 @@ const kinds = {
   jack: { skin: 'base', build: jack, centred: true },
   pin: { skin: 'wood', build: pin },
   ladder: { skin: 'wood', build: ladder, fixed: true },
-  billets: { skin: 'wood', build: billets, fixed: true, cast: true },
+  billets: { skin: 'wood', build: (b) => rick(b, { long: 1.4, high: 0.9, deep: 0.6, seed: 12 }), fixed: true, cast: true },
   chock: { skin: 'wood', build: chock },
 }
 export const modelOf = (kind) => kinds[kind]

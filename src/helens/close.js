@@ -7,7 +7,10 @@ import { Frame } from '../places/craft.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
 import { wares } from '../things/catalogue.js'
-import { drift, herbPot, ivy, lantern, silks, sweepings, washing, weeds } from '../west/dressing.js'
+import { drift, lantern, silks, sweepings, washing, weeds } from '../west/dressing.js'
+import { ivy } from '../places/climber.js'
+import { herbPot } from '../places/pots.js'
+import { against, round } from '../places/leaf-fall.js'
 import { church } from './church.js'
 import { lodging } from './lodging.js'
 import { gate } from './gate.js'
@@ -107,7 +110,7 @@ function pump({ root, b, block, land }, x, z) {
 
 // The southern end of a former convent range, now a physician's house.
 // The west return is set back to leave a view east from the rented room.
-function cloister({ b, block, tree, lamps, land }, r) {
+function cloister({ b, block, tree, lamps, land }) {
   block(-3.47, -19.8, 7.06, 25.8)
   b.local(-3.48, 0, -7, 0, () => {
     b.box(0, 3.8, -12.7, 7, 7.58, 25.4, 0xe2b999, null, 'brick')
@@ -154,8 +157,9 @@ function cloister({ b, block, tree, lamps, land }, r) {
       }
     }
     lantern(b, 1.161, lamps)
-    ivy(b, -2.72, r, 2.5)
-    herbPot(b, 1.5, r, land)
+    // Up the south-west corner, and out over the head of the lower window.
+    ivy(b, { x: -3.3, z: 0.06, high: 4.5, wide: 1.1, lean: 0.75, seed: 5, edge: [-0.24, 3], clear: [[0.23, 1.05, 2.15, 3.2]] })
+    herbPot(b, 1.5, land)
   })
   tree(-15.5, -12.3, 8.52, 'apple')
 }
@@ -228,7 +232,7 @@ export function* greatHelens(site) {
   yield
   yield* gate(site)
   yield
-  cloister(site, r)
+  cloister(site)
   yield
   // The rear houses face lanes along the backs of the church and
   // lodgings. There is a footway at either end of the former convent.
@@ -259,9 +263,9 @@ export function* greatHelens(site) {
     plot(...lot)
     b.local(X, 0, Z, PI, () => {
       if (i % 3 === 0) lantern(b, 1.67, lamps)
-      if (i % 3 === 1 || i === 7) ivy(b, -1.69, r, 1.6)
-      if (i % 2 === 1) herbPot(b, 1.11, r, land)
-      if (i % 4 === 1) herbPot(b, 1.56, r, land)
+      if (i % 5 === 1) ivy(b, { x: -1.9, z: 0.09, high: 2.7, wide: 0.42, lean: 0.25, seed: i + 60 })
+      if (i % 2 === 1) herbPot(b, 1.11, land)
+      if (i % 4 === 1) herbPot(b, 1.56, land)
     })
     weeds(b, X + 0.51, Z - 0.4, r)
     sweepings(b, land, X, Z - 0.55, r, 18)
@@ -295,7 +299,7 @@ export function* greatHelens(site) {
       b.local(-68.35, 0, Z, east, () => {
         if (i % 2) lantern(b, 2.42, lamps)
         if (i % 3 === 1 || i === -1) silks(b, -0.68, r, 1)
-        if (i % 3 === 0) ivy(b, 2.86, r, 1.69)
+        if (i === 3) ivy(b, { x: 2.9, z: 0.09, high: 2.7, wide: 0.4, lean: -0.25, seed: 71 })
       })
   }
   yield
@@ -322,7 +326,8 @@ export function* greatHelens(site) {
   for (const [X, Z, H] of ashes) {
     yield
     tree(X, Z, H, 'ash')
-    for (let i = 0; i < 8; i++) sweepings(b, land, X + (r() - 0.5) * 5, Z + (r() - 0.5) * 4, r, 28, true)
+    for (let i = 0; i < 8; i++) land.spot(X + (r() - 0.5) * 5, Z + (r() - 0.5) * 4, 0.62, 0.78, 0.33)
+    round(b, X, Z, 230, r, { near: 0.5, far: 4.2 })
     leaves.push([X, Z, 5, 5, 12])
   }
   yield
@@ -334,7 +339,7 @@ export function* greatHelens(site) {
   }
   yield
   for (let i = 0; i < 23; i++) sweepings(b, land, -66.6 + r() * 8.7, -28 + 59 * r(), r, 21)
-  for (let i = 0; i < 7; i++) sweepings(b, land, -33.1 + 1.81 * i, -3.42, r, 22, true)
+  for (let i = 0; i < 7; i++) against(b, -33.1 + 1.81 * i, -3.86, 0, 22, r, { long: 1.7, out: 0.9 })
   yield
   const rustle = drift(root, r, leaves)
   const well = pump(site, -18.77, 10.44)
