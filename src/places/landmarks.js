@@ -1,4 +1,5 @@
 import { mul } from './craft.js'
+import { figure, pinnacle, finial, gablet, moulding, girdle, rope } from './carving.js'
 const { cos, sin, PI } = Math
 const both = [-1, 1],
   sand = 0xd6c6a8,
@@ -32,13 +33,7 @@ function light(b, x, y, z, w, h, n = 2, roof = 1) {
     }
   })
 }
-function pinnacle(b, x, y, z, h, r, c) {
-  b.box(x, y + h * 0.24, z, r * 1.36, h * 0.48, r * 1.36, c)
-  b.box(x, y + h * 0.435, z, r * 1.75, h * 0.09, r * 1.75, pale)
-  b.cyl(x, y + h * 0.713, z, 0.017, r * 1.02, h * 0.55, c, 4)
-  b.ball(x, y + h, z, r * 0.4, r * 0.6, r * 0.4, pale)
-}
-export function tower(b, x, z, w, h, c, brick = false, spire = 0) {
+export function tower(b, x, z, w, h, c, brick = false, spire = 0, distant = false) {
   b.local(x, 0, z, 0, () => {
     const u = w / 2
     b.box(0, h / 2, 0, w, h, w, c, null, brick ? 'brick' : 'stone')
@@ -67,7 +62,8 @@ export function tower(b, x, z, w, h, c, brick = false, spire = 0) {
         }
         if (brick) light(b, 0, 1.7, u + 0.03, 1.3, 2.41)
         else for (const s of both) light(b, s * w * 0.123, h * 0.514, u + 0.03, w * 0.162, h * 0.114, 2)
-        pinnacle(b, -u, h - 0.34, u, brick ? 1.25 : 2.8, brick ? 0.247 : 0.48, sand)
+        pinnacle(b, -u, h - 0.34, u, brick ? 1.25 : 2.8, brick ? 0.247 : 0.48, sand,
+          { crockets: distant ? 0 : brick ? 2 : 3 })
       })
     if (spire > 0) {
       b.cyl(0, h + spire / 2, 0, 0.084, w * 0.511, spire, slate, 8)
@@ -159,91 +155,122 @@ export function parish(b, x, z) {
   })
 }
 export function citySkyline(b) {
-  tower(b, 28, -32, 5.64, 24, 0xe7dcd1, false, 10.56)
-  tower(b, -39, 14, 5.45, 26.3, sand, false, 14.2)
-  tower(b, 37, 49, 6.05, 23.44, sand, false, 3.4)
+  tower(b, 28, -32, 5.64, 24, 0xe7dcd1, false, 10.56, true)
+  tower(b, -39, 14, 5.45, 26.3, sand, false, 14.2, true)
+  tower(b, 37, 49, 6.05, 23.44, sand, false, 3.4, true)
+}
+// The images round one tier, in turn. Who stood where is a guess: the
+// accounts name the Virgin, the apostles and kings among them.
+const images = [
+  { head: 'crown', hold: 'orb', beard: true },
+  { head: 'mitre', hold: 'book' },
+  { head: 'veil', hold: 'pray' },
+  { head: 'bare', hold: 'sword', beard: true },
+  { head: 'queen', hold: 'sceptre' },
+  { head: 'bare', hold: 'book', beard: true },
+  { head: 'crown', hold: 'sword' },
+  { head: 'hood', hold: 'book' },
+]
+// What the rioters of 21 June 1581 left round the lowest tier. Stow says the
+// Virgin lost her Son and the arms that held him, and was haled with ropes.
+function lowImage(i) {
+  if (i === 3) return { head: 'queen', hold: 'child', broken: { hands: true }, mantle: true }
+  if (i === 0) return { head: 'crown', hold: 'sceptre', broken: { head: true, hands: 1 } }
+  if (i === 6) return { head: 'bare', hold: 'book', beard: true, broken: { face: true, hands: true } }
+  // The rest are snapped off above the knees or at the waist.
+  return { broken: { at: [0.4, 0.27, 0.58, 0.33, 0.22][[1, 2, 4, 5, 7].indexOf(i)] }, mantle: i % 2 === 0 }
+}
+// A shallow niche with a pointed head, dark enough to show the figure.
+function recess(b, bottom, d, w, H) {
+  const u = w / 2,
+    spring = H - u * 1.33,
+    back = 0xcdc0a6
+  b.face([-u, bottom, d + 0.012], [u, bottom, d + 0.012], [u, bottom + spring, d + 0.012],
+    [-u, bottom + spring, d + 0.012], back, 'stone', null, [0.66, 0.66, 0.46, 0.46])
+  const arc = (s, t) => [s * u * (1 - t * t), bottom + spring + u * 1.33 * t * (2 - t), d + 0.012]
+  for (const s of both) {
+    for (let i = 0; i < 4; i++) {
+      const p = arc(s, i / 4),
+        q = arc(s, (i + 1) / 4)
+      b.face([0, bottom + spring, d + 0.012], p, q, q, back, 'stone', null, [0.46, 0.46, 0.34, 0.34])
+      b.beam([p[0], p[1], d + 0.06], [q[0], q[1], d + 0.06], 0.07, 0.11, i % 2 ? pale : sand, 'stone')
+    }
+    b.box(s * (u + 0.012), bottom + spring / 2, d + 0.05, 0.07, spring, 0.11, sand, null, 'stone')
+    b.box(s * (u + 0.012), bottom + spring, d + 0.07, 0.12, 0.07, 0.16, pale, null, 'stone')
+  }
 }
 export function cross(b, x, z) {
   b.local(x, 0, z, PI / 8, () => {
-    const ring = (y, r, h, c) => b.cyl(0, y, 0, r, r, h, c, 8, null, 'stone')
-    for (let k = 0; k < 4; k++) ring(0.101 + k * 0.189, 2.342 - k * 0.218, 0.193, 0xf2e4cc)
+    for (let k = 0; k < 4; k++) {
+      const r = 2.342 - k * 0.218,
+        y = 0.198 + k * 0.189
+      girdle(b, [[r - 0.25, y, 1.03], [r, y, 1.08], [r, y - 0.05, 0.96], [r - 0.035, y - 0.065, 0.7],
+        [r - 0.035, y - 0.193, 0.84]], 0xf2e4cc)
+    }
+    let tier = 0
     for (const [y, rad, h] of [
       [0.742, 1.448, 3.79],
       [4.513, 0.949, 2.665],
       [7.18, 0.626, 1.974],
     ]) {
-      ring(y + h / 2, rad, h, 0xf6e9cf)
-      for (let j of [0, 0.136, h - 0.31, h - 0.12, h])
-        ring(y + j, rad + (j === h ? 0.245 : 0.125), 0.141, j === 0 || j === h ? 0xfbe9bf : 0xc8b295)
+      // Rain has washed the middle of each drum and left soot under the cornice.
+      girdle(b, [[rad, y + h, 0.55], [rad, y + h * 0.7, 0.92], [rad, y + 0.2, 1], [rad, y - 0.03, 0.8]], 0xf0e2c4)
+      girdle(b, [[rad, y + 0.21, 1.06], [rad + 0.12, y + 0.15, 1.1], [rad + 0.12, y + 0.06, 0.98],
+        [rad + 0.02, y, 0.6]], 0xfbe9bf)
+      girdle(b, [[rad, y + h - 0.23, 1.05], [rad + 0.11, y + h - 0.29, 1.08], [rad + 0.11, y + h - 0.34, 0.92],
+        [rad, y + h - 0.41, 0.52]], 0xdccaa8)
+      girdle(b, [[rad, y + h + 0.13, 1.08], [rad + 0.245, y + h + 0.02, 1.12], [rad + 0.245, y + h - 0.06, 0.98],
+        [rad + 0.13, y + h - 0.09, 0.58], [rad, y + h - 0.2, 0.5]], 0xfbe9bf)
+      // The last of the gilding on the edge of each stage.
+      girdle(b, [[rad + 0.249, y + h - 0.005], [rad + 0.249, y + h - 0.045]], 0xb99a52, { skin: 'base' })
       for (let i = 0; i < 8; i++)
         b.local(0, 0, 0, (i * PI) / 4, () => {
           const w = rad * 0.73,
             d = rad * 0.92388
           const bottom = y + h * 0.174,
-            H = h * 0.588
+            H = h * 0.588,
+            nw = 0.691 * w
           b.local(0, 0, 0, PI / 8, () => {
-            light(b, 0, bottom, d + 0.04, 0.691 * w, H, 1, 1.33)
-            b.box(0, bottom + H * 0.324, d + 0.114, 0.65 * w, H * 0.63, 0.09, 0x54423a)
-            const g = d + 0.197
-            if (y > 1) {
-              b.lathe(
-                0,
-                bottom,
-                g,
-                [
-                  [0.01, w * 0.227],
-                  [H * 0.43, 0.124],
-                  [H * 0.663, 0.182],
-                  [H * 0.707, 0.083],
-                ],
-                pale,
-                9,
-              )
-              b.ball(0, bottom + H * 0.775, g, 0.19, 0.27, 0.21, pale)
-            } else {
-              // Leave broken outlines instead of the later Diana fountain.
-              b.lathe(
-                0,
-                bottom,
-                g,
-                [
-                  [0, 0.287],
-                  [0.21, 0.241],
-                  [i % 3 === 0 ? 1.282 : 0.506, 0.167],
-                ],
-                stone,
-                8,
-              )
-              if (i % 3 === 0) b.ball(0, bottom + 1.279, g, 0.369, 0.29, 0.264, sand)
-            }
-            b.beam(
-              [-w * 0.45, bottom + H * 0.759, d + 0.194],
-              [0, bottom + H + 0.22, d + 0.194],
-              0.084,
-              0.135,
-              pale,
-              'base',
-            )
-            b.beam(
-              [w * 0.45, bottom + H * 0.759, d + 0.194],
-              [0, bottom + H + 0.22, d + 0.194],
-              0.084,
-              0.135,
-              pale,
-              'base',
-            )
+            recess(b, bottom, d, nw, H)
+            moulding(b, 0, bottom - 0.11, d, nw + 0.2, 0.12, 0.2, pale)
+            const low = y < 1
+            const who = low ? lowImage(i) : images[(i + tier * 3) % 8]
+            figure(b, 0, bottom, d + 0.2, low ? 1.56 : H * 0.88, {
+              ...who,
+              seed: tier * 8 + i + 1,
+              worn: low ? 0.75 : 0.42 + 0.2 * ((i * 5) % 3 - 1),
+              broken: who.broken || ((i * 7 + tier) % 6 === 2 ? { hands: 1 } : (i * 7 + tier) % 6 === 4 ? { face: true } : {}),
+              turn: ((i % 3) - 1) * 0.07,
+            })
+            gablet(b, 0, bottom + H * 0.76, d + 0.09, w * 0.47, bottom + H + 0.24, 0xf6e5bf,
+              { thick: 0.085 * (0.5 + rad * 0.4), deep: 0.13 })
+            // The Virgin is still bound where she was nearly dragged down.
+            if (low && i === 3)
+              for (const [v, from, to] of [[0.6, 0.86, 0.44], [0.86, 0.6, 1.18], [1.06, 1.42, 0.74]]) {
+                const at = bottom + v
+                rope(b, [[-0.62, bottom + from, d + 0.16], [-0.25, at - 0.02, d + 0.24], [-0.14, at, d + 0.36],
+                  [0.02, at - 0.015, d + 0.4], [0.17, at + 0.01, d + 0.35], [0.26, at + 0.03, d + 0.22],
+                  [0.62, bottom + to, d + 0.16]], 0.015, 0.035)
+              }
           })
-          b.box(0, y + h * 0.449, rad + 0.077, 0.184, h * 0.9, 0.252, sand)
-          pinnacle(b, 0, y + h - 0.41, rad + 0.105, 1.61 * rad, 0.157 * rad, pale)
+          b.box(0, y + h * 0.449, rad + 0.077, 0.184, h * 0.9, 0.252, 0xfff0c8, null, 'stone')
+          for (const v of [0.34, 0.66]) moulding(b, 0, y + h * v, rad + 0.2, 0.22, 0.13, 0.08, pale)
+          pinnacle(b, 0, y + h - 0.41, rad + 0.105, 1.61 * rad, 0.157 * rad, pale, { crockets: 3 })
         })
+      tier++
     }
-    for (const y of [2.103, 2.27]) {
-      for (let i = 0; i < 8; i++)
-        b.local(0, 0, 0, (i * PI) / 4 + PI / 8, () =>
-          b.bar([-0.742, 1.753], [0.742, 1.753], y, 0.035, 0.032, 0x795531),
-        )
-    }
-    b.cyl(0, 9.82, 0, 0.11, 0.752, 1.46, 0xc6b097, 8)
+    // The rail of ropes from pier to pier that holds the loose stone in.
+    // Knotted round each pier, and slack out in front of the images between.
+    const round = (i, r, y) => [r * sin((i * PI) / 8), y, r * cos((i * PI) / 8)]
+    for (const y of [1.93, 2.14])
+      rope(b, Array.from({ length: 17 }, (_, i) => round(i, i % 2 ? 1.81 : 1.66, y - (i % 2 ? 0.07 : 0))), 0.012, 0.03)
+    girdle(b, [[0.06, 10.55, 1.1], [0.4, 9.95, 1], [0.752, 9.12, 0.9], [0.86, 9.08, 0.6]], 0xd6c0a0)
+    for (let i = 0; i < 8; i++)
+      b.local(0, 0, 0, (i * PI) / 4, () => {
+        b.beam([0, 9.14, 0.76], [0, 10.55, 0.07], 0.05, 0.07, pale, 'stone')
+        finial(b, 0, 9.1, 0.82, 0.42, pale)
+      })
+    finial(b, 0, 10.4, 0, 0.45, pale)
     b.box(0, 10.982, 0, 0.122, 1.23, 0.123, gilt)
     b.box(0, 11.191, 0, 0.802, 0.13, 0.13, gilt)
   })

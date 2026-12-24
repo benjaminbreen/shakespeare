@@ -8,6 +8,7 @@ import {
   tone, hole, opening as aperture, pierced, plane, quad, strip, buttress as stepped,
   battlement, parapet, quoins, roof, framing, chimney, oriel, course,
 } from '../south/kit.js'
+import { figure, pinnacle, finial, gablet, moulding } from '../places/carving.js'
 import { fall } from '../south/plan.js'
 import { monuments } from './plan.js'
 
@@ -57,11 +58,6 @@ function crenels(b, span, y, pitch = 1.25) {
   b.box(0,y,0, span,.3,.4, dress)
   for (let i=0; i<n; i++)
     b.box(((i+.5)/n-.5)*span,y+.39,0, .54*span/n,.52,.32, stone)
-}
-
-function finial(b, x, y, z, height, colour = dress) {
-  b.cyl(x,y+.42*height,z, .025,.14*height,.84*height, colour, 4, [0,PI/4,0])
-  b.oval(x,y+.87*height,z, .15*height,.3*height,.15*height, colour)
 }
 
 // A moulded archivolt. The same profile cuts the actual openings through
@@ -258,50 +254,31 @@ function lid(b, pts, y, c, skin = 'plaster') {
   })
 }
 
-// A figure in stone: gown, mantle, arms, head, and the attributes of rank.
-// It faces +z and stands on y.
+// A figure in stone with the attributes of its rank, standing on y and facing
+// +z. The carving is shared with the cross (places/carving.js). Each takes its
+// folds, sway and damage from its place, so no two neighbours match.
 function statue(b, x, y, z, h, o = {}) {
-  const { robe = C.caen, skin = 'stone', crown = false, sceptre = false, orb = false,
-    queen = false, sword = false, worn = 0 } = o
-  const k = h / 1.8, R = robe, fold = mul(R, .8)
-  b.box(x, y + .06*k, z, .62*k, .12*k, .5*k, mul(R, .95), null, skin)
-  b.cyl(x, y + .58*k, z, .2*k, queen ? .4*k : .27*k, 1.04*k, R, 12, null, skin)
-  b.cyl(x, y + 1.28*k, z, .21*k, .19*k, .44*k, R, 10, null, skin)
-  b.box(x, y + .98*k, z - .14*k, .52*k, 1.16*k, .12*k, fold, [.07, 0, 0], skin)
-  b.box(x, y + 1.47*k, z, .5*k, .1*k, .26*k, R, null, skin)
-  for (const s of sides) {
-    b.box(x + s*.27*k, y + 1.27*k, z, .11*k, .38*k, .13*k, R, [0, 0, -s*.08], skin)
-    b.box(x + s*.24*k, y + 1.09*k, z + .13*k, .1*k, .1*k, .3*k, R, null, skin)
-    b.box(x + s*.09*k, y + .55*k, z + (queen ? .3 : .24)*k, .04*k, .95*k, .05*k, fold, null, skin)
-  }
-  b.box(x, y + .55*k, z + (queen ? .33 : .26)*k, .04*k, .9*k, .05*k, fold, null, skin)
-  if (queen) b.cyl(x, y + 1.53*k, z, .17*k, .17*k, .05*k, mul(R, 1.05), 12, null, skin)
-  b.cyl(x, y + 1.55*k, z, .06*k, .065*k, .1*k, R, 6, null, skin)
-  b.oval(x, y + 1.69*k, z + .01*k, .19*k, .25*k, .21*k, mul(R, worn ? .9 : 1))
-  if (crown) {
-    b.cyl(x, y + 1.83*k, z, .105*k, .1*k, .08*k, C.gilt, 8)
-    for (let i = 0; i < 4; i++) {
-      const a = i * PI / 2 + PI / 4
-      b.box(x + .09*k*sin(a), y + 1.9*k, z + .09*k*cos(a), .045*k, .08*k, .045*k, C.gilt)
-    }
-  }
-  if (sceptre) b.box(x + .24*k, y + 1.3*k, z + .27*k, .03*k, .74*k, .03*k, C.gilt)
-  if (orb) {
-    b.oval(x - .24*k, y + 1.15*k, z + .27*k, .12*k, .12*k, .12*k, C.gilt)
-    b.box(x - .24*k, y + 1.24*k, z + .27*k, .02*k, .07*k, .02*k, C.gilt)
-  }
-  if (sword) b.box(x + .24*k, y + 1.32*k, z + .27*k, .035*k, .9*k, .02*k, 0xb9b5ab)
+  const { robe = C.caen, crown = false, sceptre = false, orb = false, queen = false, sword = false, worn = 0 } = o
+  const m = b.frame.elements
+  const seed = roundOff(Math.abs((m[12] + x * m[0]) * 7.3 + (m[14] + x * m[2]) * 13.1 + y * 3.7)) + 1
+  const head = queen ? 'queen' : crown ? 'crown' : worn ? ['veil', 'hood', 'bare'][seed % 3] : 'bare'
+  const hold = orb ? 'orb' : sceptre ? 'sceptre' : sword ? 'sword' : ['book', 'pray', 'book'][seed % 3]
+  // The old and the weathered have lost a hand or a nose.
+  const broken = !worn ? {} : seed % 3 === 0 ? { hands: 1 } : seed % 3 === 1 ? { face: true } : {}
+  figure(b, x, y, z, h, { colour: robe, head, hold, seed, broken, worn: max(.3, worn * .8),
+    beard: !queen && seed % 2 === 0 })
 }
 // A canopied niche cut into a wall that looks out along +z.
 function niche(b, x, y, w, h, c = C.ashlar, back = 0x6b6356) {
-  b.wall([x - w/2, .03], [x + w/2, .03], y, y + h, back, 'stone')
+  b.wall([x - w/2, .03], [x + w/2, .03], y, y + h, back, 'stone', [.9, .9, .6, .6])
   for (const s of sides) {
     b.box(x + s*(w/2 + .06), y + h/2, .1, .13, h, .2, c, null, 'stone')
-    finial(b, x + s*(w/2 + .06), y + h, .1, .7, c)
+    pinnacle(b, x + s*(w/2 + .06), y + h - .29, .1, .72, .085, c, { crockets: 1, shaft: false })
   }
-  b.box(x, y - .1, .16, w + .3, .2, .32, c, null, 'stone')
+  moulding(b, x, y - .2, 0, w + .3, .2, .32, c)
   b.box(x, y - .32, .1, w * .6, .26, .2, c, null, 'stone')
-  turned(b, x, y + h, .12, [[0, w*.6], [.2, w*.5], [.55, w*.18], [.75, .02]], c, 4, 'stone')
+  // A crocketed gable stands for the hood over the figure's head.
+  gablet(b, x, y + h - .08, .03, w * .62, y + h + w * .62, c, { thick: .07, deep: .2, crockets: 3 })
 }
 // Iron bars across a window in the plane z.
 function bars(b, x, y, w, h, z = .05) {
@@ -1743,8 +1720,11 @@ function exchange(b) {
           if ((i + (x ? 1 : 0)) % 2 === 0) {
             niche(b,0,5.62,.98,2.38,dress,0x5d5448)
             if ((i*7 + (z>0?3:0) + (x>0?5:0)) % 3) statue(b,0,5.67,.2,2.05,{crown:true,sceptre:i%2===0,orb:true,robe:C.caen})
-          } else casement(b,0,5.74,1.03,2.15)
-          b.oval(0,8.41,.04,.45,.46,.13,gold)
+          } else {
+            // A gilt boss over each window; the niches have their gables.
+            casement(b,0,5.74,1.03,2.15)
+            b.oval(0,8.41,.04,.45,.46,.13,gold)
+          }
           b.local(0,0,x?-1.65:-1.57,0,() => {
             if (i%3===1) door(b,1.23,2.09,.59)
             else {
@@ -1790,7 +1770,7 @@ function cross(b) {
       b.wall([-span*.35,.02],[span*.35,.02],y+.24,y+h*.69,i%2 ? 0x614d43 : red,'base')
       arch(b,0,y+h*.69,.02,span*.7,h*.2,.045,gold,gothic,iron)
       b.box(span/2,y+h/2,0,.071,h,.075,dress)
-      if (i%2===0) finial(b,span/2,y+h,0,.7,gold)
+      if (i%2===0) finial(b,span/2,y+h,0,.7,gold,'base')
     })
     b.cyl(0,y+h,0,r+.09,r+.09,.16,dress,8,[0,angle,0])
     b.cyl(0,y+h+.11,0,r+.06,r+.06,.075,gold,8,[0,angle,0])
