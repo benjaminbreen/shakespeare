@@ -6,6 +6,8 @@ const view = new Frustum(), cameraMatrix = new Matrix4(), bounds = new Sphere()
 // Keep the same cut, seam vertices, skin weights and materials at both
 // distances. A second set of triangles simply steps over intermediate rows
 // of the original pattern. Unstructured pieces retain their own triangles.
+// A panel marked `close` is only for the nearer view: a stray hair, or one of
+// the many ribbons that lie over a broader one.
 export function streetPattern(geometry, panels, cloth = false) {
   const full = geometry.index.array
   let count = full.length
@@ -16,15 +18,15 @@ export function streetPattern(geometry, panels, cloth = false) {
     const dy = cloth ? 1 : rows >= 14 ? 3 : rows >= 4 ? 2 : 1
     panel.dx = dx
     panel.dy = dy
-    count -= 6 * (columns * rows - Math.ceil(columns / dx) * Math.ceil(rows / dy))
+    count -= 6 * (columns * rows - (panel.close ? 0 : Math.ceil(columns / dx) * Math.ceil(rows / dy)))
   }
   const index = new full.constructor(full.length + count)
   index.set(full)
   let start = 0, k = full.length
-  for (const { first, offset, columns, rows, reverse, dx, dy } of panels) {
-    if (dx === 1 && dy === 1) continue
+  for (const { first, offset, columns, rows, reverse, close, dx, dy } of panels) {
+    if (dx === 1 && dy === 1 && !close) continue
     while (start < first) index[k++] = full[start++]
-    for (let y = 0; y < rows; y += dy) {
+    if (!close) for (let y = 0; y < rows; y += dy) {
       const height = Math.min(rows - y, dy) * (columns + 1)
       for (let x = 0; x < columns; x += dx) {
         const a = offset + y * (columns + 1) + x

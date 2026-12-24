@@ -141,6 +141,20 @@ ${fabricFragment}   float relief=0.;
    diffuseColor.rgb*=1.+isLeather*wear*.5*smoothstep(.55,.9,clothNoise(fabric.xy*vec2(90.,40.)+fabric.z*50.));
    // Hands: redder over the knuckles, and never one flat colour.
    diffuseColor.rgb*=mix(vec3(1.),vec3(1.06,.86,.84),isSkin*vWorn.w*.7);
+   // Close up, wrinkles over the two joints of a finger and single creases
+   // on the inside of them.
+   float finger=isSkin*step(.06,vWorn.y)*(1.-smoothstep(.0005,.0014,footprint));
+   if(finger>.01){
+     float broken=clothNoise(fabric.xz*230.+fabric.y*90.);
+     float along=(vWorn.y-.1)/.9+.024*(broken-.5);
+     vec3 a=vec3(along-.405,along-.45,along-.495)/.0085;
+     vec2 e=vec2(along-.715,along-.745)/.0075;
+     a=exp(-a*a);e=exp(-e*e);
+     float line=mix(a.y+e.x,dot(a,vec3(.6,1.,.6))+.6*(e.x+e.y),vWorn.z);
+     line*=.35+.65*smoothstep(.25,.6,clothNoise(fabric.xz*140.-fabric.y*310.));
+     relief-=.00025*finger*line;
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.74,.7),.55*finger*min(1.,line));
+   }
    diffuseColor.rgb*=1.+isSkin*.06*(clothNoise(fabric.xy*120.+fabric.z*80.)-.5)*coarse;
    diffuseColor.rgb=mix(diffuseColor.rgb,skinTone(diffuseColor.rgb),isSkin);
    // Out of the river: dark and heavy, the nap laid flat, with water still
@@ -854,9 +868,6 @@ export function creases(name, g, pos, first) {
       a -= 0.22 * bell((y + 0.071) / 0.018)
     } else if (name === 'Elbow') {
       if (kind[i] !== kinds.skin) a -= 0.14 * bell(y / 0.03) + 0.2 * bell((y + 0.262) / 0.012)
-    } else if (name === 'Wrist') {
-      // Between the fingers and in the palm.
-      a -= 0.22 * ramp(-y, 0.07, 0.1) * bell((((abs(z - 0.001) + 0.01) % 0.02) - 0.01) / 0.004)
     } else if (name === 'Thigh') {
       a -= 0.3 * ramp(y, -0.07, 0.06)
       a -= 0.3 * ramp(inner, 0.03, 0.085) * ramp(y, -0.3, -0.06)
@@ -1117,7 +1128,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     })
     const handScale = 1 + d.limbs * 0.102 + compact * 0.35
     const wrist = part(elbow, 0, -0.254, 0, 'Wrist', (b) => {
-      if (!workshop) palm(b, side, skin, bare ? arm / handScale : 0)
+      if (!workshop) palm(b, side, skin, bare ? arm / handScale : 0, d.fine)
     })
     const bend = hingeFold(elbow)
     const ramp = T.MathUtils.smoothstep

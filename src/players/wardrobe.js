@@ -877,8 +877,9 @@ export function sleeve(b, d, fore, side) {
       // A plain sleeve end with the shirt cuff showing below it.
       const cuff = panel(
         [
-          [-0.262, 0.031],
-          [-0.258, 0.04, 0.043],
+          [-0.24, 0.03, 0.035, 0, 0.12],
+          [-0.258, 0.036, 0.039, 0, 0.45],
+          [-0.262, 0.04, 0.043, 0, 0.92],
           [-0.249, 0.041, 0.044],
           [-0.236, 0.042, 0.046],
           [-0.2, 0.047, 0.052],
@@ -903,10 +904,12 @@ export function sleeve(b, d, fore, side) {
       const cuffColor = fine || blouse ? stain(linen, d) : tint(color, 1.22)
       const r = blouse ? 0.055 : 0.045
       b.kind = fine || blouse ? K.linen : stuff
+      // The edge turns up inside, so the wrist goes into a dark opening.
       const cuff = panel(
         [
-          [-0.263, 0.031],
-          [-0.26, r, r * 1.04],
+          [-0.24, 0.031, 0.036, 0, 0.12],
+          [-0.257, 0.86 * r, 0.9 * r, 0, 0.45],
+          [-0.2615, 0.97 * r, 1.01 * r, 0, 0.92],
           [-0.254, r * 1.04, r * 1.08],
           [-0.243, r, r * 1.04],
           [-0.218, r * 1.02, r * 1.06],
@@ -921,16 +924,17 @@ export function sleeve(b, d, fore, side) {
           b,
           48,
           [
-            [-0.288, 0.031],
-            [-0.284, 0.048],
-            [-0.277, 0.054],
-            [-0.268, 0.046],
-            [-0.261, 0.036],
+            [-0.254, 0.032, 0.036, 0, 0, 0.3],
+            [-0.276, 0.04, 0.042, 0, 0, 0.7],
+            [-0.287, 0.052],
+            [-0.279, 0.055],
+            [-0.2635, 0.0435],
+            [-0.254, 0.038, 0.04],
           ],
           cuffColor,
-          ([x, y, z], a, s, c, j) => {
-            const pleat = cos(12 * a) * sin((PI * j) / 4)
-            return [x * (1 + 0.1 * pleat), y + 0.003 * pleat, z * (1 + 0.1 * pleat), 0.92 + 0.19 * pleat]
+          ([x, y, z, light], a, s, c, j) => {
+            const pleat = cos(12 * a) * sin((PI * j) / 5)
+            return [x * (1 + 0.1 * pleat), y + 0.003 * pleat, z * (1 + 0.1 * pleat), light * (0.92 + 0.19 * pleat)]
           },
         )
     }
