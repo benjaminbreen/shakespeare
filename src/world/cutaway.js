@@ -37,7 +37,6 @@ uniform mat4 roomFrame;
 uniform vec2 roomShare;
 `
 const testing = `
-#if NUM_CLIPPING_PLANES > 0
 if(roomShare.x>0.){
   vec4 roomAt=vec4(vec3(gl_FragCoord.xy*roomLens.xy+roomLens.zw,-1.)/gl_FragCoord.w,1.);
   float roomGrain=fract(52.982919*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
@@ -67,7 +66,6 @@ if(roomShare.x>0.){
   }
 #endif
 }
-#endif
 `
 const chunk = T.ShaderChunk
 if (!chunk.clipping_planes_pars_fragment.includes('roomLens')) {
@@ -148,10 +146,6 @@ export const leftOut = (x, y, z) =>
 
 const plane = new T.Plane(), aim = new T.Vector3(), axes = new T.Matrix4()
 const span = new T.Vector3(), middle = new T.Vector3(), shrink = new T.Matrix4()
-// A single far-off plane activates NUM_CLIPPING_PLANES > 0 only while a room
-// cutaway is active, keeping discard out of every outdoor, shadow and mirror
-// shader so hardware early-Z stays enabled.
-const activeClip = [new T.Plane(new T.Vector3(0, 1, 0), 1e6)]
 // Draw the player's own view, with the walls he is looking through left out.
 export function during(renderer, scene, camera, paint) {
   if (!now.on || !(now.share > 0 || now.gap > 0)) return paint()
@@ -199,12 +193,9 @@ export function during(renderer, scene, camera, paint) {
     soft.visible = now.share > 0.002
     hard.visible = now.share > 0.998
   }
-  const prevClip = renderer.clippingPlanes
-  if (prevClip !== undefined) renderer.clippingPlanes = activeClip
   try {
     paint()
   } finally {
-    if (prevClip !== undefined) renderer.clippingPlanes = prevClip
     cutaway.roomShare.value.set(0, 0)
     hard.visible = soft.visible = false
   }
