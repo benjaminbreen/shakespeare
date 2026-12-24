@@ -1,6 +1,7 @@
 import styles from './conversation.css?raw'
 import { actOnVisit, answer, exchange, gloss } from '../encounters.js'
 import { print } from '../marks.js'
+import { here, ownWords, said } from '../../game/speaking.js'
 
 const button = (action, label, disabled = false) =>
   `<button type="button" data-act="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`
@@ -22,6 +23,27 @@ export function conversation(context) {
   const reheard = visit.talks > 0
   state.visits.current = id
   save()
+  const spokenLine = (i) => who.lines[i][1] + (who.lang ? ' [' + who.lines[i][4] + ']' : '')
+  // Words of the player's own, after the replies written for them.
+  const blank = ownWords({
+    id: 'visit-' + id,
+    about: () => ({
+      person: `${who.name}, ${who.trade}.${who.lang ? ` Born where ${who.label} is spoken, and speaks English well enough, with a foreigner's plainness. Answers him in English.` : ''}`,
+      talking_to: 'Will Shakespeare, a player and maker of plays, not yet thirty, whom they know a little',
+      where: here(context.place),
+      before: state.friends.includes(id) ? 'They are friends.' : 'They have talked a few times.',
+    }),
+    answered(text) {
+      const speech = panel.querySelector('.say-speech')
+      speech.innerHTML = '<blockquote></blockquote>'
+      speech.firstChild.textContent = '“' + text + '”'
+      // The line to keep is the one written for them.
+      const keep = panel.querySelector('.say-keep')
+      keep.style.visibility = 'hidden'
+      keep.querySelector('button').disabled = true
+      context.voice?.(text)
+    },
+  })
 
   function draw(move = true) {
     const { question, hint } = exchange(state, id)
@@ -93,6 +115,14 @@ export function conversation(context) {
       panel.querySelector('[data-act=' + action + ']')?.setAttribute('aria-label', label)
     }
     panel.querySelector('[data-act=keep]').setAttribute('title', 'Keep line · F')
+    if (present) {
+      said('visit-' + id, spokenLine(page))
+      const after = panel.querySelector('.say-replies') || panel.querySelector('.say-keep')
+      if (blank) {
+        blank.dataset.number = ask ? question.replies.length + 1 : ''
+        after.after(blank)
+      }
+    }
     if (move) {
       panel.scrollTop = 0
       panel.focus({ preventScroll: true })
@@ -144,6 +174,13 @@ export function conversation(context) {
 
   function keydown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !panel.isConnected) return
+    // Someone writing in the blank line has every key but Escape.
+    if (e.composedPath()[0] instanceof HTMLInputElement) return
+    if (blank?.isConnected && e.key === blank.dataset.number) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      return blank.querySelector('input').focus()
+    }
     const action = { ArrowLeft: 'earlier', ArrowRight: 'later', f: 'keep' }[e.key]
     const target = action
       ? `[data-act="${action}"]`
@@ -164,6 +201,7 @@ export function conversation(context) {
   return () => {
     root.classList.remove('in-street-conversation')
     window.removeEventListener('keydown', keydown, true)
+    blank?.leave()
     panel.remove()
   }
 }

@@ -34,18 +34,18 @@ export const situations = [
     action: '{A} knocks. {B} is at home, and says not.',
     want: ['To be let in.', 'To be thought to be out.'],
     says: `
-a Come out, {b}. I can hear you holding your breath. | Open the door, {b}. I saw your shadow move.
-b There is no one at home. | I am out.
-a Then who said so? | When do you expect yourself back?
-b[double] Looks through the keyhole, and finds an eye there. | Bends to the keyhole. Somebody is looking in.
+a Come forth, {b}. I can hear you hold your breath. | Open the door, {b}. I saw your shadow stir.
+b There is nobody within. | I am not at home.
+a Why, who said so, then? | When do you look for yourself again?
+b[double] Looks through the keyhole, and finds an eye there. | Stoops to the keyhole. There is somebody looking in.
 *a
-b What do you want of me? | Who sent you?
-a You know what. It is about {m}. | Nobody sent me. It is about {m}.
+b What would you have of me? | Who sent you?
+a You know what. ’Tis about {m}. | Nobody sent me. ’Tis about {m}.
 *b
-~b Nobody has come to this door since Sunday. What is the news? | Then stand there, and tell me the news. I have been indoors since Sunday.
+~b There hath come nobody to this door since Sunday. What’s the news? | Stand there, then, and tell me the news. I have kept within since Sunday.
 ...
-b If I open, you will come in. | I know you. If I open it, you will only come through it.
-a Then be quick. The man I owe is two streets behind me. | Then for pity’s sake open it. There is somebody after me.`,
+b If I open to you, you will in. | I know you. If I open it, you will but come through it.
+a Be quick, then. There’s one I owe comes but two streets behind me. | Then for pity’s sake, open. There is one comes after me.`,
   },
   {
     id: 'debt',
@@ -67,17 +67,17 @@ a Then be quick. The man I owe is two streets behind me. | Then for pity’s sak
     action: '{A} comes for the money. {B} has kept everything but that.',
     want: ['The money, or something in place of it.', 'Another quarter.'],
     says: `
-a You promised me {m} at Michaelmas. | It was due at Michaelmas, {b}. Look at the leaves.
-b I did. I promised it beautifully. | And I meant it. Nobody has ever meant a thing more.
+a You promised me {m} at Michaelmas. | It was due at Michaelmas, {b}. Look upon the leaves.
+b I did so, and promised it most handsomely. | And I meant it. Nobody ever meant a thing more.
 *a
 a How much of it is left? | Show me your purse.
-b I have a hole, with a little purse round it. | Nothing. But I have kept the purse, for when it comes back.
+b I have a hole, and a little purse about it. | Nothing. But I have kept the purse, against it come again.
 *b
-~a Sit down. You may at least give me some talk for my shoe leather. | Then what is the news? I should like to go home with something.
+~a Sit down. You shall give me some talk, at the least, for my shoe leather. | What’s the news, then? I would not go home with nothing.
 ...
-a It is cold in here. Have you no fire? | You are shivering. So am I.
-b The wood went to pay the baker. Take my coat, if you like. | I burned the chair on Sunday. You may have my coat.
-a You are very good. I will bring it back at Michaelmas. | Only until quarter day. I promise.`,
+a ’Tis cold here. Have you no fire? | You shiver. And so do I.
+b The wood went to pay the baker. Take my coat, if you will. | I burnt the chair on Sunday. You may have my coat.
+a You are very good. I’ll bring it again at Michaelmas. | But until quarter day. I promise it.`,
   },
   {
     id: 'letter',
@@ -100,18 +100,18 @@ a You are very good. I will bring it back at Michaelmas. | Only until quarter da
     action: '{B} brings a letter. {A} opens it.',
     want: ['To know who wrote it.', 'To be paid, and gone.'],
     says: `
-b I was told to put this in your own hand, {a}. | A letter, {a}. I was to give it to nobody else.
-a Who sent it? | I do not know the seal.
-b They said that you would know. | They paid me not to say.
+b I was bid put this in your own hand, {a}. | A letter, {a}. I was to give it to none but you.
+a Who sent it? | I know not the seal.
+b They said that you would know. | They paid me not to tell.
 *b
-a It says that I have been a fool. | It begins badly. It calls me a fool.
-b Does it say in what? | Is that all of it?
-a There is a whole page about {m}. | No. After that it goes on to {m}.
+a It says here I have been a fool. | It begins ill. It calls me fool.
+b Doth it say wherein? | Is that all of it?
+a Here’s a whole side about {m}. | No. After that it goes on to {m}.
 *a
-~b There is more on the back. | It goes on, over the page. I have not read it. It goes on, though.
+~b There’s more on the back. | It goes on, over the leaf. I have not read it. It goes on, though.
 ...
-b I have made a mistake. This is for next door. | Forgive me. I have the wrong house. It is not for you.
-a Then why is every word of it true? | Leave it here. Nobody has ever understood me so well.`,
+b I have mistook. This is for the next house. | Pardon me. I have the wrong house. It is not for you.
+a How comes it, then, that every word is true? | Leave it here. Nobody ever understood me so well.`,
   },
   {
     id: 'wager',
@@ -134,17 +134,17 @@ a Then why is every word of it true? | Leave it here. Nobody has ever understood
     action: '{A} bets that {B} cannot keep off one subject.',
     want: ['To win a shilling by talking.', 'To win a shilling by not talking.'],
     says: `
-a I will lay you a shilling that you cannot keep from speaking of {m}. | A shilling says you will be talking of {m} before I have finished this cup.
+a I’ll lay you a shilling you cannot keep from speaking of {m}. | A shilling says you will be talking of {m} before I have drunk this off.
 b For how long? | I never speak of it.
-a Until that candle is out. | Good. Then it will cost you nothing to try, until the candle is out.
-b Done. I know a great many other things. | Done. I can be silent on any subject you like.
+a Till that candle be out. | Good. Then it costs you nothing to try, till the candle be out.
+b Done. I know a great many things besides. | Done. I can hold my peace of any matter you like.
 *b
-b[silent] Presses both lips together, and looks at the candle. | Hums, and will not meet anyone’s eye.
+b[silent] Presses both lips together, and looks on the candle. | Hums, and will meet nobody’s eye.
 *a
 ~a Good. Then talk. | Well, talk. I am listening.
 ...
-a You have said it. Pay me. | There! You spoke of it. That is my shilling.
-b You said it first, {a}. Twice. | I only answered you. You said it first.`,
+a You have said it. Pay me. | There! You spoke of it. That’s my shilling.
+b You said it first, {a}, and twice. | I did but answer you. You said it first.`,
   },
   {
     id: 'window',
@@ -167,16 +167,16 @@ b You said it first, {a}. Twice. | I only answered you. You said it first.`,
     want: ['To be told again.', 'To be let sleep.'],
     says: `
 a Are you awake, {b}? | Is that your light, {b}?
-b I am now. So is the street. | It was. You have woken the dog, too.
+b I am now, and so is the street. | It was. You have waked the dog, too.
 *b
-a I had a speech. I have been losing it since ten o’clock. | I have been out here since ten, thinking what to say.
-b Then say what is left of it. It is cold with the window open. | Say it quickly. My feet are cold.
+a I had a speech for you. I have been losing it since ten of the clock. | I have stood here since ten, thinking what to say.
+b Say what is left of it, then. ’Tis cold with the window open. | Say it quickly. My feet are cold.
 *a
-~a Do not go in. Only talk to me. | Stay there. Talk of anything.
+~a Go not in. Do but talk with me. | Stay there. Talk of anything.
 ...
-a And yet you said yes, on Tuesday, out of this window. | You were kinder on Tuesday. You leaned out just there, and said yes.
+a And yet you said yes, on Tuesday, out at this window. | You were kinder on Tuesday. You leaned out there, and said yes.
 b On Tuesday I was in Kent. | On Tuesday I was at my aunt’s, in Kent.
-a Then who is it that I am to marry? | Then who said yes?`,
+a Who is it, then, that I must marry? | Who was it, then, that said yes?`,
   },
   {
     id: 'will',
@@ -199,18 +199,18 @@ a Then who is it that I am to marry? | Then who said yes?`,
     action: '{A} reads a will beside a curtained bed.',
     want: ['To get to the end of the page.', 'To hear a larger number.'],
     says: `
-b Read it again. Slowly. | Is that all he left me?
-a It is quite clear. To you he leaves {m}. | It says, to you, {m}. It says that you will know why.
+b Read it again, and softly. | Is that all he hath left me?
+a ’Tis plain enough. To you he gives {m}. | It says, to you, {m}. It says that you will know why.
 b And the rest? | And nothing else?
-a The rest goes to the dog. | Everything else is for the parish.
+a The rest goes to the dog. | All else is for the parish.
 *a
-b I sat with him every night for a year. | I laughed at every one of his jokes.
-a He mentions that. He says it kept him awake. | It is in here. He thought you had a cough.
+b I sat by him every night this twelvemonth. | I laughed at every jest he made.
+a He speaks of that. He says you kept him waking. | ’Tis here. He thought you had a cough.
 *b
-~b What else does it say? There is writing on the back. | And all that, down the side?
+~b What says it else? There’s writing on the back. | And all that, down the side?
 ...
-b Well, he was a hard old man, and I never liked him. | I may say it now. He was a mean old man, and he smelled of onions.
-a Not so loud. He is behind that curtain. He wanted to hear how you took it. | I should lower my voice. He is not dead. He is in the bed.`,
+b Well, he was a hard old man, and I never loved him. | I may say it now. He was a mean old man, and smelt of onions.
+a Not so loud. He lies behind that curtain. He would needs hear how you took it. | I would speak lower. He is not dead. He is in the bed.`,
   },
   {
     id: 'throne',
@@ -234,18 +234,18 @@ a Not so loud. He is behind that curtain. He wanted to hear how you took it. | I
     want: ['To be done with the morning.', 'To be given an answer.'],
     says: `
 b May it please you, {a}, I have waited since Easter. | They told me Thursday, {a}. That was at Easter.
-a What is it? There are forty behind you. | Be short. The passage is full.
-b It is about {m}. | Only a word, {a}, about {m}.
-a You shall have it. | I promise it. Good day.
+a What is it? There be forty behind thee. | Be short. The passage is full.
+b ’Tis about {m}. | But a word, {a}, about {m}.
+a Thou shalt have it. | I promise it. God give thee good day.
 *b
 b You promised it to the last man. | So you told the man before me.
-a I promise everybody. It is most of the work. | It costs nothing, and they all go home happy.
+a I promise every man. ’Tis the most part of the work. | It costs nothing, and they go home merry.
 *a
-~b There is talk of you in the passage, {a}. | They talk, {a}, while they are waiting.
+~b They talk of you in the passage, {a}. | They talk, {a}, while they wait.
 ...
-a Sit here a moment, and keep it warm. I want to stretch my legs. | Take the chair a moment. I have not seen the garden since March.
+a Sit here awhile, and keep it warm. I would stretch my legs. | Take the chair awhile. I have not seen the garden since March.
 b[bow] Sits down. Finds that it fits. | Sits on the edge, and then not on the edge.
-b Next! | Next. And be short.`,
+b Who is next there? | The next. And be short.`,
   },
   {
     id: 'watch',
@@ -269,20 +269,20 @@ b Next! | Next. And be short.`,
     want: ['To have a quiet night.', 'To get to the end of the lane.'],
     says: `
 a Stand! Who goes there? | Stand, in the Queen’s name!
-b Who asks? | Nobody. I was going home.
-a The watch. What is that, under your coat? | This is the watch. You rattle. What have you got there?
-b This? Only {m}. | It is only {m}.
+b Who is it asks? | Nobody. I was going home.
+a The watch. What’s that under thy coat? | This is the watch. Thou dost rattle. What hast thou there?
+b This? Nothing but {m}. | It is but {m}.
 b[bow] Bows, and something under the coat chimes. | Bows very low. A spoon falls out.
 *a
-a At this hour? | It is a strange time to be carrying it.
-b I sleep badly. | I might ask you the same.
+a What, at this hour? | ’Tis a strange time to be carrying it.
+b I sleep but ill. | I might ask you the same.
 *b
-~a Walk with me to the corner. I do not like this end of the lane. | Well, talk to me a little. It is a long night.
+~a Walk with me to the corner. I like not this end of the lane. | Well, talk to me a little. ’Tis a long night.
 ...
-a I ought to take you in. | I could arrest you for that.
-b You would have to wake the justice. | It is a long way, and I should talk all the way there.
-a Go home, then. Take my lantern. The lane is full of thieves. | Get home. Here, take the lantern. There are thieves about.
-b So I have heard. | I will bring it back. I am nearly sure of it.`,
+a I should have thee before the justice. | I could take thee up for that.
+b Then you must wake him. | ’Tis a long way, and I should talk all the way there.
+a Go thy ways home, then. Take my lantern. The lane is full of thieves. | Get thee home. Here, take the lantern. There be thieves about.
+b So I have heard. | I’ll bring it again. I am almost sure of it.`,
   },
   {
     id: 'part',
@@ -304,19 +304,19 @@ b So I have heard. | I will bring it back. I am nearly sure of it.`,
     action: '{A} needs somebody to play a king. {B} only came in out of the rain.',
     want: ['A king, by three o’clock.', 'To be left alone, and dry.'],
     says: `
-a You there. Can you stand still and look sorry? | You. Have you ever worn a crown?
-b I only came in out of the rain. | I am waiting for the rain to stop.
-a Good. Keep that face, and put this on. | That will do very well. Put this on.
+a You there. Can you stand still, and look sorry? | You. Did you ever wear a crown?
+b I came in but out of the rain. | I do but wait till the rain be done.
+a Good. Keep that face, and on with this. | That will do very well. On with this.
 *a
-b What am I to say? | Who am I?
-a You are a king, and you have lost everything. | You are a king. It is raining, and they have all gone.
-b I know how that goes. I had a shop. | That is easy. I had a shop, until Lammas.
+b What must I say? | Who am I?
+a You are a king, and have lost all. | You are a king. It rains, and they are all gone from you.
+b I know how that goes. I had a shop. | That is easy. I had a shop, till Lammas.
 *b
-~a Say something. I want to hear the voice. | Go on talking. I want to hear if it carries.
+~a Say something. I would hear the voice. | Go on. I would hear if it carries.
 ...
-a Stop there. Where did you learn to act? | That was good. Who taught you that?
-b I was not acting. | Nobody. That was only me.
-a I know. Do it again at three. | Then for God’s sake do not learn. We begin at three.`,
+a Hold there. Where did you learn to play? | That was well done. Who taught you that?
+b I did not play. | Nobody. That was but myself.
+a I know it. Do it again at three. | Then for God’s sake, do not learn. We begin at three.`,
   },
   {
     id: 'bargain',
@@ -340,17 +340,17 @@ a I know. Do it again at three. | Then for God’s sake do not learn. We begin a
     want: ['To sell it before anyone asks.', 'To have it for fourpence.'],
     says: `
 a What do you lack? | Fine wares! What do you lack?
-b What is that, at the back? | How much is that one, behind you?
-a You have an eye, {b}. That is {m}. | That? That is {m}. I was keeping it for somebody.
-b It has been used. | It has seen some weather.
-a By a bishop, and only on Sundays. | One owner. He hardly touched it.
+b What’s that, there at the back? | How sell you that one, behind you?
+a You have an eye, {b}. That is {m}. | That? That is {m}. I was keeping it for one I know.
+b It hath been used. | It hath seen some weather.
+a By a bishop, and but on Sundays. | One owner. He hardly touched it.
 *b
-b I will give you fourpence. | Fourpence, and I never saw you.
-a Fourpence! I have children. | Fourpence! I would sooner bury it.
+b I’ll give you fourpence for it. | Fourpence, and I never saw you.
+a Fourpence! I have children to keep. | Fourpence! I would sooner bury it.
 *a
-~b Talk to me, while I think about it. | I am in no hurry. What is the news?
+~b Talk with me, while I think upon it. | I am in no haste. What’s the news?
 ...
-b Keep it. I have one just like it at home. | Then I shall go home to my own.
+b Keep it. I have such another at home. | Then I’ll go home to my own.
 a You had. You left it here on Monday. | This is your own. You left it here on Monday.`,
   },
   {
@@ -373,18 +373,18 @@ a You had. You left it here on Monday. | This is your own. You left it here on M
     action: '{A} looks at the tongue of {B}, and says nothing for too long.',
     want: ['To be paid before Friday.', 'To be told something better.'],
     says: `
-a Put out your tongue. | Let me see the tongue.
+a Put forth your tongue. | Let me see the tongue.
 b[silent] Puts it out, and tries to see it too. | Puts out a very long tongue.
-b Am I dying? | Is it bad?
-a We all are. You are only doing it faster. | It is a most interesting tongue.
+b Must I die? | Is it bad?
+a So must we all. You do but make more haste. | I never saw such a tongue.
 *a
-b The last doctor gave me a month. That was in March. | The other doctor said that I should be dead by Friday.
-a I know. I was at his funeral. | A careful man. I was at his funeral.
+b The last doctor gave me a month, and that was in March. | The other doctor said I should be dead by Friday.
+a I know it. I was at his burying. | A careful man. I was at his burying.
 *b
-~b Then talk to me. It takes my mind off you. | Say something. When you are quiet I think the worst.
+~b Talk to me, then. It keeps my mind off you. | Say something. When you are quiet I fear the worst.
 ...
-b You have been kind to me. I have left you everything I own. | I ought to tell you. I have left you all of it.
-a Let me look at that tongue again. | Then lie quite still. And stop taking what I gave you on Monday.`,
+b You have used me kindly. I have left you all that I have. | I should tell you. I have left you all of it.
+a Let me see that tongue again. | Then lie still. And take no more of what I gave you on Monday.`,
   },
   {
     id: 'return',
@@ -408,17 +408,17 @@ a Let me look at that tongue again. | Then lie quite still. And stop taking what
     want: ['To be known without having to say it.', 'To hear him say it.'],
     says: `
 a Is this the house with the blue door? | There was a house here with a blue door.
-b It was blue. What do you want? | It has been brown these ten years.
-a I knew your husband, in the wars. | I have news of your husband.
-b Everybody knew my husband. He is dead. | There is always news of him. He is always dead.
+b It was blue. What would you have? | It hath been brown these ten years.
+a I knew your husband, in the wars. | I bring you news of your husband.
+b Every man knew my husband. He is dead. | There is ever news of him. He is ever dead.
 *b
-a Would you know him, if you saw him? | What was he like?
-b He was taller. They are all taller, once they are gone. | Thinner than you. And he talked less.
+a Would you know him, if you saw him? | What manner of man was he?
+b He was taller. They are all taller, once they be gone. | Thinner than you. And he talked less.
 *a
-~a Talk to me a little. I have come a long way. | It is a good while since I sat in a kitchen. Talk to me.
+~a Talk with me a little. I am come a long way. | ’Tis long since I sat in a kitchen. Talk to me.
 ...
-a You have mended the third stair. He always forgot it, in the dark. | There was a loose brick, there. He kept sixpence behind it.
-b Sit down. He is dead, whoever you are, and the meat is getting cold. | Well, sit down. He is dead. But you have his appetite.`,
+a You have mended the third stair. He would ever forget it in the dark. | There was a loose brick there. He kept sixpence behind it.
+b Sit down. He is dead, whoever you be, and the meat grows cold. | Well, sit down. He is dead. But you have his stomach.`,
   },
   {
     id: 'match',
@@ -440,18 +440,18 @@ b Sit down. He is dead, whoever you are, and the meat is getting cold. | Well, s
     action: '{B} has come to ask for a daughter, and has not said which.',
     want: ['To be rid of the noisy ones first.', 'To be asked to dinner.'],
     says: `
-b I have come about your daughter, {a}. | I wish to marry your daughter, {a}.
-a Which? I have three. | I have three. You will have to be more exact.
-b The eldest is very handsome. | The tall one.
-a She is promised. To two men. | She has a temper. She had it from her mother, and has added to it.
+b I am come about your daughter, {a}. | I would marry your daughter, {a}.
+a Which? I have three. | I have three. You must be plainer.
+b The eldest is very fair. | The tall one.
+a She is promised already, and to two men. | She hath a temper. She had it of her mother, and hath added to it.
 *a
-b Then the second? | And the next one?
-a She talks. I have not finished a sentence since she was four. | She sings. All day. I will give you money.
+b What say you to the second, then? | And the next?
+a She talks. I have not made an end of a sentence since she was four years old. | She sings. All day. I will give you money.
 *b
-~b There must be a great deal of talk at your table. | You have a lively house, {a}.
+~b There must needs be much talk at your table. | You keep a lively house, {a}.
 ...
-b And who is that on the stairs, who has not said a word? | Then which is the quiet one, at the top of the stairs?
-a The one who sent for you. | She chose you a month ago. The rest of us have only just been told.`,
+b And who is that upon the stairs, that hath not said a word? | Which is the quiet one, then, at the top of the stairs?
+a She that sent for you. | She chose you a month since. The rest of us were told but today.`,
   },
   {
     id: 'cell',
@@ -473,18 +473,18 @@ a The one who sent for you. | She chose you a month ago. The rest of us have onl
     action: '{B} sits up with {A}, who is to die in the morning.',
     want: ['Not to be left alone.', 'To be kind, and not to be asked.'],
     says: `
-b It is gone two. You should lie down. | You should sleep.
-a I shall have time for it tomorrow. Is that for me, that hammering? | What for? And what are they building, in the yard?
-b It is a gate. They are mending a gate. | Nothing. A man is mending the gate.
+b It is past two. You should lie down. | You should sleep.
+a I shall have time for it tomorrow. Is that for me, that hammering? | What for? And what do they build there, in the yard?
+b ’Tis a gate. They are mending a gate. | Nothing. There’s a man mending the gate.
 *a
-a You lie badly. I like you for it. | You have never been any good at that.
-b The cook asks what you would like. | You may have what you like, for breakfast.
-a Whatever takes longest. | Something slow.
+a You lie but ill. I like you for it. | You were never good at that.
+b The cook asks what you would have. | You may have what you will to your breakfast.
+a What takes longest. | Something slow.
 *b
-~b Well, talk to me. I have nowhere to be. | Say anything you like. I am here until six.
+~b Well, talk to me. I have nowhere to go. | Say what you will. I am here till six.
 ...
 a And the others, before me. Did none of them run? | Did nobody ever try that door?
-b It was never locked. None of them ever tried it. | It has no lock. You are the first who has asked.`,
+b It was never locked. None of them ever tried it. | It hath no lock. You are the first that asked.`,
   },
   {
     id: 'deed',
@@ -509,17 +509,17 @@ b It was never locked. None of them ever tried it. | It has no lock. You are the
     says: `
 b Is it done? | Did he wake?
 a He thanked me for the wine. | He said my name.
-b Give me your hands. You are cold. | Do not look at them. Look at me.
-a I met his boy on the stair. He wished me good night. | The boy on the stair wished me good night.
-b And the cup? | What have you done with the cup?
-a I have washed it three times. | It is clean. It was clean before.
+b Give me thy hands. How cold thou art! | Look not on them. Look on me.
+a I met his boy upon the stair. He gave me good night. | The boy upon the stair gave me good night.
+b And the cup? | What hast thou done with the cup?
+a I have washed it thrice. | It is clean. It was clean before.
 *b
-b We said that we would not talk of it. | You must not think of it like that.
+b We said we would not talk of it. | Thou must not think of it so.
 *a
-~a Then talk of something else. | Say something. Say anything.
+~a Why, then talk of something else. | Say something. Say anything.
 ...
 a[double] Someone knocks at the gate below. | There is a knock, and then another.
-a Who would knock, at this hour? | There. Did you hear it?
-b That is how he knocks. | Let it knock. There is nobody left to come.`,
+a Who knocks, at this hour? | There. Didst thou hear it?
+b ’Tis his knock. | Let it knock. There is nobody left to come.`,
   },
 ]

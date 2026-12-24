@@ -14,6 +14,7 @@ import { openRose } from '../rose/stage.js'
 import { releaseStick } from './input.js'
 import { restyle } from './camera.js'
 import { say } from './notices.js'
+import { here, ownWords, said, someone } from './speaking.js'
 export { say }
 
 export const guide = $('panel')
@@ -39,7 +40,13 @@ let aloud = null
 export function roam() {
   document.body.classList.add('roam')
 }
+// What Will last chose to say, while the answer to it is put on show, and the
+// blank line under the choices (src/game/speaking.js).
+let chosen = '', blank = null
+
 export function close() {
+  blank?.leave()
+  blank = null
   if ($('scrim').contains(document.activeElement)) document.activeElement.blur()
   if (G.mode === 'playback') G.city?.leaveFilm()
   G.mode = ''
@@ -68,8 +75,30 @@ export function display(type, label, title, body, buttons = []) {
     const b = document.createElement('button')
     b.className = 'choose'
     b.textContent = s
-    b.onclick = fn
+    b.onclick = (e) => {
+      chosen = s
+      fn(e)
+      chosen = ''
+    }
     guide.append(b)
+  }
+  blank?.leave()
+  blank = null
+  if (spoken) {
+    const id = title + '|' + label
+    said(id, spoken.text, chosen)
+    const words = [...guide.querySelectorAll('p')].find((p) => p.textContent.includes(line[0]))
+    const notes = [...guide.querySelectorAll('p.aside')].map((p) => p.textContent)
+    blank = words && ownWords({
+      id,
+      about: () => ({ ...someone(title, label, notes), where: here() }),
+      answered(text) {
+        words.textContent = '“' + text + '”'
+        spoken = { text }
+      },
+    })
+    // Leaving stays last.
+    if (blank) guide.insertBefore(blank, guide.lastElementChild)
   }
   guide.scrollTop = 0
   G.writing?.panel(type, title, guide)

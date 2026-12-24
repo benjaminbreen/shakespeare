@@ -96,7 +96,7 @@ export function sessions({
             },
           })
     function key(e) {
-      if (e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.ctrlKey || e.altKey || e.metaKey || e.composedPath()[0] instanceof HTMLInputElement) return
       if (e.code === 'KeyI' && !e.repeat) {
         e.preventDefault()
         e.stopImmediatePropagation()

@@ -999,6 +999,10 @@ export function town(spec) {
       s.memory.visits++
       return fetchActor(s).actor
     },
+    // Who that is, or was last.
+    get addressed() {
+      return focus
+    },
     get onStreet() {
       return onStreet
     },

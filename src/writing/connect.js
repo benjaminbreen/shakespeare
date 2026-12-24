@@ -1,8 +1,10 @@
 import { accept, brief } from './revise.js'
+import { heardBack } from './talk.js'
 
 // A model can be asked only through the development server, which keeps the
-// keys (scripts/muse.mjs). In a published copy nothing is ever asked, and every
-// scene is written by draft.js alone.
+// keys (scripts/muse.mjs). In a published copy nothing is ever asked: every
+// scene is written by draft.js alone, and people say only what is written for
+// them.
 
 const choice = 'sit-scene-writer'
 let found
@@ -31,7 +33,7 @@ export function chooseWriter(id) {
 // The lines between the beginning and the end, written again. If the reply is
 // late or breaks a rule, `why` says so and the scene stands as it was.
 export async function improve({ play, scene, ends }, ideas, who, signal) {
-  const limit = AbortSignal.any([signal, AbortSignal.timeout(30000)])
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(75000)])
   try {
     const r = await fetch('/muse', {
       method: 'POST',
@@ -46,5 +48,24 @@ export async function improve({ play, scene, ends }, ideas, who, signal) {
     return got
   } catch (e) {
     return { why: signal.aborted ? 'stopped' : e.name === 'TimeoutError' ? 'too slow' : e.message }
+  }
+}
+
+// What somebody says back to words of the player's own, or '' if nothing came
+// in time. `talk` is who they are and what has been said (src/game/speaking.js).
+export async function answerTo(talk, who, signal) {
+  try {
+    const r = await fetch('/muse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: who.id, talk }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    })
+    const data = await r.json()
+    if (!r.ok) throw Error(data.error)
+    return heardBack(data.text)
+  } catch (e) {
+    if (!signal.aborted) console.info('No answer: ' + e.message)
+    return ''
   }
 }

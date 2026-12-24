@@ -348,7 +348,7 @@ export function installWriting(host) {
     return new Promise((done) => {
       request.signal.addEventListener('abort', () => done(null), { once: true })
       popup(
-        head('Write a scene', 'Writing…') +
+        head('Write a scene', 'Writing… about half a minute') +
           `<p>${ideas.map((e) => esc(e.title)).join('<br>')}</p>` +
           button('plain', 'Don’t wait', 'soft', 'title="Use the scene as first put together"'),
         (cmd) => cmd === 'plain' && done(drafted.scene),
@@ -1165,7 +1165,7 @@ export function installWriting(host) {
    <div class="tools">${button('learn', (q.learn ? '✓ ' : '') + 'Reading notes')}${button('echoes', (q.echoes ? '✓ ' : '') + 'Literary echoes')}${note('art', 'About the pictures ↗')}</div>
    ${reader.settings()}<hr><h3>The Muse</h3><div class="tools">${select('assistance', 'Help', { spark: 'Spark', collaborator: 'Collaborator', poet: 'Company Poet' })}
    ${select('fidelity', 'Source fidelity', { low: 'Low', medium: 'Medium', high: 'High' })}</div>
-   ${helpers.length ? `<label>Scenes from ideas are written with<select id="helper">${[...helpers.map((w) => [w.id, w.name]), ['none', 'No model']].map(([v, name]) => opt(v, name, writer(helpers)?.id || 'none')).join('')}</select></label>` : ''}
+   ${helpers.length ? `<label>Scenes and answers are written with<select id="helper">${[...helpers.map((w) => [w.id, w.name]), ['none', 'No model']].map(([v, name]) => opt(v, name, writer(helpers)?.id || 'none')).join('')}</select></label>` : ''}
    ${select('provider', 'Connection for this session', { off: 'Offline · no model', luna: 'Luna 6', astra: 'Astra 6.3', gemini: 'Gemini 4', local: 'Local', custom: 'Custom' })}
    <div id="connect" ${q.provider === 'off' ? 'hidden' : ''}>
    <label class="reader-size"><input type="checkbox" id="writeAccount" ${allowAccount ? 'checked' : ''}> Write the Almanack at bedtime</label><p>When enabled, the same endpoint receives up to 35 event descriptions each night. Private note text and scripts are excluded from the nightly request.</p><p>Use a trusted chat-completions endpoint. A Muse suggestion sends the play outline, current scene excerpt and the one to three ideas you select. Model names are presets. Check the real ID with your provider.</p>

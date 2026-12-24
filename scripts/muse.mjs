@@ -1,8 +1,9 @@
 import { loadEnv } from 'vite'
 
-// Lets the game ask a model to rewrite a scene while it is running on this
-// computer. The keys are read here, from .env.local, and never sent to the
-// page. A published copy of the game has no such door, and writes its own.
+// Lets the game ask a model to rewrite a scene, or to answer for somebody in the
+// street, while it is running on this computer. The keys are read here, from
+// .env.local, and never sent to the page. A published copy of the game has no
+// such door, and uses only what is written in it.
 
 export const models = {
   haiku: { name: 'Claude Haiku 5.5', key: 'ANTHROPIC_API_KEY', ask: askClaude },
@@ -70,9 +71,10 @@ const read = (req, limit) =>
     req.on('error', fail)
   })
 
-// GET says which models can be asked. POST asks one. The page sends only the
-// scene: the instructions and the shape of the answer are kept on this side,
-// so that nothing else can be asked through it.
+// GET says which models can be asked. POST asks one. The page sends only a
+// scene, or somebody and what has been said to them. The instructions and the
+// shape of the answer are kept on this side, so that nothing else can be asked
+// through it.
 export function musePlugin() {
   return {
     name: 'muse',
@@ -95,11 +97,19 @@ export function musePlugin() {
         const stop = new AbortController()
         res.on('close', () => stop.abort())
         try {
-          const { model, scene } = JSON.parse(await read(req, 20000))
+          const { model, scene, talk } = JSON.parse(await read(req, 20000))
           const id = ready().includes(model) ? model : ready()[0]
           if (!id) return send(503, { error: 'No key' })
-          const { rules, shape } = await server.ssrLoadModule('/src/writing/revise.js')
-          const reply = await models[id].ask({ key: env[models[id].key], system: rules.middle, user: JSON.stringify(scene), schema: shape, signal: stop.signal })
+          // A scene is worth a longer think. An answer in the street is not.
+          let job
+          if (talk) {
+            const { manner, answerShape } = await server.ssrLoadModule('/src/writing/talk.js')
+            job = { system: manner, user: JSON.stringify(talk), schema: answerShape, effort: 'low' }
+          } else {
+            const { rules, shape } = await server.ssrLoadModule('/src/writing/revise.js')
+            job = { system: rules.middle, user: JSON.stringify(scene), schema: shape, effort: 'medium' }
+          }
+          const reply = await models[id].ask({ ...job, key: env[models[id].key], signal: stop.signal })
           send(200, { model: models[id].name, text: reply.text })
         } catch (e) {
           // A provider may quote part of a wrong key when it refuses it.

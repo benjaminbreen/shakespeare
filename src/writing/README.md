@@ -55,13 +55,19 @@ An idea counts while a line that came from it is still in the scene, however muc
 
 ### Letting a model write the middle
 
-With `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local`, `npm run dev` offers a model to write the lines between the situation’s beginning and its ending. `scripts/muse.mjs` adds a `/muse` address to the development server and keeps the keys there. The browser never receives them. `connect.js` asks, and `revise.js` holds the instructions and checks the reply. Shakespeare’s words must come back exact, every idea must be used, and the length has a limit. If a reply fails, takes over thirty seconds, or the player presses **Don’t wait**, the built-in draft is used.
+With `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local`, `npm run dev` offers a model to write the lines between the situation’s beginning and its ending. `scripts/muse.mjs` adds a `/muse` address to the development server and keeps the keys there. The browser never receives them. `connect.js` asks, and `revise.js` holds the instructions and checks the reply. Shakespeare’s words must come back exact, every idea must be used, and the length has a limit. If a reply fails, takes over seventy-five seconds, or the player presses **Don’t wait**, the built-in draft is used.
 
 A built copy of the game has no `/muse` and never asks. A public version would need a server function with its own limits, because each scene costs money.
 
-Choose the model under **Settings → Scenes from ideas are written with**. The scene’s credit line names it.
+The scenes are written in the manner of plays of the 1590s. The instructions carry short exchanges and stage directions from printed plays (`period.js`), and the fixed first and last lines in `situations.js` are worded to match. In a blind test on 23 December 2026 a person read eight scenes in three versions. They preferred the earlier instructions twice, these instructions twice, and these with more thinking four times, so scenes are asked for at medium effort. A scene then takes about 30 seconds and costs about 0.4 cents.
 
-I compared Haiku 5.5 and Luna 6 on 23 December 2026 with the names hidden. The reader was Claude, and Haiku is also a Claude model, so a person should read some of each before relying on it.
+Choose the model under **Settings → Scenes and answers are written with**. The scene’s credit line names it.
+
+### Saying something of your own
+
+When a model can be asked, every conversation has a blank line after the replies written for it. The player types, and the model answers as that person. `src/game/speaking.js` makes the line, tells the model who and where they are, and keeps what the two have said until the page is closed. `talk.js` holds the instructions, which ask for short plain talk and not stage speech. An answer takes about a second and costs about 0.03 cents. Nothing said this way changes the game: no goods, money or time pass, and nobody is let go. Without a model, or with **No model** chosen, the blank line is not there.
+
+I compared Haiku 5.5 and Luna 6 on 23 December 2026 with the names hidden. This was before the instructions changed, with both at low effort. The reader was Claude, and Haiku is also a Claude model, so a person should read some of each before relying on it.
 
 | | Haiku 5.5 | Luna 6 |
 | --- | --- | --- |

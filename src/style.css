@@ -844,9 +844,46 @@ body:has(#scrim.speech) #legend {
 #panel a:hover {
   color: var(--p-ink);
 }
-#panel .choose:before {
+#panel .choose:before,
+#panel .own-words:before {
   content: '☞';
   margin-right: 9px;
+}
+/* The blank line for words of the player's own, ruled like a choice. */
+#panel .own-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  border-top: 1px solid var(--p-rule);
+  color: var(--p-accent);
+  padding: 10px 0 5px;
+}
+#panel .own-words input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--p-ink);
+  font: inherit;
+}
+#panel .own-words input::placeholder {
+  color: var(--p-accent);
+  opacity: 1;
+}
+#panel .own-words input:focus::placeholder {
+  opacity: 0.55;
+}
+#panel .own-words.waiting input {
+  opacity: 0.55;
+}
+#panel .own-words small {
+  flex-basis: 100%;
+  color: var(--p-note);
+}
+#panel .own-words small:empty {
+  display: none;
 }
 #panel a {
   color: var(--p-accent);
