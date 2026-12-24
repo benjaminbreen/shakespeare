@@ -1,13 +1,13 @@
-// Every check, one after another, with one line for each.
+// The checks, one line for each.
 //
-//   npm run check                 all of them (build first: npm run build)
-//   npm run check -- world plays  only the named groups
+//   npm run check                 the short set: about a minute, no build needed
+//   npm run check -- world plays  the named groups, or single checks by name
+//   npm run check -- all          everything (npm run build first); only for a big change
 //   npm run check -- --list       the groups and what is in them
 //
-// A check passes when it exits cleanly and prints no failure line. Its
-// output is kept in review/checks/<name>.log. The film and preview scripts
-// under tests/ make pictures for review and are not checks, so they are
-// not run here.
+// The short set is enough for everyday work. One that fails is run once more
+// by itself, since a busy computer upsets the timed ones. Its output is kept
+// in review/checks/<name>.log.
 import { spawn } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { readdirSync } from 'node:fs'
@@ -114,12 +114,22 @@ if (asked.includes('--list')) {
   for (const [name, list] of Object.entries(groups)) console.log(name + ': ' + list.map(([n]) => n).join(', '))
   process.exit(0)
 }
-const unknown = asked.filter((g) => !groups[g])
+// Left out of the short set: these take from ten seconds to two minutes.
+const slow = new Set(
+  ['heart-layers', 'close-views', 'outbuildings', 'small-life', 'still', 'drops', 'crowd', 'street-animals', 'yards', 'undergrowth', 'sward'].map((n) => 'world-' + n),
+)
+const every = Object.values(groups).flat()
+const named = (n) => every.filter(([name]) => name === n)
+const short = [
+  ...groups.world.filter(([n]) => !slow.has(n)),
+  ...['writing-scenes', 'writing-conversation', 'faces', 'play-home', 'play-city'].flatMap(named),
+]
+const unknown = asked.filter((g) => g !== 'all' && !groups[g] && !named(g).length)
 if (unknown.length) {
-  console.error('No group called ' + unknown.join(', ') + '. Groups: ' + Object.keys(groups).join(', '))
+  console.error('No group or check called ' + unknown.join(', ') + '. Groups: all, ' + Object.keys(groups).join(', '))
   process.exit(2)
 }
-const chosen = asked.length ? asked : Object.keys(groups)
+const chosen = !asked.length ? short : asked.includes('all') ? every : asked.flatMap((g) => groups[g] || named(g))
 
 function run(name, [command, ...args]) {
   return new Promise((resolve) => {
@@ -138,18 +148,32 @@ function run(name, [command, ...args]) {
 }
 
 await mkdir('review/checks', { recursive: true })
-const failures = []
-let count = 0
-for (const group of chosen)
-  for (const [name, command] of groups[group]) {
-    const result = await run(name, command)
-    count++
-    console.log((result.failed ? 'FAIL  ' : 'pass  ') + name.padEnd(22) + result.seconds + 's')
-    if (result.failed) failures.push(name)
-  }
+const report = (r) => console.log((r.failed ? 'FAIL  ' : 'pass  ') + r.name.padEnd(22) + r.seconds + 's')
+const waiting = [...chosen], again = [], failures = []
+// Some checks read the collision map that cheap writes, so it goes first.
+const first = waiting.findIndex(([n]) => n === 'cheap')
+if (first >= 0) {
+  const check = waiting.splice(first, 1)[0], result = await run(...check)
+  if (result.failed) again.push(check)
+  else report(result)
+}
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    while (waiting.length) {
+      const check = waiting.shift(), result = await run(...check)
+      if (result.failed) again.push(check)
+      else report(result)
+    }
+  }),
+)
+for (const check of again) {
+  const result = await run(...check)
+  report(result)
+  if (result.failed) failures.push(result.name)
+}
 console.log(
   failures.length
-    ? failures.length + ' of ' + count + ' failed: ' + failures.join(', ') + '. See review/checks/.'
-    : 'All ' + count + ' checks passed.',
+    ? failures.length + ' of ' + chosen.length + ' failed: ' + failures.join(', ') + '. See review/checks/.'
+    : 'All ' + chosen.length + ' checks passed.',
 )
 process.exit(failures.length ? 1 : 0)

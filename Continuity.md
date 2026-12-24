@@ -104,7 +104,7 @@ Read [London-plan.md](London-plan.md) first. The Western Walk remains the defaul
 
 ## Checks
 
-After `npm run build`, `npm run check` runs every check and prints one line for each. `npm run check -- walk plays` runs the named groups. Each check’s output is kept in `review/checks/`.
+`npm run check` runs a short set in about a minute. `tests/README.md` describes the rest.
 
 Most checks open the game with `?check`, which skips the title and steps time by hand. `tests/front.mjs` opens it with `?hooks`, which gives a check the same view of the game in an ordinary start, title and all.
 
