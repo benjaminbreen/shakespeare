@@ -101,7 +101,10 @@ export function supportTime(v, rate, lateral = 0, walk = 1 - ease((v - 2.45) / 1
 // distance comes mostly from the time he spends off the ground.
 // Speed selects the gait. Leg length sets the cadence within it.
 export const willRun = speed => ramp(speed, 2.8, 4.28)
-export const willLead = run => 0.089 + 0.07 * run
+export const willLead = run => 0.089 + 0.1 * run
+// Extra bend in the knee as he comes down at a run. Without it the leg
+// is straight for one frame at contact, then folds.
+export const willGive = run => 0.2 * min(1, 2.5 * run)
 export function willCadence(v, run) {
   return mix(1.61 + 0.45 * v + 0.26 * ramp(v, 1.95, 2.96), 2.47 + 0.17 * v, run)
 }
@@ -109,7 +112,7 @@ export function willCadence(v, run) {
 // Fraction of one step spent on the ground. Above one, both soles
 // support him together for the transfer. Below one, he has flight.
 export function willSupport(v, rate, run, lateral = 0) {
-  const length = mix(0.835, 0.77, run) - 0.23 * abs(lateral)
+  const length = mix(0.835, 0.73, run) - 0.23 * abs(lateral)
   const support = length * rate / max(v, 0.02)
   return clip(support, mix(1.01, 0.4, run), mix(1.11, 0.78, run))
 }
@@ -147,7 +150,7 @@ export function swingReach(available, travel, run) {
 
 // Roll over the ball of the foot while the body passes the shoe.
 export function toePitch(distance, run, will = false) {
-  const start = 0.158 - (will ? 0.038 : 0.078) * run
+  const start = 0.158 - (will ? 0.015 : 0.078) * run
   const u = clip((distance - start) / (will ? 0.48 - 0.03 * run : 0.48))
   // Carry the heel clear before the trailing knee reaches full extension.
   const push = will ? (0.185 - 0.115 * run) * ramp(distance, 0.4, 0.63) : 0
@@ -256,14 +259,19 @@ function liftFoot(f, a, span, emergency) {
   a.travel = 0
   a.aimX = a.aimZ = undefined
   a.until = null
-  a.span = span
+  // While he gathers speed a foot can run out of reach before its beat.
+  // Lift it then, but keep the footfalls on the beat they already had, or
+  // the other foot gets a short stance and the run turns lopsided.
+  const early = f.will ? f.run * clip(3 * f.forward - 2) * (1 - f.turn) * max(0, 1 - f.beat) : 0
+  a.span = span + early
+  a.extra = early
   a.fromPitch = a.pitch
-  a.rollOut = clip((a.toeSpeed || 0) * span / f.rate, 0, 5.4)
+  a.rollOut = clip((a.toeSpeed || 0) * a.span / f.rate, 0, 5.4)
   a.run = f.run
   a.effort = clip(f.energy + 0.6 * f.hit + 0.47 * f.turn, 0.23)
   a.catch = emergency || f.hit > 0.19
   f.next = -a.side
-  f.beat = 0
+  f.beat = -early
 }
 
 // Ease the first and last part of the arc, then let the foot pass through
@@ -502,6 +510,10 @@ export function plantFeet(actor, state, dt) {
     // leading heel down early. Keep the last contact through the turn,
     // letting the sole scuff over the street if the hips get too far away.
     if (state.skid > 0.041) {
+      if (a.extra) {
+        a.span -= a.extra
+        a.extra = 0
+      }
       if (!grounded && a.travel > 0.56 && (1 - a.travel) * a.span > 0.083 * f.rate * f.hurry)
         a.until = min(a.until ?? Infinity, 0.083)
       if (grounded === 1 && a.planted) {
@@ -534,7 +546,7 @@ export function plantFeet(actor, state, dt) {
       priority = score
     }
   }
-  if (target) liftFoot(f, target, fromRest ? min(span, 0.82) : span, target.urgent && f.beat < 0.89)
+  if (target) liftFoot(f, target, fromRest ? min(span, 0.82) : span, target.urgent && f.beat < (f.will ? mix(0.89, 0.75, f.run) : 0.89))
   const stridePhase = (f.next === 1 ? PI / 2 : -PI / 2) + PI * f.beat
   // Follow the footfalls without snapping the shoulders to a new angle
   // whenever contact occurs a fraction of a frame early or late.
@@ -644,7 +656,8 @@ export function plantFeet(actor, state, dt) {
       const favoured = a.side === b.favour ? 1 + 2 * limp : 1
       // Even a few millimetres short of full reach bends the knee by
       // degrees, so the margin is the bend itself.
-      const flex = mix(0.107, b.knee * favoured * (0.1 + 0.2 * loading), walking)
+      const landed = f.will ? willGive(f.run) * (1 - ease(beats / 0.34)) : 0
+      const flex = mix(0.107 + landed, b.knee * favoured * (0.1 + 0.2 * loading), walking)
       const leg = 2 * L * cos(flex / 2)
       plantedLimit = min(plantedLimit, sqrt(max(0, leg ** 2 - a.tx ** 2 - a.tz ** 2)) + a.ty - a.jy)
     } else if (a.travel > 0.7) {
@@ -653,8 +666,9 @@ export function plantFeet(actor, state, dt) {
         gz = (a.goalZ - z) / h
       const side = c * gx - s * gz - a.jx
       const lead = s * gx + c * gz - 0.009 * f.forward - a.jz
+      const leg = 2 * L * (f.will ? cos(0.5 * (0.107 + willGive(f.run))) : 1)
       const below = ground ? (ground(a.goalX, a.goalZ) - base) / h : 0
-      const landing = 0.087 + below - a.jy + sqrt(max(0, (2 * L - 0.003) ** 2 - side ** 2 - lead ** 2))
+      const landing = 0.087 + below - a.jy + sqrt(max(0, (leg - 0.003) ** 2 - side ** 2 - lead ** 2))
       hipY = lower(hipY, landing + (0.84 * (1 - a.travel) * a.span) / f.rate, 0.015)
     }
     // Begin absorbing the landing before the heel hits. Even with the

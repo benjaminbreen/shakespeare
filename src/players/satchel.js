@@ -29,7 +29,7 @@ const rings = [new Vector3(-0.105, 0.085, 0), new Vector3(0.105, 0.085, 0)]
 
 // A bag of books and papers against leather and wool. Mass is 1.
 const inertia = 1 / 0.013
-const give = 0.0011, // stretch of the strap, metres for each newton
+const give = 0.002, // stretch of the strap, metres for each newton
   rub = 0.15,
   // He starts, stops and jumps several times harder than a man can. The bag
   // feels this much of it, level and upright; the rest carries it along.

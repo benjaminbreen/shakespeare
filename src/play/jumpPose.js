@@ -216,8 +216,9 @@ export function airborne(actor, s, vy) {
 
     // Land in mid-stride. The front shoe finds its planted point while
     // the other heel is still lifted behind it, ready to pass underneath.
-    const trailing = lead ? 0 : drive
-    const landing = landingLead(profile, d, lead, speed) + trailing * (0.056 + 0.07 * run)
+    // Will's heel comes up higher behind him at a run than other people's.
+    const trailing = lead ? 0 : drive, higher = profile.kind === 'will' ? run : 0
+    const landing = landingLead(profile, d, lead, speed) + trailing * (0.056 + 0.07 * run + 0.02 * higher)
     const pitch = lead ? -0.052 * drive : trailing * (0.18 + 0.48 * run)
     // The leading knee rises before the shin unfolds. The other shoe
     // leaves the ground toe last, then the heel folds towards the seat.
@@ -228,7 +229,7 @@ export function airborne(actor, s, vy) {
     const footZ = blend(blend(lead ? 0.007 : -0.276, forward, stride) + sweep, landing, stretch)
     const clearance = (lift + 0.022 * variation) * ((lead ? 0.43 : 0.24) * (1 - fold) + fold)
         + (lead ? 0.044 * driveKnee : 0.066 * fall) * pace
-    const footY = 0.079 + blend(clearance, trailing * (0.086 + 0.262 * run), stretch)
+    const footY = 0.079 + blend(clearance, trailing * (0.086 + 0.262 * run + 0.068 * higher), stretch)
     const footX = thigh.position.x + blend(d * spread, restingStance(profile, d), extend)
     const legDrive = start ? ramp(hang, 0, lead ? 0.167 : 0.183) : 1
     hipJoint(hips, thigh, joint)

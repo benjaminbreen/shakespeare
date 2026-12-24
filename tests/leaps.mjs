@@ -163,9 +163,10 @@ function play(
 const idle = play('spring')
 const step = play('skip', { speed: 2.14 })
 const sprint = play('bound', { speed: 5.18 })
-// Leave on the other foot and make sure both hands change sides with it.
-const other = play('bound', { speed: 5.18, warm: 42 })
-assert.equal(other.side, -sprint.side)
+// Leave at several points in the stride. Both feet must get a turn to
+// lead, and the hands must change sides with them.
+const leads = [36, 42, 48, 54].map((warm) => play('bound', { speed: 5.18, warm }).side)
+assert(leads.includes(sprint.side) && leads.includes(-sprint.side), 'he always leads with one foot')
 const hurdle = play('hurdle', { x: -3.62, z: -30.63, move: 5.18 })
 // Approach the same chest at a walk and stop on its lid.
 play('hurdle', { x: -3.62, z: -30.52, move: 2.14, stopAfter: 34, surface: 0.63 })
