@@ -14,7 +14,7 @@ import { ivy, vine } from '../places/climber.js'
 import { herbPot } from '../places/pots.js'
 import { against, fallenLeaf, flyingLeaf, leafTone, round } from '../places/leaf-fall.js'
 
-const { sin, cos, PI, abs, max, min } = Math
+const { sin, cos, PI, abs, floor, max, min } = Math
 const tau = 2 * PI,
   oak = 0x5c3720,
   cord = 0xad8850,
@@ -236,41 +236,50 @@ function sweepings(b, land, x, z, r, n = 23) {
       fallenLeaf(b, X, -0.002, Z, r)
       continue
     }
-    const k = 0.044 + r() * 0.163
-    const w = 0.005 + r() * 0.007
-    const yaw = a + (r() - 0.5) * 1.61,
-      C = cos(yaw),
-      S = sin(yaw)
-    const point = (u, v, h) => [X + u * C + v * S, -0.004 + h, Z - u * S + v * C]
-    b.face(
-      point(-k, -w * 0.18, 0),
-      point(-k, w * 0.24, 0.002),
-      point(k, w * 0.55, 0.008),
-      point(k, -w * 0.42, 0.009),
-      i % 3 === 1 ? 0xf3c76c : 0xc8934c,
-      'base',
-    )
+    // Broken wheat straw: a stalk 4 to 5 mm thick, bent where it was trodden.
+    const k = 0.034 + r() * 0.1
+    const w = 0.0019 + r() * 0.0008
+    const yaw = a + (r() - 0.5) * 1.61, bend = 0.5 * sin(i * 2.7)
+    const straw = [0xe6bd6e, 0xc79a58, 0xb08a52, 0xd8b06a][i % 4]
+    for (const [from, to, turn] of [[-1, 0.15, 0], [0.15, 1, bend]]) {
+      const C = cos(yaw + turn), S = sin(yaw + turn)
+      // Both halves meet at the bend.
+      const ox = X + 0.15 * k * (cos(yaw) - C), oz = Z - 0.15 * k * (sin(yaw) - S)
+      const at = (t, v, h) => [ox + t * k * C + v * S, -0.004 + h, oz - t * k * S + v * C]
+      b.face(at(from, -w, 0.003), at(from, w, 0.004), at(to, w, 0.007), at(to, -w, 0.006), straw, 'base', null, [0.8, 1.05, 1.05, 0.8])
+    }
   }
 }
 
+// What grows at the foot of a wall: a tuft of grass, or a rosette of
+// dock or plantain with creased leaves that arch over and touch the ground.
 function weeds(b, x, z, r) {
-  for (let i = 0; i < 13; i++) {
-    const X = x + 0.1 * (r() - 0.5),
-      Z = z + 0.31 * (r() - 0.5)
-    const a = tau * r(),
-      h = 0.059 + r() * 0.138,
-      u = 0.157 * cos(a),
-      v = 0.16 * sin(a)
-    b.face(
-      [X - 0.013, -0.009, Z - 0.011],
-      [X + 0.012, -0.009, Z - 0.012],
-      [X + u, h, Z + v],
-      [X + u * 0.38, h * 0.77, Z + v * 0.39],
-      fresh[i % 5],
-      'base',
-      null,
-      [0.43, 0.4, 1.2, 1],
-    )
+  const own = rng(1 + floor(r() * 1e9))
+  for (let i = 0; i < 51; i++) r() // the street's own sequence goes on as before
+  const broad = own() < 0.45, n = broad ? 7 + floor(own() * 3) : 17
+  const green = fresh[floor(own() * 5)], spin = own() * tau
+  for (let i = 0; i < n; i++) {
+    const a = spin + (broad ? i * 2.4 : own() * tau), c = cos(a), s = sin(a)
+    const X = x + (own() - 0.5) * (broad ? 0.025 : 0.09), Z = z + (own() - 0.5) * (broad ? 0.025 : 0.2)
+    const long = broad ? 0.085 + own() * 0.075 : 0.08 + own() * 0.12
+    const rise = broad ? 0.35 + own() * 0.7 : 0.9 + own() * 0.55
+    const half = broad ? long * 0.17 : 0.0024 + own() * 0.0012
+    const colour = own() < 0.2 ? 0xa39a52 : green
+    // Along the leaf: distance out, height, half its width and shade.
+    const list = (broad ? [[0, 0.16, 0.5], [0.33, 0.8, 0.84], [0.68, 1, 1.04], [1, 0.04, 1.1]] : [[0, 1, 0.45], [0.5, 0.8, 0.9], [1, 0.1, 1.2]])
+      .map(([t, w, k]) => {
+        const lift = Math.sin(rise) * t - (broad ? 0.62 : 0.4) * t * t
+        const out = long * t * Math.cos(rise * (1 - 0.55 * t))
+        return { o: [X + c * out, Math.max(-0.004, long * lift) - (t ? 0 : 0.012), Z + s * out], w: w * half, k }
+      })
+    for (let q = 1; q < list.length; q++) {
+      const [p, e] = [list[q - 1], list[q]]
+      const side = (m, g) => [m.o[0] - s * m.w * g, m.o[1] + (broad ? 0.42 * m.w : 0), m.o[2] + c * m.w * g]
+      if (!broad) b.face(side(p, -1), side(p, 1), side(e, 1), side(e, -1), colour, 'base', null, [p.k, p.k, e.k, e.k])
+      // The two halves of the blade fold up from the midrib.
+      else for (const g of [-1, 1]) b.face(p.o, side(p, g), side(e, g), e.o, colour, 'base', null,
+        g > 0 ? [p.k * 1.1, p.k, e.k, e.k * 1.12] : [p.k * 0.92, p.k * 0.8, e.k * 0.8, e.k * 0.92])
+    }
   }
 }
 
