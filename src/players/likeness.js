@@ -232,7 +232,7 @@ export function complexion(mats) {
         vec3 eye=mix(iris,white,smoothstep(.96-aa,.96+aa,r));
         float oldShade=clamp(.79-.48*p.y-.075*p.x*p.x,.24,1.);
         // The upper lid and its lashes shade the top third of the ball.
-        float lidShade=(1.-.62*smoothstep(.5,.98,up))*(.86+.14*smoothstep(0.,.23,up))*(1.-.26*along*along);
+        float lidShade=(1.-.67*smoothstep(.32,.98,up))*(.76+.24*smoothstep(0.,.34,up))*(1.-.34*along*along);
         eye*=mix(oldShade,lidShade,fresh);
         // The cornea catches the brightest patch of sky. Both eyes share
         // its direction, and it travels less than the pupil on a glance.
@@ -245,9 +245,9 @@ export function complexion(mats) {
         vec2 glass=mix(p,fixedAt,.49);
         vec2 glint=glass-source;
         float visible=lookCatchlight*(1.-smoothstep(.8,1.,up))*(1.-smoothstep(.73,.98,abs(along)));
-        eye+=visible*lightTint*(1.-smoothstep(.079-aa,.142+aa,length(glint*vec2(.89,1.21))));
+        eye+=visible*lightTint*(1.-smoothstep(.055-aa,.123+aa,length(glint*vec2(.94,1.16))));
         eye+=visible*vec3(.15,.23,.31)*(1.-smoothstep(.081,.47,length((glint+vec2(.08,0.))*vec2(.81,1.76))));
-        eye+=visible*vec3(.67,.46,.25)*(1.-smoothstep(.04-aa,.071+aa,length(glass+source*.8)));
+        eye+=visible*vec3(.34,.24,.15)*(1.-smoothstep(.04-aa,.071+aa,length(glass+source*.8)));
         // The wet inner corner sits against the nose as the iris moves.
         // Let its lower edge run out into a fine pink waterline.
         float edge=along+.31*(up-.28)*(up-.28);
@@ -263,7 +263,7 @@ export function complexion(mats) {
         if(vPortrait.x>=2.){
           // The stroke changes direction between upper lip and temple.
           float u=fract(vPortrait.x),v=vPortrait.y;
-          float sweep=vPortrait.x<3. ? 64.*v+3.4*sin(4.7*u+v) : 152.*u-6.*v+sin(u*25.);
+          float sweep=vPortrait.x<3. ? 94.*v+6.*sin(4.7*u+v)+1.3*sin(21.*u-3.*v) : 152.*u-6.*v+sin(u*25.);
           float fade=1.-smoothstep(1.2,3.3,fwidth(sweep));
           diffuseColor.rgb*=1.+fade*(.21*sin(sweep)+.11*cos(sweep*1.63));
         } else if(vPortrait.x< -5.){
@@ -275,19 +275,36 @@ export function complexion(mats) {
         } else if(vPortrait.x< -3.){
           // Warm, broken colour in close views. At street distance the
           // fine grain fades well before a texel becomes a whole pixel.
-          vec2 local=vec2(vPortrait.x+4.,vPortrait.y);
+          vec2 face=vec2(vPortrait.x+4.,vPortrait.y);
+          vec2 local=face+vec2(3.7,1.57)*vEyeRest.x;
           float footprint=length(fwidth(local));
           vec2 p=local*vec2(183.,157.);
           float cloud=sin(p.x+1.7*sin(p.y*.63))*cos(p.y-.87*cos(p.x*1.37));
           vec3 cell=fract(floor(local*960.).xyx*vec3(.1031,.1030,.0973));
           cell+=dot(cell,cell.yzx+33.33);
           float fleck=fract((cell.x+cell.y)*cell.z)-.5;
-          diffuseColor.rgb*=1.+vec3(.005,.012,.016)*cloud*(1.-smoothstep(.003,.012,footprint))
-            +.032*fleck*(1.-smoothstep(.0004,.0016,footprint));
+          float detail=1.-smoothstep(.003,.012,footprint);
+          float weather=vEyeRest.z, exposure=vEyeRest.w;
+          float wash=clothNoise(local*vec2(51.,46.))-.5;
+          diffuseColor.rgb*=1.+detail*(vec3(.017,.028,.032)*cloud+
+            vec3(-.048,.036,.065)*wash*(.65+weather+exposure))
+            +.036*fleck*(1.-smoothstep(.0004,.0016,footprint));
           float near=1.-smoothstep(.0012,.0034,footprint);
           float grain=clothNoise(local*vec2(410.,330.))+.6*clothNoise(local*vec2(930.,760.)+9.);
-          pores=near*.00016*(grain-.8);
-          oil=(.62+.5*clothNoise(local*vec2(38.,30.)))*(1.-.35*near*smoothstep(.75,1.25,grain));
+          pores=near*(.00011+.00006*weather)*(grain-.8);
+          // A broken beard shadow with individual short hairs visible
+          // only at speaking distance. Keep the lips and ear clear.
+          float side=abs(face.x), jaw=1.-smoothstep(-.052,.036,face.y-3.4*side*side);
+          float growth=jaw*smoothstep(.036,.073,side+abs(face.y-.013))*(1.-smoothstep(.132,.16,side));
+          float stubble=vEyeRest.y*growth;
+          if(stubble>.005){
+            float beard=clothNoise((local+vec2(.25*face.y*sign(face.x),0.))*vec2(705.,380.));
+            float hairs=smoothstep(.69,.93,beard)*near;
+            diffuseColor.rgb*=1.-stubble*(vec3(.23,.17,.105)*(.6+.4*wash)+.44*hairs);
+            pores+=.00014*hairs*stubble;
+          }
+          float tZone=max(1.-smoothstep(.021,.048,side),smoothstep(.15,.198,face.y));
+          oil=(.52+.31*tZone+.37*wash)*(1.-.35*near*smoothstep(.75,1.25,grain));
           if(damp.x>.001){
             // Water on the face: a film, and beads and runs that go on down
             // it while his hair still streams.
@@ -307,7 +324,7 @@ export function complexion(mats) {
           float ridges=sin(phase)*(1.-smoothstep(.004,.021,fwidth(u)));
           float sheen=exp(-50.*(v-.36)*(v-.36))*step(vPortrait.y,0.);
           diffuseColor.rgb*=1.+.054*ridges*moisture;
-          diffuseColor.rgb+=vec3(.086,.047,.039)*sheen*moisture*(1.+.42*ridges);
+          diffuseColor.rgb+=vec3(.052,.032,.021)*sheen*moisture*(1.+.42*ridges);
         }
       }`,
         )
@@ -322,7 +339,7 @@ export function complexion(mats) {
           `
       #include <roughnessmap_fragment>
       // A wet eye is glossy. Skin takes a soft highlight.
-      float skinRoughness=mix(mix(.86,.5,lookSkinGlow),.43,moisture);
+      float skinRoughness=mix(mix(.87,.62-.096*oil,lookSkinGlow),.45,moisture);
       roughnessFactor=mix(skinRoughness,mix(.7,.28,clamp((lookEyeWhite-.7)/.12,0.,1.)),onEye);`,
         )
         .replace(
@@ -426,11 +443,13 @@ export function lockMaterial(mats, player) {
      #include <color_fragment>
      float v=lockUV.y;
      float w=lockUV.x*6.2831853+.042*sin(5.*v+lockUV.x*8.);
-     float bend=.46*sin(7.*w+2.*v)+.12*sin(9.*v);
+     float bend=.46*sin(7.*w+2.*v)+.12*sin(9.*v)+.36*sin(8.*v+2.*w);
      float coarse=1.-smoothstep(.093,.39,fwidth(w));
      float fine=1.-smoothstep(.029,.105,fwidth(w));
      float fibre=coarse*(.18*sin(w*8.-bend)+.14*cos(w*4.+v-.5));
-     fibre+=fine*(.21*sin(w*24.+bend)+.14*cos(w*33.+v*2.)+.10*sin(w*51.-4.*bend));
+     fibre+=fine*(.23*sin(w*24.+bend)+.17*cos(w*33.+v*2.)+.13*sin(w*51.-4.*bend));
+     float wisps=1.-smoothstep(.012,.052,fwidth(w));
+     fibre+=wisps*(.14*sin(w*77.+3.*bend)+.09*cos(w*113.-4.*v));
      float sheen=pow(max(0.,sin(8.*v+1.12*sin(w*2.)-.7+bend)),8.);
      // Wet hair is nearly black and hangs in points.
      float drenched=smoothstep(.3,.95,damp.x);

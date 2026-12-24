@@ -113,10 +113,14 @@ function alter() {
     chunk[name] = chunk[name].replace(from, to)
   }
   chunk.lights_pars_begin = reading + chunk.lights_pars_begin
-  // Three turns its five shadow samples by a different angle at each pixel.
-  // On anything smooth in the sun that shows as a fixed crosshatch over the
-  // picture. The samples are filtered already, so one angle serves for all.
-  swap('shadowmap_pars_fragment', 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * 6.28318530718;', 'float phi = 0.7854;')
+  // Three turns its five shadow samples by IGN at each pixel, which reads as a
+  // fixed crosshatch on sunlit walls. A single fixed angle splits wide overcast
+  // penumbrae into five ghost copies; a 2x2 ordered turn breaks those up cleanly.
+  swap(
+    'shadowmap_pars_fragment',
+    'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * 6.28318530718;',
+    'float phi = 0.7854 + 1.5708 * mod( floor( gl_FragCoord.x ) + floor( gl_FragCoord.y ) * 2., 4. );',
+  )
   swap('lights_fragment_begin', 'IncidentLight directLight;', `IncidentLight directLight;
 vec3 airAt=cameraPosition-vViewPosition*mat3(viewMatrix);
 // The wall's own face, and that face with half its painted relief. A relief

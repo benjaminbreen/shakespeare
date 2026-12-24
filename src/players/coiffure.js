@@ -134,18 +134,18 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
 
   // The underlayer turns into the skin along the hairline. Leave a wider
   // brow on Will and an open crown above the temples on a receding cut.
-  const part = braid || veil ? 0 : (will ? 0.045 : 0.027) + 0.013 * crown
-  const high = (will ? 0.04 : 0) + 0.018 * crown
+  const part = braid || veil ? 0 : (will ? 0.058 : straight ? 0.062 : 0.026) + 0.018 * crown
+  const high = (will ? 0.051 : straight ? -0.009 : 0) + 0.018 * crown
   panel(
-    fine ? 48 : 26,
+    fine ? 64 : 32,
     fine ? 16 : 10,
     (u, v) => {
       const a = thin ? 1.07 + (tau - 2.14) * u : tau * u
       const c = cos(a),
         s = sin(a)
       const front = max(0, c)
-      const edge = 2.058 - 0.78 * c - high * 5.7 * front + 0.04 * sin(5 * a) + 0.024 * sin(9 * a) +
-        front * (0.044 * cos(14 * a + locks) + 0.017 * sin(23 * a))
+      const edge = 2.058 - 0.78 * c - high * 5.7 * front + 0.028 * sin(5 * a) + 0.014 * sin(9 * a) +
+        front * (0.018 * cos(14 * a + locks) + 0.013 * sin(23 * a))
       const start = thin ? 1.12 + 0.13 * c + 0.033 * sin(8 * a) : 0
       const t = start + v * (edge - start)
       const tuck = max(ss((v - 0.91) / 0.09), thin ? ss((0.19 - v) / 0.19) : 0)
@@ -174,7 +174,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
       const roll = random(id + 191 + i)
       const start = thin ? 0.96 + 0.18 * side : bare ? 0.06 + 0.12 * roll() : 0.77
       const end = 2.13 - 0.49 * side + 0.18 * (roll() - 0.5)
-      const length = (will ? 0.03 : 0.016 * locks) + (roll() - 0.5) * 0.058
+      const length = (will ? 0.032 : straight ? -0.008 + 0.032 * locks : 0.02 * locks) + (roll() - 0.5) * 0.05
       const wave = (straight || braid ? 0.063 : 0.136) * (0.8 + roll() * 0.4)
       const radius = (fine ? 0.041 : 0.054) * (0.8 + 0.32 * roll())
       const rows = bare && curl ? 14 : 9
@@ -220,20 +220,22 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
     // Sweep each side from the part to the temple. The largest lock hangs
     // over the forehead. The following locks roll back towards the ears.
     for (const d of [-1, 1]) {
-      const count = fine ? 6 : 4
+      const count = fine ? 7 : 4
       for (let i = 0; i < count; i++) {
-        const u = i / (count - 1)
+        const u = straight ? 0.24 + 0.76 * i / (count - 1) : i / (count - 1)
         const roll = random(id + 332 + 46 * d + i)
         const height = high + 0.012 * (roll() - 0.5)
         const sweep = d < 0 ? 1 : 0
         const lift = (straight || braid ? 0.004 : curl ? 0.022 : 0.012) * (0.73 + 0.44 * roll())
-        const breadth = (fine ? 0.041 : 0.053) * (0.9 + 0.25 * roll())
+        const breadth = (fine ? 0.033 : 0.048) * (0.81 + 0.33 * roll())
+        const fall = (0.024 * (roll() - 0.5) - (curl ? 0.008 : 0)) * (1 - u)
         const points = []
         for (let j = 0; j <= 10; j++) {
           const v = j / 10,
             bow = sin(PI * v)
           const tuckEar = ss((v - 0.65) / 0.29) * ss((u - 0.25) / 0.24)
-          const yaw = 0.044 + 1.28 * u + v * (1.12 - 0.35 * u) - 0.29 * bow * sweep + 0.13 * tuckEar
+          const yaw = 0.044 + 1.28 * u + v * (1.12 - 0.35 * u) - (straight ? 0.44 : 0.29) * bow * sweep +
+            0.13 * tuckEar + 0.073 * sin(7 * v + 3.2 * i + d) * bow
           const t0 = 0.58 - 0.65 * u
           const t = t0 + (1.5 + 0.48 * u - t0) * v + 0.12 * bow * (1 - u)
           const wave = v * (coil ? 10 : curl ? 7 : 4) + 2.2 * u + d
@@ -241,7 +243,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
           const radius = 0.181 + lift * bow + ripple
           points.push([
             d * radius * sin(t) * sin(yaw) + part * (1 - v),
-            0.174 + (0.209 + lift) * cos(t) + height * bow * (1 - u) + ripple - 0.042 * v * u,
+            0.174 + (0.209 + lift) * cos(t) + height * bow * (1 - u) + ripple - 0.042 * v * u - fall * bow,
             (0.217 + lift + ripple) * sin(t) * cos(yaw) - 0.018,
             0.0004 + breadth * pow(bow, 0.78),
           ])
@@ -249,15 +251,35 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
         lock(points, 0.55, 50 + i + 9 * d, 1.04, 0.64)
       }
     }
-    if (!braid) {
+    if (straight) {
+      // A side part falls over the brow in overlapping lengths. Each
+      // lock leaves the same part, then separates near its tip.
+      const count = fine ? 9 : 6
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1)
+        const seed = random(id + 271 * i)
+        const end = 0.196 + 0.028 * u + 0.013 * locks + 0.031 * seed()
+        const span = 0.012 + 0.194 * u
+        const radius = (fine ? 0.024 : 0.036) * (0.81 + 0.41 * seed())
+        const points = []
+        for (let j = 0; j <= 9; j++) {
+          const v = j / 9, arc = sin(v * PI)
+          const x = part - span * v + 0.023 * arc * sin(v * 5 + u)
+          const y = 0.354 - (0.354 - end) * v + 0.021 * arc * u
+          const z = 0.21 * Math.sqrt(max(0, 1 - (x / 0.192) ** 2 - ((y - 0.17) / 0.209) ** 2)) - 0.014
+          points.push([x, y, z + 0.026 * arc + 0.005 * u, 0.00048 + radius * arc ** 0.76])
+        }
+        lock(points, 0.45, 81 + i, 1.08 - 0.21 * u, 0.51)
+      }
+    } else if (!braid) {
       // A stray wave drops from the part and turns back on itself.
-      const drop = 0.012 + 0.008 * locks - high * 0.64
+      const drop = 0.012 + 0.008 * locks - high * (will ? 1.24 : 0.64)
       const pts = [
         [part, 0.343, 0.081, 0.001],
         [part + 0.007, 0.35, 0.137, 0.023],
         [part - 0.013, 0.327 - 0.32 * drop, 0.173, 0.036],
-        [-0.016, 0.286 - 0.74 * drop, 0.199, 0.04],
-        [-0.058, 0.259 - drop, 0.209, 0.034],
+        [-0.016, 0.286 - 0.74 * drop, 0.199, will ? 0.029 : 0.04],
+        [-0.058, 0.259 - drop, 0.209, will ? 0.024 : 0.034],
       ]
       if (curl) {
         pts.push(
@@ -274,7 +296,7 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
           [-0.17, 0.211 - drop, 0.101, 0.0003],
         )
       }
-      lock(pts, 0.47, 88, 1.14, 0.54)
+      lock(pts, 0.47, 88, 1.09, 0.54)
       // A finer strand traces the opposite edge of the part.
       lock(
         [
@@ -290,6 +312,30 @@ export function coiffure(b, panel, cubic, parent, mats, traits, kit, fine, shape
         0.94,
         0.52,
       )
+    }
+    // Short curls turn back above the temples. A wave has a higher,
+    // more open hairline with a few wisps drawn away from the part.
+    if (curl || (fine && !braid && !straight)) {
+      const count = coil ? 9 : curl ? 5 : 3
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1)
+        const angle = (u - 0.5) * 2.19
+        const roll = random(id ^ (193 + i))
+        const dip = (curl ? 0.019 : 0.004) * roll()
+        const radius = coil ? 0.013 : curl ? 0.02 : 0.006
+        const points = []
+        for (let j = 0; j <= 12; j++) {
+          const v = j / 12, arc = sin(PI * v)
+          const a = angle + (curl ? 0.13 * sin(7.7 * v) : 0.43 * v * (u < 0.6 ? -1 : 1))
+          const t = 0.75 + 0.63 * v + (curl ? 0.22 * sin(v * 5.5 - 2.25) : 0.04 * sin(v * 4))
+          const r = sin(t) + (curl ? 0.09 : 0.042) * arc
+          points.push([
+            0.188 * r * sin(a), 0.174 + 0.208 * cos(t) + high - dip * v,
+            0.221 * r * cos(a) - 0.02, 0.00032 + arc ** 0.76 * radius,
+          ])
+        }
+        lock(points, 0.69, 155 + i, 0.86 + roll() * 0.33, 0.42)
+      }
     }
   }
 

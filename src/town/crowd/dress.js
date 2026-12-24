@@ -42,6 +42,7 @@ function clearance(d, m) {
   return allowance + max(0.06, Math.min(0.42, clear + 0.02))
 }
 const none = (x) => !x || x === 'none'
+const headOf = (d) => d.age < 15 ? 'child' : d.age > 57 && !d.female ? 'old' : d.female ? 'woman' : 'man'
 
 // Which pieces a person wears and carries. Every name is one of `patterns`.
 export function wardrobe(d, job, inHand) {
@@ -62,7 +63,7 @@ export function wardrobe(d, job, inHand) {
   }
   if (!none(d.apron)) if (!add('apron.' + sex + '.' + d.apron)) add('apron.woman.linen')
   if (!none(d.outer)) add('outer.' + sex + '.' + d.outer)
-  add('face.' + (d.age < 15 ? 'child' : d.age > 57 && !d.female ? 'old' : sex))
+  add('face.' + headOf(d))
   if (!d.female && d.age >= 16) add('beard.' + d.beard)
   const covered = !none(d.hat) || !none(d.under) ? '.covered' : ''
   if (!add('hair.' + sex + '.' + (d.hairStyle === 'straight' ? 'straight' : 'wave') + covered)) add('hair.' + sex + '.wave' + covered)
@@ -116,5 +117,17 @@ export function look(d) {
   out[k++] = stoop
   out[k++] = stoop + (d.carry === 'knot' ? 0 : b.lean - stand.lean)
   out[k++] = clearance(d, m) - clearance({ outfit: d.female ? 'kirtle' : 'doublet' }, from)
+  // The last eleven values were spare. The whole head, including beard
+  // and hair, follows the same changes of proportion before posing.
+  const head = stock.heads[headOf(d)]
+  out[k++] = traits.faceBreadth - head.faceBreadth
+  out[k++] = traits.faceLength - head.faceLength - 0.18 * (traits.youth - head.youth)
+  out[k++] = traits.chin + traits.jawAngle - head.chin - head.jawAngle
+  out[k++] = 0.527 * (traits.tip - head.tip)
+  out[k++] = 0.527 * (traits.chinDepth - head.chinDepth)
+  out[k++] = traits.mouth / head.mouth - 1
+  out[k++] = 0.54 * (traits.midface - head.midface)
+  linear(traits.iris).toArray(out, k)
+  out[k + 3] = 0.513 * (traits.eye - head.eye)
   return { sex, height: m.height, stride: m.height * (m.hip / from.hip), texels: out }
 }

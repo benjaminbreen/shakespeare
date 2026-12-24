@@ -11,9 +11,11 @@ settings.on((key, value) => {
 export const kinds = { cloth: 0, velvet: 1, linen: 2, leather: 3, metal: 4, skin: 5, knit: 6 }
 
 // Three rotates its five PCF shadow samples per pixel. In close-up the
-// rotation reads as a stationary weave across skin. Keep the same samples
-// at one angle on figures only, leaving the scene's shadow chunk alone.
-const figureShadows = ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', '0.125')
+// rotation reads as a weave across skin. Keep the same samples at one fixed
+// angle on figures only, leaving the scene's 2x2 ordered shadow chunk alone.
+const figureShadows = ShaderChunk.shadowmap_pars_fragment
+  .replaceAll('0.7854 + 1.5708 * mod( floor( gl_FragCoord.x ) + floor( gl_FragCoord.y ) * 2., 4. )', '0.7854')
+  .replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', '0.125')
 // How wet a figure is (see wet.js). Everybody is dry but Will, whose
 // materials are his own and carry a `damp` of theirs:
 //   x  how much water is in the cloth, 0 to 1
@@ -165,19 +167,22 @@ function wearOf(geometry, mesh) {
         soil = 0.55 * (1 - ramp(above, 0, 0.04))
         // A linen collar greys where it rubs the neck.
         if (kind === kinds.linen) soil = Math.max(soil, 0.8 * (1 - ramp((high.get(key) ?? y) - y, 0, 0.025)))
-        gather = 0.7 * bell((y - 0.03) / 0.035)
+        gather = 0.29 * bell((y - 0.03) / 0.035)
       } else if (name === 'Elbow') {
         soil = 0.8 * (1 - ramp(above, 0, 0.035))
-        gather = 0.26 + bell((y + 0.01) / 0.05) * (0.6 + 0.4 * ramp(z, -0.01, 0.02)) + 0.7 * (1 - ramp(above, 0, 0.05))
+        gather = 0.07 + bell(y / 0.049) * (0.12 + 0.44 * ramp(z, -0.03, 0.028)) + 0.27 * (1 - ramp(above, 0, 0.05))
       } else if (name === 'Shoulder') {
-        gather = 0.85 * bell((y + 0.3) / 0.05) + 0.6 * bell((y + 0.02) / 0.03)
+        gather = (0.19 + 0.44 * ramp(z, -0.03, 0.028)) * bell((y + 0.309) / 0.049) + 0.31 * bell((y + 0.02) / 0.03)
       } else if (name === 'Thigh') {
         soil = 0.5 * (1 - ramp(above, 0, 0.03)) + 0.4 * bell((y + 0.42) / 0.06) * ramp(z, 0, 0.03)
-        gather = 0.7 * (1 - ramp(above, 0, 0.06)) + 0.3 * bell((y + 0.05) / 0.04)
+        gather = kind === kinds.knit || kind === kinds.leather
+          ? (0.04 + 0.4 * ramp(-z, -0.01, 0.049)) * bell((above - 0.046) / 0.05)
+          : 0.36 * (1 - ramp(above, 0, 0.06)) + 0.16 * bell((y + 0.05) / 0.04)
       } else if (name === 'Knee') {
-        // Kneeling and the mud of the street.
+        // The hose stretches smooth across the kneecap. Wrinkles
+        // collect behind it and in the slack just above the shoe.
         soil = 0.8 * bell((y + 0.02) / 0.05) * ramp(z, 0, 0.03)
-        gather = 0.09 + 0.7 * bell(y / 0.05) + 0.9 * (1 - ramp(above, 0, 0.05))
+        gather = 0.04 + 0.4 * ramp(-z, -0.01, 0.049) * bell(y / 0.05) + 0.5 * (1 - ramp(above, 0, 0.078))
       }
     } else if (kind === kinds.skin) {
       if (name === 'Wrist') knuckle = bell((y + 0.088) / 0.008) * ramp(x * Math.sign(position.getX(i) || 1), -0.005, 0.012)

@@ -58,7 +58,7 @@ f.cargo = null
 
 // Work in the moving bag's frame. Allow contact with the outer leather,
 // but the sleeve must stay outside the bag's interior.
-for (const speed of [0, 2.14, 5.18]) {
+for (const speed of [0, 2.14, 2.8, 5.18, 6.3]) {
   for (let i = 0; i < 140; i++) {
     frame(speed)
     if (i < 40) continue

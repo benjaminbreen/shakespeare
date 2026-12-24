@@ -19,9 +19,9 @@ import { begin, stock, work } from '../town/crowd/store.js'
 import { photographsReady } from '../world/photographs.js'
 
 // What besides the material decides its program, as a small number.
-const kindOf = (geometry, material, object) =>
+const kindOf = (geometry, material, object, clipped = false) =>
   (object.isInstancedMesh ? 1 : 0) + (object.instanceColor ? 2 : 0) + (object.isSkinnedMesh ? 4 : 0) +
-  (geometry.attributes.color?.itemSize === 4 ? 8 : 0) + 16 * material.side
+  (geometry.attributes.color?.itemSize === 4 ? 8 : 0) + 16 * material.side + (clipped ? 48 : 0)
 const built = Symbol('programs built')
 // A pass over the whole picture is drawn with no scene, so with no lamps.
 const bare = new T.Scene()
@@ -38,28 +38,34 @@ function start(draws) {
     const key = lots.get(d.to) || lots.set(d.to, new Map()).get(d.to)
     ;(key.get(d.from) || key.set(d.from, []).get(d.from)).push(d)
   }
-  const before = renderer.getRenderTarget()
+  const before = renderer.getRenderTarget(), beforeClip = renderer.clippingPlanes
   for (const [to, scenes] of lots) {
     renderer.setRenderTarget(to)
     for (const [from, lot] of scenes) {
       // One depth material serves many objects and is turned from one side
       // to the other as it goes, so each draw is asked for as it was.
-      const traverse = (each) => {
-        for (const d of lot) {
-          const { material } = d, { side } = material
-          material.side = d.side
-          each(Object.create(d.object, { material: { value: material } }))
-          material.side = side
-          d.program = renderer.properties.get(material).currentProgram
+      const clipped = lot.filter((d) => d.clip?.length), plain = lot.filter((d) => !d.clip?.length)
+      for (const group of [plain, clipped]) {
+        if (!group.length) continue
+        renderer.clippingPlanes = group[0].clip || []
+        const traverse = (each) => {
+          for (const d of group) {
+            const { material } = d, { side } = material
+            material.side = d.side
+            each(Object.create(d.object, { material: { value: material } }))
+            material.side = side
+            d.program = renderer.properties.get(material).currentProgram
+          }
         }
+        // A shadow is drawn with the town's lamps and none of its haze.
+        const { fog } = scene
+        if (!from) scene.fog = null
+        renderer.compile({ traverse, traverseVisible() {} }, group[0].camera, from || scene)
+        scene.fog = fog
       }
-      // A shadow is drawn with the town's lamps and none of its haze.
-      const { fog } = scene
-      if (!from) scene.fog = null
-      renderer.compile({ traverse, traverseVisible() {} }, lot[0].camera, from || scene)
-      scene.fog = fog
     }
   }
+  renderer.clippingPlanes = beforeClip
   renderer.setRenderTarget(before)
 }
 
@@ -68,7 +74,7 @@ function start(draws) {
 function settle({ material, kind, program }) {
   program.getUniforms()
   program.getAttributes()
-  ;(material[built] ||= new Uint8Array(48))[kind] = 1
+  ;(material[built] ||= new Uint8Array(96))[kind] = 1
   shaders.built++
 }
 
@@ -78,11 +84,12 @@ function rehearse(frame, asked) {
   const real = renderer.renderBufferDirect
   renderer.renderBufferDirect = (camera, from, geometry, material, object) => {
     renderer.leftOut = object
-    const kind = kindOf(geometry, material, object)
+    const clip = renderer.clippingPlanes
+    const kind = kindOf(geometry, material, object, !!clip?.length)
     const to = renderer.getRenderTarget()
     const kinds = asked.get(material) || asked.set(material, new Map()).get(material)
     const key = kind + (to ? 0 : 100)
-    if (!kinds.has(key)) kinds.set(key, { camera, from: from && !from.traverseVisible ? bare : from, material, object, kind, to, side: material.side })
+    if (!kinds.has(key)) kinds.set(key, { camera, from: from && !from.traverseVisible ? bare : from, material, object, kind, to, side: material.side, clip: clip?.length ? clip : null })
   }
   try {
     frame()
@@ -103,7 +110,7 @@ function* tryOut(draws, frames) {
   for (let i = 0, idle = 0; idle < frames.length && i < 60; i++) {
     let few = 8
     renderer.renderBufferDirect = function (camera, from, geometry, material, object, group) {
-      const key = kindOf(geometry, material, object) + (renderer.getRenderTarget() ? 0 : 100)
+      const key = kindOf(geometry, material, object, !!renderer.clippingPlanes?.length) + (renderer.getRenderTarget() ? 0 : 100)
       if (!few || !left.get(material)?.delete(key)) return void (renderer.leftOut = object)
       few--
       renderer.leftOut = null
@@ -186,12 +193,13 @@ function leaveOut() {
     // The town and its shadows. The passes that finish the picture, and the
     // views the stored light is worked out from, are never left out.
     if (from === null || from === scene) {
-      const kind = kindOf(geometry, material, object)
-      const have = (material[built] ||= new Uint8Array(48))
+      const clip = renderer.clippingPlanes
+      const kind = kindOf(geometry, material, object, !!clip?.length)
+      const have = (material[built] ||= new Uint8Array(96))
       if (have[kind] !== 1) {
         if (!have[kind]) {
           have[kind] = 2
-          wanted.push({ camera, from, material, object, kind, side: material.side, to: renderer.getRenderTarget(), at: performance.now() })
+          wanted.push({ camera, from, material, object, kind, side: material.side, to: renderer.getRenderTarget(), clip: clip?.length ? clip : null, at: performance.now() })
         }
         // For what adds to a draw of its own just after it (town/crowd/draw.js).
         renderer.leftOut = object

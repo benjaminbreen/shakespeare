@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { personSteps } from '../players.js'
 import { plantFeet } from '../players/footing.js'
+import { shaftLength } from '../players/carried.js'
 import { showContacts } from '../players/contacts.js'
 import { drape } from '../players/drape.js'
-import { hold as grip } from '../play/propModels.js'
+import { hold as grip, support } from '../play/propModels.js'
 import { faceLoad, takeWeight } from '../play/handling.js'
 import { Batch } from '../players/geometry.js'
 import { binding } from '../things/binding.js'
@@ -18,19 +19,73 @@ const vec = (...a) => new T.Vector3(...a)
 export function bookStack() {
   const g = new T.Group()
   const batch = new Batch()
-  batch.frame.makeBasis(vec(0, 0, -1), vec(-1, 0, 0), vec(0, 1, 0))
+  const flat = new T.Matrix4().makeBasis(vec(0, 0, -1), vec(-1, 0, 0), vec(0, 1, 0))
   let h = 0
-  for (const [w, z, t, c] of [
-    [0.295, 0.188, 0.064, 0x612b1f],
-    [0.26, 0.177, 0.048, 0x253f39],
-    [0.213, 0.151, 0.048, 0x922e22],
+  for (const [w, z, t, c, offset, yaw] of [
+    [0.295, 0.188, 0.064, 0x612b1f, 0, 0],
+    [0.26, 0.177, 0.048, 0x253f39, 0.006, -0.041],
+    [0.213, 0.151, 0.048, 0x922e22, -0.009, 0.074],
   ]) {
-    batch.frame.setPosition(0, h + t / 2, 0)
+    batch.frame.makeRotationY(yaw).multiply(flat).setPosition(offset, h + t / 2, 0)
     binding(batch, z, w, t, c)
     h += t + 0.002
   }
   finishObject(batch, g)
   return g
+}
+
+const corner = vec(), palmPad = vec(), palmFrame = new T.Quaternion(), handAngles = new T.Euler()
+function carryBooks(limb, books, carryingSide) {
+  const d = limb.d
+  if (d === carryingSide) {
+    // The heel of one hand bears the weight near the centre of the
+    // lower board, with the forearm tucked under the books.
+    support(limb, books, d * 0.039, 0, 0.012, 0.87, 1, 0.98)
+  } else {
+    // The other hand steadies the exposed corner. The finger pads
+    // curl round the spine of the book and the thumb rests higher.
+    corner.set(d * 0.147, 0.043, 0.071).applyQuaternion(books.quaternion).add(books.position)
+    palmFrame.setFromEuler(handAngles.set(-1.735, -d * 0.085, 0, 'YXZ')).premultiply(books.quaternion)
+    grip(limb, corner, 1, palmFrame, palmPad.set(-d * 0.026, -0.071, 0), 0.84)
+    limb.grasp?.around('corner')
+  }
+}
+
+// A walking stick lands with the opposite foot. Start at that footprint
+// so the tip stays put on the stone, then solve back up the rigid shaft
+// to the palm. The armpit steadies the upper end of a crutch.
+const pole = vec(), contactPoint = vec(), upAxis = vec(0, 1, 0)
+const chestFrame = new T.Quaternion(), poleFrame = new T.Quaternion()
+function plantAid({ root, height, hips, spine, limbs, profile, holds, uprights }, { feet, ground }) {
+  const length = shaftLength[profile.aid]
+  if (!length || !holds[1]) return
+  const bone = uprights.find(({ bone }) => bone.name === 'Aid')?.bone
+  if (!bone) return
+  const arm = limbs.find((l) => l.d === 1)
+  const foot = feet.legs.find((leg) => leg.side === -1)
+  const crutch = profile.aid === 'crutch'
+  const forward = holds[1] === 'forward'
+  const side = abs(arm.shoulder.position.x) + (crutch ? 0.103 : 0.113)
+  const skirt = profile.female ? 0.125 + 0.033 * profile.hips : 0
+  const lead = crutch ? 0.049 : forward ? 0.36 : 0.219
+  const yaw = root.rotation.y, c = cos(yaw), s = sin(yaw)
+  const heading = foot.yaw - foot.heading
+  const dx = side + skirt - foot.stance, dz = lead - foot.lead
+  const x = foot.x + height * (dx * cos(heading) + dz * sin(heading))
+  const z = foot.z + height * (dz * cos(heading) - dx * sin(heading))
+  const x0 = x - root.position.x, z0 = z - root.position.z
+  const rise = ground ? (ground(x, z) - ground(root.position.x, root.position.z)) / height : 0
+  contactPoint.set((c * x0 - s * z0) / height, rise + 0.066 * sin(PI * foot.travel) ** 2, (s * x0 + c * z0) / height)
+  // Let the arm advance a little as the shaft rocks over its tip.
+  const across = clamp((side - contactPoint.x) * 0.72 - (crutch ? 0.036 : 0), -0.22, 0.22)
+  const ahead = clamp((lead - contactPoint.z) * 0.73 + (crutch ? -0.022 : 0.064), -0.35, 0.35)
+  pole.set(across, Math.sqrt(length * length - across * across - ahead * ahead), ahead)
+  chestFrame.copy(hips.quaternion).multiply(spine.quaternion).invert()
+  contactPoint.add(pole).sub(hips.position).applyQuaternion(chestFrame)
+  poleFrame.setFromUnitVectors(upAxis, pole.normalize()).premultiply(chestFrame)
+  palmFrame.setFromEuler(handAngles.set(crutch ? 0 : -PI / 2, 0, 0, 'XYZ')).premultiply(poleFrame)
+  grip(arm, contactPoint, 1, palmFrame, bone.position, 0.82)
+  bone.quaternion.copy(palmFrame).invert().multiply(poleFrame)
 }
 function soleMarker(color) {
   const g = new T.Group()
@@ -426,7 +481,9 @@ export function pose(f, s, marks = false) {
   )
   const watch = s.prep || 0,
     highGuard = ['John', 'Simon', 'Hal', 'Rob'].includes(d.name)
+  const carryingSide = d.slot % 3 === 1 ? 1 : -1
   const act = {
+    bookSide: books && !s.dropped && abs(look) < 0.16 ? carryingSide : 0,
     gaze: clamp(glance + survey * 0.42 + 0.21 * ponder, -0.8, 0.8),
     brow: watch * (highGuard ? -0.97 : 1.2) + surprise * (lift ? 2.2 : 1.5) - (angry ? answer * 1.5 : 0),
     reacting: t < 1.65,
@@ -541,15 +598,18 @@ export function pose(f, s, marks = false) {
     const guard = clamp(0.25 * watch + 0.67 * impact + 0.74 * recover + 0.26 * attention)
     const carry = smooth(s.speed / 1.8)
     const phase = body.feet?.phase ?? 0
+    const step = carry * sin(phase - 0.45)
+    const settle = cos(2 * phase - 1.2) * carry
+    const chest = max(0, 0.042 * d.weight + 0.028 * d.waist) + (d.female ? 0.029 : 0)
     books.position.set(
-      0.025 * side * impact - 0.013 * carry * sin(phase - 0.45),
-      0.161 + 0.087 * guard + 0.006 * sin(3.3 * s.clock) - 0.013 * carry * cos(2 * phase - 1.2),
-      0.235 - 0.008 * guard + 0.032 * max(0, d.weight),
+      carryingSide * 0.027 + 0.025 * side * impact - 0.011 * step,
+      0.204 + 0.066 * guard + 0.004 * sin(3.3 * s.clock) - 0.009 * settle,
+      0.258 + chest + 0.02 * guard + 0.004 * settle,
     )
     books.rotation.set(
-      -0.045 + 0.23 * impact - 0.12 * recover - 0.68 * spine.rotation.x,
-      0.084 * side * impact - 0.58 * spine.rotation.y,
-      -0.042 + 0.137 * side * impact - 0.71 * spine.rotation.z,
+      -0.095 + 0.17 * impact - 0.076 * recover - 0.71 * spine.rotation.x,
+      -0.077 * carryingSide + 0.084 * side * impact - 0.36 * (spine.rotation.y + hips.rotation.y),
+      -0.048 * carryingSide + 0.137 * side * impact - 0.71 * (spine.rotation.z + hips.rotation.z) + 0.013 * step,
     )
   }
   for (const l of limbs) {
@@ -595,16 +655,8 @@ export function pose(f, s, marks = false) {
         hold(l, 0.145, 0.256 + 0.071 * sin(rest * 6), 0.208, body.jacket)
       }
     }
-    if (books) {
-      const p = vec(sign * 0.12, -0.013, 0.006)
-        .applyEuler(books.rotation)
-        .add(books.position)
-      const palm = new T.Quaternion().setFromEuler(new T.Euler(-1.46, -sign * 0.75, -sign * PI / 2, 'YZX'))
-      // Elbows in by the ribs. Standing out, the forearms came back in
-      // under the stack like a pair of handles.
-      grip(l, p, 1, palm.premultiply(books.quaternion), undefined, 1)
-      l.grasp?.(0.24, 0.54)
-    } else if (kind === 'protest' || kind === 'guard') {
+    if (books) carryBooks(l, books, carryingSide)
+    else if (kind === 'protest' || kind === 'guard') {
       const w = pulse(t, 0.083, kind === 'protest' ? 0.48 : 0.25, kind === 'protest' ? 1.43 : 0.94)
       const reply = sin(t * 15) * w * 0.038
       hold(
@@ -637,7 +689,10 @@ export function pose(f, s, marks = false) {
   hips.position.z -= 0.042 * press
   // A leap or climb owns its feet until contact. The
   // next planted frame will seed both anchors at the new position.
-  if (!s.freeFeet) showContacts(a, shadow, plantFeet(a, body, dt))
+  if (!s.freeFeet) {
+    showContacts(a, shadow, plantFeet(a, body, dt))
+    if (a.uprights?.length) plantAid(a, body)
+  }
   if (press) pushPose(a, s, press, low)
   drape(a, body, dt)
   shadow.position.set(s.x, 0.009, s.z)

@@ -122,7 +122,7 @@ float wide(vec2 p,float lod){
         if(kind<1.){
           // The survey's sheet: the same sums as the ground material
           // (places/craft.js), so a blade takes the colour under it.
-          float broad=.62*wide(at*.019+.2,4.)+.45*wide(at*.0067+.53,5.);
+          float broad=.62*wide(at*.019+.2,2.4)+.45*wide(at*.0067+.53,3.4);
           float blot=twin(at*.083+.6+.25*vec2(broad,-broad));
           vec2 skew=vec2(.8*at.x-.6*at.y,.6*at.x+.8*at.y)+.7*vec2(broad,blot);
           vec2 turn=vec2(.28*at.x+.96*at.y,-.96*at.x+.28*at.y)+.5*vec2(blot,-broad);

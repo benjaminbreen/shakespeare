@@ -13,6 +13,40 @@ import { S } from '../src/settings.js'
 const actor = (d) => makePerson(d.kind, d.slot, d)
 const costume = (a) => a.root.getObjectByName('Costume')
 
+// The two halves of the stocking share one moving edge at the knee.
+// A seated pose should keep the same circumference as a straight leg.
+for (const [breeches, shoes] of [['trunk', 'ties'], ['canions', 'boots'], ['plain', 'shoes'], ['loose', 'startups']]) {
+  const a = actor({ ...londoner(9765, { kind: 'porter', age: 34 }), breeches, shoes })
+  const mesh = costume(a)
+  const { position, skinIndex } = mesh.geometry.attributes
+  for (const { thigh, knee, ankle } of a.limbs) {
+    const row = (bone, y) => {
+      const id = mesh.skeleton.bones.indexOf(bone)
+      const result = []
+      for (let i = 0; i < position.count; i++)
+        if (skinIndex.getX(i) === id && Math.abs(position.getY(i) - y) < 1e-6) result.push(i)
+      return result
+    }
+    const sole = row(ankle, 0).map(i => position.getZ(i))
+    assert(Math.abs(Math.min(...sole) + 0.076) < 1e-6 && Math.abs(Math.max(...sole) - 0.19) < 1e-6)
+    const upper = row(thigh, a.hip - a.L), lower = row(knee, a.hip - a.L)
+    assert(upper.length >= 16 && upper.length === lower.length)
+    let rest
+    for (const angle of [0, 0.57, Math.PI / 2, 2.24]) {
+      knee.rotation.x = angle
+      a.root.updateMatrixWorld(true)
+      const edge = upper.map(i => mesh.getVertexPosition(i, new Vector3()))
+      let length = 0
+      for (const [j, p] of edge.entries()) {
+        assert(p.distanceTo(mesh.getVertexPosition(lower[j], new Vector3())) < 1e-6, breeches + ' open knee')
+        if (j) length += p.distanceTo(edge[j - 1])
+      }
+      rest ??= length
+      assert(Math.abs(length - rest) < 1e-5, breeches + ' flattened knee')
+    }
+  }
+}
+
 // A new collar must leave the same head, jaw, ears and drinking contact.
 for (const [kind, seed, cuts] of [
   ['woman', 1532, [['gown', 'ruff'], ['waistcoat', 'band'], ['kirtle', 'partlet']]],
@@ -157,4 +191,4 @@ function apronFit(a) {
 }
 apronFit(same)
 apronFit(actor({ ...grocer, apron: 'leather' }))
-console.log('Checked necklines, child proportions, stable fit, figure shadows and moving aprons')
+console.log('Checked knee seams, shoe pivots, necklines, child proportions, stable fit, figure shadows and moving aprons')

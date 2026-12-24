@@ -274,7 +274,7 @@ export const groups = [
       choice(
         'picture.shadowDetail',
         'Shadow detail',
-        '3072',
+        '2048',
         [
           ['1024', 'Low'],
           ['2048', 'Medium'],

@@ -272,6 +272,18 @@ const basis = new T.Matrix4(), arm = new T.Quaternion(), hinge = new T.Quaternio
 const palm = new T.Quaternion(), rotation = new T.Euler(), across = vec(1, 0, 0)
 const relaxed = d => palm.setFromEuler(rotation.set(-1.47, -0.29 * d, 0.09 * d, 'YXZ'))
 
+// Carry a load on the pad behind the fingers. Measure the contact on its
+// underside, so as the object tips and rolls the palm goes with it.
+const under = vec(), cushion = vec()
+export function support(limb, object, x, y, z, inward, amount = 1, tuck = 0.87) {
+  if (amount <= 0) return
+  const d = limb.d
+  under.set(x, y, z).multiply(object.scale).applyQuaternion(object.quaternion).add(object.position)
+  palm.setFromEuler(rotation.set(-PI / 2, -d * inward, -d * PI / 2, 'YZX')).premultiply(object.quaternion)
+  hold(limb, under, amount, palm, cushion.set(-0.026 * d, -0.071, 0), tuck)
+  limb.grasp?.(T.MathUtils.lerp(limb.curl ?? 0.4, 0.106, amount), 0.27, 0, amount)
+}
+
 // Return the nearest point a relaxed palm can reach. A lifting hand
 // takes the object with it once contact has been established.
 export function reachable(limb, point) {

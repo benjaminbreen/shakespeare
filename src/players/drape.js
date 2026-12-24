@@ -433,6 +433,12 @@ function solve(c, p, actor, state, dt, forces) {
   updateFeet(c, actor)
   const [l, r] = c.feet
   const hip = actor.hips.position.y
+  // Project each displaced point onto world up. At rest the pelvis
+  // tips over the supporting leg, lowering the hem on the other side.
+  const q = actor.hips.quaternion
+  const upX = 2 * (q.x * q.y + q.z * q.w)
+  const upY = max(0.5, 1 - 2 * (q.x * q.x + q.z * q.z))
+  const upZ = 2 * (q.y * q.z - q.x * q.w)
   const pace = clamp((state.speed ?? hypot(velocity, across)) / 2, 0, 1)
   const legBias = clamp((r.knee.z - l.knee.z) * 1.9, -1, 1)
   const toeBias = clamp((l.shoe.z - r.shoe.z) * 1.5, -1, 1)
@@ -494,7 +500,8 @@ function solve(c, p, actor, state, dt, forces) {
           blend * (lift * (1 + 0.56 * rear + 0.25 * sin(phase)) + 0.043 * abs(spin) + 0.016 * abs(flutter))
         n.x = x * out + z * tangent
         n.z = z * out - x * tangent
-        n.y = max(depth - hip + 0.009, rise + sideLift)
+        const tilt = upX * (x * radius[k] + n.x) + upZ * (z * radius[k] + n.z)
+        n.y = max(depth + (0.009 - hip - tilt) / upY, rise + sideLift)
       } else {
         // Let the two coat tails ride different thighs. An apron lifts as
         // a wider sheet, leaving the leather on the advancing knee.

@@ -156,8 +156,41 @@ function scatter() {
   return m
 }
 
+function noiseMap() {
+  const n = 256
+  const r = rng(435 + 'noise'.charCodeAt(1) * 7 + 5 * 31)
+  const tone = wave(r, n, [
+    [3, 23],
+    [8, 18],
+    [20, 14],
+    [55, 13],
+    [112, 9],
+  ])
+  const data = new Uint8Array(n * n * 4)
+  for (let y = 0, i = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const k = tone(x, y) * 2.2 + (r() - 0.5) * 14
+      data[i++] = max(0, min(255, Math.round(142 + k * 1.04)))
+      data[i++] = max(0, min(255, Math.round(142 + k)))
+      data[i++] = max(0, min(255, Math.round(142 + k * 0.87)))
+      data[i++] = 255
+    }
+  }
+  const map = new T.DataTexture(data, n, n, T.RGBAFormat, T.UnsignedByteType)
+  map.colorSpace = T.NoColorSpace
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.flipY = true
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.anisotropy = 1
+  map.needsUpdate = true
+  return map
+}
+
 function surface(key, relief) {
   if (key === 'glass') return glassMap()
+  if (key === 'noise') return noiseMap()
   const n = key === 'cloth' || key === 'lattice' ? 256 : 768
   const r = rng(435 + key.charCodeAt(1) * 7 + key.length * 31)
   const pick = (arr) => arr[floor(r() * arr.length)]
@@ -791,7 +824,7 @@ vec3 flints(vec2 p,float share){
        // Variation at three sizes: swells of a hundred paces and more,
        // patches of a few paces, and tufts. The smaller are pushed about by
        // the larger so that no edge runs straight.
-       float broad=.62*wide(powder,yard*.019+.2,4.)+.45*wide(powder,yard*.0067+.53,5.);
+       float broad=.62*wide(powder,yard*.019+.2,2.4)+.45*wide(powder,yard*.0067+.53,3.4);
        float blot=twin(powder,yard*.083+.6+.25*vec2(broad,-broad));
        vec2 skew=vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)+.7*vec2(broad,blot);
        vec2 turn=vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)+.5*vec2(blot,-broad);

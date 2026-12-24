@@ -684,5 +684,10 @@ function frame(dt) {
     cam.updateProjectionMatrix()
   }
   const heading = mapDirection(...toAtlas(G.place.id, G.p.x, G.p.z), bearing(G.place.id, yaw))
-  $('compass').setAttribute('transform', 'rotate(' + (-heading * 180) / PI + ')')
+  const angle = Math.round((-heading * 180) / PI * 20) / 20
+  if (angle !== lastCompass) {
+    lastCompass = angle
+    $('compass').setAttribute('transform', 'rotate(' + angle + ')')
+  }
 }
+let lastCompass = NaN

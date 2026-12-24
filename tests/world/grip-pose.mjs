@@ -80,13 +80,16 @@ for (let i = 0; i < 230; i++) {
   for (const p of next) assert(Math.hypot(p.y - y, p.z - z) < 0.056, 'both palms wrap the bar')
 }
 
-// Resetting during a tumble must not leave the player upside down.
+// A reset during a tumble returns Will to the same standing posture,
+// including the slight tilt over his supporting leg.
 moves.reset()
 actor.update(clock, dt, 0)
+const upright = actor.hips.quaternion.clone()
+assert(Math.abs(upright.w) > 0.998)
 s.motion.grip = { kind: 'roll', side: 1, q: 0.42 }
 actionPose(actor, s)
-assert(actor.hips.rotation.x || actor.hips.rotation.z)
+assert(actor.hips.quaternion.angleTo(upright) > 2.5)
 moves.reset()
 actor.update(clock + dt, dt, 0)
-assert(Math.abs(actor.hips.quaternion.w) > 0.99999)
+assert(actor.hips.quaternion.angleTo(upright) < 0.001)
 console.log('Checked ledge handholds, shimmy transfers, pull-up, rope grips and roll recovery.')

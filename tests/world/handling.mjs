@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import { Group, Object3D, Quaternion, Vector3 } from 'three'
 import { figure, tick } from '../../src/lab/encounter.js'
-import { pose } from '../../src/lab/performance.js'
+import { bookStack, pose } from '../../src/lab/performance.js'
 import { forGame, roll } from '../../src/people.js'
 import { makePerson } from '../../src/players.js'
+import { shaftLength } from '../../src/players/carried.js'
 import { agility } from '../../src/play/agility.js'
 import { streetProps } from '../../src/play/props.js'
 import { physical } from '../../src/things/physical.js'
@@ -75,11 +76,21 @@ for (const kind of ['barrel', 'pike', 'broom', 'club']) {
   assert(released && contact > 84 && will.props.phase === 'free')
 }
 
-for (const [job, width, y] of [['porter', 0.19, -0.082], ['bread', 0.181, -0.007], ['mercer', 0.18, 0.033]]) {
-  const profile = forWork(forGame(job === 'porter' ? 'porter' : 'woman', 41), job)
+// Each carrier supports the underside of the load. Kit and Agnes
+// steady opposite edges of their books with the other hand.
+for (const [job, width, y, z, person] of [
+  ['porter', 0.15, -0.134, -0.009],
+  ['bread', 0.119, -0.078, 0],
+  ['mercer', 0.161, -0.073, -0.016],
+  ['books', 0.039, 0, 0.012, 'Kit'],
+  ['books', 0.039, 0, 0.012, 'Agnes'],
+]) {
+  const profile = forWork(person ? roll.find(p => p.name === person) : forGame(job === 'porter' ? 'porter' : 'woman', 41), job)
   const s = figure(profile, 1, 0, 0, Math.PI)
   const f = drawing(makePerson(profile.kind, profile.slot, profile))
   const task = f.task = business(f.actor, job, 41)
+  if (job === 'books') f.actor.spine.add(f.books = bookStack())
+  const load = f.books || task.cargo
   s.loaded = true
   for (let i = 0; i < 120; i++) {
     s.clock += 1 / 60
@@ -93,10 +104,45 @@ for (const [job, width, y] of [['porter', 0.19, -0.082], ['bread', 0.181, -0.007
     task.setLoaded(true)
     task.pose(s.clock, 1 / 60, s.speed, 'idle', s.clock, 1, 1, f.body.feet)
     for (const l of f.actor.limbs) {
-      const palm = point(l.wrist, -0.019 * l.d, -0.074, 0.006)
-      assert(palm.distanceTo(point(task.cargo, width * l.d, y, 0)) < 0.001, job + ' grip slipped')
+      const brace = f.books && (person === 'Kit' ? l.d > 0 : l.d < 0)
+      const palm = point(l.wrist, -0.026 * l.d, -0.071, 0)
+      const where = brace ? point(load, 0.147 * l.d, 0.043, 0.071) : point(load, width * l.d, y, z)
+      assert(palm.distanceTo(where) < 0.001, job + ' grip slipped')
+      const facing = load.worldToLocal(palm.clone()).sub(load.worldToLocal(point(l.wrist, 0, -0.071, 0))).normalize()
+      assert((brace ? -l.d * facing.x : facing.y) > 0.99, job + ' palm turned away from the load')
     }
   }
   task.dispose()
 }
-console.log('Lift, cask bearing, tool arcs, controlled release and loaded walkers passed.')
+// The aid takes weight with the opposite foot, including on a slope.
+for (const aid of ['stick', 'staff', 'crutch']) {
+  const profile = { ...roll.find(p => p.name === 'Agnes'), aid, carry: 'none' }
+  const s = figure(profile, 1, 0, 0, 0)
+  s.carry = false
+  const f = drawing(makePerson(profile.kind, profile.slot, profile))
+  const shaft = f.actor.root.getObjectByName('Aid')
+  const ground = f.body.ground = (x, z) => 0.027 * x + 0.035 * z
+  let last, high = 0, still = 0
+  for (let i = 0; i < 180; i++) {
+    s.clock += 1 / 60
+    s.speed = i < 15 || i >= 135 ? 0 : 1.18
+    s.z += s.speed / 60
+    pose(f, s)
+    const tip = point(shaft, 0, -shaftLength[aid], 0)
+    tip.y += ground(s.x, s.z)
+    const gap = tip.y - ground(tip.x, tip.z)
+    if (f.body.feet.legs.find(l => l.side < 0).planted) {
+      assert(Math.abs(gap) < 0.002, aid + ' missed the paving')
+      if (last) {
+        assert(last.distanceTo(tip) < 0.001, aid + ' slid while planted')
+        still++
+      }
+      last = tip
+    } else {
+      high = Math.max(high, gap)
+      last = null
+    }
+  }
+  assert(still > 60 && high > 0.035, aid + ' failed to step')
+}
+console.log('Lift, cask bearing, tool arcs, loaded walkers, book grips and walking aids passed.')

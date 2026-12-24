@@ -38,6 +38,14 @@ export const holds = {
 // Held in the left hand, drawn hanging below the grip. `loose` draws the
 // vessel alone, as it lies when let fall (town/drops.js).
 export function held(b, item, d, loose = false) {
+  // The bow runs along the row of curled fingers. A short straight
+  // section spreads the weight across all four.
+  if (item === 'basket' || item === 'pail') {
+    b.local(-0.01, 0, 0, PI / 2, () => article(b, item, d, loose))
+  } else article(b, item, d, loose)
+}
+
+function article(b, item, d, loose) {
   if (item === 'basket') {
     // A round wicker basket with a bow handle, a cloth over the goods.
     b.kind = K.cloth
@@ -66,12 +74,18 @@ export function held(b, item, d, loose = false) {
       d.basketCloth || linen,
       { wrap: true },
     )
+    for (const y of [-0.201, -0.19, -0.3]) {
+      const w = y < -0.25 ? 0.104 : 0.142
+      sweep(b, Array.from({ length: 25 }, (_, i) => {
+        const a = tau * i / 24
+        return [w * sin(a), y, 0.01 + w * 0.72 * cos(a), 0.0045]
+      }), tint(willow, 0.74), 5, [0, 1, 0])
+    }
     sweep(
       b,
-      Array.from({ length: 9 }, (_, i) => {
-        const a = (i / 8) * PI
-        return [-0.14 * cos(a), -0.19 + 0.17 * sin(a), 0.01, 0.007]
-      }),
+      [[-0.14, -0.2], [-0.129, -0.105], [-0.096, -0.04], [-0.067, -0.011],
+        [-0.042, 0], [0.042, 0], [0.067, -0.011], [0.096, -0.04], [0.129, -0.105], [0.14, -0.2]]
+        .map(([x, y]) => [x, y, 0.01, 0.008]),
       tint(willow, 0.85),
       5,
     )
@@ -100,19 +114,20 @@ export function held(b, item, d, loose = false) {
     if (!loose) rings(b, 14, [[-0.225, 0.09, 0.09, 0, 0.01], [-0.224, 0, 0, 0, 0.01]], 0xf2ecdc)
     sweep(
       b,
-      Array.from({ length: 9 }, (_, i) => {
-        const a = (i / 8) * PI
-        return [-0.098 * cos(a), -0.2 + 0.19 * sin(a), 0.01, 0.0045]
-      }),
+      [[-0.098, -0.213], [-0.093, -0.093], [-0.081, -0.032], [-0.068, -0.012],
+        [-0.044, 0], [0.044, 0], [0.068, -0.012], [0.081, -0.032], [0.093, -0.093], [0.098, -0.213]]
+        .map(([x, y]) => [x, y, 0.01, 0.005]),
       iron,
       5,
     )
+    b.rod([-0.049, 0, 0.01], [0.049, 0, 0.01], 0.009, darkWood, 8)
     return
   }
   if (item === 'lantern') {
     // A horn lantern: a short cylinder of horn panes with a pierced cone.
     b.kind = K.metal
-    b.rod([0, 0, 0.01], [0, -0.06, 0.01], 0.004, iron, 5)
+    sweep(b, [[0, -0.078, -0.023, 0.004], [0, -0.012, -0.034, 0.004], [0, 0, -0.027, 0.004],
+      [0, 0, 0.032, 0.004], [0, -0.012, 0.044, 0.004], [0, -0.078, 0.036, 0.004]], iron, 6, [1, 0, 0])
     rings(b, 8, [[-0.08, 0.008, 0.008, 0, 0.01], [-0.075, 0.045, 0.045, 0, 0.01], [-0.11, 0.06, 0.06, 0, 0.01]], iron)
     b.kind = K.linen
     rings(b, 8, [[-0.25, 0.055, 0.055, 0, 0.01, 1.2], [-0.115, 0.057, 0.057, 0, 0.01, 1.3]], horn)
@@ -131,11 +146,14 @@ export function held(b, item, d, loose = false) {
       b,
       18,
       [
-        [-0.03, 0, 0, 0, 0.02],
-        [-0.028, 0.05, 0.05, 0, 0.02],
-        [0.0, 0.075, 0.075, 0, 0.02],
-        [0.004, 0.07, 0.07, 0, 0.02],
-        [-0.018, 0.0, 0.0, 0, 0.02, 0.6],
+        [-0.03, 0, 0],
+        [-0.029, 0.04, 0.04],
+        [-0.023, 0.054, 0.054],
+        [-0.008, 0.07, 0.07],
+        [0.0, 0.075, 0.075],
+        [0.004, 0.07, 0.07],
+        [-0.016, 0.047, 0.047, 0, 0, 0.72],
+        [-0.021, 0.0, 0.0, 0, 0, 0.54],
       ],
       darkWood,
     )
@@ -143,9 +161,13 @@ export function held(b, item, d, loose = false) {
   }
   if (item === 'book') {
     b.kind = K.leather
-    b.box(0, -0.12, 0.015, 0.035, 0.2, 0.15, 0x5a3424)
+    for (const side of [-1, 1]) b.box(0.013 * side, -0.089, 0, 0.004, 0.2, 0.15, 0x682f20)
+    b.cyl(0, -0.089, -0.068, 0.015, 0.015, 0.2, 0x682f20, 10)
     b.kind = K.linen
-    b.box(0, -0.12, 0.015 + 0.002, 0.03, 0.19, 0.142, 0xe6dbbf)
+    b.box(0, -0.089, 0.005, 0.023, 0.19, 0.131, 0xe6dbbf)
+    b.kind = K.metal
+    for (const y of [-0.018, -0.047, -0.131, -0.16]) b.cyl(0, y, -0.068, 0.016, 0.016, 0.002, 0xbc8942, 10)
+    for (const y of [-0.041, -0.137]) b.box(0, y, 0.073, 0.031, 0.009, 0.006, 0xd1a05d)
     return
   }
   if (item === 'bundle') {
@@ -162,6 +184,8 @@ export function held(b, item, d, loose = false) {
         [-0.14, 0.1, 0.09, 0, 0.02],
         [-0.09, 0.03, 0.03, 0, 0.02],
         [-0.04, 0.02, 0.02, 0, 0.02],
+        [0.0, 0.012, 0.013],
+        [0.014, 0, 0],
       ],
       cloth,
       ([x, y, z, l], a) => [x * (1 + 0.08 * sin(5 * a)), y, z * (1 + 0.08 * sin(5 * a)), l * (0.88 + 0.12 * sin(5 * a))],
@@ -171,9 +195,9 @@ export function held(b, item, d, loose = false) {
   }
 }
 
-// Held in the right hand and kept upright by the figure's update. The
-// grip is at the origin; the ground is about 0.8 below.
-export function aid(b, item, d, reach = 0.8) {
+// Distance from the grip to the end that meets the street.
+export const shaftLength = { stick: 0.96, staff: 0.99, crutch: 0.833 }
+export function aid(b, item, d, reach = shaftLength[item] ?? 0.8) {
   b.kind = K.cloth
   if (item === 'stick') {
     b.rod([0, 0.04, 0], [0, -reach, 0], 0.011, darkWood, 6)
@@ -191,10 +215,14 @@ export function aid(b, item, d, reach = 0.8) {
     return
   }
   if (item === 'crutch') {
-    // Held under the arm: a crosspiece in the armpit and a grip.
-    b.rod([0, 0.42, -0.01], [0, -reach, 0], 0.014, wood, 6)
-    b.rod([0, 0.42, -0.07], [0, 0.42, 0.06], 0.016, darkWood, 6)
-    b.rod([0, 0.0, -0.03], [0, 0.0, 0.04], 0.012, darkWood, 5)
+    // The grip crosses a fork. Leave the hand room between the uprights.
+    b.rod([0, -0.21, 0], [0, -reach, 0], 0.014, wood, 7)
+    for (const s of [-1, 1]) {
+      sweep(b, [[0, -0.23, 0, 0.012], [0, -0.156, s * 0.026, 0.011],
+        [0, -0.093, s * 0.057, 0.011], [0, 0.42, s * 0.063, 0.012]], wood, 7, [1, 0, 0])
+    }
+    b.rod([0, 0.42, -0.082], [0, 0.42, 0.082], 0.019, darkWood, 9)
+    b.rod([0, 0, -0.06], [0, 0, 0.06], 0.01, darkWood, 8)
     return
   }
   if (item === 'bill') {

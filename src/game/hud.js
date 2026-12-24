@@ -84,8 +84,12 @@ function learn(dt) {
 // the errand and the Notebook come back when the pointer moves, when a key
 // takes the focus to them, or for a while when one of them has news.
 const restAfter = 3200, newsFor = 9000, firstLook = 9000
-let stirred = 0
+let stirred = 0,
+  hudHover = 0,
+  hudFocus = false,
+  wasResting = null
 const news = { hue: 0, streetNotes: 0 }
+const newsShown = { hue: false, streetNotes: false }
 function stir() {
   stirred = performance.now()
 }
@@ -95,9 +99,18 @@ function tell(id) {
 function rest() {
   const now = performance.now(), plate = $('hud')
   if (G.mode || G.hidden || !S.interface.rest) stirred = now
-  const resting = now - stirred > restAfter && !held && !plate.querySelector('nav:hover, #hue:hover, #streetNotes:hover, nav :focus-visible')
-  if (plate.hasAttribute('data-rest') !== resting) plate.toggleAttribute('data-rest', resting)
-  for (const id in news) $(id).classList.toggle('news', now - news[id] < newsFor)
+  const resting = now - stirred > restAfter && !held && !hudHover && !hudFocus
+  if (wasResting !== resting) {
+    wasResting = resting
+    plate.toggleAttribute('data-rest', resting)
+  }
+  for (const id in news) {
+    const on = now - news[id] < newsFor
+    if (newsShown[id] !== on) {
+      newsShown[id] = on
+      $(id).classList.toggle('news', on)
+    }
+  }
 }
 
 // The pointer has come onto the crest, or left the header.
@@ -221,6 +234,19 @@ export function startHud() {
   hearts = heartHud($('hud'))
   cameo = $('cameo')
   sitter = likeness($('likeness'))
+  const plate = $('hud')
+  for (const el of [plate.querySelector('nav'), $('hue'), $('streetNotes')]) {
+    if (!el) continue
+    el.addEventListener('pointerenter', () => { hudHover++ })
+    el.addEventListener('pointerleave', () => { hudHover = Math.max(0, hudHover - 1) })
+  }
+  const nav = plate.querySelector('nav')
+  if (nav) {
+    nav.addEventListener('focusin', (e) => {
+      hudFocus = e.target.matches?.(':focus-visible') ?? false
+    })
+    nav.addEventListener('focusout', () => { hudFocus = false })
+  }
   try {
     for (const name of (localStorage.getItem(learnedKey) || '').split(' ')) if (name in lessons || name in presses) teach(name)
   } catch {

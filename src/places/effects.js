@@ -395,11 +395,12 @@ export function rain(scene) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   const now = { value: 0 },
-    amount = { value: 0 }
+    amount = { value: 0 },
+    tint = { value: new T.Color(0.73, 0.845, 0.96) }
   const m = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { now, amount },
+    uniforms: { now, amount, tint },
     vertexShader: `uniform float now;
    varying float a;
    void main(){
@@ -422,17 +423,20 @@ export function rain(scene) {
       p+=centre-tip*wind*(.011+.013*size);
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
-    fragmentShader: `uniform float amount;varying float a;
-   void main(){gl_FragColor=vec4(.73,.845,.96,.32*amount*a);}`,
+    fragmentShader: `uniform float amount; uniform vec3 tint; varying float a;
+   void main(){gl_FragColor=vec4(tint,.32*amount*a);}`,
   })
   const lines = new T.LineSegments(g, m)
   lines.frustumCulled = false
   lines.renderOrder = 4
   scene.add(lines)
-  return (t, strength) => {
+  const duskTint = new T.Color(0.84, 0.69, 0.62),
+    nightTint = new T.Color(0.27, 0.35, 0.52)
+  return (t, strength, dusk = 0, moon = 0) => {
     now.value = t
     amount.value = strength
     lines.visible = strength > 0.015
+    if (lines.visible) tint.value.setRGB(0.73, 0.845, 0.96).lerp(duskTint, dusk * 0.6).lerp(nightTint, moon)
   }
 }
 

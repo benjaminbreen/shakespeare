@@ -453,6 +453,11 @@ const shod = (who, s) => sew(who, 'Ankle', s, (b) => shoe(b, who.d.shoes))
 
 const skin = '#c98f6b', dark = '#5a3a26'
 const linear = (hex) => new T.Color(hex)
+// Start from neutral measurements. Keep the same jaw beneath every cut
+// of beard, then fit them together to the wearer's face in draw.js.
+export function headBlock(female, age = 30) {
+  return makeTraits({ seed: 9, slot: 9, female, age, skin, hair: dark })
+}
 // A head without its hat. The face keeps its own modelling and colouring,
 // taken as a share of the plain figure's skin and hair.
 function head(who, { age = 30, beard = 'clean', style = 'wave', covered = false, wants = 'face' }) {
@@ -461,8 +466,7 @@ function head(who, { age = 30, beard = 'clean', style = 'wave', covered = false,
     bare: !covered, collar: 'band', hat: covered && !who.d.female, veil: covered && who.d.female, cut: 1,
     hairMat: lockMaterial({ base: plainCloth }, false), figure: root,
   }
-  const profile = { ...who.d, age, skin, hair: dark, beard, hairStyle: style, seed: 9, personalSeed: 9 }
-  const traits = { ...makeTraits(profile), freckles: 0, pocks: 0, mole: 0, scar: false, earrings: false, stubble: 0, grey: 0, veins: 0 }
+  const traits = { ...headBlock(who.d.female, age), beard, hairStyle: style, freckles: 0, pocks: 0, mole: 0, scar: false, earrings: false, stubble: 0, grey: 0, veins: 0 }
   traits.hair = linear(dark).getHex()
   traits.whiskers = linear(dark).getHex()
   const face = group(root, ...at.Head)
@@ -548,6 +552,9 @@ function hands() {
     const wrist = new T.Vector3(...at['Wrist' + (s < 0 ? '-' : '+')])
     const made = []
     const rig = {
+      // Fingernails are smaller than a pixel on the shared hands.
+      // Their blended colour also obscures the skin dye marker.
+      nails: false,
       part(parent, x, y, z, name, draw) {
         const bone = new T.Bone()
         bone.position.set(x, y, z)

@@ -109,7 +109,9 @@ function drink(person) {
       head.rotation.z += 0.043 * raise
       frame.multiplyQuaternions(hips.quaternion, spine.quaternion).invert()
       vessel.quaternion.copy(frame)
-      vessel.rotateX(-0.238 * raise - 0.249 * tip)
+      // Start the tilt before the rim reaches the mouth so the fingers
+      // clear the standing ruff even on a shallow profile.
+      vessel.rotateX(-0.317 * raise - 0.17 * tip)
       rim.set(0, 0.131, -0.048).applyQuaternion(vessel.quaternion)
       point.copy(person.lip).applyQuaternion(head.quaternion).add(head.position).sub(rim)
       const out = 4 * raise * (1 - raise)

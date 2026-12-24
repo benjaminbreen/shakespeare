@@ -58,24 +58,21 @@ const ways = {
     [0.75, -0.55, -0.4], lead ? [-0.8, -0.55, 0.05] : [-0.55, -0.82, 0.02], [-0.1, 0.1, -1], lead ? 0.8 : 0.5,
   ],
   // Knuckles forward on the hip bone and the elbow well out.
-  hip: (lead, m) => lead && [
-    [0.205 + m.side, 0.085, 0.0],
-    [1, 0.04, -0.5], [-0.42, -0.2, 0.9], [-0.7, -0.7, 0], 0.55,
-  ],
+  hip: (lead, m) => lead && ways.bothHips(lead, m),
   bothHips: (lead, m) => [
-    [0.205 + m.side, 0.085, 0.0],
-    [1, 0.04, -0.62], [-0.42, -0.2, 0.9], [-0.7, -0.7, 0], 0.55,
+    [0.212 + m.side + 0.011 * m.tabs, (lead ? 0.099 : 0.074) + 0.017 * m.tabs, 0.017 + 0.031 * m.tabs],
+    [0.78, -0.2, -0.76], [-0.49, -0.47, 0.78], [-0.8, -0.4, 0.16], 0.38,
   ],
   // Thumbs hooked over the belt.
   belt: (lead, m) => [
-    [0.135 + 0.5 * m.side, 0.122, 0.128 + m.belly],
-    [0.95, -0.25, -0.4], [-0.42, -0.9, 0.12], [-0.25, 0, -1], 0.62,
+    [0.135 + 0.5 * m.side, lead ? 0.129 : 0.116, 0.137 + m.belly],
+    [0.8, -0.26, -0.28], [-0.61, -0.74, 0.26], [-0.25, 0, -1], 0.46,
   ],
   oneBelt: (lead, m) => lead && ways.belt(lead, m),
   // Arms crossed: one hand tucked under, the other laid on the sleeve.
   cross: (lead, m) => lead
-    ? [[-0.03, 0.222, 0.2 + m.chest], [0.7, -0.8, 0.12], [-0.93, 0.2, -0.26], [0, 0.1, -1], 0.36]
-    : [[-0.02, 0.19, 0.152 + m.chest], [0.7, -0.8, 0.05], [-0.95, 0.12, -0.18], [0, 0, -1], 0.5],
+    ? [[-0.052, 0.299 * m.torso, m.chest + 0.031], [0.7, -0.8, 0.64], [-0.91, 0.37, -0.17], [0, 0.1, -1], 0.33]
+    : [[-0.025, 0.216 * m.torso, m.chest], [0.7, -0.8, 0.63], [-0.97, 0.1, -0.1], [0, 0, -1], 0.39],
   // Hands clasped behind the back.
   behind: (lead) => [
     [0.05, 0.03 + (lead ? 0.012 : 0), -0.178 - (lead ? 0.024 : 0)],
@@ -84,11 +81,11 @@ const ways = {
   // Thinking: a hand at the chin and the elbow on the other forearm.
   chin: (lead, m) => lead
     ? [[0.045, 0.455 * m.torso, 0.225], [0.5, -1, 0.1], [-0.28, 0.93, -0.12], [-0.2, 0.1, -1], 0.62]
-    : [[-0.05, 0.165, 0.17 + m.chest], [0.6, -0.85, 0], [-0.97, 0.05, -0.16], [0, 0.25, -1], 0.5],
+    : [[-0.056, 0.193 * m.torso, m.chest + 0.018], [0.62, -0.85, 0.72], [-0.97, 0.04, -0.12], [0, 0.25, -1], 0.45],
   // The left hand on the pommel, as gentlemen stood for their pictures.
   hilt: (lead, m, d) => d < 0 && [
-    [0.215 + m.side, 0.2, 0.05],
-    [0.95, 0.05, -0.6], [-0.05, -0.62, 0.78], [-0.3, -0.85, -0.45], 0.6,
+    [0.194 * m.hipSpan + 0.029, 0.221, 0.048],
+    [0.72, -0.12, -0.85], [-0.43, -0.55, 0.76], [-0.64, -0.77, -0.32], 0.56,
   ],
 }
 
@@ -114,40 +111,65 @@ function choices(d) {
   return ['cross', 'belt', 'hip', 'oneBelt', 'behind', 'cross', 'clasp']
 }
 
-export function posture(profile, chance, built) {
+export function posture(profile, chance, built, jacket) {
   const kinds = choices(profile)
   // Two ways of standing each, and the plain one now and then between them.
   const first = kinds[Math.floor(chance(21.3) * kinds.length)]
   const second = kinds[Math.floor(chance(33.9) * kinds.length)]
   const round = profile.stance ? [first] : [first, second === first ? null : second, first, chance(5.1) < 0.4 ? null : second]
   const lead = chance(8.7) < 0.72 ? 1 : -1
+  // A pointed doublet projects further under crossed arms than a
+  // kirtle does. Include the grading at the belly and a sleeve radius.
+  const belly = max(0, 0.15 * profile.waist + 0.12 * profile.weight)
+  const front = jacket(0, 0.21)[2] * (1.04 * built.waist + 0.75 * belly)
   const m = {
     torso: built.torso,
+    hipSpan: built.hipSpan,
+    tabs: profile.female ? 0 : 1,
     belly: max(0, 0.055 * profile.weight + 0.05 * profile.waist) + (profile.female ? 0.012 : 0),
     side: 0.165 * (max(built.waist, built.hipSpan) - 1) + (profile.female ? 0.018 : 0),
-    chest: 0.03 * max(0, profile.weight) + (profile.female ? 0.022 : 0),
+    chest: clamp(front + 0.055 * built.arm, 0.192, 0.316),
   }
-  let n = Math.floor(chance(3.3) * round.length), now = round[n], weight = 0, until, last
+  // Each pose has the same targets for as long as the figure wears this coat.
+  const targets = (kind) => kind && [ways[kind](lead < 0, m, -1), ways[kind](lead > 0, m, 1)]
+  const clearHip = [[0.328 + m.side, 0.012, -0.192], [0.8, 0, -0.6], [0.16, -0.97, 0.03], [-0.97, 0, -0.2]]
+  let n = Math.floor(chance(3.3) * round.length), now = targets(round[n]), weight = 0, until, last, settled
   // `still` falls to nothing as they set off, and `busy(d)` says how far a
   // hand is wanted for something else. Returns how firmly each arm is set.
-  return function stand(t, dt, limbs, still, busy, grasp) {
+  return function stand(t, dt, limbs, still, busy, grasp, speech) {
     if (until == null || t < last - 0.1) until = t + 6 + 22 * chance(n + 1.7)
-    if (last == null || !(dt < 0.5)) weight = now ? 1 : 0
+    if (last == null || dt >= 0.5 || t < last) {
+      weight = now ? 1 : 0
+      settled = still
+    }
     last = t
     const due = round.length > 1 && t > until
     const want = due || !now ? 0 : 1
     weight += (want - weight) * (1 - exp(-3.1 * min(dt, 0.1)))
     if (due && weight < 0.015) {
-      now = round[++n % round.length]
+      now = targets(round[++n % round.length])
       until = t + 9 + 26 * chance(n + 1.7)
     }
-    if (!now || still < 0.004) return
-    // Ease both ends of the move.
-    const set = still * still * weight * weight * (3 - 2 * weight)
+    // Unfold the arms as the first step leaves the ground. Give the
+    // hands longer to find their places again after the final step.
+    const kind = round[n % round.length]
+    // Release both hands when beginning a line with them clasped behind
+    // the back. Leave them free between the beats of the speech.
+    if (kind === 'behind') still *= 1 - speech
+    settled += clamp(still - settled, -2.6 * dt, 1.85 * dt)
+    if (!now || settled < 0.004) return
+    const set = settled * settled * (3 - 2 * settled) * weight * weight * (3 - 2 * weight)
     for (const limb of limbs) {
-      const pose = ways[now](limb.d === lead, m, limb.d)
-      const amount = pose && set * (1 - busy(limb.d))
+      const pose = now[limb.d < 0 ? 0 : 1]
+      let amount = pose && set * (1 - busy(limb.d, kind === 'behind'))
       if (!amount || amount < 0.003) continue
+      // Unfold the lower arm first. Hands clasped at the back need to
+      // travel around the hips on their way to the forward arm swing.
+      if (kind === 'cross') amount += amount * (1 - amount) * (limb.d === lead ? 0.41 : -0.41)
+      if (kind === 'behind' && amount < 1) {
+        place(limb, 1 - (1 - amount) ** 2, ...clearHip)
+        amount *= amount
+      }
       place(limb, amount, pose[0], pose[1], pose[2], pose[3])
       grasp(limb, pose[4], amount)
     }

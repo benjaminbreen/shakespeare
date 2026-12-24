@@ -12,8 +12,18 @@ assert.equal(fixed.length, 48)
 for (const d of fixed) {
   const young = makeTraits({ ...d, age: 19 })
   const old = makeTraits({ ...d, age: 78 })
-  for (const key of ['earOut', 'earSize', 'locks', 'hairline', 'asymmetry', 'skew', 'reserve'])
+  for (const key of ['earOut', 'earSize', 'locks', 'hairline', 'asymmetry', 'skew', 'reserve',
+    'midface', 'browPeak', 'lipRatio', 'jawPlane'])
     assert.equal(young[key], old[key], key + ' rerolled as ' + d.seed + ' aged')
+}
+// Compare at one age. A few outliers should not mask a street of
+// nearly identical faces, so leave four people off each end.
+const adults = fixed.map(d => makeTraits({ ...d, age: 30 }))
+for (const [key, span] of Object.entries({
+  faceBreadth: 0.14, midface: 0.012, jawPlane: 0.48, hood: 0.4, lipRatio: 0.29, browPeak: 0.2,
+})) {
+  const values = adults.map(t => t[key]).sort((a, b) => a - b)
+  assert(values.at(-5) - values[4] > span, 'Lost variation in ' + key)
 }
 for (let seed = 1; seed <= 10000; seed++) {
   const t = makeTraits(londoner(seed))
@@ -92,6 +102,18 @@ function measure(profile, fine) {
   }
   actor.update(0.4, 1 / 30, 0, 'idle', 0, { reacting: true, smile: 0.7, blink: 1 })
   checkSeal()
+  // Even during a smile the whole exposed eye must close onto one
+  // curve. Check the actual vertices, including asymmetric faces.
+  const lids = new Map()
+  for (let i = 0; i < eyeRest.count; i++) {
+    if (eyeRest.getX(i) < 4) continue
+    const key = Math.sign(pos.getX(i)) + '/' + eyeRest.getZ(i)
+    if (eyeRest.getW(i) === 0) lids.set(key, i)
+    const j = lids.get(key)
+    for (const axis of ['getX', 'getY', 'getZ'])
+      assert(Math.abs(pos[axis](i) - pos[axis](j)) < 1e-5, 'Open eyelid on ' + seed)
+  }
+  assert(lids.size > 20)
   actor.root.traverse(o => {
     o.geometry?.dispose()
     o.skeleton?.dispose()

@@ -123,7 +123,9 @@ class Study {
     this.actor.root.defer = true
     const { hips, spine, head, limbs } = this.actor
     const [l, r] = limbs[0].d < 0 ? limbs : [limbs[1], limbs[0]]
-    this.wrists = [l.wrist, r.wrist]
+    this.grips = [l.wrist, r.wrist].map((wrist) => ({
+      wrist, bone: this.actor.uprights.find(({ bone }) => bone.parent === wrist)?.bone,
+    }))
     this.bones = [hips, spine, head, l.shoulder, l.elbow, l.wrist, r.shoulder, r.elbow, r.wrist, l.thigh, l.knee, l.ankle, r.thigh, r.knee, r.ankle]
     this.sample()
   }
@@ -197,8 +199,12 @@ class Study {
       if (upperBones.has(b)) m.premultiply(fromHips)
       store(b, m)
     })
-    this.wrists.forEach((wrist, i) => {
-      v.set(0, -0.085, 0.012).applyMatrix4(wrist.matrixWorld).applyMatrix4(back)
+    this.grips.forEach(({ wrist, bone }, i) => {
+      // The grip sits inside the closed fingers or above an open palm.
+      // Use the actual attachment, including its offset from the wrist.
+      if (bone) v.setFromMatrixPosition(bone.matrixWorld)
+      else v.set(0, -0.085, 0.012).applyMatrix4(wrist.matrixWorld)
+      v.applyMatrix4(back)
       const at = rest[i ? 'Aid' : 'Held']
       m.makeTranslation(v.x - at[0], v.y - at[1], v.z - at[2]).premultiply(fromHips)
       store(15 + i, m)
