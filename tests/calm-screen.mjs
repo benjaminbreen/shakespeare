@@ -50,6 +50,14 @@ try {
   await page.waitForTimeout(1700)
   await game.seconds(0.2)
   assert.deepEqual((await look()).hints, ['look'], 'the next key comes up when one has been learned')
+
+  // The answer to a key comes up at once, stays long enough to be read, and goes.
+  const shown = () => page.evaluate(() => window.debugGame().news.shown)
+  await page.evaluate(() => window.gameNews.say('Press J again for St Helen’s', { now: true }))
+  await game.seconds(2)
+  assert.equal(await shown(), 'Press J again for St Helen’s', 'the message goes before it can be read')
+  await game.seconds(1.5)
+  assert.equal(await shown(), null, 'the message stays too long')
   assert.deepEqual(game.errors, [])
   console.log('The street has the screen while the pointer rests.')
 } finally {

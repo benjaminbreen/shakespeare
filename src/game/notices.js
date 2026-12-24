@@ -19,8 +19,9 @@ let now = null,
 // The most that wait, and how long a find takes to reach the Notebook.
 const queueFor = 3,
   flight = 0.75
-const reading = (n) => min(4.6, max(2.1, 1.25 + 0.045 * n.length))
 const words = (n) => n.text || n.title
+// Seconds a message stays, by how long it takes to read.
+const reading = (n) => min(4.6, max(2.1, 1.25 + 0.045 * words(n).length))
 const same = (a, b) => a && words(a) === words(b) && a.small === b.small
 
 function show(n, atOnce) {
