@@ -311,7 +311,8 @@ export function fires(root, smoking, fixtures) {
   // ground and the people through world/lanterns.js. The candles and hearths
   // of the rooms take the four real lights.
   const hung = ({ pos, power }) => pos.y > 1.9 && pos.y < 3.1 && power > 1
-  const lanterns = points.filter(hung), inner = points.filter((p) => !hung(p))
+  for (const p of points) p.hung = hung(p)
+  const lanterns = points.filter((p) => p.hung), inner = points.filter((p) => !p.hung)
   // The lit windows are read from the groups under the root, and read again
   // when a stretch of street is built or dropped.
   let sources = [],
@@ -346,9 +347,11 @@ export function fires(root, smoking, fixtures) {
     for (const pt of points) {
       pt.dist = pt.pos.distanceToSquared(cam.position)
       pt.flame = waver(t, pt.seed)
-      pt.mesh.material.opacity = Math.min(1, (0.52 + 0.36 * glow.value) * pt.flame * halo)
+      // A lantern out of doors is not lit until the street darkens.
+      const lit = pt.hung ? smooth(glow.value, 0.2, 0.62) : 1
+      pt.mesh.material.opacity = Math.min(1, (0.52 + 0.36 * glow.value) * pt.flame * halo * lit)
       pt.mesh.scale.setScalar(pt.size * wide * (1 + 0.4 * (pt.flame - 1)))
-      pt.mesh.visible = halo > 0.01
+      pt.mesh.visible = halo * lit > 0.01
     }
     // Window light comes up with the glass as the day goes. Look for new
     // or dropped windows when a frame has been finished, when a group has

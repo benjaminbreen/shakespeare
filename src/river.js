@@ -601,9 +601,9 @@ gl_Position.z=${farPlane};}`,
     // Under a closed sky little light comes straight from the sun. It
     // arrives from the whole sky, so shadows are faint and wide. On a dark
     // night the sky gives less, and lanterns carry the street.
-    const night = 1 - L.nightDark * moon * 0.62
+    const night = 1 - L.nightDark * moon * 0.66
     light.intensity =
-      (3.92 - 0.85 * dusk - 2.3 * moon) * (1 - mist * 0.42 - wet.value * 0.52) * L.sun * (1 - 0.62 * closed) * (1 - 0.3 * L.nightDark * moon)
+      (3.92 - 0.85 * dusk - 2.3 * moon) * (1 - mist * 0.42 - wet.value * 0.52) * L.sun * (1 - 0.62 * closed) * (1 - 0.55 * L.nightDark * moon)
     light.shadow.radius = Math.min(3.8, L.shadowSoftness * (1 + 0.8 * closed))
     dome.intensity =
       (1.57 - 0.12 * dusk - 0.36 * moon + mist * 0.3 + 0.42 * closed * (1 - moon)) * (1 - 0.22 * shadeInside) * L.sky * night

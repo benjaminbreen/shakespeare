@@ -353,6 +353,24 @@ vec3 muck(vec2 p,vec3 stones,float crown,float dirt,sampler2D n,out float mire){
   c=mix(c,vec3(.069,.044,.02),dung*.7);
   return c;
 }
+// Where a lane was never well paved, or its stones have sunk: rammed gravel
+// and dun earth, with small pebbles, damp dark hollows, and trodden straw.
+// soil is the earth's own colour there. sunken() says how far the stones are
+// lost in it, the tallest last.
+vec3 gravel(vec2 p,vec3 soil,sampler2D n){
+  // Turned against each other, so that no repeat of the noise shows.
+  float broad=hum(n,p*.11+.2),grit=hum(n,mat2(.8,.6,-.6,.8)*p*1.13+.13),fleck=hum(n,mat2(.33,-.94,.94,.33)*p*1.71+.61);
+  vec3 c=soil*(1.+.3*broad+.2*grit);
+  // Small stones, thick in one place and few in another.
+  c=mix(c,vec3(.33,.29,.23)*(.8+.4*grit),.42*smoothstep(.36,.62,fleck+.75*hum(n,mat2(.6,-.8,.8,.6)*p*.29)));
+  c*=1.-.45*smoothstep(.2,.42,-fleck)-.3*smoothstep(.1,.45,-broad+.3*grit);
+  return mix(c,vec3(.44,.33,.14),.55*smoothstep(.34,.44,.6*grit-.55*fleck)*smoothstep(-.1,.3,broad));
+}
+float sunken(vec2 p,float crown,float poor,sampler2D n){
+  if(poor<=0.) return 0.;
+  float patchy=hum(n,p*.13+.5),near=hum(n,p*.47+.23);
+  return smoothstep(-.12,.3,1.55*poor-.72+.95*patchy+.4*near-.62*(crown-.5));
+}
 `
 
 // Tilt a normal by a height's slope across the screen (three's own bump
@@ -686,7 +704,7 @@ export function* prepareStocks() {
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
   cobble.shininess = 26
-  cobble.customProgramCacheKey = () => 'cobble-street-5'
+  cobble.customProgramCacheKey = () => 'cobble-street-6'
   cobble.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, soilMap: { value: mats.earth.map }, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
@@ -706,30 +724,46 @@ export function* prepareStocks() {
        vec3 stones=texture2D(map,st).rgb;
        // Every paved way is laid to a kennel: one down the middle, or one
        // before the houses on each side of a broad street.
-       float bed=0.,worn=0.;
+       float bed=0.,worn=0.,poor=0.;
        // A sheet with no verge of its own reads as (0,0,0,1): test the width.
-       if(vVerge.y>0.&&vVerge.w>0.){
+       float alone=vVerge.w;
+       // How ill kept the way is comes packed with it, in eighths (city.js),
+       // or alone, for a sheet with no kennel (south/walk.js).
+       bool edged=vVerge.y!=0.;
+       if(vVerge.w>1.5){
+         float level=floor(vVerge.w*.25);
+         alone=vVerge.w-4.*level-2.;
+         poor=vVerge.y>0.?level*.125*smoothstep(.1,1.1,vVerge.z):(vVerge.w-2.)*.03125;
+       }
+       if(vVerge.y>0.&&alone>0.){
          float ebb=hum(powder,yard*.19+.7);
          float off=vVerge.x+.09*ebb+.03*hollow;
          float broadway=step(4.2,vVerge.y);
          float line=abs(abs(off)-broadway*(vVerge.y-1.45))/(vVerge.y<2.15?.2:.29);
-         bed=vVerge.w*exp(-line*line);
+         bed=alone*exp(-line*line);
          float wheel=abs(off)-.74;
-         worn=vVerge.w*exp(-wheel*wheel*22.);
+         worn=alone*exp(-wheel*wheel*22.);
        }
        float mire;
-       float dirt=.28*smoothstep(.05,.52,hollow)+.62*smoothstep(.3,1.,bed)+.1*worn;
+       float dirt=.3*poor+.28*smoothstep(.05,.52,hollow)+.62*smoothstep(.3,1.,bed)+.1*worn;
        vec3 street=muck(yard,stones,crown.b,dirt,powder,mire)*(1.-.12*worn);
        diffuseColor.rgb*=street;
        // Out in the open the paving has no kerb. Its last stones are lost in
        // the earth, the joints first and the crowns last.
        buried=0.;
-       if(vVerge.y>0.){
+       if(edged||poor>0.){
          float near=hum(powder,yard*.21),fine=hum(powder,yard*.9+.2);
-         buried=smoothstep(.0,.42,1.02-vVerge.z-.5*near-.24*fine-.75*crown.b+.3);
+         if(edged) buried=smoothstep(.0,.42,1.02-vVerge.z-.5*near-.24*fine-.75*crown.b+.3);
+         // In a poor lane they are lost in it in the middle as well, first
+         // where the wheels go, and the kennel is only a dirty hollow.
+         buried=max(buried,sunken(yard,crown.b,poor*(1.+.3*worn),powder));
          if(buried>0.){
            vec3 soil=.5*(texture2D(soilMap,vec2(.8*yard.x-.6*yard.y,.6*yard.x+.8*yard.y)*.37).rgb+texture2D(soilMap,vec2(.28*yard.x+.96*yard.y,-.96*yard.x+.28*yard.y)*.231+.37).rgb);
-           diffuseColor.rgb=mix(diffuseColor.rgb,bare*soil*vec3(.88,.87,.85)*(1.+.16*near+.17*fine),buried);
+           vec3 lost=bare*soil*vec3(.88,.87,.85)*(1.+.16*near+.17*fine);
+           if(poor>0.) lost=mix(lost,gravel(yard,lost*.86,powder)*(1.-.3*worn-.42*bed),min(1.,3.*poor)*(edged?smoothstep(.1,1.2,vVerge.z):1.));
+           // Beside a hillside lane it takes the paler colour of the field sheet.
+           if(vVerge.y<0.) lost*=mix(vec3(1.1,1.22,1.4),vec3(1.),smoothstep(0.,1.3,vVerge.z));
+           diffuseColor.rgb=mix(diffuseColor.rgb,lost,buried);
          }
        }
        // Water runs in the kennel, a thread of it in dry weather, and lies in

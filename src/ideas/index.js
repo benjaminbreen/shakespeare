@@ -16,6 +16,7 @@ import { tunes } from '../game/hearing.js'
 import { smallLife } from '../creatures/small.js'
 import { lanternsNear } from '../world/lanterns.js'
 import { vitality } from '../world/vitality.js'
+import { glow as dark } from '../places/craft.js'
 import { S } from '../settings.js'
 import { readAloud, stopReading, prepare, attend, deskNoise, streetSound } from '../sound.js'
 import { memory as remembered } from './memory.js'
@@ -91,7 +92,9 @@ export function installIdeas() {
     if (at.z > 1 || Math.abs(at.x) > 0.94) return null
     return { x: 0.5 + at.x / 2, y: min(0.74, max(0.15, 0.5 - at.y / 2)) }
   }
-  const strength = (q) => (sense.looking > 0 ? 0.95 : max(0.3, 1 - max(0, q.d - 3) / 8)) * S.interface.glow
+  // Faint enough to be found, not announced. It shows more against a dark
+  // street, so it is less there. When he stops and looks about it is plain.
+  const strength = (q) => (sense.looking > 0 ? 0.75 : 0.4 * max(0.4, 1 - max(0, q.d - 3) / 8)) * (1 - 0.35 * dark.value) * S.interface.glow
 
   function update(dt) {
     settle()

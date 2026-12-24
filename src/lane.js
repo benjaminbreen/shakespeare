@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { southwark } from './bankside/streets.js'
 import { roadField } from './bankside/ground.js'
+import { lanternGlass } from './places/wicks.js'
 import { placeCargo } from './places/street-cargo.js'
 import { aleWindow, balance, garland, quayWares } from './places/goods.js'
 import { fabric, linen } from './places/line-cloth.js'
@@ -1174,13 +1175,16 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
         gardens=max(gardens,fields*smoothstep(.68,3.3,x+1.2*(1.-carts)));
         gardens*=smoothstep(1.18,3.41,x+1.3*(blot.g-.5));
       }
+      // The waterside is paved for the carts. Up the lanes the stones give
+      // out, and by the playhouses it is a country road of gravel and mire.
+      float poor=.34+.62*smoothstep(12.,44.,p.y+9.*(blot.g-.5));
       float track=abs(x-.8)+.14*(mud-.72);
       float lane=smoothstep(3.2,8.1,p.y)*carts;
       float rut=(1.-smoothstep(.014,.149,track))*lane;
       float edge=max(x-3.,0.)*lane;
       float ao=1.-smoothstep(.1,2.1,edge)*.23;
       float wear=clamp((mud-.56)*2.4+.33*rut+.18*lane*(1.-smoothstep(.2,1.77,x)),.0,1.);
-      vec2 st=p*vec2(.5,.47)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
+      vec2 st=p*vec2(.65,.61)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
       vec3 stones=texture2D(map,st).rgb;
       vec3 earth=texture2D(silt,p*.42).rgb*vec3(.42,.31,.24)*(.76+.5*grain.g);
       vec3 crown=texture2D(relief,st).rgb;
@@ -1192,7 +1196,10 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       float quay=(1.-smoothstep(.5,4.,p.y))*(1.-lane);
       float mire;
       vec3 setts=muck(p,stones*(.83+.17*crown.b),crown.b,.9*foot+.7*kennel+.35*quay+.15*rut,wash,mire);
-      vec3 soil=mix(setts,earth,wear*.86)*(1.-.38*kennel);
+      vec3 way=gravel(p,earth*mix(vec3(1.),vec3(1.02,1.13,1.13),poor),wash);
+      float lost=max(wear*.5,sunken(p,crown.b,poor*(1.+.3*rut),wash));
+      wear=max(wear*.6,lost);
+      vec3 soil=mix(setts,way,lost)*(1.-.38*kennel);
       float tufts=smoothstep(.33,.71,.53*blot.r+.31*grain.r+.16*mire);
       vec3 moss=mix(vec3(.68,.97,.56),vec3(.38,.7,.33),tufts);
       soil=mix(soil,earth,1.-carts);
@@ -1294,7 +1301,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
     const mat =
       shared[key] ||
       (key === 'glow'
-        ? new T.MeshBasicMaterial(config)
+        ? lanternGlass(config)
         : new T.MeshLambertMaterial(config))
     if (icon) {
       mat.emissiveMap = mat.map

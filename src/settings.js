@@ -243,7 +243,7 @@ export const groups = [
       range('light.shadowSoftness', 'Shadow softness', 2.7, 1, 7, 0.1, ''),
       range('light.overcast', 'Grey sky in rain and mist', 1, 0, 1, 0.05, 'At 0 the sky stays blue in bad weather.'),
       range('light.haze', 'Haze', 1, 0.3, 2, 0.05, 'Thickness of the air over distance.', { unit: '×' }),
-      range('light.nightDark', 'Darkness at night', 0.45, 0, 0.8, 0.05, 'How far the moonlit street dims.'),
+      range('light.nightDark', 'Darkness at night', 0.65, 0, 0.8, 0.05, 'How far the moonlit street dims.'),
       range('light.lamps', 'Lantern and candle strength', 1.7, 0, 3, 0.1, '', { unit: '×' }),
       range('light.lampReach', 'Lantern reach', 7.5, 3, 12, 0.5, '', { unit: ' m' }),
       range('light.pools', 'Pools of light on the ground', 1, 0, 1.6, 0.05, 'How much of the street the lanterns light.', { unit: '×' }),

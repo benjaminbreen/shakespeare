@@ -92,9 +92,10 @@ The game omits oiled cloth and paper windows. The transparent ground-floor windo
 ## Paving
 
 What the game does. One street surface for all districts:
-- Stones in a narrow range of dun greys and browns (Kentish ragstone, flint and river pebble in tone), irregular worn stones about 15 by 20 cm rather than squared setts.
+- Stones in a narrow range of dun greys and browns (Kentish ragstone, flint and river pebble in tone), irregular worn stones about 10 to 15 cm across rather than squared setts.
 - Silt fills the joints everywhere and spreads over whole stones in broad patches, so the street is never spotless even when dry.
 - More dirt, darker and wetter, gathers at the feet of walls, round stalls and trees (the plan's blue in `land.js`), along Bankside's quay where carts stand, and in the kennels. Straw and dung show where the dirt is heaviest.
+- How well a way is kept differs from street to street. The great streets are soundly paved. In the lanes the stones have sunk in patches and gravel, mud, small pebbles and straw lie over them (`gravel` and `sunken` in `craft.js`). `neglect` in `london/city.js` sets this for the surveyed streets by width, with some variation by name, and makes the lanes near the river worse. `kept` in `south/ward.js` sets it for the lanes of Bread Street Ward, and the stone figure in `world/streets.js` for the rest. On Bankside the quay is paved, the stones give out up the lanes, and the road by the Rose is gravel and mud.
 - A kennel (gutter) runs down the middle of Bankside's lane, of Cheapside into the Poultry, of the lanes behind Cheapside's rows and of the surveyed streets. It is a lower, darker strip of smaller stones; in rain water runs in it.
 - In rain the ground darkens, puddles form in the ruts, joints and hollows, and wet stone shines, as before.
 
@@ -102,5 +103,6 @@ Basis.
 - Elizabethan London streets were paved, where paved at all, with pebbles, cobbles and rag, laid by householders responsible for the stretch before their doors. Squared granite setts belong to the nineteenth century. Fairly confident.
 - Streets carried a central kennel in narrow streets; wide streets may have had channels on each side instead. We are not sure which Cheapside had. We drew one central kennel, interrupted by the Little Conduit, because that was the common London arrangement. Uncertain for Cheapside.
 - Mud, dung, straw and refuse in the streets are well attested by the scavengers' and rakers' duties and repeated orders to clean the streets. Confident in the general point; the amounts drawn are a judgement.
+- Which lanes were the badly kept ones is a guess. No source for the state of particular streets in 1593 was consulted. That minor lanes were worse than the market streets is an ordinary inference from paving being left to each householder.
 
 Not done. The plain paving sheets (Paul's hill, Paul's Wharf, courtyards) have no kennel and no wall-foot dirt, because they carry no street plan. The Light setting for graphics has no mirrored reflections. Puddles there take a plain colour from the sky, darkened as if houses stood round them.

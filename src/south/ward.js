@@ -22,6 +22,11 @@ export const ward = [
   ['Bow Lane', 4.2, [[-124,-62],[-141,-60],[-153,-62],[-164.5,-62]]],
 ]
 
+// How well each is kept up, from 0, all mud, to 1. The householders looked to
+// the great streets; the lanes were let go in different degrees, down to
+// gravel with a few stones showing. Which were the worst is a guess.
+export const kept = { 'Bread Street': .7, 'Friday Street': .62, 'Watling Street': .58, 'Bow Lane': .5, 'Basing Lane': .36 }
+
 // Squares of paving follow each bend, including the doorsteps. Below the
 // churchyard the hillside mesh cuts these squares at the lot foundations.
 export const wardPaving = []

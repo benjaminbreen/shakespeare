@@ -100,7 +100,10 @@ void lampAdd(vec4 at,vec4 way,vec3 p,vec3 n,inout vec2 sum,inout vec4 first,inou
   float back=from*sqrt(r2);
   float give=kind>.5 ? smoothstep(-.02,.1,back)*max(0.,from+.12)
     : smoothstep(-.6,-.5,back)*(1.-.8*smoothstep(.35,.82,-v.y))*(1.-.62*smoothstep(.945,.985,v.y));
-  give*=at.w*rim*rim/(r2+.3+kind)*max(0.,dot(v,n));
+  // A true point of light would burn out the plaster at its elbow and leave
+  // the paving dark. The eye on a night street does not see it so, and this
+  // keeps the wall in hand and gives the ground its share.
+  give*=at.w*rim*rim*(1.32-.32*kind)/(r2+1.35-.05*kind)*max(0.,dot(v,n));
   sum+=give*vec2(1.-kind,kind);
   if(give>first.w){ next=first.w; first=vec4(at.xyz,give); }
   else next=max(next,give);

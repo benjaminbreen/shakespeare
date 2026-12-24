@@ -5,7 +5,7 @@ import { toAtlas, crossings, yardGate } from './atlas.js'
 import { streets } from '../bankside/plan.js'
 import { frame, midstream, toWorld } from './thames.js'
 import { axis, junctions, wharfEdge } from '../south/plan.js'
-import { ward } from '../south/ward.js'
+import { ward, kept } from '../south/ward.js'
 import { bridgeZ, landings } from '../bridge/plan.js'
 import { survey } from '../london/plan.js'
 import { borough } from '../london/borough.js'
@@ -94,7 +94,7 @@ city('Little Eastcheap', [fish, bridgeZ], [fish, 20])
 city('Gracechurch Street', [fish, bridgeZ], [market, bridgeZ])
 city('Market yards', [market, bridgeZ], [market, stocks])
 city('Lombard Street', [market, stocks], [market, 115])
-city('Walbrook Street', [market, stocks], [0, stocks]).pave(4.55, .87, true)
+city('Walbrook Street', [market, stocks], [0, stocks]).pave(4.55, .66, true)
 city('Gracechurch Street', [market, grace], [0, grace]).pave(7.1, .87, true)
 
 // Keep the west passage clear of the South Chain and the carts.
@@ -116,11 +116,11 @@ city('Poultry', [0, stocks], [0, 102]).pave(10.4, .93, true)
 city('Cornhill', [0, 102], [0, grace]).pave(10.4, .93, true)
 for (const sign of [-1, 1]) {
   const x = sign * 20
-  city(sign > 0 ? 'North of Cheap' : 'Behind the goldsmiths', [x, -41], [x, 125]).pave(4.3, .68, true)
-  if (sign > 0) city('Cheapside', [x, 28.8], [0, 28.8]).pave(2.7, .68)
+  city(sign > 0 ? 'North of Cheap' : 'Behind the goldsmiths', [x, -41], [x, 125]).pave(4.3, .5, true)
+  if (sign > 0) city('Cheapside', [x, 28.8], [0, 28.8]).pave(2.7, .6)
 }
-for (const [name, width, points] of ward) city(name, ...points).pave(width, .81, width >= 4)
-city('North of St Michael', [20, -41], [22.35, -48], [22.35, -65], [22.35, -70], [8.6, -70]).pave(2, .56)
+for (const [name, width, points] of ward) city(name, ...points).pave(width, kept[name], width >= 4)
+city('North of St Michael', [20, -41], [22.35, -48], [22.35, -65], [22.35, -70], [8.6, -70]).pave(2, .42)
 for (const z of [stocks, 102, 125]) city(z === stocks ? 'Stocks Market' : 'Cornhill', [z === stocks ? 0 : -20, z], [20, z]).pave(4.6, .85)
 
 // Always take both ends of a boundary from its definition. Moving a gate
@@ -130,12 +130,12 @@ city('Bishopsgate Street', [0, grace], gate.cornhill.from).pave(10.4, .93, true)
 const helen = street('helen')
 helen('Bishopsgate Street', gate.cornhill.to, gate.fields.from)
   .pave(11.9, .92, true, { before: [-62, 84], after: [-62, -86] })
-helen('The Magpie', [-62, yardGate.from[1]], [yardGate.from[0] + 1.5, yardGate.from[1]]).pave(2.1, .73)
+helen('The Magpie', [-62, yardGate.from[1]], [yardGate.from[0] + 1.5, yardGate.from[1]]).pave(2.1, .55)
 helen('Crosby Place', [-62, 30], [-55, 30])
 helen('Great St Helen’s', [-62, 0], [-47, 0], [-38, 2], [-23, 6], [-7, 8], [-2, 10.6], [10, 11.12], [16, 12.33], [16, 34])
-  .pave(4.81, .76, true, { after: [19, 43] })
-helen('The close', [-38, 2], [-27, -1], [-14, -0.11], [-4, 2.29], [-4, 9.56]).pave(2.42, .55)
-helen('The close', [-27, -2], [-27, 6]).pave(1.91, .72)
+  .pave(4.81, .68, true, { after: [19, 43] })
+helen('The close', [-38, 2], [-27, -1], [-14, -0.11], [-4, 2.29], [-4, 9.56]).pave(2.42, .46)
+helen('The close', [-27, -2], [-27, 6]).pave(1.91, .56)
 
 const edge = street('edge')
 edge('Spital Fields', gate.fields.to, [0.5, 28], [0, 4], [-1.2, -19], gate.shacklewell.from)

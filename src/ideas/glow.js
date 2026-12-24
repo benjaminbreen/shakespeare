@@ -41,10 +41,21 @@ uniform vec3 base, up, lean, tint;
 uniform vec4 him;
 uniform float soil;
 uniform float amount, seconds, traced, seed, quiet;
-float inside(vec2 p){
+// The surface seen at a point of the picture, from the foot of the thing.
+vec3 surface(vec2 p){
   float d=textureLod(depth,p,0.).x;
   float z=clipRange.x/(clipTerms.x+clipTerms.y*d);
-  vec3 q=vec3((p*2.-1.)*frustum,-1.)*z-base;
+  return vec3((p*2.-1.)*frustum,-1.)*z-base;
+}
+// A full cloak or a wide skirt reaches past the cylinder. The halo must not
+// be drawn across it as if the street were showing there.
+float hem(vec2 p){
+  vec3 q=surface(p);
+  float h=dot(q,up), r=length(q-up*h)/body.x;
+  return (1.-smoothstep(1.5,1.8,r))*smoothstep(.05,.12,dot(q,lean)-soil)*step(h,body.y);
+}
+float inside(vec2 p){
+  vec3 q=surface(p);
   float h=dot(q,up);
   vec3 side=q-up*h;
   float r=length(side)/body.x;
@@ -68,9 +79,9 @@ void main(){
       wide+=inside(tex+dir.yx*reach);
     }
     near*=.125; wide*=.125;
-    float halo=(1.-here)*(.95*smoothstep(0.,.62,near)+.5*smoothstep(0.,.6,wide));
+    float halo=(1.-here)*(1.-hem(tex))*(.95*smoothstep(0.,.62,near)+.5*smoothstep(0.,.6,wide));
     // Inside, a rim of light, and a very little over the whole.
-    light=halo+here*(.52*(1.-smoothstep(.55,1.,near))+.10);
+    light=halo+here*(.3*(1.-smoothstep(.55,1.,near))+.035);
     light=mix(light,(1.-here)*(.8*smoothstep(.02,.5,near)+.3*smoothstep(.0,.5,wide)),quiet);
   }
   float r=dot(spot,spot);

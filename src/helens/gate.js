@@ -1,6 +1,7 @@
 // +X east, +Z south. The entrance to the Close and the entrance to
 // Crosby Place are separate passages from Bishopsgate Street. See Gate.md.
 import { Frame, mul } from '../places/craft.js'
+import { hornPanes } from '../places/wicks.js'
 import { crosby } from '../houses/crosby.js'
 
 const { PI, cos, sin } = Math
@@ -89,7 +90,7 @@ function lamp(b, x, y, z) {
   b.box(x, y + 0.26, z + 0.29, 0.067, 0.067, 0.61, iron)
   b.cyl(x, y + 0.17, z + 0.51, 0.023, 0.023, 0.19, iron, 5)
   b.cyl(x, y, z + 0.51, 0.041, 0.18, 0.16, bronze, 6)
-  b.cyl(x, y - 0.26, z + 0.51, 0.15, 0.15, 0.38, 0xffcd72, 6, null, 'flame')
+  hornPanes(b, () => b.cyl(x, y - 0.26, z + 0.51, 0.15, 0.15, 0.38, 0xffcd72, 6, null, 'flame'))
   for (let k = 0; k < 6; k++) {
     const a = (k * PI) / 3
     b.cyl(x + 0.15 * sin(a), y - 0.26, z + 0.51 + 0.15 * cos(a), 0.014, 0.014, 0.39, bronze, 4)

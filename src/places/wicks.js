@@ -1,6 +1,7 @@
 import { DoubleSide, MeshBasicMaterial } from 'three'
 import { wind, wakeUniforms, wakeGLSL } from '../world/air.js'
 import { S } from '../settings.js'
+import { glow } from './craft.js'
 
 // One warm base and a narrow tip. Store height above the wick and fraction
 // of the flame in the unused UVs. Lantern glass and coals in the same batch
@@ -18,13 +19,36 @@ export function candleFlame(b, x, y, z, h) {
   }
 }
 
+// The horn or glass of a lantern that hangs out of doors. `draw` lays the
+// panes in the 'flame' skin. By day nobody has lit it, and it shows as dull
+// horn; it comes alight as the street darkens.
+export const HORN = 9
+export function hornPanes(b, draw) {
+  const start = b.bins.get('flame')?.uv.length || 0
+  draw()
+  const { uv } = b.bins.get('flame')
+  for (let i = start; i < uv.length; i += 2) uv[i] = HORN
+}
+
+const unlit = (horn) => `vColor.rgb=mix(vec3(${horn}),vColor.rgb,smoothstep(.2,.62,hours));`
+// The same panes in a skin of their own, for Bankside's lane.
+export function lanternGlass(config) {
+  const m = new MeshBasicMaterial(config)
+  m.onBeforeCompile = (s) => {
+    s.uniforms.hours = glow
+    s.vertexShader = 'uniform float hours;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n' + unlit('.1,.068,.034'))
+  }
+  return m
+}
+
 export const flicker = { get value() { return S.light.flicker } }
 export function flameMaterial() {
   const m = new MeshBasicMaterial({ color: 0xffdeb0, vertexColors: true, side: DoubleSide })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, wakeUniforms, { wind, flicker })
-    s.vertexShader = wakeGLSL + 'uniform float wind,flicker;\n' + s.vertexShader.replace(
+    Object.assign(s.uniforms, wakeUniforms, { wind, flicker, hours: glow })
+    s.vertexShader = wakeGLSL + 'uniform float wind,flicker,hours;\n' + s.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>
+        if (uv.x > ${HORN - 1}.) ${unlit('.15,.135,.115')}
         if (uv.x < -1. && flicker>0.) {
           vec3 at = (modelMatrix*vec4(position,1.)).xyz;
           vec3 delta = cameraPosition-at;

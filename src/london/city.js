@@ -32,6 +32,16 @@ const channelSurface=new T.MeshPhongMaterial({color:0x4f5a45,specular:0x918463,s
 const mire=['West Smithfield','Turnmill Street']
 const inside=({points})=>points.filter(([x,z])=>walled(x,z)).length*2>=points.length
 export const paved=r=>!mire.includes(r.name) && r.width>3.2 && (r.width>=6 || inside(r))
+// How far a paved way has been let go: nought for the great streets, which
+// the householders were fined for neglecting, and near one for a back lane,
+// where the stones have sunk in gravel and mud. By width, with some luck, and
+// worse by the river. Which lanes were the bad ones is a guess.
+export function neglect({name,width,points}) {
+  let n=7
+  for(const c of name)n=(n*31+c.charCodeAt(0))%997
+  const low=points.reduce((s,p)=>s+p[0],0)/points.length < -150
+  return min(.95,max(0,(7.6-width)/5.2+.42*(n/997-.5)+(low?.12:0)))
+}
 function surfaces(group,roads,plots) {
   const paint=stocks()
   // Ground within a few paces of a street or a house is trodden bare.
@@ -113,7 +123,7 @@ function surfaces(group,roads,plots) {
   }
   const pavings=roads.filter(paved), dirtways=roads.filter(r=>!paved(r))
   const inPaving=reaches(pavings), inWays=reaches(roads)
-  function sheet(name,material,draw) {
+  function sheet(name,material,draw,scale=1/2.4) {
     const pos=[],uv=[],color=[],verge=[],indices=[],tint=new T.Color()
     // The verge of a road: how far a point lies from its middle, half its
     // width, how far in it lies from the edge of all the ways together, and
@@ -121,7 +131,7 @@ function surfaces(group,roads,plots) {
     function vertex(x,z,y,hex,off=0,half=0,rim=0,alone=0) {
       pos.push(x,fall(x)+y,z)
       verge.push(off,half,rim,alone)
-      uv.push(x/2.4,z/2.4)
+      uv.push(x*scale,z*scale)
       tint.set(hex)
       color.push(tint.r,tint.g,tint.b)
     }
@@ -152,12 +162,14 @@ function surfaces(group,roads,plots) {
     // A way has a rounded shoulder that goes down into the earth on either
     // side, a little under the house fronts, so that its edge is hidden.
     const shoulder=.55
-    function way(r,y,colour,reach) {
+    // `poor` goes with the last number of the verge, in eighths (craft.js).
+    function way(r,y,colour,reach,poor) {
+      const kept=poor===undefined?0:2+4*floor(8*poor)
       const half=r.width/2+.45, points=r.points
       const lay=(x,z,off,lift=0)=>{
         const [rim,other]=reach(x,z,r)
         const k=min(1,max(0,rim)/shoulder)
-        vertex(x,z,y+lift-.15*(1-k)**2,colour,off,half,rim,1-min(1,max(0,(other+.9)/.9)))
+        vertex(x,z,y+lift-.15*(1-k)**2,colour,off,half,rim,kept+1-min(1,max(0,(other+.9)/.9)))
       }
       const across=[-half,shoulder-half,0,half-shoulder,half]
       for(let i=1;i<points.length;i++) {
@@ -207,8 +219,8 @@ function surfaces(group,roads,plots) {
     for(const {points,width} of channels)strip(points,width,.008,0xffffff)
   })
   sheet('Public ways',paint.cobble,(strip,field,way)=>{
-    for(const r of pavings)way(r,.05,0xe2d4c2,inPaving)
-  })
+    for(const r of pavings)way(r,.05,0xe2d4c2,inPaving,neglect(r))
+  },1/1.75)
   // The colour of the field sheet at a point, for the sward (sward.js).
   return cover
 }

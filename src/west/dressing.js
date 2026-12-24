@@ -4,6 +4,7 @@ export { sweepings, drift, washing, lantern, ivy, herbPot, silks, weeds }
 // conjectural details. The plot walls supply positions for the brackets.
 import * as T from 'three'
 import { Frame, wet, mul } from '../places/craft.js'
+import { hornPanes } from '../places/wicks.js'
 import { fabric, linen } from '../places/line-cloth.js'
 import { rng } from '../motion.js'
 import { streetGust } from '../world/air.js'
@@ -38,7 +39,7 @@ function lantern(b, x, lamps) {
       b.cyl(0, y, z, 0.18, 0.18, 0.055, iron, 6)
       b.cyl(0, y + 0.013, z, 0.185, 0.185, 0.009, brass, 6)
     }
-    b.cyl(0, 2.354, z, 0.148, 0.148, 0.361, 0xffde81, 6, null, 'flame')
+    hornPanes(b, () => b.cyl(0, 2.354, z, 0.148, 0.148, 0.361, 0xffde81, 6, null, 'flame'))
     for (let j = 0; j < 6; j++) {
       const a = (j * tau) / 6
       b.cyl(0.148 * sin(a), 2.355, z + 0.148 * cos(a), 0.015, 0.015, 0.396, iron, 5)

@@ -113,14 +113,31 @@ function alter() {
     chunk[name] = chunk[name].replace(from, to)
   }
   chunk.lights_pars_begin = reading + chunk.lights_pars_begin
-  // Three turns its five shadow samples by IGN at each pixel, which reads as a
-  // fixed crosshatch on sunlit walls. A single fixed angle splits wide overcast
-  // penumbrae into five ghost copies; a 2x2 ordered turn breaks those up cleanly.
-  swap(
-    'shadowmap_pars_fragment',
-    'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * 6.28318530718;',
-    'float phi = 0.7854 + 1.5708 * mod( floor( gl_FragCoord.x ) + floor( gl_FragCoord.y ) * 2., 4. );',
-  )
+  // Three turns its five shadow samples afresh at each pixel, which reads as
+  // dots or a crosshatch on sunlit walls. These nine stand still. Their places
+  // and weights are chosen from where the point falls in its texel, so that
+  // the card's own blending makes one even slope of them, five texels wide,
+  // with no pattern on the screen (Ignacio Castano's filter for The Witness).
+  // The softness stretches the grid; 2.5 is its natural size.
+  const sampling = chunk.shadowmap_pars_fragment
+  const from = sampling.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), end = ') * 0.2;'
+  const to = sampling.indexOf(end, from) + end.length
+  if (from < 0 || to < end.length || to - from > 1600) throw new Error('three has changed its shadow filter')
+  chunk.shadowmap_pars_fragment = sampling.slice(0, from) + `
+				vec2 grain = shadowMapSize * 2.5 / max( shadowRadius, .5 );
+				vec2 place = shadowCoord.xy * grain, base = floor( place + .5 );
+				vec2 s = place + .5 - base;
+				base -= .5;
+				vec2 w0 = 4. - 3. * s, w2 = 1. + 3. * s;
+				vec2 p0 = ( base + ( 3. - 2. * s ) / w0 - 2. ) / grain;
+				vec2 p1 = ( base + ( 3. + s ) / 7. ) / grain;
+				vec2 p2 = ( base + s / w2 + 2. ) / grain;
+				float z = shadowCoord.z;
+				shadow = (
+					w0.y * ( w0.x * texture( shadowMap, vec3( p0.x, p0.y, z ) ) + 7. * texture( shadowMap, vec3( p1.x, p0.y, z ) ) + w2.x * texture( shadowMap, vec3( p2.x, p0.y, z ) ) ) +
+					7. * ( w0.x * texture( shadowMap, vec3( p0.x, p1.y, z ) ) + 7. * texture( shadowMap, vec3( p1.x, p1.y, z ) ) + w2.x * texture( shadowMap, vec3( p2.x, p1.y, z ) ) ) +
+					w2.y * ( w0.x * texture( shadowMap, vec3( p0.x, p2.y, z ) ) + 7. * texture( shadowMap, vec3( p1.x, p2.y, z ) ) + w2.x * texture( shadowMap, vec3( p2.x, p2.y, z ) ) )
+				) / 144.;` + sampling.slice(to)
   swap('lights_fragment_begin', 'IncidentLight directLight;', `IncidentLight directLight;
 vec3 airAt=cameraPosition-vViewPosition*mat3(viewMatrix);
 // The wall's own face, and that face with half its painted relief. A relief
@@ -146,6 +163,13 @@ if(airFelt>0.){
     'lights_fragment_begin',
     'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
     'directLight.color *= ( directLight.visible && receiveShadow ) ? airShadow( getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), vDirectionalShadowCoord[ i ], airAt, airFace ) : 1.0;\n\t\tairDirect=directLight.color;',
+  )
+  // As with the lanterns (lanterns.js), a flame is not a point. Without this
+  // the shelf or shutter beside a candle burns out white.
+  swap(
+    'lights_pars_begin',
+    'float distanceFalloff = 1.0 / max( pow( lightDistance, decayExponent ), 0.01 );',
+    'float distanceFalloff = 1.16 / ( pow( lightDistance, decayExponent ) + .42 );',
   )
   // The four movable lights are for rooms. In the street and by day most of
   // them are out, and one that is out is passed over.

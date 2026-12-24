@@ -10,6 +10,7 @@ import { hillRows, riverHouses, wardRows, carterHouse } from '../world/parcels.j
 import { streets } from '../west/streets.js'
 import * as plan from './plan.js'
 import * as M from './masses.js'
+import { ward, wardPaving, kept } from './ward.js'
 import { bridgeHeight, northOpen, northName, northRoads, shoreHeight } from '../bridge/plan.js'
 import { shelfHeight } from '../world/strand.js'
 import { marketYards, waterfront } from '../bridge/city.js'
@@ -41,10 +42,36 @@ const paving = [
 ]
 const paved = (x, z) => paving.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d)
 
+// How far the stones are lost in gravel and mud at a point: by the lane it
+// belongs to, evenly mixed where two meet. The hill to the wharf has the
+// carts, and is middling.
+function lostAt(x, z) {
+  let n = 0, sum = 0
+  for (const [a, b, c, d, name] of wardPaving) if (x >= a && x <= b && z >= c && z <= d) {
+    sum += 1 - kept[name]
+    n++
+  }
+  return n ? sum / n : 0.42
+}
+// The lanes of the ward are laid in squares. How far a point lies inside the
+// edge of the lane itself, so that the corners of the squares can be lost in
+// the earth and the lane keeps an even line.
+const squares = new Set(wardPaving), others = paving.filter((q) => !squares.has(q))
+function rimAt(x, z) {
+  if (others.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d)) return 9
+  let rim = -1
+  for (const [, width, points] of ward) for (let i = 1; i < points.length; i++) {
+    const [a, b] = points[i - 1], dx = points[i][0] - a, dz = points[i][1] - b
+    const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)))
+    rim = Math.max(rim, width / 2 + 1 - Math.hypot(x - a - dx * t, z - b - dz * t))
+  }
+  return rim
+}
+
 // The projection bends long east-west edges. Keep both sheets within
-// five metres of their next vertex, including the strips behind houses.
+// a few metres of their next vertex, including the strips behind houses.
 function subdivide(start, end, emit) {
-  for (let z = start; z < end; z += 5) emit(z, Math.min(z + 5, end))
+  for (let z = start; z < end; z += 2.5) emit(z, Math.min(z + 2.5, end))
 }
 
 // The hillside has two sheets, earth south of the seam and paving a
@@ -107,6 +134,12 @@ function* ground(group, cuts) {
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
+    if (material === m.cobble) {
+      // An edge but no kennel, and how poor the way is (craft.js).
+      const verge = new Float32Array(pos.length / 3 * 4)
+      for (let i = 0; i < pos.length; i += 3) verge.set([0, -1, rimAt(pos[i], pos[i + 2]), 2 + 32 * lostAt(pos[i], pos[i + 2])], i / 3 * 4)
+      geo.setAttribute('verge', new T.BufferAttribute(verge, 4))
+    }
     geo.setIndex(index)
     geo.computeVertexNormals()
     const mesh = new T.Mesh(geo, material)
@@ -142,7 +175,7 @@ function* ground(group, cuts) {
         [X, d],
       ]) {
         pos.push(px, streetHeight(px, pz) - 0.002, pz)
-        uv.push(px / 2.6, pz / 2.6)
+        uv.push(px / 1.9, pz / 1.9)
         colour.push(stone.r, stone.g, stone.b)
       }
       index.push(k, k + 2, k + 1, k + 2, k + 3, k + 1)

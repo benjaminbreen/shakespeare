@@ -2,6 +2,7 @@
 // Nothing in this elevation or its furnishings is a surviving house plan.
 import * as T from 'three'
 import { Frame, mul, texture, timber } from '../places/craft.js'
+import { hornPanes } from '../places/wicks.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
 import { plants, wares } from '../things/catalogue.js'
@@ -184,7 +185,7 @@ function envelope(b, lamps, chimneys, x, z) {
       rail(0, 0.507, -0.1, 0.067, 0.065, 0.735, old)
       mark(b, 0, 0.18, 0, 0.26, wares.lantern)
       for (const h of [0, 0.35]) box(0, h, 0, 0.227, 0.045, 0.227, lead, 'metal')
-      box(0, 0.176, 0, 0.19, 0.327, 0.19, 0xffcb74, 'flame')
+      hornPanes(b, () => box(0, 0.176, 0, 0.19, 0.327, 0.19, 0xffcb74, 'flame'))
       for (const s of sides) for (const q of sides) post(s * 0.094, q * 0.094, 0, 0.35, 0.025, lead)
       b.cyl(0, 0.405, 0, 0.051, 0.165, 0.102, lead, 4, [0, PI / 4, 0])
       post(0, 0, 0.437, 0.523, 0.032, lead)

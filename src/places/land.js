@@ -150,7 +150,7 @@ export function earth(group, style, seed) {
      float stone=max(gully,smoothstep(.07,.99,scheme.g+roughness*1.51-.91-.21*scheme.b));
      float occlusion=clamp(1.-scheme.b*.82,.25,1.);
      vec3 earth=texture2D(map,p*.34+scatter*.016).rgb;
-     vec2 stoneUV=p*vec2(.5,.47)+scatter*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
+     vec2 stoneUV=p*vec2(.65,.61)+scatter*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
      // The kennel is laid with smaller stones running along it.
      stoneUV=mix(stoneUV,stoneUV.yx*1.8+.37,step(.5,kennel));
      vec3 pebbles=texture2D(pave,stoneUV).rgb;
@@ -169,7 +169,12 @@ export function earth(group, style, seed) {
      // blue of the plan), in the kennel, and a little everywhere.
      float mire;
      setts=muck(p,setts,crown.b,1.3*scheme.b+.8*gully,hummock,mire);
-     vec3 surface=mix(mix(sod,dirt,track)*earth,setts,stone);
+     // The plan's green says how well the way is paved. Below the best, stones
+     // stand up here and there through gravel and earth.
+     stone=clamp(stone+1.7*(crown.b-.52)*stone*(1.-stone),0.,1.);
+     vec3 soil=dirt*earth;
+     if(track>.02&&stone<.98) soil=gravel(p,soil*1.12,hummock);
+     vec3 surface=mix(mix(sod*earth,soil,track),setts,stone);
      puddle=track*smoothstep(.518-.053*wet,.665-.053*wet,roughness*.72+scheme.b*.23+field*.23)*(.12+.88*wet);
      // Water lies in the kennel and the muddiest hollows, some even when dry.
      puddle=max(puddle,smoothstep(.47-.2*wet,.62-.1*wet,kennel*(.42+.5*grit+.3*f.g)+.2*mire*stone)*(.5+.5*wet));

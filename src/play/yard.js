@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { Frame, stocks, texture } from '../places/craft.js'
 import { building } from '../places/building.js'
-import { candleFlame } from '../places/wicks.js'
+import { candleFlame, hornPanes } from '../places/wicks.js'
 import { atelier } from '../houses/textiles.js'
 import { rng } from '../motion.js'
 import { yardDecks, yardRope, deskBook } from './route.js'
@@ -61,7 +61,7 @@ function device() {
 
 function lantern(b, lamps, x, y, z, drop, power = 2.15) {
   b.rod([x, y + 0.22, z], [x, y + drop, z], 0.014, iron)
-  b.cyl(x, y, z, 0.115, 0.106, 0.31, 0xffb54f, 6, null, 'flame')
+  hornPanes(b, () => b.cyl(x, y, z, 0.115, 0.106, 0.31, 0xffb54f, 6, null, 'flame'))
   for (let i = 0; i < 6; i++) {
     const a = (i * PI) / 3
     b.post([x + 0.112 * sin(a), z + 0.112 * cos(a)], y - 0.174, y + 0.18, 0.016, dark)
