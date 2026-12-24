@@ -644,7 +644,7 @@ export function perform(p, other, clock, dt, heard) {
   actor.update(clock, dt, moving ? hypot(vx, vz) : 0, p.sit > 0.001 ? 'sit' : 'idle', planted ? p.body.feet?.phase : undefined, {
     planted: planted && !!p.body.feet, seated: k, bench: true, look: { yaw, pitch }, speaking, ...face,
   })
-  Object.assign(p.body, { vx, vz, speed: hypot(vx, vz), clock, run: 0, hit: 0, dip: 0 })
+  Object.assign(p.body, { vx, vz, speed: hypot(vx, vz), clock, run: 0, hit: 0, dip: 0, lap: max(k, smoothstep(p.kneel, 0, 1)) })
   if (planted) {
     if (plantFeet(actor, p.body, dt).step && moving) heard?.(p)
   } else {
@@ -658,9 +658,9 @@ export function perform(p, other, clock, dt, heard) {
   head.rotation.x += b.head[0] * (0.7 + 0.3 * style)
   head.rotation.y += b.head[1]
   head.rotation.z += b.head[2]
-  // A skirt hangs to the floor from somebody standing. Over the knees of
-  // somebody sitting it keeps the shape it was cut to.
-  if (p.sit < 0.02) drape(actor, p.body, dt)
+  // A skirt falls over the knees of somebody sitting. A man's long gown lies
+  // open there and keeps the shape it was cut to.
+  if (p.sit < 0.02 || actor.profile.female) drape(actor, p.body, dt)
   else if (p.body.cloth) {
     undrape(actor)
     p.body.cloth = null

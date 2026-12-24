@@ -158,7 +158,8 @@ export function headwear(b, d) {
   const { hat, hatColor, colors, fine } = d
   const crown = (rows) => round(rows, fine ? 3 : 2)
   const under = d.under || 'none'
-  if (['coif', 'hood', 'rail', 'mantle', 'kerchief'].includes(hat) || under !== 'none') coif(b, d)
+  // A friar has no linen under his hood.
+  if ((['coif', 'hood', 'rail', 'mantle', 'kerchief'].includes(hat) || under !== 'none') && !d.hooded) coif(b, d)
   if (under === 'forehead') foreheadCloth(b)
   if (hat === 'none' || hat === 'coif') return
   const cloth = hatColor
@@ -203,17 +204,22 @@ export function headwear(b, d) {
       cloth,
       { wrap: true },
     )
-    // The cape: from below the ears out over the shoulders.
-    const drop = mantle ? -0.17 : rail ? -0.2 : -0.11
-    const spread = mantle ? 0.22 : rail ? 0.23 : 0.19
+    // The cape: from below the ears out over the shoulders. A friar's and a
+    // fool's go round to the front and close under the chin.
+    const cowl = d.hooded
+    const drop = mantle ? -0.17 : rail ? -0.2 : cowl ? -0.155 : -0.11
+    const spread = mantle ? 0.22 : rail ? 0.23 : cowl ? 0.2 : 0.19
+    const start = rail ? 0.85 : cowl ? 0.04 : 1.02
     sheet(
       b,
       48,
       8,
       (u, v) => {
-        const a = mix(rail ? 0.85 : 1.02, tau - (rail ? 0.85 : 1.02), u)
+        const a = mix(start, tau - start, u)
         const fold = 1 + (rail ? 0.08 : 0.05) * sin((rail ? 9 : 13) * a + 3 * v) * v
         const top = skull(a, reach(1.6), grow - 0.002)
+        const under = cowl ? 1 - ss((min(a, tau - a) - 0.75) / 0.65) : 0
+        if (under) [0.082 * sin(a), -0.052, 0.074 * cos(a) + 0.004].forEach((q, i) => (top[i] = mix(top[i], q, under)))
         const x = sin(a) * mix(abs(top[0]) / max(0.01, abs(sin(a))), spread, v) * fold
         const z = cos(a) * mix(0.13, 0.17, v) * fold - 0.03
         return [mix(top[0], x, ss(v * 1.4)), mix(top[1], drop, v), mix(top[2], z, ss(v * 1.4)), 0.84 + 0.12 * (fold - 1) * 10]

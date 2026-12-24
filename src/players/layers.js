@@ -35,6 +35,9 @@ function lookup(rows, y) {
 // whole units, which the cloth textures repeat over) so that the cloth
 // solver can tell them from the skirt or coat beneath.
 export const outerMark = 4
+// These go round the body from the front and downwards, so the right side of the
+// cloth has to be turned out, or the garment stands in its own shadow.
+const outward = { reverse: true }
 // A cloak or gown fastens below the gathered linen. Its highest facing
 // must still clear the troughs of the pleats at the front of the throat.
 export const pleated = (d) => d.collar === 'ruff' || d.collar === 'small'
@@ -154,12 +157,12 @@ function drawCloak(b, d, at, long, money, under) {
   }
   b.kind = money >= 3 ? K.velvet : K.cloth
   const n = long ? 22 : 14
-  sheet(b, 72, n, (u, v) => point(u, v), color)
+  sheet(b, 72, n, (u, v) => point(u, v), color, outward)
   // Edges turned back on the inside, or guarded with braid on a rich cloak.
   const edge = money >= 3 ? d.colors[3] : tint(color, 0.7)
-  for (const s of [0, 0.985]) sheet(b, 1, n, (u, v) => point(s + 0.015 * u, v, 0.003), edge)
+  for (const s of [0, 0.985]) sheet(b, 1, n, (u, v) => point(s + 0.015 * u, v, 0.003), edge, outward)
   for (const v of money >= 3 ? [0.985, 0.94] : [0.985])
-    sheet(b, 72, 1, (u, f) => point(u, v + 0.012 * f, 0.003), edge)
+    sheet(b, 72, 1, (u, f) => point(u, v + 0.012 * f, 0.003), edge, outward)
   // A standing collar would push through the outer turn of a ruff.
   if (!pleated(d))
     rings(
@@ -203,7 +206,7 @@ function drawGown(b, d, at, skirt, money) {
   const female = d.female
   // The facing turned back down the fronts and lying as a collar: a darker
   // cloth of the gown's own colour, or fur on a rich man's black gown.
-  const facing = d.rank === 'clergy' ? 0x232026 : money >= 3 && dark(color) ? 0x4a3727 : tint(color, 0.66)
+  const facing = d.facing ?? (d.rank === 'clergy' ? 0x232026 : money >= 3 && dark(color) ? 0x4a3727 : tint(color, 0.66))
   const hem = female ? skirt[0][0] - 0.004 : -0.78
   const phase = d.seed * 0.53
   const chest = 0.34
@@ -243,20 +246,20 @@ function drawGown(b, d, at, skirt, money) {
   const top = neckline(d)
   const point = (u, v, pad = 0) => {
     const y = mix(top, hem, v)
-    // A small boy's long coat is closed to the hem.
-    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : (d.age ?? 30) < 7 ? 0.05 : mix(0.22, 0.52, ramp(v, 0.1, 1))
+    // A small boy's long coat is closed to the hem, and so is a friar's gown.
+    const opening = female ? mix(0.13, 0.58, ramp(v, 0.1, 0.9)) : (d.age ?? 30) < 7 || d.closed ? 0.05 : mix(0.22, 0.52, ramp(v, 0.1, 1))
     return shell(mix(opening, tau - opening, u), y, pad)
   }
   b.kind = money >= 3 && !female ? K.velvet : K.cloth
-  sheet(b, 84, 28, (u, v) => point(u, v), color)
+  sheet(b, 84, 28, (u, v) => point(u, v), color, outward)
   // Turned-back fronts and the hem.
   b.kind = money >= 3 ? K.velvet : K.cloth
   // Broad where it turns back below the collar, narrowing to a hand's
   // breadth down the front.
   const width = (v) => (female ? 0.022 : mix(0.05, 0.022, ramp(v, 0.05, 0.35)))
-  sheet(b, 2, 28, (u, v) => point(width(v) * u, v, 0.004), facing)
-  sheet(b, 2, 28, (u, v) => point(1 - width(v) + width(v) * u, v, 0.004), facing)
-  sheet(b, 84, 1, (u, f) => point(u, 0.988 + 0.012 * f, 0.003), facing)
+  sheet(b, 2, 28, (u, v) => point(width(v) * u, v, 0.004), facing, outward)
+  sheet(b, 2, 28, (u, v) => point(1 - width(v) + width(v) * u, v, 0.004), facing, outward)
+  sheet(b, 84, 1, (u, f) => point(u, 0.988 + 0.012 * f, 0.003), facing, outward)
   // A broad collar lying on the shoulders.
   sheet(
     b,
@@ -269,6 +272,7 @@ function drawGown(b, d, at, skirt, money) {
       return at(a, y, 0.028 + 0.006 * v)
     },
     facing,
+    outward,
   )
 }
 

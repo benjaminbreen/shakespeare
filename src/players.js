@@ -1015,7 +1015,8 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   const rng = random(id + 286)
   const d = { ...profile, seed: id, fine: fine || will }
   const { colors } = d
-  const traits = makeTraits(profile)
+  // A player dressed for a part keeps their own face (writing/company/dress.js).
+  const traits = makeTraits(profile.face ?? profile)
   const skin = traits.skin
   const measurements = measure(d)
   const { height, youth, compact, breadth, waist, hipSpan, arm, headSize, leg, L, hip, torso } = measurements

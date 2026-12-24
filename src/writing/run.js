@@ -563,7 +563,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     const pick = scene.improv
     // Everyone has gone in, and one of them comes back out through the hangings.
     const more = { ...pick, stage: 'enter curtain, front, stay / stay' }
-    stage?.load((shown = direct({ id: pick.id, roles: scene.roles, lines: [more] })))
+    stage?.load((shown = direct({ id: pick.id, situation: scene.situation, cast: scene.cast, roles: scene.roles, lines: [more] })))
     stage?.play(0)
     sound.cue(pick)
     caption.innerHTML =
@@ -706,6 +706,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       if (!cast.some((p) => p.id === value && allowed(p))) return
       if (value === player(1 - i).id) scene.cast[1 - i] = player(i).id
       scene.cast[i] = value
+      changed()
       reset()
       assign()
       edit()

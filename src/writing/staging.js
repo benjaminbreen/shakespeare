@@ -14,6 +14,8 @@
 // the gallery above and the two posts are where the model of the Rose has them
 // (rose/plan.js, rose/boards.js). North is -z, and the yard lies towards +z.
 
+import { costumeFor, women } from './costumes.js'
+
 const { hypot, min, max, abs, atan2, sin, cos, PI } = Math
 const clamp = (v, a, b) => max(a, min(b, v))
 
@@ -366,6 +368,7 @@ function leave(plans, lines, roll) {
 // should be, and what the script prints before, beside and after the words. `music`
 // gives the length and beat of a line that is sung or danced.
 export function direct(scene, music = () => null) {
+  const parts = [0, 1].map((n) => name(scene, n))
   const roll = dice(scene.id || scene.title)
   const set = readSet(scene.set)
   const lines = scene.lines
@@ -403,7 +406,7 @@ export function direct(scene, music = () => null) {
     if (!part.to) part.to = part.enter === 'left' ? 'left' : 'right'
   }
 
-  const beats = []
+  const beats = [], met = [false, false]
   let quickRun = 0, lastMove = -9
   // The last few walks, so that the next is a different one.
   const recent = []
@@ -687,7 +690,12 @@ export function direct(scene, music = () => null) {
       const both = entering.length > 1 && entering.every(([, q]) => q.enter === part.enter)
       const who = both ? entering.map(([m]) => name(scene, m)).join(' and ') : name(scene, n)
       const alone = !both && !cast[1 - n].on && !start[1 - n].on && !plan.me.within && !plan.they.within
-      prints.before.push(`Enter ${who}${alone ? ' alone' : ''}${entranceOf(part.enter, beats)}${!both && held.length ? ', with ' + thingNames[held[0]] : ''}.`)
+      // How they look, the first time: "Enter Messenger, booted".
+      let as = both || met[n] ? '' : costumeFor(parts[n], { situation: scene.situation, side: n ? 'b' : 'a', female: women.includes(scene.cast?.[n]) })?.as
+      if (as === 'crowned' && !set.wears[n] && [...set.holds, ...set.wears].includes('crown')) as = ''
+      met[n] = true
+      if (both) met[1 - n] = true
+      prints.before.push(`Enter ${who}${alone ? ' alone' : ''}${as ? ', ' + as : ''}${entranceOf(part.enter, beats)}${!both && held.length ? ', with ' + thingNames[held[0]] : ''}.`)
     })
     const phrase = (part) => {
       if (part.within) return part.act === 'knock' ? 'knocks within' : 'within'
@@ -710,7 +718,7 @@ export function direct(scene, music = () => null) {
 
     beats.push({ start, speaker: s, text: line.text, cues: cuesOf.sort((a, b) => a.t - b.t), lead, say, lasts: busy, print: prints, clash })
   }
-  return { set, beats }
+  return { set, beats, parts, situation: scene.situation }
 }
 
 // The first door used is "one door", and the next is "the other door".

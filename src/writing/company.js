@@ -1,11 +1,12 @@
 import { Box3, Euler, Quaternion, Vector3 } from 'three'
-import { makePerson } from '../players.js'
 import { roll, schemes } from '../people.js'
 import { deck } from '../rose/plan.js'
 import { freeHand, gallery, holding, move, perform, performer, walk } from './company/acting.js'
+import { dressed } from './company/dress.js'
 import { disposeProps, makeFurniture, makeThing, things as makers } from './company/props.js'
 import { rehearsalRoom, removeMesh } from './company/rose.js'
 import { handbill } from './company/sheet.js'
+import { costumeFor } from './costumes.js'
 import { doors } from './staging.js'
 
 // Fictional casting choices and performance ratings for the writing game.
@@ -21,8 +22,9 @@ export const cast = [
   { id: 'anne', name: 'Anne', skill: 'Courtly verse', rating: 0.73 },
 ]
 
-// A role and its marks belong to the script. Dress, build and amplitude
-// belong to the individual, so trading parts preserves each performer's look.
+// A role, its marks and its clothes belong to the script (costumes.js). Face,
+// build and amplitude belong to the individual, and so do the clothes here,
+// which they wear for a part with no costume of its own.
 const players = {
   constable: [
     3,
@@ -69,12 +71,12 @@ const players = {
   anne: [12, 0.87, { colors: schemes('gown')[1] }],
 }
 
-// Whoever is to have a crown on goes bareheaded, or in a coif.
-function player(id, bare) {
-  const [i, style, clothes] = players[id]
-  const d = { ...roll[i], ...clothes }
-  if (bare) Object.assign(d, { hat: d.kind === 'woman' || d.outfit === 'gown' ? 'coif' : 'none', under: 'none' })
-  return Object.assign(performer(id, style, makePerson(d.kind, d.slot, d, true)), { bare: !!bare })
+const ownClothes = (id) => ({ ...roll[players[id][0]], ...players[id][2] })
+// `wears` is a costume, or null for their own clothes, and what the scene will put
+// on them besides, for which the head or the shoulders are left bare.
+function player(id, wears) {
+  const actor = dressed(ownClothes(id), wears.costume, wears)
+  return Object.assign(performer(id, players[id][1], actor), { key: wears.key, crownAt: actor.crownAt })
 }
 
 const { sin, max, hypot, exp } = Math
@@ -403,18 +405,21 @@ export function createStage(container, noise = () => {}) {
   function setCast(ids) {
     if (disposed) return
     named = [0, 1].map((i) => (Object.hasOwn(players, ids?.[i]) ? ids[i] : cast[i].id))
-    const next = named.map((id, n) => [id, !!plan?.beats.some((b) => b.start[n].worn || b.cues.some((c) => c.who === n && c.act === 'wear' && c.thing !== 'coat'))])
-    if (pair.length && pair.every(({ id, bare }, i) => id === next[i][0] && bare === next[i][1])) return
+    const next = named.map((id, n) => {
+      const costume = costumeFor(plan?.parts[n], { situation: plan?.situation, side: 'ab'[n], female: ownClothes(id).kind === 'woman' })
+      const puts = (coat) => !!plan?.beats.some((b) => (b.start[n].worn && (b.start[n].worn === 'coat') === coat) || b.cues.some((c) => c.who === n && c.act === 'wear' && (c.thing === 'coat') === coat))
+      const crown = puts(false), coat = puts(true)
+      return { costume, crown, coat, key: [id, costume?.id, crown, coat].join() }
+    })
+    if (pair.length && pair.every(({ key }, i) => key === next[i].key)) return
     const former = pair.slice()
-    pair = next.map(([id, bare]) => {
-      const index = former.findIndex((entry) => entry.id === id && entry.bare === bare)
-      return index === -1 ? player(id, bare) : former.splice(index, 1)[0]
+    pair = next.map((wears, i) => {
+      const index = former.findIndex((entry) => entry.key === wears.key)
+      return index === -1 ? player(named[i], wears) : former.splice(index, 1)[0]
     })
     for (const p of former) removeMesh(p.floor)
     for (const p of pair) {
       p.wayOf = wayOf
-      const bare = p.actor.profile.hat === 'none'
-      p.crownAt = (p.actor.eyeHeight / p.actor.height - p.actor.hip - p.actor.head.position.y) + (bare ? 0.05 : 0.062)
       if (!p.floor.parent) room.place(p.floor)
     }
     ease()

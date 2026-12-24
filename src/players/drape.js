@@ -430,6 +430,7 @@ function pressure(leg, d) {
 function solve(c, p, actor, state, dt, forces) {
   const { sway, trail, spin, flutter, velocity, across, run } = forces
   const { long, nodes, ring, hem, radius } = c
+  const lap = state.lap || 0
   updateFeet(c, actor)
   const [l, r] = c.feet
   const hip = actor.hips.position.y
@@ -491,11 +492,23 @@ function solve(c, p, actor, state, dt, forces) {
         // The knee raises the cloth straight away. The weight of the folds
         // carries it forward a little after the leg has withdrawn.
         const touch = (p.kneeDrive[k] = max(clear, mix(clear, p.kneeDrive[k], release)))
-        const out = max(natural, touch)
-        const rise = min(
+        let out = max(natural, touch)
+        let rise = min(
           depth * 0.31,
           0.25 * out + (0.14 * (out * out + tangent * tangent)) / max(0.18, depth),
         )
+        // Over the raised knee of somebody sitting or kneeling the cloth lies
+        // along the thigh, turns, and falls straight from there.
+        if (lap)
+          for (const { knee } of c.feet) {
+            const reach = support(knee, x, z) + 0.125
+            const w = lap * ramp((reach - kneeSize) / 0.09) * ramp((0.36 + knee.y) / 0.12)
+            if (!w) continue
+            const waist = radius[i], fall = max(-0.035, -knee.y - 0.105)
+            const along = hypot(reach - waist, fall), u = min(1, depth / along)
+            out = max(out, w * (mix(waist, reach, u) - radius[k]))
+            rise = max(rise, w * (depth - fall * u - max(0, depth - along)))
+          }
         const sideLift =
           blend * (lift * (1 + 0.56 * rear + 0.25 * sin(phase)) + 0.043 * abs(spin) + 0.016 * abs(flutter))
         n.x = x * out + z * tangent

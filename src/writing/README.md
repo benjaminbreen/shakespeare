@@ -59,13 +59,18 @@ Each line carries its staging as a few plain words in `stage`, such as `enter le
 
 `situations.js` gives each situation its furniture and properties (`set`), staging for its fixed lines (`stage`) and a speech for one player alone at the start (`alone`), which about six drafts in ten use. Half of all drafts change left and right.
 
+`costumes.js` dresses each player for the part, so a king comes on crowned and in a velvet gown whoever plays him. It goes by the words of the part's name, and a few situations change the clothes: a nightcap for the sick, boots for somebody come home. A part it does not know is played in the player's own clothes. The first entrance prints what marks them out, such as “booted” or “in a gown”. `company/dress.js` puts the clothes on, using the same garments as the people in the street and the court finery of `src/houses/costumes.js`. Anybody may play any part, and keeps their own face, hair and beard.
+
 `company.js` plays the result. `company/rose.js` has the playhouse, the doors and hangings that open, the tiring house behind them, the light and the view. `company/acting.js` has the walking and the business, and `company/props.js` and `company/furniture.js` the things.
 
 What it rests on:
 
 - Entrances by two doors, from behind the hangings, and above “at a window” are common in printed plays, and so are people who enter “alone” to tell the audience how things stand. See Dessen and Thomson, *A Dictionary of Stage Directions in English Drama, 1580–1642*.
 - Clothes, furniture and small properties did the work of scenery. A carried light meant night, since plays were given by day.
-- Guesses: that the doors open towards the yard, the furniture of each scene, the clothes seen hanging in the tiring house, and the exact gestures.
+- The costumes follow the lists of clothes at the Rose that Philip Henslowe made in March 1598, printed in W. W. Greg, *Henslowe Papers* (1907), pp. 113–121. They have Harry the Fifth's velvet gown and satin doublet, three imperial crowns and a plain one, a senator's gown, friars' gowns, a fool's coat and cap, soldiers' coats, shepherds' coats, farthingales and a gown of cloth of gold.
+- Guesses about the clothes: most of the colours, which garment goes to which part, that the clothes of 1598 were like those of 1593, the false white beards for old men, and the shape of the fool's cap.
+- Women act here because the company is made of people Will knows. On the public stage boys and men played the women's parts.
+- Other guesses: that the doors open towards the yard, the furniture of each scene, the clothes seen hanging in the tiring house, and the exact gestures.
 
 ### Letting a model write the middle
 

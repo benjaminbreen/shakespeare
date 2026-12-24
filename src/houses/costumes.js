@@ -623,6 +623,18 @@ function dressGentry(person, kit, lady) {
     )
 }
 
+// The same finery for somebody outside the household: the players in a
+// rehearsal (writing/company/dress.js). `like` is 'courtier' or 'lady'.
+export function adorn(person, { like, chain, steel, helmet, crown }) {
+  const kit = needlework(person, like || 'player')
+  if (like) dressGentry(person, kit, like === 'lady')
+  else if (chain) kit.piece(person.spine, (b) => neckChain(b, kit.onBody, false, 0))
+  if (steel) armour(person, kit)
+  if ((like && !crown) || helmet) headpiece(person, kit, like || 'soldier')
+  if (like) jewels(person, kit, like)
+  kit.finish()
+}
+
 // Details can fix a cut (variant 0–5), outdoor dress, dinner service or
 // armed duty, and can supply any of the ordinary portrait and body traits.
 export function courtPerson(role, seed, details = {}) {
