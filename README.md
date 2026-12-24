@@ -51,7 +51,7 @@ Things with a thought in them glow: a snail, a sheep, a man’s torn glove, the 
 
 An idea is Common, Distinctive or Brilliant. **F** is the only key that collects one. The screen names one key at a time, for whatever is nearest. A brilliant one comes with the line of Shakespeare’s it might have become. A thing or a talk that gave less than its best can be tried again another time. Better ideas do more for a scene in rehearsal.
 
-People speak aloud when sound is on. Turn this off with **Spoken voices** under **Settings → Interface**, or in the guide (**H**). The voices are synthetic. They are heard on the web version, and the offline pages show the words only. See [how ideas work](src/ideas/README.md) and [how the voices were made](scripts/audio/README.md).
+Will’s ideas, the street cries and some of the talk are spoken aloud when sound is on. Most talk was reworded in December 2026 and is silent until it is recorded again. Turn the voices off with **Spoken voices** under **Settings → Interface**, or in the guide (**H**). The voices are synthetic. They are heard on the web version, and the offline pages show the words only. See [how ideas work](src/ideas/README.md) and [how the voices were made](scripts/audio/README.md).
 
 ## Title, saved games and the clock
 
