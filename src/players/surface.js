@@ -192,12 +192,6 @@ function wearOf(geometry, mesh) {
   return out
 }
 
-// Weaves in metres of cloth. Each returns the height of the threads and a
-// change of tone. The weave is drawn coarser than real yarn so it reads at
-// speaking distance. `mid` fades the weave and `fine` the nap and pores
-// before they shrink below a few pixels, `coarse` the slubs, wrinkles and
-// heathering, so nothing shimmers at a distance.
-//
 // Cloth at a bending joint. The two bones a vertex names in its skin indices
 // carry it to two places, and from those the shader finds how far the joint
 // is bent, how far along the limb the vertex lies from it, and how far
@@ -229,53 +223,17 @@ float clothNoise(vec2 p){
   f=f*f*(3.-2.*f);
   return mix(mix(clothHash(i),clothHash(i+vec2(1.,0.)),f.x),mix(clothHash(i+vec2(0.,1.)),clothHash(i+1.),f.x),f.y);
 }
-vec2 clothWeave(vec2 p,float kind,float fine,float mid,float coarse){
-  vec2 r=vec2(0.);
-  if(kind<.5){
-    // Wool: a twill all but lost under a soft, uneven nap, with heathered
-    // yarn. Fulled broadcloth and felt show no regular thread.
-    float twill=.65*sin((p.x+p.y)*900.+.8*sin(p.y*1800.))+.35*sin(p.x*1800.)*sin(p.y*1800.);
-    float bare=smoothstep(.35,.8,clothNoise(p*vec2(31.,23.)));
-    float nap=clothNoise(p*vec2(520.,330.))+.6*clothNoise(p*vec2(1100.,900.)+4.)-.8;
-    float heather=clothNoise(p*vec2(210.,60.)+8.)-.5;
-    r.x=mid*(.1+.28*bare)*twill+(.7*mid+.5*fine)*nap;
-    r.y=mid*.025*bare*twill+mid*.1*nap+(.6*mid+.4*coarse)*.13*heather;
-  } else if(kind<1.5){
-    // Velvet: a short pile, crushed in patches that take the light.
-    float pile=clothNoise(p*1200.)-.5;
-    r.x=fine*.5*pile;
-    r.y=fine*.06*pile+coarse*.16*(clothNoise(p*vec2(26.,38.))-.5);
-  } else if(kind<2.5){
-    // Linen: a plain weave with thick slubs along both threads.
-    float plain=sin(p.x*1500.)*sin(p.y*1500.);
-    float slub=smoothstep(.6,.95,clothNoise(vec2(p.x*230.,p.y*14.)))
-      +smoothstep(.64,.95,clothNoise(vec2(p.x*14.,p.y*230.)+7.));
-    r.x=mid*(.6*plain+.9*slub);
-    r.y=mid*.07*plain+(.5*mid+.5*coarse)*.1*slub;
-  } else if(kind<3.5){
-    // Leather: pores and a grain of small creases.
-    float grain=clothNoise(p*900.)+.5*clothNoise(p*2200.)-.75;
-    float crease=clothNoise(vec2(p.x*55.,p.y*190.))-.5;
-    r.x=fine*.8*grain+coarse*.9*crease;
-    r.y=fine*.08*grain+coarse*.09*crease;
-  } else if(kind>5.5){
-    // Knitted hose: columns of interlocking loops.
-    vec2 q=p*vec2(260.,330.);
-    float u=fract(q.x)-.5;
-    float loop=sin(3.14159*fract(q.y+.9*abs(u)))*(1.-2.*abs(u));
-    r.x=mid*(loop-.3);
-    r.y=mid*.12*(loop-.3)+coarse*.05*(clothNoise(p*60.)-.5);
-  }
-  return r;
-}
-// Bend the shading normal over a small height field, from its screen
-// derivatives. Called outside any branch.
-vec3 clothBump(vec3 position,vec3 n,float h,float facing){
+// Bend the shading normal over a small height field, from how its height
+// changes across the screen. Called outside any branch.
+vec3 clothTilt(vec3 position,vec3 n,vec2 dh,float facing){
   vec3 dx=dFdx(position),dy=dFdy(position);
   vec3 r1=cross(dy,n),r2=cross(n,dx);
   float det=dot(dx,r1)*facing;
   if(abs(det)<1e-12) return n;
-  vec3 grad=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);
+  vec3 grad=sign(det)*(dh.x*r1+dh.y*r2);
   return normalize(abs(det)*n-grad);
+}
+vec3 clothBump(vec3 position,vec3 n,float h,float facing){
+  return clothTilt(position,n,vec2(dFdx(h),dFdy(h)),facing);
 }
 `

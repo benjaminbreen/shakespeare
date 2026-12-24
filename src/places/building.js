@@ -13,7 +13,7 @@ import { glazing, paneUV, casement } from './glazing.js'
 import { shopGlass } from './quarries.js'
 import { plate } from './plate.js'
 import { pitcher, turned } from './turnery.js'
-import { timber } from './craft.js'
+import { scale, timber } from './craft.js'
 
 const { min, max, abs, hypot, ceil, floor, round, sin, cos, PI } = Math
 const sides = [-1, 1]
@@ -199,11 +199,12 @@ function facade(b) {
       [1, 0.98, 0.8, 0.84],
     )
   }
-  const rect = (x, y, z, w, h, d, c, m = 'wood') => b.box(x, y, z, w, h, d, c, null, m, [w * 0.51, h * 0.83])
+  const rect = (x, y, z, w, h, d, c, m = 'wood') =>
+    b.box(x, y, z, w, h, d, c, null, m, m === 'wood' ? undefined : [w * 0.51, h * 0.83])
   return { plane, line, rect }
 }
 const uvFor = (type, w, h) =>
-  type === 'brick' ? [w / 2.24, h / 1.39] : type === 'stone' ? [w / 2.48, h / 1.95] : [w / 3.7, h / 3.12]
+  type === 'brick' ? [w / 2.24, h / 1.39] : type === 'stone' ? [w / scale.stone[0], h / scale.stone[1]] : [w / 3.7, h / 3.12]
 const inset = [0.64, 0.7, 0.82, 0.68]
 
 function light(b, m, x, y, z, w, h, n, c, project = 0, kind = 'glass', ground = false) {

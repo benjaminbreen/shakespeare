@@ -13,10 +13,11 @@ try {
   const report = await game.page.evaluate(async () => {
     // The very copy of three.js that the game's own modules have.
     const three = (await (await fetch('/src/places/craft.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1]
-    const [T, { Frame, wet }, { floorShadows, fourFeet }] = await Promise.all([
+    const [T, { Frame, wet }, { floorShadows, fourFeet }, { photographsReady }] = await Promise.all([
       import(three),
       import('/src/places/craft.js'),
       import('/src/things/shadows.js'),
+      import('/src/world/photographs.js'),
     ])
     const n = 256
     const renderer = new T.WebGLRenderer()
@@ -31,6 +32,7 @@ try {
     const b = new Frame(scene)
     b.face([-2, 0, 2], [2, 0, 2], [2, 0, -2], [-2, 0, -2], 0xffffff, 'cobble')
     b.complete({}, false)
+    await photographsReady()
     function sample(side, rain) {
       wet.value = rain
       sun.position.set(side, 0.6, 0)

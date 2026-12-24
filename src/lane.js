@@ -5,7 +5,7 @@ import { placeCargo } from './places/street-cargo.js'
 import { aleWindow, balance, garland, quayWares } from './places/goods.js'
 import { fabric, linen } from './places/line-cloth.js'
 import { glazing, paneUV, casement } from './places/glazing.js'
-import { Frame, stocks, wet, glow, wind, timber as frameOf, muck } from './places/craft.js'
+import { Frame, stocks, wet, glow, wind, timber as frameOf, muck, flatUV } from './places/craft.js'
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
@@ -85,12 +85,12 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
   const repeat = {
     oak: [2.2, 0.84],
     plaster: [3.7, 3.12],
-    tile: [2.33, 1.97],
+    tile: [2.1, 1.5],
     brick: [2.24, 1.39],
     glass: [1.1, 1.34],
     light: [1.1, 1.34],
     lattice: [0.62, 0.62],
-    stone: [2.48, 1.95],
+    stone: [1.96, 1.54],
     canvas: [0.54, 0.45],
   }
   // While a hanging sign is being made, its parts go to a batch of its
@@ -105,6 +105,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       n = unit(cross(u, v))
     color.set(col)
     const scale = repeat[mat] || [1, 1]
+    if (!uv && ['plaster', 'tile', 'brick', 'stone'].includes(mat)) uv = flatUV(a, b, c, d, scale)
     const flip = mat === 'oak' && hypot(...v) > hypot(...u)
     const uw = hypot(...u) / scale[flip ? 1 : 0],
       vh = hypot(...v) / scale[flip ? 0 : 1]
@@ -1179,7 +1180,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       float edge=max(x-3.,0.)*lane;
       float ao=1.-smoothstep(.1,2.1,edge)*.23;
       float wear=clamp((mud-.56)*2.4+.33*rut+.18*lane*(1.-smoothstep(.2,1.77,x)),.0,1.);
-      vec2 st=p*vec2(.416,.444)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
+      vec2 st=p*vec2(.5,.47)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
       vec3 stones=texture2D(map,st).rgb;
       vec3 earth=texture2D(silt,p*.42).rgb*vec3(.42,.31,.24)*(.76+.5*grain.g);
       vec3 crown=texture2D(relief,st).rgb;

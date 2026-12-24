@@ -9,6 +9,7 @@ import { camera } from './camera.js'
 import { voice, say, inRose } from './panels.js'
 import { paused } from './front.js'
 import { afterFrame } from './warm.js'
+import { photographsPending } from '../world/photographs.js'
 import { nearby } from './interact.js'
 import { tips } from './pointer.js'
 import { indoors } from './crowd.js'
@@ -172,7 +173,8 @@ function render(now) {
   if (!params.has('check') || !window.skipDrawing)
     picture(dt)
   afterFrame()
-  if (!G.ready && ++frames >= 2) {
+  // A check steps the game itself, so it waits here for the photographs.
+  if (!G.ready && ++frames >= 2 && !photographsPending()) {
     G.ready = true
     $('start').style.opacity = '0'
     // The menu has the title too, so the loading one does not fade over it.

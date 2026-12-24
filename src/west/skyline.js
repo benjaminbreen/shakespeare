@@ -5,6 +5,7 @@
 // so a house does not change colour or go flat as it comes into range.
 import { Color, DoubleSide, MeshLambertMaterial } from 'three'
 import { paneSample } from '../places/glazing.js'
+import { lift } from '../world/photographs.js'
 import { Frame, candle, glow, wet, lie, stocks, scale, wallWeather, roofWeather } from '../places/craft.js'
 
 // Anything without a swatch keeps a flat average of its near material.
@@ -79,7 +80,7 @@ export function skylineMaterial() {
             : band < 2.5 ? textureGrad(tilesMap, swatchUV, sx, sy).rgb
             : band < 3.5 ? brickTone(textureGrad(brickMap, swatchUV, sx, sy).rgb)
             : band < 4.5 ? textureGrad(stoneMap, swatchUV, sx, sy).rgb
-            : band < 5.5 ? textureGrad(woodMap, swatchUV, sx, sy).rgb
+            : band < 5.5 ? textureGrad(woodMap, swatchUV, sx, sy).rgb * ${lift.wood.toFixed(1)}
             : band < 6.5 ? textureGrad(strawMap, swatchUV, sx, sy).rgb
             : textureGrad(shinglesMap, swatchUV, sx, sy).rgb;
           diffuseColor.rgb *= swatch;

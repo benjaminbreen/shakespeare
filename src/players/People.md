@@ -79,6 +79,10 @@ A hand leaves its place to make a point in talk and goes back afterwards. A hand
 
 The shaders are in `surface.js`, `likeness.js` and `players.js`. On skin, sunlight goes a little way past the edge of the shade and reddens there. Folds gather at the joints and hang down the cloth between them. Wool shows its nap before its weave, because most broadcloth was fulled and shorn. Hair shines in bands across the strands. The bright edge on the sunny side of a figure goes out in the shade of a house (see "Light between the houses" in `src/world/README.md`).
 
+The cloth itself comes from photographs (`fabric.js`, and `scripts/surfaces/README.md` for the sources). One stack of eight pictures holds broadcloth, velvet, linen, leather, knitting, a damask and two sheets of folds, and the shader picks by the `kind` of each piece. The same shader dresses Will, the people near him and the crowd.
+
+Half of those who wear velvet have it figured, with a pomegranate in a net of pointed ovals. That is the commonest type on the Italian and Spanish velvets and damasks of the sixteenth century. The figure was drawn for the game after the general type and does not copy one surviving piece. The share of half is a guess. Whether a person has it follows from their `wear`, so it is the same near and far.
+
 ## Carried things and trade poses
 
 Two systems can put something in a person's hands, so a caller placing people in the street has to choose one for each person.

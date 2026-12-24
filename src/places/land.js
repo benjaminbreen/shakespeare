@@ -150,7 +150,7 @@ export function earth(group, style, seed) {
      float stone=max(gully,smoothstep(.07,.99,scheme.g+roughness*1.51-.91-.21*scheme.b));
      float occlusion=clamp(1.-scheme.b*.82,.25,1.);
      vec3 earth=texture2D(map,p*.34+scatter*.016).rgb;
-     vec2 stoneUV=p*vec2(.399,.376)+scatter*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
+     vec2 stoneUV=p*vec2(.5,.47)+scatter*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
      // The kennel is laid with smaller stones running along it.
      stoneUV=mix(stoneUV,stoneUV.yx*1.8+.37,step(.5,kennel));
      vec3 pebbles=texture2D(pave,stoneUV).rgb;
