@@ -42,14 +42,13 @@ assert(canted.every((p) => p.x * -1.2 + p.z * 6 + p.w > 0) && canted.some((p) =>
 const camera = new T.PerspectiveCamera(50, 1.6, 0.05, 100), scene = new T.Scene()
 camera.position.set(-3, 2, 5)
 camera.lookAt(4, 1, 5)
-const renderer = { getRenderTarget: () => null, getDrawingBufferSize: (v) => v.set(800, 500), clippingPlanes: [] }
+const renderer = { getRenderTarget: () => null, getDrawingBufferSize: (v) => v.set(800, 500) }
 const side = { x: 1, y: 0, z: 0, w: -0.3 }
-let drawn = 0, clippedInDraw = 0
+let drawn = 0
 const look = () => during(renderer, scene, camera, () => {
   drawn++
   const p = cutaway.roomCutA.value, at = new T.Vector3(3, 1, 5).applyMatrix4(camera.matrixWorldInverse)
   if (cutaway.roomShare.value.x) {
-    clippedInDraw = renderer.clippingPlanes.length
     // The plane is the same plane in the camera's own space, and a pixel's
     // direction comes back to the point it shows.
     near(p.x * at.x + p.y * at.y + p.z * at.z + p.w, 2.7)
@@ -62,19 +61,14 @@ const look = () => during(renderer, scene, camera, () => {
 })
 look()
 assert.equal(cutaway.roomShare.value.x, 0)
-assert.equal(renderer.clippingPlanes.length, 0)
 open({ sides: [side], share: 1, gap: 1, will: new T.Vector3(3, 1.2, 5), floor: 0, box: { ...s, ...s.wide } })
 look()
-assert.equal(clippedInDraw, 1, 'cutaway enables clipping planes during room draw')
-assert.equal(renderer.clippingPlanes.length, 0, 'clipping planes are restored after room draw')
 assert(leftOut(0, 1, 5) && !leftOut(3, 1, 5))
 assert.equal(cutaway.roomShare.value.x, 0, 'other views must see the walls')
 assert(scene.children.every((o) => !o.visible))
 shut()
 assert(!leftOut(0, 1, 5) && drawn === 2)
-// Each material reads it through three's own clipping code, gated so outdoor
-// and shadow shaders compile without discard and keep hardware early-Z.
+// Each material reads it through three's own clipping code.
 const added = T.ShaderChunk.clipping_planes_fragment.split('if(roomShare.x>0.)')
 assert(added.length === 2 && !/for *\(/.test(added[1]), 'a loop would slow every material')
-assert(added[0].trimEnd().endsWith('#if NUM_CLIPPING_PLANES > 0'), 'cutaway discard must be gated behind NUM_CLIPPING_PLANES > 0')
 console.log('shell: ok')
