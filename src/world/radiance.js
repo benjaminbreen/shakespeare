@@ -182,6 +182,17 @@ if(lampSum.x>0.) reflectedLight.directDiffuse+=lampsOn(airAt+airFace*.012,geomet
 				irradiance += dome;
 			}`,
   )
+  // The small picture of the sky in river.js is for shine on metal and glass.
+  // The dome above already lights cloth and skin from the sky, less what the
+  // houses hide. Lit by both, people stand out pale against the paving. The
+  // shine is cut off by the houses as well.
+  swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal );', '')
+  swap(
+    'lights_fragment_maps',
+    'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
+    `radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+		if(airFelt>0.) radiance*=mix(1.,clamp(airOpen.w+2.*dot(airOpen.xyz,airNormal),0.,1.),airFelt);`,
+  )
   // Haze lit from behind is bright and warm, and with the sun at Will's back
   // it is cooler and thinner. Every material with fog takes this up.
   chunk.fog_pars_vertex = chunk.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vFogRay;')

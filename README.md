@@ -115,7 +115,7 @@ The streets, their falls and the named buildings stand where [the route notes](s
 
 ## Will at home
 
-Open `release/Will at Home.html`, press **J** on a London walk, or use **Travel → St Helen’s**. At the start press **E** to examine the evidence for the lodging. Choose **Find the green door** and press **E** again to go upstairs. The door stands in for the stairs. The church is seen from outside. Walk south down Bishopsgate Street to enter Crosby Place.
+Open `release/Will at Home.html`, press **J** twice on a London walk, or use **Travel → St Helen’s**. At the start press **E** to examine the evidence for the lodging. Choose **Find the green door** and press **E** again to go upstairs. The door stands in for the stairs. The church is seen from outside. Walk south down Bishopsgate Street to enter Crosby Place.
 
 ![Great St Helen’s with the lodging on the left](<release/Great St Helens.jpg>)
 
@@ -155,7 +155,7 @@ Once the goods are in hand, get out of sight and put five paces between you and 
 
 People know only what they saw or were told. A stranger remembers Will’s hat and coat, so change one of them out of sight. Anyone who has met him knows his face. A theft from a person brings the constable, who goes to the spot, asks, and follows the way people point. Walk with a crowd, turn a corner unseen, take a boat or leave the ward. If he takes you, give the goods back, pay, ask a friend to speak for you, run, or lose three hours. Kindnesses are remembered in the same way. See [how trouble works](src/town/trouble.md).
 
-Goods sell for the price shown. Check the purse with **I**. Letters and manuscripts go into the Notebook with the overheard lines. Press **N** to read them or **J** to return to St Helen’s and copy them into a draft. A second copy sells for 2d.
+Goods sell for the price shown. Check the purse with **I**. Letters and manuscripts go into the Notebook with the overheard lines. Press **N** to read them or **J** twice to return to St Helen’s and copy them into a draft. A second copy sells for 2d.
 
 ### The Magpie
 
@@ -354,7 +354,7 @@ Both the original game and the Cheapside start include all the walks. Press **G*
 | 8 | Spital Fields, weaver and bakehouse |
 | 9 | Stoke Newington, alehouse and dairy |
 | 0 | Shacklewell, dairy and bakehouse |
-| J | St Helen’s, Will’s room, churchyard and Bishopsgate |
+| J, twice | St Helen’s, Will’s room, churchyard and Bishopsgate |
 | T | Daylight, sundown, moonlight |
 | B | Clear weather, mist, rain |
 
@@ -362,7 +362,7 @@ Both the original game and the Cheapside start include all the walks. Press **G*
 
 ## The Rose
 
-Open `/rose.html` or press R while exploring Bankside. The southern end of the lane also offers the trip. From the game the Rose opens over the street in the same page, and Controls (**H**) → Return goes back to where Will stood. From Character Lab use Files → Visit the Rose as this figure. `/rose.html` is the same theatre as a page of its own. Links between pages need the HTML files to stay together. If a browser has an older copy of the game open, reload that tab to get the new route.
+Open `/rose.html` or press R twice while exploring Bankside. The southern end of the lane also offers the trip. From the game the Rose opens over the street in the same page, and Controls (**H**) → Return goes back to where Will stood. From Character Lab use Files → Visit the Rose as this figure. `/rose.html` is the same theatre as a page of its own. Links between pages need the HTML files to stay together. If a browser has an older copy of the game open, reload that tab to get the new route.
 
 [Check the sources](Rose-records.md) · [Download the measurement register](<release/Rose measurements.csv>)
 
@@ -471,7 +471,8 @@ At the end of the pier, ask for a wherry. The boat carries you to a second landi
 | E | Talk, read, board or skip to the landing |
 | T | Cycle afternoon, sunset and moonlight |
 | M | Mute or resume sound |
-| H or Esc | Guide, historical sources and graphics setting |
+| Esc or P | Pause and saved games |
+| H | Guide, historical sources and graphics setting |
 | F | Observe what glows, or stop and listen |
 | \\ | Hide or restore the interface |
 | 1–6 | Lane, inn, pier, bridge view, reverse view, Will’s portrait |

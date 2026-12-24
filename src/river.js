@@ -205,8 +205,9 @@ export function day(scene, renderer) {
   const reflected = new T.WebGLRenderTarget(832, 480)
   const mirror = new T.PerspectiveCamera(), lastLens = new T.Matrix4()
   mirror.userData.mirror = true
-  // Procedural sky/ground IBL for PBR metals and props. Re-baked only when
-  // the sky shifts enough to show, and skipped in light quality.
+  // A small picture of the sky and the ground for metal and glass to reflect.
+  // It is painted again only when the sky has changed enough to show, and
+  // left out in light quality. radiance.js keeps it from lighting anything else.
   let pmrem = null, envRT = null
   const envState = { dusk: -1, moon: -1, closed: -1, inside: -1 }
   const envU = {
