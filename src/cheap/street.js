@@ -842,6 +842,9 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
     openView: people.openView,
     leftOut: people.leftOut,
     attend: people.attend,
+    get addressed() {
+      return people.addressed
+    },
     admit: people.admit,
     dismiss: people.dismiss,
     stands: people.stands,

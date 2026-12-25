@@ -310,7 +310,11 @@ function portableLedger(raw) {
     alts: optional(list(text, 4)),
     stage: optional(text),
   })
-  const actor = choose('constable', 'alice', 'burbage', 'ned', 'bess', 'hal', 'kit', 'anne')
+  // The company, and anybody of the town who has joined it (src/town/feelings.js).
+  const actor = (v) => {
+    requireField(['constable', 'alice', 'burbage', 'ned', 'bess', 'hal', 'kit', 'anne'].includes(v) || /^friend-[a-z0-9]{1,8}$/.test(v))
+    return v
+  }
   const role = record({ name: text, motive: text })
   const improv = record({ id, title: text, text, speaker, gesture, kept: bool, adopted: bool })
   const scene = record({

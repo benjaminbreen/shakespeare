@@ -13,7 +13,7 @@ import { random } from './players/random.js'
 import { hideContacts } from './players/contacts.js'
 import { followThrough } from './players/drape.js'
 import { bindStrap, fitStrap } from './players/satchel.js'
-import { gesture, mouthing } from './players/speech.js'
+import { gesture, lifts, mouthing } from './players/speech.js'
 import {
   aimShoe, arcTime, bearing, bendLeg, hipJoint, lower, pelvis, restingHeading, restingLead, restingStance,
   heelLift, stepWidth, strideHeight, swingPitch, swingReach, toePitch,
@@ -1337,6 +1337,9 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
       speakingSince = undefined
       speech = 0
     }
+    // With written words the hands follow them, and a trade leaves them alone
+    // (town/trade.js).
+    self.scripted = !!line
     rowing = lerp(rowing, +(action === 'row'), f)
     gait = lerp(gait, walking ? min(1, speed / 0.85) * T.MathUtils.smoothstep(speed, 0.025, 0.23) : 0, f)
     pace = lerp(pace, walking ? speed : 0, f)
@@ -1360,16 +1363,16 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
     // Let the gestures follow the words. In an unscripted conversation
     // each speaker has a different tempo and a favourite hand.
     const elapsed = (t - (speakingSince ?? t)) * traits.tempo
-    const interval = 1.63 + 0.66 * traits.reserve
+    const interval = 3 + 1.1 * traits.reserve
     const accent = said?.accent ?? Math.floor(elapsed / interval)
-    const beat = speech ? gesture(said?.time ?? (elapsed % interval) - 0.54) : quiet
+    const beat = speech ? gesture(said?.time ?? (elapsed % interval) - lifts) : quiet
     const aside = accent % 3 === 1
     const lead = aside ? -preferredHand : preferredHand
     const speaking = beat.lift * speech * (1 - 0.21 * traits.reserve) * (1 - 0.84 * gait)
     const talk = beat.nod * speech
     const smile = (actor ? 0.25 : will ? 0.16 : 0.07) + 0.21 * speaking
     const still = (1 - gait) * (1 - seated)
-    const handSay = (d) => (d === lead ? 1 : 0.12 + 0.17 * (1 - traits.reserve))
+    const handSay = (d) => (d === lead ? 1 : 0.05 + 0.09 * (1 - traits.reserve))
     const rest = S.figures.armRest,
       armOut = armOutAt(rest),
       tuck = max(0, 1 - rest) * (1 - seated) * (1 - rowing)

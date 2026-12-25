@@ -15,6 +15,7 @@ import { releaseStick } from './input.js'
 import { restyle } from './camera.js'
 import { say } from './notices.js'
 import { here, ownWords, said, someone } from './speaking.js'
+import { courted, goodwill, standing } from './goodwill.js'
 export { say }
 
 export const guide = $('panel')
@@ -89,14 +90,32 @@ export function display(type, label, title, body, buttons = []) {
     said(id, spoken.text, chosen)
     const words = [...guide.querySelectorAll('p')].find((p) => p.textContent.includes(line[0]))
     const notes = [...guide.querySelectorAll('p.aside')].map((p) => p.textContent)
+    const s = courted()
+    // How they stand towards Will, in a line of its own when it is worth saying.
+    const mood = Object.assign(document.createElement('p'), { className: 'aside' })
+    const show = (text) => {
+      if (text) {
+        words.textContent = '“' + text + '”'
+        spoken = { text }
+      }
+      kind?.offer()
+      mood.textContent = standing(s)
+      mood.hidden = !mood.textContent
+    }
+    const kind = words && s && goodwill(s, (says, by) => {
+      said(id, says, by)
+      show(says)
+    })
     blank = words && ownWords({
       id,
       about: () => ({ ...someone(title, label, notes), where: here() }),
-      answered(text) {
-        words.textContent = '“' + text + '”'
-        spoken = { text }
-      },
+      answered: show,
     })
+    if (kind) {
+      words.after(mood)
+      show()
+      guide.insertBefore(kind, guide.lastElementChild)
+    }
     // Leaving stays last.
     if (blank) guide.insertBefore(blank, guide.lastElementChild)
   }

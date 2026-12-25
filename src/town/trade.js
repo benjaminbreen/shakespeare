@@ -2,7 +2,7 @@ import * as T from 'three'
 import { wares } from './wares.js'
 import { hold, support } from '../play/propModels.js'
 
-const { sin, cos, PI, abs, max, min, exp } = Math
+const { sin, cos, PI, abs, max, min, exp, floor } = Math
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b)
 const v = (...xyz) => new T.Vector3(...xyz)
@@ -52,7 +52,7 @@ function faceCue(job, slot, sings) {
       case 'talk':
         return {
           jaw: syllable * 0.79,
-          brow: 1.03 * animated - 0.41,
+          brow: 0.42 + 0.4 * sin(beat * 1.1),
           smile: 0.34 * cos(glance) + 0.33,
           gaze: eye,
         }
@@ -146,6 +146,14 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     alarmPhase = action === 'startle' ? phase : alarmPhase + dt
     const stoop = 0.5 - 0.5 * cos(min(bowPhase * 4.3, PI * 2))
     const nod = sin(age * 6.35)
+    // Talking, one hand is raised for a word, held a moment and let down, and
+    // both are quiet before the next: a gesture every five seconds or so. When
+    // the words are written the hands follow them instead (players.js).
+    const spoke = floor(age / 4.9), into = age - 4.9 * spoke, chance = abs(sin(spoke * 12.99 + slot * 7.23) * 43758.5) % 1
+    const raised = chance < 0.2 ? 0 : smooth(into, 0.25, 1.15) * (1 - smooth(into, 2.1, 3.4))
+    const tell = actor.scripted ? 0 : talk * raised
+    // Somebody listening nods twice now and then.
+    const agrees = smooth(sin(age * 0.83 + slot), 0.86, 0.97) * nod
     const emphasis = scold * (0.914 + 0.086 * beat)
     const alarm = startle * (0.707 + 0.293 * exp(-alarmPhase * 1.87))
     const sign = side < 0 ? -1 : 1
@@ -155,6 +163,8 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
     // stands with them folded before her and looks about. Held out in
     // front, as for goods, the empty hands worked at the air.
     const empty = !cargo || (!loaded && grip < 0.001)
+    // Mostly the same hand. One with goods in the other has only the one.
+    const teller = empty && chance > 0.8 ? -air : air
     const spell = smooth(sin(age * 0.47 + 1.7 * slot), 0.15, 0.7)
     const rub = spell * sin(age * 7.6)
     // Move the parcel out to the recipient before opening the hands.
@@ -174,11 +184,11 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       0.08 * laugh * (1 + beat) +
       bow * (0.18 + 0.39 * stoop) -
       0.076 * call +
-      0.04 * talk * beat +
+      0.02 * tell +
       0.218 * pass - (drag ? 0.057 * w * grip : 0)
     spine.rotation.y +=
       work * (sweep ? 0.31 * sweepArc : empty ? 0.05 * sway : 0.147 * sway) +
-      air * (0.095 * talk * beat - 0.159 * point + 0.15 * listen + 0.122 * alarm) +
+      air * (0.05 * tell - 0.159 * point + 0.15 * listen + 0.122 * alarm) +
       (loaded && single ? 0.078 * hand * w : 0)
     spine.rotation.z +=
       -0.064 * work * sway +
@@ -190,11 +200,11 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       (sings ? 0.047 * chant * sin(age * 3.8) : 0)
     head.rotation.x +=
       work * (sweep ? 0.204 : empty ? 0.03 + 0.2 * spell : 0.248) +
-      0.075 * listen * nod +
+      0.06 * listen * agrees +
       0.061 * emphasis -
       0.156 * alarm -
       0.108 * call +
-      0.075 * talk * nod +
+      0.035 * tell +
       bow * 0.161 * stoop +
       laugh * (-0.232 + 0.088 * flutter) -
       0.077 * point - 0.115 * pass
@@ -241,13 +251,13 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
           -1.12,
         )
       pose(
-        talk * h,
-        0.229 + 0.081 * sway,
-        0.252 + 0.102 * beat,
-        0.38 + 0.052 * beat,
-        1.64 + 0.5 * beat,
+        d === teller ? tell : 0,
+        0.236,
+        0.21 + 0.06 * raised,
+        0.35 + 0.02 * raised,
+        1.72,
         0.152,
-        0.85 + 0.47 * nod,
+        0.7 + 0.35 * raised,
       )
       pose(
         point,
@@ -353,7 +363,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
             1.32,
             -0.864,
             0,
-            grip * clamp(1 - call - point - scold - talk - startle),
+            grip * clamp(1 - call - point - scold - tell - startle),
           )
         }
       }
@@ -407,7 +417,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       }
       return
     }
-    const show = work * offer + 0.62 * call + 0.4 * talk
+    const show = work * offer + 0.62 * call + 0.25 * tell
     const lift = drag ? 0.084 * show + 0.066 * hit : 0.121 * show + 0.091 * hit
     cargo.position.set(
       0.023 * sway - 0.019 * air * show - 0.018 * swayStep,
@@ -419,7 +429,7 @@ export function business(actor, job = 'local', slot = actor.profile.slot, style 
       0.112 * sway * show + yaw,
       0.027 * beat + 0.091 * hit * air + roll,
     )
-    const free = clamp(call + point + talk + scold + bow + startle + laugh) * (!drag ? 1 : 0)
+    const free = clamp(call + point + tell + scold + bow + startle + laugh) * (!drag ? 1 : 0)
     cargo.position.x -= air * 0.069 * free
     for (const l of limbs) {
       const d = l.d

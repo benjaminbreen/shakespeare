@@ -71,6 +71,15 @@ const players = {
   anne: [12, 0.87, { colors: schemes('gown')[1] }],
 }
 
+// People of the town who have joined (src/town/feelings.js), as they were
+// dressed when they were asked.
+export function enlist(joined = []) {
+  for (const { id, name, skill, rating, spirit, look } of joined) {
+    if (players[id]) continue
+    players[id] = [null, spirit, look]
+    cast.push({ id, name, skill, rating })
+  }
+}
 const ownClothes = (id) => ({ ...roll[players[id][0]], ...players[id][2] })
 // `wears` is a costume, or null for their own clothes, and what the scene will put
 // on them besides, for which the head or the shoulders are left bare.

@@ -21,6 +21,8 @@ Will is always on the town of the place he is in (`G.town`, and his own record `
 - [drops.js](drops.js) holds what people and animals let fall. See [the notes on things](../things/README.md).
 - Will's satchel is moved by [satchel.js](../players/satchel.js). How wet he is, is kept in [wet.js](../players/wet.js), and the drops and damp ground are drawn by [drips.js](../play/drips.js). The drying times are the game's own.
 - [memory.js](memory.js) stores what the people of Bankside and the generated streets remember about Will.
+- [nature.js](nature.js) works out what somebody is like from who they are: five traits from 0 to 1 (`open`, `careful`, `lively`, `kind`, `uneasy`). They are the same at every meeting and are not saved.
+- [feelings.js](feelings.js) keeps how each person feels about Will, from -100 to 100. It adds up favours, wrongs, the deeds of his they know of, and what has passed between them in talk. From that and their nature it decides who comes to hear a play and who joins the company.
 - [deeds.js](deeds.js), [word.js](word.js) and [search.js](search.js) keep what Will has been seen to do, how word of it spreads and the constable's search. See [how trouble works](trouble.md).
 - [trade.js](trade.js) and [wares.js](wares.js) give a figure its work pose and the goods it carries, by job.
 
@@ -155,7 +157,7 @@ town({
 
 ## What comes back
 
-- `run(dt, input, mode)` advances one frame with Will on foot. In `mode` 'speech', the person Will is talking to turns to him.
+- `run(dt, input, mode)` advances one frame with Will on foot. In `mode` 'speech', the person Will is talking to turns to him, and the street goes on behind them at `input.pace` of its usual speed. With no pace it stands still.
 - `apart(dt, eye)` advances one frame while Will is elsewhere, drawn as seen from `eye`.
 - `leave(on)` marks that Will has gone elsewhere or returned. While he is away no one gives way to him.
 - `aboard(on)` takes Will out of the place for a ride and puts him back; the place goes on through `apart`.

@@ -1,4 +1,4 @@
-import { cast, createStage } from './company.js'
+import { cast, createStage, enlist } from './company.js'
 import { acts, direct, doors, marks as places, poses, readStage, thingNames, writeStage } from './staging.js'
 import { uid } from './ledger.js'
 import { marks, rankNames, tier } from './inspirations.js'
@@ -97,6 +97,8 @@ const style = `
 .wl-run .r-appeal {margin-top:auto; display:grid; gap:.28rem; padding-top:.6rem; border-top:1px solid var(--rule)}
 .wl-run .r-appeal strong {font-size:1.45rem; font-weight:400; color:var(--gold)}
 .wl-run .r-appeal strong small{font-size:1rem}
+.wl-run .r-yard {border-top:1px solid var(--rule); padding-top:.5rem; margin-top:.3rem; max-height:14rem; overflow:auto}
+.wl-run .r-yard p {margin:.2rem 0}
 .wl-run .r-rare {flex-basis:100%;font-size:1rem;overflow-wrap:anywhere}
 .wl-run .r-rare summary {cursor:pointer;color:var(--gold);padding:.4rem 0}
 .wl-run .r-rare ul {list-style:none;padding:0;margin:0;max-height:12rem;overflow:auto}
@@ -174,7 +176,8 @@ const style = `
 }
 `
 
-export function rehearse({ root, state, scene, play, collect, spend, change, edit, save }) {
+export function rehearse({ root, state, scene, play, collect, spend, change, edit, save, house }) {
+  enlist(house?.company())
   const panel = document.createElement('section')
   const known = airs(state.book)
   const choices = { ...gestures }
@@ -211,6 +214,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
           <span class="r-label">Audience appeal</span>
           <strong></strong>
           <dl class="r-parts r-basis"></dl>
+          <div class="r-yard" aria-live="polite" hidden></div>
           <details class="r-rare" hidden><summary></summary><ul></ul></details>
         </div>
       </aside>
@@ -293,6 +297,15 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
        </li>`,
         )
         .join('')
+  }
+  // Those Will asked to come. They hear the next full take, and say what
+  // they thought of it.
+  function yard(told) {
+    const box = $('.r-yard'), names = house?.coming() || []
+    box.hidden = !told?.length && !names.length
+    box.innerHTML = box.hidden ? '' : '<span class="r-label">In the yard</span>' + (told?.length
+      ? told.map((p) => `<p>${esc(p.name)}: “${esc(p.says)}”</p>`).join('')
+      : `<p>${esc(names.join(', '))}</p>`)
   }
   function improv() {
     const pick = scene.improv
@@ -559,7 +572,9 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     mode = 'finished'
     scene.takes = takes() + 1
     scene.improv = invention(scene)
+    const told = house?.played(scoreScene(state.book, state.plays, play, scene, [player(0), player(1)]).total)
     if (spend(15) || dead) return
+    yard(told)
     const pick = scene.improv
     // Everyone has gone in, and one of them comes back out through the hangings.
     const more = { ...pick, stage: 'enter curtain, front, stay / stay' }
@@ -755,6 +770,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   assign()
   script()
   improv()
+  yard()
   reset()
   document.addEventListener('visibilitychange', onHide)
   return () => {

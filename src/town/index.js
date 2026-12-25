@@ -515,7 +515,8 @@ export function town(spec) {
     if (f.books) f.books.visible = !(mask & BOOKS)
   }
   // A frame with Will on foot here. `mode` is set while a panel is open;
-  // in 'speech' the person Will is talking to turns to him and talks.
+  // in 'speech' the person Will is talking to turns to him and talks, and
+  // the street goes on behind them at `input.pace` of its usual speed.
   function run(dt, input, mode) {
     uiTime += dt
     settle()
@@ -554,6 +555,7 @@ export function town(spec) {
           farPeople(onStreet, will, sim.clock + acc, within, { view, also: filled?.people })
         }
       }
+      if (mode === 'speech' && input.pace) goOn(dt * input.pace)
       return
     }
     if (focus) {
@@ -602,6 +604,24 @@ export function town(spec) {
     drawFar(dt, will)
     between(dt)
   }
+  // The street behind a talk. Will and the person he is talking to keep
+  // their places and are posed by `run`, on a clock of their own.
+  function goOn(dt) {
+    acc += dt
+    let steps = 0
+    const both = (focus ? [will, focus] : [will]).map((s) => [s, s.x, s.z, s.angle])
+    while (acc >= DT) {
+      acc -= DT
+      steps++
+      if (focus) focus.stay = sim.clock + 1.23
+      world.step({ x: 0, z: 0, drive: moves.drive, impacts: props.impacts, time: sim.clock })
+      for (const [s, x, z, angle] of both) Object.assign(s, { x, z, angle, vx: 0, vz: 0, speed: 0 })
+      drops.step(DT)
+      if (acc < DT) townsfolk(will, steps)
+    }
+    if (steps) around(steps, will, false)
+    drawFar(dt, will)
+  }
   // One step of the people, drawn by how far each is from `eye`: Will,
   // or the boat he is watching from.
   function townsfolk(eye, steps = 1) {
@@ -623,6 +643,7 @@ export function town(spec) {
     for (const s of onStreet) {
       const d = distance(s, eye)
       const f = figures[s.index]
+      if (f && s === focus) continue
       const reach = kept(s) ? favouredAt : within
       if (!f && !s.off && d < reach + 2 && d < nextAt && (kept(s) || !(d > 3 && parting(s, eye, d)))) {
         next = s
@@ -803,6 +824,16 @@ export function town(spec) {
     Object.assign(view, { x: cam.position.x, y: cam.position.y - (heightAt?.(cam.position.x, cam.position.z) || 0), z: cam.position.z, dx: -e[8] / flat, dz: -e[10] / flat, known: true })
     const shown = !mode && !hidden
     aim(shown)
+    // In a talk nobody walks between the camera and the speaker.
+    const talking = mode === 'speech' && focus
+    if (!!talking !== !!talkView) leaveOut((talkView = talking ? {} : null) ? crossing : closeUp ? barred : null)
+    if (talking) {
+      Object.assign(talkView, { eye: { x: cam.position.x, z: cam.position.z }, to: { x: focus.x, z: focus.z }, half: 0.34, keep: [focus], deep: -0.2 })
+      for (const a of onStreet) {
+        const f = figures[a.index]
+        if (f && a !== focus) f.actor.root.visible = !!a.close && !!f.body.feet && !crossing(a) && (!scene.shown || scene.shown(a, will))
+      }
+    }
     if (mode) return null
     const s = world.caption()
     if (s && !will.away && !voiced.has(s.speech)) {
@@ -832,6 +863,8 @@ export function town(spec) {
   // the camera and what it looks at is left out of the picture.
   let closeUp = null
   const barred = (a) => inTheWay(a, closeUp)
+  let talkView = null
+  const crossing = (a) => inTheWay(a, talkView)
   function inTheWay(a, { eye, to, half, keep, wide = 0, deep = -0.42 }) {
     if (keep?.includes(a)) return false
     const dx = to.x - eye.x, dz = to.z - eye.z, d = hypot(dx, dz) || 1

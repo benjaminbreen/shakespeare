@@ -53,6 +53,8 @@ Things with a thought in them glow: a snail, a sheep, a man’s torn glove, the 
 
 An idea is Common, Distinctive or Brilliant. **F** is the only key that collects one. The screen names one key at a time, for whatever is nearest. A brilliant one comes with the line of Shakespeare’s it might have become. A thing or a talk that gave less than its best can be tried again another time. Better ideas do more for a scene in rehearsal.
 
+Everybody has a temper of their own, and an opinion of Will. It rises with kind words, favours and good deeds they see or hear of, and falls with rudeness, shoves and thefts. One reply in a conversation changes with it. First Will can say something kind, which counts once a day. Someone who likes him well enough can be asked to hear his play at the Rose. They sit in on the next full take, say what they thought of it, and think better or worse of him. Someone who has heard two of his plays and is fond of him can be asked to join the company, and is then on the list of players at the Rose. Many refuse.
+
 Will’s ideas, the street cries and some of the talk are spoken aloud when sound is on. Most talk was reworded in December 2026 and is silent until it is recorded again. Turn the voices off with **Spoken voices** under **Settings → Interface**, or in the guide (**H**). The voices are synthetic. They are heard on the web version, and the offline pages show the words only. See [how ideas work](src/ideas/README.md) and [how the voices were made](scripts/audio/README.md).
 
 ## Title, saved games and the clock

@@ -8,7 +8,7 @@ import { initial, packText, readLedger } from '../../src/writing/ledger.js'
 import { isShakespeare } from '../../src/writing/parts.js'
 import { accept, brief, rules, shape } from '../../src/writing/revise.js'
 import { direct, readStage } from '../../src/writing/staging.js'
-import { answerShape, heardBack, longest, manner, typed } from '../../src/writing/talk.js'
+import { answerShape, heardBack, landed, longest, manner, typed } from '../../src/writing/talk.js'
 
 const swan = { id: 'look-swan-0-0', kind: 'observation', title: 'The swan: a son at a deathbed', text: '“I am the cygnet to this pale faint swan, who chants a doleful hymn to his own death.”', rarity: 'special', tags: ['death'] }
 const cat = { id: 'look-cat-0-1', kind: 'observation', title: 'The cat: a buyer at a stall', text: 'A buyer at a stall. He will come back tomorrow, when it is gone.', rarity: 'rare', tags: [] }
@@ -157,6 +157,9 @@ assert.deepEqual(asked[1].body.output_config.format.schema, answerShape)
 assert.deepEqual(JSON.parse(asked[1].body.messages[0].content), talk)
 assert.equal(heardBack('{"says":"“I know not, he\'s gone.”"}'), 'I know not, he’s gone.')
 for (const junk of ['', 'I know not', '{}', '{"says":3}', '{"says":"<b>No</b>"}']) assert.equal(heardBack(junk), '')
+// How his words left them, and nothing that was not asked for.
+assert.deepEqual(landed('{"says":"I will come.","took":"better","asked":"play"}'), { took: 'better', asked: 'play' })
+for (const junk of ['', '{}', '{"took":"delighted","asked":"money"}']) assert.deepEqual(landed(junk), { took: 'same', asked: '' })
 assert.equal(typed('  how   much\n').length, 8)
 assert.equal(typed('x'.repeat(900)).length, longest)
 assert.equal((await knock({ method: 'POST', body: 'x'.repeat(30000) })).code, 502)

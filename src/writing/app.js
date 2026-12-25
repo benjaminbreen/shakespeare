@@ -1400,6 +1400,7 @@ export function installWriting(host) {
           save,
           change,
           edit: revise,
+          house: host.house,
         })
       else dest.innerHTML = empty()
     }

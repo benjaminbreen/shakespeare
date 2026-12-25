@@ -7,7 +7,7 @@
 //
 // It works the same in every place. The great houses and the Magpie keep
 // their own guards. What is seen there is written down, and no more.
-import { deeds, lookOf, same, ofTheft, thingOf, clothes, hasMet, inStreet, spot, streetOf } from '../town/deeds.js'
+import { deeds, lookOf, same, ofTheft, thingOf, clothes, hasMet, inStreet, spot, streetOf, told } from '../town/deeds.js'
 import { search } from '../town/search.js'
 import { strength } from '../town/word.js'
 import { travellers } from '../town/journeys.js'
@@ -699,6 +699,12 @@ export function trouble(g) {
     crate,
     // What this person thinks of him: below nothing is bad.
     liked: (s) => (world && known.list.length ? regard(s).sum : 0),
+    // The deed of his that weighs most with them, told as they would tell it.
+    knows(s) {
+      if (!world || !known.list.length) return ''
+      const { bad, good } = regard(s), most = (bad?.s || 0) >= (good?.s || 0) ? bad : good
+      return most ? told(most.deed).replace(/^Did you \w+\? /, '') : ''
+    },
     tell,
     refuses: (s) => !!(s && world?.snub?.(s)),
     // Whether this person keeps a hand on their purse.

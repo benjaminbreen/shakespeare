@@ -4,6 +4,7 @@
 import { answerTo, writer, writers } from '../writing/connect.js'
 import { longest, typed } from '../writing/talk.js'
 import { clock } from '../world/clock.js'
+import { courted, heart, took } from './goodwill.js'
 import { G, $ } from './session.js'
 
 let helpers = []
@@ -48,6 +49,7 @@ export function someone(name, trade, notes = []) {
         : 'A man not yet thirty, decently dressed, whom they do not know by name',
     before:
       wrong > favour ? 'He has done them some wrong, and they bear him a grudge.' : favour ? 'He has done them a good turn.' : visits > 1 ? 'They have passed a word or two before this.' : 'Nothing. They have not met before.',
+    ...heart(courted()),
   }
 }
 
@@ -68,18 +70,19 @@ export function ownWords({ id, about, answered }) {
     field.readOnly = true
     form.classList.add('waiting')
     note.textContent = ''
-    const talk = talkWith(id)
-    const answer = await answerTo({ ...about(), so_far: talk.slice(-10), said: words }, who, stop.signal)
+    const talk = talkWith(id), s = courted()
+    const heard = await answerTo({ ...about(), so_far: talk.slice(-10), said: words }, who, stop.signal)
     field.readOnly = false
     form.classList.remove('waiting')
     if (!form.isConnected) return
-    if (!answer) {
+    if (!heard) {
       note.textContent = 'They did not hear you.'
       return
     }
-    talk.push({ said: words, answer })
+    talk.push({ said: words, answer: heard.says })
     field.value = ''
-    answered(answer)
+    if (s) took(s, heard)
+    answered(heard.says)
   }
   form.leave = () => stop.abort()
   return form

@@ -83,7 +83,9 @@ export function walk(dt) {
     return
   }
   if (G.mode) {
-    town.run(dt, { x: 0, z: 0 }, G.mode)
+    // A talk slows the street and does not stop it, unless someone is after
+    // Will: they do not gain on him while he reads.
+    town.run(dt, { x: 0, z: 0, pace: G.trouble?.status ? 0 : 0.55 }, G.mode)
     G.moving = 0
     return
   }

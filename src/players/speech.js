@@ -19,8 +19,10 @@ export function mouthing(text, tempo = 1, seconds = 0) {
     if (!vowels.length) vowels.push({ 0: 'e', index: 0 })
     // A final e after a consonant is silent: name, like, hope.
     if (vowels.length > 1 && /[^aeiouyl]e$/.test(word)) vowels.pop()
-    if (!accents.length || at - accents.at(-1) > (word.length > 4 ? 1.36 : 1.85)) {
-      accents.push(at + (accents.length ? 0.08 : 0.28))
+    // A hand is lifted for a word every three seconds or so, and is down again
+    // before the next.
+    if (!accents.length || at - accents.at(-1) > (word.length > 4 ? 2.7 : 3.4)) {
+      accents.push(at + (accents.length ? 0.08 : 0.7))
     }
     let lastEnd = 0
     for (const match of vowels) {
@@ -50,7 +52,7 @@ export function mouthing(text, tempo = 1, seconds = 0) {
     time *= quicker
     if (!beats.length) return { open: 0, done: true }
     if (beats[i].at > time) i = accent = 0
-    while (accent + 1 < accents.length && time >= accents[accent + 1] - 0.53) accent++
+    while (accent + 1 < accents.length && time >= accents[accent + 1] - lifts) accent++
     while (i < beats.length - 1 && beats[i + 1].at <= time) i++
     const beat = beats[i], next = beats[i + 1]
     const u = (time - beat.at) / beat.length
@@ -73,14 +75,16 @@ export function mouthing(text, tempo = 1, seconds = 0) {
 }
 
 // Lift the elbow before a stressed word. The wrist opens a beat later,
-// then settles while the other hand stays quieter.
+// then settles while the other hand stays quieter. A gesture begins `lifts`
+// seconds before its word and takes a little over two in all.
+export const lifts = 0.78
 const ease = (t) => {
   const u = Math.max(0, Math.min(1, t))
   return u * u * (3 - 2 * u)
 }
 export function gesture(time) {
-  const lift = ease((time + 0.53) / 0.48) * (1 - ease((time - 0.16) / 0.71))
-  const open = ease((time + 0.32) / 0.34) * (1 - ease((time - 0.24) / 0.76))
-  const nod = ease((time + 0.34) / 0.26) - 2.3 * ease((time + 0.08) / 0.22) + 1.3 * ease((time - 0.14) / 0.38)
+  const lift = ease((time + lifts) / 0.76) * (1 - ease((time - 0.3) / 1.1))
+  const open = ease((time + 0.48) / 0.52) * (1 - ease((time - 0.36) / 1.05))
+  const nod = ease((time + 0.5) / 0.42) - 1.9 * ease((time + 0.08) / 0.38) + 0.9 * ease((time - 0.3) / 0.62)
   return { lift, open, nod }
 }
