@@ -7,7 +7,7 @@
 import * as T from 'three'
 import { Frame, timber, wind } from '../places/craft.js'
 import { building } from '../places/building.js'
-import { sign } from '../places/effects.js'
+import { deviceAt, sign } from '../places/signs.js'
 import { Skyline, skylineMaterial } from '../west/skyline.js'
 import { both, tone } from '../south/kit.js'
 import { water } from '../south/plan.js'
@@ -354,6 +354,12 @@ const recesses = [
   { x: 8.26 * bay, side: 1, what: 'cage' },
 ]
 
+// Stow says the haberdashers and mercers of Cheapside had moved to the
+// Bridge. The rest are guesses at what a traveller might want.
+const wares = [
+  { trade: 'mercer', name: 'Haberdasher’s shop' }, { trade: 'mercer', name: 'Haberdasher’s shop' }, { trade: 'mercer', name: 'Mercer’s shop' },
+  { trade: 'cloth', name: 'Draper’s shop' }, { trade: 'leather', name: 'Glover’s shop' }, { trade: 'stationer', name: 'Stationer’s shop' }, { trade: 'cloth', name: 'Tailor’s shop' },
+]
 function* shops(b, near) {
   const signs = new Set([3, 12, 25])
   for (const [index, lot] of lots.entries()) {
@@ -372,7 +378,10 @@ function* shops(b, near) {
         district: 'city',
         levels,
         waterside: true,
-        trade: r() < 0.7 ? 'mercer' : 'cloth',
+        ...wares[r() < 0.7 ? Math.abs(seed) % 3 : 3 + Math.abs(seed) % 4],
+        // The Bridge let a stall stand four inches into the way, no more.
+        ledge: 0.1,
+        shopFront: true,
         quality: near ? 'near' : 'far',
       })
       rear(b, {
@@ -388,13 +397,7 @@ function* shops(b, near) {
         bed: (u) => (bridgeCeiling(frame.x + x + (side > 0 ? -u : u), bridgeZ) ?? water) + 0.35 - y,
       })
       if (!near) return
-      if (signs.has(index)) sign(b, -width * 0.3, seed % 8)
-      else if (r() < 0.6) {
-        // A cloth or a boarded pentice over the stall.
-        const cloth = pick(r, [redOchre, 0xcdbf9f, 0x7a5a3a, 0xb9a27e, 0x6b6a45])
-        b.box(0, 2.72, 0.5, width * 0.74, 0.05, 1.1, cloth, [0.3, 0, 0], 'cloth')
-        b.box(0, 2.5, 1.03, width * 0.74, 0.16, 0.035, cloth, null, 'cloth')
-      }
+      if (signs.has(index)) sign(b, -width * 0.3, deviceAt(x + 900 * side, 0, 'mercer', seed))
     })
     yield
   }

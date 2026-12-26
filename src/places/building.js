@@ -15,6 +15,9 @@ import { shopGlass } from './quarries.js'
 import { plate } from './plate.js'
 import { pitcher, turned } from './turnery.js'
 import { scale, timber } from './craft.js'
+import { facade } from './facade.js'
+import { cover, opening, shelter, stallBoard, tenancy, wainscot } from './shopfront.js'
+import { windowGoods } from './window-goods.js'
 
 const { min, max, abs, hypot, ceil, floor, round, sin, cos, PI } = Math
 const sides = [-1, 1]
@@ -171,39 +174,15 @@ export function design(o) {
     entry: o.entry,
     trade: o.trade || '',
     shopFront: o.shopFront,
+    closed: o.closed,
+    ledge: o.ledge,
+    name: o.name,
     // Which flanks stand clear of a neighbour: [left, right], or undefined.
     open: o.open,
     windows: [],
   }
 }
 
-// Local facade helpers. Narrow painted fillets are faces, since projecting
-// even the smallest nail as a box is expensive across a whole ward.
-function facade(b) {
-  const plane = (x0, x1, y0, y1, z, c, material = 'wood', uv, shading) => {
-    if (x1 <= x0 || y1 <= y0) return
-    b.wall([x0, z], [x1, z], y0, y1, c, material, shading, uv)
-  }
-  function line(x, y, X, Y, z, w, col, material = 'wood') {
-    const d = hypot(X - x, Y - y)
-    if (d < 0.001) return
-    const u = ((Y - y) * w * 0.5) / d,
-      v = ((x - X) * w * 0.5) / d
-    b.face(
-      [x + u, y + v, z],
-      [X + u, Y + v, z],
-      [X - u, Y - v, z],
-      [x - u, y - v, z],
-      col,
-      material,
-      [d * 0.56, w * 1.5],
-      [1, 0.98, 0.8, 0.84],
-    )
-  }
-  const rect = (x, y, z, w, h, d, c, m = 'wood') =>
-    b.box(x, y, z, w, h, d, c, null, m, m === 'wood' ? undefined : [w * 0.51, h * 0.83])
-  return { plane, line, rect }
-}
 const uvFor = (type, w, h) =>
   type === 'brick' ? [w / 2.24, h / 1.39] : type === 'stone' ? [w / scale.stone[0], h / scale.stone[1]] : [w / 3.7, h / 3.12]
 const inset = [0.64, 0.7, 0.82, 0.68]
@@ -450,28 +429,22 @@ function entrance(b, m, x, width, open) {
 const shopJar = [[0, 0.076, 0.36], [0.09, 0.086], [0.28, 0.097], [0.79, 0.098],
   [0.87, 0.094, 1.22], [0.969, 0.082, 0.42], [1, 0.083]]
 
-// A dropped lower shutter forms a counter. Stock sits behind the sill.
-function counter(b, m, r, x, w) {
-  const { plane, line, rect } = facade(b)
-  const low = 1.015,
-    high = 2.3
-  const l = x - w / 2,
-    h = x + w / 2
-  const timber = m.frame
-  plane(l, h, low, high, -0.422, 0x382117)
-  for (const X of [l, h]) {
-    b.wall([X, -0.429], [X, 0.02], low, high, tint(timber, 0.48), 'wood')
-    rect(X, (low + high) / 2, 0.029, 0.108, high - low + 0.15, 0.198, m.oak)
-  }
-  for (const y of [low, high]) b.face([l, y, -0.44], [h, y, -0.44], [h, y, 0.053], [l, y, 0.053], timber)
-  rect(x, high + 0.057, 0.029, w + 0.235, 0.148, 0.25, m.oak)
-  rect(x, low - 0.051, 0.022, w + 0.21, 0.145, 0.212, m.oak)
-  rect(x, low + 0.002, 0.267, w + 0.092, 0.064, 0.556, timber)
-  rect(x, low - 0.026, 0.545, w + 0.092, 0.067, 0.057, tint(m.stain, 1.22))
-  for (let k = 0; k <= ceil(w / 1.31); k++) {
-    const X = span(l + 0.16, h - 0.16, k / ceil(w / 1.31))
-    b.beam([X, low - 0.442, 0.055], [X, low - 0.047, 0.431], 0.072, 0.072, m.oak)
-  }
+// One window of a shop, from l to h, with its goods.
+function shopWindow(b, m, r, l, h, seed) {
+  const p = m.tenant
+  opening(b, m, p, l, h)
+  stallBoard(b, m, p, l, h)
+  goods(b, { ...m, seed }, r, l, h)
+  // A house with a ledge over its window has its roof from entries.js.
+  if (m.entry && !m.entry.shutter && l === m.entry.start) return
+  cover(b, p.cover, { x: (l + h) / 2, w: h - l + 0.24, ...shelter(p), seed, wealth: p.wealth, slope: p.slope, tone: p.tone, colour: p.wood, oak: m.oak })
+}
+export function goods(b, m, r, l, h) {
+  const { plane, rect } = facade(b)
+  const { low, high, lip, rail, shelf } = m.tenant
+  const w = h - l, x = (l + h) / 2
+  if (windowGoods(b, { trade: m.trade, name: m.entry?.name ?? m.name, seed: m.seed, wealth: m.tenant.wealth },
+    { l: l + 0.05, h: h - 0.05, low: low + 0.011, high, lip, back: -0.4, rail, shelf: shelf && shelf - 0.017 })) return
   const cloth = m.trade === 'mercer' || (r() < 0.48 && !newTrades.includes(m.trade))
   const skin = cloth ? 'cloth' : 'wood'
   const mercer = ['mercer', 'weaver', 'cloth'].includes(m.trade)
@@ -659,27 +632,33 @@ function counter(b, m, r, x, w) {
     }
     for (const side of sides) garland(b, x + side * w * 0.342, 2.304, 0.04, m.seed + side)
   }
-  if (m.entry && !m.entry.shutter) return // The projecting roof shelters this shutter.
-  const shade = cloth ? m.stain : m.frame
-  const n = ceil(w / 0.32)
-  const deep = cloth ? 0.824 : 0.581
-  for (let k = 0; k < n; k++) {
-    const u = span(l - 0.109, h + 0.109, k / n),
-      v = span(l - 0.109, h + 0.109, (k + 1) / n),
-      c = cloth && k % 3 === 0 ? 0xf4d393 : tint(shade, k % 2 ? 0.96 : 1.11)
-    b.face(
-      [u, high + 0.217, 0.016],
-      [v, high + 0.217, 0.016],
-      [v, high - 0.066, deep],
-      [u, high - 0.066, deep],
-      c,
-      skin,
-    )
-    if (cloth) plane(u, v, high - 0.176, high - 0.066, deep, c, skin)
-  }
-  b.beam([l - 0.137, high - 0.078, deep], [h + 0.137, high - 0.078, deep], 0.042, 0.045, m.frame)
-  for (const X of [l, h]) b.rod([X, high - 0.486, 0.056], [X, high - 0.092, deep], 0.022, timber, 5)
 }
+
+// Where the door and windows of a ground front go. A shop with the width for
+// it has its door between two windows: Ralph Treswell drew nearly all the
+// shops at the west end of Cheapside so in 1585. The windows are seldom equal
+// here, since most of these houses are narrower than his.
+function layout(m, doorWidth, side, inset, shop) {
+  const { w, seed } = m, edge = 0.363, gap = 0.327
+  const spare = w - 2 * (edge + gap) - doorWidth
+  let doorX = side * (w / 2 - doorWidth / 2 - inset), second = null
+  if (shop && spare > 2.95 && hash(seed, 77) < (m.city ? 0.72 : 0.4)) {
+    const small = min(spare * 0.49, 1.15 + hash(seed, 78) * 0.95)
+    doorX = side * (w / 2 - edge - small - gap - doorWidth / 2)
+    second = side > 0 ? [w / 2 - edge - small, w / 2 - edge] : [edge - w / 2, edge + small - w / 2]
+  }
+  const start = side > 0 ? -w / 2 + edge : doorX + doorWidth / 2 + gap
+  const end = side > 0 ? doorX - doorWidth / 2 - gap : w / 2 - edge
+  return { doorX, start, end, second }
+}
+// The narrowest front that leaves room for a window beside the door.
+const roomy = (m) => m.w - max(1.13, min(1.34, m.w * 0.215)) - 2 * 0.69 > 0.7
+// Whether the house keeps a shop. A street that has already settled it says
+// so in shopFront. Both kinds of front below must give the same answer.
+const keepsShop = (m, r) => (m.shopFront ?? (
+  !m.farm && !!m.trade && m.trade !== 'house' && m.trade !== 'inn' &&
+  (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387)))) && roomy(m)
+const tenant = (m) => tenancy({ seed: m.seed, trade: m.trade, fine: m.fine, poor: m.poor, city: m.city, ledge: m.ledge })
 
 // Both the collision map and the detailed street mesh use this cut list.
 // Draw the same offset door on the distant version, with the boards shut.
@@ -689,11 +668,8 @@ export function frontage(o) {
   const doorWidth = max(1.13, min(1.34, m.w * 0.215))
   const side = r() < 0.5 ? -1 : 1
   const inset = min(pitch(r, 0.34, 0.56), m.w * 0.11)
-  const doorX = side * (m.w / 2 - doorWidth / 2 - inset)
-  const shop = !m.farm && m.trade !== 'house' && m.trade !== 'inn' && !!m.trade &&
-    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387))
-  const start = side > 0 ? -m.w / 2 + 0.363 : doorX + doorWidth / 2 + 0.327
-  const end = side > 0 ? doorX - doorWidth / 2 - 0.327 : m.w / 2 - 0.363
+  const shop = keepsShop(m, r)
+  const { doorX, start, end, second } = layout(m, doorWidth, side, inset, shop)
   const bay = (end - start) / (shop || end - start <= 4.4 ? 1 : 2)
   const width = min((m.farm ? 0.62 : 0.836) * bay, 2.48)
   return {
@@ -703,27 +679,24 @@ export function frontage(o) {
       floors: m.per.slice(1), eave: m.eave, ridge: m.ridge, front: m.jetty,
       along: m.frontGable, twins: m.twins, chimney: m.chimney, thatch: m.thatch,
     },
-    start, end,
+    start, end, second, tenant: tenant(m),
     windowX: start + bay / 2, awningWidth: min(3.72, bay + 0.14),
     leadwork: shop ? [0, 0, 0] : paneUV(m.glazing, width, m.city ? 1.351 : 1.171, max(2, round(width / 0.454))),
   }
 }
 
-// Where the ground front of a house with no registered entry puts its
-// door, and whether it keeps a shop: the same draws as groundFront below.
-// Street dressing uses it to stand things clear of doors and stalls.
+// The same for a house with no registered entry, as groundFront below
+// draws it. Street dressing uses it to stand things clear of doors and stalls.
 export function doorway(o) {
-  if (o.entry) return { x: o.entry.doorX, w: o.entry.doorWidth, shop: o.entry.shop, start: o.entry.start, end: o.entry.end }
-  const m = design(o), r = rng(m.seed ^ 23761), w = m.w
-  const doorW = min(1.27, w * 0.215)
-  const x = (r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551))
-  const shop = m.shopFront ?? (
-    !m.farm &&
-    m.trade !== 'house' &&
-    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387)))
-  const start = x > 0 ? -w / 2 + 0.363 : x + doorW * 0.5 + 0.327
-  const end = x > 0 ? x - doorW * 0.5 - 0.327 : w / 2 - 0.363
-  return { x, w: doorW, shop, start, end }
+  if (o.entry) return { x: o.entry.doorX, w: o.entry.doorWidth, shop: o.entry.shop, start: o.entry.start, end: o.entry.end, second: o.entry.second }
+  const m = design(o)
+  return plainFront(m, rng(m.seed ^ 23761))
+}
+function plainFront(m, r) {
+  const w = min(1.27, m.w * 0.215), side = r() < 0.5 ? -1 : 1, inset = pitch(r, 0.254, 0.551)
+  const shop = keepsShop(m, r)
+  const { doorX: x, start, end, second } = layout(m, w, side, inset, shop)
+  return { x, w, shop, start, end, second }
 }
 
 // The visible frames in an open room have jambs, returns and interior faces.
@@ -784,14 +757,11 @@ function groundFront(b, m) {
     }
     return
   }
-  const doorW = m.entry?.doorWidth ?? min(1.27, w * 0.215)
-  const doorX = m.entry?.doorX ?? ((r() < 0.5 ? -1 : 1) * (w / 2 - doorW * 0.5 - pitch(r, 0.254, 0.551)))
-  const shop = m.entry?.shop ?? m.shopFront ?? (
-    !farm &&
-    m.trade !== 'house' &&
-    (m.trade === 'goldsmith' || m.trade === 'stationer' || r() < (m.city ? 0.74 : 0.387)))
-  const start = doorX > 0 ? l + 0.363 : doorX + doorW * 0.5 + 0.327
-  const end = doorX > 0 ? doorX - doorW * 0.5 - 0.327 : h - 0.363
+  const front = m.entry
+    ? { x: m.entry.doorX, w: m.entry.doorWidth, shop: m.entry.shop, start: m.entry.start, end: m.entry.end, second: m.entry.second }
+    : plainFront(m, r)
+  const { x: doorX, w: doorW, shop, start, end } = front
+  const windows = [[start, end], ...(front.second ? [front.second] : [])].sort((a, b) => a[0] - b[0])
   const W = end - start,
     X = (start + end) / 2
   const jamb = doorX - doorW / 2
@@ -814,24 +784,39 @@ function groundFront(b, m) {
   }
   panel(l, h, 0, 0.408)
   if (shop) {
-    panel(l, h, 0.408, 1.015)
-    panel(l, start, 1.015, 2.3)
-    panel(end, h, 1.015, 2.3)
-    panel(l, h, 2.3, 3.05)
-    if (m.near) counter(b, m, r, X, W)
-    else {
-      // The dark of the shop, the stall board let down and the shutter
-      // propped up over it.
-      plane(start, end, 1.015, 2.3, -0.02, 0x2a1d15, 'base')
-      rect(X, 1.0, 0.27, W + 0.09, 0.07, 0.55, m.frame)
-      b.face([start - 0.04, 2.3, 0.02], [end + 0.04, 2.3, 0.02], [end + 0.04, 2.18, 0.72], [start - 0.04, 2.18, 0.72], m.stain)
-      line(start, 1.0, end, 1.0, 0.03, 0.14, m.oak)
-      line(start, 2.36, end, 2.36, 0.03, 0.14, m.oak)
+    const p = m.tenant = m.entry?.tenant ?? tenant(m)
+    const { low, high } = p
+    panel(l, h, 0.408, low)
+    let from = l
+    for (const [u, v] of windows) {
+      panel(from, u, low, high)
+      from = v
     }
-    if (m.entry) {
-      rect(X, 1.644, -0.439, W + 0.062, 1.31, 0.047, m.oak)
-      for (const y of [1.012, 2.31]) rect(X, y, -0.448, W + 0.192, 0.109, 0.143, m.frame)
-      for (const k of sides) rect(X + k * W / 2, 1.653, -0.436, 0.104, 1.297, 0.131, m.frame)
+    panel(from, h, low, high)
+    panel(l, h, high, 3.05)
+    for (const [i, [u, v]] of windows.entries()) {
+      const c = (u + v) / 2, width = v - u
+      if (m.near) {
+        wainscot(b, m, p, u, v)
+        if (m.closed) opening(b, m, { ...p, shutUp: true }, u, v)
+        else shopWindow(b, m, r, u, v, (m.seed ^ (i * 0x9e37)) >>> 0)
+      } else {
+        // The dark of the shop, the board let down and the roof over it.
+        const s = shelter(p)
+        plane(u, v, low, high, -0.02, 0x2a1d15, 'base')
+        rect(c, low - 0.015, p.lip / 2, width + 0.09, 0.07, p.lip, m.frame)
+        if (p.cover !== 'none')
+          b.face([u - 0.1, s.y, 0.02], [v + 0.1, s.y, 0.02], [v + 0.1, s.low, s.lip], [u - 0.1, s.low, s.lip],
+            p.cover === 'tiles' ? 0xc08a70 : p.cover === 'lead' ? 0x74787a : p.cover === 'cloth' ? 0xc4b38e : p.wood, p.cover === 'tiles' ? 'tiles' : 'wood')
+        line(u, low - 0.015, v, low - 0.015, 0.03, 0.14, m.oak)
+        line(u, high + 0.06, v, high + 0.06, 0.03, 0.14, m.oak)
+      }
+      if (m.entry) {
+        const mid = (low + high) / 2, H = high - low
+        rect(c, mid, -0.439, width + 0.062, H + 0.03, 0.047, m.oak)
+        for (const y of [low, high + 0.01]) rect(c, y, -0.448, width + 0.192, 0.109, 0.143, m.frame)
+        for (const k of sides) rect(c + k * width / 2, mid, -0.436, 0.104, H + 0.01, 0.131, m.frame)
+      }
     }
   } else {
     panel(l, h, 0.408, 3.05)
@@ -861,10 +846,13 @@ function groundFront(b, m) {
   }
   entrance(b, m, doorX, doorW, false)
   if (m.near) {
-    const limits = doorX > 0 ? [l, doorX - doorW / 2] : [doorX + doorW / 2, h]
-    rect((limits[0] + limits[1]) / 2, 0.418, 0.029, limits[1] - limits[0], 0.144, 0.145, oak)
+    const limits = front.second ? [[l, doorX - doorW / 2], [doorX + doorW / 2, h]]
+      : [doorX > 0 ? [l, doorX - doorW / 2] : [doorX + doorW / 2, h]]
+    const skirt = shop && ['boards', 'panels', 'stone', 'brick'].includes(m.tenant.under)
+    for (const [u, v] of limits)
+      rect((u + v) / 2, skirt ? 0.3 : 0.418, 0.029, v - u, skirt ? 0.11 : 0.144, 0.145, oak)
     for (const X of [l, h]) rect(X, 1.577, 0.013, 0.162, 2.972, 0.183, oak)
-    for (let k = 1; k < ceil(W / 0.534); k++)
+    if (!shop) for (let k = 1; k < ceil(W / 0.534); k++)
       line(
         span(start, end, k / ceil(W / 0.534)),
         0.437,

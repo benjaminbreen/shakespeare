@@ -9,7 +9,7 @@
 // stop Will and rolling things, in the same rectangles the plan uses.
 import * as T from 'three'
 import { Frame, mul } from '../../places/craft.js'
-import { sign } from '../../places/effects.js'
+import { sign } from '../../places/signs.js'
 import { heightAt } from '../../world/ground.js'
 
 const { sin, cos, PI, abs, hypot, max } = Math

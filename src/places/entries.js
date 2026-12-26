@@ -9,6 +9,7 @@ import { S } from '../settings.js'
 import { windowLight, waver } from './effects.js'
 import { address, access, strikes } from './thresholds.js'
 import { shell, fitted, tallIn } from './shell.js'
+import { cover, tenancy } from './shopfront.js'
 import { plotPoint, spatialCells } from '../world/cells.js'
 import { save } from '../world/save.js'
 import { broad } from '../game/prompt.js'
@@ -25,40 +26,31 @@ const hour = () => clock.held == null ? clock.hour() : standing[clock.held]
 const identity = (x, z) => [x, z]
 const hinge = -0.09
 
-// A small boarded roof above a casement. The lip the hands can catch
-// is measured from the same points as the boards and their brackets.
+// The roof over the chief window of a house in the hand-built streets. Will
+// can catch its lip and climb on it, so the lip and the height are the same
+// at every house. What it is made of goes with the tenant (shopfront.js).
 function pentice(b, q) {
   const { awningWidth: w, windowX: x, lip, top } = q
-  const n = Math.ceil(w / 0.23)
-  const canvas = q.shop && ['cloth', 'mercer', 'weaver'].includes(q.trade)
-  const boards = [0xa96e42, 0x946848, 0x97523b, 0x805d42][q.seed & 3]
+  const p = q.tenant ?? tenancy(q)
+  // Every house has a ledge here. A private house keeps out canvas and
+  // shutters, and a gallery needs boards to stand on.
+  let kind = q.balcony || p.cover === 'none' ? 'boards' : p.cover
+  if (!q.shop && ['cloth', 'shutter'].includes(kind)) kind = p.wealth > 0.5 ? 'tiles' : 'boards'
   b.local(x, top, 0, 0, () => {
-    for (let j = 0; j < n; j++) {
-      const u = w * (j / n - 0.5), v = u + w / n - 0.004
-      const color = canvas ? (j % 3 ? q.stain : 0xffdda0) : j % 3 ? boards : 0x92613e
-      if (canvas) b.wall([u, lip], [v, lip], -0.155, 0, color, 'cloth')
-      const rise = q.balcony ? 0 : .24
-      b.face([u, rise, 0.03], [v, rise, 0.03], [v, 0, lip], [u, 0, lip],
-        color, canvas ? 'cloth' : 'wood', [0.13, 0.88])
-    }
-    b.box(0, -0.046, lip - 0.032, w + 0.05, 0.098, 0.096, 0x573522, null, 'wood')
-    b.box(0, -0.016, lip + 0.02, w + 0.08, 0.019, 0.029, 0xc49759, null, 'wood')
+    cover(b, kind, { x: 0, w, y: q.balcony ? 0.02 : 0.24, low: 0, lip, seed: q.seed, wealth: p.wealth, slope: p.slope, tone: p.tone, colour: p.wood })
+    if (!q.balcony) return
     for (const s of [-1, 1]) {
       const at = s * (w / 2 - 0.09)
-      if (q.balcony) {
-        // Keep the central lip free for a handhold and a drop to the street.
-        const oak = (x,y,z,w,h,d,c) => b.box(x,y,z,w,h,d,c,null,'wood')
-        for (const z of [lip-.08,lip-.48,lip-.88]) {
-          oak(at,.336,z,.093,.72,.093,0x744120)
-          oak(at,.74,z,.127,.068,.127,0xc08c54)
-        }
-        oak(at,.699,lip-.59,.102,.063,1.15,0xa57444)
-        oak(at,.374,lip-.59,.074,.052,1.15,0x684327)
-        oak(at-.17*s,.699,lip-.08,.434,.064,.086,0xa57444)
-        oak(at-.325*s,.34,lip-.08,.08,.72,.08,0x76412d)
+      // Keep the central lip free for a handhold and a drop to the street.
+      const oak = (x,y,z,w,h,d,c) => b.box(x,y,z,w,h,d,c,null,'wood')
+      for (const z of [lip-.08,lip-.48,lip-.88]) {
+        oak(at,.336,z,.093,.72,.093,0x744120)
+        oak(at,.74,z,.127,.068,.127,0xc08c54)
       }
-      b.beam([at, q.balcony ? -.045 : .18, 0], [at, -0.054, lip], 0.075, 0.091, 0x583222)
-      b.beam([at, -0.48, 0], [at, -0.029, lip * 0.77], 0.053, 0.063, 0x6e452c)
+      oak(at,.699,lip-.59,.102,.063,1.15,0xa57444)
+      oak(at,.374,lip-.59,.074,.052,1.15,0x684327)
+      oak(at-.17*s,.699,lip-.08,.434,.064,.086,0xa57444)
+      oak(at-.325*s,.34,lip-.08,.08,.72,.08,0x76412d)
     }
   })
 }
@@ -171,7 +163,9 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
       q.backShut = q.parts[2] = q.box(v,.1-d,1.12,.117)
       q.backOpen = q.box(far,.64-d,.08,1.14)
     }
-    if (q.shop) q.parts.push(q.box(q.windowX, 0.02, w - span - 0.95, 1.04, false))
+    // The board of each window (building.js, layout).
+    if (q.shop) for (const [i, k] of q.second ? [[q.start, q.end], q.second] : [[q.windowX - (w - span - 0.95) / 2, q.windowX + (w - span - 0.95) / 2]])
+      q.parts.push(q.box((i + k) / 2, 0.02, k - i + 0.1, 1.04, false))
     const shell = plot ? around(q, -d - 0.1, 0.6) : q.box(0, -d / 2 + 0.24, w, d + 0.66)
     if (plot) own(q)
     else {

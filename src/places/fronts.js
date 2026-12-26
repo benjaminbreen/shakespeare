@@ -6,13 +6,13 @@ import { plotPoint, spatialCells } from '../world/cells.js'
 import { prune } from '../things/labels.js'
 import { Frame, stocks } from './craft.js'
 import { building } from './building.js'
-import { sign } from './effects.js'
+import { sign, signwriter } from './signs.js'
 import { Skyline, skylineMaterial } from '../west/skyline.js'
 import { castAsOne } from '../world/chunks.js'
 
 export function frontages(root, district, horizon = 148) {
   const cells = spatialCells(), query = cells.viewer()
-  const live = new Set(), signs = new Map()
+  const live = new Set(), choose = signwriter()
   const shared = new Set(Object.values(stocks()))
   let skyline
   let total = 0, loads = 0, releases = 0, peak = 0
@@ -64,6 +64,9 @@ export function frontages(root, district, horizon = 148) {
   // the street separate, since those houses have no detailed model.
   function record(lot) {
     if (lot.print) return
+    // `device` says that a board hangs here. What it shows goes by where the
+    // house stands (signs.js).
+    if (lot.device != null) lot.board = choose(lot.x, lot.z, lot.design.trade, lot.design.seed)
     const q = lot.print = { x: lot.x, z: lot.z, s: Math.sin(lot.a || 0), c: Math.cos(lot.a || 0), w: lot.design.width, d: lot.design.depth }
     const k = bin(q.x - q.s * q.d / 2, q.z - q.c * q.d / 2)
     if (!footprints.has(k)) footprints.set(k, [])
@@ -90,19 +93,14 @@ export function frontages(root, district, horizon = 148) {
     return near ? new Frame(group) : new Skyline(group)
   }
   function draw(b, lot, near) {
-    const { x, y = 0, z, a, device, design, footing, signX } = lot
+    const { x, y = 0, z, a, device, board, design, footing, signX } = lot
     if (lot.print) design.open ??= exposure(lot)
     b.local(x, y, z, a, () => {
       building(b, { ...design, entry: near && design.entry, shopFront: design.entry ? design.entry.shop : design.shopFront, quality: near ? 'near' : 'far' })
       if (footing > 0.03)
         b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')
       if (!near || device == null) return
-      const skin = 'device' + device
-      const cached = signs.get(device)
-      if (cached) b.material(skin, cached.paint)
-      sign(b, signX ?? -design.width * 0.3, device)
-      if (cached) cached.count++
-      else signs.set(device, { paint: b.accents[skin], count: 1 })
+      sign(b, signX ?? -design.width * 0.3, board)
     })
   }
   function drop(group) {
@@ -110,12 +108,7 @@ export function frontages(root, district, horizon = 148) {
     const own = new Set()
     group.traverse(o => {
       if (o.geometry) own.add(o.geometry)
-      if (o.userData.sign) {
-        const { device } = o.userData.sign
-        if (--signs.get(device).count) return
-        signs.delete(device)
-      }
-      if (o.material && !shared.has(o.material)) {
+      if (o.material && !shared.has(o.material) && !o.material.userData.persistent) {
         own.add(o.material)
         if (o.material.map && !o.material.map.userData.persistent) own.add(o.material.map)
       }

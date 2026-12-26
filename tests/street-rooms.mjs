@@ -15,11 +15,13 @@ const plots = [
 const overlaps = (a, b) =>
   Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1e-6 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - 1e-6
 
-function check(trade, width, depth, side, seed) {
+// `inward` moves the door in from the corner, as at a shop with a window on
+// each side of it (places/building.js, layout).
+function check(trade, width, depth, side, seed, inward = 0.25) {
   const b = new Frame(new Group()), blocks = [], lamps = []
   const doorWidth = width < 4 ? 1.1 : 1.24
-  const doorX = side * (width / 2 - doorWidth / 2 - 0.25)
-  const label = [trade, width, depth, side, seed].join(' ')
+  const doorX = side * (width / 2 - doorWidth / 2 - inward)
+  const label = [trade, width, depth, side, seed, inward].join(' ')
   const item = furnishStreet(b, {
     trade, width, depth, doorX, doorWidth, seed,
     block: (x, z, w, d) => blocks.push({ x, z, w, d }),
@@ -82,5 +84,10 @@ function check(trade, width, depth, side, seed) {
 let count = 0
 for (const trade of trades)
   for (const [width, depth] of plots)
-    for (const side of [-1, 1]) check(trade, width, depth, side, ++count * 30101)
+    for (const side of [-1, 1]) {
+      check(trade, width, depth, side, ++count * 30101)
+      const spare = width - 1.38 - 1.24
+      if (['house', 'inn'].includes(trade) || spare < 2.95) continue
+      for (const small of [1.15, Math.min(spare * 0.49, 2.1)]) check(trade, width, depth, side, ++count * 30101, 0.69 + small)
+    }
 console.log(count, 'furnished rooms passed')

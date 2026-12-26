@@ -8,6 +8,8 @@ The builders in [settlements.js](settlements.js), [streets.js](../west/streets.j
 
 [thresholds.js](thresholds.js) sets the hours and the chances of finding a house locked, shut or open. Broken latches stay in the saved game. A person inside can always unbolt the door. [street-rooms.js](street-rooms.js) fits the furniture, lights, work and seating to the trade and the available space. The game's named interiors keep their own entrances and interactions.
 
+[Shopfronts.md](Shopfronts.md) covers shop windows, stock, trades by street and signs.
+
 Run `npm run check -- world` for the layout and furniture checks. After building the game, run `node tests/street-doors.mjs` to check the latch, ledge, window, pike, barrel, saved damage and shop hours in Chromium.
 
 ## Scenery around the player
@@ -22,7 +24,7 @@ The game draws distant roofs first and assembles nearby shopfronts one house per
 
 1. Open [interiors.js](interiors.js). Add an arrangement function beside the six examples. Receive the existing kit, which supplies the interior limits, a seeded random stream and helpers for casework, pots, candles, hearths and work surfaces. The shared lining builds floors, panelling and ceiling timbers.
 2. Put each solid group of furniture inside the kit’s block function. It rotates the piece, records its footprint and supplies the soft shadow. Use the candle and hanging lamp helpers to register the light source. Keep the first two metres behind the centre of the door clear. Place the inspection camera and its target in the same local coordinates. Return title, detail, source, url, view and focus.
-3. Add a key to roomTypes. Give it a menu name, a sign device from effects.js and the arrangement function. Set panel to low or tall for wainscot, stone for a paved floor and hearth for a rear chimney. When the sign needs a new design, add its drawing to signboard.
+3. Add a key to roomTypes. Give it a menu name, a sign device from [signs.js](signs.js) and the arrangement function. Set panel to low or tall for wainscot, stone for a paved floor and hearth for a rear chimney. When the sign needs a new design, add its drawing to [sign-boards.js](sign-boards.js).
 4. Assign the key to a plot in [settlements.js](settlements.js) and include it in the walk’s shops list. A room forces the fully detailed version of the envelope. Existing walk-in buildings span 7.52–8.23 m and the ceiling sits at 3.05 m. The doorway has 1.72 m of clear width. These are game dimensions.
 5. Give the original source and the limits of the comparison in [the register](../../London-sources.md). Test both a walk from the street and the context action. Check the close view with the source panel open.
 

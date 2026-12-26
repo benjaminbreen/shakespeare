@@ -67,7 +67,7 @@ export function furniture(ground) {
       const rect = (u, v, a, b) => keep.push({ x: h.x + h.c * u + h.s * v, z: h.z - h.s * u + h.c * v, a, b, c: h.c, s: h.s })
       if (h.front === 'site') rect(0, 0.8, h.width / 2, 1)
       if (h.door) rect(h.door.x, 1, h.door.w / 2 + 0.3, 1.2)
-      if (h.stall) rect((h.stall[0] + h.stall[1]) / 2, 0.3, (h.stall[1] - h.stall[0]) / 2 + 0.1, 0.9)
+      for (const [u, v] of h.stall ? [h.stall, ...(h.second ? [h.second] : [])] : []) rect((u + v) / 2, 0.3, (v - u) / 2 + 0.1, 0.9)
       if (h.front === 'inn' && h.door) rect((h.door.x < 0 ? -1 : 1) * h.width * 0.2, 0.8, 0.25, 0.35)
     }
     const kept = (x, z, m) => keep.some((q) => {

@@ -32,7 +32,8 @@
 //
 // A house: { x, z, a } the middle of its front and its heading, width, depth,
 // levels, seed, rural 0 to 1, trade, keeper, front ('inn', 'alehouse', 'site' …), shut,
-// district, door { x, w }, stall [from, to] or null, wealth.
+// district, door { x, w }, stall [from, to] or null, second (a window on
+// the other side of the door, the same), wealth.
 import { doorway } from '../places/building.js'
 import { census } from './houses.js'
 import { walls } from './walls.js'
@@ -70,7 +71,7 @@ export function groundOf({ id, survey = null, hand = null, streets = null, heigh
           lotHouse.set(lot.seed, record({
             ...front(lot), width: lot.width, depth: lot.depth, levels: lot.levels, seed: lot.seed, way: lot.way,
             trade: q.trade, keeper: q.keeper, front: q.front, shut: q.shut, district: lot.model.district,
-            door: { x: d.x, w: d.w }, stall: d.shop ? [d.start, d.end] : null, water: lot.model.waterside,
+            door: { x: d.x, w: d.w }, stall: d.shop ? [d.start, d.end] : null, second: d.second, water: lot.model.waterside,
           }))
         }
     if (!hand) return
@@ -79,7 +80,7 @@ export function groundOf({ id, survey = null, hand = null, streets = null, heigh
       record({
         x: d.x, z: d.z, a: d.a, width: d.width, depth: d.depth, levels: d.levels ?? 3, seed: d.seed ?? 0,
         trade: d.trade, keeper: d.keeper, front: d.trade === 'inn' ? 'alehouse' : 'house', district: d.district,
-        door: { x: d.doorX, w: d.doorWidth }, stall: d.shop ? [d.windowX - half, d.windowX + half] : null, hand: true,
+        door: { x: d.doorX, w: d.doorWidth }, stall: !d.shop ? null : d.start === undefined ? [d.windowX - half, d.windowX + half] : [d.start, d.end], second: d.second, hand: true,
       })
     }
     // The rows behind, which have no door of their own to open.

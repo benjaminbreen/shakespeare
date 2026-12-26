@@ -201,9 +201,13 @@ export function cart(b, seed, hay = false) {
       for (let i = 0; i < 3; i++) sack(b, x, 0.762, -1.1 + i * 0.57, 0.57 + r() * 0.32, r)
 }
 
+const sheets = [0xd9c8a0, 0xc2ae86, 0xb39d78, 0xcfc3aa, 0xa79a84, 0x9b7a56, 0x8a6a52]
 function awning(b, dye, r) {
   const n = r() < 0.5 ? 9 : 11
-  const plain = dye === dyes[3] || dye === dyes[2]
+  // Most stalls had an old sheet or a tilt of undyed canvas over them.
+  // About one in five shows two cloths sewn together in breadths.
+  const kind = r(), canvas = sheets[floor(r() * sheets.length)]
+  const plain = kind < 0.8, bordered = kind < 0.22
   const fold = (i, j) => {
     const x = 3.16 * (i / (2 * n) - 0.5),
       t = j / 5
@@ -213,8 +217,8 @@ function awning(b, dye, r) {
   }
   for (let i = 0; i < 2 * n; i++) {
     const index = floor(i / 2)
-    const colour = plain ? (index === 1 || index === n - 2 ? dye : 0xdec79e)
-      : index % 2 ? linen : dye
+    const patch = plain && index === 3 && kind > 0.6
+    const colour = plain ? tint(canvas, patch ? 0.84 : 0.95 + 0.05 * (index % 3)) : index % 2 ? sheets[0] : tint(dye, 0.85)
     for (let j = 0; j < 5; j++)
       fabric(b, [fold(i, j), fold(i + 1, j), fold(i + 1, j + 1), fold(i, j + 1)], colour,
         i / n, (i + 1) / n, 0.116 * sin(PI * j / 5), 0.116 * sin(PI * (j + 1) / 5), [0.85, 0.83, 1, 1])
@@ -224,9 +228,9 @@ function awning(b, dye, r) {
     }
     for (const [a, c, tint] of [
       [0, 0.55, colour],
-      [0.55, 0.616, plain ? dye : 0xc99553],
+      [0.55, 0.616, bordered ? dye : colour],
       [0.616, 0.81, colour],
-      [0.81, 0.91, plain ? dye : 0xe6ac55],
+      [0.81, 0.91, bordered ? dye : colour],
       [0.91, 1, colour],
     ])
       fabric(b, [edge(i, a), edge(i + 1, a), edge(i + 1, c), edge(i, c)], tint,

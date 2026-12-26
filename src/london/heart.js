@@ -12,7 +12,7 @@
 // everywhere else: which lots stand, what is solid, and where the streets
 // are. Its `plan` is the survey's plan and the heart joined into one, for
 // a layer to use in place of the survey's.
-import { divideRow, hillRows, riverHouses, wardRows, cheapRows, poultryRows, cornhillRows, yardRows } from '../world/parcels.js'
+import { divideRow, hillRows, riverHouses, wardRows, cheapRows, poultryRows, cornhillRows, yardRows, streetOf } from '../world/parcels.js'
 
 const { abs, cos, sin, floor, max, min } = Math
 
@@ -25,7 +25,7 @@ export const inHeart = (x, z) => x < 35 && x > -236 && z > -254 && z < 151 && !(
 
 // The street a row stands on, where back premises depend on it
 // (outbuildings.js). The rest are named for the heart as a whole.
-const streets = [['thames.', 'Thames Street'], ['river.', 'Thames Street'], ['vintry.', 'Thames Street'], ['eastcheap.', 'Little Eastcheap']]
+const streets = ['Thames Street', 'Little Eastcheap']
 const name = 'The heart of the City'
 
 export function heart({ plan, blocks, seed, surface = null, doors = null, springs = [] }) {
@@ -33,7 +33,7 @@ export function heart({ plan, blocks, seed, surface = null, doors = null, spring
   // with (s, c) pointing from the centre to the street.
   const lots = []
   const row = (id, ...args) => {
-    const street = streets.find(([start]) => id.startsWith(start))?.[1] || name
+    const street = streets.find((s) => s === streetOf(id)) || name
     for (const strip of divideRow(seed, id, ...args))
       for (const l of strip.lots) {
         const x = l.X - (l.s * l.d) / 2, z = l.Z - (l.c * l.d) / 2

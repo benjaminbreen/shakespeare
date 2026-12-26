@@ -78,13 +78,20 @@ Billingsgate, St Mary at Hill and Knightrider Street; ironmongers in
 Ironmonger Lane; founders in Lothbury; fletchers in Grub Street; brokers
 in Houndsditch; drapers in Cloth Fair and Basinghall Street; butchers in
 the Newgate shambles and Aldgate; scriveners in Chancery Lane; tanners in
-Bermondsey Street.
+Bermondsey Street; mercers, goldsmiths and haberdashers in Cheapside;
+grocers, haberdashers and upholders in the Poultry; drapers, upholders and
+brokers in Cornhill; poulterers in Gracechurch Street; shoemakers at St
+Martin’s le Grand; curriers by London Wall; stationers in Paul’s
+Churchyard; haberdashers and mercers on the Bridge. Each street mixes its
+known trades with others. `streetTrades` in `folk/kinds.js` has the full
+list, and `../../places/Shopfronts.md` describes the fronts.
 
 Rests on: John Stow, *A Survey of London* (1598), which names the trades
 of these streets ward by ward.
 
-How sure: sure for the trades Stow names. Which house holds which trade is
-invented. Vintners are shown as tavern keepers in streets with taverns;
+How sure: sure for the trades Stow names. The upholders of Cornhill are
+older: he puts them there in the reign of Henry VI. The mixture in each
+street, and which house holds which trade, are invented. Vintners are shown as tavern keepers in streets with taverns;
 the Vintry itself is not in the survey so it has none.
 
 ## Kinds of people

@@ -32,7 +32,9 @@ import { parish, cross, pulpit } from './landmarks.js'
 import { grove } from './grove.js'
 import { cart, stall } from './goods.js'
 import { fallenLeaf } from './leaf-fall.js'
-import { sign, fires, windowLight } from './effects.js'
+import { fires, windowLight } from './effects.js'
+import { deviceAt, sign } from './signs.js'
+import { shopAt } from '../london/callings.js'
 const { PI, sin, cos, abs, hypot, floor } = Math
 const sides = [-1, 1],
   east = PI / 2,
@@ -228,9 +230,14 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       if ((id === 'edge' || id === 'village') && v && abs(x) < 12 && abs(z) + width / 2 > 36)
         ends.push({ x, z: z + Math.sign(z) * width / 2 })
       design.trade = occupancy(design)
+      if (['bakehouse', 'weaver', 'mercer'].includes(design.trade) && style !== 'village') {
+        const shop = shopAt(id, x, z, style === 'city' ? 'city' : 'edge', design.seed)
+        design.trade = shop.trade
+        design.name = shop.name
+      }
       design.entry = frontage(design)
       entries.register({ x, z, a, y: baseY, width, depth, district: style, seed: design.seed,
-        trade: design.trade, ...design.entry })
+        trade: design.trade, name: design.name, ...design.entry })
     }
     // Keep the same random draws as the original builder. Rendering
     // order cannot change house identities, smoke, signs or trades.
@@ -239,8 +246,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       if (chimney && detail() < 0.38) chimneys.push(transform(chimney))
       let device
       if (!far && !residential && style === 'city' && detail() < 0.68) {
-        const choice = design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6)
-        if (design.trade !== 'house') device = roomTypes[design.trade]?.device ?? choice
+        if (design.trade !== 'goldsmith') detail() // Keep the draws that follow.
+        if (design.trade !== 'house') device = 1
       }
       fronts.plot({ x, y: baseY, z, a, device, signX: -width * .301, design: {
         district: style, seed: design.seed, width, depth, levels, entry: design.entry, trade: design.trade,
@@ -250,8 +257,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       const { chimney, leadwork } = building(frame, design)
       if (chimney) chimneys.push(transform(chimney))
       if (!residential) {
-        const device = roomTypes[room]?.device ?? (design.trade === 'goldsmith' ? 7 : 2 + floor(detail() * 6))
-        sign(frame, -width * 0.301, roomTypes[design.trade]?.device ?? device)
+        if (roomTypes[room]?.device == null && design.trade !== 'goldsmith') detail() // Keep the draws that follow.
+        sign(frame, -width * 0.301, roomTypes[design.trade]?.device ?? roomTypes[room]?.device ?? deviceAt(x, z, design.trade, design.seed))
       }
       for (const m of sides) {
         localBlock(m * (width / 4 + 0.43), -0.006, width / 2 - 0.86, 0.25)

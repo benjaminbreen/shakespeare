@@ -5,108 +5,12 @@ import { paneSample } from './glazing.js'
 import { S } from '../settings.js'
 import { waver } from './waver.js'
 export { waver }
-import { mark } from '../things/labels.js'
-import { signFor } from '../things/catalogue.js'
 import { heightAt } from '../world/ground.js'
 import { streetGust, gustGLSL } from '../world/air.js'
 import { motes } from './motes.js'
-import { headSign } from '../south/tavern-door.js'
 const { sin, cos, PI, floor, exp } = Math
 const fract = (x) => x - floor(x)
 const smooth = T.MathUtils.smoothstep
-// Graphic shop devices remain legible across a street. Raised edges and a
-// separate gilded line keep them distinct from printed type at close range.
-function signboard(device) {
-  const map = texture(256, 288, (g, w, h) => {
-    const ink = [
-      '#95362b',
-      '#194a50',
-      '#6d2730',
-      '#263349',
-      '#314930',
-      '#753621',
-      '#2d434b',
-      '#865428',
-      '#982523',
-      '#24414a',
-    ][device]
-    g.fillStyle = ink
-    g.fillRect(0, 0, w, h)
-    g.strokeStyle = g.fillStyle = '#f6cc6c'
-    g.lineCap = 'round'
-    for (const offset of [9, 16]) {
-      g.lineWidth = offset === 9 ? 5 : 2
-      g.strokeRect(offset, offset, w - 2 * offset, h - 2 * offset)
-    }
-    g.translate(128, 144)
-    for (const x of [-90, 90])
-      for (const y of [-107, 107]) g.fill(new Path2D('M' + x + ' ' + (y - 11) + 'l8 11 -8 11 -8 -11z'))
-    const path = (d, fill = true) => g[fill ? 'fill' : 'stroke'](new Path2D(d))
-    g.lineWidth = 6
-    if (device === 8) {
-      g.fillStyle = '#fffae2'
-      path(
-        'M-54 -39 Q-44 -19 -6 -26 C18 -32 29 -9 52 -12 Q74 -14 81 0 C88 15 84 28 101 38 C75 38 82 9 65 2 L48 -1 Q44 13 58 29 L57 50 L67 58 H47 L44 34 L21 15 L32 45 L13 56 L4 54 L22 40 L10 10 Q-6 -2 -28 11 L-38 48 L-28 57 L-48 57 L-48 17 L-61 37 L-82 40 L-89 35 L-67 29 L-64 3 L-65 -42 L-95 -44 L-99 -51 L-77 -59 Q-72 -70 -55 -68 L-31 -79 L-45 -62 L-29 -56 L-47 -54 Z',
-      )
-      g.fillStyle = '#312427'
-      path('M-100 -52l8 1 -4 6Z M-76 -58l7 -2 -1 5Z')
-      g.fillStyle = '#f5be53'
-      path('M-68 -31L-48 -41L-44 -33L-67 -24Z')
-      g.fillRect(-86, 64, 172, 3)
-      g.font = 'bold 16px Georgia,serif'
-      g.textAlign = 'center'
-      g.fillText('G R E Y H O V N D', 0, 92)
-    } else if (device === 0) {
-      path(
-        'M-60 90 Q-40 67 -36 38 Q-8 -61 79 -94 Q74 -64 64 -44 L44 -28 62 -35 Q42 16 18 25 L-8 31 11 33 -31 42 -55 93',
-      )
-      g.strokeStyle = ink
-      g.lineWidth = 3
-      path('M-37 54 Q12 -23 61 -71', false)
-      for (let i = 0; i < 6; i++) path('M' + (i * 12 - 25) + ' ' + (29 - 16 * i) + 'l23 -10', false)
-    } else if (device === 1) {
-      for (let a of [-1, 1]) {
-        g.save()
-        g.scale(a, 1)
-        g.lineWidth = 9
-        path('M-18 50 A26 26 0 1 1 -70 50 A26 26 0 1 1 -18 50 M-23 38L43 -87Q51 -48 0 -4', false)
-        g.restore()
-      }
-    } else if (device === 2) {
-      for (let i = 0; i < 9; i++) {
-        g.rotate((2 * PI) / 9)
-        path('M0 -11Q-57 -75 0 -84Q57 -75 0 -11')
-      }
-      g.fillStyle = ink
-      path('M-33 0A33 33 0 1 0 33 0A33 33 0 1 0 -33 0')
-    } else if (device === 3) {
-      path(
-        'M-72 26 Q5 11 55 -82 Q93 -17 30 30 Q-7 53 -72 26 M-12 -2L-33 -83 Q6 -79 8 -29 M-82 18L-96 -23 Q-68 -5 -48 8 M39 -74L8 -90 53 -88',
-      )
-      path('M-80 65 Q-58 47 -35 65 T11 65 T57 65 T90 60', false)
-    } else if (device === 4) {
-      path('M-61 -73L64 -73Q66 -18 8 0L10 56 48 72 51 80 -50 80 -47 72 -9 56 -8 0 Q-65 -15 -61 -73')
-    } else if (device === 5) {
-      for (const s of [-1, 1]) {
-        g.save()
-        g.scale(s, 1)
-        for (let i = 0; i < 5; i++) path('M3 ' + (41 - i * 20) + 'q41 -3 57 -47 -51 12 -57 47')
-        g.restore()
-      }
-      path('M0 -42Q-32 -63 0 -96 Q32 -63 0 -42 M-5 20H5L8 87H-8Z')
-    } else if (device === 6) path('M54 -79A85 85 0 1 0 54 79 A90 90 0 0 1 54 -79')
-    else if (device === 9) headSign(g)
-    else path('M-72 9 L-85 -60 -31 -19 0 -86 31 -19 85 -60 72 9 -72 9 M-70 21L70 21 63 48 -63 48Z')
-    const r = rng(91)
-    for (let i = 0; i < 4300; i++) {
-      g.fillStyle = r() < 0.45 ? '#280e0929' : '#ffeead1a'
-      g.fillRect(r() * 256 - 128, r() * 288 - 144, r() * 2, 1 + r() * 7)
-    }
-  })
-  const paint = new T.MeshPhongMaterial({ map, side: T.DoubleSide, specular: 0x261807, vertexColors: true })
-  unpainted(paint)
-  return paint
-}
 // A hanging board is one small mesh with one material. Its timber and iron
 // carry a texture coordinate that lies off the painting, and keep their own
 // colour there.
@@ -144,64 +48,6 @@ export function sway(t, seed, hinge = origin, axis = east) {
   const pressure = streetGust(t - 0.32, hinge.x, hinge.z)
   const swing = sin(t * rate + a) + 0.23 * sin(t * rate * 2.13 + a * 1.7)
   return k * (0.124 * pressure * cross + (0.014 + 0.05 * pressure + 0.021 * breeze.value) * swing)
-}
-// What each device shows, by number.
-export const devices = ['Quill', 'Shears', 'Rose', 'Ship', 'Cup', 'Wheatsheaf', 'Half Moon', 'Crown', 'White Greyhound', 'Paul’s Head']
-const turned = new T.Matrix4()
-// The shadow pass draws everything with one shared material, which keeps
-// the picture of the last thing drawn that had one. After a street was let
-// go it drew once more with a painted board's, and so loaded that picture
-// again with nobody left to free it. The boards cast through their own.
-const boardShadow = new T.MeshDepthMaterial()
-export function sign(b, x, device) {
-  const skin = 'device' + device
-  if (!b.accents[skin]) b.material(skin, signboard(device))
-  b.local(x, 2.82, 1.18, PI / 2, () => {
-    const iron = 0x3c2922,
-      oak = 0x764224
-    b.box(-0.265, 0.91, 0, 1.94, 0.098, 0.114, oak, null, 'wood')
-    b.beam([-1.16, 0.4, 0], [-0.53, 0.913, 0], 0.072, 0.08, iron)
-    b.ball(0.714, 0.91, 0, 0.178, 0.178, 0.178, 0xe8b051)
-    // The board, its two painted faces and the irons it hangs by swing
-    // together about the bar. They are built around the hinge, 0.913 m
-    // above the middle of the board.
-    const hung = new Frame(b.g),
-      drop = -0.913
-    for (const u of [-1, 1]) hung.post([u * 0.314, 0], 0.5 + drop, 0, 0.027, iron, skin)
-    hung.box(0, drop, 0, 0.97, 1.08, 0.117, oak, null, skin)
-    hung.bins.get(skin).uv.fill(bare)
-    // The painted faces stand 7 mm proud of the oak. Half a millimetre,
-    // as it was, is less than the depth buffer can tell apart from twenty
-    // metres off, and the paint flickered against the board.
-    for (const s of [-1, 1])
-      hung.wall(
-        [-0.445 * s, s * 0.0655],
-        [0.445 * s, s * 0.0655],
-        -0.504 + drop,
-        0.504 + drop,
-        0xffffff,
-        skin,
-        null,
-        [1, 1],
-      )
-    hung.finish(b.g, { [skin]: b.accents[skin] })
-    const board = b.g.children.at(-1),
-      hinge = b.frame.clone().multiply(new T.Matrix4().makeTranslation(0, -drop, 0))
-    const seed = fract(sin(hinge.elements[12] * 12.9898 + hinge.elements[14] * 78.233) * 43758.5453)
-    board.name = 'Sign · ' + devices[device]
-    mark(b, 0, 0, 0, 0.56, signFor(devices[device]), 0.06)
-    board.userData.sign = { device, name: devices[device], width: 0.97, height: 1.08, drop: -drop }
-    board.customDepthMaterial = boardShadow
-    board.matrixAutoUpdate = false
-    board.matrix.copy(hinge)
-    const pivot = new T.Vector3(), axis = new T.Vector3()
-    board.onBeforeShadow = board.onBeforeRender = () => {
-      pivot.setFromMatrixPosition(hinge).applyMatrix4(board.parent.matrixWorld)
-      axis.setFromMatrixColumn(hinge, 0).transformDirection(board.parent.matrixWorld)
-      board.matrix.copy(hinge).multiply(turned.makeRotationX(sway(wind.value, seed, pivot, axis)))
-      board.matrixWorld.multiplyMatrices(board.parent.matrixWorld, board.matrix)
-    }
-  })
 }
 function disk(color) {
   return texture(96, 96, (g) => {

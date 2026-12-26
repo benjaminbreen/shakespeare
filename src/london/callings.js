@@ -3,7 +3,7 @@
 // the goods in the window and the keeper at the door all read this one record.
 import { rng } from '../world/random.js'
 import { doorway } from '../places/building.js'
-import { pickTrade } from './folk/kinds.js'
+import { pickTrade, streetTrades } from './folk/kinds.js'
 import { unit } from './folk/posts.js'
 
 // The streets with the great inns.
@@ -18,6 +18,9 @@ const shops = {
   draper: ['cloth', 'Draper’s shop'],
   tailor: ['cloth', 'Tailor’s shop'],
   broker: ['cloth', 'Broker’s shop'],
+  upholder: ['cloth', 'Upholsterer’s shop'],
+  poulterer: ['meat', 'Poulterer’s shop'],
+  currier: ['leather', 'Currier’s shop'],
   stationer: ['stationer', 'Stationer’s shop'],
   scrivener: ['stationer', 'Scrivener’s shop'],
   fish: ['fish', 'Fishmonger’s shop'],
@@ -39,6 +42,25 @@ const ordinary = [
   ['weaver', 'Weaver’s workshop'], ['potter', 'Potter’s shop'], ['fruit', 'Fruiterer’s shop'],
   ['leather', 'Glover’s shop'], ['grocer', 'Grocer’s shop'],
 ]
+
+// The shop kept at a place in a street: its room, its keeper and its name.
+// The streets laid out by hand (west/streets.js) and the settlements ask
+// here as well, so a trade keeps to its street over the whole map.
+export function shopAt(street, x, z, district, seed) {
+  const keeper = pickTrade(street, x, z, district, unit(seed, 3))
+  if (keeper === 'tavern' || keeper === 'alehouse') return { trade: 'inn', keeper, name: keeper === 'tavern' ? 'Tavern' : 'Alehouse' }
+  const [trade, name] = shops[keeper] || ordinary[Math.floor(unit(seed, 9) * ordinary.length)]
+  return { trade, keeper, name }
+}
+
+// How many houses in ten keep a shop. The market streets were shops nearly
+// from end to end. A lane was mostly dwellings, with a shop here and there.
+const quiet = /Temple|Inn|Hospital|Greyfriars|Bridewell|Blackfriars|Whitefriars|Close$|Churchyard|Alley$|yard$/
+function share(lot, poor) {
+  if (streetTrades[lot.street]) return poor ? 0.72 : 0.9
+  if (quiet.test(lot.street)) return 0.24
+  return (lot.way >= 7.5 ? 0.86 : lot.way >= 5.8 ? 0.7 : lot.way >= 4.7 ? 0.5 : 0.4) - (poor ? 0.06 : 0)
+}
 
 // `model` is the design of the house, `poor` whether it stands in a lane or
 // outside the wall, and `site` whether a conduit or the stocks have its front.
@@ -63,11 +85,10 @@ export function calling({ lot, model, bank, poor, site }) {
   if (front !== 'house' && front !== 'site')
     return { ...out, trade: 'inn', keeper: front === 'tavern' ? 'tavern' : 'alehouse',
       name: front === 'tavern' ? 'Tavern' : front === 'inn' ? 'Inn' : 'Alehouse' }
+  model.shopFront ??= unit(lot.seed, 21) < share(lot, poor)
   if (!doorway(model).shop) return { ...out, trade: 'house', keeper: null, name: 'Private house' }
   const at = lot.b + 0.75
-  const keeper = pickTrade(lot.street, lot.x + lot.s * at, lot.z + lot.c * at, model.district, unit(lot.seed, 3))
-  if (keeper === 'tavern' || keeper === 'alehouse')
-    return { ...out, front: front === 'site' ? front : keeper, trade: 'inn', keeper, name: keeper === 'tavern' ? 'Tavern' : 'Alehouse' }
-  const [trade, name] = shops[keeper] || ordinary[Math.floor(unit(lot.seed, 9) * ordinary.length)]
-  return { ...out, trade, keeper, name }
+  const shop = shopAt(lot.street, lot.x + lot.s * at, lot.z + lot.c * at, model.district, lot.seed)
+  if (shop.trade === 'inn') return { ...out, front: front === 'site' ? front : shop.keeper, ...shop }
+  return { ...out, ...shop }
 }

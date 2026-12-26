@@ -1,6 +1,7 @@
 import { frontage } from '../places/building.js'
 import { occupancy } from '../places/thresholds.js'
-import { divideRow } from '../world/parcels.js'
+import { divideRow, streetOf } from '../world/parcels.js'
+import { shopAt } from '../london/callings.js'
 import { heightAt } from '../world/ground.js'
 import { quarter } from '../london/plots.js'
 
@@ -25,6 +26,13 @@ export function streets({ root, land, plots, seed, chimneys, register, fronts, s
       if (device == null && detail() < 0.38) {
         const neighbours = { weaver: 'potter', mercer: 'cloth', bakehouse: 'grocer' }
         design.trade = neighbours[design.trade] || design.trade
+      }
+      // Private houses, inns and bookshops stay as they were drawn. What
+      // another shop sells goes by its street, as in the surveyed City.
+      if (!['house', 'inn', 'stationer'].includes(design.trade)) {
+        const shop = shopAt(streetOf(id), X, Z, 'city', key)
+        design.trade = shop.trade
+        design.name = shop.name
       }
       design.entry = frontage(design)
     }
@@ -51,7 +59,7 @@ export function streets({ root, land, plots, seed, chimneys, register, fronts, s
     if (design.entry) {
       land.plot(fx, fz, w, d, a)
       register({ previousId, x: X, z: Z, y, a, width: w, depth: d, seed: key, district: 'city',
-        trade: design.trade, ...design.entry })
+        trade: design.trade, name: design.name, ...design.entry })
     }
     return lot
   }

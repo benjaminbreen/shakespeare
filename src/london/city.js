@@ -339,6 +339,8 @@ export function* prepareQuarter(root,id,site=null) {
       const claimed=claims.get(lot.seed), poor=bank||lot.way<4.7||!within([lot.x,lot.z])
       lot.calling={...calling({lot,model,bank,poor,site:!!claimed}),poor}
       model.trade=lot.calling.trade
+      model.name=lot.calling.name
+      model.closed=lot.calling.shut
       // A house shut up for the plague keeps its painted door and padlock,
       // and so does one behind a conduit or the stocks.
       if(site?.register && !lot.calling.shut && (!claimed||claimed.kind==='sheriff')){

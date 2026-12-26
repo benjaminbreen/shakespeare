@@ -70,6 +70,15 @@ export function divideRow(seed, id, x, z, a, length, n, levels = 3, depth = 7.6,
   return strips
 }
 
+// The street each row of houses stands on, by the start of its name.
+const rowStreets = [
+  ['cheap.', 'Cheapside'], ['poultry.', 'Poultry'], ['cornhill.', 'Cornhill'], ['bishop.', 'Bishopsgate Street'],
+  ['yard.change', 'Old Change'], ['yard.', 'Paul’s Churchyard'], ['south.', 'South Churchyard'],
+  ['carter.', 'Carter Lane'], ['knight.', 'Knightrider Street'], ['hill.', 'St Andrew’s Hill'],
+  ['thames.', 'Thames Street'], ['river.', 'Thames Street'], ['vintry.', 'Thames Street'], ['eastcheap.', 'Little Eastcheap'],
+]
+export const streetOf = (id) => rowStreets.find(([start]) => id.startsWith(start))?.[1]
+
 export function cheapRows(row) {
   // Take the yards as far as the paving in the two rear lanes.
   const highStreet = [8.45, 8.97]

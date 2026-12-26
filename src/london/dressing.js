@@ -15,7 +15,7 @@
 import * as T from 'three'
 import { Frame, texture, heap } from '../places/craft.js'
 import { doorway as door } from '../places/building.js'
-import { sign, devices } from '../places/effects.js'
+import { deviceAt, devices, irons, painted, sign, signPaint } from '../places/signs.js'
 import { cask, wheel } from '../places/cooperage.js'
 import { bush as ivyBush } from '../places/climber.js'
 import { faggot, rick } from '../places/fuel.js'
@@ -24,7 +24,7 @@ import { castAsOne } from '../world/chunks.js'
 import { rng } from '../world/random.js'
 import { mark, fronted } from '../things/labels.js'
 import { stocks } from '../things/stocks.js'
-import { wares, foods } from '../things/catalogue.js'
+import { foods, signFor, wares } from '../things/catalogue.js'
 import { circuit, monuments } from './plan.js'
 import { boroughBuildings } from './borough.js'
 import { quarter } from './plots.js'
@@ -170,9 +170,6 @@ export function paper() {
 }
 const sheets = [[0, 0.5], [0.5, 0.5], [0, 0], [0.5, 0]]
 
-// Painted boards for one swinging sign per cell are shared like the
-// shop signs in places/fronts.js, so a cell never makes a new texture.
-const boards = new Map()
 
 // Points of the wall circuit with the river closing it, for "within the
 // walls". The Borough is all outside.
@@ -372,13 +369,11 @@ export function dressing(cell) {
   // its own skin, which does not cost the tavern its board.
   const inn = houses.find((H) => H.trade === 'inn' || H.trade === 'tavern')
   if (inn && b.bins.size - b.bins.has('ivy') + !b.bins.has('wood') + !b.bins.has('base') <= 5) {
-    const device = [4, 7, 3, 2, 5, 6][floor(inn.r() * 6) % 6]
-    const skin = 'device' + device
-    if (boards.has(device)) b.material(skin, boards.get(device))
+    inn.r()
+    const device = deviceAt(inn.lot.x, inn.lot.z, 'inn')
     b.local(inn.lot.x, inn.lot.y, inn.lot.z, inn.lot.angle, () => {
       b.local(0, 0, inn.front, 0, () => sign(b, -inn.door.side * inn.lot.width * 0.22, device))
     })
-    if (!boards.has(device)) boards.set(device, b.accents[skin])
   }
   // Where the marked houses are, for the map and for checking by eye.
   group.userData.shut = houses.filter((H) => H.shut).map((H) => [...H.at(H.door.x, H.lot.depth / 2), H.lot.angle])
@@ -414,13 +409,13 @@ function house(b, H, local) {
   if (H.trade === 'tavern') {
     bush(b, door.x - door.side * 0.1, z0, r)
     chequers(b, door.x + door.side * (door.w / 2 + 0.07), z0)
-    boardSign(b, -door.side * w * 0.25, z0, r)
+    boardSign(b, H, -door.side * w * 0.25, z0, r)
   }
   if (H.trade === 'inn') {
-    boardSign(b, door.side * w * 0.2, z0, r, true, y(door.side * w * 0.2, z0 + 0.6))
+    boardSign(b, H, door.side * w * 0.2, z0, r, true, y(door.side * w * 0.2, z0 + 0.6))
     rings(b, door.x + door.side * (door.w / 2 + 0.5), z0)
   }
-  if (H.trade === 'house' && !H.shut && r() < (H.poor ? 0.12 : 0.3)) boardSign(b, door.side * -w * 0.22, z0, r)
+  if (H.trade === 'house' && !H.shut && r() < (H.poor ? 0.12 : 0.3)) boardSign(b, H, door.side * -w * 0.22, z0, r)
 
   if (r() < 0.04 && w > 4.2) ladder(b, 0, z0, w, r, H.poor)
 }
@@ -536,10 +531,10 @@ function bush(b, x, z0, r) {
 
 // A board hung from an iron bracket, painted with a plain device in the
 // round so it reads from both ways down the street.
-function boardSign(b, u, z0, r, post = false, gy = 0) {
-  const device = floor(r() * 7)
-  const ground = ['#8e3424', '#304a3a', '#3b3550', '#6b4a2a', '#2b2724', '#253a46', '#7a2a26'][floor(r() * 7)]
-  const boardColour = new T.Color(ground).getHex()
+function boardSign(b, H, u, z0, r, post = false, gy = 0) {
+  // Two draws, once the device and the colour of its ground.
+  r()
+  r()
   let x = u, z = z0 + 1.25, top = 2.78
   if (post) {
     // A sign post of its own at the edge of the way, the arm over the street.
@@ -557,50 +552,12 @@ function boardSign(b, u, z0, r, post = false, gy = 0) {
     // A little scroll at the end.
     b.rod([x, top + 0.05, z + 0.48], [x, top - 0.05, z + 0.52], 0.012, iron, 4)
   }
-  const bh = 0.78, bw = 0.66, cy = top - 0.12 - bh / 2
-  for (const s of [-0.22, 0.22]) b.rod([x, top + 0.03, z + s], [x, cy + bh / 2, z + s], 0.006, iron, 4)
-  // The board across the street line, framed.
-  b.box(x, cy, z, 0.05, bh, bw, boardColour, null, 'base')
-  b.box(x, cy + bh / 2, z, 0.07, 0.04, bw + 0.04, 0xb8924a, null, 'base')
-  b.box(x, cy - bh / 2, z, 0.07, 0.04, bw + 0.04, 0xb8924a, null, 'base')
-  for (const s of [-1, 1]) b.box(x, cy, z + s * bw / 2, 0.07, bh, 0.035, 0xb8924a, null, 'base')
-  const gold = 0xd9a441, white = 0xe8e0cc
-  for (const f of [-1, 1]) {
-    const fx = x + f * 0.035
-    const at = (dy, dz) => [fx, cy + dy, z + dz]
-    switch (device) {
-      case 0: // A bell
-        b.lathe(fx, cy - 0.2, z, [[0, 0.16], [0.04, 0.15], [0.14, 0.1], [0.3, 0.08], [0.36, 0.04], [0.38, 0]], gold, 8, 1)
-        break
-      case 1: // A star
-        for (let k = 0; k < 4; k++) b.box(...at(0, 0), 0.02, 0.4, 0.07, gold, [(k * PI) / 4, 0, 0], 'base')
-        break
-      case 2: // A sun in splendour
-        b.cyl(...at(0, 0), 0.11, 0.11, 0.02, gold, 10, [0, 0, PI / 2])
-        for (let k = 0; k < 8; k++) b.box(...at(0, 0), 0.015, 0.42, 0.035, gold, [(k * PI) / 8, 0, 0], 'base')
-        break
-      case 3: // Three tuns
-        for (const [dy, dz] of [[0.14, -0.12], [0.14, 0.12], [-0.12, 0]])
-          b.cyl(...at(dy, dz), 0.085, 0.085, 0.2, 0x8a6236, 8, [PI / 2, 0, 0])
-        break
-      case 4: // Cross keys
-        for (const k of [-1, 1]) {
-          b.box(...at(0, 0), 0.02, 0.44, 0.028, k < 0 ? gold : white, [k * 0.7, 0, 0], 'base')
-          b.cyl(...at(0.17, k * -0.11), 0.045, 0.045, 0.02, k < 0 ? gold : white, 8, [0, 0, PI / 2])
-        }
-        break
-      case 5: // A crown
-        b.box(...at(-0.08, 0), 0.02, 0.08, 0.34, gold, null, 'base')
-        for (const dz of [-0.14, -0.07, 0, 0.07, 0.14]) b.box(...at(0.0 + (dz ? 0 : 0.03), dz), 0.02, 0.12 + (dz ? 0 : 0.06), 0.03, gold, null, 'base')
-        break
-      default: // A half moon
-        for (let k = 0; k < 7; k++) {
-          const a = -1.2 + (k * 2.4) / 6
-          b.box(...at(0.17 * sin(a), 0.17 * cos(a) - 0.04), 0.02, 0.07, 0.06 + 0.02 * cos(a), white, [-a, 0, 0], 'base')
-        }
-    }
-  }
-  mark(b, x, cy, z, 0.45, { kind: 'Sign', name: 'A painted sign', also: '', note: 'Every inn and tavern and most shops hung out a painted board, the address of the house as well as its trade.' })
+  const [X, Z] = H.at(u, z0)
+  const device = deviceAt(X, Z, H.trade === 'tavern' ? 'inn' : H.trade, H.lot.seed)
+  const size = 0.72, cy = top - 0.12 - 0.54 * size
+  b.material('signs', signPaint())
+  b.local(x, 0, z, PI / 2, () => irons(b, painted(b, device, cy, size, 0.06), cy, size, top + 0.03, 0.014, iron))
+  mark(b, x, cy, z, 0.45, signFor(devices[device]))
 }
 
 function horseBlock(b, u, y, z0) {
@@ -1212,7 +1169,6 @@ function conduit(b, H, y, which, w) {
     mark(b, x, gt + 0.4, tz, 0.2, foods.tankard, 0.4)
   }
 }
-void devices
 void sqrt
 
 // The pieces that stand at a wall or in a yard, for clutter/planner.js.
