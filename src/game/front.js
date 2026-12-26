@@ -53,7 +53,7 @@ export function startFront() {
     },
     resume() {
       begun = true
-      G.unbegun = false
+      save.release()
       still()
     },
     // Start the page again on the save now in play. The address loses any
@@ -93,6 +93,6 @@ export function startFront() {
   // Already in the street, there is a game to return to.
   if (direct) {
     begun = true
-    G.unbegun = false
+    save.release()
   } else pause()
 }

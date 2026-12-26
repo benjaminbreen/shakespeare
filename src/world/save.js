@@ -117,7 +117,22 @@ export function makeSave(storage = browserStore()) {
   // After a load or a new game the page reloads. Until it does, the game
   // still running must not write itself over the one just put in play.
   let settled = false
-  const note = (patch) => settled || mark(patch)
+  // Behind the title of a new game the street is already running, but there is
+  // no game to save until the player begins. What is written before then is
+  // held here, and goes to the browser on release() or is lost with the page.
+  let held = null
+  const note = (patch) => {
+    if (!held) return settled || mark(patch)
+    Object.assign(held.note, patch)
+    return true
+  }
+  function release() {
+    if (!held) return
+    const { records, note } = held
+    held = null
+    for (const [k, text] of records) put(k, text)
+    mark(note)
+  }
 
   // Read-only access to the keys that parts of the game used before.
   const old = {
@@ -161,7 +176,7 @@ export function makeSave(storage = browserStore()) {
       adopt,
       read(sub) {
         adopt()
-        const raw = parse(get(key(sub)))
+        const raw = parse(held?.records.get(key(sub)) ?? get(key(sub)))
         if (!raw || typeof raw.v !== 'number' || raw.v > version) return null
         if (raw.v === version) return raw.d
         if (!migrate) return null
@@ -174,11 +189,19 @@ export function makeSave(storage = browserStore()) {
       write(data, sub) {
         if (settled) return true
         adopt()
-        const ok = put(key(sub), JSON.stringify({ v: version, d: data }))
+        const text = JSON.stringify({ v: version, d: data })
+        if (held) {
+          held.records.set(key(sub), text)
+          return true
+        }
+        const ok = put(key(sub), text)
         if (ok && !meta()) mark()
         return ok
       },
-      remove: (sub) => settled || drop(key(sub)),
+      remove(sub) {
+        held?.records.delete(key(sub))
+        return settled || drop(key(sub))
+      },
       // The names of the separate records this part keeps, such as one per street layout.
       subs() {
         adopt()
@@ -321,6 +344,8 @@ export function makeSave(storage = browserStore()) {
     adopt,
     meta,
     note,
+    hold: () => void (held ??= { records: new Map(), note: {} }),
+    release,
     keep,
     kept,
     load,

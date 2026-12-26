@@ -136,4 +136,18 @@ assert.equal(tight.keep('No room'), null)
 assert.equal(tight.lasting, false)
 assert.deepEqual(t.read(), { a: 1 }, 'the game in play survives a failed save')
 assert.equal(makeSave(null).lasting, false)
+// Behind the title nothing is kept until the player begins.
+{
+  const { makeSave, memoryStore } = await import('../../src/world/save.js')
+  const store = memoryStore(), s = makeSave(store), part = s.section('map')
+  s.hold()
+  part.write({ seen: 1 })
+  s.note({ place: 'city' })
+  assert.deepEqual(part.read(), { seen: 1 }, 'the game running reads what it wrote')
+  assert.equal(makeSave(store).empty, true, 'leaving now leaves no game')
+  s.release()
+  const back = makeSave(store)
+  assert.deepEqual(back.section('map').read(), { seen: 1 })
+  assert.equal(back.meta().place, 'city')
+}
 console.log('save ok')

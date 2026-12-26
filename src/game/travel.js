@@ -85,7 +85,6 @@ export let deadline = 0,
 export function remember(leaving = false) {
   const { city } = G
   deadline = G.t + 6
-  if (G.unbegun) return
   // Keep the clock everywhere. The City and each household also save the walk.
   G.place.household?.remember(G)
   rememberRooms(leaving === true)
@@ -544,7 +543,7 @@ export function* startTravel() {
   if (begins) {
     openAt(begins.minutes)
     // Until the player presses Begin there is no game to save (front.js).
-    G.unbegun = true
+    save.hold()
   }
   restoreClock()
   const stepped = params.has('check') && !/light\.dayLength/.test(params.get('set') || '')
