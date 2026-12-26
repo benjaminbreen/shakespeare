@@ -1048,7 +1048,7 @@ export function* personSteps(kind, seed = 1, profile = forGame(kind, seed), fine
   const spine = part(hips, 0, 0, 0, 'Doublet', (b) => {
     jacket = top(b, d)
   })
-  const satchel = will && !workshop && part(hips, -0.091 * hipSpan, 0.018, -0.175 * hipSpan, 'Satchel', bag)
+  const satchel = will && !workshop && !d.unladen && part(hips, -0.091 * hipSpan, 0.018, -0.175 * hipSpan, 'Satchel', bag)
   const bagAt = satchel && satchel.position.clone()
   let pen, flap, strapEnds
   if (satchel) {

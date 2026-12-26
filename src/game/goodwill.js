@@ -9,7 +9,7 @@ import { G } from './session.js'
 const words = {
   praise: (s) => kindness(s, G.feelings.nature(s), clock.day()),
   play: () => 'Will you come and hear my play at the Rose?',
-  company: () => 'Will you be a player, and join my company?',
+  company: (s) => (s.own?.key ? 'Will you come in with us, and play?' : 'Will you be a player, and join my company?'),
 }
 
 // The townsperson the panel is about, if it is one of those who keep a memory

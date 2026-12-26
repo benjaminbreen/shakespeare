@@ -48,7 +48,7 @@ People turn towards their destination before stepping off. The farther they have
 
 ## Journeys between districts
 
-Each entry in `rounds` gives a trader a permanent key, a home and pitch in atlas metres, departure and return times in minutes past midnight, a pace and three greetings. The route uses the same public streets as the map. Away from Will the clock determines position. Within 56 metres, the town draws the traveller and handles detours, contact and conversation. On crossing a boundary, the next town inherits the actual position and any unfinished reply. The `neighbours/road-1593` record holds the shared memories. District saves omit the travellers.
+Each entry in `rounds` gives a trader a permanent key, a home and pitch in atlas metres, departure and return times in minutes past midnight, a pace and three greetings. The route uses the same public streets as the map. Away from Will the clock determines position. Within 56 metres, the town draws the traveller and handles detours, contact and conversation. On crossing a boundary, the next town inherits the actual position and any unfinished reply. The `neighbours/road-1593` record holds the shared memories. District saves omit the travellers. The men of the debt suit and their creditors are on the same roads, from the list in [src/suit](../suit/README.md).
 
 Run `node tests/world/journeys.mjs` for the daily rounds and `node tests/road-life.mjs` to meet Hew Stroud on London Bridge and again at Cheap.
 

@@ -35,8 +35,8 @@ const voices = {
   ],
   player: [
     'Edward',
-    'A player',
-    'I have a part of six hundred lines. Find me a supper, and I’ll speak it backward.',
+    'Scrivener',
+    'I have copied six hundred lines since morning, and the attorney asks for as many again.',
   ],
 }
 export const neighbour = (key) => voices[key]?.[0]

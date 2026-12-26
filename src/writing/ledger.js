@@ -1,5 +1,6 @@
 import { people as speakers, gifts } from './life/characters.js'
 import { newLife, readLife } from './life/trade.js'
+import { company, renamed } from '../suit/men.js'
 import { julianDate } from './skyday.js'
 import { music, musicLabel, spoken, tune, tuneOf } from './tunes.js'
 
@@ -73,7 +74,7 @@ export function blankScene(title = 'An encounter') {
       { name: 'First player', motive: '' },
       { name: 'Second player', motive: '' },
     ],
-    cast: ['constable', 'alice'],
+    cast: ['todd', 'will'],
     lines: [freshLine(0, ''), freshLine(1, '')],
     takes: 0,
   }
@@ -311,9 +312,15 @@ function portableLedger(raw) {
     stage: optional(text),
   })
   // The company, and anybody of the town who has joined it (src/town/feelings.js).
+  // A game saved with the invented company takes the men who replaced them.
   const actor = (v) => {
-    requireField(['constable', 'alice', 'burbage', 'ned', 'bess', 'hal', 'kit', 'anne'].includes(v) || /^friend-[a-z0-9]{1,8}$/.test(v))
-    return v
+    const who = renamed(v)
+    requireField(company.includes(who) || /^friend-[a-z0-9]{1,8}$/.test(who))
+    return who
+  }
+  const pair = (v) => {
+    const [a, b] = list(actor, 2, 2)(v)
+    return [a, a === b ? company.find((id) => id !== a) : b]
   }
   const role = record({ name: text, motive: text })
   const improv = record({ id, title: text, text, speaker, gesture, kept: bool, adopted: bool })
@@ -322,7 +329,7 @@ function portableLedger(raw) {
     title: text,
     action: text,
     roles: list(role, 2, 2),
-    cast: list(actor, 2, 2),
+    cast: pair,
     lines: list(line),
     takes: count(),
     improv: optional((v) => (v === null ? null : improv(v))),

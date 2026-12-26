@@ -536,7 +536,7 @@ export const words = {
   ],
   player: [
     'Ned',
-    'Player',
+    'Tireman',
     'They say Pembroke’s men have pawned their very clothes. What would you do, Will, with a king in his shirt?',
     'Give him a kingdom to win again.',
     'Nay, better. Let him knock at his own gate, and see if they know him.',

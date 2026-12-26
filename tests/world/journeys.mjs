@@ -6,7 +6,8 @@ import { midstream } from '../../src/world/thames.js'
 import { roll } from '../../src/people.js'
 
 const cast = travellers('bank')
-assert.equal(cast.length, 4)
+// Four traders, the six men sued with Will and the two who sued them.
+assert.equal(cast.length, 12)
 assert.equal(travellers('windsor').length, 0)
 assert.strictEqual(travellers('village'), cast)
 for (const { journey: j } of cast) {
@@ -61,4 +62,4 @@ assert(approachTraveller('city', other, north))
 assert.equal(other.order.action, 'work')
 greetTraveller(north, other)
 assert(other.speech.line.includes('here again'))
-console.log('Checked four return trips, bridge crossing, shared memory and local steering')
+console.log('Checked twelve return trips, bridge crossing, shared memory and local steering')

@@ -1,4 +1,6 @@
 import { cast, createStage, enlist } from './company.js'
+import { byId, pairFrom } from '../suit/men.js'
+import { price } from './life/trade.js'
 import { acts, direct, doors, marks as places, poses, readStage, thingNames, writeStage } from './staging.js'
 import { uid } from './ledger.js'
 import { marks, rankNames, tier } from './inspirations.js'
@@ -176,18 +178,25 @@ const style = `
 }
 `
 
-export function rehearse({ root, state, scene, play, collect, spend, change, edit, save, house }) {
-  enlist(house?.company())
+export function rehearse({ root, state, scene, play, collect, spend, change, edit, save, house, lab = !house }) {
+  const joined = house?.company() || []
+  enlist(joined)
   const panel = document.createElement('section')
   const known = airs(state.book)
   const choices = { ...gestures }
   if (known.length) for (const [id, name] of Object.entries(music)) choices[id] = [name, '']
   const sound = stageSound(play, scene)
   panel.className = 'wl-run'
-  const friend = state.friends.includes('burbage')
+  // Whom Will has: Todd from the start, those who have come in with him, and
+  // anybody of the town who has joined. The Writing Lab has no streets to find
+  // them in, so there only Burbage has to be won.
+  const has = (id) =>
+    !byId[id] || !!byId[id].start || joined.some((p) => p.id === id) || (lab && (id !== 'burbage' || state.friends.includes(id)))
+  scene.cast = pairFrom(scene.cast, has)
+  const all = cast.every((p) => has(p.id))
   const role = (i) => scene.roles[i]?.name.trim() || (i ? 'Second player' : 'First player')
-  const allowed = (p) => p.id !== 'burbage' || friend
-  const player = (i) => cast.find((p) => p.id === scene.cast[i] && allowed(p)) || cast[i]
+  const allowed = (p) => has(p.id)
+  const player = (i) => cast.find((p) => p.id === scene.cast[i])
   const $ = (s) => panel.querySelector(s)
   const button = (key, label, disabled = false) =>
     `<button type="button" data-run="${key}" ${disabled ? 'disabled' : ''}>${label}</button>`
@@ -209,7 +218,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       <aside class="r-notes">
         <div class="r-label">The company</div>
         <div class="r-cast"></div>
-        <small>${friend ? 'Burbage will join your company.' : 'Befriend Burbage in Visits to cast him.'}</small>
+        <small>${all ? 'All seven are with you.' : !lab ? 'Find the others in the town and ask them.' : 'Befriend Burbage in Visits to cast him.'}</small>
         <div class="r-appeal">
           <span class="r-label">Audience appeal</span>
           <strong></strong>
@@ -263,7 +272,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         (i) => `<label>
       <span>${esc(role(i))}</span>
       <select data-cast="${i}" aria-label="Cast ${esc(role(i))}">
-        ${cast.map((p) => `<option value="${p.id}" ${allowed(p) ? '' : 'disabled'} ${pair[i] === p ? 'selected' : ''}>${p.name}${!allowed(p) ? ' · Locked' : ''}</option>`).join('')}
+        ${cast.map((p) => `<option value="${p.id}" ${allowed(p) ? '' : 'disabled'} ${pair[i] === p ? 'selected' : ''}>${p.name}${!allowed(p) ? ' · Not with you' : ''}</option>`).join('')}
       </select>
       <small>${pair[i].skill} · ${Math.round(pair[i].rating * 100)}/100</small>
     </label>`,
@@ -300,12 +309,12 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   }
   // Those Will asked to come. They hear the next full take, and say what
   // they thought of it.
-  function yard(told) {
+  function yard(told, pence = 0) {
     const box = $('.r-yard'), names = house?.coming() || []
-    box.hidden = !told?.length && !names.length
+    box.hidden = !told?.length && !names.length && !pence
     box.innerHTML = box.hidden ? '' : '<span class="r-label">In the yard</span>' + (told?.length
       ? told.map((p) => `<p>${esc(p.name)}: “${esc(p.says)}”</p>`).join('')
-      : `<p>${esc(names.join(', '))}</p>`)
+      : names.length ? `<p>${esc(names.join(', '))}</p>` : '') + (pence ? `<p>In the box: ${price(pence)}</p>` : '')
   }
   function improv() {
     const pick = scene.improv
@@ -572,9 +581,12 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     mode = 'finished'
     scene.takes = takes() + 1
     scene.improv = invention(scene)
-    const told = house?.played(scoreScene(state.book, state.plays, play, scene, [player(0), player(1)]).total)
+    const score = scoreScene(state.book, state.plays, play, scene, [player(0), player(1)]).total
+    const told = house?.played(score)
+    const pence = house?.gather?.({ score, scene: scene.id, men: cast.filter(allowed).length }) || 0
+    state.life.pence = Math.min(999999, state.life.pence + pence)
     if (spend(15) || dead) return
-    yard(told)
+    yard(told, pence)
     const pick = scene.improv
     // Everyone has gone in, and one of them comes back out through the hangings.
     const more = { ...pick, stage: 'enter curtain, front, stay / stay' }

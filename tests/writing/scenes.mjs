@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { subjects } from '../../src/ideas/looks.js'
 import { talks } from '../../src/ideas/talks.js'
 import { cast } from '../../src/writing/company.js'
-import { costumeFor, women } from '../../src/writing/costumes.js'
+import { costumeFor } from '../../src/writing/costumes.js'
 import { draftScene, pickIdeas, rankSituations, situations } from '../../src/writing/draft.js'
 import { initial, packText, readLedger, script } from '../../src/writing/ledger.js'
 import { isShakespeare, partOf, quotation } from '../../src/writing/parts.js'
@@ -70,7 +70,7 @@ function look(list, sit, turn) {
   assert(scene.lines.length >= 8 && scene.lines.length <= 22, `${scene.lines.length} lines in ${where}`)
   for (const text of [play.title, scene.action, play.conflict, ...scene.roles.map((r) => r.name)]) assert(text && !/undefined|\{/.test(text), where + ' → ' + text)
   scene.roles.forEach(({ name }, i) => {
-    const c = costumeFor(name, { situation: sit.id, side: 'ab'[i], female: women.includes(scene.cast[i]) })
+    const c = costumeFor(name, { situation: sit.id, side: 'ab'[i] })
     assert(c && (c.trade || [...c.colors, c.hatColor, c.outerColor].every((dye) => /^#[0-9a-f]{6}$/i.test(dye))), `No clothes for ${name} in ${where}`)
   })
   let before = null

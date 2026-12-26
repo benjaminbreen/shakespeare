@@ -82,9 +82,9 @@ export const library = {
     further: 'https://muse.jhu.edu/pub/286/article/996363',
   },
   burbage: {
-    title: 'Three players in a court account',
-    date: '15 March 1595',
-    body: 'A payment record names Richard Burbage, William Kempe and William Shakespeare together for court performances at Christmas 1594. It comes later than our story. Their friendships and the effect of casting Burbage are game choices.',
+    title: 'Two records of Burbage and Shakespeare',
+    date: '1593 and 1595',
+    body: 'In Michaelmas term 1593 both were sued for debt with five other men. A payment of 15 March 1595 names them again, with William Kempe, for performances at court the Christmas before. Their friendship and the effect of casting Burbage are game choices.',
     quote: 'for twoe seuerall Comedies or Enterludes shewed by them before her maiestie',
     credit: 'The National Archives · Shakespeare Documented',
     link: 'https://shakespearedocumented.folger.edu/node/304',

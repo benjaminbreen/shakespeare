@@ -615,6 +615,26 @@ meter::-webkit-meter-optimum-value {
   border-top: 1px solid var(--rule);
   margin-top: 12px;
 }
+.seven {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 18px;
+  margin: 12px 0;
+}
+.seven dt small {
+  color: var(--gold);
+}
+.seven dd {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .seven {
+    grid-template-columns: 1fr;
+  }
+  .seven dd {
+    margin-bottom: 8px;
+  }
+}
 .mobile {
   display: none;
 }

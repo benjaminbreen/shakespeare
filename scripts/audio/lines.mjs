@@ -300,6 +300,13 @@ export function gather() {
   {
     const src = source('town/journeys.js')
     const rounds = src.value('rounds')
+    // The men of the debt suit take the same roads (src/suit/men.js).
+    const suit = source('suit/men.js')
+    for (const { name, says } of [...suit.value('men'), ...suit.value('creditors')]) {
+      if (!says) continue
+      const { know, ...said } = says
+      each(Object.values(said).flat(), { who: name, sex: 'm', how: 'panel', source: suit.file + ' says' })
+    }
     for (const row of rounds) {
       const meta = { who: row.name, sex: row.kind === 'woman' ? 'f' : 'm', how: 'panel', source: src.file + ' rounds' }
       each(row.lines, meta)

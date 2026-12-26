@@ -10,6 +10,8 @@ import { register } from '../world/registry.js'
 import { save } from '../world/save.js'
 import { personSeed, resident, forWork } from './folk.js'
 import { streetMemories } from './memory.js'
+import { everyone } from '../suit/men.js'
+import { lookOf } from '../suit/looks.js'
 
 const { hypot, max, min, atan2 } = Math
 const rounds = [
@@ -43,6 +45,22 @@ const rounds = [
   },
 ]
 
+// The men of the debt suit and the two who sued them (src/suit/) keep the same
+// kind of day. `own` marks who they are, and src/suit/ gives them their talk.
+const spot = (at) => {
+  if (typeof at === 'string') return waymarks.get(at).point
+  const [id, x, z] = at
+  return id === 'atlas' ? [x, z] : id === 'bank' ? toWorld(x, z) : toAtlas(id, x, z)
+}
+for (const man of everyone) {
+  if (!man.home) continue
+  rounds.push({
+    key: man.id, name: man.name, title: man.title, kind: 'player', job: 'local', act: 'idle',
+    home: spot(man.home), pitch: spot(man.pitch), leave: man.leave, back: man.back, pace: man.pace,
+    lines: man.says.greet, man,
+  })
+}
+
 // Accumulate once. Sampling a day needs no pathfinding or simulated ticks.
 export function itinerary(row) {
   const { points, distance } = route(row.home, row.pitch)
@@ -73,14 +91,15 @@ function companyOnRoad() {
   if (company) return company
   company = rounds.map(row => {
     const id = register('person', 'road/' + row.key, row)
-    const look = resident({
+    const look = row.man ? lookOf(row.man.id) : resident({
       seed: personSeed(1593, id), place: 'city', kind: row.kind, trade: row.title,
     })
     const profile = forWork({ ...look, name: row.name, job: row.title, streetDetail: true }, row.job)
     return { id, profile, journey: itinerary(row), name: row.name, title: row.title, job: row.job,
-      loaded: true, topic: 'neighbours', stops: [{ x: 0, z: 0, a: 0 }] }
+      loaded: !row.man, topic: 'neighbours', stops: [{ x: 0, z: 0, a: 0 }],
+      ...(row.man && { own: { key: 'suit:' + row.key, id: row.key, man: row.man, nature: row.man.nature, terms: row.man.terms, says: row.man.says } }) }
   })
-  // As with Bankside, changing a layout leaves these four identities intact.
+  // As with Bankside, changing a layout leaves these identities intact.
   remember = streetMemories(save)('road', 1593, company)
   return company
 }
@@ -163,6 +182,6 @@ export function approachTraveller(id, s, world) {
   }
   s.order = { goal: pace ? goal : s,
     facing: p.stage === 1 ? { x:x+dz, z:z-dx } : pace ? goal : { x:s.x+dx, z:s.z+dz },
-    pace, until: sim.clock + 1, action: p.stage === 1 ? 'work' : pace ? 'walk' : 'idle' }
+    pace, until: sim.clock + 1, action: p.stage === 1 ? s.journey.act || 'work' : pace ? 'walk' : 'idle' }
   return true
 }

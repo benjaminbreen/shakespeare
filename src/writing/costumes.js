@@ -225,5 +225,3 @@ export function costumeFor(name, { situation, side, female = false } = {}) {
   }
 }
 export const costumes = Object.keys(wardrobe)
-// The women of the company (company.js), for a part that might be anybody's.
-export const women = ['alice', 'bess', 'anne']

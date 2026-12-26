@@ -14,7 +14,7 @@
 // the gallery above and the two posts are where the model of the Rose has them
 // (rose/plan.js, rose/boards.js). North is -z, and the yard lies towards +z.
 
-import { costumeFor, women } from './costumes.js'
+import { costumeFor } from './costumes.js'
 
 const { hypot, min, max, abs, atan2, sin, cos, PI } = Math
 const clamp = (v, a, b) => max(a, min(b, v))
@@ -691,7 +691,7 @@ export function direct(scene, music = () => null) {
       const who = both ? entering.map(([m]) => name(scene, m)).join(' and ') : name(scene, n)
       const alone = !both && !cast[1 - n].on && !start[1 - n].on && !plan.me.within && !plan.they.within
       // How they look, the first time: "Enter Messenger, booted".
-      let as = both || met[n] ? '' : costumeFor(parts[n], { situation: scene.situation, side: n ? 'b' : 'a', female: women.includes(scene.cast?.[n]) })?.as
+      let as = both || met[n] ? '' : costumeFor(parts[n], { situation: scene.situation, side: n ? 'b' : 'a' })?.as
       if (as === 'crowned' && !set.wears[n] && [...set.holds, ...set.wears].includes('crown')) as = ''
       met[n] = true
       if (both) met[1 - n] = true

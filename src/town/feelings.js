@@ -42,15 +42,16 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   for (const [key, r] of Object.entries(kept?.people || {})) if (r && Number.isFinite(r.warmth)) people[key] = r
   const natures = new WeakMap()
 
-  const keyOf = (s) => place() + ':' + s.id + ':' + s.name
+  // One of the written people (src/suit/) is the same wherever Will meets him.
+  const keyOf = (s) => s.own?.key || place() + ':' + s.id + ':' + s.name
   const nature = (s) => {
-    if (!natures.has(s)) natures.set(s, natureOf({ id: s.id, name: s.name, humour: s.humour, age: s.d?.age }))
+    if (!natures.has(s)) natures.set(s, s.own?.nature || natureOf({ id: s.id, name: s.name, humour: s.humour, age: s.d?.age }))
     return natures.get(s)
   }
   const blank = () => ({ warmth: 0, praised: -1, times: 0, asked: -1, came: 0 })
   const known = (s) => people[keyOf(s)] || blank()
   const record = (s) => (people[keyOf(s)] ??= blank())
-  const pick = (s, kind) => lines[kind][hash(keyOf(s) + kind + day()) % lines[kind].length]
+  const pick = (s, kind) => s.own?.says?.[kind] || lines[kind][hash(keyOf(s) + kind + day()) % lines[kind].length]
 
   function write() {
     const all = Object.entries(people)
@@ -91,6 +92,11 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
     write()
     return { how, says: pick(s, how) }
   }
+  // Something done or said that is worth more to him than fair words.
+  function please(s, by) {
+    warm(record(s), by)
+    write()
+  }
   // Rudeness, a threat, or mockery.
   function slight(s) {
     const n = nature(s)
@@ -102,11 +108,15 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   const trade = (s) => (s.title || '') + ' ' + (s.job || '')
   const coming = () => Object.values(people).filter((r) => r.coming)
   const company = () => Object.values(people).filter((r) => r.joined)
+  // The seven of the suit have places of their own.
+  const full = () => company().filter((r) => r.look).length >= places
   function comes(s) {
     const n = nature(s)
     return grown(s) && toward(s) + 24 * (n.open - 0.5) + 8 * (n.lively - 0.5) >= (sober.test(trade(s)) ? 38 : 14)
   }
   function joins(s) {
+    const terms = s.own?.terms
+    if (s.own?.key) return !!terms && known(s).came >= terms.heard && toward(s) >= terms.warm
     const n = nature(s), bar = sober.test(trade(s)) ? 40 : settled.test(trade(s)) ? 14 : 0
     return grown(s) && (s.d?.age ?? 30) < 66 && known(s).came >= heard &&
       toward(s) + 60 * (n.open - 0.5) + 40 * (n.lively - 0.5) - 24 * (n.careful - 0.5) >= 66 + bar
@@ -114,9 +124,11 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   // What Will might say to them next, if anything: 'praise', 'play' or 'company'.
   function next(s) {
     const r = known(s), today = day(), now = toward(s)
+    // The written people are asked as soon as they would say yes.
+    if (s.own?.key && !r.joined && !player(s) && joins(s)) return 'company'
     if (r.asked !== today && grown(s)) {
-      if (r.came >= heard && !r.joined && !player(s) && now >= 40 && company().length < places) return 'company'
-      if (!r.coming && !r.joined && now >= 12 && coming().length < seats) return 'play'
+      if (!s.own?.key && !r.joined && !player(s) && r.came >= heard && now >= 40 && !full()) return 'company'
+      if (!r.coming && !r.joined && !player(s) && now >= 12 && coming().length < seats) return 'play'
     }
     return r.praised !== today ? 'praise' : ''
   }
@@ -129,9 +141,10 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
     return { yes, says: pick(s, yes ? 'comes' : 'stays') }
   }
   function enlist(s) {
-    const r = record(s), yes = !!r.joined || (joins(s) && !player(s) && company().length < places)
+    const r = record(s), yes = !!r.joined || (joins(s) && !player(s) && (s.own?.key || !full()))
     r.asked = day()
-    if (yes && !r.joined) {
+    if (yes && !r.joined && s.own?.key) Object.assign(remember(s, r), { joined: s.own.id, coming: false })
+    else if (yes && !r.joined) {
       const n = nature(s)
       const rating = round(100 * clamp(0.42 + 0.22 * n.lively + 0.16 * n.open + 0.1 * n.careful, 0.45, 0.9)) / 100
       Object.assign(remember(s, r), {
@@ -173,7 +186,7 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   // In a few words, for the panel. Nothing when there is nothing to say.
   function note(s) {
     const r = known(s), now = toward(s)
-    if (r.joined) return 'One of your company'
+    if (r.joined || player(s)) return 'One of your company'
     if (r.coming) return 'Will come to your next performance'
     return now >= 34 ? 'Thinks well of you' : now <= -24 ? 'Thinks ill of you' : ''
   }
@@ -184,7 +197,7 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   }
 
   return {
-    nature, toward, known, praise, slight, next, comes, joins, invite, enlist, played, note, feels,
+    nature, toward, known, praise, please, slight, next, comes, joins, invite, enlist, played, note, feels,
     coming: () => coming().map((r) => r.name),
     company: () => company().map((r) => ({ id: r.joined, name: r.name, skill: r.skill, rating: r.rating, spirit: r.spirit, look: r.look })),
   }
@@ -201,7 +214,7 @@ export function kindness(s, nature, day) {
     s.loaded && /seller|wife|monger|hawker|pedlar/i.test(trade) && 'You have good wares there.',
     nature.kind > 0.5 && 'You have a kind face.',
     'You look well today.',
-    (s.memory?.visits || 0) > 1 ? 'I am glad to see you.' : 'I am glad to have met you.',
+    s.own?.key || (s.memory?.visits || 0) > 1 ? 'I am glad to see you.' : 'I am glad to have met you.',
   ].filter(Boolean)
   return say[Math.floor(chance(s.id + '|' + day) * say.length)]
 }

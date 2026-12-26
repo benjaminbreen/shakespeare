@@ -18,7 +18,8 @@ const hairs = { white: '#dcd3bf', grey: '#8f877a' }
 
 // `props` is what the scene itself will put on them: a crown, or a cloak.
 export function clothe(d, costume, props) {
-  const out = { ...d, face: { ...d } }
+  // Will leaves his bag in the tiring house.
+  const out = { ...d, face: { ...d }, unladen: true }
   if (costume?.trade) {
     let seed = 7
     for (const ch of costume.id) seed = (seed * 31 + ch.charCodeAt(0)) % 99991

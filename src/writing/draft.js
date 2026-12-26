@@ -4,6 +4,7 @@ import { verses } from './muse.js'
 import { partOf } from './parts.js'
 import { ideaSubjects, subjectNames, usedIdeaIds } from './score.js'
 import { situations } from './situations.js'
+import { byId, pairFrom } from '../suit/men.js'
 import { dice, flipStage, thingNames } from './staging.js'
 
 // From one to three ideas to a scene that can be played. No model is needed:
@@ -278,13 +279,12 @@ export function draftScene(ideas, { situationIndex = 0, situationId = null, frie
       { name: made.names.a, motive: sit.want[0] },
       { name: made.names.b, motive: sit.want[1] },
     ],
-    cast: sit.cast.map((id) => (id === 'burbage' && !friends.includes('burbage') ? 'kit' : id)),
+    cast: pairFrom(sit.cast, (id) => byId[id]?.start || friends.includes(id)),
     lines: made.lines,
     set: flip ? flipStage(made.set) : made.set,
     situation: sit.id,
     ideas: list.map((e) => e.id),
   })
-  if (scene.cast[0] === scene.cast[1]) scene.cast[1] = 'hal'
   play.acts[0].text = made.action
   play.acts[0].scenes.push(scene)
   for (const e of list)

@@ -1,6 +1,6 @@
 # Shakespeare in Trouble
 
-[London design and sequence of work](London-plan.md) · [Development log and restart point](Continuity.md)
+[London design and sequence of work](London-plan.md) · [Will’s debt and his company](Company-plan.md) · [Development log and restart point](Continuity.md)
 
 Explore London and Middlesex in October 1593. Walk from the Little Conduit to St Paul’s, eavesdrop on the crowd, collect gestures and follow a loose printed sheet to the White Greyhound. The game runs in a WebGL 2 browser. It saves your walk in that browser.
 
@@ -54,6 +54,8 @@ Things with a thought in them glow: a snail, a sheep, a man’s torn glove, the 
 An idea is Common, Distinctive or Brilliant. **F** is the only key that collects one. The screen names one key at a time, for whatever is nearest. A brilliant one comes with the line of Shakespeare’s it might have become. A thing or a talk that gave less than its best can be tried again another time. Better ideas do more for a scene in rehearsal.
 
 Everybody has a temper of their own, and an opinion of Will. It rises with kind words, favours and good deeds they see or hear of, and falls with rudeness, shoves and thefts. One reply in a conversation changes with it. First Will can say something kind, which counts once a day. Someone who likes him well enough can be asked to hear his play at the Rose. They sit in on the next full take, say what they thought of it, and think better or worse of him. Someone who has heard two of his plays and is fond of him can be asked to join the company, and is then on the list of players at the Rose. Many refuse.
+
+Will starts the game £20 in debt. He was sued in 1593 with Richard Burbage, Samuel Crosse, Robert Shaa, Bevis Todd, Arnold van Cullen and William Pateson, and these seven are his company. Todd is with him from the start. The others walk the town by day and have to be found and won. A performance brings in money, and either creditor will take it in the street. **Y** opens the Day page, with what is owed, the next court day and what Will knows of the others. See [the plan](Company-plan.md) and [how it works](src/suit/README.md).
 
 Will’s ideas, the street cries and some of the talk are spoken aloud when sound is on. Most talk was reworded in December 2026 and is silent until it is recorded again. Turn the voices off with **Spoken voices** under **Settings → Interface**, or in the guide (**H**). The voices are synthetic. They are heard on the web version, and the offline pages show the words only. See [how ideas work](src/ideas/README.md) and [how the voices were made](scripts/audio/README.md).
 
@@ -127,7 +129,7 @@ Before going up, talk to Alice near the linen. Keep her line, or look at the was
 
 ![Will with his quill at the casement](<release/Will writing.jpg>)
 
-The tax records associate Shakespeare with St Helen’s in 1597–98. His whereabouts in October 1593 are unknown. We follow Geoffrey Marsh’s proposed site and invent the household, room and conversations. See the evidence for the [lodgings](src/helens/Lodgings.md), [church](src/helens/Church.md) and [gate and Crosby Place](src/helens/Gate.md).
+The tax records associate Shakespeare with St Helen’s in 1597–98. In Michaelmas term 1593 he was sued for debt with six other men and described as late of London, so he had lived in the city. Where he lodged that October is unknown. We follow Geoffrey Marsh’s proposed site and invent the household, room and conversations. See the evidence for the [lodgings](src/helens/Lodgings.md), [church](src/helens/Church.md) and [gate and Crosby Place](src/helens/Gate.md).
 
 ## Crosby Place and Windsor Castle
 
@@ -461,7 +463,7 @@ The casting choices are fictional. Surviving clothes inform the cuts and colors.
 
 ## A short walk
 
-Follow the street to the river. On your left is Ned in a blue doublet. Talk to him and try his second line. The door beneath the painted crow leads to a room with a hearth and an open book. Read the book, then check the guide to see what Will remembers.
+Follow the street to the river. On your left is Ned, who keeps players’ clothes, in a blue doublet. Talk to him and try his second line. The door beneath the painted crow leads to a room with a hearth and an open book. Read the book, then check the guide to see what Will remembers.
 
 At the end of the pier, ask for a wherry. The boat carries you to a second landing on the same bank. You can look around on the way, ride back, or follow the wharf home.
 

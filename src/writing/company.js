@@ -1,6 +1,7 @@
 import { Box3, Euler, Quaternion, Vector3 } from 'three'
-import { roll, schemes } from '../people.js'
 import { deck } from '../rose/plan.js'
+import { lookOf } from '../suit/looks.js'
+import { men } from '../suit/men.js'
 import { freeHand, gallery, holding, move, perform, performer, walk } from './company/acting.js'
 import { dressed } from './company/dress.js'
 import { disposeProps, makeFurniture, makeThing, things as makers } from './company/props.js'
@@ -9,83 +10,29 @@ import { handbill } from './company/sheet.js'
 import { costumeFor } from './costumes.js'
 import { doors } from './staging.js'
 
-// Fictional casting choices and performance ratings for the writing game.
-// Burbage's clothes, appearance and casting in this rehearsal are invented.
-export const cast = [
-  { id: 'constable', name: 'John', skill: 'Dry comedy', rating: 0.71 },
-  { id: 'alice', name: 'Alice', skill: 'Quick wit', rating: 0.78 },
-  { id: 'burbage', name: 'Richard Burbage', skill: 'Leading parts', rating: 0.96 },
-  { id: 'ned', name: 'Ned', skill: 'Ballads', rating: 0.67 },
-  { id: 'bess', name: 'Bess', skill: 'Asides', rating: 0.64 },
-  { id: 'hal', name: 'Hal', skill: 'Physical comedy', rating: 0.83 },
-  { id: 'kit', name: 'Kit', skill: 'Lovers', rating: 0.57 },
-  { id: 'anne', name: 'Anne', skill: 'Courtly verse', rating: 0.73 },
-]
+// The seven of the debt suit (src/suit/men.js), and anybody of the town who has
+// joined them. What each is good at, and how good, is invented.
+export const cast = men.map(({ id, name, skill, rating }) => ({ id, name, skill, rating }))
 
 // A role, its marks and its clothes belong to the script (costumes.js). Face,
 // build and amplitude belong to the individual, and so do the clothes here,
 // which they wear for a part with no costume of its own.
-const players = {
-  constable: [
-    3,
-    1,
-    {
-      height: 172,
-      collar: 'ruff',
-      hat: 'flat',
-      hatColor: '#28272b',
-      outfit: 'doublet',
-      beard: 'full',
-      skin: '#e4a77a',
-      hair: '#643520',
-      colors: ['#49354b', '#753237', '#2b2537', '#dfae59', '#4b4058'],
-      apron: 'none',
-      breeches: 'trunk',
-    },
-  ],
-  alice: [4, 1, { height: 162, colors: ['#1d4746', '#386668', '#873226', '#ba8956', '#5e4033'] }],
-  burbage: [
-    10,
-    1.08,
-    {
-      name: 'Richard Burbage',
-      age: 26,
-      height: 176,
-      shoulders: 0.33,
-      weight: 0.13,
-      skin: '#e6b287',
-      hair: '#39231e',
-      hairStyle: 'curl',
-      beard: 'pointed',
-      hat: 'none',
-      collar: 'ruff',
-      outfit: 'velvet',
-      colors: schemes('velvet')[0],
-      breeches: 'trunk',
-    },
-  ],
-  ned: [7, 1.09, { height: 156, colors: schemes('velvet')[2], hat: 'bonnet', hatColor: '#71322e' }],
-  bess: [6, 0.84, { hat: 'coif' }],
-  hal: [8, 1.18, { hat: 'bonnet', hatColor: '#755329', outfit: 'jerkin', colors: schemes('jerkin')[1] }],
-  kit: [13, 0.93, { height: 182 }],
-  anne: [12, 0.87, { colors: schemes('gown')[1] }],
-}
+const players = Object.fromEntries(men.map((m) => [m.id, [m.spirit, () => lookOf(m.id)]]))
 
 // People of the town who have joined (src/town/feelings.js), as they were
 // dressed when they were asked.
 export function enlist(joined = []) {
   for (const { id, name, skill, rating, spirit, look } of joined) {
     if (players[id]) continue
-    players[id] = [null, spirit, look]
+    players[id] = [spirit, () => look]
     cast.push({ id, name, skill, rating })
   }
 }
-const ownClothes = (id) => ({ ...roll[players[id][0]], ...players[id][2] })
 // `wears` is a costume, or null for their own clothes, and what the scene will put
 // on them besides, for which the head or the shoulders are left bare.
 function player(id, wears) {
-  const actor = dressed(ownClothes(id), wears.costume, wears)
-  return Object.assign(performer(id, players[id][1], actor), { key: wears.key, crownAt: actor.crownAt })
+  const actor = dressed(players[id][1](), wears.costume, wears)
+  return Object.assign(performer(id, players[id][0], actor), { key: wears.key, crownAt: actor.crownAt })
 }
 
 const { sin, max, hypot, exp } = Math
@@ -415,7 +362,7 @@ export function createStage(container, noise = () => {}) {
     if (disposed) return
     named = [0, 1].map((i) => (Object.hasOwn(players, ids?.[i]) ? ids[i] : cast[i].id))
     const next = named.map((id, n) => {
-      const costume = costumeFor(plan?.parts[n], { situation: plan?.situation, side: 'ab'[n], female: ownClothes(id).kind === 'woman' })
+      const costume = costumeFor(plan?.parts[n], { situation: plan?.situation, side: 'ab'[n], female: players[id][1]().kind === 'woman' })
       const puts = (coat) => !!plan?.beats.some((b) => (b.start[n].worn && (b.start[n].worn === 'coat') === coat) || b.cues.some((c) => c.who === n && c.act === 'wear' && (c.thing === 'coat') === coat))
       const crown = puts(false), coat = puts(true)
       return { costume, crown, coat, key: [id, costume?.id, crown, coat].join() }

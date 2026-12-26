@@ -1,4 +1,5 @@
 import { sessions } from './life/sessions.js'
+import { price } from './life/trade.js'
 import backdrop from './backdrop.css?raw'
 import { inspirationShelf } from './shelf.js'
 import { tier, tiers, marks, rankNames } from './inspirations.js'
@@ -310,7 +311,7 @@ export function installWriting(host) {
     const avoid = before.map((q) => q.situation)
     // The next situation that suits the same ideas, round to the first again.
     const at = instead ? rankSituations(ideas, avoid).findIndex((sit) => sit.id === instead.situation) + 1 : 0
-    const drafted = draftScene(ideas, { situationIndex: at, avoid, friends: s.friends, turn: before.length })
+    const drafted = draftScene(ideas, { situationIndex: at, avoid, friends: host.house && !demo ? host.house.company().map((p) => p.id) : s.friends, turn: before.length })
     const made = await askHelper(drafted, ideas)
     if (!made) return
     dismiss()
@@ -1134,12 +1135,22 @@ export function installWriting(host) {
     )
   }
 
+  // The debt, and the men who share it (src/suit/).
+  function owing({ owed, paid, by, men }) {
+    const line = owed
+      ? `You owe Anthony Warman and Hector Grymes ${price(owed)}${by ? '. The next court day is ' + by : '. The last court day is past'}.${paid ? ' You have paid ' + price(paid) + '.' : ''}`
+      : 'The debt to Warman and Grymes is paid.'
+    return `<div class="sample"><h2>The debt</h2><p>${line}</p>
+   <dl class="seven">${men.map((m) => `<dt>${esc(m.name)}${m.with ? ' <small>with you</small>' : ''}</dt><dd>${esc(m.where) || 'You do not know where he is.'}</dd>`).join('')}</dl>
+   <div class="tools">${button('writ', 'Read the suit')}</div></div>`
+  }
   function day() {
     const meter = (n, v) =>
       `<div class="meter"><span class="cap">${n} &nbsp; ${v}</span><meter min="0" max="100" value="${v}"></meter></div>`
     return `<div class="page"><div class="cap">Will’s day &nbsp; · &nbsp; 1593</div><h1>${timeOf(s)}</h1>
    <div class="tools">${meter('Energy', s.energy)}${meter('Intoxication', s.intoxication)}</div>${host.sought?.() ? '<p>' + esc(host.sought()) + '</p>' : ''}
    <p>${s.intoxication >= 90 ? 'Words spill into nonsense.' : s.intoxication >= 68 ? 'Strange things speak.' : s.intoxication >= 35 ? 'Dreams intrude on the page.' : 'A clear head.'} ${s.intoxication >= 50 ? 'Free invention is open.' : 'Free invention opens at 50.'}</p>
+   ${host.suit ? owing(host.suit.account()) : ''}
    <div class="sample"><h2>At the lodging</h2><p>Typing costs no time. Commit a revision, go visiting or rehearse to move the clock. At zero energy Will falls asleep. Sleep closes the day in the Almanack and carries him through to morning.</p>
    <div class="tools">${button('rest', 'Sleep until morning', 'primary')}${button('almanack', 'Read Almanack')}${button('go:visits', 'Visit someone →')}</div></div>
    ${
@@ -1401,6 +1412,7 @@ export function installWriting(host) {
           change,
           edit: revise,
           house: host.house,
+          lab: demo,
         })
       else dest.innerHTML = empty()
     }
@@ -1462,6 +1474,10 @@ export function installWriting(host) {
       case 'walk':
         open('')
         host.walkTo(-32.5, 2.84, 0.992)
+        return
+      case 'writ':
+        open('')
+        host.suit.writ()
         return
       case 'read':
         return evidence(arg)
@@ -1768,6 +1784,7 @@ export function installWriting(host) {
       return true
     },
     purse: () => ({ pence: s.life.pence, heat: s.heat }),
+    friends: () => s.friends,
     takings(items, heat, event) {
       let coins = 0
       const leaves = []

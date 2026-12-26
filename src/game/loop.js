@@ -110,6 +110,7 @@ function render(now) {
   G.place.update(G.t, dt, G)
   G.thief.update(dt)
   G.hands?.update(dt)
+  G.suit?.update(dt)
   shores(dt)
   G.ideas?.update(dt)
   camera(dt)

@@ -5,7 +5,13 @@ import { stops, waymarks } from './sites.js'
 import { toAtlas, bounds } from './atlas.js'
 
 const valid = p => Array.isArray(p) && p.length===2 && p.every(v => Number.isFinite(v) && Math.abs(v)<2000)
+// The map and whoever writes on it for Will keep one book between them.
+let open = null
 export function mapBook(seed, store = save) {
+  if (store !== save) return bookFor(seed, store)
+  return open?.seed === seed ? open : (open = bookFor(seed, store))
+}
+function bookFor(seed, store) {
   const part = store.section('map')
   const data = part.read(seed)
   const seen = new Set(Array.isArray(data?.seen) ? data.seen.filter(k => waymarks.has(k)) : [])

@@ -16,11 +16,11 @@ import { endRide } from '../places/bankside.js'
 import { lightFingers } from '../play/thief.js'
 import { trouble } from './trouble.js'
 import { feelings } from '../town/feelings.js'
-import { cast } from '../writing/company.js'
 import { save } from '../world/save.js'
 import { clock } from '../world/clock.js'
 import { installIdeas } from '../ideas/index.js'
 import { installHands } from '../hands/index.js'
+import { installSuit } from '../suit/index.js'
 
 export function startWriting() {
   G.feelings = feelings({
@@ -28,9 +28,10 @@ export function startWriting() {
     day: () => clock.day(),
     place: () => G.place?.id || '',
     regard: (s) => G.trouble?.liked(s) || 0,
-    // Will's friends on Bankside are his players already.
-    player: (s) => G.place?.id === 'bank' && cast.some((p) => p.id === s.id),
+    // Todd is with Will already.
+    player: (s) => !!s.own?.man?.start,
   })
+  G.suit = installSuit()
   G.writing = installWriting({
     THREE: T,
     scene,
@@ -53,7 +54,8 @@ export function startWriting() {
     fromHome: keptVoices,
     fromCity: () => readWalk(G.seed),
     sought: () => G.trouble?.sought() || '',
-    house: G.feelings,
+    house: { ...G.feelings, gather: G.suit.gather },
+    suit: { account: G.suit.account, writ: G.suit.writ },
     say,
     find,
   })
