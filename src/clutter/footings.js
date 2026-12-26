@@ -2,24 +2,21 @@
 // on a flat floor: earth, sweepings and mortar bank against it, stones and
 // broken tile lie where they fell, and moss takes the damp side.
 //
-// A layer of layers.js. It follows the runs of walls.js, on the surveyed
-// streets and in the hand-built heart alike, a square of 32 m at a time.
-// Every square shares two meshes, the banked earth and the fallen stone, so
-// the layer costs two draws wherever Will stands. Nothing here is solid.
+// A layer of london/layers.js. It follows the runs of walls.js over whatever
+// ground it is given (ground.js), a square of 32 m at a time, and lays the
+// mud the planner has marked (planner.js). Every square shares two meshes,
+// the banked earth and the fallen stone, so the layer costs two draws
+// wherever Will stands. Nothing here is solid.
 import * as T from 'three'
 import { stocks, muck, wet, glow } from '../places/craft.js'
 import { rng } from '../world/random.js'
 import { warm } from '../world/chunks.js'
-import { whole, inHeart } from './heart.js'
-import { walls } from './walls.js'
-import { Pool, sheet, lattice } from './slots.js'
+import { Pool, sheet, lattice } from '../london/slots.js'
+import { size } from './planner.js'
 
 const { abs, cos, floor, hypot, max, min, sin, sqrt, PI } = Math
 const side = 32, near = 34, far = 56, slots = 16
 const room = 7000, stoneRoom = 7000
-// Spots another layer has made where beasts have trodden the ground to mud,
-// and how far round.
-const muddy = { midden: 2.9, hitch: 1.9, mire: 1.7 }
 
 let earth = null
 // The bank: the street's own earth, thinning to nothing at a ragged edge,
@@ -57,7 +54,8 @@ function bank() {
         float sunk=max(-vFoot.z,0.);
         float pit=sunk+.34*blot+.2*fine+.1*(grit-.5);
         float still=smoothstep(.74,.86,pit);
-        soil*=1.-.5*smoothstep(.25,.78,pit);
+        // Round it is mud, darker than the dry ground it wears out into.
+        soil*=(1.-.5*smoothstep(.0,.2,sunk))*(1.-.35*smoothstep(.25,.78,pit));
         float low=1.-abs(dot(normalize(vViewPosition),mat3(viewMatrix)*vec3(0.,1.,0.)));
         soil=mix(soil,mix(vec3(.062,.05,.036),vec3(.24,.26,.27)*(1.-.84*glow),.05+.5*low*low*low),.8*still);
         float shade=.5*(1.-smoothstep(.0,1.,vFoot.x))*(1.-smoothstep(.0,1.,vFoot.x));
@@ -69,15 +67,13 @@ function bank() {
         vec2 lump=vec2(hum(powder,p*1.9+.11)-hum(powder,p*1.9+.13),grit-.5)*body*(1.-still);
         normal=normalize(normal+mat3(viewMatrix)*vec3(.34*lump.x,0.,.4*lump.y));`)
   }
-  m.customProgramCacheKey = () => 'wall-foot-3'
+  m.customProgramCacheKey = () => 'wall-foot-4'
   return (earth = m)
 }
 
-export function footings(context) {
-  const { district, height, paved, heart, spots } = whole(context)
-  const { plan, bank: borough } = context
-  const faces = walls(context)
-  const drift = lattice(borough ? 47 : 1561)
+export function footings({ furniture: plan, district }) {
+  const { ground } = plan, { lie, height } = ground
+  const drift = lattice(ground.bank ? 47 : 1561)
   const earthLayout = [['position', 3], ['normal', 3], ['uv', 2], ['foot', 3]]
   const stoneLayout = [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]
   const pools = {
@@ -91,20 +87,7 @@ export function footings(context) {
   district.add(group)
   const squares = new Map()
   const colour = new T.Color()
-  let built = !heart
-
-  // The visible ground, as undergrowth.js has it, and what it is there.
-  function lie(x, z) {
-    if (borough) return [height(x, z) + 0.02, 0.4]
-    if (heart && inHeart(x, z)) {
-      const f = heart.footing(x, z)
-      return [height(x, z) + 0.015, f === 'stone' ? 1 : 0]
-    }
-    const name = plan.street(x, z, 0.4)
-    if (!name) return [height(x, z) - 0.06, 0]
-    const road = plan.roads.find((r) => r.name === name)
-    return [height(x, z) + 0.05, road && paved(road) ? 1 : 0.3]
-  }
+  let built = !ground.hand
 
   function* build(c) {
     const r = rng((c.k * 1597334677 + 11) >>> 0)
@@ -112,7 +95,7 @@ export function footings(context) {
     const inSquare = (x, z) => x >= x0 && x < x0 + side && z >= z0 && z < z0 + side
     const soil = sheet(earthLayout), rock = sheet(stoneLayout)
     let n = 0
-    for (const run of faces.runs(x0, x0 + side, z0, z0 + side)) {
+    for (const run of ground.runs(x0, x0 + side, z0, z0 + side)) {
       if (!run) {
         yield
         continue
@@ -120,7 +103,15 @@ export function footings(context) {
       skirt(run)
       if (++n % 6 === 0) yield
     }
-    for (const s of spots) if (muddy[s.kind] && inSquare(s.x, s.z)) mire(s, muddy[s.kind] * (s.size ?? 1))
+    // The planner's squares are larger than these and do not match them.
+    const seen = new Set()
+    for (const x of [x0, x0 + side - 0.01]) for (const z of [z0, z0 + side - 0.01]) {
+      const q = plan.square(floor(x / size), floor(z / size))
+      if (seen.has(q)) continue
+      seen.add(q)
+      for (const s of q.wet) if (inSquare(s.x, s.z)) mire(s, s.wide)
+      yield
+    }
     c.data = { earth: soil.finish(), stone: rock.finish() }
 
     // Ground poached by hooves and trotters: the same earth, darkest in the
@@ -262,7 +253,6 @@ export function footings(context) {
   return {
     name: 'footings',
     settle() {
-      faces.refresh()
       built = true
     },
     update(p, instant) {

@@ -866,7 +866,7 @@ export const subjects = {
     ],
   },
   fish: {
-    is: /\b(fish|fishwife|fishmonger|oysters?|oyster-?wife|eels?|herrings?)\b/i, name: 'the fish', tags: ['fish', 'market'],
+    is: /\b(fish|fishwife|fishmonger|oysters?(?! shell)|oyster-?wife|eels?|herrings?)\b/i, name: 'the fish', tags: ['fish', 'market'],
     first: ['Fish and guests are stale in three days.'],
     looks: [
       {
@@ -882,7 +882,7 @@ export const subjects = {
     ],
   },
   apples: {
-    is: /\| (apples|an apple|a basket of apples|fruit|pears)|apple seller|costermonger|orange-wife/i, name: 'the apples', tags: ['fruit', 'autumn'],
+    is: /\| (apples|an apple(?! core)|a basket of apples|fruit|pears)|apple seller|costermonger|orange-wife/i, name: 'the apples', tags: ['fruit', 'autumn'],
     first: ['One rotten apple spoils the rest.'],
     looks: [
       {

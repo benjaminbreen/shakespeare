@@ -2,8 +2,10 @@
 // Each can be kicked along, picked up and thrown. litter(r, where) chooses
 // one for a kind of ground:
 //
-//   'house'  at a house wall   'street'  the open street   'books'  the stalls
-//   'stone'  by the cathedral  'stable'  where horses stand 'midden' a dungheap
+//   'house'   at a house wall     'rich'    at a good door    'poor'   in a back lane
+//   'street'  the open street     'books'   a bookshop        'stone'  by a church
+//   'stable'  where horses stand  'midden'  a dungheap        'village', 'farm'
+//   'market', 'fish', 'flesh'     by what is sold there
 //
 // The odds are a judgement. Oyster shells, bones and broken pots are what
 // digs in London turn up in every street of the time.
@@ -22,6 +24,13 @@ const things = {
   stone: { r: 0.05, h: 0.07, card: cards.stone },
 }
 const odds = {
+  rich: [['core', 3], ['shell', 3], ['stone', 2], ['crock', 1], ['scrap', 1], ['leaf', 1]],
+  poor: [['shell', 5], ['bone', 5], ['crock', 5], ['leaf', 4], ['shoe', 2], ['turnip', 1], ['core', 2], ['stone', 3]],
+  village: [['stone', 6], ['turnip', 2], ['leaf', 3], ['core', 3], ['crock', 2], ['bone', 1]],
+  farm: [['turnip', 4], ['leaf', 4], ['stone', 3], ['cabbage', 1], ['bone', 1], ['crock', 1]],
+  market: [['leaf', 6], ['cabbage', 2], ['turnip', 3], ['core', 4], ['shell', 3], ['bone', 1]],
+  fish: [['shell', 8], ['bone', 2], ['crock', 1], ['stone', 1]],
+  flesh: [['bone', 8], ['leaf', 1], ['shell', 1], ['stone', 1]],
   house: [['shell', 5], ['bone', 3], ['crock', 4], ['core', 3], ['leaf', 3], ['shoe', 1], ['turnip', 1], ['stone', 2]],
   street: [['shell', 4], ['core', 4], ['leaf', 3], ['bone', 2], ['crock', 3], ['stone', 4], ['turnip', 1], ['cabbage', 1]],
   books: [['scrap', 6], ['core', 4], ['shell', 2], ['stone', 2], ['crock', 1]],

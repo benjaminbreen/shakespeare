@@ -41,10 +41,14 @@
 //                       'laystall', 'conduit', 'bridge', 'ditch', 'scaffold',
 //                       'alley' (bowling), 'skittles', 'stall' (apples),
 //                       'pitch' (the ground round a football),
-//                       'midden' (a dungheap, with the area pigs root in),
-//                       'hitch' (a horse tied at a rail), 'mire' (a wet hollow
-//                       in bare earth), and 'strewn' (one
-//                       movable thing for loose.js, in piece)
+//                       'midden' (a dungheap, with the area pigs root in) and
+//                       'hitch' (a horse tied at a rail). These two are added
+//                       as Will comes near, by the planner
+//   furniture           what stands and lies about everywhere, worked out a
+//                       square at a time (clutter/planner.js)
+//   streets             kennels, posts and cartways (loose/ground.js)
+//   wild                the planner of the country villages (country/clutter.js)
+//   hand                the ground built by hand, or null (clutter/hand.js)
 //   toPlace(x, z)       a point in the numbers of the place's town and sim
 //   fromPlace(x, z)     and back
 //   turn                add to a heading in quarter axes for a place heading
@@ -76,8 +80,8 @@ import { grounds, prepareSites } from './grounds.js'
 import { outbuildings } from './outbuildings.js'
 import { yards } from './yards.js'
 import { undergrowth } from './undergrowth.js'
-import { clutter } from './clutter.js'
-import { footings } from './footings.js'
+import { clutter } from '../clutter/draw.js'
+import { footings } from '../clutter/footings.js'
 import { loose } from './loose.js'
 import { animals } from './animals.js'
 import { townsfolk } from './townsfolk.js'
@@ -135,7 +139,8 @@ export function* layers(context) {
       for (const l of list) l.things?.(out)
     },
     blocked: (x, z, r) => list.some((l) => l.blocked?.(x, z, r)),
-    fixed: (x, z, r) => list.some((l) => l.fixed && l.blocked(x, z, r)),
+    // `but` leaves out a layer by its name.
+    fixed: (x, z, r, but) => list.some((l) => l.fixed && l.name !== but && l.blocked(x, z, r)),
     screens: (x, y, z) => list.some((l) => l.screens?.(x, y, z)),
     // A layer by the name it gives itself, for tests.
     named: (name) => list.find((l) => l.name === name),

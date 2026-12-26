@@ -338,6 +338,8 @@ export function houses(scene, height) {
     group, work, update, skyline, live, far,
     all(p) { for (let i = 0; i < 9 && !work(p, performance.now() + 1e6); i++) continue; for (const q of live.values()) q.rows?.update(p, true) },
     *arrive(p) { for (let i = 0; i < 60 && !work(p, performance.now() + 12); i++) yield; for (const q of live.values()) if (q.rows) yield* q.rows.arrive(p) },
+    // Whether the houses round a point are up.
+    standing: (p, reach) => placesNear(p.x, p.z, reach).every((q) => q.gate || live.get(q.id)?.ready),
     stats: () => ({ villages: live.size, far: far.reduce((n, m) => n + m.geometry.instanceCount, 0) }),
   }
 }

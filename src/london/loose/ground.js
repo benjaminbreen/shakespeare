@@ -11,7 +11,7 @@ import { sites } from '../dressing.js'
 import { wharfEdge } from '../../south/plan.js'
 import { frame } from '../../world/thames.js'
 
-const { abs, hypot, floor, round, max, min, sqrt, sin, cos, sign } = Math
+const { abs, hypot, floor, round, max, min, sin, cos, sign } = Math
 const BIN = 20
 const binKey = (i, j) => i * 4096 + j
 
@@ -22,7 +22,7 @@ function segDist(x, z, s) {
 }
 
 export function streetGround(context) {
-  const { plan, bank, paved, solid } = context
+  const { plan, bank, paved, solid, cells, size = 40 } = context
   // Road segments, binned by the 20 m squares they pass near.
   const bins = new Map()
   const segs = []
@@ -70,7 +70,7 @@ export function streetGround(context) {
     const at = street(x, z)
     if (!at) {
       // The streets built by hand are not among the survey's roads.
-      const foot = context.heart?.footing(x, z)
+      const foot = context.hand?.footing(x, z)
       out.rough = foot === 'stone' ? 0 : foot === 'dirt' ? 0.06 : 0.5
       return
     }
@@ -92,12 +92,13 @@ export function streetGround(context) {
 
   // Posts as dressing.js sets them, made for one 40 m cell at a time.
   const postCache = new Map()
-  const fixed = sites(bank)
+  let fixed = null
   function posts(cell) {
     if (postCache.has(cell)) return postCache.get(cell)
     const { x: cx, z: cz, lots } = cell
     const h = 20
     const out = []
+    fixed ??= sites(bank)
     const houses = lots.map((lot) => {
       const c = cos(lot.angle), s = sin(lot.angle)
       return { lot, c, s, door: doorway(lot.model) }
@@ -134,11 +135,29 @@ export function streetGround(context) {
     return out
   }
 
+  // Whether a thing of radius r at a point would touch one of them.
+  function post(x, z, r) {
+    for (const [u, v] of [[0, 0], [r + 0.4, 0], [-r - 0.4, 0], [0, r + 0.4], [0, -r - 0.4]]) {
+      const c = cells?.get(floor((x + u) / size) * 1024 + floor((z + v) / size))
+      if (c) for (const q of posts(c)) if (hypot(q.x - x, q.z - z) < r + 0.2) return true
+    }
+    return false
+  }
+  // Whether a thing of radius r leaves the cartway and the kennel open.
+  function lane(x, z, r) {
+    const at = street(x, z)
+    if (!at) return false
+    const { s, off } = at
+    for (const k of s.lanes) if (abs(off - k) < s.half + r + 0.1) return false
+    const cart = s.w >= 7.5 ? s.w / 2 - 2.4 : s.w >= 5.8 ? 1.3 : s.w >= 4.5 ? 0.85 : 0.7
+    return abs(off) - r >= cart
+  }
+
   // Where the river is open water, and its surface. Bankside's quay faces
   // north at frame.x; the City's falls to the water at the wharf edge,
   // except on London Bridge.
   const surface = -13.1
-  const water = bank
+  const water = context.dry ? null : bank
     ? (x) => (x > frame.x + 0.4 ? surface : null)
     : (x, z) => (x < wharfEdge - 0.4 && abs(z + 5) > 9 ? surface : null)
 
@@ -171,6 +190,5 @@ export function streetGround(context) {
     }
     return null
   }
-  return { street, lay, posts, water, wallHit, near, solid }
+  return { street, lay, posts, post, lane, water, wallHit, near, solid }
 }
-void sqrt

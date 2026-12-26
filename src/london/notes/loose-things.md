@@ -4,7 +4,9 @@ What stands loose in the street and can be pushed, rolled, carried or thrown, wh
 
 ## Where things stand
 
-Loads stand at the house front, beyond the strip that the street dressing uses against the wall. On a wide street, where the kennels run close to the houses, they stand on the far side of the kennel. The kennel and the cartway are always left clear, and so are the door approaches and the posts. A shop whose trade the plan knows (an inn, an alehouse, a tavern, a bakehouse, a grocer) gets the loads of that trade; another shop front may be given those of a vintner, cooper, brewer, fruiterer, woodmonger or chandler; a plain house sometimes has a stool, a pail, a tub, a firkin, a barrow or a ladder against its wall. Waterside lots sometimes have bales, a crate, a hogshead and a stack of billets. Everything is decided from the plan and each lot's seed, so a thing has the same place and name on every visit; once moved, the town's object memory keeps where it was left. A bale is drawn as canvas sewn round goods and corded, with a merchant's mark stencilled on two faces; the shape and the mark are invented.
+Loads and litter are placed by the planner that serves the whole map (`src/clutter/`; see [clutter.md](../../clutter/notes/clutter.md)). It sets a trade's goods at the door of its shop, two or three things together where somebody has put them down, and litter along the walls and in the way. Doors, kennels and posts are left clear. `loose.js` gives each thing its body when Will comes near, in every town and village. The games below are placed by `src/london/loose/`.
+
+A thing has the same place and name on every visit, and once moved it stays where it was left. A bale is drawn as canvas sewn round goods and corded, with a merchant's mark stencilled on two faces; the shape and the mark are invented.
 
 Confidence: high that casks, baskets, tubs and the like stood at doors and in the street, which is what the many complaints and orders against encroachments on the street describe; low for the frequency of any one thing at any one door.
 

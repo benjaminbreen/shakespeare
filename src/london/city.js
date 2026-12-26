@@ -13,7 +13,14 @@ import { wharfEdge, fall } from '../south/plan.js'
 import { BARE, Frame, stocks } from '../places/craft.js'
 import { channels, circuit } from './plan.js'
 import { smithfield } from './smithfield.js'
-import { dressing, sites, within } from './dressing.js'
+import { dressing, sites, within, nearWall } from './dressing.js'
+import { inHeart } from './heart.js'
+import { streetGround } from './loose/ground.js'
+import { byHand } from '../clutter/hand.js'
+import { groundOf } from '../clutter/ground.js'
+import { furniture as furnitureOf } from '../clutter/planner.js'
+import { stand, thrift } from '../clutter/draw.js'
+import { wild } from '../country/clutter.js'
 import { tiled } from '../world/chunks.js'
 import { finishBuild } from '../world/build.js'
 
@@ -401,15 +408,40 @@ export function* prepareQuarter(root,id,site=null) {
   const fenced=(x,z,r)=>fences.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
   const solid=(x,z,r=.28)=>!!plan.obstruction(x,z,r) || fenced(x,z,r) || !!lively?.fixed(x,z,r)
   yield
+  // The ground built by hand, as what stands in the street needs to know it.
+  // The City's is its heart. Bankside gives its own.
+  const hand=core?byHand({
+    blocks:()=>site.blocks,holds:inHeart,doors:()=>core.doors,indoors:core.indoors,
+    walk:(x,z)=>!!core.street(x,z,0),footing:core.footing,lots:core.lots,
+    solid:(x,z,r)=>inHeart(x,z)&&!!core.obstruction(x,z,r),
+    springs:core.springs,add:list=>site.blocks.push(...list),
+    x0:-236,X0:35,z0:-254,Z0:151,seed:1593,district:'city',rural:0,
+  }):site?.hand??null
+  const way=r=>bank||paved(r), spots=[]
+  const streets=streetGround({plan,bank,cells,size,paved:way,solid,hand})
+  const furniture=furnitureOf(groundOf({
+    id,streets,hand,height,
+    survey:{
+      plan,cells,bank,spots,paved:way,
+      // All that is built to stay, but for the furniture itself.
+      solid:(x,z,r=.28)=>!!plan.obstruction(x,z,r)||fenced(x,z,r)||!!lively?.fixed(x,z,r,'clutter'),
+      // Refuse went to the river and to the town ditch.
+      tip:(x,z)=>!bank&&(x< -215||(nearWall(x,z)<30&&!within([x,z]))),
+    },
+  }))
   lively=yield* layers({
-    id,bank,district,plan,cells,size,height,solid,spots:[],
+    id,bank,district,plan,cells,size,height,solid,spots,furniture,streets,hand,
+    // The villages beyond, whose things the same town moves.
+    wild:wild(),
+    // Where dressing.js draws the furniture along with the street's own.
+    drawn:(i,j)=>cells.has(i*1024+j),
     heart:core,
     // The field sheet's colour, and the turf the yards lay (sward.js).
     cover,
     covered:site?.covered,
     lawns:{at:null,stamp:0},
     walled:bank?()=>false:walled,
-    paved:r=>bank||paved(r),
+    paved:way,
     // Both towns keep their people in the same numbers as the survey, so
     // these change nothing. They stay for the layers that call them.
     toPlace:(x,z)=>[x,z],
@@ -461,7 +493,13 @@ export function* prepareQuarter(root,id,site=null) {
     for(let u=-2;u<=2;u++)for(let v=-2;v<=2;v++){
       const c=cells.get((i+u)*1024+j+v)
       if(!c || dressed.has(c) || hypot(c.x-x,c.z-z)>74)continue
-      c.node=dressing({x:c.x,z:c.z,size,lots:c.lots,roads:plan.roads,height,bank,unpaved:r=>!bank&&!paved(r)})
+      // The furniture is worked out first, on a frame of its own.
+      if(!instant&&!furniture.has(i+u,j+v))continue
+      const furnish=b=>{
+        stand(b,furniture.ground,furniture.square(i+u,j+v))
+        thrift(b)
+      }
+      c.node=dressing({x:c.x,z:c.z,size,lots:c.lots,roads:plan.roads,height,bank,unpaved:r=>!bank&&!paved(r),furnish})
       if(c.node)district.add(c.node)
       dressed.add(c)
       if(!instant)return true
@@ -478,6 +516,7 @@ export function* prepareQuarter(root,id,site=null) {
     },
     // The heart as the layers see it, for tests.
     heart:core,
+    furniture,
     detach:()=>lively.detach(),
     things:out=>lively.things(out),
     dispose(){

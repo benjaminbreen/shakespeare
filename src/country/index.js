@@ -10,19 +10,21 @@ import { thames } from './lie.js'
 import { distantWater } from './water.js'
 import { plants } from './plants.js'
 import { houses } from './houses.js'
+import { spread } from './villages.js'
 import { flocks } from './flocks.js'
 import { weeds } from './weeds.js'
 import { sights, vista as seen, paulAt } from './sights.js'
 import { crossing } from '../world/sites.js'
 import { watch } from '../things/labels.js'
 import { stopped, hidden } from './solids.js'
+import { leftAbout, wild } from './clutter.js'
 import { screenedMesh, wall } from './screen.js'
 
 const { hypot, max, min } = Math
 
 export { beyond } from './lie.js'
 
-let ground = null, roads = null, stream = null, grown = null, built = null, beasts = null, rough = null, stood = null, open = false, whole = false
+let ground = null, roads = null, stream = null, grown = null, built = null, beasts = null, rough = null, stood = null, left = null, open = false, whole = false
 const at = { x: 0, z: 0, fine: 1 }
 
 // The height of the ground, as it is drawn. The river counts as its surface.
@@ -34,7 +36,7 @@ surround((x, z) => (open && beyond(x, z) > 0 ? height(x, z) : null))
 
 // Whether a point is Will's to walk on, or to swim in.
 export function free(x, z, r = 0.28, y = 0) {
-  return !stopped(x, z, r, y)
+  return !stopped(x, z, r, y) && !(y < 0.8 && wild().plan.blocked(x, z, r))
 }
 // Whether the river, a pond or a ditch full of water lies here.
 export const wet = (x, z) => bankside(x, z).off < 0.4
@@ -94,6 +96,8 @@ export function* begin(scene, renderer) {
   yield* built.skyline(heart)
   beasts = flocks(scene, height)
   beasts.group.visible = false
+  left = leftAbout(scene)
+  left.group.visible = false
   stood = sights(scene, height)
   stood.group.visible = false
   paulAt(...crossing)
@@ -113,7 +117,7 @@ export const heard = (fn) => beasts?.attach(fn)
 // from the fields.
 let heart = null
 export const middle = (plots) => (heart = plots)
-const all = () => [ground.group, roads.group, stream.mesh, ...(grown ? [grown.group] : []), ...(built ? [built.group] : []), ...(beasts ? [beasts.group] : []), ...(rough ? [rough.mesh] : []), ...(stood ? [stood.group] : [])]
+const all = () => [ground.group, roads.group, stream.mesh, ...(grown ? [grown.group] : []), ...(built ? [built.group] : []), ...(beasts ? [beasts.group] : []), ...(rough ? [rough.mesh] : []), ...(stood ? [stood.group] : []), ...(left ? [left.group] : [])]
 function show(on) {
   if (on === open) return
   open = on
@@ -181,6 +185,8 @@ export function update(p, inLondon, t = 0, { speed = 0, riding = false, night = 
     if (performance.now() < until || whole) stood.work(at, until)
     stood.update(at, t, Math.min(0.1, Math.max(0, t - clock)), night)
   }
+  // Nothing stands at a wall before the wall does.
+  if (left && beyond(at.x, at.z) > -60 && built?.standing(at, spread + 60)) left.update(at)
   clock = t
   stream.update(at.z)
 }
@@ -209,6 +215,7 @@ export function* arrive(p, inLondon) {
     yield
   }
   if (built) yield* built.arrive(at)
+  left?.update(at, true)
 }
 // For the checks and for a sudden change of place: all of it, now.
 export function finishAll(p) {
@@ -220,6 +227,7 @@ export function finishAll(p) {
   rough?.all(p)
   beasts?.all(p)
   stood?.all(p)
+  left?.update(p, true)
   stream.update(p.z)
 }
 export const stats = () => ({ ...ground?.stats(), whole, plants: grown?.stats(), houses: built?.stats(), beasts: beasts?.stats(), weeds: rough?.stats() })

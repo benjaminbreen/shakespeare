@@ -47,6 +47,7 @@ St Olave’s Street continues the game’s Tooley Street. Long Southwark follows
 Each note says what the game draws, what it rests on and how sure we are.
 
 - [What stood in the street](notes/street-furniture.md): kennels, posts, signs, lanterns, conduits, stocks and the marks of the plague.
+- [What stands and lies about](../clutter/notes/clutter.md): the things at the walls, middens, puddles and litter, by rich, poor and country places.
 - [The City's river front](notes/waterfront.md): revetments, stairs, docks, cranes, quay goods and warehouses.
 - [Craft on the river](notes/river-craft.md): wherries, barges, lighters, the Pool and the swans.
 - [Walls, pales, hedges and yards](notes/yards.md): what closes the street line where no house stands, and what lies behind the houses.

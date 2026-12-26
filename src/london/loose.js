@@ -1,11 +1,11 @@
-// Things on the surveyed streets that can be pushed, carried, thrown or
-// knocked over. See layers.js for what a layer may do.
+// Things that can be pushed, carried, thrown or knocked over. See layers.js
+// for what a layer may do.
 //
-// The ordinary loads of each 40 m cell of street lots (casks at a cooper's
-// door, bales on the quay, a pail, a stool, a ladder) are registered with
-// the place's town as Will comes near and let go behind him, under ids
-// that name their starting spot, so the town's object memory keeps where
-// each was left. A few play places are fixed for the quarter: bowling
+// What stands at the doors and lies in the street is chosen everywhere by
+// clutter/planner.js. Each piece is registered with the place's town as Will
+// comes near and let go behind him, under an id that names its starting
+// spot, so the town's object memory keeps where it was left. On the surveyed
+// streets a few play places are fixed for the quarter: bowling
 // alleys, a skittle ground of ninepins, a football, a costermonger's
 // apples with a hand bell, and casks chocked at the top of the hills that
 // fall to the Thames.
@@ -21,7 +21,7 @@ import { stand } from '../things/rolling.js'
 import { heightAt, slopeAt } from '../world/ground.js'
 import { stir } from './stir.js'
 import { streetGround } from './loose/ground.js'
-import { cellPieces, findGround, onStreet, why } from './loose/sites.js'
+import { findGround, onStreet } from './loose/sites.js'
 import { pools, modelOf } from './loose/models.js'
 import { hand } from './loose/hand.js'
 import {
@@ -34,7 +34,7 @@ const qa = new T.Quaternion(), qb = new T.Quaternion(), qc = new T.Quaternion()
 const scratch = new T.Vector3()
 const clamp01 = (v) => min(1, max(0, v))
 
-const LOAD = 62, KEEP = 96, SITE = 85
+const SITE = 85
 // Litter is kept only where it can be made out; a cask is seen from farther.
 const LITTER = { load: 28, keep: 44 }, BULKY = { load: 52, keep: 80 }
 const MOST = 230, AWAKE = 24
@@ -69,9 +69,9 @@ function rectHit(q, x, z, r) {
 }
 
 export function loose(context) {
-  const { plan, cells, size, bank, spots } = context
-  const ground = streetGround(context)
-  const id = bank ? 'bank' : 'city'
+  const { plan, cells, size, bank, spots, furniture } = context
+  const ground = context.streets ?? streetGround(context)
+  const id = context.id ?? (bank ? 'bank' : 'city')
   // Southwark's quarter is laid in the same world metres as Bankside's
   // town; the City's quarter shares its place's axes. Either way a point
   // of the quarter is a point of the sim.
@@ -80,16 +80,15 @@ export function loose(context) {
     : (x, z) => x < 430 && z > -840 && z < 620 && (x >= 35 || z <= -254 || z >= 151 || (x < -110 && z > 26)) &&
         // The wall and its ditch north of Little Moorfields.
         !(x > 35 && z > 117 && z < 205)
-  const bounds = bank
+  const bounds = context.bounds ?? (bank
     ? { minX: -700, maxX: -330, minZ: -260, maxZ: 300 }
-    : { minX: -285, maxX: 432, minZ: -842, maxZ: 622 }
+    : { minX: -285, maxX: 432, minZ: -842, maxZ: 622 })
 
   // --- The play places, fixed for the quarter --------------------------------
   const places = []
-  const keepOut = []
   function addPlace(place) {
     places.push(place)
-    keepOut.push({ x: place.x, z: place.z, r: place.reach })
+    furniture.leave.push({ x: place.x, z: place.z, r: place.reach })
   }
   function alley(name, ax, az) {
     const given = spots.find((s) => s.kind === 'alley' && !s.loose && hypot(s.x - ax, s.z - az) < 200)
@@ -159,7 +158,9 @@ export function loose(context) {
     site.plan.solids.push(rect(site.x, site.z, site.angle, 0.6, 0.35))
     addPlace(site)
   }
-  if (bank) {
+  if (context.dry) {
+    // A village has none.
+  } else if (bank) {
     alley('Paris Garden', -505, -100)
     skittles('Skittle ground behind the Tabard', (() => {
       const g = findGround(context, ground, -515, -12, 11, 3, walkable)
@@ -199,7 +200,6 @@ export function loose(context) {
     else if (p.kind === 'pins') greens.push({ ...rect(p.x, p.z, p.angle, 1, p.length / 2), rough: 0.05 })
 
   // --- Pieces, cells and registration ----------------------------------------
-  const plans = new Map()
   const loaded = new Set()
   const entries = new Map()
   const eaten = new Set()
@@ -208,10 +208,6 @@ export function loose(context) {
   const built = new Map()
   let clock = 0, lastCheck = -1, wx = 0, wz = 0
 
-  function piecesOf(c) {
-    if (!plans.has(c)) plans.set(c, cellPieces(c, context, ground, keepOut))
-    return plans.get(c)
-  }
   // A body's draw: one instance in its kind's batch and its shadow.
   function draw(e) {
     const p = e.p
@@ -307,7 +303,7 @@ export function loose(context) {
   }
 
   // Walls, posts and site fences for a rolling or sliding body.
-  function walls(p, stopAt) {
+  function walls(p, stopAt, solidThere) {
     const r = p.round + p.box
     const lx = p.lastX ?? p.x, lz = p.lastZ ?? p.z
     // A fast body is checked along its path, so it cannot pass a wall.
@@ -329,13 +325,13 @@ export function loose(context) {
       const h = rectHit(q, p.x, p.z, r)
       if (h) stopAt(h)
     }
-    const c = cells.get(floor(p.x / size) * 1024 + floor(p.z / size))
+    const c = cells?.get(floor(p.x / size) * 1024 + floor(p.z / size))
     if (c) for (const post of ground.posts(c)) {
       const dx = p.x - post.x, dz = p.z - post.z, d = hypot(dx, dz), reach = r + post.r
       if (d < reach && d > 1e-6) stopAt({ nx: dx / d, nz: dz / d, depth: reach - d })
     }
     // A fence the plan has no rectangle for: go back the way it came.
-    if (!hit && context.solid(p.x, p.z, r * 0.5) && !plan.obstruction(p.x, p.z, r * 0.5)) {
+    if (!hit && (solidThere ?? context.solid)(p.x, p.z, r * 0.5) && (solidThere || !plan.obstruction(p.x, p.z, r * 0.5))) {
       const v = hypot(p.vx, p.vz)
       if (v > 1e-4) stopAt({ nx: -p.vx / v, nz: -p.vz / v, depth: hypot(p.x - lx, p.z - lz) + 0.01 })
     }
@@ -398,7 +394,8 @@ export function loose(context) {
     if (entries.has(piece.id) || eaten.has(piece.id)) return
     if (entries.size >= MOST && !piece.must) return
     const kind = piece.kind
-    const e = { piece, owner, p: null, remove: null, pool: null }
+    // What spills from it keeps to the same bounds and walls.
+    const e = { piece, owner, bounds: owner.bounds, solid: owner.solid, p: null, remove: null, pool: null }
     if (piece.fill === 'water') e.model = 'fullPail'
     if (!pool.take(e.model ?? kind, e, piece.tint ?? 0xffffff)) return
     entries.set(piece.id, e)
@@ -408,9 +405,9 @@ export function loose(context) {
     }
     const item = {
       id: piece.id, kind, x: piece.x, z: piece.z, r: piece.r, h: piece.h,
-      bounds, card: piece.card, tilt: piece.tilt, axis: piece.axis, chock: piece.chock,
+      bounds: owner.bounds ?? bounds, card: piece.card, tilt: piece.tilt, axis: piece.axis, chock: piece.chock,
       tint: piece.tint, draw: () => draw(e), bind: (p) => { e.p = p },
-      walls, event, lay, water: ground.water,
+      walls: (p, stopAt) => walls(p, stopAt, owner.solid), event, lay, water: owner.solid ? null : ground.water,
     }
     if (piece.tilt) item.tilt = piece.tilt
     const half = modelOf(kind).half
@@ -488,32 +485,46 @@ export function loose(context) {
     }
   }
 
-  // The spots of kind 'strewn', in squares of 20 m, as cells with their
-  // pieces already chosen.
-  const strewn = []
-  function settle() {
-    const bins = new Map()
-    for (const s of spots) {
-      if (s.kind !== 'strewn') continue
-      const i = floor(s.x / 20), j = floor(s.z / 20), tiny = !!physical[s.piece.kind].loose.small
-      const k = (i * 4096 + j) * 2 + (tiny ? 1 : 0)
-      if (!bins.has(k)) bins.set(k, { x: (i + 0.5) * 20, z: (j + 0.5) * 20, lots: [], pieces: [], ...(tiny ? LITTER : BULKY) })
-      bins.get(k).pieces.push(s.piece)
+  // The planner's squares near Will, each cut in four, with the litter apart
+  // from the loads because it is let go sooner. `sources` are the planner of
+  // this quarter and, on the City's side, that of the country round it.
+  const sources = [{ plan: furniture }, ...(context.wild ? [context.wild] : [])]
+  const cut = new Map()
+  function bundles() {
+    const out = []
+    for (const [n, { plan: from, bounds: own, solid }] of sources.entries()) {
+      const s = from.size, i0 = floor((wx - 52) / s), i1 = floor((wx + 52) / s), j0 = floor((wz - 52) / s), j1 = floor((wz + 52) / s)
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const q = from.peek(i, j)
+          if (!q) continue
+          const k = n + '/' + i + ',' + j
+          if (!cut.has(k)) {
+            const parts = new Map()
+            for (const piece of q.strewn) {
+              const tiny = !!physical[piece.kind]?.loose?.small
+              const u = floor(piece.x / 20), v = floor(piece.z / 20), at = u + ',' + v + tiny
+              if (!parts.has(at)) parts.set(at, { x: (u + 0.5) * 20, z: (v + 0.5) * 20, square: true, pieces: [], bounds: own, solid, ...(tiny ? LITTER : BULKY) })
+              parts.get(at).pieces.push(piece)
+            }
+            cut.set(k, [...parts.values()])
+          }
+          out.push(...cut.get(k))
+        }
     }
-    strewn.push(...bins.values())
+    return out
   }
-  // Load what is near Will, a cell at a time; let go what is far.
+  // Load what is near Will, a part at a time; let go what is far.
   function stream(instant) {
-    // What lies about the heart, which the clutter layer has named.
+    if (!host) return
     // Nearest first, so that the limit falls on what is farthest off.
-    const next = strewn.map((c) => [hypot(c.x - wx, c.z - wz), c]).filter(([d, c]) => d < c.load && !loaded.has(c)).sort((a, b) => a[0] - b[0])
+    const next = bundles().map((c) => [hypot(c.x - wx, c.z - wz), c]).filter(([d, c]) => d < c.load && !loaded.has(c)).sort((a, b) => a[0] - b[0])
     for (const [, c] of next) {
       if (entries.size >= MOST) break
       loaded.add(c)
       for (const q of c.pieces) register(q, c)
       if (!instant) return
     }
-    if (!host) return
     for (const site of places) {
       const d = hypot(site.x - wx, site.z - wz)
       if (d < SITE && !site.on) {
@@ -523,20 +534,10 @@ export function loose(context) {
         if (!instant) return
       }
     }
-    const i0 = floor(wx / size), j0 = floor(wz / size)
-    for (let u = -2; u <= 2; u++)
-      for (let v = -2; v <= 2; v++) {
-        const c = cells.get((i0 + u) * 1024 + j0 + v)
-        if (!c || loaded.has(c) || hypot(c.x - wx, c.z - wz) > LOAD) continue
-        if (entries.size >= MOST) return
-        loaded.add(c)
-        for (const q of piecesOf(c)) register(q, c)
-        if (!instant) return
-      }
   }
   function prune() {
     for (const c of loaded)
-      if (hypot(c.x - wx, c.z - wz) > (c.keep ?? KEEP)) loaded.delete(c)
+      if (hypot(c.x - wx, c.z - wz) > c.keep) loaded.delete(c)
     for (const site of places)
       if (site.on && hypot(site.x - wx, site.z - wz) > SITE + 15) {
         site.on = false
@@ -544,7 +545,7 @@ export function loose(context) {
       }
     for (const e of entries.values()) {
       const home = e.owner
-      const kept = home.lots ? loaded.has(home) : home.piece ? entries.has(home.piece.id) : home.on
+      const kept = home.square ? loaded.has(home) : home.piece ? entries.has(home.piece.id) : home.on
       if (kept) continue
       const p = e.p
       const x = p?.x ?? e.piece.x, z = p?.z ?? e.piece.z
@@ -866,7 +867,7 @@ export function loose(context) {
         const e = entries.get(p.id)
         if (e) release(e)
         const id = p.id + '/core'
-        register({ id, kind: 'core', x: p.x, z: p.z, r: 0.03, h: 0.05, card: cards.core, must: true }, { on: true })
+        register({ id, kind: 'core', x: p.x, z: p.z, r: 0.03, h: 0.05, card: cards.core, must: true }, { on: true, bounds: e?.bounds, solid: e?.solid })
         return entries.get(id)?.p ?? null
       },
       bowled,
@@ -907,7 +908,7 @@ export function loose(context) {
   }
 
   const layer = {
-    settle,
+    name: 'loose',
     update(p, instant) {
       wx = p.x
       wz = p.z
@@ -1005,8 +1006,7 @@ export function loose(context) {
     debug: () => ({
       places: places.map((s) => ({ kind: s.kind, name: s.name, x: s.x, z: s.z, a: s.angle, on: !!s.on, mat: s.plan.mat, frame: s.plan.frame, built: !!s.built })),
       registered: entries.size,
-      why,
-      cells: [...loaded].map((c) => [c.x | 0, c.z | 0, c.lots.length, (c.pieces ?? piecesOf(c)).length]),
+      squares: [...loaded].map((c) => [c.x | 0, c.z | 0, c.pieces.length]),
       awake: field ? [...field.active].filter((p) => entries.has(p.id)).length : 0,
       draws: pool?.draws ?? 0,
       boards: boards.length,
@@ -1018,6 +1018,7 @@ export function loose(context) {
   // Playtests read the state of each quarter's loose things here.
   ;(globalThis.looseThings ??= {})[id] = layer.debug
   globalThis.looseThings.height = heightAt
+  ;(globalThis.looseThings.plans ??= {})[id] = furniture
   globalThis.looseThings['lay' + id] = (x, z) => {
     const out = { gx: 0, gz: 0, rough: 0, trough: 0 }
     ground.lay(x, z, out)

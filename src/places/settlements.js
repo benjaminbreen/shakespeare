@@ -24,6 +24,7 @@ import { frontages } from './fronts.js'
 import { streetEntries } from './entries.js'
 import { streetCargo } from './street-cargo.js'
 import { finishBuild } from '../world/build.js'
+import { village as furnish } from '../clutter/village.js'
 import { tiled } from '../world/chunks.js'
 import { occupancy } from './thresholds.js'
 import { furnishSteps, roomTypes } from './interiors.js'
@@ -740,16 +741,22 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     root.add(houseMotes(house.light))
   }
   const light = fires(root, chimneys, lamps)
+  // What stands at the walls and lies about, as in London (src/clutter/).
+  // The City has it from its streets (src/london/). The yard of the Magpie
+  // is laid out for its story and is left as it is.
+  let clutter = null
   const approach = gates.find(g => g.id === cleanup.entry)
   if (approach) yield* fronts.prepare(approach)
   const stream = {
     update(p, instant) {
       scenery?.update(p, instant)
       fronts.update(p, instant)
+      clutter?.update(p, instant)
     },
     *arrive(p) {
       if (scenery?.arrive) yield* scenery.arrive(p)
       yield* fronts.arrive(p)
+      if (clutter) yield* clutter.arrive(p)
     },
     open: scenery?.open || (() => false),
     stats: () => ({ ...fronts.stats(), ...entries.stats() }),
@@ -783,6 +790,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     house?.light.map.dispose()
     close?.writer?.dispose()
     scenery?.dispose?.()
+    clutter?.dispose()
     const shared = new Set(Object.values(stocks()))
     for (const m of [...shared]) if (m.map) shared.add(m.map)
     const dispose = new Set()
@@ -808,6 +816,13 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
   const central = limitsFor(id)
   const roomAt = (x, z) => yard?.roomAt(x, z) || house?.roomAt(x, z) || rooms.find((q) => q.has(x, z)) || entries.roomAt(x, z)
   scenery?.ways?.((x, z, r) => inside(central, x, z, r) || open(x, z, r), roomAt)
+  if (!urban && !yard)
+    clutter = furnish({
+      root, id, seed, blocks, house, limits: central, surface: land.surface,
+      indoors: (x, z) => { const q = roomAt(x, z); return !!q && !q.outside },
+      doors: () => entries.lots, open: (x, z) => inside(central, x, z, 0) || open(x, z, 0),
+    })
+  yield
   return {
     id,
     root,
@@ -823,6 +838,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     blocks,
     people,
     booths,
+    clutter,
     stock: streetCargo,
     stream,
     seed,

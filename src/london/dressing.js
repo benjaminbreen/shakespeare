@@ -1,9 +1,12 @@
-// What stood in the long streets of the City, its suburbs and the Borough:
-// the kennel, posts, signs, lanterns, door furniture, carts, refuse, water
-// and the marks of the plague of 1593. One Frame per 40 m cell, so a cell
-// costs one draw call per material. See notes/street-furniture.md.
+// What belongs to a surveyed street or to the front of a house in it: the
+// kennel, posts, signs, lanterns, conduits and the marks of the plague of
+// 1593. What stands at the walls and in the yards is chosen for the whole
+// world alike by clutter/planner.js; the pieces themselves are drawn here,
+// and the planner's are drawn in the same Frame (furnish). One Frame per
+// 40 m cell, so a cell costs one draw call per material. See
+// notes/street-furniture.md.
 //
-//   dressing({ x, z, size, lots, roads, height, bank, unpaved }) → Group | null
+//   dressing({ x, z, size, lots, roads, height, bank, unpaved, furnish }) → Group | null
 //
 // Lots are { x, y, z, width, depth, angle, seed, levels, model } with the
 // street on local +Z; model is the design the house builder was given. Roads are { name, width, points: [[x, z], …] } in the same plan
@@ -186,7 +189,7 @@ export function within([x, z]) {
   }
   return inside
 }
-function nearWall(x, z) {
+export function nearWall(x, z) {
   let best = Infinity
   for (const path of circuit)
     for (let i = 1; i < path.length; i++) best = min(best, segDist(x, z, path[i - 1], path[i]).d)
@@ -314,7 +317,7 @@ export function dressing(cell) {
 
   for (const H of houses) {
     const { lot } = H
-    b.local(lot.x, lot.y, lot.z, lot.angle, () => house(b, H, local, R))
+    b.local(lot.x, lot.y, lot.z, lot.angle, () => house(b, H, local))
   }
 
   // Posts along the wider streets, a little out from the fronts.
@@ -365,9 +368,6 @@ export function dressing(cell) {
     firegear(b, m, segs, ground, height)
   }
 
-  // Open ground beside the road: a laystall, a cart, a well.
-  yards(b, segs, houses, ground, inCell, bank, R, cx, cz)
-
   // One swinging painted board where the draw calls allow. A tavern's bush has
   // its own skin, which does not cost the tavern its board.
   const inn = houses.find((H) => H.trade === 'inn' || H.trade === 'tavern')
@@ -383,6 +383,8 @@ export function dressing(cell) {
   // Where the marked houses are, for the map and for checking by eye.
   group.userData.shut = houses.filter((H) => H.shut).map((H) => [...H.at(H.door.x, H.lot.depth / 2), H.lot.angle])
   group.userData.trades = houses.filter((H) => H.trade !== 'house').map((H) => [H.trade, ...H.at(0, H.lot.depth / 2), H.lot.angle])
+  // What the planner has put at the walls and in the yards of this square.
+  cell.furnish?.(b)
   if (!b.bins.size) return null
   if (b.bins.has('paper')) b.material('paper', paper())
   b.complete()
@@ -393,31 +395,11 @@ export function dressing(cell) {
 
 // --- At the house front --------------------------------------------------
 
-function house(b, H, local, R) {
+function house(b, H, local) {
   const { lot, front: z0, door, r } = H
   const w = lot.width
   const y = (u, v = z0 + 0.3) => local(H, u, v)
   if (H.site) return site(b, H, y)
-  const free = []
-  // Spans of the front clear of the door and the stall board.
-  const left = -w / 2 + 0.3, right = w / 2 - 0.3
-  const dl = door.x - door.w / 2 - 0.25, dr = door.x + door.w / 2 + 0.25
-  if (!door.stall) {
-    if (dl - left > 0.6) free.push([left, dl])
-    if (right - dr > 0.6) free.push([dr, right])
-  }
-  const take = (need) => {
-    for (let i = 0; i < free.length; i++) {
-      const [a, c] = free[i]
-      if (c - a < need) continue
-      const mid = a + (c - a) * (0.25 + 0.5 * r())
-      const u0 = max(a, min(c - need, mid - need / 2))
-      free.splice(i, 1, [a, u0 - 0.1], [u0 + need + 0.1, c])
-      return u0 + need / 2
-    }
-    return null
-  }
-
   if (H.shut) shutUp(b, H, y)
   else if (r() < (H.poor ? 0.12 : 0.07)) rue(b, door.x - door.side * (door.w / 2 + 0.2), 1.9, z0 + 0.06)
   if (H.shut && door.windows.length) rue(b, door.windows[0].u + 0.4, 1.75, z0 + 0.08)
@@ -428,10 +410,6 @@ function house(b, H, local, R) {
   if (H.trade === 'alehouse') {
     for (const win of door.windows) lattice(b, win.u, z0, win.w)
     chequers(b, door.x + door.side * (door.w / 2 + 0.07), z0)
-    if (r() < 0.6) {
-      const u = take(0.7)
-      if (u != null) casks(b, u, y(u), z0, r, 2)
-    }
   }
   if (H.trade === 'tavern') {
     bush(b, door.x - door.side * 0.1, z0, r)
@@ -440,44 +418,10 @@ function house(b, H, local, R) {
   }
   if (H.trade === 'inn') {
     boardSign(b, door.side * w * 0.2, z0, r, true, y(door.side * w * 0.2, z0 + 0.6))
-    const u = take(1.05)
-    if (u != null) horseBlock(b, u, y(u), z0)
     rings(b, door.x + door.side * (door.w / 2 + 0.5), z0)
-    const v = take(1.1)
-    if (v != null) muck(b, v, y(v, z0 + 0.45), z0, r, 0.55)
   }
   if (H.trade === 'house' && !H.shut && r() < (H.poor ? 0.12 : 0.3)) boardSign(b, door.side * -w * 0.22, z0, r)
 
-  // Things that stand at the door, chosen in turn while room lasts.
-  const roll = r()
-  if (roll < 0.2) {
-    const u = take(1.5)
-    if (u != null) bench(b, u, y(u), z0, r)
-  } else if (roll < 0.33) {
-    const u = take(1.3)
-    if (u != null) cellar(b, u, y(u, z0 + 0.45), z0)
-  }
-  if (r() < 0.24) {
-    const u = take(0.7)
-    if (u != null) butt(b, u, y(u), z0, r)
-  }
-  if (r() < (H.poor ? 0.2 : 0.1)) {
-    const u = take(1.4)
-    if (u != null) firewood(b, u, y(u), z0, r)
-  }
-  if (r() < 0.06) {
-    const u = take(0.9)
-    if (u != null) barrow(b, u, y(u), z0, r)
-  }
-  if (r() < 0.035) {
-    const u = take(1.0)
-    if (u != null) grindstone(b, u, y(u), z0, r)
-  }
-  if (r() < 0.035 && w > 3.4) {
-    const u = take(1.7)
-    if (u != null) tippedCart(b, u, y(u, z0 + 0.5), z0, r)
-  }
-  if (r() < 0.05 && w > 3.6) scaffold(b, H, y, r)
   if (r() < 0.04 && w > 4.2) ladder(b, 0, z0, w, r, H.poor)
 }
 
@@ -731,8 +675,6 @@ function butt(b, u, y, z0, r) {
   for (const k of [0.12, 0.5, 0.88]) b.cyl(u, y - 0.03 + hgt * k, z, 0.27 - 0.03 * abs(k - 0.5) * 2, 0.27 - 0.03 * abs(k - 0.5) * 2, 0.03, 0x3c3029, 10)
   // Water near the brim.
   b.cyl(u, y + hgt - 0.08, z, 0.22, 0.22, 0.01, 0x2d302c, 10)
-  // A wooden spout from the eaves above, its end over the cask.
-  b.beam([u, 2.8, z0 + 0.02], [u, 2.55, z + 0.05], 0.1, 0.08, 0x5f4c3a)
 }
 
 function firewood(b, u, y, z0, r) {
@@ -1033,52 +975,7 @@ function litter(b, x, z, s, half, ground, R) {
 
 // --- Open ground ---------------------------------------------------------
 
-function yards(b, segs, houses, ground, inCell, bank, R, cx, cz) {
-  const plan = quarter(bank ? 'bank' : 'city')
-  const clear = (x, z, r) => !plan.obstruction(x, z, r) && !plan.street(x, z, r) && inCell(x, z) &&
-    houses.some((H) => {
-      const [a, c] = H.at(0, H.lot.depth / 2)
-      return hypot(a - x, c - z) < 18
-    })
-  // Candidate spots along the edge of each way.
-  const spots = (r) => {
-    const out = []
-    for (const s of segs) {
-      if (s.road.width < 2.6) continue
-      for (let d = 2; d < s.len - 2; d += 2.5)
-        for (const side of sides) {
-          const off = s.road.width / 2 + r + 0.3
-          const x = s.x + s.dx * d - s.dz * off * side, z = s.z + s.dz * d + s.dx * off * side
-          if (clear(x, z, r)) out.push({ x, z, a: atan2(s.dx, s.dz) + (side > 0 ? PI : 0), s })
-        }
-    }
-    return out
-  }
-  const riverside = !bank && cx < -215
-  const ditchside = !bank && nearWall(cx, cz) < 30 && !within([cx, cz])
-  if ((riverside || ditchside) && R() < 0.55) {
-    const list = spots(1.6)
-    if (list.length) {
-      const p = list[floor(R() * list.length)]
-      laystall(b, p, ground(p.x, p.z), R)
-    }
-  } else if (R() < 0.28) {
-    const list = spots(0.9)
-    if (list.length) {
-      const p = list[floor(R() * list.length)]
-      wellhead(b, p, ground(p.x, p.z), R)
-    }
-  }
-  if (R() < 0.3) {
-    const list = spots(1.3)
-    if (list.length) {
-      const p = list[floor(R() * list.length)]
-      dray(b, p, ground(p.x, p.z), R)
-    }
-  }
-}
-
-export function laystall(b, p, g, R) {
+function laystall(b, p, g, R) {
   b.local(p.x, g, p.z, p.a, () => {
     mark(b, 0, 0.5, 0, 1.6, things.laystall)
     for (let i = 0; i < 9; i++) {
@@ -1318,5 +1215,7 @@ function conduit(b, H, y, which, w) {
 void devices
 void sqrt
 
-// The pieces that stand at a wall, for the streets built by hand (clutter.js).
-export const pieces = { horseBlock, rings, casks, muck, bench, cellar, butt, firewood, barrow, post }
+// The pieces that stand at a wall or in a yard, for clutter/planner.js.
+export const pieces = {
+  horseBlock, rings, casks, muck, bench, cellar, butt, firewood, barrow, post, grindstone, tippedCart, scaffold, laystall, wellhead, dray,
+}

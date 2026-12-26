@@ -36,7 +36,7 @@ function gather(i, j, grown) {
   for (const q of list.stacks) put({ x: q.x, z: q.z, r: (q.poles ? 0.9 : 2.1) * q.size, top: over.stack, tall: 2.6 * q.size })
   for (const q of scarecrows(x0, z0, x0 + tile, z0 + tile)) put({ x: q.x, z: q.z, r: 0.2, top: 1.7, tall: 0 })
   for (const p of placesNear(x0 + tile / 2, z0 + tile / 2, spread + tile))
-    if (!p.gate) for (const q of village(p).solids) if (!q.pond) put({ x: q.x, z: q.z, a: q.a, b: q.b, turn: q.turn, top: q.top, tall: q.top })
+    if (!p.gate) for (const q of village(p).solids) if (!q.pond) put({ x: q.x, z: q.z, a: q.a, b: q.b, turn: q.turn, top: q.top, tall: q.top, wall: q.top > 1 })
   return bins
 }
 // Ready-made lists come from the plants, which have grown the same square.
@@ -63,6 +63,11 @@ export function stopped(x, z, r, y = 0) {
   const row = at(x, z)
   if (row) for (const q of row) if (y < q.top && touches(q, x, z, r)) return q
   return null
+}
+// The same without the walls of the villages, for what is put against them.
+export function barred(x, z, r) {
+  const row = at(x, z)
+  return !!row && row.some((q) => !q.wall && touches(q, x, z, r))
 }
 // Whether something stands between a lens and Will: walls and hedges only.
 export function hidden(x, z, y) {

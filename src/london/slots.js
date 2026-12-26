@@ -1,5 +1,5 @@
 // Ground detail that is built a square at a time and dropped behind Will:
-// the undergrowth (undergrowth.js) and the feet of walls (footings.js).
+// the undergrowth (undergrowth.js) and the feet of walls (clutter/footings.js).
 //
 // Each built square owns one slot of vertices. The index lists of the
 // squares in use are packed together, so the one draw covers only what is

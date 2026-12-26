@@ -50,7 +50,9 @@ function settled(here, district) {
     talk: here.talk && ((s) => here.talk(s, G)),
   })
   // Southwark's surveyed streets share Bankside's town (london/layers.js).
-  if (here === bank) {
+  // A village has the same layers for what lies about in it (clutter/).
+  const layers = here === bank ? quarterOf('bank') : district?.clutter
+  if (layers) {
     const t = here.town
     // Southwark's street people speak to Will in the same close view as
     // everyone else in the game.
@@ -59,13 +61,14 @@ function settled(here, district) {
       G.focus = t.figure(s).actor
       display('speech', s.title, s.name, '<p>“' + line.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '”</p>', [...choices, ['Leave', close]])
     }
-    quarterOf('bank')?.attach({ sim: t.world.sim, town: t, world: t.world, effect: t.effect, layout: () => t.world.layout, root: t.groups.things, will: t.world.will, hour: () => t.world.period, seed: G.seed, converse })
+    layers.attach({ sim: t.world.sim, town: t, world: t.world, effect: t.effect, layout: () => t.world.layout, root: t.groups.things, will: t.world.will, hour: () => t.world.period, seed: G.seed, converse })
   }
   if (here !== bank) {
     // The rest have their passers-by from src/places/passers.js.
     here.town.fill(passers(here, () => G.weather === 2))
     const dispose = here.dispose
     here.dispose = () => {
+      district?.clutter?.detach()
       here.town.dispose()
       dispose()
     }

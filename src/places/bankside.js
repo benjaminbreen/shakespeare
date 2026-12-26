@@ -4,6 +4,8 @@ import { undercroft } from '../bankside/undercroft.js'
 import { strand } from '../bankside/strand.js'
 import { shelfHeight, wharves } from '../world/strand.js'
 import { bounds, core, banksideName, roseDoor } from '../bankside/plan.js'
+import { gardenAt } from '../bankside/ground.js'
+import { byHand } from '../clutter/hand.js'
 import * as country from '../country/index.js'
 import { pier, swimmable, reachOpen, southHeight } from '../world/riverways.js'
 import { prepareQuarter } from '../london/city.js'
@@ -273,6 +275,39 @@ export function* buildBankside() {
   bank.entries = streetEntries(bankside, quayBlocks, 'bank', G.seed)
   extension = yield* prepareQuarter(bankside, 'bank', {
     register: bank.entries.register,
+    // The ground of this place, in world metres, for the furniture and the
+    // litter that Southwark has too (src/clutter/).
+    hand: byHand({
+      blocks: () => bank.solids,
+      holds: (x, z) => {
+        const [lx, lz] = toLocal(x, z)
+        return lx > core.west && lx < core.east && lz > 0.4 && lz < core.south
+      },
+      doors: () => bank.entries.lots.map((d) => {
+        const [x, z] = toWorld(d.x, d.z)
+        return { ...d, x, z, a: d.a - PI / 2 }
+      }),
+      indoors: (x, z) => {
+        const [lx, lz] = toLocal(x, z)
+        return inCrow(lx, lz) || !!bank.entries.roomAt(lx, lz)
+      },
+      // The quay, the lanes and the trodden ground by them, but not the
+      // gardens and the fields behind.
+      walk: (x, z) => {
+        const [lx, lz] = toLocal(x, z)
+        return gardenAt(lx, lz) < 0.6
+      },
+      // The stones give out a little way up the lanes (src/lane.js).
+      footing: (x, z) => {
+        const [lx, lz] = toLocal(x, z)
+        return gardenAt(lx, lz) > 0.35 ? 'grass' : lz < 24 ? 'stone' : 'dirt'
+      },
+      add: (list) => {
+        for (const b of list) quayBlocks.push({ x: b.z - frame.z, X: b.Z - frame.z, z: frame.x - b.X, Z: frame.x - b.x, high: false, set: true })
+      },
+      x0: frame.x - core.south, X0: frame.x, z0: frame.z + core.west, Z0: frame.z + core.east,
+      seed: 47, district: 'bank', rural: 0.15, lift: 0.02,
+    }),
     covered: (x, z) => {
       const [lx, lz] = toLocal(x, z)
       // A whole box counts, a house with its door open as much as a shut one.
@@ -317,6 +352,8 @@ export function* buildBankside() {
   yield
   fitCargo(loads)
   yield
+  // The place stands: set out what is left at its walls, some of it solid.
+  extension.ways()
   nearby = neighbourhood(quayBlocks)
 }
 
