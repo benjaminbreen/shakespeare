@@ -109,6 +109,15 @@ export function travellers(id) {
   return !regions[id] || regions[id].inset || id === 'magpie' ? [] : companyOnRoad()
 }
 
+// Where those of them who are at their pitch stand now, in this walk's numbers.
+// They join the street a moment after Will does.
+export const atPitch = (id) => travellers(id).flatMap((s) => {
+  const p = s.journey.sample(clock.now())
+  if (p?.stage !== 1) return []
+  const [x, z] = fromAtlas(id, p.n, p.e)
+  return [{ x, z, speed: 0 }]
+})
+
 // Record a conversation or a bump at once so it follows the person to the
 // next parish. Ordinary travel needs only the saved world clock.
 export const recall = () => remember?.()

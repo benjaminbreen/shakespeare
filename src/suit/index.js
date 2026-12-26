@@ -23,22 +23,25 @@ export function installSuit() {
   const suit = debt({ store: save.section('suit'), day: () => clock.day() })
   const has = (id) => !!byId[id]?.start || G.feelings.company().some((p) => p.id === id)
   const where = (m) => m.place + '. ' + whereabouts(m.id) + '.'
-  let since = 0
+  let since = 0, reminded = false
 
   // The notices come once each, in turn: the suit itself, and each court day as
-  // it goes by unpaid. They wait until he is in the street with nothing open.
+  // it goes by unpaid. Coming back to a game with the debt unpaid brings one
+  // reminder. They wait until he is in the street with nothing open.
   function update(dt) {
     since = G.mode ? 0 : since + dt
-    if (since < 6) return
+    if (since < 2.5) return
     since = 0
-    const due = suit.due()
-    if (suit.told >= due || params.has('check')) return
-    suit.tell(due)
+    const due = suit.due(), fresh = suit.told < due
+    if (!due || (!fresh && reminded) || params.has('check')) return
+    reminded = true
+    if (fresh) suit.tell(due)
     const next = suit.next()
     find({
       mark: '§',
-      title: ['', 'You are sued for debt', 'The first court day is past', 'The last court day is past'][due],
+      title: !fresh ? 'You are in debt' : ['', 'You are sued for debt', 'The first court day is past', 'The last court day is past'][due],
       small: price(suit.owed()) + (next ? ' by ' + next.date.replace(/ \d+$/, '') : ' owed') + ' · press Y',
+      stay: fresh ? 9 : 6,
       open: writ,
     })
   }

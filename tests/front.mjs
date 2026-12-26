@@ -1,6 +1,7 @@
 // Run with node tests/front.mjs. A plain start of the game itself, with no
 // place in the address and no check mode: it opens on the title, Begin goes
-// to the street, and a second visit offers to continue where Will was.
+// to the street, and a second visit offers to continue where Will was. The
+// start is named (`?start=`), because a new game otherwise picks one by chance.
 // Stills go to review/. (tests/title.mjs checks the screen on its own, and
 // tests/plays/front.play checks pause, saved games and the Rose.)
 import { chromium } from 'playwright'
@@ -28,7 +29,12 @@ try {
   const ready = () => page.waitForFunction(() => document.getElementById('start')?.style.opacity === '0')
 
   // A first visit: the title over the street, with nothing to continue.
-  await page.goto(base + '/?hooks')
+  await page.goto(base + '/?hooks&start=pauls')
+  await ready()
+  await page.locator('#title nav').waitFor()
+  assert.equal((await state()).walk, 'city')
+  // Leaving without beginning keeps no game.
+  await page.goto(base + '/?hooks&start=rose')
   await ready()
   await page.locator('#title nav').waitFor()
   assert.deepEqual(await labels(), ['Begin', 'Saved games', 'Settings'])
@@ -45,7 +51,7 @@ try {
   await page.waitForTimeout(600)
   await page.screenshot({ path: 'review/front-first.jpg', quality: 85 })
 
-  // Begin: the lane on Bankside, and Will can walk.
+  // Begin: the yard before the Rose, and Will can walk.
   await choose('Begin')
   await page.waitForFunction(() => !window.debugGame().paused)
   assert.equal((await state()).walk, 'bank')

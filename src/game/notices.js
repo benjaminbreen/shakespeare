@@ -2,7 +2,8 @@
 //
 //   say('Sundown')                     what has just happened, in words
 //   say('First person', { now: true }) the answer to a key: shown at once
-//   find({ mark, title, small, rank }) something new in the Notebook
+//   find({ mark, title, small, rank }) something new in the Notebook. `stay` is
+//                                      how many seconds, when it matters
 //
 // A message waits for the one before it and stays long enough to be read.
 // The search and the theft keep their own lines (src/game/trouble.js,
@@ -21,7 +22,7 @@ const queueFor = 3,
   flight = 0.75
 const words = (n) => n.text || n.title
 // Seconds a message stays, by how long it takes to read.
-const reading = (n) => min(4.6, max(2.1, 1.25 + 0.045 * words(n).length))
+const reading = (n) => n.stay || min(4.6, max(2.1, 1.25 + 0.045 * words(n).length))
 const same = (a, b) => a && words(a) === words(b) && a.small === b.small
 
 function show(n, atOnce) {

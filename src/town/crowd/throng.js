@@ -357,6 +357,9 @@ export function throng(host, seed = 1593) {
       spots = p.list.map((_, i) => ({ x: s.x + 0.7 * i, z: s.z, a: 0 }))
       if (!free(p, spots)) return 0
     }
+    // A pair may stand some way off the point chosen for them. Never beside
+    // Will as he comes.
+    if (t - settled < 0.6 && spots.some((s) => hypot(s.x - eye.x, s.z - eye.z) < 5)) return 0
     p.list = made.rows.map((row, i) => person(row, spots[i].x, spots[i].z, spots[i].a))
     for (const a of p.list) a.party = p
     p.pace = min(...p.list.map((a) => a.pace))

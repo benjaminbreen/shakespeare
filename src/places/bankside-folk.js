@@ -125,7 +125,8 @@ const rows = [
   },
   {
     kind: 'player', seed: 66, line: 'reader', job: 'local', carry: true, friend: 'Ned', until: 2, humour: 'wry',
-    stops: [go('laneMid', up, 22), go('bookStall', east, 16), go('besideDoor', west, 18, 'talk'), go('laneTop', up, 10)],
+    // Not laneMid: that is where Will arrives on Bankside.
+    stops: [go('bookStall', east, 38), go('besideDoor', west, 18, 'talk'), go('laneTop', up, 10)],
   },
   {
     // The messenger goes from door to door asking after a fellow called Will.

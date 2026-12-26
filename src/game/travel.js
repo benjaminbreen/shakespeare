@@ -14,6 +14,7 @@ import { openHouseSteps } from '../houses/household.js'
 import { generated } from '../places/place.js'
 import { settle } from '../town/settle.js'
 import { streetMemories } from '../town/memory.js'
+import { atPitch } from '../town/journeys.js'
 import { journal, street } from '../cheap/street.js'
 import { prepareMarket } from '../cheap/market.js'
 import { G, $, params, vec } from './session.js'
@@ -29,7 +30,8 @@ import { curtain } from '../london/curtain.js'
 import { clock } from '../world/clock.js'
 import { passers } from '../places/passers.js'
 import { octoberEvening } from '../houses/day.js'
-import { restoreClock, keepClock } from '../world/time.js'
+import { restoreClock, keepClock, openAt } from '../world/time.js'
+import { newGame, pickBeginning, clearOf } from './beginnings.js'
 import { save } from '../world/save.js'
 import { S, settings } from '../settings.js'
 
@@ -83,6 +85,7 @@ export let deadline = 0,
 export function remember(leaving = false) {
   const { city } = G
   deadline = G.t + 6
+  if (G.unbegun) return
   // Keep the clock everywhere. The City and each household also save the walk.
   G.place.household?.remember(G)
   rememberRooms(leaving === true)
@@ -536,6 +539,13 @@ export function* startTravel() {
     keepClock()
     G.first=true
   }
+  // A new game begins somewhere in London at an hour of its own.
+  const begins = !fitting && !wardrobe && newGame(save) ? pickBeginning() : null
+  if (begins) {
+    openAt(begins.minutes)
+    // Until the player presses Begin there is no game to save (front.js).
+    G.unbegun = true
+  }
   restoreClock()
   const stepped = params.has('check') && !/light\.dayLength/.test(params.get('set') || '')
   clock.dayLength = stepped ? 0 : S.light.dayLength
@@ -551,28 +561,29 @@ export function* startTravel() {
   // Will is put on Bankside whatever comes next. If he is going on from
   // there at once, the houses round him are not built: leaving Bankside
   // would only put them away again.
-  const leaving = params.get('place') || document.body.dataset.tour
+  const leaving = params.get('place') || document.body.dataset.tour || begins?.place
   G.arriving = true
-  reset(fitting ? 6 : 1)
+  reset(fitting ? 6 : begins?.place === 'bank' ? begins.stop : 1)
   G.arriving = false
   yield
   if (!leaving || leaving === 'bank') yield* arrive()
-  // A new game begins on Bankside, in the lane below the Crow, where reset()
-  // has just put Will. An address or an offline page that names a place
-  // goes there, and a plain start goes where the save says Will was. A room
-  // named at the front door without a place is one of the City's.
+  // A new game goes where it begins (beginnings.js). An address or an offline
+  // page that names a place goes there, and a plain start goes where the save
+  // says Will was. A room named at the front door without a place is one of the
+  // City's. Anything else is left in the lane on Bankside, where reset() put him.
   const last = save.meta()
   const keptPlace = fitting || wardrobe ? null : last?.place
   const upstairs = save.meta()?.upstairs
   const initial =
     params.get('place') ||
     document.body.dataset.tour ||
+    begins?.place ||
     (Object.hasOwn(walks, keptPlace) || keptPlace === 'bank' ? keptPlace : undefined)
   const frontDoor = location.pathname === '/' && !fitting && !wardrobe
   if (initial && initial !== 'bank') {
     const built =
       initial === 'city' ? yield* prepareCity() : Object.hasOwn(walks, initial) ? yield* prepareWalk(initial) : null
-    const stop = initial === 'city' && readWalk(G.seed) ? null : document.body.dataset.stop
+    const stop = begins ? begins.stop : initial === 'city' && readWalk(G.seed) ? null : document.body.dataset.stop
     yield* settleIn(() => visit(initial, params.get('room') || stop, false, true, built))
   } else if (!initial && frontDoor && params.has('room')) {
     const built = yield* prepareCity()
@@ -587,6 +598,11 @@ export function* startTravel() {
     $('county').textContent = bank.label
     prune()
     yield
+  }
+  if (begins && begins.stop !== 'chamber') {
+    const { p, place: here, town } = G
+    const at = clearOf([...town.onStreet, ...atPitch(here.id)], [p.x, p.z], (x, z) => here.free(x, z, 0.5) && Math.abs(here.groundAt(x, z) - here.groundAt(p.x, p.z)) < 0.3)
+    if (at) place(...at, G.yaw, G.pitch)
   }
   // Read the old note captured before the initial handoff from Bankside.
   const point = last?.bankPoint

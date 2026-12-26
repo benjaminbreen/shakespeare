@@ -8,7 +8,7 @@ Homes and evidence are in [company-homes.md](src/london/notes/company-homes.md).
 
 Will owes money he does not have. The playhouses are shut and the companies have broken up. Six other men are in the same trouble, scattered across London. If he can write a good play and bring enough of them together, they can all get clear of it.
 
-The game never forces this. There is no opening scene. Will starts where he starts, a short notice says there is a writ against him, and the player can take it up or ignore it.
+The game never forces this. There is no opening scene. A new game puts Will down in one of eight places in London, chosen by chance (`src/game/beginnings.js`). A few seconds later a notice says he is sued for debt, how much, by when, and which key to press. The player can take it up or ignore it. Coming back to a game with the debt unpaid brings one shorter reminder.
 
 ## What is known
 

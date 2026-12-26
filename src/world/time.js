@@ -12,6 +12,11 @@ export function restoreClock() {
   // Only once: a second caller must not turn the clock back.
   return (found ??= clock.restore(part.read()))
 }
+// The hour a new game begins at. Nothing is saved until it is played.
+export function openAt(minutes) {
+  clock.minutes = minutes
+  found = true
+}
 export function keepClock() {
   save.note({ minutes: clock.minutes })
   return part.write(clock.snapshot())
