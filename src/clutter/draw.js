@@ -35,7 +35,8 @@ export function thrift(b) {
     const from = b.bins.get(skin), to = b.bins.get('base')
     if (!from || !to || from.pos.length > (skin === 'stone' ? 1500 : skin === 'cloth' ? 1200 : 5400)) continue
     const n = to.pos.length / 3
-    for (const k of Object.keys(from)) for (const v of from[k]) to[k].push(k === 'index' ? v + n : v)
+    // A stem's batch has no `kind` or `shade` (places/stem.js), and needs none.
+    for (const k of Object.keys(from)) for (const v of from[k]) to[k]?.push(k === 'index' ? v + n : v)
     b.bins.delete(skin)
   }
 }
