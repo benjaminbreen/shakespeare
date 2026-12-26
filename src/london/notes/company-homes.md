@@ -1,6 +1,6 @@
 # Where the company and its circle lived, October 1593
 
-Homes for the documented people who may join or oppose Will. Compiled 25 December 2026. The seven men and the two gentlemen who sued them are in the game ([src/suit](../../suit/README.md)). The rest are not yet.
+Homes for the documented people who may join or oppose Will. Compiled 25 December 2026. The seven men and the two gentlemen who sued them are in the game ([src/suit](../../suit/README.md)). So are the other players and the writers, whose homes in the game are in [circle.md](circle.md). The lords and the women are not yet.
 
 Each home has one of three grades.
 

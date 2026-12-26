@@ -7,6 +7,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { subjects, works, subjectOf } from '../../src/ideas/looks.js'
 import { talks, talkOf, elsewhere } from '../../src/ideas/talks.js'
 import { suits } from '../../src/audio/suits.js'
+import { everyone } from '../../src/suit/men.js'
 import { keyOf } from '../../src/audio/voice-key.js'
 
 const sources = JSON.parse(readFileSync(new URL('./ideas-sources.json', import.meta.url), 'utf8'))
@@ -63,6 +64,15 @@ for (const t of talks) {
   if (t.lang) assert(t.lines.every((l) => l[3]), t.id + ' needs its meaning in English')
   assert(t.gist && t.then, t.id)
   check(...t.then, t.id)
+}
+
+// What the players and writers tell him (src/suit/).
+for (const { id, idea, says } of everyone) {
+  assert.equal(!!idea, !!says?.gives, id)
+  if (!idea) continue
+  assert(idea.title && idea.text.length <= 118 && idea.tags.length, id)
+  assert(works[idea.from] || elsewhere[idea.from], id + ' names no work')
+  check(idea.quote, idea.from, id)
 }
 
 // Cards that are easily taken for something else.

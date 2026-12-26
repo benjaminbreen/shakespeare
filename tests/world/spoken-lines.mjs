@@ -85,6 +85,8 @@ const known = {
   'play/heist.js': '…and a shilling for holding my tongue.',
   'play/props.js speak': 'A runaway cask!',
   'suit/men.js says': 'Give me my part as soon as it is written. I am slow to learn, but I do not forget.',
+  'suit/players.js says': 'Will! How do you like the hat?',
+  'suit/writers.js says': 'Have a care where you stand. There is mortar there.',
   'town/drops.js say': 'My ballads! Catch them!',
   'town/journeys.js rounds': 'What, here again, Will? The silk is for Cheap. Pray God it keep dry over the Bridge.',
   'town/population.js dripping': 'Is the Bridge down, that you must swim?',

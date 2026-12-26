@@ -621,6 +621,10 @@ meter::-webkit-meter-optimum-value {
   gap: 4px 18px;
   margin: 12px 0;
 }
+details.sample summary {
+  color: var(--gold);
+  cursor: pointer;
+}
 .seven dt small {
   color: var(--gold);
 }

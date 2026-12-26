@@ -51,7 +51,12 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   const blank = () => ({ warmth: 0, praised: -1, times: 0, asked: -1, came: 0 })
   const known = (s) => people[keyOf(s)] || blank()
   const record = (s) => (people[keyOf(s)] ??= blank())
-  const pick = (s, kind) => s.own?.says?.[kind] || lines[kind][hash(keyOf(s) + kind + day()) % lines[kind].length]
+  const pick = (s, kind) => {
+    const own = s.own?.says?.[kind]
+    if (typeof own === 'string') return own
+    const some = own || lines[kind]
+    return some[hash(keyOf(s) + kind + day()) % some.length]
+  }
 
   function write() {
     const all = Object.entries(people)
@@ -108,7 +113,7 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   const trade = (s) => (s.title || '') + ' ' + (s.job || '')
   const coming = () => Object.values(people).filter((r) => r.coming)
   const company = () => Object.values(people).filter((r) => r.joined)
-  // The seven of the suit have places of their own.
+  // The written people have places of their own.
   const full = () => company().filter((r) => r.look).length >= places
   function comes(s) {
     const n = nature(s)
@@ -183,12 +188,29 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
     return out
   }
 
-  // In a few words, for the panel. Nothing when there is nothing to say.
+  // In a few words, for the panel. Nothing when there is nothing to say. To hear
+  // a play is to be asked, and then to be there when Will finishes one at the Rose.
+  const count = (n) => ['no', 'one', 'two', 'three', 'four'][n] || String(n)
   function note(s) {
     const r = known(s), now = toward(s)
     if (r.joined || player(s)) return 'One of your company'
-    if (r.coming) return 'Will come to your next performance'
-    return now >= 34 ? 'Thinks well of you' : now <= -24 ? 'Thinks ill of you' : ''
+    if (r.coming) return 'Will come to your next performance at the Rose'
+    return [
+      r.came && 'Has heard ' + count(r.came) + ' of your plays',
+      now >= 34 ? 'Thinks well of you' : now <= -24 && 'Thinks ill of you',
+    ].filter(Boolean).join('. ')
+  }
+  // What still keeps one of the written people out of the company, in plain
+  // words, or nothing when he would say yes.
+  function need(s) {
+    const terms = s.own?.terms, r = known(s)
+    if (!terms || r.joined || player(s) || joins(s)) return ''
+    const plays = max(0, terms.heard - r.came), short = toward(s) < terms.warm
+    return [
+      plays && `Has to hear ${count(plays)} ${r.came ? 'more ' : ''}of your plays first. ` +
+        (r.coming ? 'He is coming to your next performance at the Rose.' : 'Ask him to come, and then finish a performance at the Rose.'),
+      short && (plays ? 'He must also think better of you.' : 'Has to think better of you first. A kind word helps, once a day, and so does a good performance.'),
+    ].filter(Boolean).join(' ')
   }
   // The same for the model.
   function feels(s) {
@@ -197,7 +219,7 @@ export function feelings({ store, day = () => 0, place = () => '', regard = () =
   }
 
   return {
-    nature, toward, known, praise, please, slight, next, comes, joins, invite, enlist, played, note, feels,
+    nature, toward, known, praise, please, slight, next, comes, joins, invite, enlist, played, note, need, feels,
     coming: () => coming().map((r) => r.name),
     company: () => company().map((r) => ({ id: r.joined, name: r.name, skill: r.skill, rating: r.rating, spirit: r.spirit, look: r.look })),
   }

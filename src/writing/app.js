@@ -1136,13 +1136,16 @@ export function installWriting(host) {
   }
 
   // The debt, and the men who share it (src/suit/).
-  function owing({ owed, paid, by, men }) {
+  const found = (list) =>
+    `<dl class="seven">${list.map((m) => `<dt>${esc(m.name)}${m.with ? ' <small>with you</small>' : ''}</dt><dd>${esc(m.where) || 'You do not know where he is.'}</dd>`).join('')}</dl>`
+  function owing({ owed, paid, by, men, circle }) {
     const line = owed
       ? `You owe Anthony Warman and Hector Grymes ${price(owed)}${by ? '. The next court day is ' + by : '. The last court day is past'}.${paid ? ' You have paid ' + price(paid) + '.' : ''}`
       : 'The debt to Warman and Grymes is paid.'
     return `<div class="sample"><h2>The debt</h2><p>${line}</p>
-   <dl class="seven">${men.map((m) => `<dt>${esc(m.name)}${m.with ? ' <small>with you</small>' : ''}</dt><dd>${esc(m.where) || 'You do not know where he is.'}</dd>`).join('')}</dl>
-   <div class="tools">${button('writ', 'Read the suit')}</div></div>`
+   ${found(men)}
+   <div class="tools">${button('writ', 'Read the suit')}</div></div>
+   ${circle.length ? `<details class="sample"><summary>Players and writers you know of (${circle.length})</summary>${found(circle)}</details>` : ''}`
   }
   function day() {
     const meter = (n, v) =>

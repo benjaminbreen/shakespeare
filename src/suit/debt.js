@@ -19,7 +19,7 @@ export function box({ score, men, times = 0 }) {
 }
 
 const whole = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0)
-const names = (list) => (Array.isArray(list) ? list.filter((s) => typeof s === 'string').slice(0, 20) : [])
+const names = (list) => (Array.isArray(list) ? list.filter((s) => typeof s === 'string').slice(0, 200) : [])
 
 // `store` is a section of the save, or nothing in tests.
 export function debt({ store, day = () => 0 } = {}) {
@@ -28,7 +28,8 @@ export function debt({ store, day = () => 0 } = {}) {
     paid: whole(kept.paid),
     // How far he has been told: 1 of the suit, 2 and 3 when each day has passed.
     told: min(whole(kept.told), 1 + terms.length),
-    // Whom he has been told where to find, and whom he has talked to about it.
+    // Whom he has met or been told where to find, and what he has raised with
+    // each of them: the debt (`id`), their news (`news id`) and a tale (`tale id`).
     known: names(kept.known),
     talked: names(kept.talked),
     // How often each scene has been given for money, and on which day last.
@@ -61,6 +62,7 @@ export function debt({ store, day = () => 0 } = {}) {
       write()
       return taken
     },
+    raised: (id) => s.talked.includes(id),
     learn(ids) {
       const fresh = ids.filter((id) => !s.known.includes(id))
       if (fresh.length) {
@@ -69,7 +71,7 @@ export function debt({ store, day = () => 0 } = {}) {
       }
       return fresh
     },
-    // True the first time Will speaks of it to a man.
+    // True the first time Will raises something with a man.
     raise(id) {
       if (s.talked.includes(id)) return false
       s.talked.push(id)

@@ -1,5 +1,5 @@
 import { cast, createStage, enlist } from './company.js'
-import { byId, pairFrom } from '../suit/men.js'
+import { byId, pairFrom, seven } from '../suit/men.js'
 import { price } from './life/trade.js'
 import { acts, direct, doors, marks as places, poses, readStage, thingNames, writeStage } from './staging.js'
 import { uid } from './ledger.js'
@@ -189,11 +189,11 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
   panel.className = 'wl-run'
   // Whom Will has: Todd from the start, those who have come in with him, and
   // anybody of the town who has joined. The Writing Lab has no streets to find
-  // them in, so there only Burbage has to be won.
+  // them in, so there he has the seven, and only Burbage has to be won.
   const has = (id) =>
-    !byId[id] || !!byId[id].start || joined.some((p) => p.id === id) || (lab && (id !== 'burbage' || state.friends.includes(id)))
+    !byId[id] || !!byId[id].start || joined.some((p) => p.id === id) || (lab && seven.has(id) && (id !== 'burbage' || state.friends.includes(id)))
   scene.cast = pairFrom(scene.cast, has)
-  const all = cast.every((p) => has(p.id))
+  const all = [...seven].every(has)
   const role = (i) => scene.roles[i]?.name.trim() || (i ? 'Second player' : 'First player')
   const allowed = (p) => has(p.id)
   const player = (i) => cast.find((p) => p.id === scene.cast[i])
@@ -218,7 +218,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
       <aside class="r-notes">
         <div class="r-label">The company</div>
         <div class="r-cast"></div>
-        <small>${all ? 'All seven are with you.' : !lab ? 'Find the others in the town and ask them.' : 'Befriend Burbage in Visits to cast him.'}</small>
+        <small>${lab ? (all ? 'All seven are with you.' : 'Befriend Burbage in Visits to cast him.') : all ? 'All seven of the suit are with you. Other players in the town may join.' : 'Find the others in the town and ask them.'}</small>
         <div class="r-appeal">
           <span class="r-label">Audience appeal</span>
           <strong></strong>
@@ -272,7 +272,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
         (i) => `<label>
       <span>${esc(role(i))}</span>
       <select data-cast="${i}" aria-label="Cast ${esc(role(i))}">
-        ${cast.map((p) => `<option value="${p.id}" ${allowed(p) ? '' : 'disabled'} ${pair[i] === p ? 'selected' : ''}>${p.name}${!allowed(p) ? ' · Not with you' : ''}</option>`).join('')}
+        ${cast.filter((p) => allowed(p) || seven.has(p.id)).map((p) => `<option value="${p.id}" ${allowed(p) ? '' : 'disabled'} ${pair[i] === p ? 'selected' : ''}>${p.name}${!allowed(p) ? ' · Not with you' : ''}</option>`).join('')}
       </select>
       <small>${pair[i].skill} · ${Math.round(pair[i].rating * 100)}/100</small>
     </label>`,

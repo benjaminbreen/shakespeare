@@ -1,7 +1,7 @@
 import { Box3, Euler, Quaternion, Vector3 } from 'three'
 import { deck } from '../rose/plan.js'
 import { lookOf } from '../suit/looks.js'
-import { men } from '../suit/men.js'
+import { troupe } from '../suit/men.js'
 import { freeHand, gallery, holding, move, perform, performer, walk } from './company/acting.js'
 import { dressed } from './company/dress.js'
 import { disposeProps, makeFurniture, makeThing, things as makers } from './company/props.js'
@@ -10,14 +10,15 @@ import { handbill } from './company/sheet.js'
 import { costumeFor } from './costumes.js'
 import { doors } from './staging.js'
 
-// The seven of the debt suit (src/suit/men.js), and anybody of the town who has
-// joined them. What each is good at, and how good, is invented.
-export const cast = men.map(({ id, name, skill, rating }) => ({ id, name, skill, rating }))
+// The seven of the debt suit, the other players of 1593 (src/suit/men.js), and
+// anybody of the town who has joined them. What each is good at, and how good,
+// is invented.
+export const cast = troupe.map(({ id, name, skill, rating }) => ({ id, name, skill, rating }))
 
 // A role, its marks and its clothes belong to the script (costumes.js). Face,
 // build and amplitude belong to the individual, and so do the clothes here,
 // which they wear for a part with no costume of its own.
-const players = Object.fromEntries(men.map((m) => [m.id, [m.spirit, () => lookOf(m.id)]]))
+const players = Object.fromEntries(troupe.map((m) => [m.id, [m.spirit, () => lookOf(m.id)]]))
 
 // People of the town who have joined (src/town/feelings.js), as they were
 // dressed when they were asked.

@@ -1,14 +1,20 @@
 // The seven men sued for £40 each in Michaelmas term 1593, and the two who
 // sued them. One list for the street, the stage and the save. What is recorded
 // and what is guessed is in src/london/notes/company-homes.md; how they look,
-// speak and spend the day is invented. No imports, so that anything can read it.
+// speak and spend the day is invented. Nothing here needs a page, so that
+// anything can read it.
 //
 //   skill, rating, spirit   how he plays (src/writing/company.js)
 //   start                   with Will from the beginning
 //   terms                   what it takes to win him: how many of Will's plays he
 //                           has heard, and how well he must think of Will
 //   home, pitch             his walk, as [place, x, z] or the name of a waymark
-//   where                   what the others say of where to find him
+//   circle, more            who else is in London, once the seven are found. The
+//                           other players and the writers are in players.js and
+//                           writers.js
+
+import { players } from './players.js'
+import { writers } from './writers.js'
 
 export const men = [
   {
@@ -31,6 +37,8 @@ export const men = [
       late: 'The day is past and we did not pay. They will have the whole forty of every man now.',
       others: 'Crosse is among the booksellers at Paul’s. Dick Burbage stands all day at Bishopsgate and looks at the bills. Speak to them, Will. They will hear it better from you.',
       know: ['crosse', 'burbage'],
+      circle: 'Lord Pembroke’s men are all at home, and some of their clothes are in pawn. John Holland is in Thames Street, by the Old Swan. John Singer, the Queen’s clown, is but a step from here, by the Bell.',
+      more: ['holland', 'singer'],
       ours: 'Two players are enough for a scene. For a play we must have the others.',
     },
   },
@@ -52,6 +60,8 @@ export const men = [
       late: 'I keep from my lodging till it is dark. They know my face now.',
       others: 'Robert Shaa lies on the Bankside, in Horseshoe Court. He walks about the Rose, though the doors are shut. Burbage and I go home by one road.',
       know: ['shaa', 'burbage'],
+      circle: 'Half the men that write are hereabouts. Samuel Daniel is at the next bookseller’s. George Chapman is in Paternoster Row. He will not thank you for speaking to him.',
+      more: ['daniel', 'chapman'],
       ours: 'Give me my part as soon as it is written. I am slow to learn, but I do not forget.',
       joins: 'With all my heart. Give me my part and I will have it by Sunday.',
       keeps: 'Not yet, Will. I have been promised a play before.',
@@ -77,6 +87,8 @@ export const men = [
       late: 'My lord’s steward hath told me to stay from the house till it is paid.',
       others: 'Arnold van Cullen hath a chamber here by Temple Bar. By day you shall find him in Smithfield, among the horses.',
       know: ['cullen'],
+      circle: 'Master Lyly walks here in the Strand, that made plays for the boys of Paul’s. Michael Drayton is by St Dunstan’s. He is a Warwickshire man, as you are.',
+      more: ['lyly', 'drayton'],
       ours: 'There should be a song in it. They will forgive much for a song.',
       joins: 'I will. My lord hath no work for me, and I have heard what you can do.',
       keeps: 'I wear my lord’s badge. I must hear a play of yours before I hazard that.',
@@ -102,6 +114,8 @@ export const men = [
       late: 'I have slept three nights in a stable. It is warm, and no man looks there.',
       others: 'Will Pateson lodges in St John Street. He is every day at Temple Bar, on his way to his lord.',
       know: ['pateson'],
+      circle: 'Henry Chettle is in Duck Lane, among the old books. Thomas Nashe is upon Snow Hill. You will hear him before you see him.',
+      more: ['chettle', 'nashe'],
       ours: 'Let there be a fall in it, and a table to go under.',
       joins: 'Good. I had rather fall on a stage than off a horse.',
       keeps: 'Let me hear a play first. I have been in a bad one, and we were not paid.',
@@ -127,6 +141,8 @@ export const men = [
       late: 'Forty now. I might have bought a house with it.',
       others: 'Samuel Crosse is at Paul’s all day, reading in other men’s books. For Pateson, go to Temple Bar. He waits there upon his lord.',
       know: ['crosse', 'pateson'],
+      circle: 'William Sly is on the Bridge, looking at hats. Old Henslowe is before his own door, by the water. He can tell you when Alleyn comes home.',
+      more: ['sly', 'henslowe'],
       ours: 'Let me see the plot before you write the scenes. Two may mend what one cannot.',
       joins: 'I will, if I may see the play while it is in the making. I can write a scene too.',
       keeps: 'I like you well enough, Will. I do not yet know what you can do.',
@@ -151,6 +167,8 @@ export const men = [
       late: 'Now it is forty, and my father saith he told me so.',
       others: 'Crosse you will find at Paul’s. The rest I have not seen since the summer. Ask him.',
       know: ['crosse'],
+      circle: 'My father is without the gate there. He doth not love you. Richard Cowley is on the Bankside, with letters from Alleyn.',
+      more: ['james', 'cowley'],
       ours: 'Write it for me, Will, and write it large.',
       joins: 'Yes. I would not have said so at Michaelmas. Give me the best part.',
       keeps: 'I am asked by every company in London. Do something that I cannot leave alone, and ask me then.',
@@ -199,9 +217,16 @@ export const creditors = [
   },
 ]
 
-export const everyone = [...men, ...creditors]
+// The seven, then everybody else who can be cast.
+export const others = players
+export { writers }
+export const everyone = [...men, ...creditors, ...players, ...writers]
 export const byId = Object.fromEntries(everyone.map((m) => [m.id, m]))
-export const company = men.map((m) => m.id)
+export const troupe = [...men, ...players, ...writers.filter((m) => m.terms)]
+export const company = troupe.map((m) => m.id)
+// How well somebody must think of Will to tell him a tale he could use.
+export const trust = 24
+export const seven = new Set(men.map((m) => m.id))
 
 // The invented company of the game before December 2026, and who takes over
 // from each in a saved game.

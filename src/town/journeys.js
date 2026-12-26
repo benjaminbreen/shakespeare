@@ -45,8 +45,9 @@ const rounds = [
   },
 ]
 
-// The men of the debt suit and the two who sued them (src/suit/) keep the same
-// kind of day. `own` marks who they are, and src/suit/ gives them their talk.
+// The players and writers of 1593 and the two who sued Will (src/suit/) keep the
+// same kind of day. `own` marks who they are, and src/suit/ gives them their
+// talk. A man on tour is not in the street until the day he is back (`from`).
 const spot = (at) => {
   if (typeof at === 'string') return waymarks.get(at).point
   const [id, x, z] = at
@@ -57,7 +58,7 @@ for (const man of everyone) {
   rounds.push({
     key: man.id, name: man.name, title: man.title, kind: 'player', job: 'local', act: 'idle',
     home: spot(man.home), pitch: spot(man.pitch), leave: man.leave, back: man.back, pace: man.pace,
-    lines: man.says.greet, man,
+    from: (man.from || 0) * 1440, lines: man.says.greet, man,
   })
 }
 
@@ -72,7 +73,7 @@ export function itinerary(row) {
   const speed = row.pace * 2.5 // metres per game minute at the usual hour-long day
   function sample(minutes) {
     const time = minutes % 1440
-    if (time < row.leave || time >= row.back + distance / speed) return null
+    if (minutes < row.from || time < row.leave || time >= row.back + distance / speed) return null
     const returning = time >= row.back
     const u = returning ? distance - (time-row.back)*speed : min(distance, (time-row.leave)*speed)
     const stage = returning ? 2 : u >= distance ? 1 : 0

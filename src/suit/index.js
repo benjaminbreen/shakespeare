@@ -1,4 +1,5 @@
-// The debt and the seven, joined to the game. See README.md.
+// The debt, the seven, and the players and writers of 1593, joined to the game.
+// See README.md.
 import { save } from '../world/save.js'
 import { clock } from '../world/clock.js'
 import { travellers } from '../town/journeys.js'
@@ -7,8 +8,8 @@ import { find } from '../game/notices.js'
 import { close, display } from '../game/panels.js'
 import { price } from '../writing/life/trade.js'
 import { borrowed, claimed, debt } from './debt.js'
-import { byId, men } from './men.js'
-import { hours } from './rounds.js'
+import { byId, men, others, writers } from './men.js'
+import { whereabouts } from './rounds.js'
 import { converse } from './talk.js'
 
 const source = 'https://shakespearedocumented.folger.edu/resource/document/shakespeare-burbage-crosse-shaa-and-3-others-each-sued-40'
@@ -21,6 +22,7 @@ export function installSuit() {
   }
   const suit = debt({ store: save.section('suit'), day: () => clock.day() })
   const has = (id) => !!byId[id]?.start || G.feelings.company().some((p) => p.id === id)
+  const where = (m) => m.place + '. ' + whereabouts(m.id) + '.'
   let since = 0
 
   // The notices come once each, in turn: the suit itself, and each court day as
@@ -58,7 +60,8 @@ export function installSuit() {
     has,
     update,
     writ,
-    // For the Day page: what is owed and by when, and what he knows of the others.
+    // For the Day page: what is owed and by when, what he knows of the other men
+    // of the suit, and whom else he has met or been told of.
     account() {
       const next = suit.next()
       return {
@@ -68,7 +71,10 @@ export function installSuit() {
         men: men.filter((m) => m.home).map((m) => ({
           name: m.name,
           with: has(m.id),
-          where: has(m.id) || suit.known.includes(m.id) ? m.place + '. ' + hours(m.id) + '.' : '',
+          where: has(m.id) || suit.known.includes(m.id) ? where(m) : '',
+        })),
+        circle: [...others, ...writers].filter((m) => has(m.id) || suit.known.includes(m.id)).map((m) => ({
+          name: m.name, with: has(m.id), where: where(m),
         })),
       }
     },

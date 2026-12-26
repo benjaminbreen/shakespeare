@@ -1,4 +1,4 @@
-// What each of the seven, and the two who sued them, looks like: the same
+// What each of the written people looks like (men.js): the same
 // figure in the street and on the stage. No portrait of them survives but
 // Will's and Burbage's, and all of it here is invented.
 import { londoner, roll, schemes } from '../people.js'

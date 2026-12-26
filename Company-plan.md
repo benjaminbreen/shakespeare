@@ -71,7 +71,7 @@ With two men and a middling scene, a performance earns a few shillings. With all
 
 ### Part 3. Rivals, patrons and women
 
-1. Kyd and Nashe at their addresses, writing against Will and sometimes with him.
+1. Built 26 December 2026: 22 other players, 14 writers, Henslowe and James Burbage, all real, each with a home, a walk and something to say about that October. Players can be won for the company, and so can the four writers who also acted. Writers give Will an idea when they think well of him. Who they are and what is known of each is in [circle.md](src/london/notes/circle.md). Still to do: writers who work against Will, and writing a play with one of them.
 2. The lords who kept companies: Hertford, Pembroke, Derby and Sussex. A patron can lend money, clothes and a name.
 3. A few real women, such as Aemilia Lanier, who can be persuaded to play a part of either sex. It is dangerous if they are found out.
 4. An earl who agrees to play a woman's part in disguise.
@@ -95,5 +95,5 @@ With two men and a middling scene, a performance earns a few shillings. With all
 |---|---|
 | 1. The debt and the seven | Built 25 December 2026. Their lines are not recorded yet, so they are silent |
 | 2. The places | Not started |
-| 3. Rivals, patrons and women | Not started |
+| 3. Rivals, patrons and women | Players and writers built 26 December 2026, not recorded yet. Patrons and women not started |
 | 4. The winter | Not started |
