@@ -358,6 +358,43 @@ float sunken(vec2 p,float crown,float poor,sampler2D n){
 }
 `
 
+// The photograph of paving covers less than two paces of street, and laid
+// edge to edge its repeat showed as a grid across every open place. A street
+// was never one piece of work: each householder paved before his own door,
+// and it was taken up and mended a patch at a time. So the ground is cut into
+// layings a few paces across. Each is turned its own way, of its own size of
+// stone and its own colour, from flint grey to buff rag. Where two meet the
+// taller stones stand over the other's joints, so none is cut in half.
+// Needs hum() from muck. p is the ground in metres and st the place in the
+// photograph; crown comes back turned with its stones.
+export const laid = `
+void laying(sampler2D pave,sampler2D relief,float i,vec2 st,vec2 dx,vec2 dy,out vec3 stones,out vec3 crown){
+  float a=.5*sin(i*2.39)+1.5708*step(.2,sin(i*4.71)),size=.86+.34*fract(i*.618);
+  mat2 m=size*mat2(cos(a),-sin(a),sin(a),cos(a));
+  vec2 at=m*st+fract(i*vec2(.3719,.7331));
+  stones=textureGrad(pave,at,m*dx,m*dy).rgb;
+  crown=textureGrad(relief,at,m*dx,m*dy).rgb;
+  crown.rg=.5+.5*((crown.rg*2.-1.)*m)/size;
+  stones*=mix(vec3(.79,.83,.89),vec3(1.13,1.05,.93),fract(i*.3819));
+}
+void laid(sampler2D pave,sampler2D relief,sampler2D n,vec2 p,vec2 st,out vec3 stones,out vec3 crown){
+  float level=40.+2.6*hum(n,vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y)*.029)+1.5*hum(n,vec2(.28*p.x+.96*p.y,-.96*p.x+.28*p.y)*.071+.4);
+  float i=floor(level),f=level-i;
+  vec2 dx=dFdx(st),dy=dFdy(st);
+  // Away from an edge there is one laying to read.
+  if(f<.32) laying(pave,relief,i,st,dx,dy,stones,crown);
+  else if(f>.68) laying(pave,relief,i+1.,st,dx,dy,stones,crown);
+  else {
+    vec3 other,high;
+    laying(pave,relief,i,st,dx,dy,stones,crown);
+    laying(pave,relief,i+1.,st,dx,dy,other,high);
+    float k=smoothstep(.44,.56,f+.2*(high.b-crown.b));
+    stones=mix(stones,other,k);
+    crown=mix(crown,high,k);
+  }
+}
+`
+
 // Tilt a normal by a height's slope across the screen (three's own bump
 // mapping, which a material without a bump map leaves out).
 const rough = `
@@ -689,7 +726,7 @@ export function* prepareStocks() {
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
   cobble.shininess = 26
-  cobble.customProgramCacheKey = () => 'cobble-street-6'
+  cobble.customProgramCacheKey = () => 'cobble-street-7'
   cobble.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { powder: { value: noise }, waterFilm: wet, soilMap: { value: mats.earth.map }, bare: { value: new T.Color(BARE) } })
     s.vertexShader =
@@ -697,7 +734,7 @@ export function* prepareStocks() {
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVerge=verge;\nmortar=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
       'uniform sampler2D powder,soilMap; uniform float waterFilm; uniform vec3 bare; varying vec3 mortar; varying vec4 vVerge;\nfloat pool,buried,relief;\n' +
-      muck + rough +
+      muck + laid + rough +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -705,8 +742,8 @@ export function* prepareStocks() {
        vec2 yard=mortar.xz;
        float hollow=hum(powder,yard*.07+.4);
        vec2 st=vMapUv+.018*sin(yard.yx*1.47)+.012*vec2(hollow,hum(powder,yard*.24));
-       vec3 crown=texture2D(normalMap,st).rgb;
-       vec3 stones=texture2D(map,st).rgb;
+       vec3 crown,stones;
+       laid(map,normalMap,powder,yard,st,stones,crown);
        // Every paved way is laid to a kennel: one down the middle, or one
        // before the houses on each side of a broad street.
        float bed=0.,worn=0.,poor=0.;

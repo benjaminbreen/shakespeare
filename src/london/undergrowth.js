@@ -19,6 +19,7 @@ import { dull } from './weed-tints.js'
 import { edges } from './margins.js'
 import { whole, inHeart } from './heart.js'
 import { sward } from './sward.js'
+import { Pool, sheet, lattice } from './slots.js'
 import { watch } from '../things/labels.js'
 import { plants as named } from '../things/catalogue.js'
 import { plantAtlas, tileUV, tiles, sizes } from './undergrowth-atlas.js'
@@ -153,119 +154,6 @@ function marks() {
   return m
 }
 
-// --- A shared mesh of fixed slots -----------------------------------------
-//
-// Each built square owns one slot of vertices. The index lists of the
-// squares in use are packed together, so the one draw covers only what is
-// built.
-class Pool {
-  constructor(name, material, verts, layout, order = 0) {
-    this.verts = verts
-    this.layout = layout
-    this.free = Array.from({ length: slots }, (_, i) => slots - 1 - i)
-    this.lists = new Map()
-    const geo = new T.BufferGeometry()
-    for (const [key, size] of layout) {
-      const a = new T.BufferAttribute(new Float32Array(slots * verts * size), size)
-      a.setUsage(T.DynamicDrawUsage)
-      geo.setAttribute(key, a)
-    }
-    const index = new T.BufferAttribute(new Uint32Array(slots * verts * 3), 1)
-    index.setUsage(T.DynamicDrawUsage)
-    geo.setIndex(index)
-    geo.setDrawRange(0, 0)
-    this.mesh = new T.Mesh(geo, material)
-    this.mesh.name = name
-    this.mesh.frustumCulled = false
-    this.mesh.receiveShadow = true
-    this.mesh.renderOrder = order
-  }
-  // Put a square's arrays into a slot. Returns the slot, or -1 if the
-  // pool is full.
-  put(data) {
-    if (!data.count || this.free.length === 0) return -1
-    const slot = this.free.pop(), base = slot * this.verts
-    const n = min(data.count, this.verts)
-    const geo = this.mesh.geometry
-    for (const [key, size] of this.layout) {
-      const a = geo.attributes[key]
-      a.array.set(data[key].subarray(0, n * size), base * size)
-      a.addUpdateRange(base * size, n * size)
-      a.needsUpdate = true
-    }
-    const list = []
-    for (let i = 0; i < data.index.length; i += 3) {
-      const a = data.index[i], b = data.index[i + 1], c = data.index[i + 2]
-      if (a >= n || b >= n || c >= n) continue
-      list.push(a + base, b + base, c + base)
-    }
-    this.lists.set(slot, Uint32Array.from(list))
-    this.pack()
-    return slot
-  }
-  drop(slot) {
-    if (slot < 0 || !this.lists.has(slot)) return
-    this.lists.delete(slot)
-    this.free.push(slot)
-    this.pack()
-  }
-  pack() {
-    const index = this.mesh.geometry.index
-    let at = 0
-    for (const list of this.lists.values()) {
-      if (at + list.length > index.array.length) break
-      index.array.set(list, at)
-      at += list.length
-    }
-    index.clearUpdateRanges()
-    index.addUpdateRange(0, max(1, at))
-    index.needsUpdate = true
-    this.mesh.geometry.setDrawRange(0, at)
-  }
-  dispose() {
-    this.mesh.removeFromParent()
-    this.mesh.geometry.dispose()
-  }
-}
-
-// Growing arrays for one square's geometry before it goes into a slot.
-function sheet(layout) {
-  const data = { count: 0, index: [] }
-  const store = Object.fromEntries(layout.map(([k]) => [k, []]))
-  return {
-    store,
-    data,
-    vertex(values) {
-      for (const [k] of layout) for (const v of values[k]) store[k].push(v)
-      return data.count++
-    },
-    finish() {
-      for (const [k] of layout) data[k] = Float32Array.from(store[k])
-      return data
-    },
-  }
-}
-
-// --- Noise -------------------------------------------------------------------
-
-// Smooth value noise in the quarter's axes, turned off the grid so that no
-// patch of plants lines up with the streets or the squares.
-function lattice(seed) {
-  const h = (i, j) => {
-    let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(seed, 2246822519)
-    n = Math.imul(n ^ (n >>> 13), 1274126177)
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967296
-  }
-  const ease = (t) => t * t * (3 - 2 * t)
-  return (x, z, size) => {
-    const u = (0.8 * x - 0.6 * z) / size, v = (0.6 * x + 0.8 * z) / size
-    const i = floor(u), j = floor(v), a = ease(u - i), b = ease(v - j)
-    const top = h(i, j) + (h(i + 1, j) - h(i, j)) * a
-    const bottom = h(i, j + 1) + (h(i + 1, j + 1) - h(i, j + 1)) * a
-    return top + (bottom - top) * b
-  }
-}
-
 // --- What grows ----------------------------------------------------------------
 
 // For each kind: its height range in metres, how many cards stand at the
@@ -326,7 +214,7 @@ const shrubs = {
 // beyond their radius to leave.
 const keepClear = {
   market: 2, tenters: 2, innyard: 2, churchyard: 1, laystall: 1, conduit: 2,
-  bridge: 2, scaffold: 2, alley: 2, skittles: 2, stall: 1.5,
+  bridge: 2, scaffold: 2, midden: 0.6, hitch: 0.4, mire: 0.5, alley: 2, skittles: 2, stall: 1.5,
 }
 // Grounds where the grass is kept short by use: linen is laid on it, a
 // ball is kicked over it, archers walk to the marks. Only low growth there.
@@ -376,9 +264,9 @@ export function undergrowth(context) {
   const markLayout = [['position', 3], ['normal', 3], ['color', 4], ['uv', 2], ['kind', 1]]
   const woodLayout = [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]
   const pools = {
-    plants: new Pool('Undergrowth', plants(), room, plantLayout),
-    marks: new Pool('Ground marks', marks(), markRoom, markLayout, -0.5),
-    wood: new Pool('Undergrowth stems', stems(), woodRoom, woodLayout),
+    plants: new Pool('Undergrowth', plants(), room, plantLayout, slots),
+    marks: new Pool('Ground marks', marks(), markRoom, markLayout, slots, -0.5),
+    wood: new Pool('Undergrowth stems', stems(), woodRoom, woodLayout, slots),
   }
   const group = new T.Group()
   group.name = 'Undergrowth'

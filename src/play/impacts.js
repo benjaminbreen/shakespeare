@@ -69,8 +69,8 @@ function skid(p) {
 export function impacts(world, { scene, bounds, memory, ground = heightAt }, sound, wake, startle) {
   const { will, sim } = world
   const field = objectField(scene, bounds, memory)
-  const { nearby, byId, active } = field
-  sim.cargoAt = nearby
+  const { nearby, bulky, byId, active } = field
+  sim.cargoAt = bulky
   const free = () => !will.away && !will.motion?.grip && !will.motion?.climb
   const feet = () => ground(will.x, will.z) + (will.y || 0)
 
@@ -279,7 +279,7 @@ export function impacts(world, { scene, bounds, memory, ground = heightAt }, sou
     if (pressed || will.motion?.push) brace(pressed)
     for (const s of world.folk) {
       if (s.away) continue
-      for (const p of nearby(s.x, s.z)) {
+      for (const p of bulky(s.x, s.z)) {
         const hit = contact(s.x - p.x, s.z - p.z, s.r + p.round, p.box, p.box)
         if (!hit) continue
         // A ball or bowl in the air can strike a person anywhere below the head.

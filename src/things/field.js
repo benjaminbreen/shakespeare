@@ -13,7 +13,14 @@ const empty = []
 export function objectField(scene, bounds, memory) {
   const byId = new Map(), cells = new Map(), active = new Set()
   const nearby = (x, z) => cells.get(key(cell(x), cell(z))) || empty
+  // The same without the litter underfoot, for the people who walk about.
+  const large = new Map()
+  const bulky = (x, z) => large.get(key(cell(x), cell(z))) || empty
   function index(p, add) {
+    file(cells, p, add)
+    if (!p.type.small) file(large, p, add)
+  }
+  function file(cells, p, add) {
     for (let i = p.i - 1; i <= p.i + 1; i++) for (let j = p.j - 1; j <= p.j + 1; j++) {
       const k = key(i, j)
       let list = cells.get(k)
@@ -99,5 +106,5 @@ export function objectField(scene, bounds, memory) {
     for (const p of active) memory?.remember(p.id, p)
     return memory?.flush() ?? true
   }
-  return { byId, nearby, active, wake, update, remember, unbind }
+  return { byId, nearby, bulky, active, wake, update, remember, unbind }
 }

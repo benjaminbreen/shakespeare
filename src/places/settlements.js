@@ -395,7 +395,7 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
       )
     }
     yield
-    scenery = yield* westWalk({ cleanup, fronts, root, block, register: entries.register, land, plots, seed, chimneys, plot: plotSteps, tree, plants, blocks, lamps })
+    scenery = yield* westWalk({ cleanup, fronts, root, block, register: entries.register, doors: () => entries.lots, land, plots, seed, chimneys, plot: plotSteps, tree, plants, blocks, lamps })
     cross(b, -0.88, -11)
     block(-0.88, -11, 4.26, 4.26)
     land.spot(-0.88, -11, 4.94, 4.65, 0.99)
@@ -806,7 +806,8 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
   // The scenery's layers build only where nobody walks, so they are told
   // where a body may stand: the central rectangle, and the ground beyond it.
   const central = limitsFor(id)
-  scenery?.ways?.((x, z, r) => inside(central, x, z, r) || open(x, z, r))
+  const roomAt = (x, z) => yard?.roomAt(x, z) || house?.roomAt(x, z) || rooms.find((q) => q.has(x, z)) || entries.roomAt(x, z)
+  scenery?.ways?.((x, z, r) => inside(central, x, z, r) || open(x, z, r), roomAt)
   return {
     id,
     root,
@@ -840,6 +841,6 @@ export function* prepareSettlement(id, seed, cleanup = {}) {
     swimmable: urban ? swimmable : undefined,
     open,
     fromRiver,
-    roomAt: (x, z) => yard?.roomAt(x, z) || house?.roomAt(x, z) || rooms.find((q) => q.has(x, z)) || entries.roomAt(x, z),
+    roomAt,
   }
 }

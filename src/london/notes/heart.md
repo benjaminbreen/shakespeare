@@ -21,8 +21,9 @@ A layer opts in by starting with `whole(context)`, which gives it one plan for t
 - `outbuildings.js` plans the heart's back premises on the first frame after the place is built, since the plan needs the place's blocks. With the seed the checks use this gives 227 buildings behind 613 houses: wings, lean-tos, galleries with stair turrets, kitchens, stables, rents and a few workshops. Every heart lot is treated as inside the wall.
 - `yards.js` turfs and furnishes the ground behind the houses. It runs no wall along a street in the heart.
 - `undergrowth.js` grows there as elsewhere. It also grows low plants on the heart's unpaved streets, which are trodden earth or grass on the place's ground sheet: mainly the churchyard round Paul's Cross. Growth there is thin, in patches, and never woody. The ground sheet is only painted for the level ground north of the hill, so the hill's own streets are all taken as paved.
+- `footings.js` and `clutter.js` bank earth against the walls and furnish the streets (see [clutter.md](clutter.md)). `loose.js` keeps the movable things that `clutter.js` names there.
 
-The other layers (grounds, loose things, animals, townsfolk) do not use it and still keep off the heart.
+The other layers (grounds, townsfolk) do not use it and still keep off the heart. The animals come to it only for a midden or a hitching rail.
 
 ## What is left alone
 

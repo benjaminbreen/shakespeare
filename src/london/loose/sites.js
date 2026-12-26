@@ -8,6 +8,7 @@
 import { doorway } from '../../places/building.js'
 import { rng } from '../../world/random.js'
 import { loose as cards } from '../../things/catalogue.js'
+import { litter } from './litter.js'
 
 const { abs, hypot, sin, cos, atan2, PI, floor, min, max } = Math
 
@@ -54,6 +55,22 @@ export function cellPieces(cell, ctx, ground, extra = []) {
     const cart = s.w >= 7.5 ? s.w / 2 - 2.4 : s.w >= 5.8 ? 1.3 : 0.85
     return abs(off) - r >= cart
   }
+  // What the households drop, before a door in three.
+  let dropped = 0
+  function strew(lot) {
+    const R = rng(lot.seed ^ 0x11773e)
+    if (dropped > 9 || R() > 0.36) return
+    const c = cos(lot.angle), s = sin(lot.angle)
+    for (let i = 0; i < 1 + floor(R() * 2.4); i++) {
+      const u = (R() - 0.5) * lot.width, v = lot.depth / 2 + 0.5 + 2 * R() * R()
+      const x = lot.x + c * u + s * v, z = lot.z - s * u + c * v
+      if (!ground.street(x, z) || !clear(x, z, 0.08)) continue
+      out.push({ ...litter(R, 'house'), id: 'loose/' + lot.seed + '/litter' + i, x, z })
+      dropped++
+    }
+  }
+  for (const lot of cell.lots) strew(lot)
+  const small = out.length
   for (const lot of cell.lots) {
     const R = rng(lot.seed ^ 0x6c0f5e)
     const c = cos(lot.angle), s = sin(lot.angle)
@@ -131,12 +148,12 @@ export function cellPieces(cell, ctx, ground, extra = []) {
         placed = true
       }
     }
-    if (out.length >= 12) break
+    if (out.length - small >= 12) break
   }
   return out
 }
 
-function cask(size, R, extra = {}) {
+export function cask(size, R, extra = {}) {
   const [r, h] = casks[size]
   const k = 0.96 + 0.08 * R()
   return { kind: 'cask', r: r * k, h: h * k, card: cards[size], tint: caskTints[floor(R() * caskTints.length)], ...extra }
@@ -182,7 +199,7 @@ function goodsOf(trade, R, street, lot) {
     default: {
       const r = R()
       if (r < 0.1) list.push({ kind: 'stool', r: 0.2, h: 0.46, face: 0.3 })
-      else if (r < 0.17) list.push({ kind: 'pail', r: 0.17, h: 0.3 })
+      else if (r < 0.17) list.push({ kind: 'pail', r: 0.17, h: 0.3, fill: 'water' })
       else if (r < 0.2) list.push({ kind: 'tub', r: 0.34, h: 0.4 })
       else if (r < 0.23) list.push({ kind: 'ladder', r: 0.3, h: 3.4, wall: 0.86, depth: 0, reach: 0.4, face: PI })
       else if (r < 0.25) list.push({ kind: 'barrow', r: 0.42, h: 0.6, face: PI / 2 })

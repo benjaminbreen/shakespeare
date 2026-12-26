@@ -18,7 +18,7 @@ import { forWork } from './folk.js'
 import { hand } from '../london/loose/hand.js'
 import { stir } from '../london/stir.js'
 import { measure } from '../players/measure.js'
-import { shapes, shapeMaterial, milkMaterial, setts } from './drop-shapes.js'
+import { shapes, shapeMaterial, milkMaterial, waterMaterial, setts } from './drop-shapes.js'
 import { warm } from '../world/chunks.js'
 import { contact } from '../inn.js'
 import { hold } from '../lab/performance.js'
@@ -93,6 +93,7 @@ export function dropField({ group, world, ground, free, swimmable, water = 0, pa
   // The one material all these are drawn with is built with the place.
   warm(group, shapeMaterial(), { cast: true })
   warm(group, milkMaterial())
+  warm(group, waterMaterial())
   const shade = contact(group, 1, 1, 0, 96)
   shade.name = 'Shadows under fallen things'
   shade.count = 0
@@ -173,7 +174,7 @@ export function dropField({ group, world, ground, free, swimmable, water = 0, pa
   // Flat marks that dry up: milk and broken egg lie on the stones; water
   // only darkens them.
   function mark(shape, x, z, size, life = 40) {
-    if (shape === 'milk') setts.value = paved ? 1 : 0
+    if (shape === 'milk' || shape === 'water') setts.value = paved ? 1 : 0
     if (shape !== 'ring' && swimmable?.(x, z)) return
     if (marks.length > 13) unmark(0)
     const m = { x, z, y: ground(x, z), size, life, age: 0, shape, yaw: rand() * 6 }
@@ -792,5 +793,5 @@ export function dropField({ group, world, ground, free, swimmable, water = 0, pa
     shade.material.dispose()
     shade.dispose()
   }
-  return { jolt, step, render, mind, stoop, hand: grip, clear, debug, dispose }
+  return { jolt, step, render, mind, stoop, mark, hand: grip, clear, debug, dispose }
 }

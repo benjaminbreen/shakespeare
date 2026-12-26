@@ -56,7 +56,7 @@ export function* westWalk(site) {
   const { root, block, land, plot, tree, plants } = site
   // The way south to the river lays its sloping ground before any house is built.
   const south = yield* southWalk(site)
-  const extension = yield* prepareQuarter(root, "city", { blocks: site.blocks, seed: site.seed, surface: land.surface, register: site.register })
+  const extension = yield* prepareQuarter(root, "city", { blocks: site.blocks, seed: site.seed, surface: land.surface, register: site.register, doors: site.doors, springs: [[6.95, -28], [0, -46]] })
   const { row } = streets(site)
   const monuments = []
   function* landmark(name, [x, z], a, draw, solids, range, show) {
@@ -252,7 +252,7 @@ export function* westWalk(site) {
       (x >= 10.42 + r && x <= 26 - r && z >= -185 + r && z <= -163.1) ||
       south.open(x, z, r),
     // The whole place's rule for open ground, for the quarter's layers.
-    ways: (rule) => extension.ways(rule),
+    ways: (rule, indoors) => extension.ways(rule, indoors),
     dispose() { extension.dispose(); south.dispose() },
   }
 }

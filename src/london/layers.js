@@ -4,6 +4,8 @@
 // A layer is a function of the quarter's context that returns an object.
 // Every method is optional:
 //
+//   settle()            the place that built the heart is finished: its
+//                       blocks, doors and streets can now be read
 //   update(p, instant)  each frame; p is Will in the quarter's own axes
 //   attach(host)        when the place's town exists (see below)
 //   detach()            when that town goes; the layer keeps its plan
@@ -38,7 +40,11 @@
 //                       'linen', 'tenters', 'butts', 'innyard', 'churchyard',
 //                       'laystall', 'conduit', 'bridge', 'ditch', 'scaffold',
 //                       'alley' (bowling), 'skittles', 'stall' (apples),
-//                       'pitch' (the ground round a football)
+//                       'pitch' (the ground round a football),
+//                       'midden' (a dungheap, with the area pigs root in),
+//                       'hitch' (a horse tied at a rail), 'mire' (a wet hollow
+//                       in bare earth), and 'strewn' (one
+//                       movable thing for loose.js, in piece)
 //   toPlace(x, z)       a point in the numbers of the place's town and sim
 //   fromPlace(x, z)     and back
 //   turn                add to a heading in quarter axes for a place heading
@@ -70,6 +76,8 @@ import { grounds, prepareSites } from './grounds.js'
 import { outbuildings } from './outbuildings.js'
 import { yards } from './yards.js'
 import { undergrowth } from './undergrowth.js'
+import { clutter } from './clutter.js'
+import { footings } from './footings.js'
 import { loose } from './loose.js'
 import { animals } from './animals.js'
 import { townsfolk } from './townsfolk.js'
@@ -77,7 +85,7 @@ import { townsfolk } from './townsfolk.js'
 // The back premises come before the yards, which keep their furniture and
 // trees off them. The undergrowth comes after both, and grows against
 // their walls.
-const makers = [grounds, outbuildings, yards, undergrowth, loose, animals, townsfolk]
+const makers = [grounds, outbuildings, yards, undergrowth, clutter, footings, loose, animals, townsfolk]
 
 export function* layers(context) {
   // While the layers are being made the quarter cannot yet ask them what
@@ -100,6 +108,9 @@ export function* layers(context) {
   making = false
   let host = null
   return {
+    settle() {
+      for (const l of list) l.settle?.()
+    },
     update(p, instant) {
       for (const l of list) l.update?.(p, instant)
     },

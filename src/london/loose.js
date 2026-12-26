@@ -35,7 +35,9 @@ const scratch = new T.Vector3()
 const clamp01 = (v) => min(1, max(0, v))
 
 const LOAD = 62, KEEP = 96, SITE = 85
-const MOST = 118, AWAKE = 20
+// Litter is kept only where it can be made out; a cask is seen from farther.
+const LITTER = { load: 28, keep: 44 }, BULKY = { load: 52, keep: 80 }
+const MOST = 230, AWAKE = 24
 
 // Inside a plan rectangle, grown by r.
 function insideRect(q, x, z, r) {
@@ -218,7 +220,8 @@ export function loose(context) {
     const m = modelOf(e.model ?? kind)
     if (p.held) {
       qa.set(p.q?.[0] ?? 0, p.q?.[1] ?? 0, p.q?.[2] ?? 0, p.q?.[3] ?? 1)
-      pool.set(e, p.handX, p.handY, p.handZ, qa, p.r, p.r, p.r)
+      const k = p.type.roll === 'slab' ? e.piece.size ?? 1 : p.r
+      pool.set(e, p.handX, p.handY, p.handZ, qa, k, k, k)
       pool.shadow(e, p.handX, heightAt(p.handX, p.handZ), p.handZ, 0, 0.01, 0.01)
       return
     }
@@ -229,6 +232,15 @@ export function loose(context) {
     }
     const ground = heightAt(p.x, p.z)
     const roll = p.type.roll
+    if (roll === 'slab') {
+      const k = e.piece.size ?? 1
+      qa.set(p.q[0], p.q[1], p.q[2], p.q[3])
+      pool.set(e, p.x, p.y, p.z, qa, k, k, k)
+      const up = max(0, p.y - ground - p.half[1]), w = max(0.06, 2.3 * hypot(p.half[0], p.half[2]))
+      if (p.mode === 'float' || p.mode === 'sink') pool.shadow(e, p.x, -200, p.z, 0, 0.01, 0.01)
+      else pool.shadow(e, p.x, ground, p.z, p.yaw, w, w, 0.8 / (1 + up * 1.6))
+      return
+    }
     if (roll === 'ball' || roll === 'bowl') {
       if (roll === 'bowl') {
         const v = hypot(p.vx, p.vz)
@@ -374,7 +386,12 @@ export function loose(context) {
       if (kind === 'struck') stir.emit({ kind: 'ball', x: p.x, z: p.z, t, vx: p.vx, vz: p.vz, r: 14, by: 'will' })
     } else if (loud > 0.12) stir.emit({ kind: 'noise', x: p.x, z: p.z, t, loud, r: 8 + 20 * loud, by: 'thing' })
     // A basket knocked over spills its apples down the street.
-    if (e?.piece.fill && p.mode === 'tip' && !e.spilled) spill(e, true)
+    if (!e?.piece.fill || e.spilled) return
+    if (e.piece.fill === 'water') {
+      // A knock slops a little over the rim; going over empties it.
+      if (p.mode === 'lie') pour(e)
+      else if (kind === 'struck' && p.mode === 'stand') wetGround(p.x + p.vx * 0.12, p.z + p.vz * 0.12, 0.4, 35)
+    } else if (p.mode === 'tip') spill(e, true)
   }
 
   function register(piece, owner) {
@@ -382,7 +399,8 @@ export function loose(context) {
     if (entries.size >= MOST && !piece.must) return
     const kind = piece.kind
     const e = { piece, owner, p: null, remove: null, pool: null }
-    if (!pool.take(kind, e, piece.tint ?? 0xffffff)) return
+    if (piece.fill === 'water') e.model = 'fullPail'
+    if (!pool.take(e.model ?? kind, e, piece.tint ?? 0xffffff)) return
     entries.set(piece.id, e)
     if (kind === 'ladder' || kind === 'billets') {
       drawStatic(e)
@@ -395,9 +413,17 @@ export function loose(context) {
       walls, event, lay, water: ground.water,
     }
     if (piece.tilt) item.tilt = piece.tilt
+    const half = modelOf(kind).half
+    if (half) {
+      // It lies on its broad face, turned at random.
+      const k = piece.size ?? 1, a = (piece.yaw ?? 0) / 2
+      Object.assign(item, { half: half.map((v) => v * k), q: [0, sin(a), 0, cos(a)], lift: half[1] * k, pinned: true, axis: piece.yaw ?? 0 })
+    }
     e.remove = scene.add(item)
     draw(e)
-    if (piece.fill && e.p.mode === 'lie') spill(e, false)
+    if (piece.fill === 'water') {
+      if (e.p.mode === 'lie') empty(e)
+    } else if (piece.fill && e.p.mode === 'lie') spill(e, false)
   }
   function release(e) {
     if (e.p?.held) return
@@ -405,6 +431,25 @@ export function loose(context) {
     e.remove?.()
     pool.give(e)
     for (const a of e.apples ?? []) release(a)
+  }
+  // Water goes over the stones the way the pail fell, and dries.
+  function wetGround(x, z, size, life) {
+    host?.town?.drops?.mark('water', x, z, size, life)
+  }
+  function empty(e) {
+    e.spilled = true
+    pool.give(e)
+    e.model = null
+    pool.take('pail', e, e.piece.tint ?? 0xffffff)
+    draw(e)
+  }
+  function pour(e) {
+    const p = e.p, a = p.tipA ?? p.yaw
+    empty(e)
+    host.effect('swim', p, 0.42)
+    wetGround(p.x + sin(a) * (p.len + 0.45), p.z + cos(a) * (p.len + 0.45), 1.5, 90)
+    wetGround(p.x + sin(a) * 0.3, p.z + cos(a) * 0.3, 0.7, 60)
+    stir.emit({ kind: 'noise', x: p.x, z: p.z, t: host.sim.clock, loud: 0.35, r: 10, by: 'will' })
   }
   // The apples of a basket: set out at once, or thrown out as it falls.
   function spill(e, moving) {
@@ -443,8 +488,31 @@ export function loose(context) {
     }
   }
 
+  // The spots of kind 'strewn', in squares of 20 m, as cells with their
+  // pieces already chosen.
+  const strewn = []
+  function settle() {
+    const bins = new Map()
+    for (const s of spots) {
+      if (s.kind !== 'strewn') continue
+      const i = floor(s.x / 20), j = floor(s.z / 20), tiny = !!physical[s.piece.kind].loose.small
+      const k = (i * 4096 + j) * 2 + (tiny ? 1 : 0)
+      if (!bins.has(k)) bins.set(k, { x: (i + 0.5) * 20, z: (j + 0.5) * 20, lots: [], pieces: [], ...(tiny ? LITTER : BULKY) })
+      bins.get(k).pieces.push(s.piece)
+    }
+    strewn.push(...bins.values())
+  }
   // Load what is near Will, a cell at a time; let go what is far.
   function stream(instant) {
+    // What lies about the heart, which the clutter layer has named.
+    // Nearest first, so that the limit falls on what is farthest off.
+    const next = strewn.map((c) => [hypot(c.x - wx, c.z - wz), c]).filter(([d, c]) => d < c.load && !loaded.has(c)).sort((a, b) => a[0] - b[0])
+    for (const [, c] of next) {
+      if (entries.size >= MOST) break
+      loaded.add(c)
+      for (const q of c.pieces) register(q, c)
+      if (!instant) return
+    }
     if (!host) return
     for (const site of places) {
       const d = hypot(site.x - wx, site.z - wz)
@@ -468,7 +536,7 @@ export function loose(context) {
   }
   function prune() {
     for (const c of loaded)
-      if (hypot(c.x - wx, c.z - wz) > KEEP) loaded.delete(c)
+      if (hypot(c.x - wx, c.z - wz) > (c.keep ?? KEEP)) loaded.delete(c)
     for (const site of places)
       if (site.on && hypot(site.x - wx, site.z - wz) > SITE + 15) {
         site.on = false
@@ -480,7 +548,7 @@ export function loose(context) {
       if (kept) continue
       const p = e.p
       const x = p?.x ?? e.piece.x, z = p?.z ?? e.piece.z
-      if (hypot(x - wx, z - wz) > 55) release(e)
+      if (hypot(x - wx, z - wz) > min(55, (home.keep ?? 80) - 12)) release(e)
     }
   }
   // Keep no more than a score of bodies moving: the farthest slow one sleeps.
@@ -790,12 +858,16 @@ export function loose(context) {
         field.update(p)
         field.wake(p)
       },
+      // An apple eaten leaves its core, which is given back to the hand.
       eat(p) {
         p.held = false
         p.gone = true
         eaten.add(p.id)
         const e = entries.get(p.id)
         if (e) release(e)
+        const id = p.id + '/core'
+        register({ id, kind: 'core', x: p.x, z: p.z, r: 0.03, h: 0.05, card: cards.core, must: true }, { on: true })
+        return entries.get(id)?.p ?? null
       },
       bowled,
     }
@@ -835,6 +907,7 @@ export function loose(context) {
   }
 
   const layer = {
+    settle,
     update(p, instant) {
       wx = p.x
       wz = p.z
@@ -933,7 +1006,7 @@ export function loose(context) {
       places: places.map((s) => ({ kind: s.kind, name: s.name, x: s.x, z: s.z, a: s.angle, on: !!s.on, mat: s.plan.mat, frame: s.plan.frame, built: !!s.built })),
       registered: entries.size,
       why,
-      cells: [...loaded].map((c) => [c.x | 0, c.z | 0, c.lots.length, piecesOf(c).length]),
+      cells: [...loaded].map((c) => [c.x | 0, c.z | 0, c.lots.length, (c.pieces ?? piecesOf(c)).length]),
       awake: field ? [...field.active].filter((p) => entries.has(p.id)).length : 0,
       draws: pool?.draws ?? 0,
       boards: boards.length,

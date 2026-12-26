@@ -73,7 +73,7 @@ const conduitNotes = {
 
 // Paper for bills, cached once for the whole city. Four sheets in quarters.
 let paperMat
-function paper() {
+export function paper() {
   if (paperMat) return paperMat
   const map = texture(512, 512, (g, w) => {
     const q = w / 2
@@ -1078,7 +1078,7 @@ function yards(b, segs, houses, ground, inCell, bank, R, cx, cz) {
   }
 }
 
-function laystall(b, p, g, R) {
+export function laystall(b, p, g, R) {
   b.local(p.x, g, p.z, p.a, () => {
     mark(b, 0, 0.5, 0, 1.6, things.laystall)
     for (let i = 0; i < 9; i++) {
@@ -1317,3 +1317,6 @@ function conduit(b, H, y, which, w) {
 }
 void devices
 void sqrt
+
+// The pieces that stand at a wall, for the streets built by hand (clutter.js).
+export const pieces = { horseBlock, rings, casks, muck, bench, cellar, butt, firewood, barrow, post }

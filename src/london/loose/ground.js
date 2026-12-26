@@ -69,7 +69,9 @@ export function streetGround(context) {
   function lay(x, z, out) {
     const at = street(x, z)
     if (!at) {
-      out.rough = 0.5
+      // The streets built by hand are not among the survey's roads.
+      const foot = context.heart?.footing(x, z)
+      out.rough = foot === 'stone' ? 0 : foot === 'dirt' ? 0.06 : 0.5
       return
     }
     const { s, off } = at

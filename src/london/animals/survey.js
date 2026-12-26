@@ -340,6 +340,12 @@ export function survey(ctx) {
     return y
   }
   function yardsNear(x, z, R) {
+    // A midden in the hand-built streets has its pigs, orders or no orders.
+    const heaps = spotsOf('midden').filter((s) => hypot(s.x - x, s.z - z) < R)
+      .map((s) => (s.spot.yard ??= { x: s.x, z: s.z, area: s.spot.area, only: 'pig', lane: true, outside: false }))
+    return heaps.concat(patchesNear(x, z, R))
+  }
+  function patchesNear(x, z, R) {
     const out = outskirts(x, z) ? lanes.yardsNear(x, z, R, (u, v) => country.free(u, v, 1)) : []
     for (const lot of lotsNear(x, z, R)) {
       if (lot.back || (lot.seed & 3) !== 0) continue

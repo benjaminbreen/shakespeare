@@ -130,3 +130,27 @@ Object.assign(physical, {
   dropPack: tumbles('the pack', { friction: 7, bounce: 0.08, sound: 'thud' }),
   dropBone: tumbles('the bone', { bounce: 0.3, floats: false }),
 })
+
+// Litter underfoot (src/london/loose/litter.js). `small` things are kicked
+// along by Will and stepped over by everyone else: nobody walks round them.
+const underfoot = (name, card, more) => {
+  const kind = tumbles(name, { shape: 'round', mass: () => 0.0015, kick: 1.35, pop: 0.42, small: true, floats: false, ...more })
+  return { card, loose: kind.loose, hand: { ...kind.hand, throw: 9, lob: 3.6, near: 0.8 } }
+}
+const rolled = (kind, mass) => {
+  Object.assign(physical[kind].loose, { shape: 'round', mass: () => mass, small: true, kick: 1.25, pop: 0.12, friction: 1.2 })
+  physical[kind].card = street[kind]
+  Object.assign(physical[kind].hand, { throw: 9, lob: 3.6, near: 0.9 })
+}
+Object.assign(physical, {
+  core: underfoot('the core', street.core, { floats: true, sound: 'bump', bounce: 0.2 }),
+  shell: underfoot('the shell', street.shell, { bounce: 0.3 }),
+  bone: underfoot('the bone', street.bone, { bounce: 0.3 }),
+  crock: underfoot('the piece of pot', street.crock, { bounce: 0.24 }),
+  leaf: underfoot('the leaf', street.leaf, { floats: true, friction: 8, bounce: 0, drag: 2.6, pop: 0.3, sound: 'bump' }),
+  scrap: underfoot('the paper', street.scrap, { floats: true, friction: 8, bounce: 0, drag: 3.2, pop: 0.3, sound: 'paper' }),
+  shoe: underfoot('the shoe', street.shoe, { friction: 6, bounce: 0.1, sound: 'thud', mass: () => 0.006 }),
+  stone: underfoot('the stone', street.stone, { friction: 5, bounce: 0.22, sound: 'thud', mass: () => 0.012, kick: 1.1, pop: 0.2 }),
+})
+rolled('cabbage', 0.012)
+rolled('turnip', 0.003)

@@ -247,6 +247,12 @@ export function streetAnimals(ctx, map, host) {
       if ((floor(inn.x * 7 + inn.z * 3) & 1) === 0)
         list.push(standAt(key + ':cart', () => ({ kind: 'cart', at: [inn.x + sin(inn.a) * 6, inn.z + cos(inn.a) * 6], a: inn.a, hours: [0], carrier: true })))
     }
+    // One tied at a rail in the hand-built streets while its rider is about
+    // some business (clutter.js).
+    for (const s of map.spotsOf('hitch')) {
+      if (hypot(s.x - x, s.z - z) > reach) continue
+      list.push(standAt('hitch:' + s.x.toFixed(1) + ':' + s.z.toFixed(1), () => ({ kind: 'rider', at: [s.x, s.z], a: s.a, hours: [0, 1], mounted: false, inn: true })))
+    }
     // A hackney for hire at Smithfield's horse rail, between the two tied.
     if (map.id === 'city' && hypot(smithCentre[0] - x, smithCentre[1] - z) < reach) {
       const [rx, rz, RX, RZ] = rail
@@ -472,7 +478,7 @@ export function streetAnimals(ctx, map, host) {
       }
       let yard = null
       for (const y of yards) {
-        if (held.has(y) || !out(y.x, y.z) || (kind === 'pig' && !y.lane)) continue
+        if (held.has(y) || !out(y.x, y.z) || (kind === 'pig' && !y.lane) || (y.only && y.only !== kind)) continue
         if (stock.animals.some((a) => !a.off && a.yard === y)) continue
         yard = y
         break

@@ -119,6 +119,14 @@ function struck(p, dvx, dvz, dv) {
     p.av[0] += dvz * 3
     p.av[2] -= dvx * 3
     p.pinned = false
+    p.clock = 0
+    // The toe of a shoe sends a light thing on ahead, off the ground.
+    if (byWill && t.kick && dv > 0.4) {
+      p.vx += dvx * (t.kick - 1)
+      p.vz += dvz * (t.kick - 1)
+      p.vy = max(p.vy, min(2.4, t.pop * dv + 0.3))
+      if (dv > 1) emit(p, 'struck', dv)
+    }
     return
   }
   if (t.roll === 'ball' || t.roll === 'bowl') {

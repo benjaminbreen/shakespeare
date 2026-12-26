@@ -284,7 +284,7 @@ export function buildQuarter(root,id,site=null) {
 // The same, a part at a time.
 export function* prepareQuarter(root,id,site=null) {
   const bank=id==='bank', plan=quarter(id)
-  const core=site&&!bank?heart({plan,blocks:site.blocks,seed:site.seed,surface:site.surface}):null
+  const core=site&&!bank?heart({plan,blocks:site.blocks,seed:site.seed,surface:site.surface,doors:site.doors,springs:site.springs}):null
   const height=bank?()=>frame.y:fall
   const district=new T.Group()
   let fences=[]
@@ -472,7 +472,10 @@ export function* prepareQuarter(root,id,site=null) {
     arrive,
     attach:host=>lively.attach(host),
     // The place's rule for where a body may stand, for the heart (heart.js).
-    ways:rule=>core?.ways(rule),
+    ways(rule,indoors){
+      core?.ways(rule,indoors)
+      lively.settle()
+    },
     // The heart as the layers see it, for tests.
     heart:core,
     detach:()=>lively.detach(),

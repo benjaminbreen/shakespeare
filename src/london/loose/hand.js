@@ -59,7 +59,7 @@ export function hand(layer) {
       for (const q of layer.bodies()) {
         if (!physical[q.kind].hand || q.held || q.gone || q.mode === 'float' || q.mode === 'sink') continue
         const d = hypot(q.x - will.x, q.z - will.z)
-        if (d > 1.45 || hypot(q.vx, q.vz) > 2) continue
+        if (d > (physical[q.kind].hand.near ?? 1.45) || hypot(q.vx, q.vz) > 2) continue
         const aim = atan2(q.x - will.x, will.z - q.z) - yaw
         const s = d + 0.7 * (1 - cos(aim))
         if (s < score) {
@@ -195,8 +195,9 @@ export function hand(layer) {
     p = null
     ctx.free()
     self.held = null
-    layer.eat(q)
-    ctx.say('Will eats the apple, core and all.')
+    const core = layer.eat(q)
+    ctx.say(core ? 'Will eats the apple. Q to throw the core away.' : 'Will eats the apple, core and all.')
+    if (core) take(core)
   }
   return self
 }

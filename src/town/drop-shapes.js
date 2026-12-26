@@ -10,7 +10,7 @@ import { held, aid, load } from '../players/carried.js'
 import { wares } from './wares.js'
 import { objectFinish, finish as F, finishObject } from '../things/surfaces.js'
 import { binding } from '../things/binding.js'
-import { stocks } from '../places/craft.js'
+import { stocks, muck, laid, glow } from '../places/craft.js'
 
 const { sin, cos, max } = Math
 let material = null
@@ -169,30 +169,35 @@ const disc = (b, r, colour, y, seed, x = 0, z = 0) => {
     return [x + k * sin(a), y, z + k * cos(a), 1]
   }, colour, { wrap: true })
 }
-// Milk lies in the joints of the paving first, and over the stones only
-// where it was tipped. In the City the stones are found as the ground draws
-// them (places/land.js); on earth it lies in one shallow pool.
-let spilt = null
+// What is spilt lies in the joints of the paving first, and over the stones
+// only where it was tipped. In the City the stones are found as the ground
+// draws them (places/land.js); on earth it lies in one shallow pool.
 export const setts = { value: 0 }
-export const milkMaterial = () => {
-  if (spilt) return spilt
-  spilt = new T.MeshStandardMaterial({
-    color: 0xe4dcc8, roughness: 0.16, metalness: 0, transparent: true, depthWrite: false,
+const liquids = {}
+function liquid(name, look, over) {
+  if (liquids[name]) return liquids[name]
+  const m = (liquids[name] = new T.MeshStandardMaterial({
+    ...look, metalness: 0, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-  })
-  spilt.name = 'Spilt milk'
-  spilt.userData.persistent = true
-  spilt.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { powder: { value: stocks().noise }, relief: { value: stocks().relief }, setts })
+  }))
+  m.name = 'Spilt ' + name
+  m.userData.persistent = true
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { powder: { value: stocks().noise }, relief: { value: stocks().relief }, setts, glow })
     s.vertexShader = 'varying vec2 vAt; varying vec2 vGround;\n' +
       s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vAt=uv*2.-1.; vGround=(instanceMatrix*vec4(transformed,1.)).xz;`)
-    s.fragmentShader = 'uniform sampler2D powder,relief; uniform float setts; varying vec2 vAt; varying vec2 vGround;\n' +
+    s.fragmentShader = 'uniform sampler2D powder,relief; uniform float setts,glow; varying vec2 vAt; varying vec2 vGround;\n' + muck + laid +
       s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         vec2 p=vGround;
         float f=texture2D(powder,p*.058).r, grit=texture2D(powder,p*.5).r, chisel=texture2D(powder,p*.326).r;
-        vec2 stone=p*vec2(.5,.47)+vec2(f-.5,grit-.5)*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
-        float high=mix(.35+.5*(texture2D(powder,p*1.9).r-.5),texture2D(relief,stone).b,setts);
+        vec2 stone=p*vec2(.65,.61)+vec2(f-.5,grit-.5)*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
+        float high=.35+.5*(texture2D(powder,p*1.9).r-.5);
+        if(setts>.5){
+          vec3 same,crown;
+          laid(relief,relief,powder,p,stone,same,crown);
+          high=crown.b;
+        }
         float a=atan(vAt.x,vAt.y), r=length(vAt);
         // How far it ran each way, and how deep it stands here.
         float reach=.62+.13*sin(3.*a+1.3)+.08*sin(5.*a+2.6)+.04*sin(11.*a);
@@ -203,16 +208,30 @@ export const milkMaterial = () => {
         vec2 h=fract(sin(vec2(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3))))*43758.5453);
         float splash=(.05+.22*h.x*h.x)*step(.45,h.y)*(1.-smoothstep(.7,.98,r))-length(at-(h-.5)*.45);
         float edge=fwidth(deep)+.02;
-        float milk=max(smoothstep(0.,edge,deep),smoothstep(0.,.05,splash));
-        // Thin, it is blue and the stone shows; deep, it is cream.
+        float spilt=max(smoothstep(0.,edge,deep),smoothstep(0.,.05,splash));
         float body=smoothstep(0.,.55,deep);
-        diffuseColor.rgb*=mix(vec3(.8,.85,.9),vec3(1.),body);
-        diffuseColor.a*=milk*mix(.5,.94,body)*(1.-smoothstep(.94,1.,r));
+        ${over}
         if(diffuseColor.a<.01) discard;`)
+        .replace('#include <opaque_fragment>', `${name === 'water' ? `
+        // It holds the sky, most of all seen along the ground.
+        float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        vec3 sky=vec3(.25,.29,.33)*(1.-glow*.84);
+        float film=smoothstep(0.,.3,deep)*(.1+.45*pow(1.-facing,3.));
+        outgoingLight=mix(outgoingLight,sky,film);
+        diffuseColor.a=max(diffuseColor.a,film*.9*(1.-smoothstep(.94,1.,r)));` : ''}
+        #include <opaque_fragment>`)
   }
-  spilt.customProgramCacheKey = () => 'spilt-milk-2'
-  return spilt
+  m.customProgramCacheKey = () => 'spilt-' + name + '-4'
+  return m
 }
+// Thin, milk is blue and the stone shows; deep, it is cream.
+export const milkMaterial = () => liquid('milk', { color: 0xe4dcc8, roughness: 0.16 }, `
+        diffuseColor.rgb*=mix(vec3(.8,.85,.9),vec3(1.),body);
+        diffuseColor.a*=spilt*mix(.5,.94,body)*(1.-smoothstep(.94,1.,r));`)
+// Water darkens what it wets, a little beyond where it stands.
+export const waterMaterial = () => liquid('water', { color: 0x17130e, roughness: 0.12 }, `
+        float soaked=smoothstep(-.6,.1,deep)*.5;
+        diffuseColor.a*=max(soaked,spilt*mix(.52,.64,body))*(1.-smoothstep(.9,1.,r));`)
 const yolk = (b) => {
   disc(b, 0.06, 0xcfc8b4, 0, 2.1)
   disc(b, 0.024, 0xd8951c, 0.002, 4, 0.008, 0.004)
@@ -274,6 +293,7 @@ const builders = {
   fish: () => [bake(fish), 'dropFish'],
   bone: () => [bake(bone), 'dropBone'],
   milk: () => [new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), null, false, milkMaterial()],
+  water: () => [new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), null, false, waterMaterial()],
   yolk: () => [bake(yolk), null],
   ring: () => [bake(ring), null],
 }

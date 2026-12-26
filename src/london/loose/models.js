@@ -9,7 +9,7 @@ import { baleModel, caskModel, crateModel } from '../../places/street-cargo.js'
 import { faggot, rick } from '../../places/fuel.js'
 import { contact } from '../../inn.js'
 
-const { sin, cos, PI, floor, abs, hypot, max, round } = Math
+const { sin, cos, PI, floor, abs, hypot, max, min, round } = Math
 const sides = [-1, 1]
 
 // Bake a Frame into one geometry with vertex colours. Pieces made in any
@@ -187,6 +187,134 @@ function chock(b) {
   b.face([-0.5, 0, -0.5], [-0.5, 1, 0.5], [-0.5, 0, 0.5], [-0.5, 0, 0.5], 0x6d5035, 'wood')
 }
 
+// A pail as it stands at a water tub: the water is a hand below the rim.
+function fullPail(b) {
+  pail(b)
+  b.cyl(0, 0.8, 0, 0.9, 0.9, 0.02, 0x46564f, 12, null, 'wood')
+}
+// --- Litter, in metres about its own middle (litter.js) ---
+// An apple eaten to the core: two caps with the bitten waist between.
+function core(b) {
+  b.lathe(0, -0.03, 0, [[0, 0.004], [0.004, 0.017], [0.014, 0.02], [0.024, 0.0095], [0.034, 0.0085], [0.045, 0.019], [0.054, 0.016], [0.058, 0.003]], 0xffffff, 9)
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * 2 * PI
+    for (const [y, r] of [[-0.021, 0.0205], [0.019, 0.0195]]) b.ball(sin(a) * r * 0.86, y, cos(a) * r * 0.86, 0.014, 0.013, 0.007, [0xa8341f, 0xb5482a, 0xa9973f][i % 3], [0, a, 0], 5)
+  }
+  b.rod([0, 0.026, 0], [0.004, 0.044, 0.003], 0.0014, 0x4a3520, 4)
+}
+// A flat oyster shell, rough grey outside and pearl within.
+function shell(b) {
+  const n = 13, at = (i, k, y) => {
+    const a = (i / n) * 2 * PI, w = (0.036 + 0.006 * sin(i * 2.3) + 0.012 * cos(a)) * k
+    return [sin(a) * w, y + 0.0025 * sin(i * 1.9) * k, cos(a) * w * 1.2]
+  }
+  for (let i = 0; i < n; i++) {
+    const tone = [0x8b8478, 0x9d9484, 0x7a7469][i % 3]
+    b.face(at(i, 0.45, 0.001), at(i + 1, 0.45, 0.001), at(i + 1, 1, 0.007), at(i, 1, 0.007), 0xe8e2d6, 'base')
+    b.face(at(i, 0.03, 0), at(i + 1, 0.03, 0), at(i + 1, 0.45, 0.001), at(i, 0.45, 0.001), i % 5 === 1 ? 0xa79fae : 0xf0eadc, 'base')
+    b.face(at(i, 1, 0.007), at(i + 1, 1, 0.007), at(i + 1, 0.6, -0.007), at(i, 0.6, -0.007), tone, 'base')
+    b.face(at(i, 0.6, -0.007), at(i + 1, 0.6, -0.007), at(i + 1, 0.03, -0.01), at(i, 0.03, -0.01), mul(tone, 0.85), 'base')
+  }
+}
+function bone(b) {
+  b.rod([-0.055, 0, 0], [0.055, 0, 0], 0.0085, 0xddd0b2, 7)
+  for (const s of sides) for (const z of sides) b.ball(s * 0.058, 0, z * 0.011, 0.027, 0.023, 0.025, 0xe2d6ba, null, 6)
+  b.ball(-0.02, 0.004, 0.003, 0.03, 0.018, 0.018, 0x8e5a41, null, 5)
+}
+// The rim and shoulder of a glazed red pot.
+function crock(b) {
+  const at = (a, y, r) => [sin(a) * r, y, cos(a) * r - 0.085]
+  const jag = [0.012, -0.004, 0.009, -0.01, 0.006, -0.002]
+  for (let i = 0; i < 5; i++) {
+    const a = (i - 2.5) * 0.17, c = a + 0.17, l = -0.03 + jag[i], m = -0.03 + jag[i + 1]
+    b.face(at(a, l, 0.098), at(c, m, 0.098), at(c, 0.024, 0.092), at(a, 0.024, 0.092), i < 2 ? 0x6c7440 : 0xa5583a, 'base')
+    b.face(at(c, m, 0.09), at(a, l, 0.09), at(a, 0.024, 0.084), at(c, 0.024, 0.084), 0xb8694a, 'base')
+    b.face(at(a, 0.024, 0.099), at(c, 0.024, 0.099), at(c, 0.032, 0.09), at(a, 0.032, 0.09), 0x8f4c33, 'base')
+    b.face(at(c, 0.024, 0.081), at(a, 0.024, 0.081), at(a, 0.032, 0.09), at(c, 0.032, 0.09), 0x8f4c33, 'base')
+    b.face(at(c, m, 0.098), at(a, l, 0.098), at(a, l, 0.09), at(c, m, 0.09), 0xc07a55, 'base')
+  }
+  for (const [i, s] of [[0, -1], [5, 1]]) {
+    const a = (i - 2.5) * 0.17, l = -0.03 + jag[i], p = [at(a, l, 0.098), at(a, l, 0.09), at(a, 0.026, 0.084), at(a, 0.026, 0.092)]
+    b.face(...(s > 0 ? p : p.reverse()), 0xc07a55, 'base')
+  }
+}
+// A torn outer leaf, cupped, with a pale rib.
+function leaf(b) {
+  const at = (u, v) => {
+    const w = 0.062 * sin(PI * min(0.96, 0.12 + v * 0.86)) * (1 + 0.13 * sin(v * 21 + u * 3))
+    return [u * w, 0.02 * u * u + 0.012 * sin(v * 5) + 0.004 * sin(u * 9 + v * 14) - 0.012, (v - 0.5) * 0.15]
+  }
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) {
+    const u = i / 3 - 1, U = (i + 1) / 3 - 1, v = j / 7, V = (j + 1) / 7
+    const tone = [0x7f9152, 0x6f8447, 0x93a064][(i * 2 + j) % 3]
+    const p = [at(u, v), at(u, V), at(U, V), at(U, v)]
+    b.face(...p, tone, 'base')
+    b.face(...p.map(([x, y, z]) => [x, y - 0.002, z]).reverse(), mul(tone, 1.12), 'base')
+  }
+  b.rod([0, -0.008, -0.075], [0, -0.001, 0.045], 0.0035, 0xd6d8b0, 5)
+}
+function cabbage(b) {
+  b.ball(0, 0, 0, 1.86, 1.78, 1.86, 0x8fa35f, null, 11)
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, up = 0.25 + 0.4 * sin(i * 1.7)
+    b.local(0, 0, 0, a, () => {
+      for (const s of sides) b.face([0, -0.75, 0.62], [s * 0.62, up * 0.4, 0.8], [s * 0.3, up + 0.4, 0.86], [0, up + 0.3, 0.99], [0x7d9450, 0x9bad6c, 0x6c8245][i % 3], 'base')
+      b.rod([0, -0.72, 0.66], [0, up + 0.2, 0.99], 0.03, 0xcfd3a4, 4)
+    })
+  }
+  b.cyl(0, -0.92, 0, 0.17, 0.2, 0.16, 0xd4cfae, 8, null, 'base')
+}
+function turnip(b) {
+  b.ball(0, 0, 0, 2, 1.7, 2, 0xe6ddc6, null, 10)
+  b.ball(0, 0.32, 0, 1.78, 1.2, 1.78, 0x8a4a6a, null, 10)
+  b.cyl(0, -1.05, 0, 0.16, 0.03, 0.6, 0xd6cab0, 6, null, 'base')
+  for (let i = 0; i < 4; i++) b.rod([0, 0.85, 0], [0.3 * sin(i * 1.7), 1.35, 0.3 * cos(i * 1.7)], 0.06, 0x73864a, 4)
+}
+// A spoiled sheet, folded once and trodden, with lines of print.
+function scrap(b) {
+  const at = (u, v) => [(u - 0.5) * 0.19, 0.012 * abs(sin(u * 7 + 1)) * (0.4 + v) + 0.005 * sin(v * 9 + u * 5), (v - 0.5) * 0.14]
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) {
+    const p = [at(i / 8, j / 6), at(i / 8, (j + 1) / 6), at((i + 1) / 8, (j + 1) / 6), at((i + 1) / 8, j / 6)]
+    const tone = [0xe6dabb, 0xdccfae, 0xd2c39f][(i * 3 + j * 5) % 3]
+    b.face(...p, tone, 'base')
+    b.face(...p.map(([x, y, z]) => [x, y - 0.0015, z]).reverse(), mul(tone, 0.94), 'base')
+  }
+  for (let k = 0; k < 9; k++) {
+    if (k === 4) continue
+    const u = 0.1 + (k / 9) * 0.85
+    for (let j = 0; j < 4; j++) {
+      const v = 0.14 + j * 0.185, V = v + 0.15 - 0.03 * ((k * 7 + j * 3) % 4)
+      const lift = ([x, y, z]) => [x, y + 0.0022, z]
+      b.face(lift(at(u, v)), lift(at(u, V)), lift(at(u + 0.028, V)), lift(at(u + 0.028, v)), 0x4b4034, 'base')
+    }
+  }
+}
+// A latchet shoe, its upper fallen in.
+function shoe(b) {
+  const hide = 0x4a3222, half = (t) => 0.026 + 0.017 * sin(PI * (0.15 + 0.75 * t)) - 0.012 * (t < 0.3 ? 0.3 - t : 0)
+  const n = 10
+  for (let i = 0; i < n; i++) {
+    const t = i / n, u = (i + 1) / n, z = (t - 0.5) * 0.24, Z = (u - 0.5) * 0.24, w = half(t), W = half(u)
+    const high = (q) => (q < 0.45 ? 0.05 - 0.02 * q : 0.05 - 0.052 * (q - 0.35)) + 0.004 * sin(q * 17)
+    const h = high(t) - 0.03, H = high(u) - 0.03
+    b.face([-w, -0.034, z], [w, -0.034, z], [W, -0.034, Z], [-W, -0.034, Z], 0x2f2118, 'base')
+    for (const s of sides) {
+      const p = [[s * w, -0.034, z], [s * W, -0.034, Z], [s * W * 0.72, H, Z], [s * w * 0.72, h, z]]
+      b.face(...(s > 0 ? p : p.reverse()), i % 3 ? hide : mul(hide, 1.25), 'base')
+      // The mouth stands open as far as the instep.
+      if (t < 0.45) b.face(...[[s * w * 0.62, h, z], [s * W * 0.62, H, Z], [s * W * 0.6, -0.028, Z], [s * w * 0.6, -0.028, z]].slice()[s > 0 ? 'reverse' : 'slice'](), 0x1d140e, 'base')
+    }
+    if (t < 0.45) b.face([-W * 0.6, -0.028, Z], [W * 0.6, -0.028, Z], [w * 0.6, -0.028, z], [-w * 0.6, -0.028, z], 0x241912, 'base')
+    else b.face([-w * 0.72, h, z], [-W * 0.72, H, Z], [W * 0.72, H, Z], [w * 0.72, h, z], hide, 'base')
+  }
+  b.face([-half(0), -0.034, -0.12], [-half(0) * 0.72, 0.02, -0.12], [half(0) * 0.72, 0.02, -0.12], [half(0), -0.034, -0.12], hide, 'base')
+  b.rod([-0.03, 0.014, 0.0], [0.034, 0.018, 0.012], 0.004, 0x6a4a30, 4)
+}
+function stone(b) {
+  b.ball(0, 0, 0, 0.1, 0.066, 0.082, 0x958c7c, null, 5)
+  b.ball(0.012, 0.006, 0.006, 0.076, 0.062, 0.07, 0xa39a88, [0.3, 0.7, 0.2], 5)
+}
+
 const kinds = {
   cask: { skin: 'wood', build: caskModel, unit: [2.5, 1, 2.5], cast: true },
   crate: { skin: 'wood', build: crateModel, unit: [2.5, 1, 2.5], cast: true },
@@ -195,6 +323,7 @@ const kinds = {
   emptyBasket: { skin: 'base', build: (b) => basket(b, true) },
   apple: { skin: 'base', build: apple, centred: true },
   pail: { skin: 'wood', build: pail },
+  fullPail: { skin: 'wood', build: fullPail },
   tub: { skin: 'wood', build: tub },
   // Standing on its end, a unit high; it is drawn lying, as it is found.
   faggot: { skin: 'wood', build: (b) => faggot(b, 1, 1) },
@@ -207,6 +336,17 @@ const kinds = {
   ladder: { skin: 'wood', build: ladder, fixed: true },
   billets: { skin: 'wood', build: (b) => rick(b, { long: 1.4, high: 0.9, deep: 0.6, seed: 12 }), fixed: true, cast: true },
   chock: { skin: 'wood', build: chock },
+  // Litter: slabs carry half their size, as rolling.js wants it.
+  core: { skin: 'base', build: core, half: [0.021, 0.03, 0.021] },
+  shell: { skin: 'base', build: shell, half: [0.042, 0.01, 0.052] },
+  bone: { skin: 'base', build: bone, half: [0.066, 0.011, 0.02] },
+  crock: { skin: 'base', build: crock, half: [0.042, 0.032, 0.014] },
+  leaf: { skin: 'base', build: leaf, half: [0.055, 0.016, 0.075] },
+  scrap: { skin: 'base', build: scrap, half: [0.095, 0.008, 0.07] },
+  shoe: { skin: 'base', build: shoe, half: [0.04, 0.034, 0.12] },
+  stone: { skin: 'base', build: stone, half: [0.048, 0.033, 0.04] },
+  cabbage: { skin: 'base', build: cabbage, centred: true },
+  turnip: { skin: 'base', build: turnip, centred: true },
 }
 export const modelOf = (kind) => kinds[kind]
 
@@ -216,7 +356,7 @@ export function pools(parent, capacity = 48) {
   const made = new Map()
   const pose = new T.Matrix4(), turn = new T.Quaternion(), place = new T.Vector3(), size = new T.Vector3()
   const colour = new T.Color()
-  const shade = contact(parent, 1, 1, 0, 160)
+  const shade = contact(parent, 1, 1, 0, 320)
   shade.name = 'Shadows under loose things'
   shade.count = 0
   shade.renderOrder = 1

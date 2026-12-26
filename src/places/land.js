@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { rng } from '../motion.js'
-import { stocks, wet, glow, wind, texture, muck, waterLight } from './craft.js'
+import { stocks, wet, glow, wind, texture, muck, laid, waterLight } from './craft.js'
 const { sin, cos, max, min, hypot, PI } = Math
 // A plan painted at build time. The path, soil and masonry weights come from
 // actual street and plot positions. Gravel and wheel tracks share the bends.
@@ -110,7 +110,7 @@ export function earth(group, style, seed) {
       specular: 0x857463,
       shininess: 37,
     })
-    material.customProgramCacheKey = () => "ground-" + d
+    material.customProgramCacheKey = () => "ground-2-" + d
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, {
         estate: { value: plan },
@@ -126,7 +126,7 @@ export function earth(group, style, seed) {
         s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\natlasGround=position;kennel=gutter;')
       s.fragmentShader =
         'uniform vec3 seam; uniform sampler2D estate,pave,relief,hummock; uniform float wet,glow; varying float kennel; varying vec3 atlasGround;\n' +
-        muck +
+        muck + laid +
         s.fragmentShader
           .replace(
             '#include <map_fragment>',
@@ -153,8 +153,8 @@ export function earth(group, style, seed) {
      vec2 stoneUV=p*vec2(.65,.61)+scatter*.018+.022*sin(p.yx*1.07)+.015*vec2(chisel,grit);
      // The kennel is laid with smaller stones running along it.
      stoneUV=mix(stoneUV,stoneUV.yx*1.8+.37,step(.5,kennel));
-     vec3 pebbles=texture2D(pave,stoneUV).rgb;
-     vec3 crown=texture2D(relief,stoneUV).rgb;
+     vec3 pebbles,crown;
+     laid(pave,relief,hummock,p,stoneUV,pebbles,crown);
      pebbles*=.82+.18*crown.b;
      pebbles=mix(pebbles,earth*vec3(.31,.221,.16),.025+.4*smoothstep(.21,.53,roughness)*smoothstep(.47,.68,field));
      vec3 sod=mix(vec3(.045,.109,.021),vec3(.486,.416,.114),smoothstep(.317,.765,field*.54+f.r*.46));

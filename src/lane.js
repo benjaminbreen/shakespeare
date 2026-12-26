@@ -8,7 +8,7 @@ import { ivy } from './places/climber.js'
 import { against, fallenLeaf } from './places/leaf-fall.js'
 import { fabric, linen } from './places/line-cloth.js'
 import { glazing, paneUV, casement } from './places/glazing.js'
-import { Frame, stocks, wet, glow, wind, timber as frameOf, muck, flatUV } from './places/craft.js'
+import { Frame, stocks, wet, glow, wind, timber as frameOf, muck, laid, flatUV } from './places/craft.js'
 import { sway, unpainted, bare } from './places/effects.js'
 import { mark } from './things/labels.js'
 import { foods, wares, signFor } from './things/catalogue.js'
@@ -1137,7 +1137,7 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalGround=position;')
     shader.fragmentShader =
       'uniform sampler2D wash,silt,relief,tracks;uniform vec4 trackBounds;uniform vec3 brink;uniform mat3 normalMatrix;uniform float wet,glow;varying vec3 localGround;\n' +
-      muck +
+      muck + laid +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -1174,9 +1174,9 @@ export function* prepareLane(scene, block, register, cargo, fronts) {
       float ao=1.-smoothstep(.1,2.1,edge)*.23;
       float wear=clamp((mud-.56)*2.4+.33*rut+.18*lane*(1.-smoothstep(.2,1.77,x)),.0,1.);
       vec2 st=p*vec2(.65,.61)+.003*blot.xy+.01*sin(p.yx*.87)+.026*sin(p*.517);
-      vec3 stones=texture2D(map,st).rgb;
+      vec3 stones,crown;
+      laid(map,relief,wash,p,st,stones,crown);
       vec3 earth=texture2D(silt,p*.42).rgb*vec3(.42,.31,.24)*(.76+.5*grain.g);
-      vec3 crown=texture2D(relief,st).rgb;
       // The kennel runs down the middle of the lane between the wheel ruts.
       // Dirt gathers in it, at the feet of the walls and along the quay
       // where carts stand to load.

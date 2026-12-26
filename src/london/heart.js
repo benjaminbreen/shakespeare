@@ -28,7 +28,7 @@ export const inHeart = (x, z) => x < 35 && x > -236 && z > -254 && z < 151 && !(
 const streets = [['thames.', 'Thames Street'], ['river.', 'Thames Street'], ['vintry.', 'Thames Street'], ['eastcheap.', 'Little Eastcheap']]
 const name = 'The heart of the City'
 
-export function heart({ plan, blocks, seed, surface = null }) {
+export function heart({ plan, blocks, seed, surface = null, doors = null, springs = [] }) {
   // 1. The lots, as plots.js records its own: centred on the footprint,
   // with (s, c) pointing from the centre to the street.
   const lots = []
@@ -70,7 +70,7 @@ export function heart({ plan, blocks, seed, surface = null }) {
       }
   }
   for (const l of lots) put(lotBins, l.x - l.rx, l.x + l.rx, l.z - l.rz, l.z + l.rz, l)
-  let counted = -1, walk = null, paths = null
+  let counted = -1, walk = null, paths = null, rooms = null
   function refresh() {
     if (counted === blocks.length) return
     counted = blocks.length
@@ -169,13 +169,27 @@ export function heart({ plan, blocks, seed, surface = null }) {
 
   return {
     lots,
+    // The place's own solid boxes. What a layer builds to stay on this
+    // ground is added here before the town opens, marked "set".
+    blocks,
+    // The doors of the houses that have one, as places/entries.js keeps
+    // them: x, z and a at the middle of the front, doorX, windowX, width.
+    get doors() {
+      return doors?.() ?? []
+    },
+    // Where water runs in the street: [x, z].
+    springs,
+    // Whether a point is inside a house or a shop.
+    indoors: (x, z) => !!rooms?.(x, z),
     obstruction,
     street,
     footing,
     // (x, z, r) is true where a body of radius r may stand. The place
-    // gives this when it is built, so its blocks are all standing.
-    ways(rule) {
+    // gives this when it is built, so its blocks are all standing, and
+    // with it which points are indoors.
+    ways(rule, indoors) {
       walk = rule
+      rooms = indoors
       paths = new Uint8Array(NX * NZ)
       fit()
     },
