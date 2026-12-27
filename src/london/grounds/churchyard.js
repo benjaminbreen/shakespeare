@@ -5,17 +5,17 @@ import { walls } from './fields.js'
 const { sin, cos, PI, floor, hypot, atan2, abs, max, min } = Math
 
 const notes = {
-  yard: note('Burial', 'A churchyard', 'Most Londoners were buried in their parish churchyard, the better sort inside the church. Graves were dug and dug again; a grave was a mound of earth, and few had any marker.'),
-  rail: note('Burial', 'A grave board', 'A board between two posts over a grave, sometimes cut with initials and a year. Upright headstones were still rare.'),
-  ledger: note('Burial', 'A ledger stone', 'A flat slab over a vault or grave, cut with a name and a text, for those who could pay for it.'),
-  cross: note('Monument', 'The churchyard cross', 'The cross on its steps lost its head at the Reformation. The stump and steps remained, a place to sit and to post notices.'),
-  yew: note('Tree', 'Yew', 'Taxus baccata', 'An evergreen of churchyards, slow-growing and long-lived. Its wood made the best longbows, though most bow staves were imported.'),
+  yard: note('Burial', 'A churchyard', 'Most Londoners are buried in their parish churchyard, the better sort inside the church. Graves are dug and dug again. Each is a mound of earth, and few have any marker.'),
+  rail: note('Burial', 'A grave board', 'A board between two posts over a grave, sometimes cut with initials and a year. Upright headstones are still rare.'),
+  ledger: note('Burial', 'A ledger stone', 'A flat stone slab over a vault or grave, cut with a name and text for those who can pay for it.'),
+  cross: note('Monument', 'The churchyard cross', 'The cross on its steps lost its head at the Reformation. The stump and steps remain, a place to sit and to post notices.'),
+  yew: note('Tree', 'Yew', 'Taxus baccata', 'An evergreen of churchyards, slow-growing and long-lived. Its wood makes the finest longbows, though most bow staves come in from abroad.'),
   elm: note('Tree', 'Elm', 'Ulmus', 'The common tree of London’s churchyards and field edges.'),
   fresh: note('Burial', 'Fresh graves', 'In the plague summer of 1593 the parish clerks counted over ten thousand plague burials in the City and liberties. The churchyards filled, and graves were dug shallow and close.'),
-  open: note('Burial', 'An open grave', 'The sexton dug by the day. The plague orders asked for graves six feet deep; parishes often could not manage it.'),
-  bones: note('Burial', 'A bone house', 'Bones turned up in digging new graves were gathered into a charnel. This one is our guess at a small parish bone house.'),
-  well: note('Water', 'A well', 'A common well with a windlass. Stow names many wells in and about the City.'),
-  gate: note('Burial', 'A churchyard gate', 'A gate with a little roof, where the bearers rested the coffin and the priest met the burial.'),
+  open: note('Burial', 'An open grave', 'The sexton digs by the day. The plague orders call for six feet of earth, though few parishes can manage it.'),
+  bones: note('Burial', 'A bone house', 'Bones turned up in digging new graves are gathered into a charnel. This one is our guess at a small parish bone house.'),
+  well: note('Water', 'A well', 'A common parish well with a windlass, drawn from morning till dusk.'),
+  gate: note('Burial', 'A churchyard gate', 'A gate with a little roof, where the bearers rest the coffin and the priest meets the burial.'),
 }
 
 const wished = {

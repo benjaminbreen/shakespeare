@@ -705,7 +705,7 @@ function stationer(m) {
   return {
     title: 'Venus and Adonis',
     detail:
-      'Richard Field printed the poem in 1593. His anchor is on the title page. Shakespeare’s name appears at the end of the dedication. This title leaf is a new rendering.',
+      'Richard Field printed the poem this spring, with his anchor on the title page. Shakespeare’s name appears at the end of the dedication. This title leaf is a new rendering.',
     source: 'Shakespeare Documented · Bodleian Arch. G. e. 31 (2)',
     url: 'https://shakespearedocumented.folger.edu/node/114',
     focus,
@@ -873,7 +873,7 @@ function mercer(m) {
   return {
     title: 'Pomegranate velvet',
     detail:
-      'London mercers imported silks, velvets and fine linen. This pattern takes its pointed ovals and fruit from a sixteenth-century Spanish or Italian silk velvet woven with metal thread.',
+      'London mercers import silks, velvets and fine linen. The pointed ovals and fruit in this pattern come from a surviving sixteenth-century silk velvet, Spanish or Italian, woven with metal thread.',
     source: 'The Metropolitan Museum of Art · Length of velvet',
     url: 'https://www.metmuseum.org/art/collection/search/227208',
     focus: [0, 1.655, K + 0.416],
@@ -979,7 +979,7 @@ function weaver(m) {
   return {
     title: 'The treadle loom',
     detail:
-      'At the weaver’s feet, treadles move sets of warp threads apart. The shuttle carries the weft through the gap. A German woodcut of 1568 suggests one possible arrangement.',
+      'The treadles at the weaver’s feet part the warp threads, and the shuttle carries the weft through the gap. The loom follows a German woodcut of 1568.',
     source: 'Jost Amman · Der Weber, 1568',
     url: 'https://commons.wikimedia.org/wiki/File:St%C3%A4nde_Amman_Der_Weber.png',
     focus: [x, 1.044, z + 0.561],
@@ -1184,7 +1184,7 @@ function inn(m) {
   return {
     title: 'A bearded jug',
     detail:
-      'Cologne potters pressed little faces into salt-glazed stoneware. Decorated jugs reached London by 1510. This one takes its scale and design from a surviving wine jug.',
+      'Salt-glazed stoneware from Cologne, with a bearded face pressed on the neck. This one takes its size and design from a surviving wine jug.',
     source: 'London Museum · A10986',
     url: 'https://www.londonmuseum.org.uk/collections/v/object-112716/bartmann-jug/',
     focus: [x - flip * 0.057, h + 0.108, z + 0.927],
@@ -1329,7 +1329,7 @@ function farm(m) {
   return {
     title: 'Churn and cheese moulds',
     detail:
-      'A 1535 list of goods belonging to William Murshall, a labourer in West Greenwich, records one butter churn, three cheese moulds and two covers. That small group of tools inspired this household.',
+      'A butter churn, three cheese moulds and two covers. The same things are in a list of the goods of William Murshall, a labourer in West Greenwich, made in 1535.',
     source: 'The Material Culture of English Rural Households · note 100',
     url: 'https://cardiffuniversitypress.org/en/books/12/files/de82eeb8-9980-41b5-888c-b566a943e306.pdf#page=98',
     focus: [u + flip * 0.497, 0.785, v - 0.173],
@@ -1392,7 +1392,7 @@ function bakehouse(m) {
   return {
     title: 'The bread peel',
     detail:
-      'The long handle lets the baker reach deep into the oven. Jost Amman’s 1568 woodcut shows a baker moving dough into an oven while a woman carries off the bread. The print is a German comparison.',
+      'The long handle lets the baker slide dough to the back of the hot oven and draw out the loaves. The peel follows a German woodcut of 1568.',
     url: 'https://wellcomecollection.org/works/pfun34u4',
     source: 'Wellcome Collection · Jost Amman, baker',
     focus: p0,

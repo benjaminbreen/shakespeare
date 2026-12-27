@@ -209,19 +209,23 @@ export function openShops(district, game) {
       const at = (u, w, r, angle = -0.2) => hypot(u - x, w - z) < r && cos(atan2(u - x, z - w) - yaw) > angle
       const show = (title, body, view, focus, buttons = [], speaker, extra) => {
         const m = people[speaker]
+        const { note, ...focusExtra } = extra || {}
         s.focus = {
           shop: true,
           view: view ? q.transform(view) : q.view,
           focus: focus ? q.transform(focus) : q.focus,
           speaker,
           line: m ? { text: body } : null,
-          ...extra,
+          ...focusExtra,
         }
         game.display(
           'object',
           m?.job || q.name,
           title,
-          '<p class="watching">' + (m ? '“' + body + '”' : body) + '</p>',
+          '<p class="watching">' +
+            (m ? '“' + body + '”' : body) +
+            '</p>' +
+            (note ? '<p class="aside">' + note + '</p>' : ''),
           [...buttons, ['Step away', game.close]],
         )
       }

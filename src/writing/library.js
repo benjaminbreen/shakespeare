@@ -24,7 +24,7 @@ export const library = {
   order: {
     title: 'No washing in the churchyard',
     date: '4 November 1565',
-    body: 'The vestry at St Helen’s, Bishopsgate, forbade drying clothes in the churchyard. Alice and her quarrel are inventions. We do not know whether anyone still enforced this order in 1593.',
+    body: 'In November 1565 the vestry at St Helen’s, Bishopsgate, forbade drying clothes in the churchyard. We do not know whether anyone still enforced the order in 1593. Alice and her quarrel are invented.',
     quote: 'It is ordered that none shall drye any clothes in the Church Yard.',
     credit: 'Vestry minutes printed in J. E. Cox, The Annals of St. Helen’s, p. 105',
     link: 'https://upload.wikimedia.org/wikipedia/commons/7/70/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_cu31924028066755%29.pdf#page=149',
@@ -84,7 +84,7 @@ export const library = {
   burbage: {
     title: 'Two records of Burbage and Shakespeare',
     date: '1593 and 1595',
-    body: 'In Michaelmas term 1593 both were sued for debt with five other men. A payment of 15 March 1595 names them again, with William Kempe, for performances at court the Christmas before. Their friendship and the effect of casting Burbage are game choices.',
+    body: 'In Michaelmas term 1593 both were sued for debt with five other men. A payment of 15 March 1595 names Richard Burbage, William Kempe and William Shakespeare together, for performances at court the Christmas before. Their friendship and the effect of casting Burbage are game choices.',
     quote: 'for twoe seuerall Comedies or Enterludes shewed by them before her maiestie',
     credit: 'The National Archives · Shakespeare Documented',
     link: 'https://shakespearedocumented.folger.edu/node/304',

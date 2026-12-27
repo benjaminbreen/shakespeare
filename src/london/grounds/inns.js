@@ -8,19 +8,19 @@ const { sin, cos, PI, floor, hypot, atan2, abs, max, min, ceil } = Math
 
 const notes = {
   crosskeys: note('Inn', 'The Cross Keys', 'A great inn in Gracechurch Street. Players acted in its yard in winter; in October 1594 Lord Hunsdon asked the Lord Mayor to let his company, Shakespeare’s, play at the Cross Keys that season.'),
-  belsavage: note('Inn', 'The Bel Savage', 'An inn on Ludgate Hill, outside the gate. Plays were given in its yard from the 1570s; Tarlton and the Queen’s Men played there, and Lambarde names it with the Bull and the Theatre as places of plays.'),
-  gallery: note('Inn', 'The galleries', 'Open timber galleries ran round the inn yard and gave on to the chambers. When players came, people paid to stand in the yard or sit in the galleries.'),
-  stage: note('Play', 'The stage, struck', 'Boards laid on trestles against the galleries made a stage. Playing was forbidden while the plague deaths were high, and in this autumn of 1593 the boards are stacked.'),
-  block: note('Object', 'A mounting block', 'Stone steps for getting up on a horse, by the inn door.'),
-  dung: note('Refuse', 'The stable dung', 'Straw and dung from the stables, heaped until the dung-carts took it out to the fields and laystalls.'),
-  hay: note('Goods', 'Hay and straw', 'Fodder for the carriers’ horses, which stood in the inn stables overnight.'),
-  stable: note('Inn', 'The stables', 'Carriers from the country lodged at set inns on set days, with their wagons and packhorses. The stables ran along the back of the yard.'),
-  trough: note('Water', 'A horse trough', 'A hollowed elm trunk on blocks.'),
-  sign: note('Sign', 'The inn sign', 'The sign hung over the gateway from the street.'),
+  belsavage: note('Inn', 'The Bel Savage', 'An old galleried inn on Ludgate Hill just outside the gate, famous for stage plays since Tarlton and the Queen’s Men drew crowds into its yard.'),
+  gallery: note('Inn', 'The galleries', 'Open timber galleries running round the inn yard to the upper chambers. When players come, spectators pay to stand on the stones below or sit along the rail.'),
+  stage: note('Play', 'The stage, struck', 'Boards laid on trestles against the galleries make a stage. Playing is forbidden while the plague deaths are high, so this autumn the boards are stacked.'),
+  block: note('Object', 'A mounting block', 'Stone steps by the inn door for climbing into the saddle.'),
+  dung: note('Refuse', 'The stable dung', 'Straw and muck pitched out of the stables, heaped until the dung-carts carry it off to the fields and laystalls.'),
+  hay: note('Goods', 'Hay and straw', 'Fodder for the carriers’ horses standing overnight in the inn stables.'),
+  stable: note('Inn', 'The stables', 'Country carriers put up at set inns on set days of the week with their wagons and packhorses, lining the stables along the back of the yard.'),
+  trough: note('Water', 'A horse trough', 'A hollowed elm trunk resting on heavy blocks.'),
+  sign: note('Sign', 'The inn sign', 'The painted sign hung out over the gateway from the street.'),
   whitehart: note('Inn', 'The White Hart', 'A great inn of Long Southwark. Jack Cade made it his lodging in the rising of 1450. Carriers from Kent and Sussex put up here.'),
-  george: note('Inn', 'The George', 'One of the galleried inns on the east side of Long Southwark, named in Stow’s list of the fair inns of the borough.'),
-  tabard: note('Inn', 'The Tabard', 'The inn where Chaucer’s pilgrims gathered before riding to Canterbury. Stow names it among the fair inns of Long Southwark; its sign is a tabard, a herald’s short coat.'),
-  carriers: note('Inn', 'A carriers’ inn', 'The great inns of Long Southwark took the carriers and travellers from Kent, Surrey and Sussex.'),
+  george: note('Inn', 'The George', 'One of the fair galleried inns along the east side of Long Southwark.'),
+  tabard: note('Inn', 'The Tabard', 'The old Southwark inn where Chaucer’s pilgrims met for Canterbury, known by its painted sign of a herald’s short coat.'),
+  carriers: note('Inn', 'A carriers’ inn', 'One of Long Southwark’s great yards, receiving carriers and travellers up the road from Kent, Surrey and Sussex.'),
 }
 
 export function plan(g, add, context) {

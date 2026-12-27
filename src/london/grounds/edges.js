@@ -9,14 +9,14 @@ import { circuit } from '../plan.js'
 const { sin, cos, PI, floor, hypot, atan2, abs, max, min } = Math
 
 const notes = {
-  laystall: note('Refuse', 'A laystall', 'The common dunghill where the rakers of the wards tipped the street refuse. The laystalls stood outside the gates and by the river, and the dung went off by cart and boat to the market gardens.'),
-  ditch: note('Water', 'Houndsditch', 'The town ditch outside the wall. Stow says it was called Houndsditch from the filth, dead dogs among it, thrown there; in his time it was much stopped up, and part had been enclosed and built on.'),
-  bridge: note('Water', 'A plank bridge', 'Planks laid across the ditch for people going to the fields.'),
-  scaffold: note('Justice', 'The scaffold on Tower Hill', 'Traitors of rank were beheaded on Tower Hill before the crowd. The City kept the scaffold, and a gallows stood near it.'),
-  gallows: note('Justice', 'A gallows', 'Two posts and a beam. Felons were hanged at Tyburn; the Tower Hill gallows served the liberty.'),
-  artillery: note('Archery', 'The gunners’ yard', 'Stow tells how the gunners of the Tower came weekly to the Artillery Yard by the Spital, the old Tasel Close, to shoot great and small pieces at a butt of earth.'),
-  pump: note('Water', 'A pump', 'A bored elm trunk with a leather valve inside, worked by a handle. Several of the City’s old wells had lately been fitted with pumps.'),
-  sewer: note('Water', 'A sewer mouth', 'A brick or timber outfall where a street channel ran down to the Thames, flushed only by the rain and the tide.'),
+  laystall: note('Refuse', 'A laystall', 'The common dunghill outside the gates where ward rakers tip street muck until carts and boats haul it off to the market gardens.'),
+  ditch: note('Water', 'Houndsditch', 'The old town ditch outside the wall, named for the filth and dead dogs pitched into it. Much of it is choked up now, with gardens and houses creeping over the bank.'),
+  bridge: note('Water', 'A plank bridge', 'Planks laid across the ditch for people heading out to the fields.'),
+  scaffold: note('Justice', 'The scaffold on Tower Hill', 'Where traitors of rank meet the axe before a London crowd, kept up by the City with a gallows near by.'),
+  gallows: note('Justice', 'A gallows', 'Two posts and a crossbeam. Common felons swing at Tyburn; the Tower Hill gallows serves the liberty.'),
+  artillery: note('Archery', 'The gunners’ yard', 'The old Tasel Close by the Spital, where the gunners of the Tower come out weekly to fire great and small pieces at a butt of earth.'),
+  pump: note('Water', 'A pump', 'A bored elm trunk with a leather valve inside, worked by a handle. Several of the City’s old wells have lately been fitted with pumps.'),
+  sewer: note('Water', 'A sewer mouth', 'A brick or timber outfall carrying street runoff down to the Thames, scoured only by rain and tide.'),
 }
 
 export function plan(g, add, context) {

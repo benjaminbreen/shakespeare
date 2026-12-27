@@ -24,10 +24,9 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
   function account(right) {
     show(
       right ? 'A shilling between them' : 'Follow the brace',
-      (right
+      right
         ? 'The bookseller has given you a very neat way to keep a secret.'
-        : 'That would leave France for nothing.') +
-        '<br><br>Richard Stonley recorded the pair for twelve pence on 12 June 1593. He gives neither the shop nor the separate prices. This daybook is imagined.',
+        : 'That would leave France for nothing.',
       [-2.48, 1.51, -1.049],
       [-2.49, 1.013, -0.69],
       [
@@ -45,6 +44,10 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
           },
         ],
       ],
+      null,
+      {
+        note: 'Richard Stonley recorded the pair for twelve pence on 12 June 1593. He gives neither the shop nor the separate prices. This daybook is imagined.',
+      },
     )
   }
   function clerk() {
@@ -85,7 +88,7 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
   function register(right) {
     show(
       right ? 'Field holds the copy' : 'Look beneath the anchor',
-      'Richard Field, a Stratford man like you, entered the poem in the Stationers’ Register on 18 April 1593. Harrison sold it here. He acquired the right to print it the next year.<br><br><a href="https://shakespearedocumented.folger.edu/node/109" target="_blank" rel="noopener noreferrer">See the register ↗</a>',
+      'Richard Field, a Stratford man like you, entered the poem in the Stationers’ Register this April, so the right to print it is his. Harrison only sells it here. He will buy the right himself next year.<br><br><a href="https://shakespearedocumented.folger.edu/node/109" target="_blank" rel="noopener noreferrer">See the register ↗</a>',
       [0, 1.319, -2.808],
       [0, 1.158, -3.019],
       [
@@ -134,10 +137,12 @@ export function counter({ s, q, book, game, x, z, at, show, talk, offer, keep })
     game.remember()
     show(
       'Conny-catching',
-      'A stranger offers a musician work. At a tavern he finds fault with the wine and carries a cup to the bar for sugar. He leaves his cloak. The musician pays for a missing cup.<br><br><i>From a London pamphlet of 1592. It names no tavern.</i>',
+      'A stranger offers a musician work. At a tavern he finds fault with the wine and carries a cup to the bar for sugar. He leaves his cloak. The musician pays for a missing cup.',
       [0.235, 1.31, -6.363],
       [0.224, 0.997, -6.506],
       [['Ask Judith about the musician', packer]],
+      null,
+      { note: 'From a London pamphlet of 1592. It names no tavern.' },
     )
   }
   function packer() {
@@ -270,7 +275,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
   function glass() {
     show(
       'Venetian glass in London',
-      'A little face looks out from the stem. Turn your eye to the pale threads between the gilt bands. A surviving London goblet of 1586 from Jacopo Verzelini’s workshop also bears a pair of initials. We have left them off this cup.<br><br><a href="https://artsandculture.google.com/asset/engraved-glass-goblet/WgFEubJL9AJVdA" target="_blank" rel="noopener noreferrer">Compare the surviving glass ↗</a>',
+      'A little face looks out from the stem, and pale threads run between the gilt bands. The glass is made in London in the Venetian manner. A surviving goblet of 1586 from Jacopo Verzelini’s workshop is the pattern for it.<br><br><a href="https://artsandculture.google.com/asset/engraved-glass-goblet/WgFEubJL9AJVdA" target="_blank" rel="noopener noreferrer">Compare the surviving glass ↗</a>',
       [-1.472, 1.017, -8.662],
       [-1.443, 0.925, -8.872],
       [['Look at the table', cups]],
@@ -352,7 +357,7 @@ export function tavern({ s, q, book, people, game, x, z, at, show, talk, offer, 
   function source() {
     show(
       'The printed trick',
-      'In <i>The Third and Last Part of Conny-Catching</i> (1592), a musician and his friend pay for the stolen cup. Neither the inn nor the tavern is named. We put one young man here and gave him a sister, a name and a chance.',
+      'In <i>The Third and Last Part of Conny-Catching</i> (1592), a musician and his friend pay for the stolen cup. Neither the inn nor the tavern is named. Ned, his sister and his chance to answer are our additions.',
       wine,
       table,
       [['Speak to Ned', after]],

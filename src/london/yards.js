@@ -25,16 +25,16 @@ const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, PI } = Math
 const side = 64, near = 100, far = 132
 const note = (kind, name, text) => ({ kind, name, also: '', note: text })
 const notes = {
-  wall: note('Wall', 'A garden wall', 'Brick walls with a tiled or brick coping shut the gardens and yards of the better houses from the street.'),
+  wall: note('Wall', 'A garden wall', 'Brick walls with tiled or brick coping shut the gardens and yards of the better houses from the street.'),
   pale: note('Fence', 'A pale', 'Cleft oak pales nailed to two rails. Stow often marks a suburb street as built “with gardens and pales”.'),
-  privy: note('Yard', 'A house of office', 'The privy stood at the bottom of the yard over a vault. Gong farmers emptied the vaults by night and carted the soil out of the City.'),
-  skeps: note('Yard', 'Bee skeps', 'Hives of coiled straw set on a bench under a pentice to keep off the rain. Honey sweetened food and drink, and wax made the best candles.'),
-  wash: note('Yard', 'Washing', 'Linen was bucked in lye made from wood ash, beaten, rinsed and hung or laid out to dry and whiten.'),
-  beds: note('Garden', 'A kitchen garden', 'Narrow beds that could be weeded from the paths: coleworts, leeks, onions, parsnips and pot-herbs. By October the beans are over and the pompions are ripe.'),
-  wood: note('Yard', 'The wood stack', 'Billets and faggots for the winter, bought by the load at the wharves and stacked under cover in the yard.'),
-  well: note('Yard', 'A well', 'Many houses had a well in the yard, shared with the neighbours. Its water served for washing; drinking water came from the conduits.'),
-  coop: note('Yard', 'A hen coop', 'Hens were shut in at night against the foxes and kites, and against thieves.'),
-  muck: note('Yard', 'A dunghill', 'Stable litter, ashes and kitchen waste, heaped until the raker’s cart or a gardener took it away.'),
+  privy: note('Yard', 'A house of office', 'The privy at the bottom of the yard over its vault. Gong farmers empty the vaults by night and cart the soil out of the City.'),
+  skeps: note('Yard', 'Bee skeps', 'Hives of coiled straw set on a bench under a pentice out of the rain, for honey and beeswax candles.'),
+  wash: note('Yard', 'Washing', 'Linen bucked in wood-ash lye, beaten, rinsed and hung or laid out to whiten.'),
+  beds: note('Garden', 'A kitchen garden', 'Narrow beds weeded from the paths: coleworts, leeks, onions, parsnips and pot-herbs. By October the beans are over and the pompions are ripe.'),
+  wood: note('Yard', 'The wood stack', 'Billets and faggots for winter, bought by the load at the wharves and stacked under cover.'),
+  well: note('Yard', 'A well', 'A yard well shared among neighbours, good for washing while drinking water comes from the conduits.'),
+  coop: note('Yard', 'A hen coop', 'Hens shut in at dusk against foxes, kites and light-fingered neighbours.'),
+  muck: note('Yard', 'A dunghill', 'Stable litter, ashes and kitchen waste, heaped until the raker’s cart or a gardener hauls it off.'),
 }
 // Tints over the brick swatch: weathered red, soot-darkened and limewashed.
 const brick = [0xd9c3b2, 0xc9b3a2, 0xe2cebd, 0xb9a596, 0xd0b9a4]

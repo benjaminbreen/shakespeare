@@ -184,9 +184,9 @@ function washing(ui) {
     'The vestry · 4 November 1565',
     'A sheet in the sun',
     '<blockquote>“It is ordered that none shall drye any clothes in the Church Yard.”</blockquote>' +
-      '<p>The little gardens about the cross came with a duty. Let a neighbour dry linen here and you could lose your garden.</p><p>Our laundress and her quarrel are imagined.</p>' +
+      '<p>The vestry made that order nearly thirty years ago. The little gardens about the cross came with a duty: let a neighbour dry linen here and you could lose your garden.</p><p>Our laundress and her quarrel are imagined.</p>' +
       '<div class="notes">' +
-      proof(order, 'Read the order on page 105') +
+      proof(order, 'St Helen’s vestry minutes · Cox, p. 105') +
       '</div>',
     taken
       ? [['Leave the garden', close]]
@@ -230,7 +230,7 @@ export function atHome(ui) {
         inspect(
           { view: [-23.5, 4.78, -4.09], focus: [-18.72, 0.92, 10.44] },
           'Across the yard',
-          '<p>The ten houses opposite stood on the Crane estate. The parish pump was on this side of the row.</p>',
+          '<p>The ten houses opposite stand on the Crane estate. The parish pump is on this side of the row.</p>',
           [
             ['See the evidence', () => showSource(ui)],
             ['Step back', close],
@@ -246,9 +246,10 @@ export function atHome(ui) {
       well.draw()
       inspect(
         { view: [-17.25, 1.67, 8.29], focus: [-18.72, 1.14, 10.47] },
-        'A burial by the pump',
-        '<p>Where do you find a grave without a stone? The parish recorded burials by landmarks, including the pump and ash trees.</p><p>Peter, son of Baldwyn Eightshilling, was buried on 23 October 1593. The printed extract gives no grave location.</p><div class="notes">' +
-          proof(annals + '146', 'Burial entry · printed selection, p. 96') +
+        'Graves without stones',
+        '<p>Most graves here have no stone. The parish recorded where people were buried by what stood nearest, such as this pump or the ash trees.</p>' +
+          '<p>Peter, son of Baldwyn Eightshilling, was buried on 23 October 1593. The printed extract does not say where.</p><div class="notes">' +
+          proof(annals + '146', 'St Helen’s burial register · Cox, p. 96') +
           '</div>',
         [
           [
@@ -268,7 +269,7 @@ export function atHome(ui) {
     return offer('The physician’s door', () =>
       record({
         subject: 'Dr Peter Turner',
-        text: 'Turner lived here from 1589. His house, called the Cloister, occupied part of the former nunnery. This red brick front is our reading of the site.',
+        text: 'Dr Turner, a physician, has lived here since 1589. His house, called the Cloister, takes up part of the old nunnery. This red brick front is our reading of the site.',
         url: marsh,
         credit: 'Marsh · figures I.5 and I.11',
       }),
@@ -277,7 +278,7 @@ export function atHome(ui) {
     return offer('The gatehouse bells', () =>
       record({
         subject: 'Bells over the street',
-        text: 'Four bells hung here. A vestry agreement of 1696 preserves measurements for the passage, long after Will’s day. We use them as a guide to its width.',
+        text: 'St Helen’s has four bells, and they hang here over the entry from Bishopsgate Street, not at the church. The width of the passage follows measurements in a vestry agreement of 1696.',
         url: annals + '164',
         credit: 'St Helen’s vestry · June 1696',
       }),
@@ -286,16 +287,16 @@ export function atHome(ui) {
     return offer('Read about Crosby Place', () =>
       record({
         subject: 'Crosby Place',
-        text: 'Walk in under the arch. The entrance across the court leads to the passage beneath the hall gallery. In Richard III, Gloucester tells Lady Anne to meet him at Crosby Place.',
+        text: 'Sir John Crosby’s great stone hall stands back from the street, through the arch. Stow says that Richard, Duke of Gloucester, lodged here before he took the crown. The entrance across the court leads to the passage beneath the hall gallery.',
         url: 'https://mapoflondon.uvic.ca/stow_1598_BISH1.htm',
         credit: 'John Stow · Bishopsgate Ward, 1598',
       }),
     )
   if (by(0, -4.32, 3.12) || by(0, 4.3, 3.28) || by(12.2, 8.6, 3.15))
-    return offer('Read the church', () =>
+    return offer('Look at the two doors', () =>
       record({
         subject: 'One parish, two naves',
-        text: 'Look east at the paired doors. The parishioners used the right-hand nave. Benedictine nuns once used the left. After the convent was dissolved the parish gained both halves. The belfry stood at the gate.',
+        text: 'The church has two doors because it has two naves side by side. The Benedictine nuns used the one on the left and the parish the one on the right. When Henry VIII closed the nunnery the parish was given both. The bells hang at the street gate.',
         url: marsh,
         credit: 'Marsh · parish plan and west front',
       }),

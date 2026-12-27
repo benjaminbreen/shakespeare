@@ -58,7 +58,7 @@ step 20
 shot home-7-pump
 key Escape
 goto 0 -4.3 3
-expect prompt === 'Read the church'
+expect prompt === 'Look at the two doors'
 shot home-8-church
 time dusk
 shot home-9-dusk

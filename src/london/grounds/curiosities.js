@@ -9,17 +9,17 @@ import { bush as ivyBush } from '../../places/climber.js'
 const { sin, cos, PI, floor, hypot, atan2, max, min } = Math
 
 const notes = {
-  bethlem: note('Hospital', 'Bethlem', 'The hospital of St Mary of Bethlehem, outside Bishopsgate, where the City kept the distracted. Stow describes it as a house for lunatics, given to the City by Henry VIII.'),
-  cells: note('Hospital', 'The cells', 'A low range of small chambers, each with one barred light. Visitors came to look and gave money at the gate.'),
-  alms: note('Hospital', 'The poor box', 'A box at the gate for alms from passers-by and visitors.'),
-  brewhouse: note('Trade', 'A beer brewhouse', 'Stow says that the beer brewers kept their great brewhouses by the river, east of the Tower about St Katharine’s, where water and carriage were near.'),
-  mill: note('Trade', 'A horse mill', 'A horse walked round and round in harness, turning a great wheel that drove the stones to grind the malt.'),
-  casks: note('Goods', 'Beer barrels', 'Beer went out in barrels by dray and by lighter; a great part of it was shipped abroad.'),
-  malt: note('Goods', 'Malt', 'Barley malt, brought down the river from the malting towns, waiting for the mill.'),
-  alestake: note('Sign', 'The ale-stake', 'A pole put out over the street with a bush of greenery at its end: the sign that ale was sold within. The City’s ordinances limited how far it might reach.'),
-  bench: note('Object', 'The ale bench', 'A bench by the door where drinkers sat in fair weather.'),
-  lock: note('Hospital', 'The Lock', 'The lazar house at the far end of Kent Street, one of the lazar houses outside London. By this date it was run with St Bartholomew’s Hospital and took in the poor with the foul disease.'),
-  clapper: note('Object', 'The beggar’s box', 'A box on a post by the road, where an inmate with a clapper and dish asked travellers for alms.'),
+  bethlem: note('Hospital', 'Bethlem', 'The hospital of St Mary of Bethlehem, outside Bishopsgate, given to the City by Henry VIII. The City keeps the distracted here.'),
+  cells: note('Hospital', 'The cells', 'A low range of small chambers, each with one barred light. Visitors come to look, and give money at the gate.'),
+  alms: note('Hospital', 'The poor box', 'A locked box at the gate taking alms from passers-by and visitors.'),
+  brewhouse: note('Trade', 'A beer brewhouse', 'One of the great riverside brewhouses east of the Tower about St Katharine’s, set close to water and barges.'),
+  mill: note('Trade', 'A horse mill', 'A harnessed horse paces in a circle, turning the great wheel that drives the stones to crush the malt.'),
+  casks: note('Goods', 'Beer barrels', 'Hopped beer rolling out by dray and lighter, much of it bound downriver for ships and overseas trade.'),
+  malt: note('Goods', 'Malt', 'Barley malt brought downriver from the malting towns, waiting its turn at the mill.'),
+  alestake: note('Sign', 'The ale-stake', 'A pole thrust out over the street with a bush of greenery at its tip to show ale is sold within, kept within the length the City allows.'),
+  bench: note('Object', 'The ale bench', 'A rough bench by the door where drinkers take the air in fair weather.'),
+  lock: note('Hospital', 'The Lock', 'The lazar house at the far end of Kent Street, kept under St Bartholomew’s Hospital for the poor stricken with the foul disease.'),
+  clapper: note('Object', 'The beggar’s box', 'A box on a post beside the road, where an inmate with clapper and dish begs alms from passing travellers.'),
 }
 
 // The nearest road to a point, for facing things on to the street.
