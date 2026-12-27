@@ -39,7 +39,7 @@ The glow is for finding a thing. Once he is looking at it, only a thin outline i
 
 ## Listening
 
-Every so often `listen.js` picks two people near Will who are free and whose sex and age suit the voices of a talk he has not had. They walk together and talk whether or not he listens. If nobody suits, nothing is offered. A talk has six to eight lines. One is the line to keep, and one or more are good.
+Every so often `listen.js` picks two people near Will who are free and whose sex and age suit the voices of a talk he has not had. They walk together and talk whether or not he listens. If nobody suits, nothing is offered. A talk has from two to eight lines, and short ones are welcome. One is the line to keep, and most have another that is good.
 
 A talk marked `secret` stops if Will comes at them from the front or runs. In the listening view they look round twice, and pressing the key then gives him away.
 
@@ -48,6 +48,8 @@ Some talks belong to a place, and are marked `by`. The pump at St Helen’s, the
 ## Changing one
 
 A look that is given a new line needs an `id`. A kept game remembers a look by its number, or by its `id` if it has one, so a new `id` offers it again to a player who had the old line. When an answer is reworded, change its row in `src/writing/parts.js` too, and keep the old name after an `=`.
+
+A talk that is rewritten needs a new `id` for the same reason. Add a row for it under `heard` in `src/writing/parts.js` and leave the old row, which serves notebooks that hold the old talk. Look for the old `id` in `src/houses/`, where Windsor and Crosby Place name the talks they use.
 
 ## Adding one
 
@@ -63,4 +65,4 @@ A look that is given a new line needs an `id`. A kept game remembers a look by i
 
 ## What is invented
 
-The talks and the details are written for this game. The quotations from Shakespeare are checked against the Project Gutenberg text, and those from other books against the text of the first editions in Early English Books. Three in `elsewhere` in `talks.js` are not checked: *Sir Thomas More*, Shakespeare’s will and *Greene’s Groatsworth of Wit*. Most first thoughts are proverbs of the time. That any line of his began in a London street in October 1593 is invented. The dates given for the plays are the usual estimates.
+The talks and the details are written for this game. The quotations from Shakespeare are checked against the Project Gutenberg text, and those from other books against the text of the first editions in Early English Books. Two in `elsewhere` in `talks.js` are not checked: *Sir Thomas More* and Shakespeare’s will. Most first thoughts are proverbs of the time. That any line of his began in a London street in October 1593 is invented. The dates given for the plays are the usual estimates.

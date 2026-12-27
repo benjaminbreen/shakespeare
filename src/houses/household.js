@@ -165,7 +165,7 @@ export function* openHouseSteps(district, game) {
     if (pause > 0 || ['man', 'clerk'].some((k) => cast[k].absent || !cast[k].root.visible || house.perception(from, eyes(cast[k].root.position)).sound !== 'clear')) return []
     const key = scene()
     return [{
-      choices: [{ seal: 'seal', bed: 'across', answer: 'place' }[key], 'reckoning', 'napkin', 'forfeit'],
+      choices: [{ seal: 'seal', bed: 'across', answer: 'place' }[key], 'reckoning', 'trial', 'brownpaper'],
       two: [seated(cast.man), seated(cast.clerk)],
       names: ['man', 'clerk'].map((k, i) => (state.known[k] ? cast[k].name : i ? 'A second voice' : 'A voice')),
       sheltered: true, reach: 5.4, ok: () => behind(p),

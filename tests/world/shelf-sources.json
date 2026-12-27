@@ -9,6 +9,11 @@
    "as": "peraduenture some will shew you som outward wounde, which he gotte at some dronken fraye",
    "book": "A02657",
    "year": 1573
+  },
+  "Never go without a piece of white soap about them, which … they will privily convey … into their mouth, and so work the same there, that they will foam as it were a boar.": {
+   "as": "neuer goe without a péece of whyte sope about them, which … they will priuely conuay … into their mouth, & so worke the same there, that they will fome as it were a Boore",
+   "book": "A02657",
+   "year": 1573
   }
  },
  "vaux": {
@@ -84,6 +89,11 @@
    "as": "The softe droppes of raine pearce the hard Marble, many strokes ouerthrow the tallest Oke",
    "book": "A06590",
    "year": 1578
+  },
+  "Not unlike unto the widow of Lesbos, which changed all her old gold for new glass.": {
+   "as": "not vnlike vnto the widow of Lesbos, which changed all hir olde golde for new glasse",
+   "book": "A06590",
+   "year": 1578
   }
  },
  "weather": {
@@ -102,6 +112,16 @@
   "The barge being prepared for her, and the tide now ready, which tarrieth for nobody.": {
    "as": "the barge being prepared for hir, and the tide now readie, which tarieth for no bodie",
    "book": "A68202",
+   "year": 1587
+  },
+  "So much as you have, so much you are worth, and so much I love you, and no more.": {
+   "as": "so much as you haue, so much you are worth, and so much I loue you, and no more",
+   "book": "A68197",
+   "year": 1587
+  },
+  "Pillows (said they) were thought meet only for women in childbed.": {
+   "as": "Pillowes (said they) were thought méet onelie for women in childbed",
+   "book": "A68197",
    "year": 1587
   }
  },
@@ -124,6 +144,11 @@
    "as": "we Princes, I tel you, are set on stages, in the sight and viewe of all the world duely obserued",
    "book": "A19619",
    "year": 1586
+  },
+  "Excuse my doubtfulness, and take in good part my answer answerless.": {
+   "as": "excuse my doubtfulnesse, and take in good part my answer answerlesse",
+   "book": "A68202",
+   "year": 1587
   }
  },
  "cony": {
@@ -131,11 +156,26 @@
    "as": "men of Lawe, feede on poore mens purses, and makes their country clyents, oftentimes simple connyes",
    "book": "A19241",
    "year": 1592
+  },
+  "This lawyer shall have good books, and this fair promises, but my fellow of the Pantry shall have the land.": {
+   "as": "this Lawyer shal haue good Bookes, and this faire promises, but my felow of the Pantry shal haue the land",
+   "book": "A19241",
+   "year": 1592
+  },
+  "And threescore in wares, dead stuff God wot: as lute strings, hobby horses, or (if he be greatly favoured) brown paper or cloth.": {
+   "as": "and threescore in wares, dead stuffe God wot: as Lute strings, Hobby horses, or (if he be greatly fauored) browne paper or cloath",
+   "book": "A19241",
+   "year": 1592
   }
  },
  "lupton": {
   "A toad stone … touching any part be venomed, hurt, or stung with rat, spider, wasp, or any other venomous beast, ceases the pain or swelling thereof.": {
    "as": "A Tode stone … touching any part be venomed, hurte or stung with Ratte, Spider, Waspe, or any other venemous Beast, ceases the paine or swelling thereof",
+   "book": "A68420",
+   "year": 1579
+  },
+  "As they have been flaying of their skins (thinking that they were dead), the silly asses have stirred and wakened out of their sleep.": {
+   "as": "as they haue bene fleying of theyr skyns, (thynking that they were dead,) the sely Asses haue sturred and wakened out of their sleepe",
    "book": "A68420",
    "year": 1579
   }
@@ -220,6 +260,11 @@
    "as": "The first is Ape drunke, and he leapes, and sings, and hollowes, and daunceth for the heauens: the second is Lion drunke, and he flings the pots about the house",
    "book": "A08006",
    "year": 1592
+  },
+  "In that they being but farmers and poor country hinds would presume to laugh at the Queen’s men, and make no more account of her cloth in his presence.": {
+   "as": "in that they being but Farmers & poore countrey Hyndes would presume to laugh at the Queenes men, and make no more account of her cloath in his presence",
+   "book": "A08006",
+   "year": 1592
   }
  },
  "orders": {
@@ -253,6 +298,172 @@
    "as": "The affinitie which hath béene euer betweene nothing, and the pouerty of men, maketh the one hardly to be discerned from the other",
    "book": "A21010",
    "year": 1585
+  }
+ },
+ "positions": {
+  "For whence else do these new names and fancies proceed? The Lord is near. More-trial. Reformation. Discipline. Joy-again. Sufficient. From-above. Free-gifts. More-fruit. Dust.": {
+   "as": "For whence else doo these new names and fancies proceede? The Lord is nere. More-tryall. Reformation. Discipline. Ioy-againe. Sufficient. From-aboue. Free-gifts. More-fruite. Dust",
+   "book": "A03321",
+   "year": 1593
+  }
+ },
+ "second": {
+  "I promise thee I like the horse the better, in that once I lost one as like him as might be, but that mine wanted these saddle spots, and this star in the forehead.": {
+   "as": "I promise thée I like the horse the better, in that once I lost one as like him as might be, but that mine wanted these saddle spots, and this starre in the forehead",
+   "book": "A02141",
+   "year": 1591
+  }
+ },
+ "quip": {
+  "It is so badly tanned, that when it comes to the wearing, then it fleets away like a piece of brown paper.": {
+   "as": "it is so badly tanned, that when it comes to the wearing, then it fléetes away like a péece of browne paper",
+   "book": "A02159",
+   "year": 1592
+  }
+ },
+ "brewen": {
+  "Ay marry, with a good will, wife (quoth he), and I take it very kindly that you will do so much for me.": {
+   "as": "I mary with a good will wife (quoth he) and I take it verie kindly that you will doe so much for me",
+   "book": "A72503",
+   "year": 1592
+  }
+ },
+ "philomela": {
+  "That he should be the man to make experience of her honesty, although the gentleman were very unwilling … doubting lest in dallying with the flame, he might burn his finger.": {
+   "as": "that he should be the man to make experience of hir honestie, although the Gentleman were very vnwilling … doubting least in dallieng with the flame, hée might burne his fingar",
+   "book": "A02154",
+   "year": 1592
+  }
+ },
+ "lavater": {
+  "This priest upon Easter eve put live crabs privily into the churchyard, having wax candles alight cleaving to their sides.": {
+   "as": "this Priest vpon Ester eue, put lyue crabs priuely into the churchyard, hauing wax candles on light cleauing to their sides",
+   "book": "A05186",
+   "year": 1572
+  }
+ },
+ "groatsworth": {
+  "My very share in playing apparel will not be sold for two hundred pounds.": {
+   "as": "my very share in playing apparell will not be sold for two hundred pounds",
+   "book": "A02103",
+   "year": 1592
+  },
+  "There is an upstart crow, beautified with our feathers.": {
+   "as": "there is an vpstart Crow, beautified with our feathers",
+   "book": "A02103",
+   "year": 1592
+  }
+ },
+ "farewell": {
+  "I would I had carried thee to the gallows (quoth the doctor) so I had escaped this scouring.": {
+   "as": "I would I had carried thee to the Gallowes (quoth the Doctor) so I had escaped this scouryng",
+   "book": "A68653",
+   "year": 1583
+  }
+ },
+ "pathway": {
+  "And suffer poor soldiers to beg, and will sooner afford him a pair of stocks, than a single penny for his alms.": {
+   "as": "and suffer poore Souldiours to begge, and will sooner affoorde him a payer of stockes, then a single pennie for his almes",
+   "book": "A10716",
+   "year": 1587
+  }
+ },
+ "phoenix": {
+  "Like truthless dreams, so are my joys expired … Of all which past, the sorrow only stays.": {
+   "as": "LIke truthles dreames, so are my ioyes expired … Of all which past, the sorow onely staies",
+   "book": "A11254",
+   "year": 1593
+  }
+ },
+ "priests": {
+  "And generally all, or the most part, as soon as they are crept in, are clothed like gentlemen in apparel, and many as gallants, yea in all colours, and with feathers.": {
+   "as": "And generally all, or the most part, as soone as they are crept in, are cloathed like Gentlemen in apparell, and many as gallants, yea in all colours, and wyth feathers",
+   "book": "A21879",
+   "year": 1591
+  }
+ },
+ "secretary": {
+  "Thus craving your lawful benevolence, in not me rejecting, your answer comfortable and not intolerable.": {
+   "as": "Thus crauing your lawfull beneuolence, in not me reiecting, your aunswere comfortable and not intollerable",
+   "book": "A19966",
+   "year": 1586
+  }
+ },
+ "laneham": {
+  "And when he was loose, to shake his ears twice or thrice with the blood and the slaver about his physiognomy.": {
+   "as": "and when he waz lose, to shake hiz earz twyse or thryse with the blud & the slauer aboout hiz fiznamy",
+   "book": "A05046",
+   "year": 1575
+  }
+ },
+ "arcadia": {
+  "Her forehead jacinth like, her cheeks of opal hue, her twinkling eyes bedecked with pearl, her lips as sapphire blue.": {
+   "as": "Her forhead iacinth like, her cheekes of opall hue, Her twinkling eies bedeckt with pearle, her lips as Saphir blew",
+   "book": "A12229",
+   "year": 1590
+  }
+ },
+ "ladies": {
+  "One may judge and speak truth, as appears by this, Jews seek to excel in Christianity, and Christians in Jewishness.": {
+   "as": "One may iudge and speake truth, as appeares by this, Iewes seeke to excell in Christianitie, & Christians in Iewishnes",
+   "book": "A15519",
+   "year": 1592
+  }
+ },
+ "chaucer": {
+  "What profferest thou thy light here for to sell? Go sell it them that small seals grave. We will thee not, us needeth no day have.": {
+   "as": "what profrest thou thy lyght herefor to sel? Go sell it hem that smal seales graue we woll the not, vs nedeth no daye haue",
+   "book": "A18528",
+   "year": 1542
+  }
+ },
+ "gifford": {
+  "She had three spirits: one like a cat, which she called Lightfoot, another like a toad, which she called Lunch, the third like a weasel, which she called Makeshift.": {
+   "as": "she had threé spirits: one like a cat, which she called Lightfoot, another like a Toad, which she called Lunch, the third like a Weasill, which she called Makeshift",
+   "book": "A01716",
+   "year": 1593
+  }
+ },
+ "brusanus": {
+  "Take two ounces of the sound of a bell when it is rung for a man’s soul that died for love.": {
+   "as": "Take two ounces of the sound of a bell when it is roong for a mans soule that died for loue",
+   "book": "A10697",
+   "year": 1592
+  }
+ },
+ "steel": {
+  "The crystal glass, which glimseth brave and bright, and shows the thing much better than it is.": {
+   "as": "The christal glas, which glimseth braue & bright, And shewes the thing, much better than it is",
+   "book": "A01522",
+   "year": 1576
+  }
+ },
+ "dreams": {
+  "If any dreameth that he thinketh to have ears like an ass, signifieth good to philosophers alone … But to other persons, this dream signifieth bondage, and painful labours.": {
+   "as": "if any dreameth that he thynketh to haue eares lyke an asse, signifyeth good to philosophers alone … But to other personnes, this dreame signifyeth bondage, & paynufll labors",
+   "book": "A03378",
+   "year": 1576
+  }
+ },
+ "earthquake": {
+  "It caused a number of gentlemen (being set to supper) to run forth with their knives in their hands, fearing that it would fall.": {
+   "as": "it caused a number of Gentlemen (being set to Supper) to roon forth with their kniues in their hands, fearing that it woulde fall",
+   "book": "A18767",
+   "year": 1580
+  }
+ },
+ "polyhymnia": {
+  "His helmet now shall make a hive for bees, and lovers’ sonnets turn’d to holy psalms.": {
+   "as": "His Helmet now, shall make a hiue for Bees, And Louers Sonets, turn'd to holy Psalmes",
+   "book": "A09233",
+   "year": 1590
+  }
+ },
+ "hubberd": {
+  "To have thy asking, yet wait many years; to fret thy soul with crosses and with cares.": {
+   "as": "To haue thy asking, yet waite manie yeeres; To fret thy soule with crosses and with cares",
+   "book": "A12774",
+   "year": 1591
   }
  }
 }

@@ -29,7 +29,7 @@ function check(quote, from, who) {
 // the same words in the same order, each a likely spelling of the other.
 const printed = JSON.parse(readFileSync(new URL('./shelf-sources.json', import.meta.url), 'utf8'))
 const words = (s) => s.replace(/[’']s\b/g, 's').replace(/&/g, ' and ').split(/[^\p{L}\p{N}’']+/u).filter(Boolean)
-const spell = (w) => ({ owers: 'oars', hir: 'her', then: 'than', 3: 'three' }[w] || w).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').replace(/vv/g, 'w').replace(/v/g, 'u').replace(/[jy]/g, 'i').replace(/ie\b/, 'i').replace(/(.)\1/g, '$1').replace(/e/g, '')
+const spell = (w) => ({ owers: 'oars', hir: 'her', then: 'than', fiznamy: 'physiognomy', 3: 'three' }[w] || w).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').replace(/vv/g, 'w').replace(/v/g, 'u').replace(/[jy]/g, 'i').replace(/ie\b/, 'i').replace(/(.)\1/g, '$1').replace(/e/g, '')
 function apart(a, b) {
   let row = [...Array(b.length + 1).keys()]
   for (let i = 1; i <= a.length; i++) row = row.reduce((next, _, j) => [...next, j ? Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])) : i], [])
@@ -106,7 +106,8 @@ for (const t of talks) {
   }
   if (t.lang) assert(t.lines.every((l) => l[3]), t.id + ' needs its meaning in English')
   assert(t.gist && t.then, t.id)
-  check(...t.then, t.id)
+  if (shelf[t.then[1]]) checkShelf(...t.then, t.id)
+  else check(...t.then, t.id)
 }
 
 // What the players and writers tell him (src/suit/).

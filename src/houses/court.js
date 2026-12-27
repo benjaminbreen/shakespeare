@@ -257,7 +257,7 @@ export function court(district, game, state, store) {
     for (const a of near) for (const b of near) {
       if (a === b || hypot(a.root.position.x - b.root.position.x, a.root.position.z - b.root.position.z) > 3.1) continue
       if (house.perception(eyes(p), eyes(a.root.position)).sound !== 'clear') continue
-      const choices = ['glass', 'ralegh', 'suit', 'letter', 'napkin', 'breath', 'reckoning'].filter((id) => talkOf[id].who.every((v, i) => suits[v][0] === +!![a, b][i].card.role.match(/lady|maid/)))
+      const choices = ['crystal', 'dorset', 'suit', 'benevolence', 'trial', 'sapphire', 'reckoning'].filter((id) => talkOf[id].who.every((v, i) => suits[v][0] === +!![a, b][i].card.role.match(/lady|maid/)))
       if (!choices.length) continue
       const two = [face(a), face(b)]
       return [{ choices, two, said: (i, w) => two.forEach((s, k) => s.saying(k === w, k ? a : b)), stop: () => two.forEach((s) => s.saying(false, null)) }]

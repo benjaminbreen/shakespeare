@@ -244,6 +244,36 @@ mass | Why has the King of France turned Papist? | Our men died for him.
 beard | Can he not play a lady still? | What is wrong with your play?
 counter | How does he pass the time in prison? | Will his friends not pay his debt?
 home | And what do you tell the wives? | What do they ask you, in Stratford?
+christening | Why would the parson not christen the boy? | What names does the parson like?
+blackhorse | How could he not know his own horse? | Did your master ever find his horse?
+walnut | How did the fool judge between the two lawyers? | Is your father’s field still at law?
+soles | Why are the soles gone from my shoes? | What is wrong with your shoes?
+brownpaper | He gave you forty. What became of the other sixty pounds? | Did he lend you your hundred pounds?
+hemlock | The ass was dead, surely? | Why did you begin to flay the ass?
+sops | How did she give her husband the poison? | What did Anne Brewen do?
+trial | What would this jealous husband have you do? | And will you court his wife, as he asked?
+twelvepence | What did his daughters say, when he asked if they loved him? | What did he leave to his youngest daughter?
+crabs | Were they ghosts, those lights in the churchyard? | Did you ever see a ghost?
+robes | What is become of the players’ robes? | Are Pembroke’s Men still in the country?
+trunk | What became of the doctor, who loved your mistress? | Which of her suitors does your mistress like?
+begging | What did they give the soldier, for his leg? | Do people give to the old soldier?
+dorset | What did Ralegh get, for marrying without leave? | Is Ralegh married?
+feather | Did they find the priest? | How was the priest dressed?
+benevolence | What does he say in his love letter? | What is benevolence?
+oldcloak | Whom has the widow married? | The widow is married again.
+bearblood | How near did you stand to the bear? | Is the blood still upon your sleeve?
+sapphire | The poet says that her lips are sapphires. | What does the poet say of her lips?
+physician | Would this Doctor Lopez harm the Queen? | What has my lord of Essex done now?
+daybreak | It was day. Why did he not go? | And did he go at last?
+smack | Three of the spirits had the same name? | What are the devils called?
+lovesick | Is he so sick for love that he cannot eat? | What ails the young man?
+crystal | What do the maids tell the Queen she looks like? | Has the Queen no looking-glass?
+assears | I dreamed that I had the ears of an ass. | What did you dream?
+tarlton | What did the justice do, when you laughed at the play? | Did you ever see Tarlton play?
+knives | Where was your husband, in the earthquake? | Was any body killed in the earthquake?
+helmet | What is become of your helmet? | Would you not have your helmet again?
+pillow | Would your father never use a pillow? | How did your father sleep?
+foam | What was wrong with the sick beggar? | Was the beggar very sick?
 `)
 
 // Who the person is, when the comparison does not simply name them.

@@ -17,6 +17,7 @@ import { pairShot } from './shot.js'
 import { talks, talkOf, elsewhere } from './talks.js'
 import { fits } from '../audio/suits.js'
 import { works } from './looks.js'
+import { shelf } from './shelf.js'
 import { ranks } from './ranks.js'
 import { glide } from '../game/camera.js'
 
@@ -251,12 +252,12 @@ export function listener({ g, memory, view, keepIdea, speak, attend, prepare, di
     now.rank = rank
     const line = kept < 0 ? talk.gist : talk.lines[kept][1]
     const [quote, from] = talk.then || []
-    const work = from && (works[from] || elsewhere[from])
+    const work = from && (works[from] || shelf[from] || elsewhere[from])
     now.title = talk.title
     if (rank === 2) {
       now.text = line
       now.quote = quote
-      now.source = 'Overheard' + (work ? ' · Became ' + work[0] + ', ' + work[1] : '')
+      now.source = 'Overheard' + (work ? (shelf[from] ? ' · In print: ' : ' · Became ') + work[0] + ', ' + work[1] : '')
     } else {
       now.text = line
       now.source = 'Overheard'

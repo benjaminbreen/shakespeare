@@ -9,10 +9,13 @@
 // from the great carrack still for sale. Where that is stretched to a fair
 // guess the talk says so. The rest is the common talk of any year.
 //
-// Each has one line that Will could use. `then` is what it might have become:
-// Shakespeare's own words, checked against the Project Gutenberg text by
-// tests/world/ideas.mjs unless a note says otherwise. That he had any of them
-// from a street is invented.
+// Each has one line that Will could use. `then` is what stands beside it: a
+// passage on the same matter from a book of the time (shelf.js), or
+// Shakespeare's own words. tests/world/ideas.mjs checks both, except the two in
+// `elsewhere` below. That he had any of them from a street is invented.
+//
+// A talk may be two lines or eight. One that is changed needs a new id, so that
+// a kept game offers it again, and a row in src/writing/parts.js.
 //
 // who    the two voices, by their names in scripts/audio/cast.json. They say
 //        what sort of person can have the talk (src/audio/suits.js)
@@ -25,55 +28,48 @@ import { audience } from '../houses/day.js'
 
 export const talks = [
   {
-    id: 'tanner', title: 'Two men on graves', who: ['old', 'lad'],
+    // The law asked for nine months in the pit (Greene, A Quip for an Upstart Courtier).
+    id: 'soles', title: 'A pair of shoes', who: ['old', 'lad'],
     lines: [
-      [1, 'How long will a man lie in the ground before he rot?'],
-      [0, 'That is as his trade is. A brewer rots quickly.', 1],
-      [1, 'And a tanner?'],
-      [0, 'A tanner’s own hide is half tanned with his work. It will keep the water out many a year.', 2],
-      [1, 'Then I will be a tanner.'],
-      [0, 'Learn thine own trade first, boy. Thou art late to thy work.'],
+      [1, 'These shoes are but a month old, and the soles are gone.', 1],
+      [0, 'The hide was not half tanned. It should lie nine months in the pit, and they take it out at three.', 2],
     ],
-    gist: 'Everyone comes to dust in the end.',
-    then: ['Why, sir, his hide is so tann’d with his trade that he will keep out water a great while.', 'ham'], tags: ['death', 'trade', 'comedy'],
+    gist: 'Nothing is made to last now.',
+    then: ['It is so badly tanned, that when it comes to the wearing, then it fleets away like a piece of brown paper.', 'quip'], tags: ['trade', 'poverty', 'clothes'],
   },
   {
-    id: 'lion', title: 'A country play', who: ['smith', 'goodwife'],
+    // Nashe’s tale. Richard Tarlton had died in 1588.
+    id: 'tarlton', title: 'A country justice', who: ['smith', 'goodwife'],
     lines: [
-      [1, 'They would have my cousin play the lion in their play.'],
-      [0, 'Can he roar?'],
-      [1, 'He can do nothing else. He roars at his dinner.', 2],
-      [0, 'He will fright the ladies.'],
-      [1, 'He hath thought of that. He will roar softly.', 1],
+      [1, 'When the Queen’s Men played in our town, Tarlton put out his head, and we all laughed.', 1],
+      [0, 'So did every man that ever saw him.'],
+      [1, 'The justice beat us on the head for it with his staff. He said that they were the Queen’s servants.', 2],
     ],
-    gist: 'There is to be a play, somewhere in the country.',
-    then: ['Let me play the lion too. I will roar that I will do any man’s heart good to hear me.', 'mnd'], tags: ['theatre', 'comedy'],
+    gist: 'Country justices are fools.',
+    then: ['In that they being but farmers and poor country hinds would presume to laugh at the Queen’s men, and make no more account of her cloth in his presence.', 'pierce'], tags: ['theatre', 'law', 'fool', 'comedy'],
   },
   {
-    id: 'earthquake', title: 'The year of the earthquake', who: ['matron', 'wife'],
+    // 6 April 1580. The gentlemen of the Middle Temple, and the boy killed in Christ Church, are
+    // in Churchyard’s pamphlet.
+    id: 'knives', title: 'The year of the earthquake', who: ['matron', 'wife'],
     lines: [
-      [1, 'How old is your girl now?'],
-      [0, 'Fourteen. I was weaning her in the year of the earthquake.', 1],
-      [1, 'Are you sure of the year?'],
-      [0, 'I can never forget it. I had laid wormwood on my breast to wean her, and the whole house shook.', 2],
-      [1, 'Was the child hurt?'],
-      [0, 'Not at all. She cried at the taste of the wormwood, and never marked the earthquake.'],
+      [1, 'Where was your husband in the year of the earthquake?'],
+      [0, 'He waited at supper in the Temple. The gentlemen ran out with their knives in their hands.', 2],
+      [1, 'I was at the sermon in Christ Church. A stone fell from the roof, and killed the shoemaker’s boy.', 1],
     ],
-    gist: 'Children grow up so fast.',
-    then: ['’Tis since the earthquake now eleven years; and she was wean’d,—I never shall forget it.', 'rom'], tags: ['childhood', 'memory', 'comedy'],
+    gist: 'Every body remembers the earthquake.',
+    then: ['It caused a number of gentlemen (being set to supper) to run forth with their knives in their hands, fearing that it would fall.', 'earthquake'], tags: ['memory', 'fear', 'death'],
   },
   {
-    id: 'forfeit', title: 'A friendly loan', who: ['citizen', 'clerk'],
+    // How usurers got round the law: part of the loan was in goods that nobody wanted.
+    id: 'brownpaper', title: 'A hundred pounds', who: ['citizen', 'clerk'],
     lines: [
-      [0, 'He lent me the whole sum, and he smiled.'],
-      [1, 'At what interest?'],
-      [0, 'None. He asked only for a forfeit, in jest, if I should not pay him by the day.', 1],
-      [1, 'What is the forfeit?'],
-      [0, 'A pound of mine own flesh. We laughed at it, and I set my hand to the bond.', 2],
-      [1, 'Go home and read that bond again. A bond is no jest.'],
+      [0, 'I borrowed a hundred pounds of him, and he gave me forty.', 1],
+      [1, 'And the other sixty?'],
+      [0, 'I had it in lute strings and brown paper. And I must pay him the whole hundred at Easter.', 2],
     ],
-    gist: 'Neither a borrower nor a lender be.',
-    then: ['Let the forfeit be nominated for an equal pound of your fair flesh.', 'mv'], tags: ['money', 'law', 'danger'],
+    gist: 'Never borrow of a usurer.',
+    then: ['And threescore in wares, dead stuff God wot: as lute strings, hobby horses, or (if he be greatly favoured) brown paper or cloth.', 'cony'], tags: ['money', 'law', 'danger'],
   },
   {
     id: 'watch', title: 'The watch', who: ['old', 'porter'], hour: [1, 2],
@@ -113,57 +109,50 @@ export const talks = [
     then: ['I to the world am like a drop of water that in the ocean seeks another drop.', 'err'], tags: ['twins', 'family', 'comedy'],
   },
   {
-    id: 'slippers', title: 'An uncle', who: ['citizen', 'old'],
+    // Peele wrote the verses for Sir Henry Lee, who gave up tilting in 1590 at fifty-seven.
+    id: 'helmet', title: 'An old helmet', who: ['citizen', 'old'],
     lines: [
-      [0, 'When my uncle was young he was all for love, and made verses to a lady’s eyebrow.', 1],
-      [1, 'And after that?'],
-      [0, 'He went for a soldier. Then he was made a justice, and had a great belly.'],
-      [1, 'And what is he now?'],
-      [0, 'Now he is old and thin. He sits by the fire in his slippers, and his hose are too wide for him.', 2],
-      [1, 'We shall all come to it, if we live.'],
+      [0, 'What is become of the helmet that you had in the wars?'],
+      [1, 'I set it in the garden, and the bees are in it.', 2],
+      [0, 'Will you not put them out?'],
+      [1, 'Not I. I shall never wear it again, and they give me honey.', 1],
     ],
     gist: 'Every man has his day.',
-    then: ['The sixth age shifts into the lean and slippered pantaloon.', 'ayl'], tags: ['age', 'comedy', 'time'],
+    then: ['His helmet now shall make a hive for bees, and lovers’ sonnets turn’d to holy psalms.', 'polyhymnia'], tags: ['age', 'war', 'time'],
   },
   {
-    id: 'sleep', title: 'A man who cannot sleep', who: ['smith', 'crone'], secret: true, hour: [1, 2],
+    // Lupton has this of asses in general, from Mattioli.
+    id: 'hemlock', title: 'An ass asleep', who: ['smith', 'carter'],
     lines: [
-      [0, 'What have you to make a man sleep?'],
-      [1, 'Poppy. How long is it since you slept?'],
-      [0, 'Since Sunday. I did a thing on Sunday that I repent of.', 1],
-      [1, 'What thing?'],
-      [0, 'I may not tell it. But when I lie down I hear a voice, and it saith that I shall sleep no more.', 2],
-      [1, 'Then poppy will not help you. Go and speak with the parson.'],
+      [0, 'The ass lay so still that we took him for dead, and began to flay him.', 1],
+      [1, 'And was he not dead?'],
+      [0, 'He had eaten hemlock, and it made him sleep. He rose up with half his skin off.', 2],
     ],
-    gist: 'A bad conscience makes a bad bed.',
-    then: ['Methought I heard a voice cry, “Sleep no more! Macbeth does murder sleep.”', 'mac'], tags: ['sleep', 'guilt', 'murder', 'secret'],
+    gist: 'Look well to what your beasts eat.',
+    then: ['As they have been flaying of their skins (thinking that they were dead), the silly asses have stirred and wakened out of their sleep.', 'lupton'], tags: ['sleep', 'poison', 'death'],
   },
   {
-    id: 'washing', title: 'What the maid saw', who: ['maid', 'wench'], secret: true,
+    // John Brewen, goldsmith. Anne Brewen was burned in Smithfield for it in June 1592, two years
+    // after. The pamphlet has him thank her for the dish.
+    id: 'sops', title: 'Three days married', who: ['maid', 'wench'],
     lines: [
-      [0, 'My lady walks in her sleep.'],
-      [1, 'And what doth she?'],
-      [0, 'She rubs her hands as if she washed them, and there is no water.', 2],
-      [1, 'Are her eyes open?'],
-      [0, 'They are open, but she sees nothing. She saith there is a spot upon her hand.', 1],
-      [1, 'And is there a spot?'],
-      [0, 'No. Her hands are clean. I dare not tell what she saith besides.'],
+      [0, 'Anne Brewen poisoned her husband three days after they were married.', 1],
+      [1, 'How did she give it him?'],
+      [0, 'In his sugar sops. He thanked her for making them.', 2],
     ],
-    gist: 'Great houses are full of odd habits.',
-    then: ['What, will these hands ne’er be clean?', 'mac'], tags: ['guilt', 'sleep', 'secret', 'tragedy'],
+    gist: 'No man knows whom he hath married.',
+    then: ['Ay marry, with a good will, wife (quoth he), and I take it very kindly that you will do so much for me.', 'brewen'], tags: ['murder', 'marriage', 'poison', 'tragedy'],
   },
   {
-    id: 'napkin', title: 'A friend’s advice', who: ['gentle', 'citizen'], secret: true,
+    // The plot of Greene’s Philomela.
+    id: 'trial', title: 'A jealous husband', who: ['gentle', 'citizen'], secret: true,
     lines: [
-      [0, 'I say nothing against your wife, sir.'],
-      [1, 'You have said so three times. What do you know?'],
-      [0, 'It is a small thing. I saw a napkin of hers in another man’s hand.', 2],
-      [1, 'I gave her that napkin.'],
-      [0, 'Then I would I had not spoken. I pray you, be not jealous.', 1],
-      [1, 'In whose hand was it?'],
+      [0, 'He hath asked me to court his wife, to try if she be honest.', 2],
+      [1, 'And will you do it?'],
+      [0, 'I told him no. Now he thinks that I have done it already.', 1],
     ],
-    gist: 'Beware of a friend with something to tell you.',
-    then: ['Trifles light as air are to the jealous confirmations strong as proofs of holy writ.', 'oth'], tags: ['jealousy', 'secret', 'tragedy'],
+    gist: 'Jealous men are fools.',
+    then: ['That he should be the man to make experience of her honesty, although the gentleman were very unwilling … doubting lest in dallying with the flame, he might burn his finger.', 'philomela'], tags: ['jealousy', 'marriage', 'secret'],
   },
   {
     id: 'ratsbane', title: 'Something for the rats', who: ['clerk', 'gentle'], secret: true,
@@ -191,43 +180,43 @@ export const talks = [
     then: ['All those legs and arms and heads, chopp’d off in a battle, shall join together at the latter day.', 'h5'], tags: ['war', 'king', 'soldier'],
   },
   {
-    id: 'daughters', title: 'A father’s bargain', who: ['wife', 'matron'],
+    // The youngest daughter’s answer is the one in Holinshed’s story of King Leir.
+    id: 'twelvepence', title: 'A father’s will', who: ['wife', 'matron'],
     lines: [
-      [0, 'He hath given all his land to his daughters already.'],
-      [1, 'What, and he yet living?'],
-      [0, 'The two eldest told him how much they loved him, and he gave them half apiece.'],
-      [1, 'And the youngest?'],
-      [0, 'She said that she had nothing to say. So nothing is what he gave her.', 2],
-      [1, 'And where will he live now?'],
-      [0, 'A month with the one, and a month with the other, as long as they will have him.', 1],
+      [0, 'He asked his three daughters how much they loved him, before he made his will.'],
+      [1, 'And what said they?'],
+      [0, 'The two eldest said, better than their lives. The youngest asked him how much he had.', 2],
+      [1, 'What did he leave her?'],
+      [0, 'Twelve pence. The other two have the house.', 1],
     ],
     gist: 'Children are ungrateful.',
-    then: ['Nothing will come of nothing: speak again.', 'lr'], tags: ['family', 'king', 'age', 'tragedy'],
+    then: ['So much as you have, so much you are worth, and so much I love you, and no more.', 'holinshed'], tags: ['family', 'money', 'age'],
   },
   {
-    id: 'cock', title: 'What the boy saw', who: ['lad', 'old'], hour: [1, 2],
+    // Lavater has this from Erasmus, of a priest abroad. That it was done in England in King
+    // Henry’s time is invented.
+    id: 'crabs', title: 'Lights in the churchyard', who: ['lad', 'old'], hour: [1, 2],
     lines: [
-      [0, 'I saw his father’s ghost in the yard last night, in his good hat.'],
-      [1, 'Did it speak?'],
-      [0, 'It opened the mouth to speak, and then the cock crew, and it was gone.', 2],
-      [1, 'They may not stay when the cock hath crowed.', 1],
-      [0, 'What would it have told me?'],
-      [1, 'Some wrong that was done to him. If he had died in peace he would lie still.'],
+      [1, 'When I was a boy, there were lights that crept about the churchyard at night.', 1],
+      [0, 'Were they ghosts?'],
+      [1, 'They were crabs. The priest had set candles on their backs, and told us that they were souls.', 2],
+      [0, 'Why would he do so?'],
+      [1, 'To make us pay for Masses.'],
     ],
     gist: 'There are ghosts about at this time of year.',
-    then: ['It was about to speak, when the cock crew.', 'ham'], tags: ['ghost', 'night', 'father'],
+    then: ['This priest upon Easter eve put live crabs privily into the churchyard, having wax candles alight cleaving to their sides.', 'lavater'], tags: ['ghost', 'night', 'religion', 'comedy'],
   },
   {
-    id: 'crowns', title: 'A company of players', who: ['clerk', 'carter'],
+    // Henslowe wrote on 28 September 1593 that Pembroke’s Men had been home five or six weeks,
+    // and had pawned their apparel.
+    id: 'robes', title: 'A company of players', who: ['clerk', 'carter'],
     lines: [
-      [1, 'Pembroke’s Men are come home on foot. They could not live by playing in the country.'],
-      [0, 'What is become of their cart?'],
-      [1, 'They have pawned it, and all their apparel, to pay what they owed.', 1],
-      [0, 'What, the kings’ robes too?'],
-      [1, 'All of them. I saw the players sit upon the ground, and tell sad tales of the kings they had been.', 2],
+      [1, 'Pembroke’s Men are come home. They could not live by playing in the country.', 1],
+      [0, 'What is become of their apparel?'],
+      [1, 'It is all in pawn. I saw the king’s robe at the broker’s, among the old cloaks.', 2],
     ],
     gist: 'It’s a bad year for players.',
-    then: ['For God’s sake let us sit upon the ground and tell sad stories of the death of kings.', 'r2'], tags: ['theatre', 'king', 'poverty'],
+    then: ['My very share in playing apparel will not be sold for two hundred pounds.', 'groatsworth'], tags: ['theatre', 'king', 'poverty', 'clothes'],
   },
   {
     id: 'reckoning', title: 'A name spoken low', who: ['gentle', 'clerk'], secret: true,
@@ -243,16 +232,15 @@ export const talks = [
     then: ['It strikes a man more dead than a great reckoning in a little room.', 'ayl'], tags: ['marlowe', 'death', 'secret', 'poet'],
   },
   {
-    id: 'window', title: 'A girl and her window', who: ['maid', 'wench'],
+    // From Rich’s tale of two brothers and their wives.
+    id: 'trunk', title: 'Two suitors', who: ['maid', 'wench'],
     lines: [
-      [0, 'He stood under my window till two of the clock.'],
-      [1, 'And what said he?'],
-      [0, 'He said that my window was the east, and I was the sun.', 2],
-      [1, 'It rained last night.'],
-      [0, 'It did. He stood in the rain and said it.', 1],
+      [0, 'A lawyer and a doctor would both have my mistress. She shut the lawyer up in a trunk.', 1],
+      [1, 'And the doctor?'],
+      [0, 'He carried the trunk home upon his back. She had told him that she was in it.', 2],
     ],
-    gist: 'Love is blind.',
-    then: ['It is the east, and Juliet is the sun!', 'rom'], tags: ['love', 'night', 'comedy'],
+    gist: 'Some women have too many suitors.',
+    then: ['I would I had carried thee to the gallows (quoth the doctor) so I had escaped this scouring.', 'farewell'], tags: ['love', 'disguise', 'comedy'],
   },
   {
     id: 'hose', title: 'Her brother’s clothes', who: ['matron', 'wife'],
@@ -268,17 +256,14 @@ export const talks = [
     then: ['Disguise, I see thou art a wickedness wherein the pregnant enemy does much.', 'tn'], tags: ['disguise', 'love', 'comedy'],
   },
   {
-    id: 'dream', title: 'Somebody’s dream', who: ['carter', 'goodwife'],
+    id: 'assears', title: 'Somebody’s dream', who: ['carter', 'goodwife'],
     lines: [
-      [0, 'I had a strange dream last night.'],
-      [1, 'What was it?'],
-      [0, 'I had an ass’s head, and a great lady put flowers upon it, and said that she loved me.', 1],
-      [1, 'And what doth it mean?'],
-      [0, 'I were an ass if I should go about to tell you.', 2],
-      [1, 'You ate too much cheese at supper.'],
+      [0, 'I dreamed that I had the ears of an ass.', 1],
+      [1, 'It is good luck, if you be a philosopher. To any other man it is a sign of hard labour.', 2],
+      [0, 'I am a carter.'],
     ],
     gist: 'Never eat cheese at night.',
-    then: ['Man is but an ass if he go about to expound this dream.', 'mnd'], tags: ['dream', 'comedy', 'love'],
+    then: ['If any dreameth that he thinketh to have ears like an ass, signifieth good to philosophers alone … But to other persons, this dream signifieth bondage, and painful labours.', 'dreams'], tags: ['dream', 'book', 'comedy'],
   },
   {
     id: 'strangers', title: 'A stranger’s answer', who: ['carter', 'french'], as: [null, 'A Frenchwoman'],
@@ -294,17 +279,16 @@ export const talks = [
     then: ['Whither would you go? What country, by the nature of your error, should give you harbour?', 'more'], tags: ['strangers', 'mercy', 'law'],
   },
   {
-    id: 'midnight', title: 'Two old friends', who: ['old', 'old2'],
+    // What old men of his village told William Harrison, in his Description of England.
+    id: 'pillow', title: 'Two old men', who: ['old', 'old2'],
     lines: [
-      [0, 'We have been abroad at midnight, Dick, you and I, and heard all the clocks of London.', 2],
-      [1, 'So we have. And Jane was with us.'],
-      [0, 'She must be old now.'],
-      [1, 'She is old. It is fifty years since.', 1],
-      [0, 'And how doth your brother?'],
-      [1, 'He is dead. He died at Easter.'],
+      [0, 'My father lay all his life upon straw, with a log under his head.', 1],
+      [1, 'Had he no pillow?'],
+      [0, 'He said that a pillow was for a woman in childbed.', 2],
+      [1, 'My son hath three.'],
     ],
-    gist: 'There were better times, once.',
-    then: ['We have heard the chimes at midnight, Master Shallow.', '2h4'], tags: ['age', 'memory', 'night'],
+    gist: 'Men lie too soft now.',
+    then: ['Pillows (said they) were thought meet only for women in childbed.', 'holinshed'], tags: ['age', 'memory', 'sleep'],
   },
   {
     id: 'dial', title: 'A gentleman’s watch', who: ['lad', 'clerk'],
@@ -320,30 +304,33 @@ export const talks = [
     then: ['And then he drew a dial from his poke, and, looking on it with lack-lustre eye, says very wisely, “It is ten o’clock.”', 'ayl'], tags: ['time', 'comedy', 'fool'],
   },
   {
-    id: 'honour', title: 'What they gave him', who: ['wench', 'porter'],
+    // Hurt soldiers were given papers that let them beg.
+    id: 'begging', title: 'What they gave him', who: ['wench', 'porter'],
     lines: [
       [0, 'What did they give him for the leg that he lost?'],
-      [1, 'A letter, with a seal upon it.'],
-      [0, 'And no money?'],
-      [1, 'None. The letter saith that he hath won great honour.', 1],
-      [0, 'Can honour give him a new leg?', 2],
-      [1, 'No. Nor can it pay for his dinner.'],
+      [1, 'A paper with a seal upon it. It saith that he may beg.', 2],
+      [0, 'And do men give to him?'],
+      [1, 'The constable set him in the stocks, and never read the paper.', 1],
     ],
     gist: 'Old soldiers are soon forgotten.',
-    then: ['Can honor set to a leg? No. Or an arm? No.', '1h4'], tags: ['war', 'honour', 'soldier', 'comedy'],
+    then: ['And suffer poor soldiers to beg, and will sooner afford him a pair of stocks, than a single penny for his alms.', 'pathway'], tags: ['war', 'soldier', 'poverty'],
   },
   {
-    id: 'lawyers', title: 'The law gone out of town', who: ['smith', 'citizen'],
+    // The tale is told in The Defence of Cony-catching. The law term was kept at St Albans
+    // that autumn, because of the plague.
+    id: 'walnut', title: 'Two lawyers and a fool', who: ['smith', 'citizen'],
     lines: [
-      [1, 'The courts are gone to St Albans, because of the plague.'],
-      [0, 'What, are all the lawyers gone out of London?'],
-      [1, 'Every one, with his boxes.'],
-      [0, 'And doth any man miss them?'],
-      [1, 'Not I. I never knew so quiet an October.', 1],
-      [0, 'If ever the poor men rise, the first thing they do will be to hang the lawyers.', 2],
+      [1, 'I ride to St Albans tomorrow. The courts are there, because of the plague.'],
+      [0, 'Is it still your father’s field?'],
+      [1, 'It is. I have sold two other fields to pay the lawyers.', 1],
+      [0, 'Two lawyers once begged a piece of land of King Harry, and he let his fool judge between them.'],
+      [1, 'What did the fool?'],
+      [0, 'He cracked a walnut, and gave them half the shell apiece.', 2],
+      [1, 'And who had the nut?'],
+      [0, 'A man out of the King’s pantry. He had the land too.'],
     ],
     gist: 'Lawyers are all thieves.',
-    then: ['The first thing we do, let’s kill all the lawyers.', '2h6'], tags: ['law', 'comedy', 'rebellion'],
+    then: ['This lawyer shall have good books, and this fair promises, but my fellow of the Pantry shall have the land.', 'cony'], tags: ['law', 'fool', 'king', 'comedy'],
   },
   {
     id: 'pepper', title: 'Pepper from the carrack', who: ['citizen', 'wife'],
@@ -359,30 +346,27 @@ export const talks = [
     then: ['Would scatter all her spices on the stream, enrobe the roaring waters with my silks.', 'mv'], tags: ['sea', 'money', 'fortune'],
   },
   {
-    id: 'worms', title: 'Whether they die of it', who: ['maid', 'crone'],
+    // The quotation begins a mock medicine for love.
+    id: 'lovesick', title: 'Sick for love', who: ['maid', 'crone'],
     lines: [
-      [0, 'He swears that he will die for love of me.'],
-      [1, 'So they all say, wench.'],
-      [0, 'And do they die of it, mother?'],
-      [1, 'They die, but not for love. I have washed many a dead man, and never one that died for love.', 2],
-      [0, 'Of what, then?'],
-      [1, 'Of the plague, and of drink, and of falling down the stairs.', 1],
+      [0, 'He saith that he is sick for love of me.', 1],
+      [1, 'Doth he eat?'],
+      [0, 'He ate a whole pie at our house on Sunday.', 2],
     ],
     gist: 'Young men will say anything.',
-    then: ['Men have died from time to time and worms have eaten them, but not for love.', 'ayl'], tags: ['love', 'death', 'comedy'],
+    then: ['Take two ounces of the sound of a bell when it is rung for a man’s soul that died for love.', 'brusanus'], tags: ['love', 'food', 'comedy'],
   },
   {
-    id: 'glass', title: 'The Queen’s looking-glass', who: ['lady', 'gentle'], secret: true,
+    id: 'crystal', title: 'The Queen’s looking-glass', who: ['lady', 'gentle'], secret: true,
     lines: [
       [0, 'The Queen will have no looking-glass in her chamber.'],
       [1, 'How doth she know if she be well painted?'],
-      [0, 'Her maids paint her, and they tell her that she is fair.', 1],
+      [0, 'Her maids tell her that she is fair.', 1],
       [1, 'And is she?'],
       [0, 'She is sixty. They swear that she hath the same face that is upon the old coins.', 2],
-      [1, 'I would not be the maid that told her the truth.'],
     ],
     gist: 'The Queen is not so young as she was.',
-    then: ['Was this face the face that every day under his household roof did keep ten thousand men?', 'r2'], tags: ['queen', 'court', 'age', 'secret'],
+    then: ['The crystal glass, which glimseth brave and bright, and shows the thing much better than it is.', 'steel'], tags: ['queen', 'court', 'age', 'secret'],
   },
   {
     id: 'suit', title: 'A suit at Court', who: ['essex', 'gentle'], secret: true,
@@ -398,30 +382,29 @@ export const talks = [
     then: ['They that have power to hurt, and will do none, that do not do the thing they most do show.', 'son'], tags: ['court', 'queen', 'power', 'secret'],
   },
   {
-    id: 'ralegh', title: 'A secret marriage', who: ['lady', 'wife'], secret: true,
+    // Married in the autumn of 1591, found out and sent to the Tower in the summer of 1592.
+    // The poem is thought to be Ralegh’s own. The Phoenix Nest printed it without his name.
+    id: 'dorset', title: 'A secret marriage', who: ['lady', 'wife'], secret: true,
     lines: [
-      [1, 'Sir Walter Ralegh? With one of the Queen’s own maids?'],
-      [0, 'They were married in secret, and she had borne him a child before the Queen knew of it.', 1],
+      [0, 'Sir Walter Ralegh married one of the Queen’s own maids in secret.', 1],
       [1, 'What did the Queen?'],
       [0, 'She sent them both to the Tower, and would not let them lie together.', 2],
       [1, 'And where are they now?'],
       [0, 'In Dorsetshire. He may not come to the Court.'],
     ],
     gist: 'Marry in haste, repent at leisure.',
-    then: ['The course of true love never did run smooth.', 'mnd'], tags: ['love', 'court', 'marriage', 'secret'],
+    then: ['Like truthless dreams, so are my joys expired … Of all which past, the sorrow only stays.', 'phoenix'], tags: ['love', 'court', 'marriage', 'secret'],
   },
   {
-    id: 'chimney', title: 'A guest in the chimney', who: ['matron', 'clerk'], secret: true, hour: [1, 2],
+    // The dress is that in the proclamation of 18 October 1591. The dinner is invented.
+    id: 'feather', title: 'A guest at dinner', who: ['matron', 'clerk'], secret: true,
     lines: [
-      [1, 'How long did they search the house for the priest?'],
-      [0, 'Two days. He was hidden in the chimney all that while.'],
-      [1, 'Did they never hear him?'],
-      [0, 'He sang to himself, very low, as they did in the abbey before it was pulled down.', 2],
-      [1, 'Then one of them must have heard it.'],
-      [0, 'One did. He stood there a while, and then he told the rest that there was no body.', 1],
+      [1, 'They searched the house two days for a priest, and he sat at dinner with them.', 2],
+      [0, 'And did they not know him?'],
+      [1, 'He wore a red doublet, and a feather in his hat.', 1],
     ],
     gist: 'There are priests hidden in half the houses of England.',
-    then: ['Bare ruined choirs, where late the sweet birds sang.', 'son'], tags: ['religion', 'secret', 'music', 'mercy'],
+    then: ['And generally all, or the most part, as soon as they are crept in, are clothed like gentlemen in apparel, and many as gallants, yea in all colours, and with feathers.', 'priests'], tags: ['religion', 'secret', 'disguise', 'danger'],
   },
   {
     id: 'changeling', title: 'A child in the wood', who: ['matron', 'maid'],
@@ -463,17 +446,21 @@ export const talks = [
     then: ['Item, I give unto my wife my second best bed, with the furniture.', 'will'], tags: ['marriage', 'law', 'comedy', 'death'],
   },
   {
-    id: 'grub', title: 'A question of names', who: ['lad', 'maid'],
+    // This happened to a couple named Hodgkinson at Northampton, and Bancroft printed it in 1593.
+    // It is moved to London, and the girl is added.
+    id: 'christening', title: 'A child’s name', who: ['wife', 'matron'],
     lines: [
-      [0, 'Wouldst thou love me if I had another name?'],
-      [1, 'Thou hast an ill name now. It is Grub.'],
-      [0, 'A name is nothing. If you called a rose a grub, it would smell as sweet.', 2],
-      [1, 'That may be. But if I marry thee I must be called Mistress Grub.', 1],
-      [0, 'Is that the only cause that thou wilt not have me?'],
-      [1, 'It is one of them.'],
+      [1, 'Is your sister’s child christened?'],
+      [0, 'Not yet. The parson would not do it.'],
+      [1, 'Why, what ailed him?'],
+      [0, 'They would have the boy called Richard, after her father. He said that there is no Richard in the Bible.', 2],
+      [1, 'What would he have him called?'],
+      [0, 'He christened a girl last week, and named her More-fruit.', 1],
+      [1, 'God help the child. What will you do?'],
+      [0, 'We shall carry him to another church on Sunday.'],
     ],
-    gist: 'Give a dog a bad name.',
-    then: ['What’s in a name? That which we call a rose by any other name would smell as sweet.', 'rom'], tags: ['love', 'names', 'comedy'],
+    gist: 'Children have strange names now.',
+    then: ['For whence else do these new names and fancies proceed? The Lord is near. More-trial. Reformation. Discipline. Joy-again. Sufficient. From-above. Free-gifts. More-fruit. Dust.', 'positions'], tags: ['names', 'childhood', 'religion', 'comedy'],
   },
   {
     id: 'wager', title: 'A quick wedding', who: ['smith', 'matron'],
@@ -488,43 +475,40 @@ export const talks = [
     then: ['I come to wive it wealthily in Padua; if wealthily, then happily in Padua.', 'shr'], tags: ['marriage', 'money', 'comedy'],
   },
   {
-    id: 'horse', title: 'The price of a horse', who: ['porter', 'citizen'],
+    // From a tale of a stolen horse in Greene’s second book of cony-catching.
+    id: 'blackhorse', title: 'The price of a horse', who: ['porter', 'citizen'],
     lines: [
-      [1, 'What did he give you for your horse?'],
-      [0, 'His farm.'],
-      [1, 'A whole farm, for one horse?'],
-      [0, 'There were men behind him that would have killed him, and it was the only horse there was.', 2],
-      [1, 'And did he get away?'],
-      [0, 'No. It was a very slow horse.', 1],
+      [1, 'Did your master ever find his black horse?'],
+      [0, 'He bought him again at the market, for twenty marks.', 1],
+      [1, 'He bought his own horse?'],
+      [0, 'He did not know him. The thief had burned a white star on his forehead.', 2],
+      [1, 'How came he to know of it?'],
+      [0, 'The thief wrote him a letter the next day, and told him.'],
     ],
     gist: 'Never buy a horse in haste.',
-    then: ['A horse! A horse! My kingdom for a horse!', 'r3'], tags: ['horse', 'war', 'fortune', 'king'],
+    then: ['I promise thee I like the horse the better, in that once I lost one as like him as might be, but that mine wanted these saddle spots, and this star in the forehead.', 'second'], tags: ['horse', 'thief', 'money', 'comedy'],
   },
   {
-    id: 'letter', title: 'The wrong man’s letter', who: ['maid', 'wench'], secret: true,
+    // Angel Day found the fault in a real letter: benevolence was the word for a gift of money.
+    id: 'benevolence', title: 'A love letter', who: ['maid', 'wench'], secret: true,
     lines: [
-      [1, 'Did you give the letter to the steward?'],
-      [0, 'I let it fall where he walks. It had no name upon it.'],
-      [1, 'And what doth he think?'],
-      [0, 'He thinks that my lady wrote it, and that she loves him.', 2],
-      [1, 'What, that sour man? What did he?'],
-      [0, 'He read it four times, and then he tried to smile. I never saw him smile before.', 1],
+      [1, 'What doth he say in his letter?'],
+      [0, 'He craves my benevolence. What is that?', 2],
+      [1, 'It is money. He would have you give to the poor.', 1],
+      [0, 'I thought that he loved me.'],
     ],
-    gist: 'There’s no fool like a proud fool.',
-    then: ['Some are born great, some achieve greatness, and some have greatness thrust upon ’em.', 'tn'], tags: ['letter', 'pride', 'comedy', 'secret'],
+    gist: 'Love letters are all alike.',
+    then: ['Thus craving your lawful benevolence, in not me rejecting, your answer comfortable and not intolerable.', 'secretary'], tags: ['letter', 'love', 'comedy', 'secret'],
   },
   {
-    id: 'pies', title: 'A widow’s table', who: ['crone', 'goodwife'],
+    id: 'oldcloak', title: 'A widow’s choice', who: ['crone', 'goodwife'],
     lines: [
-      [1, 'It was a handsome wedding.'],
-      [0, 'It was a hasty one. Her first husband is but a month dead.'],
-      [1, 'The pies were cold.'],
-      [0, 'They were left from his burying. She served the same pies at both.', 2],
-      [1, 'God forgive her!'],
-      [0, 'She is a thrifty woman. She saith that meat is dear.', 1],
+      [1, 'Is it true that she is married again?'],
+      [0, 'On Sunday, to the man that served her husband. He went to the church in her husband’s cloak.', 2],
+      [1, 'And her husband not two months dead!', 1],
     ],
     gist: 'Widows soon marry again.',
-    then: ['The funeral bak’d meats did coldly furnish forth the marriage tables.', 'ham'], tags: ['death', 'marriage', 'comedy'],
+    then: ['Not unlike unto the widow of Lesbos, which changed all her old gold for new glass.', 'euphues'], tags: ['death', 'marriage', 'clothes'],
   },
   {
     id: 'crow', title: 'Your own name', who: ['clerk', 'lad'],
@@ -537,7 +521,7 @@ export const talks = [
       [0, 'Well, Greene is dead, and the crow is yet alive.'],
     ],
     gist: 'People will talk.',
-    then: ['There is an upstart crow, beautified with our feathers.', 'greene'], tags: ['envy', 'theatre', 'poet'],
+    then: ['There is an upstart crow, beautified with our feathers.', 'groatsworth'], tags: ['envy', 'theatre', 'poet'],
   },
   {
     id: 'door', title: 'A house opened again', who: ['goodwife', 'porter'],
@@ -553,31 +537,27 @@ export const talks = [
     then: ['Seal’d up the doors, and would not let us forth.', 'rom'], tags: ['plague', 'childhood', 'mercy'],
   },
   {
-    id: 'bear', title: 'A bear in the road', who: ['lad', 'maid'],
+    // Last year, because the plague had stopped the baiting. The letter is about the bears at
+    // Kenilworth in 1575, and spells face as fiznamy.
+    id: 'bearblood', title: 'Near the bear', who: ['lad', 'maid'],
     lines: [
-      [0, 'A bear brake loose at Paris Garden.'],
-      [1, 'Did you run?'],
-      [0, 'Not at first. They say that a bear will follow a man that runs.', 1],
-      [1, 'And did he follow you?'],
-      [0, 'He did. I went out at the door, and the bear came out after me.', 2],
-      [1, 'And then you ran.'],
-      [0, 'Then I ran.'],
+      [0, 'Last year I stood so near to the bear that he shook his blood upon my sleeve.', 2],
+      [1, 'Is it there yet?'],
+      [0, 'My mother washed it out. I would have kept it to show.', 1],
     ],
     gist: 'It’s dangerous over on Bankside.',
-    then: ['Exit, pursued by a bear.', 'wt'], tags: ['bear', 'comedy', 'danger'],
+    then: ['And when he was loose, to shake his ears twice or thrice with the blood and the slaver about his physiognomy.', 'laneham'], tags: ['bear', 'comedy', 'danger'],
   },
   {
-    id: 'breath', title: 'A lover’s praises', who: ['clerk', 'essex'],
+    // Sidney’s verses in praise of Mopsa make the same mistake on purpose.
+    id: 'sapphire', title: 'A lover’s praises', who: ['clerk', 'essex'],
     lines: [
-      [1, 'He hath written that her breath is sweeter than perfume.'],
-      [0, 'I have stood near her. It is not.', 2],
-      [1, 'And he saith that her hair is gold wire.'],
-      [0, 'Her hair is black. I never saw a woman with wires upon her head.', 1],
-      [1, 'Would you have him write the truth?'],
-      [0, 'I would. She is fair enough without his lies.'],
+      [1, 'He hath written that her lips are sapphires.', 1],
+      [0, 'A sapphire is blue. Would he have her lips blue?', 2],
+      [1, 'I told him so. He saith that he cannot change it, for the rhyme.'],
     ],
     gist: 'Poets are liars.',
-    then: ['And in some perfumes is there more delight, than in the breath that from my mistress reeks.', 'son'], tags: ['love', 'verse', 'comedy'],
+    then: ['Her forehead jacinth like, her cheeks of opal hue, her twinkling eyes bedecked with pearl, her lips as sapphire blue.', 'arcadia'], tags: ['love', 'verse', 'comedy'],
   },
   {
     id: 'drawers', title: 'A rich man’s son', who: ['carter', 'citizen'],
@@ -619,18 +599,17 @@ export const talks = [
     then: ['Hermione was not so much wrinkled, nothing so aged as this seems.', 'wt'], tags: ['marriage', 'death', 'time', 'art'],
   },
   {
-    // The names are those given in the pamphlet of 1593.
-    id: 'cousins', title: 'The book of Warboys', who: ['matron', 'clerk'],
+    // The names are those given in the pamphlet of 1593. Gifford’s are from Essex.
+    id: 'smack', title: 'The book of Warboys', who: ['matron', 'clerk'],
     lines: [
-      [1, 'This is the book of the three witches of Warboys. They were hanged in April.'],
-      [0, 'Did they confess that they had devils?'],
-      [1, 'They did, and they told the names. One was Pluck, and one was Catch, and three were called Smack.', 1],
+      [1, 'This is the book of the three witches of Warboys. All their devils have names.'],
+      [0, 'What are they called?'],
+      [1, 'One is Pluck, and one is Catch, and three are called Smack.', 1],
       [0, 'What, three of one name?'],
       [1, 'They were cousins. It is here in print.', 2],
-      [0, 'God keep us from such a kindred.'],
     ],
     gist: 'There are witches in Huntingdonshire.',
-    then: ['What are these, so wither’d, and so wild in their attire, that look not like the inhabitants o’ th’ earth?', 'mac'], tags: ['witch', 'book', 'comedy'],
+    then: ['She had three spirits: one like a cat, which she called Lightfoot, another like a toad, which she called Lunch, the third like a weasel, which she called Makeshift.', 'gifford'], tags: ['witch', 'book', 'comedy'],
   },
   {
     // Agnes Samuel of Warboys. The answer is remembered from the pamphlet and not checked.
@@ -647,19 +626,15 @@ export const talks = [
     then: ['For honour, ’tis a derivative from me to mine, and only that I stand for.', 'wt'], tags: ['witch', 'death', 'honour', 'tragedy'],
   },
   {
-    // The trick with the soap, and the boar, are in Harman’s Caveat (1567).
-    id: 'soap', title: 'The falling sickness', who: ['porter', 'goodwife'],
+    // The trick with the soap is in Harman’s Caveat (1567).
+    id: 'foam', title: 'The falling sickness', who: ['porter', 'goodwife'],
     lines: [
-      [0, 'I saw a beggar fall down in the street, and foam at the mouth.'],
-      [1, 'Alas, poor man! It is the falling sickness. What gave you him?'],
-      [0, 'Twopence. And then I saw what he had in his mouth.', 1],
-      [1, 'What was it?'],
-      [0, 'A piece of soap. He was no more sick than I am.', 2],
-      [1, 'Did you ask for your twopence again?'],
-      [0, 'He ran away, very fast for a sick man.'],
+      [0, 'I gave twopence to a man that foamed at the mouth, and then he spat out a piece of soap.', 2],
+      [1, 'Then he was not sick?'],
+      [0, 'He was well enough to run away from me.', 1],
     ],
     gist: 'Never give money to a man who foams.',
-    then: ['Bedlam beggars, who, with roaring voices, strike in their numb’d and mortified bare arms pins, wooden pricks, nails.', 'lr'], tags: ['beggar', 'disguise', 'comedy'],
+    then: ['Never go without a piece of white soap about them, which … they will privily convey … into their mouth, and so work the same there, that they will foam as it were a boar.', 'harman'], tags: ['beggar', 'disguise', 'comedy'],
   },
   {
     // Thomas Kyd’s own account, in a letter of 1593: papers “shufled with some of myne… by
@@ -718,32 +693,27 @@ export const talks = [
   },
   {
     // Ferreira da Gama was taken late in 1593; that it was by now, and in Lopez’s house, is
-    // a fair guess. Lopez was hanged in June 1594.
-    id: 'doctor', title: 'The Queen’s physician', who: ['gentle', 'lady'], secret: true,
+    // a fair guess. Lopez was hanged in June 1594. In the play a judge says this of a Jew who
+    // forgives a debt and a Christian who would not pay it.
+    id: 'physician', title: 'The Queen’s physician', who: ['gentle', 'lady'], secret: true,
     lines: [
-      [0, 'My lord of Essex hath taken a Portingale, in Dr Lopez’s own house.'],
-      [1, 'What, the Queen’s physician?'],
-      [0, 'The same. My lord thinks that he means her harm.'],
-      [1, 'He hath been her physician these seven years, and she is well.', 1],
-      [0, 'He is a Jew, my lord saith.'],
-      [1, 'He is a man like another. He sat before me in the church on Sunday, and he had a cough.', 2],
+      [0, 'My lord of Essex hath taken a Portingale, in Dr Lopez’s own house.', 1],
+      [1, 'The Queen’s physician? What hath he against Dr Lopez?'],
+      [0, 'He saith that he is a Jew.'],
+      [1, 'He hath been her physician these seven years, and she is well.', 2],
     ],
     gist: 'My lord of Essex means some harm to Dr Lopez.',
-    then: ['Hath not a Jew eyes? Hath not a Jew hands, organs, dimensions, senses, affections, passions?', 'mv'], tags: ['court', 'queen', 'strangers', 'danger', 'secret'],
+    then: ['One may judge and speak truth, as appears by this, Jews seek to excel in Christianity, and Christians in Jewishness.', 'ladies'], tags: ['court', 'queen', 'strangers', 'danger', 'secret'],
   },
   {
-    id: 'lark', title: 'Whether it was day', who: ['maid', 'wench'], hour: [0],
+    id: 'daybreak', title: 'Too early to go', who: ['maid', 'wench'], hour: [0],
     lines: [
-      [0, 'He would have gone home. He said that it was day.'],
-      [1, 'And was it?'],
-      [0, 'It was. But I told him that the light was the baker’s oven.', 1],
-      [1, 'Did he not hear the lark?'],
-      [0, 'He did. I told him that it was a nightingale.', 2],
-      [1, 'And did he stay?'],
-      [0, 'A little while. Then my father rose, and he went out at the window.'],
+      [0, 'He would not go, though it was light. He swore at the sun for rising.', 2],
+      [1, 'And what then?'],
+      [0, 'Then my father coughed, and he went out at the window.', 1],
     ],
-    gist: 'Young men are always up too early.',
-    then: ['It was the nightingale, and not the lark, that pierc’d the fearful hollow of thine ear.', 'rom'], tags: ['love', 'bird', 'comedy'],
+    gist: 'Nobody likes to rise early.',
+    then: ['What profferest thou thy light here for to sell? Go sell it them that small seals grave. We will thee not, us needeth no day have.', 'chaucer'], tags: ['love', 'night', 'comedy'],
   },
   {
     id: 'beadle', title: 'Twelve stripes', who: ['wife', 'porter'],
@@ -910,7 +880,7 @@ export const talks = [
       [0, 'Poor Mr Bacon. He hath waited long already.'],
     ],
     gist: 'It’s who you know, at Court.',
-    then: ['The law’s delay, the insolence of office, and the spurns that patient merit of the unworthy takes.', 'ham'], tags: ['court', 'Bacon', 'law', 'secret'],
+    then: ['To have thy asking, yet wait many years; to fret thy soul with crosses and with cares.', 'hubberd'], tags: ['court', 'Bacon', 'law', 'secret'],
   },
   {
     // Essex wrote that he had pressed the Queen for Francis Bacon, and gave her
@@ -918,7 +888,7 @@ export const talks = [
     id: 'audience', by: 'windsor', title: 'Essex and the Queen', who: ['essex', 'queen'], secret: true,
     lines: audience.map(([who, line], i) => [who === 'queen' ? 1 : 0, line, i === 7 ? 2 : i === 5 ? 1 : 0]),
     gist: 'The Queen won’t be hurried.',
-    then: ['I am not in the giving vein today.', 'r3'], tags: ['court', 'Bacon', 'queen', 'secret'],
+    then: ['Excuse my doubtfulness, and take in good part my answer answerless.', 'princes'], tags: ['court', 'Bacon', 'queen', 'secret'],
   },
 ]
 export const talkOf = Object.fromEntries(talks.map((t) => [t.id, t]))
@@ -927,5 +897,4 @@ export const talkOf = Object.fromEntries(talks.map((t) => [t.id, t]))
 export const elsewhere = {
   more: ['Sir Thomas More', 'a scene thought to be in Shakespeare’s hand'],
   will: ['Shakespeare’s will', '1616'],
-  greene: ['Greene’s Groatsworth of Wit', '1592'],
 }
