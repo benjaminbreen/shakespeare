@@ -852,7 +852,9 @@ function groundFront(b, m) {
     const skirt = shop && ['boards', 'panels', 'stone', 'brick'].includes(m.tenant.under)
     for (const [u, v] of limits)
       rect((u + v) / 2, skirt ? 0.3 : 0.418, 0.029, v - u, skirt ? 0.11 : 0.144, 0.145, oak)
-    for (const X of [l, h]) rect(X, 1.577, 0.013, 0.162, 2.972, 0.183, oak)
+    // The posts of two houses meet, so their heads are not quite level.
+    const head = 0.012 * hash(m.seed, 77)
+    for (const X of [l, h]) rect(X, 1.577 - head / 2, 0.013, 0.162, 2.972 - head, 0.183, oak)
     if (!shop) for (let k = 1; k < ceil(W / 0.534); k++)
       line(
         span(start, end, k / ceil(W / 0.534)),

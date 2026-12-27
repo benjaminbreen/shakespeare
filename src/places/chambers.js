@@ -54,9 +54,13 @@ function flight(b, a, h, rise, closed) {
   })
 }
 
+// Its ends stop inside the walls. Level with the outer face, they would show
+// through the plaster from the street.
 function ceiling(b, width, back, front, h, a) {
-  const left = -width / 2,
-    right = width / 2
+  const left = 0.03 - width / 2,
+    right = width / 2 - 0.03
+  back += 0.03
+  front -= 0.03
   const x = (a?.x ?? 0) + (a?.dx ?? 0) * 0.28,
     z = (a?.z ?? 0) + (a?.dz ?? 0) * 0.28
   const plank = (l, r, m, n) => {

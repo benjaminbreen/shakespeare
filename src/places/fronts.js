@@ -17,7 +17,7 @@ export function frontages(root, district, horizon = 148) {
   const live = new Set(), choose = signwriter()
   const shared = new Set(Object.values(stocks()))
   let skyline
-  let total = 0, loads = 0, releases = 0, peak = 0
+  let houses = 0, total = 0, loads = 0, releases = 0, peak = 0
   let visits = 0, frame = 0, u = Infinity, v = 0, wasAerial = false, moreAerial = false
   const longViews = [], pending = []
 
@@ -66,6 +66,12 @@ export function frontages(root, district, horizon = 148) {
   // the street separate, since those houses have no detailed model.
   function record(lot) {
     if (lot.print) return
+    // Corner posts reach past the edge of a house and over the next one's, and side
+    // walls share a line. The next house is often in another batch. A few
+    // millimetres out of line, the two do not flicker (world/flush.js). Houses
+    // recorded in turn differ the most.
+    lot.stand = (++houses * 0.7548777) % 1
+    lot.aside = (houses * 0.5698403) % 1 - 0.5
     // `device` says that a board hangs here. What it shows goes by where the
     // house stands (signs.js).
     if (lot.device != null) lot.board = choose(lot.x, lot.z, lot.design.trade, lot.design.seed)
@@ -97,7 +103,10 @@ export function frontages(root, district, horizon = 148) {
   function draw(b, lot, near) {
     const { x, y = 0, z, a, device, board, design, footing, signX } = lot
     if (lot.print) design.open ??= exposure(lot)
-    b.local(x, y, z, a, () => {
+    const s = Math.sin(a || 0), c = Math.cos(a || 0)
+    const out = near ? 0.0008 + 0.004 * lot.stand : 0.003 + 0.015 * lot.stand
+    const by = (near ? 0.005 : 0.018) * lot.aside
+    b.local(x + s * out + c * by, y, z + c * out - s * by, a, () => {
       building(b, { ...design, entry: near && design.entry, shopFront: design.entry ? design.entry.shop : design.shopFront, quality: near ? 'near' : 'far' })
       if (footing > 0.03)
         b.box(0, -footing / 2 - 0.1, -design.depth / 2, design.width + 0.08, footing + 0.2, design.depth + 0.08, 0x8a8073, null, 'stone')

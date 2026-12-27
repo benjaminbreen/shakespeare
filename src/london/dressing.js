@@ -743,8 +743,8 @@ function scaffold(b, H, y, r) {
     }
     // Two planks to stand on, not quite level with one another.
     const short = lift++ % 2 ? 1 : -1
-    b.box(short * 0.14, g + k + 0.11, z0 + 0.27, w - 0.75, 0.04, 0.24, 0xa98a60)
-    b.box(-short * 0.1, g + k + 0.115, z0 + 0.53, w - 0.95, 0.04, 0.23, 0x97794f)
+    b.box(short * 0.14, g + k + 0.116, z0 + 0.27, w - 0.75, 0.04, 0.24, 0xa98a60)
+    b.box(-short * 0.1, g + k + 0.121, z0 + 0.53, w - 0.95, 0.04, 0.23, 0x97794f)
   }
   // A brace from foot to first lift at one end.
   b.rod([xs[0] + 0.02, y(xs[0], zs) + 0.45, zs - 0.08], [xs[0] + min(1.3, w * 0.3), y(0, zs) + 2.5, zs - 0.08], 0.03, pole, 6)

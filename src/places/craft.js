@@ -834,6 +834,7 @@ export class Frame extends Timber {
     for (const f of this.looseItems?.rows || []) for (const part of f.parts) held.add(mats[part.key])
     if (this.looseWood) held.add(mats.wood)
     const n = this.g.children.length
+    this.part(mats)
     const skin = this.fittings ? null : join(this.bins, mats, shared, held)
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {

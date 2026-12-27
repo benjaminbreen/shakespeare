@@ -534,6 +534,7 @@ export function* outbuildings(given) {
     yield
     const box = new T.Box3(new T.Vector3(c.x - side / 2 - 12, -20, c.z - side / 2 - 12), new T.Vector3(c.x + side / 2 + 12, 40, c.z + side / 2 + 12))
     slabs ??= make()
+    b.part()
     for (const [key, bin] of b.bins) slabs[key].put(c.k, bin, box)
     b.bins.clear()
     c.root = root

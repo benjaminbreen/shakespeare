@@ -323,7 +323,7 @@ export function streetEntries(root, blocks, id, seed, rooms = []) {
     const [x, z] = q.project(q.hingeX, hinge)
     q.leaf.scale.x = q.hand
     q.leaf.position.set(x, q.baseY, z)
-    q.leaf.rotation.y = q.a + q.hand * PI / 2 * q.swing
+    q.leaf.rotation.y = q.a + q.hand * (PI / 2 - 0.06) * q.swing
     root.add(q.leaf)
     if (q.yardX != null && !q.back) {
       q.back = makeLeaf({ seed:q.seed+3, doorWidth:1.12, doorHeight:2.16, stain:q.stain })

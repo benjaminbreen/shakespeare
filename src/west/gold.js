@@ -232,7 +232,7 @@ function lights(b, w, h, panes, tint, projected, n) {
   }
   panel(b, 0, h * glass.rail, z + 0.023, w, 0.069, oak)
   for (const y of [0, h]) {
-    board(b, 0, y, z / 2, w + 0.192, 0.112, z + 0.169, oak)
+    board(b, 0, y, z / 2, w + 0.184, 0.112, z + 0.169, oak)
     panel(b, 0, y + 0.008, z + 0.087, w + 0.183, 0.024, 0xd49555)
   }
 }
@@ -361,24 +361,24 @@ function* range(b, start, end, houses, shops, offset, register) {
     board(b, x + s * (w / 2 - 0.04), 1.3, -0.251, 0.08, 2.6, 0.662, oak)
   }
   board(b, end - 0.077, 1.29, -0.018, 0.15, 2.58, 0.273, oak)
-  board(b, x, 2.611, -0.115, w, 0.18, 1.38, oak)
-  board(b, x, 3.142, -0.026, w, 0.958, 1.238, red)
+  board(b, x, 2.611, -0.115, w - 0.01, 0.18, 1.38, oak)
+  board(b, x, 3.142, -0.026, w - 0.01, 0.958, 1.238, red)
   for (const y of [2.667, 3.646]) {
-    board(b, x, y, 0.572, w, 0.112, 0.258, heart)
+    board(b, x, y, 0.572, w - 0.01, 0.112, 0.258, heart)
     panel(b, x, y + 0.008, 0.708, w, 0.026, leaf, 'metal')
   }
   for (const [low, top, z] of levels) {
     for (const depth of [z - .05, -8.85])
-      board(b, x, (low + top) / 2, depth, w, top - low, .1, 0xf6dab0, 'plaster')
+      board(b, x, (low + top) / 2, depth, w - 0.01, top - low, .1, 0xf6dab0, 'plaster')
     for (const side of both) {
       const u = x + side * (w / 2 - 0.082)
       board(b, u, (low + top) / 2, (z - 8.9) / 2, .1, top - low, z + 8.9, 0xf6dab0, 'plaster')
       for (let j = 1; j <= 5; j++) b.post([u, z - j * 1.74], low, top, 0.126, oak)
-      board(b, u, top - 0.045, (z - 8.9) / 2, 0.163, 0.161, z + 8.9, oak)
+      board(b, u, top - 0.045, (z - 8.9) / 2, 0.15, 0.161, z + 8.9, oak)
     }
-    board(b, x, top, z - 0.081, w, 0.231, 0.743, oak)
+    board(b, x, top, z - 0.081, w - 0.01, 0.231, 0.743, oak)
     panel(b, x, top + 0.01, z + 0.294, w, 0.031, bronze, 'metal')
-    board(b, x, top, -8.87, w, 0.176, 0.175, oak)
+    board(b, x, top, -8.87, w - 0.01, 0.176, 0.175, oak)
   }
   const width = w / shops
   for (let i = 0; i < shops; i++) {

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Batch, raw } from '../players/geometry.js'
 import { rng } from '../motion.js'
 import { at, dist, mix } from './plan.js'
+import { partFlush } from '../world/flush.js'
 const { sin, cos, PI, floor } = Math
 const rnd = rng(1593)
 const paint = new T.Color()
@@ -216,8 +217,17 @@ export class Frame extends Batch {
     const m = mix(p, q, 0.5)
     this.local(m[0], y, m[1], Math.atan2(p[1] - q[1], q[0] - p[0]), () => fn(dist(p, q)))
   }
+  // Set apart the faces that lie flush with each other. It is done as a batch is
+  // finished. A long build can call it as it goes, to spread the work.
+  part(materials = this.accents) {
+    return partFlush(this.bins, this.apart, materials)
+  }
+  finish(parent, materials, cast) {
+    this.part(materials)
+    super.finish(parent, materials, cast)
+  }
   complete(extra = {}, cast = true) {
-    super.finish(this.g, { ...stocks(), ...extra }, cast)
+    this.finish(this.g, { ...stocks(), ...extra }, cast)
   }
 }
 export function profile(parent, points, heights, color, skin = 'wood', freq = 0.6) {

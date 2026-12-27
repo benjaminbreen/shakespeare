@@ -351,7 +351,7 @@ export function yards(context) {
     const corner = (i, j, g) => {
       const x = c.x - side / 2 + (i - 1) * step, z = c.z - side / 2 + (j - 1) * step
       const shade = sward[floor(hash(x, z, 4) * sward.length)]
-      pos.push(x, ground(x, z) - 0.02, z)
+      pos.push(x, ground(x, z) - (bank ? 0.014 : 0.02), z)
       tint.push(shade.r, shade.g, shade.b, g)
     }
     for (let i = 1; i <= n; i++)

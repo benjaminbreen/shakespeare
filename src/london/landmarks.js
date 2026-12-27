@@ -164,7 +164,8 @@ function drum(b, radius, from, top, n, fn, colour = stone, skin = 'stone') {
       fn?.(i,w)
     })
   }
-  b.cyl(0,top-.06,0,radius,radius,.12,base,n,[0,pitch/2,0])
+  // The lid keeps inside the walls, so that its rim does not show through them.
+  b.cyl(0,top-.06,0,radius-.015,radius-.015,.12,base,n,[0,pitch/2,0])
 }
 
 

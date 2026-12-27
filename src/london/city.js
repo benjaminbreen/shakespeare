@@ -131,6 +131,27 @@ function surfaces(group,roads,plots) {
   }
   const pavings=roads.filter(paved), dirtways=roads.filter(r=>!paved(r))
   const inPaving=reaches(pavings), inWays=reaches(roads)
+  // Two streets laid at one height flicker where they cross. The wider lies on top
+  // and each that crosses it is a little lower.
+  function layers(ways) {
+    const level=new Map(), laid=[]
+    const from=([x,z],[[a,b],[c,d]])=>{
+      const t=min(1,max(0,((x-a)*(c-a)+(z-b)*(d-b))/(hypot(c-a,d-b)**2||1)))
+      return hypot(x-a-t*(c-a),z-b-t*(d-b))
+    }
+    const turn=([a,b],[c,d],[x,z])=>(c-a)*(z-b)-(d-b)*(x-a)>0
+    const crosses=([a,b],[c,d])=>turn(a,b,c)!==turn(a,b,d)&&turn(c,d,a)!==turn(c,d,b)
+    for(const r of [...ways].sort((a,b)=>b.width-a.width)){
+      const taken=new Set(), parts=r.points.slice(1).map((p,i)=>[r.points[i],p])
+      for(const [s,q] of laid)for(const p of parts)
+        if(crosses(p,q)||min(from(p[0],q),from(p[1],q),from(q[0],p),from(q[1],p))<(r.width+s.width)/2+1){taken.add(level.get(s));break}
+      let k=0
+      while(taken.has(k)&&k<7)k++
+      level.set(r,k)
+      for(const p of parts)laid.push([r,p])
+    }
+    return r=>-.0024*level.get(r)
+  }
   function sheet(name,material,draw,scale=1/2.4) {
     const pos=[],uv=[],color=[],verge=[],indices=[],tint=new T.Color()
     // The verge of a road: how far a point lies from its middle, half its
@@ -196,9 +217,9 @@ function surfaces(group,roads,plots) {
       // bend and rounds off an end.
       for(const [x,z] of points){
         const k=pos.length/3
-        lay(x,z,0,-.004)
+        lay(x,z,0,-.0012)
         for(const out of [half-shoulder,half])for(let i=0;i<12;i++)
-          lay(x+Math.cos(i*Math.PI/6)*out,z+Math.sin(i*Math.PI/6)*out,out,-.004)
+          lay(x+Math.cos(i*Math.PI/6)*out,z+Math.sin(i*Math.PI/6)*out,out,-.0012)
         for(let i=0;i<12;i++){
           const a=k+1+i,b=k+1+(i+1)%12
           indices.push(k,b,a,a,b,a+12,a+12,b,b+12)
@@ -221,13 +242,15 @@ function surfaces(group,roads,plots) {
     field(wharfEdge,432,207,622)
     field(41,432,-207,207)
     strip([[188,-319],[263,-319]],29,.02,0x85735b)
-    for(const r of dirtways)way(r,.039,r.name==='West Smithfield'?0x85735b:r.width>3.2?0x8f7d64:0x9a876c,inWays)
+    const under=layers(dirtways)
+    for(const r of dirtways)way(r,.034+under(r),r.name==='West Smithfield'?0x85735b:r.width>3.2?0x8f7d64:0x9a876c,inWays)
   })
   sheet('Fleet and Tower ditch',channelSurface,strip=>{
     for(const {points,width} of channels)strip(points,width,.008,0xffffff)
   })
   sheet('Public ways',paint.cobble,(strip,field,way)=>{
-    for(const r of pavings)way(r,.05,0xe2d4c2,inPaving,neglect(r))
+    const under=layers(pavings)
+    for(const r of pavings)way(r,.0486+under(r),0xe2d4c2,inPaving,neglect(r))
   },1/1.75)
   // The colour of the field sheet at a point, for the sward (sward.js).
   return cover
@@ -395,7 +418,7 @@ export function* prepareQuarter(root,id,site=null) {
     if(!bank&&p.x < -76){
       const course=new Frame(b)
       const base=max(1,height(p.x)-height(p.x-p.rx)+.45)
-      course.box(0,-base/2,0,p.width*.97,base,p.depth*.97,0xab987a,null,'stone')
+      course.box(0,-base/2-.006,0,p.width*.973,base,p.depth*.973,0xab987a,null,'stone')
       course.complete()
     }
     district.add(b)

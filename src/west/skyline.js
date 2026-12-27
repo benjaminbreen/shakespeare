@@ -105,6 +105,8 @@ export function skylineMaterial() {
 }
 
 export class Skyline extends Frame {
+  // Seen from far off, faces must be farther apart (world/flush.js).
+  apart = 0.004
   face(a, b, c, d, color, skin = 'wood', uv, shade) {
     const pane = skin === 'glass' || skin === 'glow'
     const band = bands[skin]

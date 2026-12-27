@@ -240,7 +240,8 @@ function gallery(S, sd, W, L, r) {
   const y0 = S.y(edge, 0)
   const brown = 0x6a5038, rail = 0x7a5e42
   for (const v of vs) b.box(inner, y0 + 3.25, v, 0.2, 6.5, 0.2, brown, null, 'wood')
-  for (const h of [3.0, 5.6]) {
+  // A few millimetres off the floors of the houses it is built against.
+  for (const h of [3.004, 5.604]) {
     // The floor, the rail, balusters and the beam that carries it.
     b.box((edge + inner) / 2, y0 + h, 0, 1.45, 0.1, 2 * L, shade(brown, 1.1), null, 'wood')
     b.box(inner, y0 + h - 0.16, 0, 0.18, 0.22, 2 * L, brown, null, 'wood')
@@ -251,7 +252,7 @@ function gallery(S, sd, W, L, r) {
   // A pentice roof over the upper gallery.
   b.face([edge, y0 + 8.4, -L], [edge, y0 + 8.4, L], [inner - sd * 0.3, y0 + 7.6, L], [inner - sd * 0.3, y0 + 7.6, -L], colour.tile, 'tiles', [2 * L / 2.33, 0.8])
   // The back wall of the gallery: chambers with doors and small windows.
-  for (const [h0, h1] of [[3.05, 5.55], [5.65, 8.1]]) {
+  for (const [h0, h1] of [[3.054, 5.554], [5.654, 8.1]]) {
     b.box(edge - sd * 0.05, y0 + (h0 + h1) / 2, 0, 0.1, h1 - h0, 2 * L, 0xe9dcc0, null, 'plaster')
     for (let v = -L + 1.5; v < L - 1; v += 3) {
       b.box(edge - sd * 0.12, y0 + h0 + 0.95, v, 0.05, 1.9, 0.8, 0x3a2c20, null, 'wood')

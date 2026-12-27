@@ -210,7 +210,9 @@ const point = new T.Vector3(), spin = new T.Euler(), rotation = new T.Quaternion
 export function stepLeaf(q, dt) {
   const { leaf, hand, swing } = q
   const hit = blows.get(leaf)
-  const quarter = PI / 2
+  // An open door stands a little short of square, or it would lie in the same
+  // plane as the panels of the wall beside it.
+  const quarter = PI / 2 - 0.06
   if (!hit) {
     leaf.rotation.y = q.a + hand * quarter * swing ** 2 * (3 - 2 * swing)
     return
