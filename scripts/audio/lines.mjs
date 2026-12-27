@@ -460,7 +460,7 @@ export function gather() {
     const src = source('houses/commissions.js')
     const passwords = src.value('passwords')
     const column = (i) => passwords.map((p) => p[i])
-    const fill = { 'password[0]': column(0), 'password[1]': column(1), 'target.reply': replies, 'source.reply': replies }
+    const fill = { 'password[0]': column(0), 'password[1]': column(1), 'target.reply': replies }
     const meta = { how: 'panel', place: 'windsor', source: src.file + ' speak', pool: true }
     spoken(src, 'speak', 0, (t) => line(t, meta, fill))
     spoken(src, 'finish', 1, (t) => line(t, meta, fill))

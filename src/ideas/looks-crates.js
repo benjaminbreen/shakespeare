@@ -5,132 +5,132 @@ const never = /^\b$/
 const crate = (name, tags, first, looks) => ({ is: never, name, tags, first: [first], frame: 0.78, looks: looks.map((q) => ({ show: 'crate', ...q })) })
 
 export const crates = {
-  crateOranges: crate('the oranges', ['orange', 'trade'], 'Gold on the outside, and sharp within.', [
+  crateOranges: crate('the oranges', ['orange', 'trade'], 'They look like gold, and they taste sharp.', [
     {
-      see: 'The shipper’s bill lies on top. “Orenges of Civil”, it says. That is how he spells Seville.',
+      see: 'They come from Seville. The shipper has written “Orenges of Civil” on the bill, which is how he spells it.',
       like: [
-        ['a jealous count'],
-        ['a magistrate', 'Round, well polished, and sour all the way through.'],
-        ['lanterns', 'Four hundred small lanterns in a box, and the evenings drawing in.'],
+        ['a jealous man who is trying to be polite'],
+        ['a cheerful magistrate who is sour when you meet him', 'A magistrate may look round and cheerful, and be sour when you meet him.'],
+        ['lanterns', 'A box of oranges looks like a box of small lanterns, all lit.'],
       ],
       line: 'Civil as an orange, and something of that jealous complexion.', from: 'ado', tags: ['jealousy', 'comedy'],
     },
   ]),
   crateSugar: crate('the sugar', ['sugar', 'trade'], 'As sweet as sugar.', [
     {
-      see: 'Somebody has had his tongue to one of them. The point is worn as smooth as a river stone.',
+      see: 'Somebody has licked one of the sugar loaves. The point of it is worn smooth.',
       like: [
-        ['good company on a bad road'],
-        ['a steeple', 'Four steeples in a box. The pigeons will be sorry.'],
-        ['a preacher', 'White, upright, and boiled three times to get the dirt out.'],
+        ['good talk on a hard journey'],
+        ['a steeple', 'A sugar loaf has the shape of a church steeple.'],
+        ['an icicle for a child to lick', 'Children lick icicles in January in the same way.'],
       ],
       line: 'And yet your fair discourse hath been as sugar, making the hard way sweet and delectable.', from: 'r2', tags: ['talk', 'journey'],
     },
   ]),
-  crateGlasses: crate('the looking-glasses', ['glass', 'face'], 'A glass flatters nobody. That is its trade.', [
+  crateGlasses: crate('the looking-glasses', ['glass', 'face'], 'A looking-glass does not flatter anyone.', [
     {
-      see: 'One has cracked across on the voyage. The two halves do not agree about the sky.',
+      see: 'One of them cracked on the voyage. The two halves no longer show the same piece of sky.',
       like: [
-        ['a king put off his throne'],
-        ['a marriage', 'One frame, one crack, and each half sure that it has the whole sky.'],
-        ['a map', 'A map of two countries that were one last week.'],
+        ['a king who has lost his throne'],
+        ['a man and wife who have quarrelled', 'A man and wife who have quarrelled do not see things alike either.'],
+        ['a map', 'A map shows two countries with a line like that between them.'],
       ],
       line: 'A brittle glory shineth in this face. As brittle as the glory is the face!', from: 'r2', tags: ['king', 'fall'],
     },
   ]),
   crateSpectacles: crate('the spectacles', ['glass', 'age'], 'Four eyes see better than two.', [
     {
-      see: 'Rows of them, looking up with great attention. There is nobody behind any of them.',
+      see: 'Rows of spectacles look up at you, and there are no eyes behind them.',
       like: [
-        ['a man of state'],
-        ['a congregation', 'The second hour of the sermon. Every face is lifted and nobody is at home.'],
-        ['owls', 'Owls at noon, very wise, and quite unable to find the door.'],
+        ['a politician who pretends to see'],
+        ['a congregation after two hours', 'After two hours of a sermon people stare like that, and hear nothing.'],
+        ['owls', 'An owl has eyes as round as these, and sees badly by day.'],
       ],
       line: 'Get thee glass eyes, and like a scurvy politician, seem to see the things thou dost not.', from: 'lr', tags: ['blindness', 'power'],
     },
   ]),
-  crateTennis: crate('the tennis balls', ['tennis', 'game'], 'Struck about by everybody, and never asked.', [
+  crateTennis: crate('the tennis balls', ['tennis', 'game'], 'Everyone hits a tennis ball.', [
     {
-      see: 'One has split along the seam. It is stuffed with hair, and by the colour somebody has shaved a red beard for it.',
+      see: 'One has split along the seam. It is stuffed with red hair, from somebody’s beard.',
       like: [
-        ['a lover fresh from the barber'],
-        ['a purse', 'It splits, and you find what the maker thought of you.'],
-        ['a scholar', 'A smooth white head, and nobody knows what it is packed with until it cracks.'],
+        ['a lover who has shaved off his beard'],
+        ['a poor man’s cushion', 'Open a poor man’s cushion, and you will find that it is stuffed with rags.'],
+        ['a scholar with a smooth bald head', 'A scholar may have a fine smooth head, and you cannot tell what is inside it.'],
       ],
       line: 'The old ornament of his cheek hath already stuffed tennis balls.', from: 'ado', tags: ['beard', 'love', 'comedy'],
     },
     {
-      see: 'Whoever packed them took as much care as if they were eggs, or the crown jewels.',
+      see: 'Somebody has packed them with great care, as if they were jewels.',
       like: [
-        ['an insult sent to a king'],
-        ['a clutch of eggs', 'You wait a while, but nothing hatches.'],
-        ['courtiers', 'All in white, close together, and each hoping to be the one picked up.'],
+        ['an insulting present for a king'],
+        ['eggs', 'They are white and round, and packed as carefully as eggs.'],
+        ['courtiers who hope to be chosen', 'Courtiers stand close together like that, and each one hopes to be chosen.'],
       ],
       line: 'When we have match’d our rackets to these balls, we will in France, by God’s grace, play a set shall strike his father’s crown into the hazard.', from: 'h5', tags: ['king', 'war', 'insult'],
     },
   ]),
   crateDolls: crate('the dolls', ['doll', 'child'], 'As pretty as paint.', [
     {
-      see: 'They lie head to foot with nothing on, and every one of them has the same smile.',
+      see: 'Some people call dolls “mammets”. These lie in rows with no clothes on, and they all have the same smile.',
       like: [
-        ['what a soldier says he has no time for'],
-        ['ladies in waiting', 'They are waiting very well.'],
-        ['the boys before a play', 'Painted, stiff and not yet dressed. In an hour they will all be queens.'],
+        ['a toy that a soldier has no time for'],
+        ['ladies in waiting', 'Ladies in waiting must also stay in a row and smile.'],
+        ['boys waiting to put on their gowns', 'The boys who play women look like this before they put on their gowns.'],
       ],
       line: 'This is no world to play with mammets and to tilt with lips.', from: '1h4', tags: ['war', 'love'],
     },
   ]),
-  crateSheets: crate('your own book', ['book', 'verse'], 'Your own. There are a great many of them.', [
+  crateSheets: crate('your own book', ['book', 'verse'], 'Your own poem, and a great many copies of it.', [
     {
-      see: 'Your name is not on the first page. The printer’s is, and the bookseller’s dog.',
+      see: 'Your name is not on the first page. The printer’s name is there, and the sign of the bookseller’s shop, which is a white greyhound.',
       like: [
-        ['a monument'],
-        ['herrings', 'Laid flat, packed tight, and to be sold before they turn.'],
-        ['bricks', 'Enough to wall up a small window. Some aldermen would like that.'],
+        ['a monument that will last'],
+        ['herrings packed in a barrel', 'They are laid flat and packed tight, as herrings are in a barrel.'],
+        ['bricks', 'There are enough of them to build a small wall.'],
       ],
       line: 'Not marble, nor the gilded monuments of princes shall outlive this powerful rhyme.', from: 'son', tags: ['time', 'writing'],
     },
   ]),
   crateLion: crate('the lion', ['lion', 'stage'], 'As bold as a lion.', [
     {
-      see: 'There is a hole in the neck for the player to see out of. It has been hemmed, so as not to fray.',
+      see: 'There is a hole in the neck, so that the player inside can see out.',
       like: [
-        ['a joiner who begs your pardon'],
-        ['a lord mayor', 'A great deal of fur, and somebody small looking out of it.'],
-        ['a lodging', 'One window, no fire, and the last man left his smell behind.'],
+        ['a player who is afraid to frighten the ladies'],
+        ['the Lord Mayor, who is wrapped in fur', 'The Lord Mayor wears so much fur that you can hardly see the man.'],
+        ['a cheap lodging', 'It is dark inside, and it smells of the last man who was in it.'],
       ],
       line: 'Half his face must be seen through the lion’s neck.', from: 'mnd', tags: ['stage', 'comedy'],
     },
   ]),
-  crateCards: crate('the cards', ['cards', 'game'], 'The devil’s picture book.', [
+  crateCards: crate('the cards', ['cards', 'game'], 'Preachers call cards the devil’s picture book.', [
     {
-      see: 'One pack has come open. The knave is on top, as he generally is.',
+      see: 'One pack has come open. The knave is on top.',
       like: [
-        ['a crown to be won'],
-        ['a parish', 'Four kings, four queens, and the rest of us known by our numbers.'],
-        ['a summons', 'He looks to one side, like a man with a paper to serve on you.'],
+        ['a war for a crown'],
+        ['a kingdom', 'A kingdom also has a few kings and queens, and a great many people who are only numbers.'],
+        ['a servant with bad news', 'The knave looks to one side, like a servant who has bad news to tell.'],
       ],
       line: 'Have I not here the best cards for the game to win this easy match play’d for a crown?', from: 'jn', tags: ['war', 'chance', 'king'],
     },
   ]),
   crateKittens: crate('the kittens', ['cat', 'nature'], 'As weak as a kitten.', [
     {
-      see: 'Three of them are asleep. The fourth has his eyes open, and is telling the street about it.',
+      see: 'Three of them are asleep. The fourth is awake, and will not stop mewing.',
       like: [
-        ['a better sort of poet'],
-        ['a petitioner', 'He has one word, and he will go on saying it until somebody comes.'],
-        ['a town crier', 'The whole parish is told, and nobody gets up.'],
+        ['something better than a bad poet'],
+        ['a petitioner', 'A petitioner asks for the same thing again and again until somebody comes.'],
+        ['a town crier whom no one heeds', 'A town crier shouts to the whole parish, and most of them stay in bed.'],
       ],
       line: 'I had rather be a kitten, and cry “mew” than one of these same metre ballad-mongers.', from: '1h4', tags: ['verse', 'comedy'],
     },
   ]),
-  crateStraw: crate('the straw', ['straw', 'nothing'], 'All that hammering, for straw.', [
+  crateStraw: crate('the straw', ['straw', 'nothing'], 'There is nothing in it but straw.', [
     {
-      see: 'You turn it over to the bottom. Under the straw there is more straw.',
+      see: 'You search right down to the bottom. Under the straw there is only more straw.',
       like: [
-        ['the wrong answer to a king'],
-        ['a lord’s promise', 'Well nailed down, with his mark on the lid.'],
-        ['a long prologue', 'You go on to the end because you have paid.'],
+        ['an answer that makes a king angry'],
+        ['a pedlar’s bargain', 'A pedlar nails up the box, and you find out later what you have bought.'],
+        ['a long speech that says nothing', 'You listen to the very end of a long speech, and nothing has been said.'],
       ],
       line: 'Nothing will come of nothing: speak again.', from: 'lr', tags: ['king', 'daughter', 'nothing'],
     },

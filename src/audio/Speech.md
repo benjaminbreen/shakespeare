@@ -21,8 +21,8 @@ The best sources for ordinary talk are phrase books and comedies set among trade
 - *Hath*, *doth*, *saith* and *oweth* are usual but need not be in every line. Printed plays of the 1590s mix them with *has* and *does*.
 - Questions and denials often do without *do*: “Heard you not that?”, “I know not.”
 - *’Tis*, *I’ll*, *that’s*, *there’s*, *what’s* and *who’s* are good. *It’s*, *don’t*, *can’t*, *won’t*, *I’ve* and *you’re* are not.
-- Keep *sir* for where it is needed. Not every line should end in a joke.
-- The meaning must be plain to someone who has never read a play. Leave out a period word that needs a note.
+- Keep *sir* for where it is needed. Few lines should end in a joke, and a joke must be plain at once.
+- The meaning must be plain on one reading to someone who has never read a play. Say the thing itself, with the reason if it needs one. No riddles, no hints at something the player cannot know, and no dry last line that has to be worked out. Leave out a period word that needs a note.
 - A line in a general list must suit any speaker and hearer, and any hour, unless its list says otherwise.
 
 Some words that sound old are later than 1593, among them *pawnbroker*, *playwright*, *gambler*, *moneylender*, *noticed*, *hunched* and *sundown*. *Broker*, *maker of plays*, *gamester*, *usurer*, *marked*, *crooked* and *sunset* will do instead.
@@ -43,7 +43,7 @@ python scripts/speech/corpus.py near 1590 1600 'cloak pawn' 'pawn.{0,40}cloak'
 
 The checker needs the Early English Books text, which is not kept with the game. It prints words found in fewer than six books, and pairs of words never found together. A pair that is never found is a reason to look again and not always a fault. The search does not know that *almanac* is *almanacke*, or that *playhouse* was often two words.
 
-In December 2026 all of the words and 94 in 100 of the pairs were found, in 3,246 books.
+In December 2026 all of the words and 96 in 100 of the pairs were found, in 3,246 books.
 
 ## Voices
 

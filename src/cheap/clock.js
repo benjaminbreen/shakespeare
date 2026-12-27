@@ -29,10 +29,10 @@ const voice = {
     !moving
       ? 'Your pardon, sir! I never saw you there.'
       : s.memory.wrong > 1
-        ? 'Again, Will? Am I your parish post?'
+        ? 'What, again, Will? You ran against me before.'
         : answer[s.humour],
   stir: {
-    sweep: 'Off, you thieves! Leave one crumb for my broom!',
+    sweep: 'Off, you birds! Let me sweep.',
     porter: 'Make a lane there! A lane!',
   },
 }

@@ -141,17 +141,17 @@ const rows = [
 // Rounds cross the street intersections and turn through the same gates
 // as Will. Each stop below has a clear line to the next on the same road.
 export const borough = {
-  ostler: ['Rob', 'Ostler', 'Two bays for London, and a grey for Kent.', 'And for me?', 'The leather of your shoes, sir.'],
+  ostler: ['Rob', 'Ostler', 'Two bays for London, and a grey for Kent.', 'And for me?', 'I have none left, sir. You must walk.'],
   cellarer: ['Ralph','Cellarer','That cask over the door is the least we have.', 'Where are the rest?', 'Below. Go out at the far door, and you come to the palace yard.'],
-  groom: ['Mathew','Groom','There be houses upon the Bridge. They lie all night over the tide.', 'Would not you?', 'I love a floor that stands still.'],
-  rose: ['Dorothy','Seamstress','I have mended a king and half a dozen soldiers.', 'Who pays for the thread?', 'The king, when I can take him.'],
-  gardener: ['Rose','Gardener','We had a good crop of onions.', 'What became of it?', 'The players had need of tears.'],
-  pier: ['Margery','Fish seller','The tide is turned.', 'Can I get over the water?', 'There be steps at Queenhithe, sir, if you have a mind to swim.'],
-  grapes: ['Nicholas','Porter','There is a way through the tavern to the yard.', 'Will they let me pass?', 'Walk as if you had a barrel to fetch.'],
-  hauler: ['Luke','Carrier','They took me for a player once, at the Rose.', 'And gave you a part?', 'Ay, the heavy end of a beam.'],
-  buyer: ['Grace','Market woman','I came for a pennyworth of apples.', 'And now?', 'I have a basket, and no penny.'],
-  bearMan: ['Harry','Waterman','You may smell the bears from the stairs.', 'Can the bears smell you?', 'That is why I keep to the stairs.'],
-  church: ['Ellen','Baker','The bells of St Saviour’s have frighted my horse.', 'Where is he now?', 'In the stable again, eating my dinner.'],
+  groom: ['Mathew','Groom','They that live upon the Bridge hear the water all night.', 'Would you live there?', 'Not I, sir. I should never sleep.'],
+  rose: ['Dorothy','Seamstress','I have mended a king’s robe and six soldiers’ coats for the players.', 'Who pays you for it?', 'Master Henslowe, when he remembers it.'],
+  gardener: ['Rose','Gardener','We had a good crop of onions.', 'What became of it?', 'They are all sold, sir. Every man buys onions now against the sickness.'],
+  pier: ['Margery','Fish seller','The tide is turned.', 'Can I get over the water?', 'Go to the next stairs, sir. There are boats there.'],
+  grapes: ['Nicholas','Porter','There is a way through the tavern to the yard.', 'Will they let me pass?', 'Ay, sir. Every porter goes that way.'],
+  hauler: ['Luke','Carrier','They hired me once at the Rose.', 'For a player?', 'No, sir. To carry a beam.'],
+  buyer: ['Grace','Market woman','I came for a pennyworth of apples.', 'And now?', 'I have bought a whole basket, and have no money left.'],
+  bearMan: ['Harry','Waterman','You may smell the bears from the stairs.', 'Do you ever go to see them?', 'No, sir. One of them broke loose once, and I ran all the way to the water.'],
+  church: ['Ellen','Baker','The bells of St Saviour’s have frighted my horse.', 'Where is he now?', 'In the stable again. I must go and quiet him.'],
 }
 for (const [line, kind, job, seed, humour, route] of [
   ['ostler','porter','sweep',214,'quick',['horses','stable','yard','inn','yard','stable']],
@@ -176,14 +176,14 @@ for (const [line, kind, job, seed, humour, route] of [
 
 // What two of them say when they stop together, line about.
 const pairs = [
-  ['Alice', 'Anne', 'bankside', 'Is the king’s robe come home?', 'The sleeves are.'],
-  ['Alice', 'Anne', 'bankside', 'He would have his doublet let out.', 'Is he grown so fat?', 'No. He bought it of a fat man.'],
+  ['Alice', 'Anne', 'bankside', 'Is the king’s robe come home?', 'Not yet. They have sent me the sleeves to mend.'],
+  ['Alice', 'Anne', 'bankside', 'He would have his doublet let out.', 'Is he grown so fat?', 'No. He bought it of a smaller man.'],
   ['Kit', 'Ned', 'bankside', 'Read me a line.', 'Not for nothing.', 'For ale, then.', 'Done.'],
-  ['Kit', 'Ned', 'bankside', 'When will the Rose open?', 'When God please.', 'And what are you till then?', 'A vagabond, by the statute. It is a good part.'],
-  ['John', 'Simon', 'bankside', 'Any fares?', 'One. He would swim.'],
-  ['John', 'Simon', 'bankside', 'How is trade?', 'Dead men pay no fare.', 'And the living?', 'Are gone into the country.'],
-  ['James', 'Agnes', 'bankside', 'Is my book bound?', 'Your book is. Your bill is not.'],
-  ['Bess', 'Hal', 'bankside', 'The cask by the stairs.', 'Which of them?', 'The full one.', 'There is no full one.', 'There was.'],
+  ['Kit', 'Ned', 'bankside', 'When will the Rose open?', 'When God please.', 'And what will you do till then?', 'I know not. I have no other trade.'],
+  ['John', 'Simon', 'bankside', 'Any fares?', 'One, to Westminster.'],
+  ['John', 'Simon', 'bankside', 'How goeth your trade?', 'Very ill.', 'Are there no fares at all?', 'Few. The gentlemen are all gone into the country.'],
+  ['James', 'Agnes', 'bankside', 'Is my book bound?', 'It is. But you have not paid for the last.'],
+  ['Bess', 'Hal', 'bankside', 'Bring up the cask by the stairs.', 'Which of them?', 'The full one.', 'There is no full one.', 'Then they drank it last night.'],
 ]
 
 // Watermen called for fares with the way they would row.

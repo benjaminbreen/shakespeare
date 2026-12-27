@@ -130,7 +130,7 @@ export const people = [
       ['The empty stool', 'Leave a stool for the dead man. Let no one sit there.'],
       ['A guilty guest', 'Now bring the murderer to supper. Give him that stool.'],
       ['A second serving', 'Bid the boy serve two portions. See how our guest takes it.'],
-      ['No ghost', 'You need no ghost to-night. Save the sheet.'],
+      ['No ghost', 'You need no ghost. The empty stool will fright him enough.'],
     ],
   },
   {
@@ -142,7 +142,7 @@ export const people = [
     lines: [
       ['The penny', 'Give me a penny to turn between my fingers.'],
       ['The prince', 'Now tell me I am made a prince.'],
-      ['A small fortune', 'If I keep the penny, you know what sort of prince I am.'],
+      ['A small fortune', 'If I keep the penny, they will say that I am a miser.'],
       ['The heir', 'There. I give it to the boy who brought the crown.'],
     ],
   },
@@ -153,7 +153,7 @@ export const people = [
     trade: 'Rope seller, 38',
     place: 'Billingsgate',
     lines: [
-      ['Measure', 'A fathom is as long as a sailor’s arms. Which sailor?'],
+      ['Measure', 'A fathom is as long as a man’s two arms stretched out.'],
       ['The knot', 'My father taught me a knot that tells who tied it.'],
       ['The bundle', 'This parcel came to me bound with his knot. He died in May.'],
       ['An apprentice', 'Ay, there was one lad that knew his trick.'],

@@ -490,28 +490,28 @@ export const words = {
     'Fish seller',
     'Two watermen would marry me.',
     'Which will you have?',
-    'He that will go to sea.',
+    'Neither, sir. They both drink.',
   ],
   reader: [
     'Kit',
     'Student',
     'I lent a friend my book, and it is come home with half the leaves.',
     'Where are the rest?',
-    'He liked them.',
+    'His wife kindled the fire with them.',
   ],
   bailiff: [
     'Hugh',
     'Messenger',
     'Know you a fellow called Will?',
     'Five of them.',
-    'Then I am five times worse than I was this morning.',
+    'I have a writ for one of them, and they did not tell me his other name.',
   ],
   apprentice: [
     'Tom',
     'Apprentice',
     'My master hath sent me for a parcel.',
     'And where is it?',
-    'On the other side of the river, where he saith I was born to be.',
+    'On the other side of the river. I must find the penny for the boat myself.',
   ],
   clerk: [
     'James',
@@ -532,7 +532,7 @@ export const words = {
     'Bookbinder',
     'I stitched up a book of plays once.',
     'What plays?',
-    'Ask me what colour the leather was.',
+    'I know not, sir. I never look within them.',
   ],
   player: [
     'Ned',
@@ -572,9 +572,9 @@ export const words = {
   stair: [
     'Simon',
     'Waterman',
-    'If you seek the Bridge, the waterman can bring you nearer.',
-    'Where doth he land?',
-    'At the very end of the wooden pier.',
+    'If you seek the Bridge, I can bring you nearer by water.',
+    'Where do you land?',
+    'At the end of the wooden pier.',
   ],
 }
 function speak(m, reply = false) {

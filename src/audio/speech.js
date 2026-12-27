@@ -73,8 +73,9 @@ export function sampleVoice(out, samples, line, amount, pan = 0, rate = 1, delay
 
 // `read(line, actor)` finds a recorded reading of the line, if the spoken
 // voices are on, and `readings` plays it (reading.js). The old calls are used
-// where there is none.
-export function callers(ctx, samples, out, scene, log, read = () => '', readings = null) {
+// where there is none. `aloud()` is false when the voices are turned off, and
+// then nothing is said.
+export function callers(ctx, samples, out, scene, log, read = () => '', readings = null, aloud = () => true) {
   let current, priority = 0, due = 0, quietUntil = 0
   const recent = new Map()
   function stop() {
@@ -84,6 +85,7 @@ export function callers(ctx, samples, out, scene, log, read = () => '', readings
     due = priority = 0
   }
   function say(actor, line, rank = 1) {
+    if (!aloud()) return
     const id = actor && read(line, actor)
     if (!id && (!samples.calls || !Object.hasOwn(calls, line))) return
     const now = ctx.currentTime

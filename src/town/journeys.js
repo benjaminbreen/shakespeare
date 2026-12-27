@@ -20,7 +20,7 @@ const rounds = [
     home: toWorld(109, 12), pitch: waymarks.get('city.start').point, leave: 540, back: 947, pace: 1.24,
     lines: ['The silk is for Cheap. Pray God it keep dry over the Bridge.',
       'Feel how light it is. Now guess what it cost me.',
-      'If the boy hath left the shop unbarred in Clink Street, I shall hear of it soon enough.'],
+      'I left the boy to mind the shop in Clink Street. I hope that he hath barred the door.'],
   },
   {
     key: 'alys', name: 'Alys Parr', title: 'Fruit seller', kind: 'woman', job: 'apple',
@@ -33,15 +33,15 @@ const rounds = [
     key: 'barnard', name: 'Barnard Rowe', title: 'Carrier', kind: 'porter', job: 'carrier',
     home: [-164.5, -5], pitch: toAtlas('edge', 0, 4), leave: 489, back: 776, pace: 1.45,
     lines: ['Letters for a weaver in Spital Fields. I cannot stay for a pot.',
-      'He reads every line twice, and speaks his answer to the wall.',
-      'Back to Eastcheap with his answer. If I run, I may overtake my dinner.'],
+      'The weaver would have me stay while he writes his answer.',
+      'Back to Eastcheap with his answer. I have had no dinner yet.'],
   },
   {
     key: 'joice', name: 'Joice Peck', title: 'Baker', kind: 'woman', job: 'bread',
     home: waymarks.get('bank.roseYard').point, pitch: waymarks.get('city.cornhill').point, leave: 417, back: 709, pace: 1.32,
     lines: ['All the way from Maiden Lane, and warm yet beneath the cloth.',
-      'A loaf for the prentice makes a dinner for the pigeons.',
-      'I’ll over the Bridge. A boat would eat half my gain.'],
+      'The prentices buy of me at noon. I have but six loaves left.',
+      'I go home by the Bridge, sir. A boat would cost me a penny.'],
   },
 ]
 

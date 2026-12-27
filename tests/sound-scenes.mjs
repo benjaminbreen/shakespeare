@@ -34,7 +34,7 @@ async function enter(place) {
       }
     }
   })
-  await p.goto(pathToFileURL('release/Shakespeare in Trouble.html').href + '?check&place=' + place)
+  await p.goto(pathToFileURL('release/Shakespeare in Trouble.html').href + '?check&set=interface.voices=true&place=' + place)
   await p.evaluate(() => step(3))
   await p.keyboard.press('m')
   await p.waitForFunction(() => soundCheck().samples.length === 5, null, { polling: 100 })

@@ -121,11 +121,11 @@ export function* openHouseSteps(district, game) {
   }
   const scene = () => (!windsor ? 'seal' : clock.minutes >= octoberEvening ? 'answer' : 'bed')
   const words = {
-    seal: ['He paid you to burn the letter.', 'I burnt the seal.'],
-    answer: ['She said that Mr Bacon might have the place.', 'She said that my lord might ask again.'],
+    seal: ['He paid you to burn the letter.', 'I burnt another in the place of it. I have his letter yet.'],
+    answer: ['The Queen said that Mr Bacon might have the place.', 'No. She said that my lord might ask for it again.'],
     bed: ['You told him that you lay with my lord.', 'So I did. I lay across his door.'],
-    work: ['A little more rosemary.', 'A little less company.'],
-    court: ['There is a man behind you.', 'Then we are three for a game at cards.'],
+    work: ['A little more rosemary.', 'It is enough. You may go down.'],
+    court: ['There is a man behind you.', 'Then say no more till he is gone.'],
   }
   function keep(g, key, index) {
     const part = key + '-' + index

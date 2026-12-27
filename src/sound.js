@@ -118,7 +118,7 @@ function* init() {
   yield
   readings = reading(ctx, channels.speech, closet(ctx, channels.speech), scene)
   yield
-  voicesInTown = callers(ctx, samples, channels.speech, scene, log, (line, actor) => voicesOn() && readings.find(line, { who: actor }), readings)
+  voicesInTown = callers(ctx, samples, channels.speech, scene, log, (line, actor) => readings.find(line, { who: actor }), readings, voicesOn)
   chatter = crowd(ctx, samples, channels.speech)
   yield
   score = musicians(ctx, channels.music, samples)
@@ -283,7 +283,10 @@ export function wireMixer(panel) {
   panel.querySelector('#mixVoices').onchange = (e) => {
     settings.set('interface.voices', e.target.checked)
     if (e.target.checked && !enabled) toggleSound()
-    if (!e.target.checked) stopReading()
+    if (!e.target.checked) {
+      stopReading()
+      voicesInTown?.stop()
+    }
   }
   panel.querySelector('#nextAir').onclick = () => {
     if (!enabled && !toggleSound()) return

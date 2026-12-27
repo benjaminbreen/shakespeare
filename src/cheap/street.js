@@ -394,7 +394,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
             mem.wrong++
             speak(
               s,
-              'Search me, then. As empty as a church of a wet Monday. I shall remember you.',
+              'Search me, then. I have no purse here. I shall remember you.',
               [],
               'singing',
             )
@@ -443,7 +443,7 @@ export function street(place, actor, shadow, wardrobe, book, ui, preparedMarket)
             ? 'God bless you, Will. I shall keep my place.'
             : choice === 'move'
               ? 'At last, a clear way to my counter.'
-              : 'I have the very dish for it.'
+              : 'She may stand half the way, then. I am content.'
       speak(s, response, [], 'fruit')
     }
     const welcome = mem.wrong

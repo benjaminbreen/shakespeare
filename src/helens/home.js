@@ -11,7 +11,7 @@ const annals =
   'https://upload.wikimedia.org/wikipedia/commons/4/4b/The_annals_of_St._Helen%27s%2C_Bishopsgate%2C_London_%28IA_annalsofsthelens00coxj%29.pdf#page='
 const order = annals + '155'
 const voices = {
-  pump: ['Nan', 'At the pump', 'The handle will mind you, if you mind it first.'],
+  pump: ['Nan', 'At the pump', 'The handle is stiff, sir. You must lean upon it.'],
   keys: [
     'Giles',
     'A keeper of keys',
@@ -20,14 +20,14 @@ const voices = {
   book: [
     'Hugh',
     'A parish clerk',
-    'When you have done with your pen, master, lend it me. I have more names than ink.',
+    'When you have done with your pen, master, lend it me. I have eleven burials to write in the book.',
   ],
-  cloth: ['Alice', 'A laundress', 'He would hang me for hanging a sheet.'],
-  errand: ['Simon', 'A porter', 'North to the fields empty, and south to the river bent double.'],
-  silk: ['Judith', 'A mercer’s maid', 'My mistress buys by the yard, and pays me by the inch.'],
-  pack: ['Rob', 'A carrier', 'You may know a gentleman by how little he can carry.'],
-  bill: ['Walter', 'At Crosby Place', 'A man might dine in that window, and never know it rained.'],
-  note: ['Isabel', 'A neighbour', 'My sister hath a chamber to let too. It hath a very fair prospect of the wall.'],
+  cloth: ['Alice', 'A laundress', 'I hung out one sheet to dry, and he saith that I shall lose him his garden.'],
+  errand: ['Simon', 'A porter', 'I go north to the fields with nothing, sir, and come back to the river with a full load.'],
+  silk: ['Judith', 'A mercer’s maid', 'My mistress buys silk by the yard, and she hath not paid me since midsummer.'],
+  pack: ['Rob', 'A carrier', 'This is a gentleman’s trunk, sir. He told me that it was light.'],
+  bill: ['Walter', 'At Crosby Place', 'That window is bigger than my whole chamber. They dine within it.'],
+  note: ['Isabel', 'A neighbour', 'My sister hath a chamber to let too, sir. It is dark, but it is cheap.'],
   key: [
     'Edmund',
     'A serving man',

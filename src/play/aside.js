@@ -5,29 +5,29 @@ import { deskNoise, readAloud } from '../sound.js'
 
 const exchanges = {
   letter: [
-    ['The seal is whole.', 'I know. I lent him the very knife that lifted it.'],
-    ['I know that hand.', 'You should. You taught it to write another name.'],
-    ['I have my pardon here.', 'Then pray the hangman can read.'],
+    ['The seal is whole.', 'Then he hath not read it.'],
+    ['I know that hand.', 'It is my brother’s. He writes for money.'],
+    ['I have my pardon here.', 'Then carry it to the sheriff before they hang you.'],
   ],
   book: [
-    ['I die on the first page.', 'Keep thy beard on. Thou art the judge in the next act.'],
+    ['I die on the first page.', 'Ay, but thou art the judge in the next act.'],
     ['My king has but one line.', 'Ay, but all the company must kneel to hear it.'],
     ['He hath cut out the ghost.', 'Then who will tell the widow where the money is?'],
   ],
   ring: [
-    ['My mother was buried in this ring.', 'Then a good morrow to the sexton.'],
-    ['Shall I put it on?', 'Stay till the bells have done tolling for the first wife.'],
-    ['See how the stone catches the light.', 'Turn it over. There is his name.'],
+    ['This was my mother’s ring.', 'Do not sell it, then.'],
+    ['Shall I put it on?', 'Not till we are married.'],
+    ['There is a name cut within the ring.', 'It is my first husband’s.'],
   ],
   silk: [
-    ['I cut it from his sleeve.', 'Better the sleeve than what was in it.'],
-    ['This little rag was once a queen’s.', 'I saw her play the butcher yesterday.'],
-    ['Know you this silk?', 'I know the stitch. My wife did it for her lover.'],
+    ['He tore this from his own sleeve, and gave it me.', 'Then he loves you.'],
+    ['They say that this was once the Queen’s.', 'The broker says so of every thing he sells.'],
+    ['Know you this silk?', 'I know the stitch. It is my wife’s work.'],
   ],
   purse: [
-    ['It was a full purse when he died.', 'He had a great many friends about his bed.'],
-    ['Feel how heavy.', 'He pays the players twice, in lead and in promises.'],
-    ['My father left me every penny here.', 'A light burden for so young a back.'],
+    ['It was a full purse when he died.', 'Who had it before you?'],
+    ['Feel how heavy.', 'Put it away. There are thieves here.'],
+    ['My father left me every penny here.', 'Then do not spend it all in one night.'],
   ],
 }
 

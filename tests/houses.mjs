@@ -242,7 +242,7 @@ try {
   await move(-23.55, -6.25, Math.PI / 2, 0.08)
   await use(/write/)
   const kept = await page.locator('#overheard').textContent()
-  assert.match(kept, /I burnt the seal/)
+  assert.match(kept, /I burnt another in the place of it/)
   assert.match(kept, /Bacon/)
   await shot('desk')
   for (const [title, place, x] of [

@@ -197,10 +197,10 @@ export function commissions(game, state, store) {
               () =>
                 finish(
                   'sold',
-                  'Your friend counts the money. You should count the watchman’s steps. He turns ever at the chimney.',
+                  'I thank you. Now hear this. The watchman walks the gallery, and turns ever at the chimney.',
                 ),
             ],
-            ['Refuse', () => speak('Your discretion will grow very dear to you.')],
+            ['Refuse', () => speak('You are an honest fool. You might have had money for it.')],
           ],
         )
         return
@@ -208,7 +208,7 @@ export function commissions(game, state, store) {
       if (who.id === target.id) {
         if (type === 'word') {
           const answers = [
-            [password[1], () => finish('kept', target.reply + ' Give my name at the stair.')],
+            [password[1], () => finish('kept', 'That is the right answer. Give my name at the stair.')],
             [
               password[2],
               () => finish('lost', 'That is not the answer. I shall not trust you with the next word.'),
@@ -219,7 +219,7 @@ export function commissions(game, state, store) {
           speak('What hath ' + first(source) + ' sent me?', [
             [
               'Hand over ' + source.item,
-              () => finish('kept', source.reply + ' Say I sent you, if the usher asks.'),
+              () => finish('kept', 'I have looked for this. I thank you. Say I sent you, if the usher asks.'),
             ],
           ])
         } else {
@@ -245,7 +245,7 @@ export function commissions(game, state, store) {
               () =>
                 finish(
                   'kept',
-                  'I know that tongue. I should know it in the dark. Give my name at the stair.',
+                  'Those are the very words. I thank you. Give my name at the stair.',
                 ),
             ],
           ])

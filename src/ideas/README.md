@@ -48,9 +48,10 @@ Some talks belong to a place, and are marked `by`. The pump at St Helen’s, the
 
 1. Add the subject to `looks.js` or the talk to `talks.js`.
 2. A line given as Shakespeare’s needs its passage in `tests/world/ideas-sources.json`, under the short name of the play.
-3. Take a picture of the close view by day and at night, and read the words against it.
-4. Run `node tests/world/ideas.mjs`.
-5. To have it spoken, see `scripts/audio/README.md`. Until then it is only shown.
+3. Say plainly what is seen and why. The detail and each answer must make sense on one reading, without knowing the play the line comes from. The answer stands alone once it is picked, so make it a full sentence.
+4. Take a picture of the close view by day and at night, and read the words against it.
+5. Run `node tests/world/ideas.mjs`.
+6. To have it spoken, see `scripts/audio/README.md`. Until then it is only shown.
 
 ## What is invented
 

@@ -8,9 +8,9 @@ const characters = [
     'Laundress',
     'maid',
     31,
-    'I know a man by his cuffs a week before I know his face.',
+    'I wash for all this side of the house. I know every man by his cuffs.',
     'a cuff worked with black silk',
-    'There was a kiss in the starch. It came out with the rest.',
+    'It came to me in the wash, sir. No man here wears such a cuff, and yet a lady hath asked me for it twice.',
   ],
   [
     'saul',
@@ -18,9 +18,9 @@ const characters = [
     'Groom of the chamber',
     'servant',
     48,
-    'Mind the rushes. I found a spur in them, and the horse is yet to seek.',
+    'Mind the rushes, sir. Somebody hath lost a spur in them, and I must find it.',
     'a silver spur',
-    'The fellow went home with one heel a gentleman and the other a beggar.',
+    'I found it in the Presence Chamber, sir. No man should come there in his spurs.',
   ],
   [
     'margery',
@@ -28,9 +28,9 @@ const characters = [
     'Keeper of the napery',
     'maid',
     56,
-    'Two cloths go up, and one comes down. I shall lay the table next upon my apron.',
+    'Two cloths went up this morning, and one is come down. They will say that I lost it.',
     'a napkin marked with a lark',
-    'My bird is come home to me, with a gravy stain for a shadow.',
+    'It is my mark, sir, the lark. I took it out of a gentleman’s sleeve, and he could not tell me how it came there.',
   ],
   [
     'finch',
@@ -38,9 +38,9 @@ const characters = [
     'Messenger of the chamber',
     'servant',
     25,
-    'I sleep very soundly on horseback. It is the bed that shakes me.',
+    'I have ridden from London twice this week, and I have hardly slept.',
     'a packet still damp from the road',
-    'A dry letter is a wonder. Mine have all crossed a river in my hat.',
+    'It is wet because my horse fell in the river, sir. One of the letters is spoiled, and I have told no man.',
   ],
   [
     'tobias',
@@ -48,9 +48,9 @@ const characters = [
     'Yeoman of the Guard',
     'guard',
     42,
-    'Keep the stair clear. I must see the feet of every man that comes up it.',
+    'Keep the stair clear. I must see every man that comes up it.',
     'a buckle from the stair',
-    'If his shoe came up the stair alone, let the shoe be examined.',
+    'It came off a man’s shoe in the night, sir, and no man should have been upon that stair.',
   ],
   [
     'bess',
@@ -58,9 +58,9 @@ const characters = [
     'A cook’s widow',
     'maid',
     37,
-    'My husband left me three knives and a debt. I have sharpened all four.',
+    'My husband was a cook here. He left me three knives and a debt.',
     'a little knife in a green sheath',
-    'They bought his knives at a fair price. For his wit they would give nothing.',
+    'It was my husband’s. They bought the rest of his knives of me for half of what they were worth.',
   ],
   [
     'silas',
@@ -68,9 +68,9 @@ const characters = [
     'Soldier lately from Flushing',
     'soldier',
     29,
-    'At the siege we were ever to be paid next Friday. Here they have put off Friday.',
+    'At Flushing they told us that we should be paid on Friday. They tell me the same here.',
     'a folded reckoning of wages',
-    'They have paid me in full, if you reckon promises by the pound.',
+    'It says that they owe me eleven pounds, sir. I have had two.',
   ],
   [
     'anselm',
@@ -78,9 +78,9 @@ const characters = [
     'Serjeant of a company',
     'soldier',
     51,
-    'You may know my men. They have patches where their badges should be.',
+    'You may know my men by their coats, sir. They are all patches.',
     'a muster roll with a torn corner',
-    'There were six more men upon the roll than in the boat. Those six had full pay.',
+    'There are six more names upon the roll than there are men in the company. The captain hath had their pay.',
   ],
   [
     'joyce',
@@ -88,9 +88,9 @@ const characters = [
     'Gentlewoman of the chamber',
     'lady',
     43,
-    'She hath asked twice for a pen. If she ask a third time, somebody must leave the Court.',
+    'The Queen hath asked for a pen. She is writing, and no man may go in to her.',
     'a pen cut for a very small hand',
-    'She struck out a king with one stroke. A small pen will do it.',
+    'It is the Queen’s own pen, sir. She hath struck out a whole leaf with it, and will not say why.',
   ],
   [
     'helen',
@@ -98,9 +98,9 @@ const characters = [
     'Maid of honour',
     'lady',
     19,
-    'At home I had one looking-glass. Here I have twenty, and they can all talk.',
+    'At home I had one looking-glass. Here there are twenty, and every body looks at me.',
     'a glove perfumed with amber',
-    'The glove is mine. The letter in the thumb was there when I bought it.',
+    'The glove is mine, sir, but not the letter in the thumb. It was there when I bought it.',
   ],
   [
     'isabel',
@@ -108,9 +108,9 @@ const characters = [
     'A lady in waiting',
     'lady',
     33,
-    'You may have my place by the window if you will bear the draught and the questions.',
+    'You may stand by the window, sir, if you do not mind the cold.',
     'a little case of pins',
-    'I sat between two enemies, and was prayed to pin their sleeves together.',
+    'Two ladies quarrelled, sir, and the one tore the other’s sleeve. I pinned it up before the Queen came in.',
   ],
   [
     'greville',
@@ -118,9 +118,9 @@ const characters = [
     'A gentleman usher',
     'courtier',
     47,
-    'I keep the door. My poor brother hath been six weeks on the wrong side of it.',
+    'I keep the door here. My own brother hath waited six weeks without, and I may not let him in.',
     'a petition folded into quarters',
-    'The door will open to a better coat. My brother hath sent for one.',
+    'It is my brother’s petition. I have had it these six weeks, and I dare not give it in.',
   ],
   [
     'george',
@@ -128,9 +128,9 @@ const characters = [
     'A suitor for office',
     'courtier',
     26,
-    'I pray you, look. Did he put my paper in his sleeve, or did he give it you again?',
+    'I pray you, sir, did he read my paper, or did he put it in his sleeve?',
     'a fair copy of a suit',
-    'I wrote my own commendation, and yet I could scarce fill half the leaf.',
+    'I wrote it myself, sir. I have set down that I speak Italian, and I do not.',
   ],
   [
     'kit',
@@ -138,9 +138,9 @@ const characters = [
     'A clerk of the signet',
     'courtier',
     35,
-    'No sand upon that sheet. It goes away wet. I am commanded to make haste slowly.',
+    'Have a care, sir. The ink is not dry, and it must go to the seal this hour.',
     'a leaf pricked for a seal',
-    'There is room beneath the name for one lie more, in a small hand.',
+    'They have left a space beneath the name. Any man might have written there what he would.',
   ],
   [
     'ruth',
@@ -150,7 +150,7 @@ const characters = [
     23,
     'My father has a new air. I shall whistle it once, and you must swear you never heard it.',
     'a part for a treble voice',
-    'The song has four parts. Three are to be sung and the fourth denied.',
+    'It is the treble of my father’s new song, sir. Another man hath put his own name to it.',
   ],
   [
     'jude',
@@ -158,9 +158,9 @@ const characters = [
     'Turnbroach',
     'servant',
     18,
-    'You may tell the hour by my cheek. At eleven it is roasted on both sides.',
+    'I turn the spit, sir. The one side of my face is burnt already.',
     'a kitchen tally split down the middle',
-    'The goose is for the board, and the dripping for the boy. That is the law here.',
+    'The cook hath the other half of it, sir. His half saith nine geese, and mine saith seven.',
   ],
 ]
 export const authored = Object.fromEntries(
@@ -373,12 +373,12 @@ function visitor(role, post, seed) {
     'Clay',
   ])
   const [trade, line] = {
-    lady: ['A lady of the Presence', 'A woman may learn much here, by being bid to wait.'],
+    lady: ['A lady of the Presence', 'I have stood here since dinner, and the Queen is not come.'],
     courtier: ['Gentleman in waiting', 'Your hat, sir. There is a cloth of estate in this room.'],
-    soldier: ['A soldier with a petition', 'My captain knows my worth. I would he might tell it to the paymaster.'],
+    soldier: ['A soldier with a petition', 'My captain speaks well of me, sir, but I have had no pay.'],
     guard: ['Yeoman on duty', 'The chamber beyond is kept for better company.'],
     servant: ['A groom on duty', 'I have worn the heel off one shoe to-day.'],
-    maid: ['A woman of the wardrobe', 'I can pick out my stitches in a room full of gowns.'],
+    maid: ['A woman of the wardrobe', 'I made two of these gowns, sir. I can tell my own stitches.'],
   }[role]
   return {
     id: 'visitor-' + post + '-' + seed,
@@ -390,7 +390,7 @@ function visitor(role, post, seed) {
     seed,
     details: { outdoor: post === 'gate' || post === 'stable', age: 20 + Math.floor(r() * 30) },
     item: 'a folded bill',
-    reply: 'It bears no name. By that I know it for mine.',
+    reply: 'It is a bill for candles, sir, and they have paid it twice.',
   }
 }
 export function roster(service, seed, commission) {

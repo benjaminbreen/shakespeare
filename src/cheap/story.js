@@ -208,10 +208,10 @@ export function story(town, announce) {
     const who = choice === 'stay' ? Miles : Joan
     const line =
       choice === 'move'
-        ? 'Come, basket. We are banished ten feet.'
+        ? 'Well, I will remove. But no body will see my apples there.'
         : choice === 'stay'
-          ? 'Very well. Who’ll buy a silver dish for an apple?'
-          : 'He that buys my apples shall have a look at your silver!'
+          ? 'Very well, let her stay. But keep her basket from my door.'
+          : 'I thank you, Will. I will stand half the way from his door.'
     speak(who, line, 'fruit', choice === 'move' ? 'scold' : 'laugh', 4.6, 5, who === Miles ? Joan : Miles)
     if (choice === 'share') {
       order(Miles, point(-3.53, -4.68), Joan, 'work', t + 32)
