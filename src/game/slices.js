@@ -26,7 +26,7 @@ function pause() {
 // The longest single step, and the slices taken, for the checks.
 export const loading = { longest: 0, slices: 0, ms: 0, long: [] }
 
-async function sliced(job) {
+async function sliced(job, between) {
   const began = performance.now()
   let since = began, last = began, value
   for (let n = 0; ; n++) {
@@ -46,14 +46,32 @@ async function sliced(job) {
       last = now
       continue
     }
+    between?.()
     loading.slices++
     since = last = performance.now()
   }
 }
 
-export function drive(job) {
+// Is the game being built in slices, before its first frame? What the first
+// frame can do without may then be left for later.
+export const opening = () => !!loading.slices && !loading.done
+
+// Such work, a generator each. It is done while the title is up and nothing
+// behind it moves, or before the first frame if the player has not waited there.
+const jobs = []
+export const later = (make) => void jobs.push(make())
+export function* allLater() {
+  while (jobs.length) yield* jobs.shift()
+}
+export function catchUp(ms) {
+  const until = performance.now() + ms
+  while (jobs.length && performance.now() < until) if (jobs[0].next().done) jobs.shift()
+}
+
+// `between` is called in each break.
+export function drive(job, between) {
   if (atOnce) return finishBuild(job)
   window.loading = loading
   // An error part way reaches the page's own handler, which says so.
-  sliced(job).catch((error) => setTimeout(() => { throw error }))
+  sliced(job, between).catch((error) => setTimeout(() => { throw error }))
 }

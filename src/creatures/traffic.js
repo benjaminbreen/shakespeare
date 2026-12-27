@@ -6,6 +6,7 @@ import * as T from 'three'
 import { herd } from './rig.js'
 import { horseSteps, horseKind, rider, bridle } from './horse.js'
 import { finishBuild } from '../world/build.js'
+import { opening, later } from '../game/slices.js'
 import { cart as buildCart, loads } from './cart.js'
 import { cartHarness, packHarness, ridingHarness } from './harness.js'
 import { leaderSteps } from './carter.js'
@@ -114,12 +115,20 @@ export function* prepareTraffic(root, plan) {
   const teams = []
   const counts = plan.teams || { cart: 4, pack: 2 }
   let n = 0
-  let ready = false
+  let ready = false, gone = false
   try {
     for (const kind of ['cart', 'pack', 'rider']) for (let i = 0; i < counts[kind]; i++) {
       const team = makeTeam(kind, ++n)
       teams.push(team)
-      yield* dress(team)
+      // A team is a horse, a load and a carter, a fifth of a second's work. As
+      // the game opens they wait, and are dressed while the title is up, or as
+      // one takes its place (show).
+      if (opening()) {
+        team.dirty = true
+        later(function* () {
+          while (!gone && team.dirty && team.state === 'off') yield advance(team)
+        })
+      } else yield* dress(team)
       yield
     }
     ready = true
@@ -221,11 +230,16 @@ export function* prepareTraffic(root, plan) {
     t.man.dispose()
     t.mesh = null
   }
+  // One step of dressing a team that is off the street.
+  function advance(t) {
+    t.build ??= dress(t)
+    if (t.build.next().done) t.build = null
+  }
   // A team may travel while hidden. Replant its feet when it returns.
   function show(t, on) {
     if (!t.mesh && !on) return
-    if (on && t.build) {
-      finishBuild(t.build)
+    if (on && (t.build || !t.mesh)) {
+      finishBuild((t.build ??= dress(t)))
       t.build = null
     }
     if (on) t.fresh = true
@@ -577,17 +591,19 @@ export function* prepareTraffic(root, plan) {
           route.next = t + 3
           continue
         }
-        const free = teams.filter((q) => q.state === 'off' && (route.kind === 'any' || q.kind === route.kind || route.kinds?.includes(q.kind)))
+        const free = teams.filter((q) => q.state === 'off' && q.uses && (route.kind === 'any' || q.kind === route.kind || route.kinds?.includes(q.kind)))
         if (free.length) launch(free[floor(r() * free.length)], route)
+        // All of them still undressed, just after the opening.
+        else if (teams.some((q) => q.state === 'off' && !q.uses)) {
+          route.next = t + 1
+          continue
+        }
         const [lo, hi] = route.every || [30, 70]
         route.next = t + (lo + r() * (hi - lo)) / rate
       }
       // Replace retired teams in stages while they are off the street.
       const stale = teams.find((q) => q.dirty && q.state === 'off')
-      if (stale) {
-        stale.build ??= dress(stale)
-        if (stale.build.next().done) stale.build = null
-      }
+      if (stale) advance(stale)
       const crowd = sim ? sim.people : people
       extra = plan.extra ? plan.extra() : []
       movers.length = 0
@@ -784,6 +800,7 @@ export function* prepareTraffic(root, plan) {
       launch(teams[i], routes[routeIndex], s)
     },
     dispose() {
+      gone = true
       for (const t of teams) {
         t.build?.return()
         undress(t)

@@ -3,7 +3,7 @@
 // game/session.js.
 import { startStage, startSky, startHearing, drawHud } from './game/stage.js'
 import { startWill, shadeWill } from './game/player.js'
-import { startTravel } from './game/travel.js'
+import { startTravel, bound } from './game/travel.js'
 import { params } from './game/session.js'
 import { startInput } from './game/input.js'
 import { startPointer } from './game/pointer.js'
@@ -12,18 +12,22 @@ import { startLoop, rehearsal } from './game/loop.js'
 import { startRooms } from './game/house-life.js'
 import { startSettings, resume } from './game/panels.js'
 import { startWriting } from './game/writing.js'
-import { startFront } from './game/front.js'
+import { startFront, streetBuilt, paused } from './game/front.js'
+import { prepareSound } from './sound.js'
 import { startHud } from './game/hud.js'
 import { startMap } from './game/map.js'
-import { openBankside, buildBankside, buildWherry, finishBankside } from './places/bankside.js'
+import { bank, openBankside, buildBankside, buildWherry, finishBankside } from './places/bankside.js'
 import { prepareAtlas } from './london/undergrowth-atlas.js'
 import { prepareStocks } from './places/craft.js'
-import { drive, atOnce } from './game/slices.js'
-import { warmUp, cutClothes } from './game/warm.js'
+import { drive, atOnce, allLater } from './game/slices.js'
+import { warmUp, cutClothes, lookAhead, workAhead } from './game/warm.js'
 
 // Built in order, in slices (game/slices.js). Each `yield` is a place where
 // the page may draw and answer before the next part.
 function* boot() {
+  // The title screen, over a still picture until the street is there.
+  startFront()
+  yield
   // The canvas, scene, camera and renderer. Bankside's group goes into the
   // scene before the sky and its buildings after, so that everything is
   // made in the same order as before.
@@ -37,6 +41,8 @@ function* boot() {
   yield* prepareAtlas()
   yield
   startSky()
+  const inn = bound() === 'bank'
+  if (!atOnce && !inn) lookAhead(bank.root)
   yield
   yield* buildBankside()
   // Will, the wherry and its ferryman, Will's shadow, then the people of Bankside.
@@ -47,6 +53,7 @@ function* boot() {
   shadeWill()
   yield
   finishBankside()
+  if (!atOnce && inn) lookAhead()
   startHearing()
   yield
   // The first place: Bankside, a fitting, or the walk the address names.
@@ -66,10 +73,13 @@ function* boot() {
   startSettings()
   resume()
   startWriting()
-  // The title screen, over the street drawn behind it.
-  startFront()
+  streetBuilt()
   yield
-  if (!atOnce) yield* warmUp(rehearsal)
+  if (!atOnce) {
+    yield* prepareSound()
+    if (!paused()) yield* allLater()
+    yield* warmUp(rehearsal)
+  }
   startLoop()
 }
-drive(boot())
+drive(boot(), workAhead)

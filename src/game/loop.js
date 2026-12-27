@@ -7,7 +7,8 @@ import { cam, draw, lite, pace, refit } from './stage.js'
 import { inRoom, walk, pose } from './player.js'
 import { camera } from './camera.js'
 import { voice, say, inRose } from './panels.js'
-import { paused } from './front.js'
+import { catchUp } from './slices.js'
+import { paused, streetShown } from './front.js'
 import { afterFrame } from './warm.js'
 import { photographsPending } from '../world/photographs.js'
 import { nearby } from './interact.js'
@@ -78,6 +79,7 @@ function render(now) {
   // street is drawn once, and again if the window changes size.
   if (paused() && G.ready) {
     last = 0
+    catchUp(10)
     sound()
     if ((!held || G.repaintBook) && !window.skipDrawing)
       picture(0)
@@ -177,6 +179,9 @@ function render(now) {
   finishRooms(dt)
   // Whose shadows the lanterns throw.
   shadows(G.ride ? null : G.will.root.position, 1.72, G.town.onStreet)
+  // Only what comes before the drawing is surely the page's own work. A call to
+  // draw waits its turn when the card is behind.
+  worked = performance.now() - began
   if (!params.has('check') || !window.skipDrawing)
     picture(dt)
   afterFrame()
@@ -184,10 +189,8 @@ function render(now) {
   if (!G.ready && ++frames >= 2 && !photographsPending()) {
     G.ready = true
     $('start').style.opacity = '0'
-    // The menu has the title too, so the loading one does not fade over it.
-    if (paused()) $('start').firstElementChild.hidden = true
+    streetShown()
   }
-  worked = performance.now() - began
   requestAnimationFrame(render)
 }
 

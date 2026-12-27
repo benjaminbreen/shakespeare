@@ -53,13 +53,19 @@ A `for` loop in any shader slows the whole program on a Mac in Chrome, even wher
 
 [still.js](still.js) changes how three places objects. An object that has not moved since the last frame, and whose parents have not, is not worked out again. Nothing needs to be marked as still. Code that writes to an object's `matrix` directly must set `matrixAutoUpdate = false`, as three already asks.
 
-[warm.js](../game/warm.js) builds shaders before the first frame. It goes through one frame without drawing it, notes every shader asked for, and has the graphics driver build them on its own threads. After that, anything that needs a new shader is left out of the picture for the few frames until it is ready. `window.loading.shaders` gives the number built, the number waiting and the longest wait in milliseconds.
+The title opens as soon as the page has its script, over a still picture of Cheapside, and the town is built behind it ([front.js](../game/front.js)). `node scripts/surfaces/opening.mjs` takes that picture again. If the player presses Begin early, the picture stays until the street is ready. Work that the first frame can do without goes to `later` in [slices.js](../game/slices.js) and is done while the title is up. The carts and horses are dressed that way.
+
+Nearly every surface of a building has the same material, `walls` in [skins.js](../places/skins.js), so a house is mostly one draw. Each vertex carries the number of its skin: plaster, stone, brick, wood and so on. A bin is joined to the others only if it still has the stock material, so a builder that changes one keeps it apart. To add a skin, give it a number there and a branch in the shader.
+
+[warm.js](../game/warm.js) builds shaders before the first frame. While the town is being built it takes the materials made so far, asks for their programs and draws one triangle with each. Before the first frame it goes through one frame without drawing it, notes every shader asked for, and has the graphics driver build them on its own threads. After that, anything that needs a new shader is left out of the picture for the few frames until it is ready. `window.loading.shaders` gives the number built, the number waiting and the longest wait in milliseconds.
 
 The game also waits for the crowd's clothes before its first frame. They are cut in a worker. The single-file page carries the worker's code as text, because a page opened from a file cannot load one from beside it.
 
 Solid things are drawn in five bands by distance, nearest first, so less is drawn and then covered (`setOpaqueSort` in [stage.js](../game/stage.js)).
 
 The player’s view keeps depth the other way round, in floating point ([true-depth.js](true-depth.js)), so timbers and windows across the river do not flicker against their walls. A shader in the main scene that writes its own `gl_Position.z` takes `farPlane` or `atLens` from there. The mirror of the river is cut off at the waterline (`clipBelow` in [river.js](../river.js)).
+
+[budget.js](budget.js) keeps the pace by drawing fewer pixels, and only when the graphics card is what is slow. On a screen with more pixels than the picture is given, a card with room to spare is tried at more. Cards known by name to be quick also have four samples to an edge and a sun shadow of 4096 pixels.
 
 ## Checks
 

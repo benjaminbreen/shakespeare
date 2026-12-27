@@ -12,6 +12,7 @@
 //   resume()        the player goes back to the street
 //   reload()        start the page again after a load or a new game
 //   settings()      open the settings menu
+//   ready()         is the street built yet. Settings wait until it is.
 // While it is open it takes the keyboard. The host hides its own prompts
 // and stops Will from walking by asking active().
 import css from './title.css?raw'
@@ -63,7 +64,7 @@ export function title(host) {
         asked === 'new' ? 'The game in play is kept under Saved games.' : '',
       ) +
       choice('saves', 'Saved games', save.kept().length ? String(save.kept().length) : '') +
-      choice('settings', 'Settings') +
+      choice('settings', 'Settings', '', host.ready?.() === false ? ' disabled' : '') +
       `</nav><p class="build">${esc(build)}</p>`
     )
   }
@@ -209,7 +210,7 @@ export function title(host) {
     const step = e.code === 'ArrowDown' || e.code === 'KeyS' ? 1 : e.code === 'ArrowUp' || e.code === 'KeyW' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    const all = [...root.querySelectorAll('button:not([hidden]), input[name=name]')]
+    const all = [...root.querySelectorAll('button:not([hidden]):not([disabled]), input[name=name]')]
     const at = all.indexOf(root.activeElement)
     all[(at + step + all.length) % all.length]?.focus({ preventScroll: true })
   }
@@ -231,5 +232,7 @@ export function title(host) {
     first = false
     if (!quiet) host.resume()
   }
-  return { open, close, active: () => !box.hidden }
+  // The street behind is built.
+  const settle = () => root.querySelector('[data-act=settings]')?.removeAttribute('disabled')
+  return { open, close, settle, active: () => !box.hidden }
 }

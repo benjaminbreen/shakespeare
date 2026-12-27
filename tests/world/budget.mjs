@@ -101,6 +101,15 @@ g = governor()
 for (let i = 0; i < 400; i++) g.frame(i % 50 ? 12 : 900)
 assert.equal(g.scale, 1)
 
+// A screen with more pixels than the picture: a card with room is tried at
+// more than full scale, and one without comes back to full.
+g = governor({ most: 1.3 })
+assert.deepEqual(run(g, BUDGET, 3000), [1.3])
+assert.deepEqual(run(g, 22, 60), [1])
+g = governor({ most: 1.3 })
+assert.deepEqual(run(g, (scale) => (scale > 1 ? 24 : BUDGET), 700), [1.3, 1])
+assert.deepEqual(run(governor(), BUDGET, 3000), [])
+
 // Turned off, it holds full scale.
 g = governor()
 run(g, 30, 200)

@@ -323,17 +323,24 @@ export function skinned(shared, map, normalMap, one = -1) {
 export function join(bins, mats, stock, apart) {
   const keys = [...bins.keys()].filter((k) => k !== 'glow' && skins[k] !== undefined && mats[k] === stock[k] && !apart.has(mats[k]))
   if (keys.length < 2) return null
-  const all = { pos: [], norm: [], color: [], uv: [], index: [] }, skin = []
+  let count = 0, corners = 0
   for (const k of keys) {
-    const b = bins.get(k), first = all.pos.length / 3, count = b.pos.length / 3
-    for (const part of ['pos', 'norm', 'color', 'uv']) {
-      const from = b[part], to = all[part]
-      for (let i = 0; i < from.length; i++) to.push(from[i])
-    }
-    for (let i = 0; i < b.index.length; i++) all.index.push(b.index[i] + first)
-    for (let i = 0; i < count; i++) skin.push(skins[k])
+    count += bins.get(k).pos.length / 3
+    corners += bins.get(k).index.length
+  }
+  const all = { pos: new Float32Array(count * 3), norm: new Float32Array(count * 3), color: new Float32Array(count * 3), uv: new Float32Array(count * 2) }
+  const index = new (count > 65535 ? Uint32Array : Uint16Array)(corners), skin = new Float32Array(count)
+  let first = 0, at = 0
+  for (const k of keys) {
+    const b = bins.get(k), n = b.pos.length / 3
+    for (const part of ['pos', 'norm', 'color']) all[part].set(b[part], first * 3)
+    all.uv.set(b.uv, first * 2)
+    for (let i = 0; i < b.index.length; i++) index[at++] = b.index[i] + first
+    skin.fill(skins[k], first, first + n)
+    first += n
     bins.delete(k)
   }
+  all.index = new T.BufferAttribute(index, 1)
   bins.set('walls', all)
-  return new T.Float32BufferAttribute(skin, 1)
+  return new T.BufferAttribute(skin, 1)
 }

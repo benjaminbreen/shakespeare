@@ -530,6 +530,13 @@ function* prepareWalk(id) {
 
 // Save the City walk when the page is hidden, then go to the first place:
 // Bankside, a fitting from the Character Lab, or the walk the page names.
+// Where the game will open, asked before it does (game/warm.js). A new game
+// begins somewhere in London at an hour of its own.
+let begins
+const beginning = () => (begins === undefined ? (begins = !fitting && !wardrobe && newGame(save) ? pickBeginning() : null) : begins)
+export const bound = () =>
+  location.hash ? 'bank' : params.get('place') || document.body.dataset.tour || (params.has('room') && 'city') || beginning()?.place || save.meta()?.place || 'bank'
+
 export function* startTravel() {
   // The hour first, so the first place opens in its light. In the checks
   // time stands still unless the address sets the length of a day.
@@ -538,8 +545,7 @@ export function* startTravel() {
     keepClock()
     G.first=true
   }
-  // A new game begins somewhere in London at an hour of its own.
-  const begins = !fitting && !wardrobe && newGame(save) ? pickBeginning() : null
+  beginning()
   if (begins) {
     openAt(begins.minutes)
     // Until the player presses Begin there is no game to save (front.js).

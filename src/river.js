@@ -2,6 +2,7 @@ import { farPlane } from './world/true-depth.js'
 import { firelight } from './things/firelight.js'
 import * as T from 'three'
 import { glow, wet, wind, indoors, breeze } from './places/craft.js'
+import { card } from './world/budget.js'
 import { S } from './settings.js'
 import { rain } from './places/effects.js'
 import { dust } from './places/dust.js'
@@ -193,10 +194,13 @@ function clipBelow(mirror, y) {
   mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert()
 }
 
+// The width of the sun's shadow map.
+const shadowDetail = () => +S.picture.shadowDetail || card.shadows
+
 export function day(scene, renderer) {
   const light = new T.DirectionalLight(0xffe6bb, 2.1)
   light.castShadow = true
-  light.shadow.mapSize.setScalar(+S.picture.shadowDetail)
+  light.shadow.mapSize.setScalar(shadowDetail())
   Object.assign(light.shadow.camera, { left: -31, right: 31, bottom: -31, top: 31, near: 0.1, far: 140 })
   light.shadow.camera.updateProjectionMatrix()
   light.shadow.normalBias = 0.016
@@ -472,7 +476,7 @@ gl_Position.z=${farPlane};}`,
     puffs(t)
     u.storm.value = 0.22 * mist + 0.58 * wet.value
     const L = S.light
-    const detail = +S.picture.shadowDetail
+    const detail = shadowDetail()
     if (light.shadow.mapSize.x !== detail) {
       light.shadow.mapSize.setScalar(detail)
       light.shadow.map?.dispose()
@@ -793,6 +797,7 @@ gl_Position.z=${farPlane};}`,
   }
   // Take nothing as drawn already: the mirror in the river, the shadows, the
   // stored light and the eye's own setting. For the rehearsal in game/warm.js.
+  draw.scrap = finish.scrap
   draw.afresh = () => {
     reflectedAt = -Infinity
     lastWater = null

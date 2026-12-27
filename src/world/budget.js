@@ -9,11 +9,21 @@
 //
 // Fewer pixels help only when the graphics card is the slow part. Where the
 // page's own work fills the frame they would blur the picture for nothing, so
-// that work is timed as well, and a scale that gained nothing is given back.
+// the part of that work which is surely the page's is timed as well, and a scale
+// that gained nothing is given back.
 //
 // The numbers are in milliseconds. A frame at sixty a second is 16.7.
 
 export const BUDGET = 16.7
+
+// What the card is good for, told from its name as the game opens: how many
+// samples smooth an edge in a picture with many pixels, and how fine the sun's
+// shadows are when the setting is left to the game. (game/stage.js)
+export const card = { samples: 2, shadows: 2048 }
+export function judge(name, light) {
+  const quick = !light && /Apple (M\d|GPU)|NVIDIA|GeForce|RTX|Radeon (RX|Pro)/i.test(name)
+  Object.assign(card, quick ? { samples: 4, shadows: 4096 } : { samples: 2, shadows: 2048 })
+}
 
 // Median and slowest-typical frame over a window of recent frames.
 export function meter(size = 120) {
@@ -63,13 +73,18 @@ export function meter(size = 120) {
 // that step cannot be held it comes back down and waits twice as long
 // before the next try, up to a minute. So it does not hunt back and forth.
 //
-// `work` is the part of the frame the page spent on its own code. The screen
+// `work` is the part of the frame the page spent on its own code, before it
+// began to draw. The calls that draw are no measure of it, since they wait when
+// the card is behind. The screen
 // shows a frame only on its beat, so work of 20 ms makes a frame of 33 on a
 // sixty-hertz screen whatever the card does, and that is then the pace to
 // hold. When the scale has gone to the floor and frames are hardly shorter
 // than before it fell, something else is slow: the scale goes back to full
 // and stays there for a minute, then twice as long.
-export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true } = {}) {
+//
+// `most` is a scale above full, for a screen that has more pixels than the
+// picture is given. A card with room to spare is tried at it in the same way.
+export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, most = 1, on = true } = {}) {
   const window = 45,
     patience = 240,
     longest = 3600,
@@ -115,6 +130,10 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
     get on() {
       return enabled
     },
+    set most(value) {
+      most = Math.max(1, value)
+      if (scale > most) scale = most
+    },
     set on(value) {
       enabled = !!value
       if (!enabled) clear()
@@ -156,7 +175,8 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
         // Pixels cost roughly in proportion, so a frame far over budget
         // takes a larger step down.
         const drop = typical > budget * 1.5 ? step * 2 : step
-        scale = Math.max(floor, +(scale - drop).toFixed(3))
+        // From above full it comes back to full in one.
+        scale = scale > 1 ? 1 : Math.max(floor, +(scale - drop).toFixed(3))
         return scale
       }
       held += frames
@@ -165,10 +185,10 @@ export function governor({ budget = BUDGET, floor = 0.6, step = 0.1, on = true }
         trial = false
         wait = patience
       }
-      if (scale < 1 && !trial && held >= wait) {
+      if (scale < most && !trial && held >= wait) {
         held = 0
         trial = true
-        scale = Math.min(1, +(scale + step).toFixed(3))
+        scale = scale < 1 ? Math.min(1, +(scale + step).toFixed(3)) : most
         return scale
       }
       return null

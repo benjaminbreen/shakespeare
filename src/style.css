@@ -928,15 +928,37 @@ body:has(#scrim.speech) #legend {
   font-size: 21px;
   margin: 7px 0;
 }
+/* A still picture of Cheapside, until the live street can be drawn. The name
+   on it stands where the title screen puts it (title.css), and waits a moment
+   in case that screen is about to open over it. */
 #start {
-  display: grid;
-  place-items: center;
-  background: #1b1817;
-  color: #fff5d9;
-  text-align: center;
-  font-size: clamp(24px, 5vw, 72px);
+  background: #1b1817 url('/art/opening.webp') center / cover;
+  color: #fff4d7;
   pointer-events: none;
   transition: opacity 0.84s;
+}
+#start > div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  padding: 0 clamp(28px, 8vw, 150px);
+  background: linear-gradient(90deg, #120d0bd9, #120d0b8c 34%, #120d0b00 66%);
+  text-shadow: 0 1px 3px #000, 0 2px 16px #0b0705c9;
+  animation: opening-name 0.5s 1s both;
+}
+#start > .now {
+  animation-delay: 0s;
+}
+@keyframes opening-name {
+  from {
+    opacity: 0;
+  }
+}
+#start p {
+  margin: 0;
+  font-size: clamp(30px, 4.4vw, 62px);
+  line-height: 1.08;
 }
 #start small {
   margin-top: 14px;

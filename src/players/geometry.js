@@ -44,16 +44,21 @@ export class Batch {
     const b = this.bins.get(skin),
       a = geometry.attributes,
       offset = b.pos.length / 3
-    const v = vec(),
-      c = new T.Color(color)
+    const c = new T.Color(color)
+    // A town is some hundred thousand of these, so the sums are written out.
+    const P = a.position.array, N = a.normal.array, U = a.uv.array, m = mat.elements, k = norm.elements
     for (let i = 0; i < a.position.count; i++) {
-      v.fromBufferAttribute(a.position, i).applyMatrix4(mat)
-      b.pos.push(v.x, v.y, v.z)
-      v.fromBufferAttribute(a.normal, i).applyMatrix3(norm).normalize()
-      b.norm.push(v.x, v.y, v.z)
-      const ao = 0.86 + 0.14 * Math.min(1, Math.max(0, a.position.getY(i) + 0.55))
+      let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]
+      const ao = 0.86 + 0.14 * Math.min(1, Math.max(0, y + 0.55))
+      b.pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
+      x = N[i * 3]
+      y = N[i * 3 + 1]
+      z = N[i * 3 + 2]
+      const p = k[0] * x + k[3] * y + k[6] * z, q = k[1] * x + k[4] * y + k[7] * z, s = k[2] * x + k[5] * y + k[8] * z
+      const one = 1 / (Math.sqrt(p * p + q * q + s * s) || 1)
+      b.norm.push(p * one, q * one, s * one)
       b.color.push(c.r * ao, c.g * ao, c.b * ao)
-      b.uv.push(a.uv.getX(i) * uv[0], a.uv.getY(i) * uv[1])
+      b.uv.push(U[i * 2] * uv[0], U[i * 2 + 1] * uv[1])
       // Scenery makes its own bins without these two lists.
       b.kind?.push(this.kind)
       b.shade?.push(1)

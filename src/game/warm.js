@@ -9,6 +9,8 @@
 //   warmUp      before the first frame: wait for the crowd's clothes and the photographs, rehearse
 //               the frame, build what it asks for, hand the textures to the
 //               card, then draw with each program once, a few at a time
+//   lookAhead   while the town is built: start on the programs of what stands so far,
+//               a step in each break (workAhead)
 //   afterFrame  later on: something with a new program is left out of the
 //               picture for the few frames until its program is ready
 import * as T from 'three'
@@ -17,6 +19,8 @@ import { lens } from '../finish.js'
 import { loading } from './slices.js'
 import { begin, stock, work } from '../town/crowd/store.js'
 import { photographsReady } from '../world/photographs.js'
+import { cut } from '../world/pack.js'
+import { trueDepth } from '../world/true-depth.js'
 
 // What besides the material decides its program, as a small number.
 const kindOf = (geometry, material, object) =>
@@ -92,6 +96,123 @@ function rehearse(frame, asked) {
   }
 }
 
+// Ahead of all that, while the town is still being built, the materials it has
+// so far are taken in turn, the most used first. Each program is asked for, and
+// once the driver has it, drawn with once on a scrap of a target: a triangle
+// with its vertices laid out as the real ones are. On a first visit most of the
+// wait is for these, and this way some are made beside the building and not
+// after it. What it gets wrong or misses, warmUp makes as before.
+const known = new Map()
+let early = false, scrap = null, lamps = [], aside = null, fence = null, looked = 0
+const scraps = new T.Scene()
+scraps.matrixWorldAutoUpdate = false
+
+// Called when the lamps of the place the game opens in are lit, since their
+// number decides a program too. Bankside has the inn's besides the sky's.
+// `behind` is a part of the town that will not be seen first.
+export function lookAhead(behind = null) {
+  if (lite || !renderer.extensions.has('KHR_parallel_shader_compile')) return
+  lamps = []
+  scene.traverseVisible((o) => o.isLight && lamps.push(o))
+  early = true
+  aside = behind
+}
+
+function survey() {
+  for (const d of known.values()) d.uses = 0
+  let near = 1
+  const count = (o) => {
+    if (!o.isMesh || !o.geometry?.attributes.position || Object.keys(o.geometry.morphAttributes).length) return
+    for (const material of [].concat(o.material)) {
+      if (!material?.isMaterial) continue
+      const kind = kindOf(o.geometry, material, o), key = material.id + ' ' + kind
+      let d = known.get(key)
+      if (!d) known.set(key, (d = { camera: cam, from: scraps, material, object: o, kind, to: scrap, side: material.side, uses: 0, state: 'new' }))
+      // There are always people.
+      d.uses += o.isSkinnedMesh ? near * 30 : near
+    }
+  }
+  for (const part of scene.children) {
+    near = part === aside ? 1 : 100
+    part.traverse(count)
+  }
+}
+
+// A piece of the work, between two slices of the building.
+const stamped = new Set()
+export function workAhead() {
+  if (!early) return
+  const gl = renderer.getContext(), now = performance.now()
+  if (fence) {
+    if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return
+    gl.deleteSync(fence)
+    fence = null
+  }
+  scrap ??= draw.scrap()
+  if (now - looked > 600) {
+    survey()
+    looked = now
+  }
+  // One thing at a time, and nothing more until the card is done with it.
+  // Reading a program's uniforms waits for all that was asked before.
+  let next = null, asked = 0, ready = null
+  for (const d of known.values()) {
+    if (d.state === 'asked') {
+      asked++
+      if (!ready && d.program.isReady()) ready = d
+    } else if (d.state === 'new' && d.uses > (next?.uses || 0)) next = d
+  }
+  if (ready) {
+    ready.state = 'done'
+    stamp(ready)
+  } else if (next && asked < 8) {
+    next.state = 'asked'
+    light()
+    start([next])
+    // Two materials often come to the same program.
+    const same = next.program.id + ' ' + next.material.blending + next.material.transparent
+    if (stamped.has(same)) next.state = 'done'
+    stamped.add(same)
+  } else return
+  fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  gl.flush()
+}
+
+// The scene these are made for: the lamps and the haze of the town, and one thing.
+function light(...things) {
+  scraps.children = [...lamps, ...things]
+  scraps.fog = scene.fog
+  scraps.environment = scene.environment
+}
+// One triangle of the object, with everything else about it as it is.
+function stamp({ material, object }) {
+  const geometry = new T.BufferGeometry()
+  for (const [name, a] of Object.entries(object.geometry.attributes)) {
+    if (!(a.isInterleavedBufferAttribute ? a.data : a).array) return
+    geometry.setAttribute(name, cut(a, 0, 3))
+  }
+  geometry.setDrawRange(0, 3)
+  const as = { geometry, material, visible: true, frustumCulled: false, castShadow: false, children: [] }
+  if (object.isInstancedMesh) {
+    as.count = 1
+    as.instanceMatrix = cut(object.instanceMatrix, 0, 1)
+    if (object.instanceColor) as.instanceColor = cut(object.instanceColor, 0, 1)
+  }
+  const one = Object.create(object, Object.fromEntries(Object.entries(as).map(([k, value]) => [k, { value, writable: true }])))
+  light(one)
+  const before = renderer.getRenderTarget(), { autoUpdate, needsUpdate } = renderer.shadowMap
+  // The card finishes a program again when there is a shadow map to read, so
+  // the first time the lamps' own are made, with nothing in them.
+  renderer.shadowMap.needsUpdate = false
+  renderer.shadowMap.autoUpdate = lamps.some((l) => l.castShadow && !l.shadow.map)
+  renderer.setRenderTarget(scrap)
+  // And again for depth kept the other way round.
+  trueDepth(renderer).draw(cam, () => renderer.render(scraps, cam))
+  renderer.setRenderTarget(before)
+  Object.assign(renderer.shadowMap, { autoUpdate, needsUpdate })
+  geometry.dispose()
+}
+
 // The driver finishes a program for the card the first time it is drawn with,
 // 20 ms or more for one it has not met. A whole first frame of them held the
 // page for two seconds. So each is drawn once behind the title, a few to a
@@ -151,6 +272,9 @@ export function* warmUp(frame) {
   yield
   rehearse(talking, asked)
   const draws = [...asked.values()].flatMap((kinds) => [...kinds.values()])
+  // From here on only what the first picture needs.
+  early = false
+  known.clear()
   // Nothing was drawn, so nothing may be taken as drawn.
   draw.afresh()
   yield

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { card } from './world/budget.js'
 import { S } from './settings.js'
 import { air as far } from './world/radiance.js'
 import { depthTerms, trueDepth } from './world/true-depth.js'
@@ -643,6 +644,23 @@ export function finishingPass(renderer, light) {
   // The blur keeps weighted colours in a half-float buffer.
   const floats =
     renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float')
+  // Keep four samples at normal resolution. A large high-DPI buffer
+  // still has two samples for silhouettes, with half the multisampled
+  // colour and depth storage, unless the card is a quick one. That is
+  // settled as the game opens: a change would have every program finished
+  // again for the card.
+  const crowded = (w, h) => {
+    const ratio = renderer.getPixelRatio()
+    return (ratio >= 1.42 && w * h > 1500000) || (ratio > 1.05 && w * h > 2100000)
+  }
+  const sheet = (w, h, dense) => new T.WebGLRenderTarget(w, h, {
+    // Light above paper white is kept until the last pass, where the
+    // card can draw to such a buffer.
+    ...(floats ? { type: T.HalfFloatType } : { colorSpace: T.SRGBColorSpace }),
+    samples: Math.min(dense ? card.samples : 4, renderer.capabilities.maxSamples),
+    depthTexture: new T.DepthTexture(w, h, deep.ok ? T.FloatType : T.UnsignedIntType),
+    generateMipmaps: false,
+  })
   // Two single pixels, one to read while the other is written.
   const pupils = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }))
   let looked = -1, open = 0
@@ -845,22 +863,11 @@ export function finishingPass(renderer, light) {
     renderer.getDrawingBufferSize(size)
     const w = size.x,
       h = size.y
-    // Keep four samples at normal resolution. A large high-DPI buffer
-    // still has two samples for silhouettes, with half the multisampled
-    // colour and depth storage on devices that support this sample count.
-    const ratio = renderer.getPixelRatio()
-    const dense = (ratio >= 1.42 && w * h > 1500000) || (ratio > 1.05 && w * h > 2100000)
+    const dense = crowded(w, h)
     if (!target || target.width !== w || target.height !== h || uniforms.dense.value !== dense) {
       release()
       uniforms.dense.value = dense
-      target = new T.WebGLRenderTarget(w, h, {
-        // Light above paper white is kept until the last pass, where the
-        // card can draw to such a buffer.
-        ...(floats ? { type: T.HalfFloatType } : { colorSpace: T.SRGBColorSpace }),
-        samples: Math.min(dense ? 2 : 4, renderer.capabilities.maxSamples),
-        depthTexture: new T.DepthTexture(w, h, deep.ok ? T.FloatType : T.UnsignedIntType),
-        generateMipmaps: false,
-      })
+      target = sheet(w, h, dense)
       const stride = dense ? 5 : 4
       small = new T.WebGLRenderTarget(Math.ceil(w / stride), Math.ceil(h / stride), {
         type: floats ? T.HalfFloatType : T.UnsignedByteType,
@@ -1017,6 +1024,12 @@ export function finishingPass(renderer, light) {
     }
   }
   // Let the eye settle at once on the next frame.
+  // A small target like the one the town is drawn to, for finishing programs
+  // on before the first frame (game/warm.js).
+  finish.scrap = () => {
+    renderer.getDrawingBufferSize(size)
+    return sheet(16, 16, crowded(size.x, size.y))
+  }
   finish.afresh = () => (looked = -1)
   return finish
 }

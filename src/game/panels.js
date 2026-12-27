@@ -274,6 +274,14 @@ export function applySettings(tab) {
   location.reload()
   return true
 }
+// Is this page the return from such a reload?
+export function returning() {
+  try {
+    return !!sessionStorage.getItem(resumeKey)
+  } catch {
+    return false
+  }
+}
 // After a reload for a figure setting, put Will back where he stood.
 export function resume() {
   try {

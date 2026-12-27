@@ -33,6 +33,18 @@ try {
   await ready()
   await page.locator('#title nav').waitFor()
   assert.equal((await state()).walk, 'city')
+  // The title is there long before the street. Begin can be pressed at once,
+  // and the street opens when it is built, with a game to keep.
+  await page.goto(base + '/?hooks&start=pauls')
+  await page.locator('#title nav').waitFor()
+  assert.equal(await page.locator('#title button', { hasText: 'Settings' }).isDisabled(), true)
+  assert.notEqual(await page.evaluate(() => window.loading?.done), true, 'the title waited for the street')
+  await choose('Begin')
+  assert.equal(await page.locator('#status').isVisible(), true)
+  await ready()
+  assert.equal((await state()).paused, false)
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('/meta'))), true)
+  await page.evaluate(() => localStorage.clear())
   // Leaving without beginning keeps no game.
   await page.goto(base + '/?hooks&start=rose')
   await ready()

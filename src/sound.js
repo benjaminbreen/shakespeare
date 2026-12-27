@@ -11,6 +11,7 @@ import { tunes } from './audio/tunes.js'
 import { performance } from './audio/performance.js'
 import { playhouse } from './audio/playhouse.js'
 import { preferred } from './audio/encounters.js'
+import { finishBuild } from './world/build.js'
 
 const storage = 'sit-london-sound-v1'
 const defaults = { music: 65, steps: 76, world: 68, speech: 70 }
@@ -80,8 +81,12 @@ function curtain(ctx, out) {
   }
 }
 
-function init() {
+// Making the instruments takes most of a second, so it is done in steps while
+// the game loads (prepareSound), or all at once at the first key if it was not.
+let making = null, asked = false
+function* init() {
   ctx = new AudioContext()
+  yield
   const limit = ctx.createDynamicsCompressor()
   limit.threshold.value = -4
   limit.knee.value = 4
@@ -101,17 +106,51 @@ function init() {
     prev = 0.69 * prev + 0.31 * between(-1, 1)
     v[i] = prev
   }
+  yield
   stage = acoustics(ctx, channels.steps)
+  yield
   action = voices(ctx, samples, noise, stage.input)
   movement = footwork(ctx, action)
   world = voices(ctx, samples, noise, channels.world)
   material = materials(action, world)
+  yield
   exterior = ambience(ctx, noise, channels.world, world)
+  yield
   readings = reading(ctx, channels.speech, closet(ctx, channels.speech), scene)
+  yield
   voicesInTown = callers(ctx, samples, channels.speech, scene, log, (line, actor) => voicesOn() && readings.find(line, { who: actor }), readings)
   chatter = crowd(ctx, samples, channels.speech)
+  yield
   score = musicians(ctx, channels.music, samples)
-  loading = Object.fromEntries(libraries.map(k => [k, load(k)]))
+}
+// The recordings are eight megabytes, so they wait until the street is there.
+export function fetchSound() {
+  if (score) loading ??= Object.fromEntries(libraries.map(k => [k, load(k)]))
+}
+
+// Everything but the playing, which waits for the player to do something.
+export function* prepareSound() {
+  if (muted || !window.AudioContext) return
+  try {
+    if (!making) yield* (making = init())
+  } catch (e) {
+    broken(e)
+  }
+}
+// The player has pressed Begin or Continue. If the street is not there yet it
+// is heard when it is seen.
+export function wakeSound(ready) {
+  asked = true
+  if (ready && !muted && !enabled) start(true)
+}
+export function streetHeard() {
+  if (asked) wakeSound(true)
+  else fetchSound()
+}
+function broken(e) {
+  console.warn('Could not start sound', e)
+  ctx?.close?.().catch(() => {})
+  ctx = making = score = null
 }
 
 function resume() {
@@ -131,14 +170,13 @@ function start(on) {
     stopTune()
     voicesInTown?.stop()
   }
-  if (on && !ctx) {
+  if (on) {
     if (!window.AudioContext) return false
     try {
-      init()
+      finishBuild((making ??= init()))
+      fetchSound()
     } catch (e) {
-      console.warn('Could not start sound', e)
-      ctx?.close?.().catch(() => {})
-      ctx = null
+      broken(e)
       return false
     }
   }

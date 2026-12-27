@@ -7,7 +7,7 @@ import { clock } from '../world/clock.js'
 import { listen } from '../sound.js'
 import { S } from '../settings.js'
 import { G, $, params, min } from './session.js'
-import { governor } from '../world/budget.js'
+import { governor, judge } from '../world/budget.js'
 import { vitality } from '../world/vitality.js'
 
 export const world = $('world')
@@ -24,11 +24,15 @@ function fail(s) {
 }
 
 const viewport = new T.Vector2()
+const touch = matchMedia('(pointer: coarse)').matches
 export function resize() {
   const w = Math.max(innerWidth, 1),
     h = Math.max(innerHeight, 1)
-  const ratio = min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h))) *
-    S.picture.scale * pace.scale
+  const full = min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h)))
+  // A dense screen can show more than that, if the card turns out to have room.
+  const more = lite || touch ? full : min(devicePixelRatio, 2, Math.sqrt(4200000 / (w * h)))
+  pace.most = more > full * 1.05 ? more / full : 1
+  const ratio = full * S.picture.scale * pace.scale
   // setPixelRatio calls setSize itself. Size the backing store just once,
   // and leave it intact on a settings change that kept the resolution.
   renderer.getSize(viewport)
@@ -63,6 +67,8 @@ export function startStage() {
   const band = (z) => (z < 8 ? 0 : z < 20 ? 1 : z < 45 ? 2 : z < 100 ? 3 : 4)
   renderer.setOpaqueSort((a, b) =>
     a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || band(a.z) - band(b.z) || a.material.id - b.material.id || a.z - b.z || a.id - b.id)
+  const gl = renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info')
+  judge(String(gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), lite || touch)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   resize()

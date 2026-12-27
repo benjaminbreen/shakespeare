@@ -35,3 +35,9 @@ Two choices rest on period detail. `medieval_red_brick` is laid in English bond 
 - It takes out any average lean, so that a wall is not lit from one side only.
 - It packs the relief in one picture: slope to the right in red, slope upward in green, and depth in blue, where 1 is the face and 0 the bottom of a joint.
 - Timber is stored at half brightness, because pale oak would clip at white. `lift` in `photographs.js` doubles it again.
+
+## Painted pictures
+
+`painted-*.webp` are the cut-out sprigs, the shingles and the thatch. The game used to paint them each time it opened. The painters are now in `src/places/paint`, and `node scripts/surfaces/paint.mjs` runs them and saves the pictures. Run it after any change to a painter. `node tests/world/painted.mjs` fails if a picture is older than its painter.
+
+`opening.webp` is the picture under the title while the game loads. `node scripts/surfaces/opening.mjs` takes it from the game.

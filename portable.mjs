@@ -53,8 +53,8 @@ for (const [source, script, cssSource] of [
     }
   const css = cssSource && readFileSync(cssSource, 'utf8').replace(/\/art\/([\w.-]+)/g, (_, name) => images[name])
   // window.art keeps what scripts load. Fonts named by a page's stylesheet
-  // are already inlined there, and plaster.webp is named only by the lab's
-  // stylesheet. The Rose's script declares its own fonts, so its page keeps
+  // are already inlined there, and plaster.webp and opening.webp are
+  // named only by a stylesheet. The Rose's script declares its own fonts, so its page keeps
   // them. Opened inside the game, the Rose finds the game's fonts and the
   // monsoon-clouds.webp it needs already present.
   for (const file of Object.keys(images))
@@ -62,7 +62,8 @@ for (const [source, script, cssSource] of [
       (file.endsWith('woff2') && source !== 'rose.html') ||
       // The workshop needs only the photographs and swatches, for clothes and for its street.
       (source === 'lab.html' && !/^(photo|painted)-/.test(file)) ||
-      file === 'plaster.webp'
+      file === 'plaster.webp' ||
+      file === 'opening.webp'
     )
       delete images[file]
   const styled = css ? html.replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>') : html
