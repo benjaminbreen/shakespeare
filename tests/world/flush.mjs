@@ -76,6 +76,17 @@ for (const at of [0, 1400]) {
   assert.ok(Math.max(...out) < 0.2391)
 }
 
+// Six boards nailed one over another do not come out level with the iron strap
+// 5 mm in front of them. The brace on the leaves of a town gate is made so.
+{
+  const b = frame()
+  for (let k = 0; k < 6; k++) b.box(0, 1 + 0.02 * k, 0.05, 2, 0.14, 0.04, white, null, 'wood')
+  b.box(0, 1, 0.06, 0.1, 2, 0.03, white, null, 'metal')
+  b.part()
+  const boards = Array.from({ length: 6 }, (_, k) => reach(b, 'wood', 24 * k, 24, 2))
+  assert.ok(reach(b, 'metal', 0, 24, 2) - Math.max(...boards) > 0.0009, 'the strap is in front of the boards')
+}
+
 // The lead on a round tower shows at the top of its walls.
 {
   const b = frame()

@@ -21,6 +21,8 @@ const films = new Set(['scatter', 'contactShade', 'flame', 'blaze'])
 const LEAST = 5e-5
 // The most faces taken at once. It is as many as the sorting key has room for.
 const MOST = 1 << 18
+// How many gaps a face may be moved.
+const FAR = 6
 // Room for a city: 1.6 km either way, in tenths of a millimetre.
 const NORMALS = 1 << 10, STEPS = 1 << 25
 
@@ -160,7 +162,7 @@ function shift(i, by) {
 
 // Move apart the faces of one run, all of which are to move the same way.
 function part(run, gap) {
-  const most = gap * 6
+  const most = gap * FAR
   let moved = 0
   run.sort((i, j) => Math.round(depth[i] * 1e4) - Math.round(depth[j] * 1e4) || area[j] - area[i])
   const near = places(run)
@@ -186,7 +188,9 @@ function part(run, gap) {
 
 function settle(n, gap) {
   const order = keys.subarray(0, n).sort()
-  const reach = Math.ceil(gap * 4e4)
+  // As far as a face may be moved, and a gap more, so that none is moved level
+  // with one it was not compared with.
+  const reach = Math.ceil(gap * (FAR + 1) * 1e4)
   let moved = 0
   for (let a = 0; a < n; ) {
     // A run of faces that look one way, each close behind the next.
@@ -219,6 +223,8 @@ function settle(n, gap) {
 // skin. Returns how many faces were moved.
 export function partFlush(bins, gap = 0.001, mats = {}) {
   let n = 0, moved = 0, ox = 0, oy = 0, oz = 0
+  // Two faces are near enough to compare when the room round them touches.
+  const around = (gap * (FAR + 1)) / 2 + 1e-4
   // Take one face: its first corner and how many it has in `b`. Its four points
   // are in the ring already.
   const take = (b, s, own, whole) => {
@@ -240,8 +246,8 @@ export function partFlush(bins, gap = 0.001, mats = {}) {
     if (step < 0 || step >= STEPS) return
     for (let m = 0; m < 3; m++) {
       const e = ring[r + m], f = ring[r + 3 + m], g = ring[r + 6 + m], h = ring[r + 9 + m]
-      low[k + m] = Math.min(e, f, g, h) - 0.002
-      high[k + m] = Math.max(e, f, g, h) + 0.002
+      low[k + m] = Math.min(e, f, g, h) - around
+      high[k + m] = Math.max(e, f, g, h) + around
     }
     const way = (u * 31 + v * 1021 + w * 65537) & (NORMALS - 1)
     depth[n] = out[n] = d
