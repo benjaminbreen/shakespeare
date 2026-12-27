@@ -1,7 +1,8 @@
 import { playTune, sayLine } from '../sound.js'
 import { surveyPlace } from '../world/survey.js'
-import { toAtlas, fromAtlas } from '../world/atlas.js'
+import { toAtlas, fromAtlas, regions } from '../world/atlas.js'
 import { waymarks } from '../world/sites.js'
+import { journeys } from '../world/journey.js'
 import { rememberRooms } from './house-life.js'
 // Going from one walk to another, the views of Bankside, and keeping the
 // City walk in the browser.
@@ -9,7 +10,8 @@ import { roads } from './roads.js'
 import { readWalk, saveWalk } from '../cheap/save.js'
 import { prune } from '../things/labels.js'
 import { objectMemory } from '../things/memory.js'
-import { settlement, walks, prepareSettlement } from '../places/settlements.js'
+import { settlement, walks, shops, prepareSettlement } from '../places/settlements.js'
+import { startFlight, inFlight } from './flight.js'
 import { openHouseSteps } from '../houses/household.js'
 import { generated } from '../places/place.js'
 import { settle } from '../town/settle.js'
@@ -238,7 +240,7 @@ function journey(id) {
   if (!G.writing || (id === 'windsor') === (G.place.id === 'windsor')) return
   clock.spend(240)
   G.writing.drift(240)
-  say('Four hours on the road · ' + (id === 'windsor' ? 'Windsor' : 'Back in London'))
+  if (!inFlight()) say('Four hours on the road · ' + (id === 'windsor' ? 'Windsor' : 'Back in London'))
 }
 
 // `built` is what was made ahead while the game opens: the City's district and
@@ -320,26 +322,106 @@ export function visit(id, shop = null, fresh = false, resume = false, built = nu
   moor()
 }
 
+// What stands round a point in London, built a part at a time. The City is kept
+// while Will is on Bankside.
+const streets = (id, at) => (id === 'bank' ? bank : G.city ? G.place : kept?.place)?.stream?.arrive?.(at)
+
 // Named map journeys use the same arrivals as the travel book. The
 // Windsor crossing already advances time in journey(). Save both ends,
 // including travel within a single district.
-export function travelTo(uid, trip) {
+export function travelTo(uid, trip, onArrive = null) {
   const q = waymarks.get(uid)
   if (!q || !trip || G.ride) return
   const road = (q.id === 'windsor') !== (G.place.id === 'windsor')
-  if (q.id === G.place.id) {
-    G.props?.warp()
-    remember(true)
+  const announce = q.name + '  ·  ' + (road ? 'Four hours on the road' : trip.minutes + ' min ' + trip.mode.toLowerCase())
+  startFlight({
+    destId: q.id,
+    destName: q.name,
+    destAt: q.at,
+    destPoint: q.point,
+    trip,
+    road,
+    announce,
+    ahead: streets,
+    commit() {
+      if (q.id === G.place.id) {
+        G.props?.warp()
+        remember(true)
+      }
+      if (q.id === 'bank') reset(q.key)
+      else visit(q.id, q.key)
+      if (!road) {
+        clock.spend(trip.minutes)
+        G.writing?.drift(trip.minutes)
+      }
+      if (G.town.world.period !== G.period) G.town.day(G.period)
+      remember()
+    },
+    onArrive,
+  })
+}
+
+// Fast travel from the Travel panel (G) or parish shortcuts, reusing the same
+// aerial route animation while preserving each shortcut's existing arrival
+// and clock behaviour.
+export function fastTravel(id, key = null) {
+  if (G.ride) return
+  const resolved = id === 'bank'
+    ? (typeof key === 'number' ? views[key - 1] || 'lane' : key || 'lane')
+    : key
+  const uid = id + '.' + (resolved || 'start')
+  const q = waymarks.get(uid)
+  let destAt = q?.at || null
+  let destPoint = q?.point || null
+  let destName = q?.name || ''
+  if (!destAt) {
+    if (id === 'bank') {
+      destAt = bank.starts[resolved] || bank.starts.lane
+      destName = destName || 'Bankside'
+    } else if (id === G.place.id && resolved && Object.hasOwn(G.place.starts, resolved)) {
+      destAt = G.place.starts[resolved]
+      destName = shops[resolved] || walks[id]?.name || regions[id]?.name || ''
+    } else if (id === 'city' && kept && resolved && Object.hasOwn(kept.place.starts, resolved)) {
+      destAt = kept.place.starts[resolved]
+      destName = shops[resolved] || walks.city.name
+    } else {
+      destAt = regions[id]?.start || null
+      destName = (resolved && shops[resolved]) || walks[id]?.name || regions[id]?.name || ''
+    }
+    if (destAt) destPoint = toAtlas(id, destAt[0], destAt[1])
   }
-  if (q.id === 'bank') reset(q.key)
-  else visit(q.id,q.key)
-  if (!road) {
-    clock.spend(trip.minutes)
-    G.writing?.drift(trip.minutes)
+  const road = (id === 'windsor') !== (G.place.id === 'windsor')
+  const startAtlas = toAtlas(G.place.id, G.p.x, G.p.z)
+  const trip = destPoint ? journeys(G.place.id, startAtlas, { id, point: destPoint })[0] || null : null
+  const announce = road
+    ? 'Four hours on the road · ' + (id === 'windsor' ? 'Windsor' : 'Back in London')
+    : ''
+  close()
+  startFlight({
+    destId: id,
+    destName,
+    destAt,
+    destPoint,
+    trip,
+    road,
+    announce,
+    ahead: streets,
+    commit() {
+      if (id === 'bank') reset(resolved)
+      else visit(id, resolved)
+    },
+  })
+}
+
+// Street or neighbourhood name beneath a world point during aerial flights,
+// checking both London shores so the HUD updates live as Will crosses the Thames.
+export function placeNameAt(point) {
+  if (!point) return G.place.placeName(G.p)
+  if (inLondon()) {
+    if (point.x < country.midstream(point.z)) return bank.placeName(point)
+    return (G.city ? G.place : kept?.place)?.placeName(point) || 'London'
   }
-  if (G.town.world.period !== G.period) G.town.day(G.period)
-  remember()
-  say(q.name + '  ·  ' + (road ? 'Four hours on the road' : trip.minutes + ' min ' + trip.mode.toLowerCase()))
+  return G.place.placeName(point)
 }
 
 // On foot, the departing walk stays available for the return journey.
@@ -447,8 +529,9 @@ export function onFoot() {
 // where Will is watching, and its people while he is near enough to see
 // them. In the City it is Bankside, the boats on the reach and the wherry
 // at Paul's Wharf, from wherever the river can be seen.
-export function shores(dt) {
-  country.update(G.p, inLondon(), G.t, { speed: G.moving || 0, riding: !!G.ride, night: G.period === 2 })
+export function shores(dt, focus = null) {
+  const at = focus || G.p
+  country.update(at, inLondon(), G.t, { speed: G.moving || 0, riding: !!G.ride, night: G.period === 2 })
   if (G.place === bank) {
     // The first time Will stands on Bankside the City is built behind it.
     if (!kept && !G.inspecting && !fitting) {
@@ -461,27 +544,29 @@ export function shores(dt) {
     // Its people keep the hour, so those who go home at dusk are not seen
     // on the wharf from the river at night.
     if (kept.city.world.period !== G.period) kept.city.day(G.period)
-    if (G.ride) G.will.root.getWorldPosition(eye)
+    if (focus) eye.copy(focus)
+    else if (G.ride) G.will.root.getWorldPosition(eye)
     else eye.copy(G.p)
-    kept.district.fromRiver(true)
+    kept.district.fromRiver(!focus)
     kept.place.stream.update(eye)
     kept.district.update(G.t, eye)
     // The City's people keep their day while Will is across the river.
     kept.city.apart(dt, eye)
-    front.update(kept.district.root, cam.position)
+    if (focus) front.lift()
+    else front.update(kept.district.root, cam.position)
     return
   }
   front.lift()
   if (G.city) {
-    const seen = riverInSight(G.p.x) || country.beyond(G.p.x, G.p.z) > 0
+    const seen = !!focus || riverInSight(at.x) || country.beyond(at.x, at.z) > 0
     bank.root.visible = seen
     if (seen) {
-      bank.update(G.t, dt, G)
+      bank.update(G.t, dt, G, focus)
       wherry(dt)
     }
     // Bankside's people go about their day while Will is in the City.
     if (bank.town.world.period !== G.period) bank.town.day(G.period)
-    bank.town.apart(dt, G.p)
+    bank.town.apart(dt, at)
   }
 }
 

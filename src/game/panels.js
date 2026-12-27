@@ -7,7 +7,7 @@ import { clearing, openSettings } from '../menu.js'
 import { G, $, sin, cos, atan2, max, vec } from './session.js'
 import { lite, refit, pace } from './stage.js'
 import { fitting, place } from './player.js'
-import { visit, reset, remember, warned } from './travel.js'
+import { visit, reset, fastTravel, remember, warned } from './travel.js'
 import { heard, read } from '../places/bankside.js'
 import { clock, reading } from '../world/clock.js'
 import { openRose } from '../rose/stage.js'
@@ -473,14 +473,14 @@ export function atlas() {
         ],
       )
   }
-  for (const el of guide.querySelectorAll('[data-bank]')) el.onclick = () => reset(el.dataset.bank)
-  for (const el of guide.querySelectorAll('[data-stop]')) el.onclick = () => visit('city', el.dataset.stop)
+  for (const el of guide.querySelectorAll('[data-bank]')) el.onclick = () => fastTravel('bank', el.dataset.bank)
+  for (const el of guide.querySelectorAll('[data-stop]')) el.onclick = () => fastTravel('city', el.dataset.stop)
   guide.querySelectorAll('[data-id]').forEach(
     (el) =>
       (el.onclick = () => {
         const { id, room } = el.dataset
-        if (id === 'bank') reset(room === undefined ? 1 : +room + 2)
-        else visit(id, walks[id].shops[room])
+        if (id === 'bank') fastTravel('bank', room === undefined ? 'lane' : +room + 2)
+        else fastTravel(id, walks[id].shops[room])
       }),
   )
   for (const button of guide.querySelectorAll('.hours button'))

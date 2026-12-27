@@ -21,6 +21,7 @@ import { clock } from '../world/clock.js'
 import { shadows } from '../world/lanterns.js'
 import { hud, overheard } from './hud.js'
 import { chart } from './map.js'
+import { inFlight, stepFlight, drawFlight, flightFocus } from './flight.js'
 
 let last = 0,
   // How long the last frame kept this thread, milliseconds.
@@ -33,7 +34,7 @@ let last = 0,
 const bells = ['Six in the morning', 'Four in the afternoon', 'Eight at night']
 
 const picture = (dt) =>
-  draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride, lite, G.district, G.weather, G.place.entries)
+  draw(G.t, dt, cam, clock.light(), boat, G.stroke, inRoom() && !G.ride && !inFlight(), lite, G.district, G.weather, G.place.entries)
 
 // The first frame, for its programs to be built before it is drawn. The
 // people come in and the camera takes its place, and no time passes.
@@ -106,7 +107,7 @@ function render(now) {
   // Rose stop this loop, and a played-back scene is outside time. An open
   // book may be read for as long as the player likes.
   const hour = G.period
-  const gone = G.mode === 'playback' || G.mode === 'book' ? 0 : clock.pass(dt)
+  const gone = G.mode === 'playback' || G.mode === 'book' || G.mode === 'travel' ? 0 : clock.pass(dt)
   if (gone) {
     G.writing?.drift(gone)
     if (G.period !== hour) say(bells[G.period])
@@ -116,25 +117,27 @@ function render(now) {
   G.thief.before()
   walk(dt)
   onFoot()
-  G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : G.p)
-  if (G.t >= deadline) remember()
+  stepFlight(dt)
+  const focus = flightFocus()
+  G.place.stream?.update(G.mode === 'playback' ? { x: 0, z: 23 } : focus || G.p)
+  if (G.t >= deadline && G.mode !== 'travel') remember()
   G.place.carry(dt)
   pose(dt)
   G.place.update(G.t, dt, G)
   G.thief.update(dt)
   G.hands?.update(dt)
   G.suit?.update(dt)
-  shores(dt)
+  shores(dt, focus)
   catchUp(3)
   G.ideas?.update(dt)
   camera(dt)
-  G.place.entries?.view(cam)
+  if (!focus) G.place.entries?.view(cam)
   indoors(dt)
   cam.updateMatrixWorld()
-  const speaker = G.town.update(cam, G.mode, G.hidden || !!G.composition)
+  const speaker = G.town.update(cam, G.mode, G.hidden || !!G.composition || G.mode === 'travel')
   stirAir(G.p, !G.mode && !G.ride ? G.walker : null, G.town.world.folk, dt, G.place.household?.people)
   // At a hatch, listening in, the street's talk gives way to the room's.
-  overheard(G.ride || G.thief.listening ? null : speaker)
+  overheard(G.ride || G.thief.listening || G.mode === 'travel' ? null : speaker)
   G.place.light(G.t, cam)
   G.writing?.streetUpdate({
     city: G.city,
@@ -190,8 +193,10 @@ function render(now) {
   // Only what comes before the drawing is surely the page's own work. A call to
   // draw waits its turn when the card is behind.
   worked = performance.now() - began
-  if (!params.has('check') || !window.skipDrawing)
+  if (!params.has('check') || !window.skipDrawing) {
     picture(dt)
+    drawFlight()
+  }
   afterFrame()
   // A check steps the game itself, so it waits here for the photographs.
   if (!G.ready && ++frames >= 2 && !photographsPending()) {

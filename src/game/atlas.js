@@ -298,8 +298,12 @@ export function createAtlas(where,errand) {
         book.follow(action==='follow' && book.target!==choice ? choice : null)
         close()
         if(action==='go'){
-          travelTo(choice.uid,data.trip)
-          book.visit(G.place.id,absolute())
+          open=false
+          clicks.clear()
+          el.hidden=true
+          el.classList.remove('open')
+          document.body.classList.remove('surveying')
+          travelTo(choice.uid,data.trip,()=>book.visit(G.place.id,absolute()))
         }
       }
     }

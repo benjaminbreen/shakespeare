@@ -28,6 +28,7 @@ import { walks } from '../places/settlements.js'
 import { inRose } from './panels.js'
 import { pace } from './stage.js'
 import { cameraState } from './camera.js'
+import { flightState } from './flight.js'
 
 // ?check starts the game for the checks: no title, time stepped by hand.
 // ?hooks installs the same hooks in an ordinary start, so a check can watch
@@ -209,6 +210,7 @@ export function startHooks() {
       cam: cam.position.toArray(),
       first: G.first,
       mode: G.mode,
+      flight: flightState(),
       period: G.period,
       // The clock: minutes since the start of 1 October, the hour of the
       // day, whether a light is held, and the minutes of play in a day.
@@ -429,6 +431,7 @@ export function startHooks() {
         mark: $('mark').hidden ? null : $('mark').style.transform,
         ...cameraState(),
         fov: cam.fov,
+        look: vec(0, 0, -1).applyQuaternion(cam.quaternion).toArray(),
         first: G.first,
         lite,
         hidden: G.hidden,

@@ -23,6 +23,7 @@ import { stand, thrift } from '../clutter/draw.js'
 import { wild } from '../country/clutter.js'
 import { tiled } from '../world/chunks.js'
 import { finishBuild } from '../world/build.js'
+import { vantage } from '../world/vantage.js'
 
 const {ceil,floor,hypot,abs,min,max}=Math
 // The quarters that stand now, so a place's town can find its streets.
@@ -451,27 +452,30 @@ export function* prepareQuarter(root,id,site=null) {
     turn:0,
     lift:0,
   })
-  let lastX=Infinity,lastZ=Infinity
+  let lastX=Infinity,lastZ=Infinity,lastAerial=false
   function update(p,instant=false) {
     if(!district.parent)root.add(district)
     const x=bank?frame.x-p.z:p.x, z=bank?frame.z+p.x:p.z
-    lively.update({x,z},instant)
+    const aerial=vantage.flight&&!instant
+    if(!aerial)lively.update({x,z},instant)
     garden?.update(x,z,instant)
-    if(!instant&&abs(lastX-x)+abs(lastZ-z)<2){
+    if(!instant&&aerial===lastAerial&&abs(lastX-x)+abs(lastZ-z)<2){
       houses.update({x,z})
-      furnish(x,z)
+      if(!aerial)furnish(x,z)
       return
     }
     lastX=x
     lastZ=z
+    lastAerial=aerial
+    const pad=aerial?85:0
     for(const s of sights){
       const distance=hypot(s.p.x-x,s.p.z-z)
-      const range=s.p.kind==='tower'?305:174
+      const range=(s.p.kind==='tower'?305:174)+pad
       if(!s.node && distance<range)show(s)
       if(s.node)s.node.visible=distance<range+10
     }
     houses.update({x,z},instant)
-    furnish(x,z,instant)
+    if(!aerial)furnish(x,z,instant)
   }
   // What arriving at a point builds at once, in parts.
   function* arrive(p) {

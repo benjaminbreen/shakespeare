@@ -68,6 +68,7 @@ button:hover {
 #world,
 #wash,
 #hud,
+#flight,
 #start,
 #scrim {
   position: fixed;
@@ -84,9 +85,25 @@ button:hover {
   cursor: grabbing;
 }
 #wash,
+#flight,
 #hud {
   pointer-events: none;
   transition: opacity 0.42s;
+}
+body.travelling #world {
+  cursor: default;
+}
+body.travelling #wash {
+  opacity: 0.42;
+}
+body.travelling :is(header, nav, #legend, #stick, #act, #actionPad) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+body.travelling #where,
+body.travelling #where * {
+  pointer-events: none;
 }
 /* Only the location and key hints share the bottom row. Leave room for
    the longer location names and for the two actions on a held item. */
@@ -822,6 +839,8 @@ body:has(#scrim.speech) #legend {
   line-height: 1.35;
 }
 #panel .label {
+  display: block;
+  padding-right: 32px;
   color: var(--p-accent);
 }
 #panel .x {
@@ -1277,8 +1296,7 @@ body:has(#scrim.speech) #legend {
   pointer-events: auto;
 }
 #scrim.object #panel .label {
-  display: block;
-  padding-right: 16px;
+  padding-right: 48px;
 }
 #scrim.object #panel h2 {
   line-height: 1.05;

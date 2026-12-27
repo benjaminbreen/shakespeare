@@ -9,10 +9,10 @@ export const records = {
     'Adam Hill preached here in September. The words come from entry 273 in the later printed text, The crie of England. How far the printed version preserves the words heard on the day is uncertain. Will’s memory of the sermon is imagined.',
     'https://www.earlyenglishprintedsermons.org/A03344',
   ],
-  gold: [
+  woodmen: [
     'The woodmen of Cheap',
     'Stow · Bread Street ward · 1598',
-    'Ten houses, fourteen shops. Stow mentions painted woodmen riding beasts. The Row was regilded in 1594. These beasts still wear the older weathered gold. The stationer’s opening and particular colours are conjectures.',
+    'Goldsmiths’ Row has ten houses and fourteen shops. Stow describes its woodmen riding on beasts, cast in lead, painted and gilt. The Row was gilded again in 1594, so in this autumn of 1593 the gold is old and worn. The stationer’s shop and the particular colours are guesses.',
     'https://mapoflondon.uvic.ca/stow_1598_BREA3.htm',
   ],
   pauls: [

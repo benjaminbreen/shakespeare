@@ -10,6 +10,7 @@ import { sign, signwriter } from './signs.js'
 import { Skyline, skylineMaterial } from '../west/skyline.js'
 import { castAsOne } from '../world/chunks.js'
 import { later, opening } from '../game/slices.js'
+import { vantage } from '../world/vantage.js'
 
 export function frontages(root, district, horizon = 148) {
   const cells = spatialCells(), query = cells.viewer()
@@ -17,7 +18,7 @@ export function frontages(root, district, horizon = 148) {
   const shared = new Set(Object.values(stocks()))
   let skyline
   let total = 0, loads = 0, releases = 0, peak = 0
-  let visits = 0, frame = 0, u = Infinity, v = 0
+  let visits = 0, frame = 0, u = Infinity, v = 0, wasAerial = false, moreAerial = false
   const longViews = [], pending = []
 
   // Which flanks of a house stand clear of its neighbours: [left, right]
@@ -201,21 +202,31 @@ export function frontages(root, district, horizon = 148) {
   function scan(x, z, instant) {
     frame++
     pending.length = 0
-    const tiles = query(...plotPoint(district, x, z), horizon + 24)
+    const aerial = vantage.flight && !instant
+    const reach = aerial ? Math.max(horizon, 235) : horizon
+    const tiles = query(...plotPoint(district, x, z), reach + 24)
     visits = tiles.length
+    const deferred = []
     function consider(row) {
       if (row.check === frame) return
       row.check = frame
       let d2 = Infinity
       for (const l of row.lots) d2 = Math.min(d2, (l.x-x)**2 + (l.z-z)**2)
       const d = row.dist = Math.sqrt(d2)
-      if (d > row.range + (row.proxy ? 24 : 12)) return
+      const span = aerial ? Math.max(row.range, 235) : row.range
+      if (d > span + (row.proxy ? 24 : 12)) return
       row.inRange = frame
-      const sight = row.sight?.from(x, z) ?? horizon
-      if (!row.proxy) proxy(row)
+      const sight = aerial ? span : (row.sight?.from(x, z) ?? horizon)
+      if (!row.proxy) {
+        if (aerial) {
+          deferred.push(row)
+          return
+        }
+        proxy(row)
+      }
       if (row.detail) row.detail.visible = d < (row.detail.visible ? 46 : 40)
       row.proxy.visible = !row.detail?.visible && d < sight
-      if (row.far || row.detail || row.waits || d >= 49) return
+      if (aerial || row.far || row.detail || row.waits || d >= 49) return
       if (!row.build) row.next = 0
       if (instant || d < 12) advance(row, true)
       else pending.push(row)
@@ -223,22 +234,36 @@ export function frontages(root, district, horizon = 148) {
     for (const tile of tiles) for (const row of tile.items) consider(row)
     // The few visible from across the water have a longer sightline.
     for (const row of longViews) consider(row)
+    let more = false
+    if (deferred.length) {
+      deferred.sort((a, b) => a.dist - b.dist)
+      const limit = Math.min(60, deferred.length)
+      for (let i = 0; i < limit; i++) {
+        const row = deferred[i]
+        proxy(row)
+        row.proxy.visible = row.dist < Math.max(row.range, 235)
+      }
+      more = deferred.length > limit
+    }
     pending.sort((a,b) => b.dist - a.dist)
     evict()
+    return more
   }
   function evict() {
     let dropped = false
+    // In flight the streets at the far end are built before Will is there.
+    const far = vantage.flight ? 235 : 0
     // Keep a warm band behind the player. Never depend on another visit
     // to the cell to retire a partial build, e.g. after fast travel.
     for (const row of live) {
       const d = row.inRange === frame ? row.dist : Infinity
-      if (row.detail && d > 71) {
+      if (row.detail && d > (far || 71)) {
         drop(row.detail)
         row.detail = null
         releases++
         dropped = true
       }
-      if (row.build && d > 53) {
+      if (row.build && d > (far || 53)) {
         drop(row.build.g)
         row.build = null
         dropped = true
@@ -266,10 +291,12 @@ export function frontages(root, district, horizon = 148) {
   function update({ x, z }, instant = false) {
     // Re-evaluate distances once per metre. Spend at most one house
     // per frame on the sorted queue while the player stands still.
-    if (instant || !frame || (x-u)**2 + (z-v)**2 >= 1) {
+    const aerial = vantage.flight && !instant
+    if (instant || !frame || moreAerial || aerial !== wasAerial || (x-u)**2 + (z-v)**2 >= 1) {
       u = x
       v = z
-      scan(x, z, instant)
+      wasAerial = aerial
+      moreAerial = scan(x, z, instant)
     }
     if (pending.length) {
       const row = pending.at(-1)

@@ -197,6 +197,41 @@ try {
   assert.equal(await heading(), 0)
   assert.deepEqual(g.errors, [])
 
+  // Entering and leaving a close look must turn the camera smoothly the whole
+  // way rather than gliding at the old heading and snapping at the end.
+  await g.at(0, 3, 0, 0.1)
+  await frames(32)
+  const sampleGlide = async (count) =>
+    g.page.evaluate((count) => {
+      const rows = []
+      for (let i = 0; i <= count; i++) {
+        if (i > 0) {
+          window.skipDrawing = i !== count
+          window.advance()
+        }
+        rows.push({ cam: window.debugGame().cam, look: window.playtest.view().look })
+      }
+      return rows
+    }, count)
+  const turnBetween = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * (180 / Math.PI)
+  await g.page.evaluate(() => {
+    const thing = { kind: 'Household', name: 'Linen drying' }
+    const m = { x: 1.5, y: 1.35, z: 1.0, r: 1.2, face: 0, both: true, still: true, thing, who: { name: 'washing' } }
+    window.gameIdeas.offer({ key: 'washing', kind: 'look', d: 2.5, m, thing, name: 'the washing' })
+  })
+  const lookIn = await sampleGlide(34)
+  const inTotal = turnBetween(lookIn[0].look, lookIn.at(-1).look)
+  const inMid = turnBetween(lookIn[0].look, lookIn[17].look)
+  const inEnd = Math.max(...[28, 29, 30, 31, 32].map((i) => turnBetween(lookIn[i - 1].look, lookIn[i].look)))
+  assert(inTotal > 18 && inMid > inTotal * 0.25 && inEnd < 1.5, `look-in glide snapped: total=${inTotal.toFixed(1)} mid=${inMid.toFixed(1)} end=${inEnd.toFixed(1)}`)
+  await g.page.evaluate(() => window.gameIdeas.look.finish())
+  const lookOut = await sampleGlide(30)
+  const outTotal = turnBetween(lookOut[0].look, lookOut.at(-1).look)
+  const outMid = turnBetween(lookOut[0].look, lookOut[14].look)
+  const outEnd = Math.max(...[23, 24, 25, 26, 27].map((i) => turnBetween(lookOut[i - 1].look, lookOut[i].look)))
+  assert(outTotal > 18 && outMid > outTotal * 0.25 && outEnd < 1.5, `look-out glide snapped: total=${outTotal.toFixed(1)} mid=${outMid.toFixed(1)} end=${outEnd.toFixed(1)}`)
+  assert.deepEqual(g.errors, [])
+
   // On Bankside grab a private window and slip through. Landing inside
   // the room is a cut to a new position, with the outside wall behind Will.
   await g.open('bank')

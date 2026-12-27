@@ -4,4 +4,6 @@
 // rooftops both must cover the streets round Will and not the air round the lens.
 //
 // amount is 0 on foot and 1 at the top of the survey.
-export const vantage = { amount: 0, x: 0, y: 0, z: 0 }
+// flight is true during an aerial fast-travel passage so roof streaming widens
+// without building close-up street detail along intermediate blocks.
+export const vantage = { amount: 0, x: 0, y: 0, z: 0, flight: false }

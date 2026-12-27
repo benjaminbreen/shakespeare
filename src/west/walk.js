@@ -15,6 +15,7 @@ import { querne, querneBlocks, conduit, conduitBlocks } from './conduit.js'
 import { gold } from './gold.js'
 import { Frame } from '../places/craft.js'
 import { southWalk, southName } from '../south/walk.js'
+import { vantage } from '../world/vantage.js'
 
 const n = Math.PI / 2,
   s = -n
@@ -48,9 +49,9 @@ export function districtName({ x, z }) {
 export function landmarks({ x, z }) {
   const test = (X, Z, d) => Math.hypot(X - x, Z - z) < d
   if (test(...cross, 9)) return ['Recall the September sermon', 'hill']
-  if (test(0, -46, 7.7) || test(0, -73.5, 5.45)) return ['St Michael and the water supply', 'water']
-  if (z > -253 && z < -77 && x < 36 && x > -105 && (x < -10 || (z < -134 && x < 13))) return ['The lost cathedral', 'pauls']
-  if (x < -5.5 && x > -11 && z > 10 && z < 35) return ['The painted woodmen', 'gold']
+  if (test(0, -46, 7.7) || test(0, -73.5, 5.45)) return ['St Michael and the conduit', 'water']
+  if (z > -253 && z < -77 && x < 36 && x > -105 && (x < -10 || (z < -134 && x < 13))) return ['St Paul’s Cathedral', 'pauls']
+  if (x < -5.5 && x > -11 && z > 10 && z < 35) return ['The painted woodmen', 'woodmen']
 }
 export function* westWalk(site) {
   const { root, block, land, plot, tree, plants } = site
@@ -238,8 +239,9 @@ export function* westWalk(site) {
       // A landmark shows within its range along the street, or by a rule of
       // its own. From the lower hill, the river and Bankside only the
       // cathedral stands high enough to be seen.
+      const pad = vantage.flight ? 95 : 0
       for (const { g, z, range, show } of monuments)
-        g.visible = (show ? show(p) : Math.abs(z - p.z) < range) && (range === Infinity || p.x > -150)
+        g.visible = (show ? show(p) : Math.abs(z - p.z) < range + pad) && (range === Infinity || p.x > -150 - pad)
     },
     detail(t,p) {
       detail(t,p)

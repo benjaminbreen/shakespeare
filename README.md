@@ -73,6 +73,8 @@ Click the compass or press **G** and choose **Map of London**. The street and cl
 
 Search for a street or alley by name to highlight its course. Choose one of 60 places on the map or in the list. **Follow on foot** points to the next turn as you walk. **Fast travel** spends the time shown for the journey. Compare London Bridge with a wherry when crossing the Thames. **Full map** includes the country road and the separate Windsor inset. The older local shortcuts in Travel still take you straight to a stop.
 
+Fast travel, from the map or the **Travel** panel (G), lifts the view over the roofs and follows the route to the end. Click, or press Space, Enter or Escape, to go straight there. It is left out when the system asks for less motion. The route is worked out in `src/world/flight-path.js` and flown in `src/game/flight.js`.
+
 Try walking west through Ludgate over the Fleet to the Temple, then return by Fetter Lane, Holborn and Newgate. East of the bridge, walk from Billingsgate through Tower Street to Tower Hill. From Aldgate, Houndsditch leads around the outside of the wall into Spital Fields. Across the river you can go south past the Tabard to St George’s and return by Long Lane, Bermondsey Street and St Olave’s Street.
 
 See the [London plan](src/world/README.md), [street sources](src/london/Sources.md) and [building sources](src/london/Buildings.md). The city is compressed, and many plots and the precise paths through them are imagined. You can go into most houses along its streets, though not one shut up for the plague. The game map also has a **Map sources** entry.

@@ -205,11 +205,12 @@ export const bank = {
     }
   },
   carry: (dt) => wherry(dt),
-  update(t, dt, s) {
-    if (s.place !== bank) bank.stream.update(s.p)
-    bank.entries.update(t, s.ride ? boat.getWorldPosition(eye) : s.p)
+  update(t, dt, s, focus = null) {
+    const at = focus || s.p
+    if (s.place !== bank) bank.stream.update(at)
+    bank.entries.update(t, s.ride ? boat.getWorldPosition(eye) : at)
     if (s.ride) lane(t, dt, boat.position.x, boat.position.z)
-    else lane(t, dt, ...toLocal(s.p.x, s.p.z))
+    else lane(t, dt, ...toLocal(at.x, at.z))
     // The swans mind Will only when he is in the water with them.
     let swimmer = null
     if (!s.ride && G.walker?.motion.swim) {

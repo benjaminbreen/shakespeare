@@ -33,6 +33,7 @@ const groups = {
     ['walk', node('walk.mjs')],
     ['street-doors', node('street-doors.mjs')],
     ['atlas', node('atlas.mjs')],
+    ['flight', node('flight.mjs')],
     ['streets', node('streets.mjs')],
     ['road-life', node('road-life.mjs')],
     ['streaming', node('streaming.mjs')],

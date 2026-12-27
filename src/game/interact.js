@@ -10,7 +10,8 @@ import { zoomBy } from './camera.js'
 import { styles } from './camera-styles.js'
 import { place } from './player.js'
 import { say, record, close, help, atlas, menu, toRose, skies } from './panels.js'
-import { visit } from './travel.js'
+import { visit, fastTravel, placeNameAt } from './travel.js'
+import { inFlight, flightMarker, skipFlight, canSkipFlight } from './flight.js'
 import { clock, periodAt, reading } from '../world/clock.js'
 import { pause } from './front.js'
 import { rides } from './riding.js'
@@ -79,9 +80,11 @@ export function nearby() {
     $('use').innerHTML = '<kbd>E</kbd>' + label
     $('use').dataset.s = label
   }
-  const placeLabel = swim
-    ? 'The Thames'
-    : G.place.entries?.upper?.name || G.place.placeName(G.p)
+  const placeLabel = inFlight()
+    ? placeNameAt(flightMarker())
+    : swim
+      ? 'The Thames'
+      : G.place.entries?.upper?.name || G.place.placeName(G.p)
   if (lastPlaceLabel !== placeLabel) {
     lastPlaceLabel = placeLabel
     $('place').textContent = placeLabel
@@ -132,6 +135,15 @@ function confirmJump(key, dest) {
 }
 
 export function action(key) {
+  if (G.mode === 'travel') {
+    if (key === 'KeyM') {
+      const on = toggleSound()
+      say(on ? 'Sound on' : 'Sound off', { now: true })
+    } else if ((key === 'Escape' || key === 'Space' || key === 'Enter') && canSkipFlight()) {
+      skipFlight()
+    }
+    return
+  }
   if (vitality.down && !G.mode) return
   // A look or a listening has the keys to itself.
   if (G.sense && !G.mode) {
@@ -184,7 +196,7 @@ export function action(key) {
     return
   }
   if (key === 'KeyJ') {
-    if (confirmJump('KeyJ', 'St Helen’s')) visit('helen')
+    if (confirmJump('KeyJ', 'St Helen’s')) fastTravel('helen')
     return
   }
   if (key === 'KeyX') G.city?.world.whistle()

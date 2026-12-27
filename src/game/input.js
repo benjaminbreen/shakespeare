@@ -8,6 +8,7 @@ import { action } from './interact.js'
 import { tableware } from '../things/tableware.js'
 import { tips } from './pointer.js'
 import { zoomBy, tiltRange } from './camera.js'
+import { inFlight, skipFlight, canSkipFlight } from './flight.js'
 
 let stick, knob
 
@@ -100,6 +101,10 @@ export function startInput() {
   const gap = (e) => hypot(e.clientX - G.drag.x, e.clientY - G.drag.y)
   world.addEventListener('contextmenu', (e) => e.preventDefault())
   world.addEventListener('pointerdown', (e) => {
+    if (inFlight()) {
+      if (canSkipFlight()) skipFlight()
+      return
+    }
     if (busy()) return
     if (G.drag) {
       if (!pinch && e.pointerType === 'touch') {
@@ -166,6 +171,7 @@ export function startInput() {
         }
       }
   world.onwheel = (e) => {
+    if (inFlight()) return
     // A line-stepped wheel reports lines, not pixels.
     zoomBy(clamp(e.deltaY * (e.deltaMode ? 0.13 : 0.004), -1.2, 1.2))
   }

@@ -17,6 +17,7 @@ import * as manners from './camera-styles.js'
 import { keepInSight } from '../world/clear.js'
 import { roomView, framed, cut, forget } from './room-view.js'
 import { knock, shake } from '../world/knock.js'
+import { flightCamera, consumeFlightLanding } from './flight.js'
 
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -111,6 +112,7 @@ export function steady() {
   ahead.set(0, 0, 0)
   led.set(0, 0, 0)
   swung = null
+  passage.for = 0
   street.reset()
 }
 
@@ -203,15 +205,22 @@ function mark() {
 }
 
 // Move from the view as it is now to whatever comes next, over so many
-// seconds, where a change of view would otherwise be a cut.
-const passage = { t: 0, for: 0, at: vec(), turn: null, fov: 0 }
+// seconds, where a change of view would otherwise be a cut. When the new view
+// looks at a point, keep the gaze moving towards that point rather than turning
+// independently of the camera's path, so the subject stays framed as it nears.
+const passage = { t: 0, for: 0, at: vec(), turn: null, fov: 0, aim: null, startAim: vec() }
+const glideAim = vec(),
+  glideFrom = vec(),
+  glideTo = vec()
 export function glide(seconds) {
   if (lessMotion.matches) return
   passage.t = 0
   passage.for = seconds
   passage.at.copy(cam.position)
-  passage.turn = cam.quaternion.clone()
+  if (passage.turn) passage.turn.copy(cam.quaternion)
+  else passage.turn = cam.quaternion.clone()
   passage.fov = cam.fov
+  passage.aim = null
 }
 function glided(dt) {
   if (!passage.for) return
@@ -219,12 +228,66 @@ function glided(dt) {
   const q = min(1, passage.t / passage.for)
   const k = q * q * q * (q * (q * 6 - 15) + 10)
   if (q === 1) passage.for = 0
-  cam.quaternion.slerpQuaternions(passage.turn, cam.quaternion, k)
-  cam.position.lerpVectors(passage.at, cam.position, k)
+  const comp = G.composition
+  const hasAim = !!(comp?.aim && (!comp.lens || comp.lens.distance < 100))
+  if (hasAim) glideAim.set(...comp.aim)
+  if (passage.aim === null) {
+    passage.aim = false
+    if (hasAim) {
+      glideFrom.set(0, 0, -1).applyQuaternion(passage.turn)
+      glideTo.set(0, 0, -1).applyQuaternion(cam.quaternion)
+      const rightY = abs(eye.set(1, 0, 0).applyQuaternion(passage.turn).y)
+      const upY = eye.set(0, 1, 0).applyQuaternion(passage.turn).y
+      const depth = eye.copy(glideAim).sub(passage.at).dot(glideFrom)
+      const dist = glideAim.distanceTo(cam.position)
+      if (rightY < 0.01 && upY > 0.1 && depth > 0.5 && dist > 0.2 && glideFrom.dot(glideTo) > -0.88) {
+        // Keep clear of looking straight up or down midway.
+        eye.copy(glideFrom).multiplyScalar(depth).addScaledVector(glideTo, dist)
+        if (hypot(eye.x, eye.z) > 0.1 * eye.length()) {
+          passage.startAim.copy(passage.at).addScaledVector(glideFrom, depth)
+          passage.aim = true
+        }
+      }
+    }
+  }
+  const endDist = hasAim && comp.lens ? cam.position.distanceTo(glideAim) : 0
+  cam.position.lerp(passage.at, 1 - k)
+  if (passage.aim && hasAim) {
+    eye.lerpVectors(passage.startAim, glideAim, k)
+    if (eye.distanceToSquared(cam.position) > 0.01) cam.lookAt(eye)
+    else cam.quaternion.slerp(passage.turn, 1 - k)
+  } else cam.quaternion.slerp(passage.turn, 1 - k)
   cam.fov = passage.fov + (cam.fov - passage.fov) * k
   cam.updateProjectionMatrix()
+  if (hasAim && comp.lens) picture.lens.distance = max(0.1, comp.lens.distance + cam.position.distanceTo(glideAim) - endDist)
 }
 export function camera(dt) {
+  const landed = consumeFlightLanding()
+  if (landed) {
+    aloft = landed.aloft
+    if (landed.glide > 0) glide(landed.glide)
+  }
+  const flown = flightCamera()
+  if (flown) {
+    picture.lens.amount = damp(picture.lens.amount, 0, 5, dt)
+    picture.lens.hush = damp(picture.lens.hush, 0, 4, dt)
+    picture.lens.lift = damp(picture.lens.lift, 0, 4, dt)
+    surveyed = vantage.amount
+    shell = null
+    strolling = false
+    cut(null, cam.position, G.p, false, 0)
+    knock.shake = 0
+    const pin = $('mark')
+    if (!pin.hidden) pin.hidden = true
+    keepInSight(cam, null)
+    const heading = mapDirection(...flown.atlasPoint, flown.bearing)
+    const angle = Math.round((-heading * 180) / PI * 20) / 20
+    if (angle !== lastCompass) {
+      lastCompass = angle
+      $('compass').setAttribute('transform', 'rotate(' + angle + ')')
+    }
+    return
+  }
   accompany(dt)
   surveyed = 0
   cam.up.set(0, 1, 0)
