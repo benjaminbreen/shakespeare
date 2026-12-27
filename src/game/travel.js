@@ -33,6 +33,7 @@ import { octoberEvening } from '../houses/day.js'
 import { restoreClock, keepClock, openAt } from '../world/time.js'
 import { newGame, pickBeginning, clearOf } from './beginnings.js'
 import { save } from '../world/save.js'
+import { hasten } from './slices.js'
 import { S, settings } from '../settings.js'
 
 const memories = streetMemories(save)
@@ -503,7 +504,7 @@ function* settleIn(go) {
 // What the stream would build at once where Will stands, in parts.
 function* arrive() {
   const { stream } = G.place
-  if (stream?.arrive) yield* stream.arrive(G.p)
+  if (stream?.arrive) yield* stream.arrive({ x: G.p.x, y: G.p.y, z: G.p.z, yaw: G.yaw })
   stream?.update(G.p, true)
   yield
   yield* country.begin(scene, renderer)
@@ -630,4 +631,7 @@ export function* startTravel() {
     G.place.entries?.setDown(upstairs[0],upstairs[1],upstairs[4])
     if (G.place.entries?.upper) place(...upstairs)
   }
+  yield
+  // London Bridge was put off (reach.js). Where he may see it, it is built now.
+  if (G.place === bank || (G.city && (riverInSight(G.p.x) || country.beyond(G.p.x, G.p.z) > 0))) yield* hasten('bridge')
 }

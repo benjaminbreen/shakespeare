@@ -7,6 +7,7 @@ import { moorings, wildfowl } from './london/river-life.js'
 import { gustGLSL } from './world/air.js'
 import { londonBridge } from './bridge/span.js'
 import { finishBuild } from './world/build.js'
+import { later, opening } from './game/slices.js'
 
 // One flat-shaded batch per moving hull or stretch of town. Dimensions are
 // compressed across the river, especially the number of bridge bays.
@@ -1504,7 +1505,10 @@ export const underWay = []
 export function* prepareReach(scene, real = false, call = null) {
   let seed = 1593
   const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  if (real) yield* londonBridge(scene)
+  // The bridge can wait until the street is shown, unless it is in sight from
+  // there (startTravel in game/travel.js).
+  if (real && opening()) later(() => londonBridge(scene), 'bridge')
+  else if (real) yield* londonBridge(scene)
   else {
     labBackdrop(scene, r)
     distantBridge(scene, r)

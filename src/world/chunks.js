@@ -18,9 +18,12 @@ export function chunked(mesh, size = 110, least = 6000, square = false) {
   if (!index || !pos || !mesh.parent || index.count < least * 3 || g.groups.length || g.morphAttributes.position) return whole
   if (g.drawRange.start !== 0 || g.drawRange.count < index.count) return whole
   const buckets = new Map(), at = index.array
+  // Plain numbers are read straight from their array, which is much quicker.
+  const plain = pos.isBufferAttribute && !pos.normalized && pos.itemSize === 3 && pos.array instanceof Float32Array ? pos.array : null
+  const along = plain ? (i, n) => plain[i * 3 + n] : (i, n) => (n ? pos.getZ(i) : pos.getX(i))
   for (let i = 0; i < at.length; i += 3) {
-    const kz = Math.floor((pos.getZ(at[i]) + pos.getZ(at[i + 1]) + pos.getZ(at[i + 2])) / 3 / size)
-    const k = square ? Math.floor((pos.getX(at[i]) + pos.getX(at[i + 1]) + pos.getX(at[i + 2])) / 3 / size) * 4096 + kz : kz
+    const kz = Math.floor((along(at[i], 2) + along(at[i + 1], 2) + along(at[i + 2], 2)) / 3 / size)
+    const k = square ? Math.floor((along(at[i], 0) + along(at[i + 1], 0) + along(at[i + 2], 0)) / 3 / size) * 4096 + kz : kz
     let b = buckets.get(k)
     if (!b) buckets.set(k, (b = []))
     b.push(at[i], at[i + 1], at[i + 2])
@@ -32,7 +35,7 @@ export function chunked(mesh, size = 110, least = 6000, square = false) {
     for (const name in g.attributes) piece.setAttribute(name, g.attributes[name])
     piece.setIndex(new T.BufferAttribute(new (pos.count > 65535 ? Uint32Array : Uint16Array)(tri), 1))
     box.makeEmpty()
-    for (const i of tri) box.expandByPoint(v.fromBufferAttribute(pos, i))
+    for (const i of tri) box.expandByPoint(plain ? v.fromArray(plain, i * 3) : v.fromBufferAttribute(pos, i))
     // Cloth that the wind moves in the shader reaches a little past its
     // resting place.
     box.expandByScalar(0.6)

@@ -47,8 +47,8 @@ const paved = (x, z) => paving.some(([a, b, c, d]) => x >= a && x <= b && z >= c
 // carts, and is middling.
 function lostAt(x, z) {
   let n = 0, sum = 0
-  for (const [a, b, c, d, name] of wardPaving) if (x >= a && x <= b && z >= c && z <= d) {
-    sum += 1 - kept[name]
+  for (const q of wardPaving) if (x >= q[0] && x <= q[1] && z >= q[2] && z <= q[3]) {
+    sum += 1 - kept[q[4]]
     n++
   }
   return n ? sum / n : 0.42
@@ -57,13 +57,19 @@ function lostAt(x, z) {
 // edge of the lane itself, so that the corners of the squares can be lost in
 // the earth and the lane keeps an even line.
 const squares = new Set(wardPaving), others = paving.filter((q) => !squares.has(q))
+// Each stretch of a lane, with the box beyond which it no longer counts. Tens
+// of thousands of points are asked about and nearly all are near one or none.
+const stretches = ward.flatMap(([, width, points]) => points.slice(1).map(([c, d], i) => {
+  const [a, b] = points[i], reach = width / 2 + 1, far = reach + 1
+  return { a, b, dx: c - a, dz: d - b, long: (c - a) ** 2 + (d - b) ** 2 || 1, reach, x: Math.min(a, c) - far, X: Math.max(a, c) + far, z: Math.min(b, d) - far, Z: Math.max(b, d) + far }
+}))
 function rimAt(x, z) {
-  if (others.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d)) return 9
+  for (const q of others) if (x >= q[0] && x <= q[1] && z >= q[2] && z <= q[3]) return 9
   let rim = -1
-  for (const [, width, points] of ward) for (let i = 1; i < points.length; i++) {
-    const [a, b] = points[i - 1], dx = points[i][0] - a, dz = points[i][1] - b
-    const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)))
-    rim = Math.max(rim, width / 2 + 1 - Math.hypot(x - a - dx * t, z - b - dz * t))
+  for (const q of stretches) {
+    if (x < q.x || x > q.X || z < q.z || z > q.Z) continue
+    const u = x - q.a, v = z - q.b, t = Math.min(1, Math.max(0, (u * q.dx + v * q.dz) / q.long))
+    rim = Math.max(rim, q.reach - Math.hypot(u - q.dx * t, v - q.dz * t))
   }
   return rim
 }

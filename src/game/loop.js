@@ -25,6 +25,7 @@ import { chart } from './map.js'
 let last = 0,
   // How long the last frame kept this thread, milliseconds.
   worked = 0,
+  spent = 0,
   frames = 0,
   // The paused street has been drawn.
   held = false
@@ -79,7 +80,7 @@ function render(now) {
   // street is drawn once, and again if the window changes size.
   if (paused() && G.ready) {
     last = 0
-    catchUp(10)
+    catchUp(20)
     sound()
     if ((!held || G.repaintBook) && !window.skipDrawing)
       picture(0)
@@ -89,9 +90,15 @@ function render(now) {
     return
   }
   held = false
-  // A slow run of frames lowers the picture scale a step; see src/world/budget.js.
+  // On a fast screen that this machine cannot keep up with, every second beat
+  // goes by undrawn. How that and the scale of the picture are settled is in
+  // src/world/budget.js.
+  if (last && now - last < pace.least) {
+    requestAnimationFrame(render)
+    return
+  }
   const began = performance.now()
-  if (last && !document.hidden && pace.frame(now - last, worked) !== null) refit()
+  if (last && !document.hidden && pace.frame(now - last, worked, spent) !== null) refit()
   const dt = last ? min(0.065, (now - last) / 1000) : 0.016
   last = now
   G.t += dt
@@ -118,6 +125,7 @@ function render(now) {
   G.hands?.update(dt)
   G.suit?.update(dt)
   shores(dt)
+  catchUp(3)
   G.ideas?.update(dt)
   camera(dt)
   G.place.entries?.view(cam)
@@ -191,6 +199,7 @@ function render(now) {
     $('start').style.opacity = '0'
     streetShown()
   }
+  spent = performance.now() - began
   requestAnimationFrame(render)
 }
 

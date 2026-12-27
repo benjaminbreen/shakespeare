@@ -481,7 +481,7 @@ export function* prepareQuarter(root,id,site=null) {
     garden?.update(x,z,true)
     yield
     for(const s of sights)if(!s.node && hypot(s.p.x-x,s.p.z-z)<(s.p.kind==='tower'?305:174)){show(s);yield}
-    yield* houses.arrive({x,z})
+    yield* houses.arrive({x,z,yaw:bank?undefined:p.yaw})
     while(furnish(x,z,false))yield
   }
   // One cell is built per call unless everything is wanted at once.

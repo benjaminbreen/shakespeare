@@ -8,6 +8,7 @@ import { livestockSteps } from './livestock.js'
 import { droves } from './drove.js'
 import { preparePets } from './dogs.js'
 import { creatures as catalogue, foods, wares } from '../things/catalogue.js'
+import { later, opening } from '../game/slices.js'
 
 const { hypot, sin, cos } = Math
 
@@ -53,10 +54,28 @@ export function* prepareCreatures(root, plan) {
           extra: () => [...(stock?.movers || []), ...(drove?.movers || [])],
         })
       : null
-  stock = plan.stock?.length ? yield* livestockSteps(root, { seed, ground, flocks: plan.stock }) : null
   drove = droveRoads.length ? droves(root, { seed, ground, routes: droveRoads }) : null
   yield
-  const animals = yield* preparePets(root, { seed, ground, dogs: plan.dogs || [], cats: plan.cats || [], followers: drove ? [drove.owner] : [] })
+  // The hens, geese and pigs, the dogs and the cats. As the game opens they
+  // wait until the street is shown.
+  let animals = null, attached = null, gone = false
+  function* small() {
+    const flocks = plan.stock?.length ? yield* livestockSteps(root, { seed, ground, flocks: plan.stock }) : null
+    const pets = yield* preparePets(root, { seed, ground, dogs: plan.dogs || [], cats: plan.cats || [], followers: drove ? [drove.owner] : [] })
+    if (gone) {
+      flocks?.dispose()
+      pets.dispose()
+      return
+    }
+    stock = flocks
+    animals = pets
+    if (attached) {
+      stock?.attach(attached.effect)
+      animals.attach(attached.effect, attached.blocks)
+    }
+  }
+  if (opening()) later(small)
+  else yield* small()
   if (typeof location !== 'undefined' && location.search.includes('check')) {
     window.traffic = carts
     window.livestock = stock
@@ -67,18 +86,23 @@ export function* prepareCreatures(root, plan) {
   const loose = []
   return {
     traffic: carts,
-    stock,
+    get stock() {
+      return stock
+    },
     droves: drove,
-    pets: animals,
+    get pets() {
+      return animals
+    },
     // The street's sim (people walk round the animals and Will cannot pass
     // through them), the sound player, and the place's solid boxes or a
     // function that gives them.
     attach(s, effect, blocks = []) {
       sim = s
+      attached = { effect, blocks }
       carts?.attach(s, effect, blocks)
       stock?.attach(effect)
       drove?.attach(effect)
-      animals.attach(effect, blocks)
+      animals?.attach(effect, blocks)
       if (s && !carts) s.movers = loose
       if (typeof location !== 'undefined' && location.search.includes('check')) window.creatureBlocks = typeof blocks === 'function' ? blocks : () => blocks
     },
@@ -93,23 +117,24 @@ export function* prepareCreatures(root, plan) {
       const threats = [{ x: will.x, z: will.z, reach: 1.1 + 0.6 * Math.min(1, (will.speed || 0) / 2) }]
       for (const p of crowd) if (p.index && !p.away && (p.speed || 0) > 1.8) threats.push({ x: p.x, z: p.z, reach: 1 })
       for (const b of carts?.movers || []) if (b.l > 0.5) threats.push({ x: b.x + sin(b.a) * b.l, z: b.z + cos(b.a) * b.l, a: b.a, reach: b.speed > 0.1 ? b.l + 1.5 : 0.8 })
-      animals.update(t, dt, will, threats)
+      animals?.update(t, dt, will, threats)
       if (!carts) {
         loose.length = 0
         loose.push(...(stock?.movers || []), ...(drove?.movers || []))
       }
     },
     things() {
-      return [...(carts?.things(cards) || []), ...(stock?.things(cards) || []), ...(drove?.things(cards) || []), ...animals.things(cards)]
+      return [...(carts?.things(cards) || []), ...(stock?.things(cards) || []), ...(drove?.things(cards) || []), ...(animals?.things(cards) || [])]
     },
     get movers() {
       return carts ? carts.movers : loose
     },
     dispose() {
+      gone = true
       carts?.dispose()
       stock?.dispose()
       drove?.dispose()
-      animals.dispose()
+      animals?.dispose()
     },
   }
 }

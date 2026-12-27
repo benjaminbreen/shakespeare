@@ -12,14 +12,14 @@ import { startLoop, rehearsal } from './game/loop.js'
 import { startRooms } from './game/house-life.js'
 import { startSettings, resume } from './game/panels.js'
 import { startWriting } from './game/writing.js'
-import { startFront, streetBuilt, paused } from './game/front.js'
+import { startFront, streetBuilt } from './game/front.js'
 import { prepareSound } from './sound.js'
 import { startHud } from './game/hud.js'
 import { startMap } from './game/map.js'
 import { bank, openBankside, buildBankside, buildWherry, finishBankside } from './places/bankside.js'
 import { prepareAtlas } from './london/undergrowth-atlas.js'
 import { prepareStocks } from './places/craft.js'
-import { drive, atOnce, allLater } from './game/slices.js'
+import { drive, atOnce } from './game/slices.js'
 import { warmUp, cutClothes, lookAhead, workAhead } from './game/warm.js'
 
 // Built in order, in slices (game/slices.js). Each `yield` is a place where
@@ -77,7 +77,6 @@ function* boot() {
   yield
   if (!atOnce) {
     yield* prepareSound()
-    if (!paused()) yield* allLater()
     yield* warmUp(rehearsal)
   }
   startLoop()

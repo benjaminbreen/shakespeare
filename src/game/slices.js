@@ -57,15 +57,17 @@ async function sliced(job, between) {
 export const opening = () => !!loading.slices && !loading.done
 
 // Such work, a generator each. It is done while the title is up and nothing
-// behind it moves, or before the first frame if the player has not waited there.
+// behind it moves, and what is left then goes on a little in each frame of play.
+// `about` names it for hasten(), which does it at once: what is out of sight
+// from most places is in full view from a few.
 const jobs = []
-export const later = (make) => void jobs.push(make())
-export function* allLater() {
-  while (jobs.length) yield* jobs.shift()
+export const later = (make, about = '') => void jobs.push({ work: make(), about })
+export function* hasten(about) {
+  for (let i; (i = jobs.findIndex((q) => q.about === about)) >= 0; ) yield* jobs.splice(i, 1)[0].work
 }
 export function catchUp(ms) {
   const until = performance.now() + ms
-  while (jobs.length && performance.now() < until) if (jobs[0].next().done) jobs.shift()
+  while (jobs.length && performance.now() < until) if (jobs[0].work.next().done) jobs.shift()
 }
 
 // `between` is called in each break.

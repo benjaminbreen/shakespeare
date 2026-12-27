@@ -9,6 +9,7 @@ import { building } from './building.js'
 import { sign, signwriter } from './signs.js'
 import { Skyline, skylineMaterial } from '../west/skyline.js'
 import { castAsOne } from '../world/chunks.js'
+import { later, opening } from '../game/slices.js'
 
 export function frontages(root, district, horizon = 148) {
   const cells = spatialCells(), query = cells.viewer()
@@ -160,13 +161,29 @@ export function frontages(root, district, horizon = 148) {
   }
   // What an arrival builds at once (`scan` with `instant`), a house at a
   // time, for a game still opening. The update that follows finds it built.
-  function* arrive({ x, z }) {
+  // With `yaw`, the way Will faces, only the houses in front of him and near
+  // enough to be shown in full are done now. The others stay plain until the
+  // street is shown (`row.waits`).
+  function* finishRow(row) {
+    row.waits = false
+    row.next = 0
+    while (!row.detail && row.proxy) {
+      advance(row, false)
+      yield
+    }
+  }
+  function* arrive({ x, z, yaw }) {
+    const u = Math.sin(yaw), v = -Math.cos(yaw)
     const rows = new Set(longViews)
     for (const tile of query(...plotPoint(district, x, z), horizon + 24))
       for (const row of tile.items) rows.add(row)
     for (const row of rows) {
-      let d2 = Infinity
-      for (const l of row.lots) d2 = Math.min(d2, (l.x-x)**2 + (l.z-z)**2)
+      let d2 = Infinity, seen = yaw === undefined
+      for (const l of row.lots) {
+        d2 = Math.min(d2, (l.x-x)**2 + (l.z-z)**2)
+        // The camera stands some way behind him, and a house has some width.
+        seen ||= (l.x-x)*u + (l.z-z)*v > -9
+      }
       const d = Math.sqrt(d2)
       if (d > row.range + 12) continue
       if (!row.proxy) {
@@ -175,11 +192,10 @@ export function frontages(root, district, horizon = 148) {
       }
       if (row.far || row.detail || d >= 49) continue
       row.dist = d
-      row.next = 0
-      while (!row.detail) {
-        advance(row, false)
-        yield
-      }
+      if (yaw !== undefined && opening() && (!seen || d >= 40)) {
+        row.waits = true
+        later(() => finishRow(row))
+      } else yield* finishRow(row)
     }
   }
   function scan(x, z, instant) {
@@ -199,7 +215,7 @@ export function frontages(root, district, horizon = 148) {
       if (!row.proxy) proxy(row)
       if (row.detail) row.detail.visible = d < (row.detail.visible ? 46 : 40)
       row.proxy.visible = !row.detail?.visible && d < sight
-      if (row.far || row.detail || d >= 49) return
+      if (row.far || row.detail || row.waits || d >= 49) return
       if (!row.build) row.next = 0
       if (instant || d < 12) advance(row, true)
       else pending.push(row)
