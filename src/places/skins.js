@@ -282,21 +282,28 @@ const light = `
   }
   #include <opaque_fragment>`
 
+// These read no coordinate.
+const plain = new Set([skins.metal, skins.glaze, skins.base])
+
 // `shared` holds the uniforms every one of them reads. `one` is the skin of
 // the whole mesh, or -1 where each corner gives its own.
 export function skinned(shared, map, normalMap, one = -1) {
   const m = new T.MeshPhongMaterial({ map, normalMap, side: T.DoubleSide, vertexColors: true })
   // Nothing on it reads a coordinate, so a mesh need not keep any (world/pack.js).
-  m.unmapped = one === skins.metal || one === skins.glaze || one === skins.base
+  m.unmapped = plain.has(one)
+  if (one < 0) m.unread = plain
   m.onBeforeRender = (renderer) => {
     if (unhung()) hang(renderer)
   }
-  m.customProgramCacheKey = () => 'skins-1'
+  m.customProgramCacheKey = () => 'skins-2'
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, { skinShape: { value: shape }, skinGloss: { value: gloss }, skinOne: { value: one } })
     s.vertexShader = 'attribute float skin; uniform float skinOne; varying float vSkin; varying vec3 mortar, turned;\n' +
       s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vSkin=skinOne<0.?skin:skinOne; turned=position;
+        float scale=floor(skin/16.);
+        vSkin=skinOne<0.?skin-16.*scale:skinOne; turned=position;
+        // The coordinates of a packed batch (world/pack.js, scaled).
+        if(skinOne<0.&&scale>0.){ scale=exp2(scale-1.); vMapUv*=scale; vNormalMapUv*=scale; }
         mortar=(modelMatrix*vec4(position,1.)).xyz;`)
     s.fragmentShader = before + wallWeather + roofWeather + s.fragmentShader
       .replace('#include <map_fragment>', read)

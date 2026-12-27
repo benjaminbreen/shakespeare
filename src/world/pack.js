@@ -8,7 +8,8 @@
 //              its steps: three parts in eight bytes, and the number of the
 //              skin in the last two (places/skins.js)
 //   uv         half floats where that is within a quarter of a texel,
-//              dropped where the material reads none, else left alone
+//              dropped where the material reads none, else left alone. In a
+//              batch of several skins, sixteen bits and a scale (scaled)
 //
 // Three is used to all of these: getX and setXYZ read and write them as
 // numbers. `.array` holds the packed values, and colours are interleaved, so a
@@ -58,9 +59,9 @@ class Fourth extends T.InterleavedBufferAttribute {
   getX(i) { return whole(this.data.array[i * 4 + 3]) }
 }
 
-function colours(a, free, skin) {
+function colours(a, free, skin, scale) {
   const from = a.array, to = new Uint16Array(a.count * 4)
-  if (skin) for (let i = 0; i < a.count; i++) to[i * 4 + 3] = half(skin.getX(i))
+  if (skin) for (let i = 0; i < a.count; i++) to[i * 4 + 3] = half(skin.getX(i) + (scale ? scale[i] * 16 : 0))
   for (let i = 0, j = 0; i < from.length; i += 3, j += 4) {
     to[j] = half(from[i])
     to[j + 1] = half(from[i + 1])
@@ -88,6 +89,26 @@ function coordinates(a, width, free) {
   const to = new Uint16Array(from.length)
   for (let i = 0; i < from.length; i++) to[i] = half(from[i])
   return free(new T.Float16BufferAttribute(to, 2))
+}
+
+// A batch of several skins has long timbers in it that half floats are too
+// coarse for. Here each corner has its two parts as fractions of a power of two
+// that holds them both, and `scale` says which: n for 2^(n-1). It goes in with
+// the number of the skin, and the vertex shader puts them together again. It
+// is within a quarter of a texel over the first eight repeats of a picture.
+function scaled(a, skin, unread, free) {
+  const from = a.array, to = new Int16Array(from.length), scale = new Uint8Array(a.count)
+  for (let i = 0; i < a.count; i++) {
+    scale[i] = 1
+    if (unread.has(skin.getX(i))) continue
+    const u = from[i * 2], v = from[i * 2 + 1], most = Math.max(Math.abs(u), Math.abs(v))
+    let k = 1
+    while (k < most) k *= 2, scale[i]++
+    if (!(k <= 256)) return null
+    to[i * 2] = Math.round(u / k * 32767)
+    to[i * 2 + 1] = Math.round(v / k * 32767)
+  }
+  return [free(new T.BufferAttribute(to, 2, true)), scale]
 }
 
 // For what rewrites a part of a batch, packed or not.
@@ -131,12 +152,14 @@ export function pack(geometry, material, rewritten = false) {
   // Bounds come from the positions, which stay.
   const free = rewritten ? (b) => b : (b) => b.onUpload(release)
   if (floats(normal, 3)) geometry.setAttribute('normal', normals(normal, free))
+  const small = skin && material.unread && !rewritten && floats(color, 3) && floats(uv, 2) ? scaled(uv, skin, material.unread, free) : null
   if (floats(color, 3)) {
-    const [tint, number] = colours(color, free, skin)
+    const [tint, number] = colours(color, free, skin, small?.[1])
     geometry.setAttribute('color', tint)
     if (number) geometry.setAttribute('skin', number)
   }
-  if (material.unmapped) geometry.deleteAttribute('uv')
+  if (small) geometry.setAttribute('uv', small[0])
+  else if (material.unmapped) geometry.deleteAttribute('uv')
   else if (floats(uv, 2) && !material.isShaderMaterial) {
     const width = texels(material)
     if (width) geometry.setAttribute('uv', coordinates(uv, width, free))

@@ -32,7 +32,7 @@ try {
     const b = new Frame(scene)
     b.face([-2, 0, 2], [2, 0, 2], [2, 0, -2], [-2, 0, -2], 0xffffff, 'cobble')
     b.complete({}, false)
-    await photographsReady()
+    await photographsReady(renderer)
     function sample(side, rain) {
       wet.value = rain
       sun.position.set(side, 0.6, 0)

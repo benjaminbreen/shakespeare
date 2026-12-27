@@ -33,18 +33,6 @@ try {
   await ready()
   await page.locator('#title nav').waitFor()
   assert.equal((await state()).walk, 'city')
-  // The title is there long before the street. Begin can be pressed at once,
-  // and the street opens when it is built, with a game to keep.
-  await page.goto(base + '/?hooks&start=pauls')
-  await page.locator('#title nav').waitFor()
-  assert.equal(await page.locator('#title button', { hasText: 'Settings' }).isDisabled(), true)
-  assert.notEqual(await page.evaluate(() => window.loading?.done), true, 'the title waited for the street')
-  await choose('Begin')
-  assert.equal(await page.locator('#status').isVisible(), true)
-  await ready()
-  assert.equal((await state()).paused, false)
-  assert.equal(await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('/meta'))), true)
-  await page.evaluate(() => localStorage.clear())
   // Leaving without beginning keeps no game.
   await page.goto(base + '/?hooks&start=rose')
   await ready()
@@ -91,6 +79,21 @@ try {
   await page.screenshot({ path: 'review/front-return.jpg', quality: 85 })
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => !window.debugGame().paused)
+
+  // The title is there long before the street. Begin can be pressed at once,
+  // and the street opens when it is built, with a game to keep.
+  const early = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+  early.on('pageerror', (e) => errors.push(e.stack || e.message))
+  await early.goto(base + '/?hooks&start=pauls')
+  await early.locator('#title nav').waitFor()
+  assert.equal(await early.locator('#title button', { hasText: 'Settings' }).isDisabled(), true)
+  assert.notEqual(await early.evaluate(() => window.loading?.done), true, 'the title waited for the street')
+  await early.locator('#title button', { hasText: 'Begin' }).click()
+  assert.equal(await early.locator('#status').isVisible(), true)
+  await early.waitForFunction(() => document.getElementById('start')?.style.opacity === '0', null, { timeout: 60000 })
+  assert.equal(await early.evaluate(() => window.debugGame().paused), false)
+  assert.equal(await early.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('/meta'))), true)
+  await early.close()
 
   // An address that names a place goes straight there.
   await page.goto(base + '/?hooks&place=bank')
