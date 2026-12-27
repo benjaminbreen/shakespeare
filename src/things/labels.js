@@ -4,7 +4,7 @@
 // reports where they are now. Scenery is merged into a few meshes for speed,
 // so the meshes themselves cannot say which book is which.
 import { Vector3 } from 'three'
-import { leftOut } from '../world/cutaway.js'
+import { leftOut, lookingIn } from '../world/cutaway.js'
 import { Ware, wareOf } from './ware.js'
 import { ballad } from './books.js'
 
@@ -131,7 +131,8 @@ export function moving() {
   return out
 }
 // How far away a thing of this size can still be named.
-const range = (r) => Math.min(70, Math.max(10, r * 55))
+// The camera stands farther off when it looks down into a room.
+const range = (r) => Math.min(70, Math.max(lookingIn() ? 20 : 10, r * 55))
 
 // The thing a ray from the eye meets first. depth is the distance to the
 // surface drawn at that pixel, when known: a thing behind it is hidden.

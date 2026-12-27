@@ -96,11 +96,9 @@ try {
 
   await g.at(-3.85, 3, -90, 0.08)
   const inside = await frames(64, 'w')
-  // Indoors the camera leans to the middle of the room and keeps one distance.
+  // Indoors the camera looks down into the room from over the walls.
   assert(inside.every(r => r.shown && !r.first && (r.room || aligned(r))) && inside.at(-1).room)
-  assert(inside.at(-1).boom > 3.2 && inside.at(-1).boom < 4.2, 'the camera is ' + inside.at(-1).boom + ' m from him indoors')
-  assert(Math.abs(shifts(inside).at(-1)) < 0.01)
-  assert(Math.min(...shifts(inside)) > -0.25)
+  assert(inside.at(-1).up > 4 && inside.at(-1).up < 12, 'the camera is ' + inside.at(-1).up + ' m over him indoors')
 
   await g.at(0, 3, 0, 0.08)
   await g.page.locator('#world').dispatchEvent('wheel', { deltaY: -300 })
@@ -149,8 +147,8 @@ try {
   await g.at(-3.85, 3, -90, 0.08)
   const under = [...await frames(64, 'w'), ...await frames(60)]
   await snap('above-indoors')
-  // It may stand over the ceiling, which is then left out, but no higher.
-  assert(under.at(-1).room && under.at(-1).up < 3.6 && (await g.view()).mark === null, 'up ' + under.at(-1).up)
+  // It looks down into the room, and not from over the rooftops.
+  assert(under.at(-1).room && under.at(-1).up < 15 && (await g.view()).mark === null, 'up ' + under.at(-1).up)
   // The wheel brings it down the way it went up.
   await g.at(0, 3, 0, 0.08)
   await frames(60)

@@ -281,7 +281,7 @@ void main(){
   let lastWater, reflectedAt = -Infinity
   // Where the shadow box stood when its map was last drawn, and whether
   // this frame is one that draws it.
-  const shadowAt = vec(), shadowEye = vec()
+  const shadowAt = vec(), shadowEye = vec(), beside = { position: null }
   let shadowTurn = false
   // The meshes that only cast (world/chunks.js) are hidden while the view
   // is gathered and shown again as the shadow map begins.
@@ -567,7 +567,9 @@ gl_Position.z=${farPlane};}`,
     shadowEye.copy(cam.position)
     const shadowDue = shadowTurn || moved || hurried || !light.shadow.map || shadowAt.distanceToSquared(target) > 9
     if (shadowDue) shadowAt.copy(target)
-    if (district) district.light(t, cam, lamps)
+    // Looking down into a room, the lamps to light are those about Will.
+    beside.position = vantage.beside || cam.position
+    if (district) district.light(t, beside, lamps)
     else
       lamps.forEach((l, j) => {
         l.position.copy(quayPositions[j])
@@ -575,7 +577,7 @@ gl_Position.z=${farPlane};}`,
         l.intensity = (0.72 + 3.1 * dusk + 8.2 * moon + 0.22 * Math.sin(t * 6 + j * 2.1)) * (1 + (L.lamps - 1) * glow.value)
       })
     for (const l of lamps) l.color.setHex(0xff9c40)
-    entries?.light(t, cam, lamps, room)
+    entries?.light(t, beside, lamps, room)
     firelight(t, lamps)
     const town = london || district?.id === 'helen'
     // The haze is set for a walk at street level. Looking down through
@@ -670,13 +672,13 @@ gl_Position.z=${farPlane};}`,
     if (t < lookedAt || t - lookedAt > 0.33 || lookedFrom.distanceToSquared(cam.position) > 16) {
       lookedAt = t
       lookedFrom.copy(cam.position)
-      given.lampKey = lanternsNear(cam.position, district, (0.12 + 0.88 * glow.value) * 2.9 * L.lamps * (1 - 0.6 * shadeInside))
+      given.lampKey = lanternsNear(beside.position, district, (0.12 + 0.88 * glow.value) * 2.9 * L.lamps * (1 - 0.6 * shadeInside))
     }
     // Lanterns come up as the light goes. Indoors the room has lights of
     // its own.
     const kindled = T.MathUtils.smoothstep(glow.value, 0.25, 0.95) * (1 - shadeInside)
     kindle(t, cam.position, forward, kindled * 1.9 * L.lamps * (0.6 + 0.4 * L.pools), kindled * 1.2 * L.windows)
-    bounced.update(cam.position, given)
+    bounced.update(beside.position, given)
     bounced.shine(true)
     u.vessel.value.set(boat.position.x, boat.position.z, Math.sin(boat.rotation.y), Math.cos(boat.rotation.y))
     u.speed.value = speed

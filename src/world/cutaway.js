@@ -95,8 +95,8 @@ function shade(soft) {
     name: soft ? 'Edge of the room' : 'Beyond the room',
     uniforms: dark,
     transparent: soft,
-    // The card writes no depth where it tests none, so let every pixel pass.
-    depthFunc: T.AlwaysDepth,
+    // It lies right at the lens, so the ordinary test lets every pixel pass.
+    // Three turns "always" into "never" for a view with its depth turned round.
     depthWrite: !soft,
     vertexShader: `void main(){gl_Position=vec4(position.xy,${atLens},1.);}`,
     fragmentShader: `uniform vec4 roomLens,roomCutA,roomCutB,roomCutC;uniform mat3 turn;uniform vec3 stand,low,high;uniform float share,edge;
@@ -134,13 +134,17 @@ const [hard, soft] = [false, true].map((soft) => {
 
 // What the camera asks for this frame. `sides` are the inner faces passed, as
 // { x, y, z, w } in world numbers, positive on the room's own side.
-const now = { on: false, sides: [], share: 0, gap: 0, will: new T.Vector3(), floor: 0, box: null }
+const now = { on: false, down: 0, dark: true, sides: [], share: 0, gap: 0, will: new T.Vector3(), floor: 0, box: null }
 export function open(next) {
   Object.assign(now, next, { on: true })
 }
 // The walls left out, for the checks.
 export const sidesNow = () => (now.on && now.share > 0.5 ? now.sides : [])
 export const shut = () => void (now.on = false)
+// How far the picture has become one of a room seen from above, 0 to 1.
+export const fromAbove = () => (now.on ? now.down : 0)
+// Whether the picture is of a room seen from outside it.
+export const lookingIn = () => now.on && now.share > 0.5
 // Whether a point of the world has been left out of the picture.
 export const leftOut = (x, y, z) =>
   now.on && now.share > 0.5 && now.sides.some((p) => p.x * x + p.y * y + p.z * z + p.w < 0)
@@ -188,7 +192,7 @@ export function during(renderer, scene, camera, paint) {
   span.subVectors(high.value, low.value).multiplyScalar(0.5)
   middle.addVectors(high.value, low.value).multiplyScalar(0.5)
   cutaway.roomFrame.value.copy(axes).setPosition(aim.sub(middle)).premultiply(shrink.makeScale(1 / span.x, 1 / span.y, 1 / span.z))
-  if (now.sides.length) {
+  if (now.sides.length && now.dark) {
     dark.turn.value.setFromMatrix4(axes)
     dark.share.value = now.share
     soft.visible = now.share > 0.002

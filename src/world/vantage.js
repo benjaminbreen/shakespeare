@@ -4,4 +4,7 @@
 // rooftops both must cover the streets round Will and not the air round the lens.
 //
 // amount is 0 on foot and 1 at the top of the survey.
-export const vantage = { amount: 0, x: 0, y: 0, z: 0 }
+//
+// `beside` is a point near Will while the camera looks down into the room he is
+// in, and null otherwise. The lamps nearest it are the ones that are lit.
+export const vantage = { amount: 0, x: 0, y: 0, z: 0, beside: null }

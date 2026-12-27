@@ -5,7 +5,7 @@ import { air as far } from './world/radiance.js'
 import { depthTerms, trueDepth } from './world/true-depth.js'
 import { lamplight, lampHaze } from './world/lanterns.js'
 import { unroll } from './world/unroll.js'
-import { during } from './world/cutaway.js'
+import { during, fromAbove } from './world/cutaway.js'
 
 // What the picture is focused on. The camera sets these every frame: the
 // distance in metres from it to the subject, how far the lens is open, 0..1
@@ -908,13 +908,16 @@ export function finishingPass(renderer, light) {
     uniforms.lamps.value = S.light.lamps
     uniforms.flicker.value = S.light.flicker
     uniforms.weight.value = strength * P.shade
-    uniforms.exposure.value = P.exposure
+    // A room is seen whole from above, so its far corners are shown a little
+    // lighter than they are to someone standing in it.
+    const above = fromAbove()
+    uniforms.exposure.value = P.exposure * (1 + 0.28 * above)
     uniforms.contrast.value = P.contrast
     uniforms.saturation.value = P.saturation
     uniforms.shafts.value = P.shafts
     uniforms.bloom.value = P.bloom
     uniforms.mirror.value = P.reflections ? 1 : 0
-    uniforms.vignette.value = P.vignette
+    uniforms.vignette.value = P.vignette * (1 - 0.6 * above)
     uniforms.grainAmount.value = P.grain
     const reset = renderer.info.autoReset
     try {

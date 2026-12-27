@@ -1,3 +1,4 @@
+import { Object3D } from 'three'
 import { toAtlas, bearing } from '../world/atlas.js'
 import { direction as mapDirection } from '../world/geography.js'
 // Where the camera stands each frame: behind Will, through his eyes, on a
@@ -15,7 +16,7 @@ import { inRoom } from './player.js'
 import { cameraArm } from './camera-arm.js'
 import * as manners from './camera-styles.js'
 import { keepInSight } from '../world/clear.js'
-import { roomView, framed, cut, forget } from './room-view.js'
+import { roomView, doll, lookIn, tilts, cut, forget } from './room-view.js'
 import { knock, shake } from '../world/knock.js'
 
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -77,7 +78,11 @@ let swung = null
 // The room the camera frames, and whether this frame walks with Will. A talk,
 // a page and a staged view are cuts, and the walls come and go with them.
 let shell = null,
-  strolling = false
+  strolling = false,
+  // Whether the camera looks down into that room, and the room he has just
+  // left, whose walls stay away until the camera is clear of them.
+  lookingDown = false,
+  behindHim = null
 // How far the camera has gone ahead of Will, the way he is going.
 const led = vec(),
   onward = vec()
@@ -90,7 +95,7 @@ const duck = { on: false, due: 0, count: 0, x: 0, z: 0, shy: 1.8, rose: -10, fra
 const chest = vec()
 // For the checks: is the camera ducked, how open it finds the street, the
 // way the view has come round to, and how far the camera leads Will.
-export const cameraState = () => ({ ducked: duck.on, open, swung: swung ?? G.yaw, lead: [led.x, led.z] })
+export const cameraState = () => ({ indoors: lookingDown, ducked: duck.on, open, swung: swung ?? G.yaw, lead: [led.x, led.z] })
 
 // Forget the camera's easing when Will is set down somewhere new.
 export function steady() {
@@ -101,7 +106,9 @@ export function steady() {
   previousFloor = undefined
   arm.reset()
   forget()
-  shell = null
+  shell = behindHim = null
+  lookingDown = false
+  passage.for = 0
   through = 0
   inside = null
   cramped = false
@@ -118,10 +125,10 @@ const styleNow = () => manners.styleOf(S.camera.style)
 // The wheel, a pinch or a key: nearer or farther. In the style from above,
 // going on past the farthest zoom climbs over the rooftops.
 export function zoomBy(delta) {
-  manners.zoomBy(G, delta, !!styleNow().survey && !G.first)
+  manners.zoomBy(G, delta, !!styleNow().survey && !G.first && !lookingDown)
 }
 // The limits of the player's own tilt in the view on show.
-export const tiltRange = () => manners.tiltRange(styleNow(), G.first, G.reach)
+export const tiltRange = () => (lookingDown && !G.first ? tilts : manners.tiltRange(styleNow(), G.first, G.reach))
 // A new style starts from its own framing, with the player's tilt level and
 // the camera on the ground. The eased tilt takes up the difference, so the
 // camera moves there and does not jump.
@@ -166,7 +173,7 @@ function accompany(dt) {
   const actor = G.walker
   const turned = kept !== null && G.yaw !== kept
   const free =
-    styleNow().steers && !G.mode && !G.first && !G.ride && !G.composition && !G.inspecting && !G.thief.busy
+    styleNow().steers && !lookingDown && !G.mode && !G.first && !G.ride && !G.composition && !G.inspecting && !G.thief.busy
   if (turned || G.drag || !free) {
     hands = 1.3
     company = 0
@@ -204,9 +211,12 @@ function mark() {
 
 // Move from the view as it is now to whatever comes next, over so many
 // seconds, where a change of view would otherwise be a cut.
-const passage = { t: 0, for: 0, at: vec(), turn: null, fov: 0 }
-export function glide(seconds) {
+// `him` keeps Will in the middle on the way, as it goes in and out of a room.
+const passage = { t: 0, for: 0, at: vec(), turn: null, fov: 0, him: false }
+const sighting = new Object3D()
+export function glide(seconds, him = false) {
   if (lessMotion.matches) return
+  passage.him = him
   passage.t = 0
   passage.for = seconds
   passage.at.copy(cam.position)
@@ -219,8 +229,19 @@ function glided(dt) {
   const q = min(1, passage.t / passage.for)
   const k = q * q * q * (q * (q * 6 - 15) + 10)
   if (q === 1) passage.for = 0
-  cam.quaternion.slerpQuaternions(passage.turn, cam.quaternion, k)
-  cam.position.lerpVectors(passage.at, cam.position, k)
+  if (passage.him) {
+    // An object looks along +z and a camera along -z, so it is turned to look
+    // at him from the far side.
+    sighting.position.lerpVectors(passage.at, cam.position, k)
+    chest.set(G.p.x, G.p.y + 1.1, G.p.z)
+    sighting.lookAt(eye.copy(sighting.position).multiplyScalar(2).sub(chest))
+    sighting.quaternion.slerp(passage.turn, 1 - smoothstep(k, 0, 0.35))
+    cam.quaternion.slerp(sighting.quaternion, 1 - smoothstep(k, 0.5, 1))
+    cam.position.copy(sighting.position)
+  } else {
+    cam.quaternion.slerp(passage.turn, 1 - k)
+    cam.position.lerpVectors(passage.at, cam.position, k)
+  }
   cam.fov = passage.fov + (cam.fov - passage.fov) * k
   cam.updateProjectionMatrix()
 }
@@ -234,11 +255,13 @@ export function camera(dt) {
   // A view that glides in from the walk starts where the walk left off, which
   // may be outside the room.
   const gliding = passage.for > 0
-  if (!strolling && !gliding) shell = null
+  if (!strolling && !gliding) shell = behindHim = null
+  const leaving = gliding && passage.t < passage.for * 0.6 ? behindHim : null
   glided(dt)
   // On its way back to him it may pass where he stands.
   if (gliding && !G.first && !G.ride && hypot(cam.position.x - G.p.x, cam.position.z - G.p.z) < 0.6 && cam.position.y < G.p.y + 2.1) G.will.root.visible = false
-  cut(shell, cam.position, G.p, strolling || gliding, walked || gliding ? dt : 0)
+  vantage.beside = shell && lookingDown ? doll.at : null
+  cut(shell || leaving, cam.position, G.p, strolling || gliding, walked || gliding ? dt : 0, lookingDown || gliding, !shell)
   // A hard knock shakes the view he walks in, not a talk, a page or a
   // staged scene. Anyone whose system asks for less motion gets none unless
   // they pick the gentle setting.
@@ -555,13 +578,19 @@ function frame(dt) {
         styleTop = damp(styleTop, style.top, 3.2, dt)
       }
       // Under a roof the room itself decides the distance, and the walls the
-      // camera passes are left out. A doorway keeps the room he came from.
-      const housed = roomView.on && roofed && !ride && !guard && !state.motion?.grip && !state.motion?.climb
+      // camera passes are left out. A doorway keeps the room he came from, and
+      // a ladder between floors shows the one below and then the one above.
+      const climb = state.motion?.climb
+      const housed = roomView.on && roofed && !ride && !guard && !state.motion?.grip && (!climb || climb.storey)
       const found = housed ? G.place.shell?.(p) : null
+      if (shell) behindHim = shell
       if (found !== undefined || !housed) shell = found || null
-      const roomy = framed(shell, p, anchor, orbit, zoom, inspecting, fresh ? 0 : dt)
+      // Into a room and out of it the camera swings over and does not cut.
+      const dolled = !!shell && !inspecting
+      if (dolled !== lookingDown && !fresh && dt > 0) glide(0.75, true)
+      lookingDown = dolled
       const h = clamp(
-        pitch + styleTilt + roomy.tilt + 0.079 * overShoulder + 0.1 * rail + dip + closeLift,
+        pitch + styleTilt + 0.079 * overShoulder + 0.1 * rail + dip + closeLift,
         -0.185,
         state.diving ? 0.41 : styleTop,
       )
@@ -572,11 +601,17 @@ function frame(dt) {
           : roofed
             ? min(2.81 + 0.64 * duel, zoom)
             : max(1.53 + 1.6 * mounted, zoom * styleBack * (1 + 0.4 * mounted) - 0.42 * overShoulder + 0.76 * rail + 0.32 * duel - 1.25 * throughWindow)
-      if (ride || shell) {
+      if (dolled) {
+        // The view he comes back to at the door.
+        G.boom = desired
+        arm.reset()
+        through = 0
+        direction.set(0, 0, -1)
+      } else if (ride || shell) {
         arm.reset()
         through = 0
         direction.set(-sin(orbit) * cos(h), sin(h), cos(orbit) * cos(h))
-        G.boom = damp(G.boom, shell && !inspecting ? roomy.boom : desired, shell ? 5 : 7, dt)
+        G.boom = damp(G.boom, desired, shell ? 5 : 7, dt)
       } else {
         const swing = (S.camera.walls === 'swing' || !!style.steers) && !inspecting
         G.boom = arm.follow(anchor, direction, orbit, h, desired, G.boom, dt, swing)
@@ -632,6 +667,14 @@ function frame(dt) {
       // A wall can shorten the boom in one frame. Hide the body as
       // soon as the lens reaches the satchel, even mid-transition.
       will.root.visible = (eyes ? boom > 0.85 : !cramped) && near < 0.3
+      // Down into the room from outside it.
+      if (dolled) {
+        const view = lookIn(shell, p, yaw, pitch, zoom, S.camera.fov, cam.aspect, fresh ? 0 : dt)
+        const level = cos(view.slope) * view.boom
+        cam.position.set(view.at.x - sin(yaw) * level, view.at.y + sin(view.slope) * view.boom, view.at.z + cos(yaw) * level)
+        cam.lookAt(view.at)
+        will.root.visible = true
+      }
       // The survey. Past the farthest zoom the camera comes in over
       // Will's head, climbs clear of the roofs and looks down on the
       // streets. Under a roof it comes back down to him.
@@ -656,7 +699,7 @@ function frame(dt) {
   // Crossing a threshold changes the room in one step. Let the lens
   // widen or narrow gradually while the camera follows Will through.
   const room = inRoom() ? 1 : 0
-  inside = inside === null ? room : damp(inside, shell ? 0.35 : room, 7, dt)
+  inside = inside === null ? room : damp(inside, room, 7, dt)
   let fov =
     mode === 'object'
       ? 49
@@ -675,6 +718,7 @@ function frame(dt) {
   // picture from leaning outward.
   if (surveyed) fov += (40 - fov) * smoothstep(surveyed, 0.25, 0.85)
   fov += max(0, 1.23 - cam.aspect) * 19
+  if (strolling && lookingDown) fov = doll.fov
   if (aboveLeaf) {
     // Put the desk in the visible area above the editor on a narrow phone.
     fov = focus.paper ? 80 : 91
