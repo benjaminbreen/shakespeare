@@ -5,6 +5,8 @@
 // so the meshes themselves cannot say which book is which.
 import { Vector3 } from 'three'
 import { leftOut } from '../world/cutaway.js'
+import { Ware, wareOf } from './ware.js'
+import { ballad } from './books.js'
 
 const marks = []
 const sources = new Set()
@@ -17,6 +19,11 @@ export function mark(b, x, y, z, r, thing, tall = 0) {
   if (!thing) return null
   v.set(x, y, z)
   if (b?.frame) v.applyMatrix4(b.frame)
+  // A jug in the catalogue is any jug. One that is marked is a jug by itself.
+  if (thing.key && Object.hasOwn(wareOf, thing.key)) {
+    const seed = v.x * 911 + v.y * 53 + v.z * 17
+    thing = thing.key === 'ballad' ? ballad(seed) : new Ware(wareOf[thing.key], seed, { r })
+  }
   const m = { root: b?.g || b?.root || (b?.isObject3D ? b : null), x: v.x, y: v.y, z: v.z, r, tall, thing }
   marks.push(m)
   return m
@@ -30,7 +37,7 @@ export function fronted(b, m, both = false) {
 }
 // A piece that leaves a static batch gets its label from watch() instead.
 export function unmark(m) {
-  const i = marks.indexOf(m)
+  const i = marks.lastIndexOf(m)
   if (i !== -1) marks.splice(i, 1)
 }
 // fn() returns a list of { x, y, z, r, tall, thing } in world coordinates.
@@ -69,6 +76,7 @@ function placed(m) {
   const out = { x: v.x, y: v.y, z: v.z, r: m.r, tall: m.tall, thing: m.thing }
   if (m.look) out.look = m.look
   if (m.reach) out.reach = m.reach
+  if (m.box) out.box = m.box
   if (m.face !== undefined) {
     v.set(Math.sin(m.face), 0, Math.cos(m.face))
     if (m.root) v.transformDirection(m.root.matrixWorld)
@@ -78,10 +86,13 @@ function placed(m) {
   return out
 }
 // Everything now in the world, in world coordinates.
-export function all() {
+export function all(from = null) {
   const seen = new Map()
   const out = []
   for (const m of marks) {
+    // The goods in the shops are many and stand still. One too far off to be
+    // named is passed over.
+    if (from && m.box && m.at && Math.hypot(m.at.x - from.x, m.at.z - from.z) > 24) continue
     if (!shown(m.root, seen)) continue
     m.stood = true
     out.push(placed(m))
@@ -123,7 +134,7 @@ const range = (r) => Math.min(70, Math.max(10, r * 55))
 export function pick(origin, direction, depth) {
   const hits = [],
     past = []
-  for (const m of all()) {
+  for (const m of all(origin)) {
     let cx = m.x - origin.x,
       cy = m.y - origin.y,
       cz = m.z - origin.z

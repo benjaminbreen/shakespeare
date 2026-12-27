@@ -18,6 +18,7 @@ import { scale, timber } from './craft.js'
 import { facade } from './facade.js'
 import { cover, opening, shelter, stallBoard, tenancy, wainscot } from './shopfront.js'
 import { windowGoods } from './window-goods.js'
+import { stock } from '../things/stock.js'
 
 const { min, max, abs, hypot, ceil, floor, round, sin, cos, PI } = Math
 const sides = [-1, 1]
@@ -461,13 +462,13 @@ export function goods(b, m, r, l, h) {
       b.local(u, y, -0.212, 0.168 * sin(j * 0.72), () => {
         b.frame.multiply(new Matrix4().makeRotationX(PI / 2))
         b.frame.scale({ x: 1, y: 1, z: scale })
-        fish(b, true)
+        stock(b, 'smoked', () => fish(b, true))
       })
     }
     const n = max(1, floor(w / 0.24))
     rect(x, low + 0.055, 0.19, w, 0.046, 0.655, 0x97867a, 'stone')
     for (let i = 0; i < n; i++)
-      b.local(span(l, h, (i + 0.5) / n), low + 0.12, 0.19, (i % 2 ? PI : 0) + 0.12 * sin(i), () => fish(b))
+      b.local(span(l, h, (i + 0.5) / n), low + 0.12, 0.19, (i % 2 ? PI : 0) + 0.12 * sin(i), () => stock(b, 'fish', () => fish(b)))
     return
   }
   if (m.trade === 'stationer') {

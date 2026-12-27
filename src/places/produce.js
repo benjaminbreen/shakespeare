@@ -5,7 +5,7 @@ import { raw } from '../players/geometry.js'
 const { sin, cos, PI, min, max } = Math
 function fruit(bottom, sections, crown) {
   const pos = [0, bottom, 0], index = [], tints = [0.42, 0.26, 0.22]
-  const n = 10
+  const n = 14
   const point = (i, j) => 1 + j * n + (i % n)
   for (let j = 0; j < sections.length; j++) {
     const [y, radius, lean, light] = sections[j]

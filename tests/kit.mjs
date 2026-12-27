@@ -117,7 +117,8 @@ export async function start({
   hz = 30,
   out = 'review/play',
   headed = false,
-  hmr = true,
+  // PLAY_HMR=0 keeps the page as it is while files are being changed.
+  hmr = process.env.PLAY_HMR !== '0',
   // A phone: fingers instead of a mouse.
   touch = false,
   log = console.log,

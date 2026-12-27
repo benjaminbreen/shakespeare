@@ -273,6 +273,53 @@ body.musing #hud * {
   }
 }
 
+/* A thing in a shop: what it is, and the entry it goes by. */
+#muse[data-mode='item'] {
+  font-size: 20px;
+}
+#muse[data-mode='item'] .m-words > * + * {
+  margin-top: 11px;
+}
+#muse .i-also {
+  font: italic 21px/1.25 Quill, serif;
+  color: #f0dfbe;
+  margin-top: 4px;
+}
+#muse .i-by,
+#muse .i-from,
+#muse .i-guess {
+  font-size: 16px;
+  line-height: 1.3;
+  color: #d8c8aa;
+}
+#muse .i-price {
+  color: #ffe2a2;
+}
+.i-entry {
+  border-left: 1px solid #d5af6980;
+  padding-left: 15px;
+  margin-top: 17px !important;
+  text-align: left;
+}
+#muse .i-said {
+  font: italic 23px/1.25 Quill, serif;
+  color: #fff2d2;
+}
+#muse .i-plain {
+  font-size: 18px;
+  margin: 4px 0;
+}
+.i-from a {
+  color: inherit;
+  text-decoration-color: #d5af6980;
+  text-underline-offset: 3px;
+}
+#muse.beside[data-mode='item'] .m-body {
+  top: 50%;
+  transform: translateY(-52%);
+  max-height: calc(100vh - 130px);
+}
+
 /* Listening. The one who speaks is named over the line. */
 .m-said small {
   display: block;

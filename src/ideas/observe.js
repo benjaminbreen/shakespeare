@@ -74,7 +74,8 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
     now = {
       q, s, i, look, at, scene, stage: 'thought', t: 0, held: 0, rank: fresh ? 0 : -1,
       id: 'look-' + q.key + '-' + (i ?? 0), text: s.first[0], title: capital(s.name), source: 'What anyone would say',
-      shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still, beside: beside(q), others: q.sky ? [] : near(q.m.x, q.m.z, 3).filter((m) => !m.who && m.thing.name !== 'William Shakespeare' && hypot(m.x - q.m.x, m.z - q.m.z) > 0.2) }),
+      // Small goods on a stall do not hide a man.
+      shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still, beside: beside(q), others: q.sky ? [] : near(q.m.x, q.m.z, 3).filter((m) => !m.who && !(m.box && Math.max(...m.box) < 0.6) && m.thing.name !== 'William Shakespeare' && hypot(m.x - q.m.x, m.z - q.m.z) > 0.2) }),
       choice: 1, tried: i === null ? [] : memory.tried(q.key, i), lost: 0,
     }
     if (look) now.order = order(q.key.length * 7 + i * 3 + memory.state.used)

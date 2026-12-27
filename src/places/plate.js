@@ -27,13 +27,13 @@ const tilt = new Matrix4().makeRotationX(1.32)
 
 export function plate(b, x, y, z, scale, color, type, width = 1) {
   const profile = [cup, covered, salt, charger][type]
-  const n = profile === charger ? 12 : z < 0 ? 8 : 10
+  const sides = profile === charger ? 12 : z < 0 ? 8 : 10, n = b.round?.(sides) ?? sides
   if (profile === charger) {
     const saved = b.frame
     b.frame = saved.clone().multiply(tilt.setPosition(x, y + 0.18 * scale, z))
-    turned(b, 0, 0, 0, profile, color, 'metal', n, scale)
+    turned(b, 0, 0, 0, profile, color, 'metal', sides, scale)
     b.frame = saved
-  } else turned(b, x, y, z, profile, color, 'metal', n, width * scale, scale)
+  } else turned(b, x, y, z, profile, color, 'metal', sides, width * scale, scale)
   // Apply gilt only to a few rings. A single batch serves the whole shop.
   const { color: rgb } = b.bins.get('metal')
   const start = rgb.length - 3 * (n + 1) * profile.length

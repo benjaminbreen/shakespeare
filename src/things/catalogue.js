@@ -2,6 +2,8 @@
 // a second name, and a short note. Notes give only what is well attested for
 // London in the 1590s. Latin plant names are modern and are there to identify
 // the plant; nobody in 1593 used them in this form.
+import { lend } from './ware.js'
+
 const entry = (kind, name, also, note) => ({ kind, name, also, note })
 
 export const plants = {
@@ -177,3 +179,7 @@ export function chosen(list, seed) {
   const v = Math.sin(seed * 12.9898 + 4.1) * 43758.5453
   return list[Math.floor((v - Math.floor(v)) * list.length)]
 }
+
+// Which kind of ware each is, and which entry each ware goes back to.
+for (const list of [foods, wares, goods]) for (const [key, e] of Object.entries(list)) Object.defineProperty(e, 'key', { value: key })
+lend({ ...loose, ...foods, ...goods, ...wares, fish: entry('Food', 'Fish', '', ''), scales: entry('Tool', 'Scales', '', '') })

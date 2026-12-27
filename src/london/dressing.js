@@ -23,8 +23,10 @@ import { placed } from '../places/stem.js'
 import { castAsOne } from '../world/chunks.js'
 import { rng } from '../world/random.js'
 import { mark, fronted } from '../things/labels.js'
+import { stock } from '../things/stock.js'
+import { ballad } from '../things/books.js'
 import { stocks } from '../things/stocks.js'
-import { foods, signFor, wares } from '../things/catalogue.js'
+import { signFor, wares } from '../things/catalogue.js'
 import { circuit, monuments } from './plan.js'
 import { boroughBuildings } from './borough.js'
 import { quarter } from './plots.js'
@@ -1026,9 +1028,15 @@ function post(b, x, g, z, angle, r, H) {
     if (r() < 0.12) {
       // A bill pasted on the side to the street.
       const q = sheets[1 + floor(r() * 3)]
-      b.face([0.111, hgt - 0.75, -0.06], [0.111, hgt - 0.75, 0.06], [0.111, hgt - 0.5, 0.06], [0.111, hgt - 0.5, -0.06], 0xfff2da, 'paper', null)
-      setUV(b, 'paper', q)
-      mark(b, 0.1, hgt - 0.6, 0, 0.2, q === sheets[1] ? things.bill : q === sheets[2] ? things.proclamation : wares.ballad)
+      b.local(0, 0, 0, PI / 2, () => {
+        const paste = () => {
+          b.face([-0.06, hgt - 0.75, 0.111], [0.06, hgt - 0.75, 0.111], [0.06, hgt - 0.5, 0.111], [-0.06, hgt - 0.5, 0.111], 0xfff2da, 'paper', null)
+          setUV(b, 'paper', q)
+        }
+        if (q !== sheets[1] && q !== sheets[2]) return stock(b, 'ballad', paste, { thing: ballad })
+        paste()
+        fronted(b, mark(b, 0, hgt - 0.6, 0.1, 0.2, q === sheets[1] ? things.bill : things.proclamation))
+      })
     }
     if (r() < 0.25) mark(b, 0, hgt / 2, 0, 0.2, things.post)
   })
@@ -1163,10 +1171,11 @@ function conduit(b, H, y, which, w) {
     const x = -w / 2 + 0.2 + i * 0.28 + (i > 1 ? w - 1.3 : 0), tz = z + d / 2 + 0.28 + (i % 2) * 0.12
     if (abs(x) < 0.7) continue
     const gt = y(x, tz)
-    b.lathe(x, gt - 0.02, tz, [[0, 0.16], [0.4, 0.13], [0.7, 0.08], [0.78, 0.06]], 0x6d5135, 8, 1)
-    for (const k of [0.1, 0.4, 0.66]) b.cyl(x, gt + k, tz, 0.16 - k * 0.11, 0.16 - k * 0.11, 0.03, 0x3d3128, 8)
-    b.rod([x - 0.05, gt + 0.78, tz], [x + 0.05, gt + 0.78, tz], 0.012, 0x5d4a38, 4)
-    mark(b, x, gt + 0.4, tz, 0.2, foods.tankard, 0.4)
+    stock(b, 'tankard', () => {
+      b.lathe(x, gt - 0.02, tz, [[0, 0.16], [0.4, 0.13], [0.7, 0.08], [0.78, 0.06]], 0x6d5135, 8, 1)
+      for (const k of [0.1, 0.4, 0.66]) b.cyl(x, gt + k, tz, 0.16 - k * 0.11, 0.16 - k * 0.11, 0.03, 0x3d3128, 8)
+      b.rod([x - 0.05, gt + 0.78, tz], [x + 0.05, gt + 0.78, tz], 0.012, 0x5d4a38, 4)
+    })
   }
 }
 void sqrt

@@ -1697,10 +1697,12 @@ const known = new WeakMap()
 export function subjectOf(thing) {
   let found = known.get(thing)
   if (found !== undefined) return found
-  const text = thing.kind + ' | ' + thing.name
+  // One ware has a name of its own. What it is like goes by its kind.
+  const { kind, name } = thing.base || thing
+  const text = kind + ' | ' + name
   // A painted Crow over a door is not a crow, and a person is known by the
   // calling and not by the name.
-  found = thing.kind === 'Sign' ? null : Object.keys(subjects).find((key) => subjects[key].is.test(subjects[key].person ? thing.kind : text)) || null
+  found = kind === 'Sign' ? null : Object.keys(subjects).find((key) => subjects[key].is.test(subjects[key].person ? kind : text)) || null
   known.set(thing, found)
   return found
 }

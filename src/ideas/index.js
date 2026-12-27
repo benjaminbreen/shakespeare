@@ -4,12 +4,14 @@
 //   glow.js     the light round it
 //   observe.js  a close look at one thing      looks.js  what he sees in it
 //   sky.js      the moon, the evening and the rain
+//   item.js     a close look at something in a shop
 //   listen.js   two people talking             talks.js  what they say
 //   shot.js     where the camera stands
 //   view.js     the words on the screen
 //   memory.js   what he has had already
 import { G, max, min, hypot, vec } from '../game/session.js'
-import { scene, cam } from '../game/stage.js'
+import { scene, cam, world as canvas } from '../game/stage.js'
+import { tips } from '../game/pointer.js'
 import { walled } from '../game/camera.js'
 import { say } from '../game/panels.js'
 import { tunes } from '../game/hearing.js'
@@ -17,12 +19,14 @@ import { smallLife } from '../creatures/small.js'
 import { lanternsNear } from '../world/lanterns.js'
 import { vitality } from '../world/vitality.js'
 import { glow as dark } from '../places/craft.js'
+import { near as nearThings } from '../things/labels.js'
 import { S } from '../settings.js'
 import { readAloud, stopReading, prepare, attend, deskNoise, streetSound } from '../sound.js'
 import { memory as remembered } from './memory.js'
 import { senses, reachOf } from './senses.js'
 import { glows } from './glow.js'
 import { observer } from './observe.js'
+import { items, facing, isItem } from './item.js'
 import { listener } from './listen.js'
 import { ideasView } from './view.js'
 import { subjects, subjectOf } from './looks.js'
@@ -58,7 +62,12 @@ export function installIdeas() {
   const sense = senses(g, memory, () => [...parts.flatMap((p) => p.offers?.() || []), ...(G.writing?.field?.offers?.() || []), ...tunes(), ...sky.offers()], (s) => ear.with(s))
   g.say = say
   const ear = listener({ g, memory, view, keepIdea, speak, attend, prepare, dip, walled, still: calmer.matches, own: () => [...(G.writing?.talks?.() || []), ...(G.place.household?.talks(G) || [])] })
-  parts.push(look, ear)
+  const item = items({
+    g, view, walled, still: calmer.matches, gives: (m) => sense.can(m),
+    think: (key, m) => look.start({ key, kind: 'look', d: hypot(m.x - G.p.x, m.z - G.p.z), m, thing: m.thing, name: subjects[key].name }),
+  })
+  parts.push(look, ear, item)
+  let stood = 0, before = null
   const sky = skies({ g, memory, walled })
 
   // The small creatures belong to the place he is in.
@@ -91,6 +100,12 @@ export function installIdeas() {
     at.set(m.x, m.y + max(m.tall || 0, m.r) + 0.1, m.z).project(cam)
     if (at.z > 1 || Math.abs(at.x) > 0.94) return null
     return { x: 0.5 + at.x / 2, y: min(0.74, max(0.15, 0.5 - at.y / 2)) }
+  }
+  // Whether the pointer would find it there.
+  const seen = (m) => {
+    const box = canvas.getBoundingClientRect()
+    at.set(m.x, m.y, m.z).project(cam)
+    return tips.at(box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height) === m.thing
   }
   // Faint enough to be found, not announced. It shows more against a dark
   // street, so it is less there. When he stops and looks about it is plain.
@@ -137,6 +152,15 @@ export function installIdeas() {
       // Talk is gone in a minute, so it comes before a thing that will keep.
       const need = q.d - (q.reach || reachOf(q.m)) - (q.talk ? 1.6 : 0) + (q.sky || q.far ? 9 + (q.reach || 0) : 0)
       if (!target || need < target.need) target = Object.assign(q, { spot, need })
+    }
+    // With no thought to be had, he can look at whatever is for sale where he
+    // has stopped.
+    stood = G.moving > 0.12 || !free() ? 0 : stood + dt
+    if (target || stood < 0.35) before = null
+    else {
+      if (!before || (before.due -= dt) < 0) before = Object.assign(facing(g, cam, at, seen) || {}, { due: 0.3 })
+      const spot = before.m && placeOf(before.m)
+      if (spot) target = Object.assign(before, { spot, part: item })
     }
     // An animal he may look at next is got ready.
     expect(target?.m?.body)
@@ -188,6 +212,21 @@ export function installIdeas() {
       life: life?.about(),
     }),
     offer: (q) => look.start(q),
+    // Something in a shop, looked at for what it is.
+    isItem,
+    item: (m) => item.start({ m }),
+    // For the checks: one of each kind of thing for sale that stands here.
+    itemKinds() {
+      const out = {}
+      for (const m of nearThings(G.p.x, G.p.z, 400)) if (isItem(m.thing)) out[m.thing.ware || m.thing.state || 'book'] ||= { name: m.thing.name, face: m.face, at: [m.x, m.y, m.z] }
+      return out
+    },
+    // For the checks: the thing for sale nearest a point, looked at if `open`.
+    nearItem(x, y, z, open = false) {
+      const m = nearThings(x, z, 1).filter((m) => isItem(m.thing)).sort((a, b) => hypot(a.x - x, a.y - y, a.z - z) - hypot(b.x - x, b.y - y, b.z - z))[0]
+      if (m && open) item.start({ m })
+      return m && { name: m.thing.name, face: m.face, box: m.box, r: m.r, at: [m.x, m.y, m.z] }
+    },
     // Whether a thing the pointer has found would give him anything, and if
     // so what it is: the subject's key (src/hands).
     gives: (m) => sense.can(m),

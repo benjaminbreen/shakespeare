@@ -12,6 +12,7 @@
 // A click on a thing opens its note with a line or two that can be done
 // (src/things/tooltip.js). Only what can be done here and now is listed.
 // He walks over and does it. E beside a crate opens the same note.
+import { canRead, read } from '../reading/reader.js'
 import { G, hypot, cos, sin, atan2 } from '../game/session.js'
 import { nearby } from '../game/interact.js'
 import { offer as prompted } from '../game/prompt.js'
@@ -188,6 +189,11 @@ export function installHands(scene) {
     } else if ((body && (physical[body.kind]?.hand || physical[body.kind]?.carry)) || m.tool) {
       if (!tableware.held && !G.props?.held) list.push({ label: 'Pick it up', run: () => go(m, within(m, 0.75 + (m.r > 0.3 ? 0.2 : 0)), () => asOffered(m, /^(Pick|Take|Lift)/)) })
     }
+    // A book on a stall or a shelf is a real one, and can be read.
+    if (canRead(m.thing.book)) list.push({ label: 'Read it', run: () => go(m, within(m, reachOf(m) - 0.35), () => read(m.thing.book)) })
+    // What is for sale can always be looked at. Other things only while there
+    // is something to be had from them.
+    if (G.ideas?.isItem(m.thing)) list.push({ label: 'Look closely', look: true, run: () => go(m, within(m, reachOf(m) - 0.35), () => G.ideas.item(m)) })
     const key = body?.kind === 'crate' && !body.casing ? null : G.ideas?.gives(m)
     if (key && !list.some((v) => v.look)) list.push({ label: 'Look closely', look: true, run: () => look(m, key) })
     return list.length ? { line, list } : null

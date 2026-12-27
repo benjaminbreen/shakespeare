@@ -20,6 +20,8 @@ const AT_HAND = 1,
   FACING = 0.6,
   // Talk is over in a minute, and a thing will keep.
   TALK = 1.2,
+  // Goods are everywhere in a shop. Someone to speak to comes before them.
+  PERSON = 1,
   // How much nearer the other must be before the prompt changes hands.
   HOLD = 0.45
 export const cost = (x, z, d = hypot(x - G.p.x, z - G.p.z)) => d - FACING * cos(atan2(x - G.p.x, G.p.z - z) - G.yaw)
@@ -32,7 +34,7 @@ export function nearest() {
   // A hand that is out for a purse is not asked to admire the view.
   if (offer.theft) return 'E'
   const e = (!offer.at ? AT_HAND - FACING / 2 : offer.at.broad ? BROAD : cost(offer.at.x, offer.at.z)) - (G.prompt === 'E' ? HOLD : 0)
-  const f = (look.sky ? 9 : cost(look.m.x, look.m.z, look.d) - (look.talk ? TALK : 0)) - (G.prompt === 'F' ? HOLD : 0)
+  const f = (look.sky ? 9 : cost(look.m.x, look.m.z, look.d) - (look.talk ? TALK : 0) + (look.key === 'item' && /^(Talk to|Trade with) /.test(offer.label) ? PERSON : 0)) - (G.prompt === 'F' ? HOLD : 0)
   return f < e ? 'F' : 'E'
 }
 

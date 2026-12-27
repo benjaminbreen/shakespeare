@@ -3,6 +3,9 @@ import { fitting, coffer } from '../things/fittings.js'
 // The signboard, door and shop opening are part of the street. Every
 // dimension here is local to the room, measured from that street wall.
 import { mark } from '../things/labels.js'
+import { stock as sell, every, dealing } from '../things/stock.js'
+import { Ware } from '../things/ware.js'
+import { printed, unbound } from '../things/books.js'
 import { foods, wares } from '../things/catalogue.js'
 import { fish } from './goods.js'
 import { candleFlame } from './wicks.js'
@@ -48,7 +51,7 @@ export function streetRoom(m, tools) {
   }
   if (o.trade === 'inn') return W >= 5.75 && D >= 6.6 ? taproom(theme) : aleBench(theme)
   if (o.trade === 'house') return W >= 3.4 && D >= 5.2 ? home(theme) : lodging(theme)
-  return shop(theme)
+  return dealing({ trade: [o.name, o.trade].join(' '), wealth: o.wealth }, () => shop(theme))
 }
 
 // A warm hearth behind the long table or family supper. Its two planes of
@@ -432,10 +435,10 @@ function shop(m) {
         hanging(m, -s * (L - 0.18), cz, s * PI / 2, min(span, 1.64))
         b.local(-s * (L - 0.564), 0.625, cz, s * PI / 2, () => {
           if (trade === 'stationer') {
-            for (const j of both) b.local(j * 0.211, 0, 0, j * 0.112, () => {
+            for (const j of both) b.local(j * 0.211, 0, 0, j * 0.112, () => sell(b, 'sheets', () => {
               box(0, 0.026, 0, 0.326, 0.052, 0.432, cream, 'base')
               panel(b, 5, [[-0.163, 0.054, -0.216], [0.163, 0.054, -0.216], [0.163, 0.054, 0.216], [-0.163, 0.054, 0.216]])
-            })
+            }, { thing: unbound }))
           } else if (trade === 'goldsmith') {
             goblet(m, -0.241, 0, 0.019, pewter)
             goblet(m, 0.241, 0, 0.019, brass)
@@ -470,7 +473,8 @@ function shop(m) {
   }
 }
 
-function volume(m, x, y, z, w, h, color) {
+const volume = (m, ...a) => sell(m.b, 'book', () => spine(m, ...a), { thing: printed })
+function spine(m, x, y, z, w, h, color) {
   const { box, b } = m
   box(x, y + h / 2, z, w, h, 0.189, color, 'base')
   for (const v of [0.18, 0.28, 0.79]) {
@@ -481,10 +485,10 @@ function volume(m, x, y, z, w, h, color) {
     [x+0.012, y+h*0.56, z+0.095], [x, y+h*0.56+0.019, z+0.095], gold, 'metal')
   b.face([x-w*0.41, y+h+0.0004, z-0.09], [x+w*0.41, y+h+0.0004, z-0.09],
     [x+w*0.41, y+h+0.0004, z+0.081], [x-w*0.41, y+h+0.0004, z+0.081], cream, 'base')
-  mark(b, x, y + h / 2, z, 0.057, wares.book, h / 2)
 }
 
-function fold({ box, b }, x, y, z, w, color) {
+const fold = (m, x, y, z, w, color) => sell(m.b, 'piece', () => length(m, x, y, z, w, color), { color })
+function length({ box, b }, x, y, z, w, color) {
   box(x, y + 0.041, z, w, 0.082, 0.306, color, 'cloth')
   b.cyl(x, y + 0.041, z + 0.15, 0.041, 0.041, w, color, 8, [0, 0, PI / 2], 'cloth')
   for (const s of both) box(x + s * (w / 2 - 0.041), y + 0.041, z, 0.014, 0.087, 0.397, cream, 'cloth')
@@ -513,25 +517,24 @@ function stock(m, y, j, w) {
     switch (o.trade) {
       case 'stationer':
         if (R() < 0.27) {
-          for (let k = 0; k < 4; k++)
-            box(x, y + 0.029 + k * 0.058, 0, 0.286, 0.056, 0.247, k % 2 ? ash : cream, 'base', [0, R() * 0.14, 0])
+          for (let k = 0; k < 4; k++) {
+            const turn = R() * 0.14
+            sell(b, 'sheets', () => box(x, y + 0.029 + k * 0.058, 0, 0.286, 0.056, 0.247, k % 2 ? ash : cream, 'base', [0, turn, 0]), { thing: unbound })
+          }
         } else for (let k = 0; k < 4; k++)
           volume(m, x + 0.091 * (k - 1.5), y, 0.041, 0.088, 0.193 + R() * 0.134, pick([dark, red, oak, rust, m.dye]))
         break
       case 'goldsmith': {
         const choice = (i + 2*j + slot) % 6
-        if (choice < 2) plate(b, x, y, -0.024, 0.946, choice ? gold : pewter, 3)
-        else if (choice < 4) {
-          plate(b, x, y, 0, 0.925, choice === 3 ? brass : pewter, choice - 2)
-          mark(b, x, y + 0.148, 0, 0.111, wares.plate)
-        } else if (choice === 4) plate(b, x, y, 0, 1, pewter, 2)
+        if (choice < 2) sell(b, 'charger', () => plate(b, x, y, -0.024, 0.946, choice ? gold : pewter, 3))
+        else if (choice < 4) sell(b, choice === 2 ? 'goblet' : 'covered', () => plate(b, x, y, 0, 0.925, choice === 3 ? brass : pewter, choice - 2))
+        else if (choice === 4) sell(b, 'salt', () => plate(b, x, y, 0, 1, pewter, 2))
         else goblet(m, x, y, 0, brass, true)
         break
       }
       case 'bakehouse': loaf(m, x, y, 0, 0.131 + R() * 0.051, true); break
       case 'cloth': case 'mercer': case 'weaver':
         for (let k = 0, h = 2 + floor(R() * 3); k < h; k++) fold(m, x, y + k * 0.084, 0, w / n - 0.051, pick(dyes))
-        mark(b, x, y + 0.128, 0, 0.171, wares.cloth)
         break
       case 'fruit':
         bowl(x, y, 0, 0.174, pick(glaze), 0xb78737, true)
@@ -587,7 +590,7 @@ function display(m) {
       })
       for (let i = 0; i < 5; i++) {
         const v = i * 0.053
-        b.local(0.518 * s, v, 0, sin(i * 3.97) * 0.129, () => {
+        b.local(0.518 * s, v, 0, sin(i * 3.97) * 0.129, () => sell(b, 'book', () => {
           const color = pick([dark, red, oak])
           box(0, 0.003, 0, 0.247, 0.006, 0.327, color, 'base')
           box(0, 0.026, 0, 0.239, 0.04, 0.318, cream, 'base')
@@ -599,13 +602,13 @@ function display(m) {
             panel(b, 12, [[-0.122,0.055,-0.162],[0.122,0.055,-0.162],
               [0.122,0.055,0.162],[-0.122,0.055,0.162]])
           }
-        })
+        }, { thing: printed }))
       }
       return ['A folded letter', 'Five books lie ready for the carrier. A folded letter with a red seal waits beside them.']
     case 'goldsmith': {
-      scales(m)
+      sell(b, 'scales', () => scales(m))
       // A tray of loose stones and a short strand of pearls.
-      b.local(-s * 0.546, 0, 0.058, 0.103, () => {
+      b.local(-s * 0.546, 0, 0.058, 0.103, () => sell(b, 'jewels', () => {
         box(0, 0.016, 0, 0.267, 0.033, 0.34, brass, 'metal')
         box(0, 0.034, 0, 0.246, 0.009, 0.319, 0x5d1e2b, 'cloth')
         for (let i = 0; i < 22; i++) {
@@ -616,7 +619,7 @@ function display(m) {
           b.cyl(0, 0.044, j * 0.052, 0.026, 0.024, 0.014, gold, 8, null, 'metal')
           b.oval(0, 0.055, j * 0.052, 0.031, 0.019, 0.041, j === 0 ? 0xa72135 : 0x047460)
         }
-      })
+      }))
       goblet(m, s * 0.555, 0, 0.145, gold, false, () => {
         for (let i = 0; i < 8; i++)
           b.oval(s * 0.555 + 0.088 * cos(i * PI / 4), 0.17, 0.145 + 0.088 * sin(i * PI / 4),
@@ -626,24 +629,25 @@ function display(m) {
     }
     case 'cloth': case 'mercer': case 'weaver':
       for (let i = 0; i < 3; i++) fold(m, s * 0.426, i * 0.085, 0.02, 0.374, pick(dyes))
-      b.cyl(-s * 0.126, 0.093, -0.073, 0.092, 0.092, 0.697, dye, 14, [0, 0, PI / 2], 'cloth')
-      b.cyl(-s * 0.126, 0.093, -0.073, 0.028, 0.028, 0.791, ash, 10, [0, 0, PI / 2])
-      for (const side of both) {
-        for (const off of [0.285, 0.299]) b.cyl(-s * 0.126 + side * off, 0.093, -0.073,
-          0.094, 0.094, off === 0.285 ? 0.007 : 0.012, m.trim, 14, [0,0,PI/2], 'cloth')
-      }
-      box(0, 0.018, 0.259, 1.017, 0.036, 0.042, ash)
-      for (let i = -15; i <= 15; i++) box(i * 0.031, 0.037, 0.259, 0.005, 0.003, i % 4 ? 0.015 : 0.04, ink)
-      mark(b, 0, 0.119, -0.073, 0.184, wares.cloth)
+      sell(b, o.trade === 'weaver' ? 'web' : 'roll', () => {
+        b.cyl(-s * 0.126, 0.093, -0.073, 0.092, 0.092, 0.697, dye, 14, [0, 0, PI / 2], 'cloth')
+        b.cyl(-s * 0.126, 0.093, -0.073, 0.028, 0.028, 0.791, ash, 10, [0, 0, PI / 2])
+        for (const side of both) {
+          for (const off of [0.285, 0.299]) b.cyl(-s * 0.126 + side * off, 0.093, -0.073,
+            0.094, 0.094, off === 0.285 ? 0.007 : 0.012, m.trim, 14, [0,0,PI/2], 'cloth')
+        }
+      }, { color: dye })
+      sell(b, 'rod', () => {
+        box(0, 0.018, 0.259, 1.017, 0.036, 0.042, ash)
+        for (let i = -15; i <= 15; i++) box(i * 0.031, 0.037, 0.259, 0.005, 0.003, i % 4 ? 0.015 : 0.04, ink)
+      })
       return ['A measuring rod', 'A length of cloth has just been rolled up. The dark cuts along the rod are deeper at every fourth mark.']
     case 'bakehouse':
       for (let i = -1; i <= 1; i++) for (const j of both) loaf(m, i * 0.369, 0, j * 0.172, 0.134 + R() * 0.036)
       return ['The morning batch', 'Six loaves stand cooling on the board. Each one has split open along the three cuts in its crust.']
     case 'fish':
       box(0, 0.028, 0, 1.054, 0.056, 0.645, 0x95887c, 'stone')
-      for (let i = -2; i <= 2; i++) b.local(i * 0.19, 0.091, 0, (i % 2 ? PI : 0) + 0.07, () => {
-        fish(b)
-      })
+      for (let i = -2; i <= 2; i++) b.local(i * 0.19, 0.091, 0, (i % 2 ? PI : 0) + 0.07, () => sell(b, 'fish', () => fish(b)))
       return ['A row of fish', 'Five fish laid head to tail. The dark stripe down each back shades into silver at the belly.']
     case 'fruit':
       for (const j of both) {
@@ -656,7 +660,7 @@ function display(m) {
             const y = j > 0 ? (i < 6 ? 0.115 : 0.202) : (i < 6 ? 0.1 : 0.174)
             orchard(b, x, y, z, 0.122, j < 0 ? pick([red, rust]) : pick([0x9b812b, 0xa6a745]), j > 0, a, i % 3 === 1)
           }
-          return mark(b, j * 0.273, 0.164, 0, 0.203, j < 0 ? foods.apples : foods.pears)
+          return mark(b, j * 0.273, 0.164, 0, 0.203, new Ware(j < 0 ? 'apples' : 'pears', o.seed + j, { color: j < 0 ? red : 0x9b812b }))
         })
       }
       return ['Autumn fruit', 'The apples have been piled in one bowl and the pears in the other. The stalks are still on them.']
@@ -671,6 +675,7 @@ function display(m) {
             if (!i) b.oval(x, 0.085 + 0.003 * sin(k), z, 0.014, 0.015, 0.014, k % 3 ? 0x35251d : 0x513723)
             else b.oval(x, 0.092, z, 0.028, 0.022, 0.055 + 0.021 * cos(k), i < 0 ? rust : ash, [0, k, 0])
           }
+          return mark(b, i * 0.389, 0.08, 0, 0.17, new Ware('spice', o.seed + i, { form: 'bowl', what: ['cinnamon', 'pepper', 'ginger'][i + 1] }))
         })
       }
       return ['A pinch of pepper', 'Dark peppercorns fill the middle bowl. The two beside it hold pieces of bark and dried root.']

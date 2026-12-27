@@ -91,9 +91,10 @@ function render(now) {
   last = now
   G.t += dt
   // Time passes while Will is out in the world. The writing desk and the
-  // Rose stop this loop, and a played-back scene is outside time.
+  // Rose stop this loop, and a played-back scene is outside time. An open
+  // book may be read for as long as the player likes.
   const hour = G.period
-  const gone = G.mode === 'playback' ? 0 : clock.pass(dt)
+  const gone = G.mode === 'playback' || G.mode === 'book' ? 0 : clock.pass(dt)
   if (gone) {
     G.writing?.drift(gone)
     if (G.period !== hour) say(bells[G.period])

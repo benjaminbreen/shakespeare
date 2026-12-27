@@ -6,8 +6,9 @@ import * as T from 'three'
 import { finish as F } from '../../things/surfaces.js'
 import { sheet } from '../../players/sculpt.js'
 import { made } from './props.js'
-import { sheetOf, type, words, rule, ink } from './paper.js'
+import { sheetOf, leafOf, type, words, rule, ink } from './paper.js'
 import { ease } from './act.js'
+import verses from './ballads.js'
 
 const { sin, cos, PI, max, min, exp, atan2 } = Math
 // The leaf, wide and high, in metres.
@@ -368,8 +369,8 @@ function leafAt(d, w, h, thick) {
   return g
 }
 
-function open(name) {
-  const own = library[name], b = own.like ? { ...library[own.like], ...own } : own
+function open(name, own = library[name]) {
+  const b = own.like ? { ...library[own.like], ...own } : own
   const [w, h] = b.leaf, side = b.side === 'left' ? -1 : 1
   // It lies open near the front, or well into it.
   const left = max(0.0015, b.thick * (b.still ? 0.02 : side < 0 ? 0.55 : 0.4)), right = max(0.0015, b.thick - left)
@@ -447,8 +448,8 @@ function open(name) {
   return { g, b, w, h, side, left, right, turning, bend }
 }
 
-const scene = (name) => ({ m, g, root }) => {
-  const book = open(name), { b, w, h, side } = book
+const scene = (name, own) => ({ m, g, root }) => {
+  const book = own?.loose ? loose(name, own) : open(name, own), { b, w, h, side } = book
   const yaw = atan2(g.p.x - m.x, g.p.z - m.z), tilt = 0.62
   const group = book.g
   group.name = 'Open book · ' + name
@@ -481,10 +482,12 @@ const scene = (name) => ({ m, g, root }) => {
       // The page he reads, or the title alone on the right, with the edge of
       // the one that faces it.
       const d = close && !b.still ? side : 1
-      const across = d * w * 0.5
+      const across = b.loose ? 0 : d * w * 0.5
       return {
         x: X + right[0] * across, z: Z + right[1] * across, y, foot: top,
         frame: max(w * 1.52, h * 1.07) * (close ? 1 : 1.22), face: yaw, level: tilt - 0.02, flat: true,
+        // A shelf or a post before it is left out of the picture.
+        cut: 0.06 + Math.hypot(w * 2, h) / 2,
       }
     },
     dispose() {
@@ -495,6 +498,89 @@ const scene = (name) => ({ m, g, root }) => {
       })
     },
   }
+}
+
+// ---- Any book on a stall ---------------------------------------------------
+// The title page of a book in the list (src/things/booklist.js), set out from
+// its title and imprint as they are printed there: the first words largest,
+// and the rest smaller as they go on.
+const small = new Set(['the', 'a', 'an', 'of', 'and', 'or', 'to', 'in', 'by', 'his', 'with', 'for', 'de', 'la'])
+function setting(book) {
+  const all = (book.original || book.title).replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().split(' ')
+  // The name of the book ends at the first stop, or after a few words.
+  const stop = all.findIndex((w, i) => /[.:,;]$/.test(w) && i < 7 && !/^(M|Mr|S|Sir|Syr|P|St)\.$/i.test(w))
+  let n = stop >= 0 ? stop + 1 : Math.min(all.length, 5)
+  while (n < all.length && n < 7 && small.has(all[n - 1].toLowerCase())) n++
+  const lines = [], fill = (words, wide, sizes, style) => {
+    let line = '', k = 0
+    const put = () => {
+      if (line) lines.push([line, sizes[min(k++, sizes.length - 1)], ...(style ? [style] : [])])
+      line = ''
+    }
+    for (const w of words) {
+      if (line && (line + ' ' + w).length > wide) put()
+      line += (line ? ' ' : '') + w
+    }
+    put()
+  }
+  const head = all.slice(0, n), lead = small.has(head[0]?.toLowerCase()) && head.length > 2 ? head.shift() : ''
+  if (lead) lines.push([lead.toUpperCase(), 0.05])
+  const loud = head.join(' ').length < 34
+  fill(head.map((w) => (loud ? w.toUpperCase().replace(/U/g, 'V') : w)), 15, [0.115, 0.1, 0.085, 0.075])
+  fill(all.slice(n), 34, [0.05, 0.046, 0.042, 0.04])
+  if (lines.length > 11) lines.length = 11
+  const imprint = [...(book.printer || '').replace(/\s*\[[^\]]*\]/g, '').split(/, (?=sold|at |in )/), String(book.year || '')].filter(Boolean)
+  if (book.place) imprint.unshift(book.place.toUpperCase())
+  return { title: lines, imprint: imprint.slice(0, 5).map((t) => (t.length > 58 ? t.slice(0, t.lastIndexOf(' ', 56)) : t)) }
+}
+const leaves = { folio, octavo, duodecimo: [0.075, 0.13], sextodecimo: [0.062, 0.105] }
+// A ballad is one sheet, printed on one side: its name and tune, a rule, and
+// the verses in two columns.
+const ballad = (b) => (c, W, H) => {
+  const lines = b.lines, half = Math.ceil(lines.length / 2)
+  // The column ends with a verse, if one ends near the middle.
+  const gap = [0, 1, -1, 2, -2, 3, -3].map((k) => half + k).find((k) => lines[k] === '') ?? half
+  let y = H * 0.06
+  for (const [text, size, style = ''] of b.title) {
+    let s = size * W * 0.86
+    c.font = `${style} ${s}px Fell, Georgia, serif`
+    s *= min(1, (W * 0.84) / c.measureText(long(text)).width)
+    y += s
+    words(c, long(text), W / 2, y, s, { style })
+    y += s * 0.26
+  }
+  if (b.tune) words(c, long(b.tune), W / 2, (y += W * 0.045), W * 0.038, { style: 'italic' })
+  y += H * 0.02
+  flowers(c, W * 0.08, y, W * 0.84, H * 0.022)
+  y += H * 0.048
+  const columns = [lines.slice(0, gap), lines.slice(gap).filter((s, i) => i || s)], most = max(...columns.map((l) => l.length))
+  c.font = '100px Fell, Georgia, serif'
+  const widest = max(...lines.map((s) => c.measureText(long(s)).width)) / 100
+  const size = min((W * 0.405) / widest, (H * 0.9 - y) / most / 1.16), lead = min(1.4, (H * 0.9 - y) / most / size)
+  columns.forEach((column, k) => column.forEach((s, i) => s && words(c, long(s), W * (k ? 0.53 : 0.08), y + (i + 1) * size * lead, size, { align: 'left' })))
+  rule(c, W * 0.5, y + size * 0.4, W * 0.0015, H * 0.9 - y)
+  rule(c, W * 0.08, H * 0.918, W * 0.84, W * 0.002)
+  words(c, long(b.imprint.filter((t) => !/^\d+$/.test(t)).join(', ')), W / 2, H * 0.945, W * 0.026, { style: 'italic' })
+}
+function loose(name, b) {
+  const [w, h] = b.leaf, g = new T.Group()
+  g.add(leafOf(sheetOf('sheet-' + name, w, h, ballad(b), { tone: '#f3e8c8', across: 1024 }), w, h, { curl: 0.02, sag: 0.012 }))
+  return { g, b, w, h, side: 1, turning: [], bend() {} }
+}
+
+// How thick it is and what it is bound in go by its size and what it is. A
+// play or a pamphlet is stitched in blue paper.
+export const opened = (card) => {
+  const { book, state } = card, leaf = leaves[book.format] || quarto
+  if (book.format === 'broadside') {
+    // What tune it goes to stands under the name.
+    const [name, tune] = book.original.split(/[.,:]? (?=(?:And is to bee songe )?to the tune)/i)
+    return scene(book.id, { loose: true, still: true, leaf: [0.21, 0.3], thick: 0, lines: verses[book.id] || [], tune, ...setting({ ...book, original: name }) })
+  }
+  const slight = leaf === quarto && ['play', 'pamphlet', 'ballad', 'almanack', 'sermon', 'plague'].includes(book.kind)
+  const thick = state ? 0.004 : slight ? 0.007 : { folio: 0.062, quarto: book.kind === 'poetry' ? 0.015 : 0.026, octavo: 0.024 }[book.format] || 0.018
+  const skin = state || slight ? blue : book.id.length % 2 || leaf === folio ? calf : vellum
+  return scene(book.id + (state || ''), { leaf, thick, skin, still: true, border: book.id.length % 3 === 0, head: '', text: '', ...setting(book) })
 }
 
 export const books = Object.fromEntries(Object.keys(library).map((name) => [name, scene(name)]))

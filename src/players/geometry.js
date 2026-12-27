@@ -76,7 +76,13 @@ export class Batch {
       uv,
     )
   }
+  // How many sides a round thing has. `fine` is set while something is drawn
+  // that will be looked at closely (src/things/stock.js).
+  round(n) {
+    return this.fine && n > 6 ? Math.min(28, Math.round(n * 1.7)) : n
+  }
   ball(x, y, z, w, h, d, c, r, n = 8) {
+    n = this.round(n)
     this.add(
       unit('s' + n, () => new T.SphereGeometry(0.5, n, Math.max(4, n / 2))),
       x,
@@ -90,9 +96,10 @@ export class Batch {
     )
   }
   oval(x, y, z, w, h, d, c, r) {
+    const size = this.fine ? Math.max(w, h, d) : 0, k = size > 0.09 ? 3 : size > 0.02 ? 1 : 0
     this.add(
-      unit('leaf', () => {
-        const geo = new T.IcosahedronGeometry(0.5)
+      unit(k ? 'leaf' + k : 'leaf', () => {
+        const geo = new T.IcosahedronGeometry(0.5, k)
         geo.setAttribute('normal', geo.attributes.position.clone())
         geo.normalizeNormals()
         return geo
@@ -108,6 +115,7 @@ export class Batch {
     )
   }
   cyl(x, y, z, rt, rb, h, c, n = 10, r, s) {
+    n = this.round(n)
     const radius = Math.max(rt, rb),
       ratio = Math.round((rt / radius) * 100),
       base = Math.round((rb / radius) * 100)
@@ -133,6 +141,7 @@ export class Batch {
   }
   // Vary the section of clothing, jars, and carved mouldings over their height.
   lathe(x, y, z, profile, c, n = 12, depth = 1, fold = 0) {
+    if (!fold) n = this.round(n)
     const positions = [],
       uv = [],
       idx = []

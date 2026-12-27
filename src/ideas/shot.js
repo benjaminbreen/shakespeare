@@ -72,15 +72,16 @@ function inside([ax, bx, az, bz], x, z, a) {
 // else the camera cannot stand (`shut`), where its middle will come to when
 // it turns to a camera on that bearing (`comes`), what to keep sharp (`sharp`)
 // if that is not the middle, and how far off the eye may go if there is room
-// (`far`).
-export function closeShot({ at, from, walled, aspect, still, others = [], beside = false }) {
+// (`far`). `sees` is for a small thing among others (sight.js): it tells what
+// stands before the thing from each side, and how near to go to be past it, and is asked in place of `walled`.
+export function closeShot({ at, from, walled, aspect, still, others = [], beside = false, sees = null }) {
   const first = at()
   const wide = aspect < 1 ? (at().person ? 1.25 : 1) / Math.sqrt(aspect) : 1
   const frame = first.frame * wide
   const near = hypot(from.x - first.x, from.z - first.z)
   // What hangs above his eyes is seen from below, under whatever it hangs from.
   const over = first.y - from.y - 1.5
-  const level = first.level ?? (first.person ? 0.02 : first.beast ? 0.1 : over > 0 ? -min(0.4, 0.14 + over * 0.3) : first.y - first.foot > 0.9 ? 0.06 : clamp(0.42 - 0.12 * frame, 0.13, 0.36))
+  let level = first.level ?? (first.person ? 0.02 : first.beast ? 0.1 : over > 0 ? -min(0.4, 0.14 + over * 0.3) : first.y - first.foot > 0.9 ? 0.06 : clamp(0.42 - 0.12 * frame, 0.13, 0.36))
   // A long lens, from wherever it has to stand. If that is behind Will, he is
   // left out of the picture.
   let lens = first.person ? 29 : 25
@@ -91,7 +92,15 @@ export function closeShot({ at, from, walled, aspect, still, others = [], beside
   // There may be places of its own that the camera must keep out of.
   const shut = first.shut ? (e) => walled(e) || first.shut(e) : walled
   let best = null
-  for (const swing of [0.24, -0.24, 0.55, -0.55, 0.9, -0.9, 1.35, -1.35, 0, ...(first.beast || first.person ? [1.8, -1.8, 2.3, -2.3, 2.8, -2.8] : [])]) {
+  // Among other goods it may be seen better from a little higher.
+  if (sees) for (const swing of [0.24, -0.24, 0.06, 0.5, -0.5, 0.8, -0.8, 1.1, -1.1]) for (const rise of [0, 0.2, 0.42, -0.14]) {
+    const a = home + swing, up = clamp(level + rise, -0.5, 0.95), s = sees(a, up, away, frame)
+    const turn = first.face === undefined ? 1 : cos(wrap(a - first.face))
+    // Never from behind it.
+    const score = 0.4 * (s.d / away) - 2.4 * s.hidden + 0.5 * min(0.75, turn) - (turn < 0.1 ? 2 : 0) - 0.14 * Math.abs(swing) - 0.35 * Math.abs(rise)
+    if (!best || score > best.score) best = { a, d: s.d, score, up, hidden: s.hidden }
+  }
+  else for (const swing of [0.24, -0.24, 0.55, -0.55, 0.9, -0.9, 1.35, -1.35, 0, ...(first.beast || first.person ? [1.8, -1.8, 2.3, -2.3, 2.8, -2.8] : [])]) {
     const a = home + swing
     let d = clear(shut, first.x, first.y, first.z, a, level, away, first.person || first.beast ? 0 : clamp(frame * 0.65, 1.1, 2.2))
     // A beast that turns to face the eye carries its head to another place.
@@ -113,12 +122,14 @@ export function closeShot({ at, from, walled, aspect, still, others = [], beside
     const score = min(1, d / away) - 3 * max(0, 0.75 - d / away) - 0.5 * passed + front + back + lit - (first.beast || first.person ? 0.09 : 0.16) * Math.abs(swing) - 1.6 * hidden(first, a, level, d, others)
     if (!best || score > best.score) best = { a, d, score }
   }
+  if (sees) level = best.up
   away = max(0.24, best.d)
   let width = frame, held = 1
   const middle = vec(first.x, first.y, first.z)
   let time = 0
   return {
     away,
+    hidden: best.hidden,
     // Each frame: it keeps with the thing, drifts round it a little and
     // moves in, so that the picture is never quite still.
     step(dt) {

@@ -8,6 +8,7 @@ import { rng } from '../motion.js'
 import { bush } from './climber.js'
 import { tint } from '../players/geometry.js'
 import { mark } from '../things/labels.js'
+import { stock, dealing } from '../things/stock.js'
 import { foods, wares } from '../things/catalogue.js'
 
 const { sin, cos, PI, floor } = Math
@@ -248,7 +249,6 @@ function greengrocer(b, r) {
   for (let j = 0; j < 4; j++) {
     const x = (j - 1.5) * 0.654, type = (j + start) % 4
     b.box(x, 0.958, 0.347, 0.595, 0.118, 0.495, 0x604329)
-    mark(b, x, 1.06, 0.347, 0.3, [foods.apples, foods.pears, foods.turnips, foods.coleworts][type])
     for (const s of sides) {
       b.box(x, 0.96, 0.347 + s * 0.258, 0.64, 0.139, 0.024, ash, null, 'wood')
       b.box(x + s * 0.302, 0.96, 0.347, 0.023, 0.139, 0.501, ash, null, 'wood')
@@ -257,18 +257,20 @@ function greengrocer(b, r) {
         b.cyl(x + s * 0.259, h, 0.638, 0.007, 0.01, 0.004, iron, 5, [PI / 2, 0, 0])
     }
     const n = type === 3 ? 3 : 5
-    for (let u = 0; u < n; u++)
-      for (let v = 0; v < n - 1; v++) {
-        const X = x + ((u + 0.5) / n - 0.5) * 0.563 + (r() - 0.5) * 0.021
-        const Z = 0.108 + ((v + 0.47 + 0.1 * (u % 2) + 0.088 * sin(u * 23 + v * 4)) * 0.48) / (n - 1)
-        const Y = 1.102 + 0.043 * r() - 0.18 * Math.hypot(X - x, Z - 0.347)
-        const size = (0.52 + 0.104 * r()) / n
-        const shade = r(), turn = r() * PI * 2
-        const col = tint(type ? crates[type] : kind[shade * 7 % 1 < 0.6 ? 0 : 1], 0.72 + shade * 0.5)
-        if (type < 2) orchard(b, X, Y, Z, size, col, type === 1, turn, r() < 0.31)
-        else if (type === 3) cole(b, X, Y, Z, size * 1.02, col, turn, 0.3 * sin(turn * 3))
-        else turnips(b, X, Y, Z, size * 1.02, col, turn, -0.75 - 0.3 * sin(turn * 3))
-      }
+    stock(b, ['apples', 'pears', 'turnips', 'coleworts'][type], () => {
+      for (let u = 0; u < n; u++)
+        for (let v = 0; v < n - 1; v++) {
+          const X = x + ((u + 0.5) / n - 0.5) * 0.563 + (r() - 0.5) * 0.021
+          const Z = 0.108 + ((v + 0.47 + 0.1 * (u % 2) + 0.088 * sin(u * 23 + v * 4)) * 0.48) / (n - 1)
+          const Y = 1.102 + 0.043 * r() - 0.18 * Math.hypot(X - x, Z - 0.347)
+          const size = (0.52 + 0.104 * r()) / n
+          const shade = r(), turn = r() * PI * 2
+          const col = tint(type ? crates[type] : kind[shade * 7 % 1 < 0.6 ? 0 : 1], 0.72 + shade * 0.5)
+          if (type < 2) orchard(b, X, Y, Z, size, col, type === 1, turn, r() < 0.31)
+          else if (type === 3) cole(b, X, Y, Z, size * 1.02, col, turn, 0.3 * sin(turn * 3))
+          else turnips(b, X, Y, Z, size * 1.02, col, turn, -0.75 - 0.3 * sin(turn * 3))
+        }
+    }, type ? {} : { color: kind[0] })
   }
 }
 
@@ -309,29 +311,31 @@ function drape(b, x, y, low, c) {
 function mercer(b, dye, r) {
   for (const x of [-0.944, 0.944]) {
     const count = 4 + floor(r() * 4)
-    mark(b, x, 0.95 + count * 0.042, 0.306, 0.38, wares.cloth)
     for (let j = 0; j < count; j++) {
       const c = pick(r, dyes)
       b.local(x, 0.947 + j * 0.084, 0.306, (r() - 0.5) * 0.154, () => {
-        foldedWool(b, 0, 0, 0, 0.581, 0.084, 0.46, c)
+        stock(b, 'piece', () => foldedWool(b, 0, 0, 0, 0.581, 0.084, 0.46, c), { color: c })
       })
     }
   }
   for (let j = 0; j < 3; j++) {
     const x = (j - 1) * 0.36, y = 0.914
     const c = [linen, dye, pick(r, dyes)][j]
-    drape(b, x, y, 0.257 + r() * 0.32, c)
+    const low = 0.257 + r() * 0.32
+    stock(b, 'hung', () => drape(b, x, y, low, c), { color: c })
     const h = 0.75 + r() * 0.26
     const roll = pick(r, dyes)
-    b.cyl(x, y + h / 2, 0.198, 0.132, 0.132, h, roll, 12, null, 'cloth')
-    b.cyl(x, y + h, 0.198, 0.049, 0.049, 0.025, oak, 8, null, 'wood')
-    // A short overlap at the outside edge and two ties hold the bolt.
-    b.box(x + 0.031, y + h / 2, 0.331, 0.038, h, 0.013, tint(roll, 0.67), [0, 0.26, 0], 'cloth')
-    b.box(x + 0.046, y + h / 2, 0.332, 0.008, h, 0.007, 0xe5bd84, null, 'cloth')
-    for (const k of [0.13, h - 0.13]) {
-      b.cyl(x, y + k, 0.198, 0.141, 0.141, 0.022, hemp, 12)
-      b.rod([x + 0.04, y + k, 0.334], [x + 0.092, y + k - 0.077, 0.327], 0.0065, hemp, 4)
-    }
+    stock(b, 'bolt', () => {
+      b.cyl(x, y + h / 2, 0.198, 0.132, 0.132, h, roll, 12, null, 'cloth')
+      b.cyl(x, y + h, 0.198, 0.049, 0.049, 0.025, oak, 8, null, 'wood')
+      // A short overlap at the outside edge and two ties hold the bolt.
+      b.box(x + 0.031, y + h / 2, 0.331, 0.038, h, 0.013, tint(roll, 0.67), [0, 0.26, 0], 'cloth')
+      b.box(x + 0.046, y + h / 2, 0.332, 0.008, h, 0.007, 0xe5bd84, null, 'cloth')
+      for (const k of [0.13, h - 0.13]) {
+        b.cyl(x, y + k, 0.198, 0.141, 0.141, 0.022, hemp, 12)
+        b.rod([x + 0.04, y + k, 0.334], [x + 0.092, y + k - 0.077, 0.327], 0.0065, hemp, 4)
+      }
+    }, { color: roll })
     // Lead alnage seal on a woollen length. London Museum, 2001.71.
     if (j === 1) {
       b.cyl(x + 0.092, y + h - 0.214, 0.33, 0.023, 0.024, 0.006, 0x959490, 9, [PI / 2, 0, 0], 'metal')
@@ -364,8 +368,8 @@ export function stall(b, seed, produce = true) {
   awning(b, dye, r)
   if (produce) {
     greengrocer(b, r)
-    balance(b, 0, 2.18, 0.613)
-  } else mercer(b, dye, r)
+    stock(b, 'scales', () => balance(b, 0, 2.18, 0.613))
+  } else dealing({ trade: 'Draper', wealth: 0.6 }, () => mercer(b, dye, r))
 }
 
 // Narrow horizontal strips alternate over and under the upright withies.
@@ -400,28 +404,31 @@ export function quayWares(b, x, w, fruit, seed) {
         const at = X + dir * width * 0.48
         const h = dir > 0 ? 0.363 : 0.285
         const a = width * 0.39
-        b.lathe(at, 0.868, 0.78, [[0, a * 0.77], [0.089, a], [h - 0.073, a * 0.942],
-          [h - 0.044, a * 1.043], [h, a], [h, a * 0.87], [h - 0.042, a * 0.83]], 0xd6b081, 12, 1.18, 0.119)
-        b.cyl(at, 0.856 + h, 0.78, a * 0.801, a * 0.8, 0.043, dir > 0 ? 0x42251c : 0x94602c, 10)
-        for (let i = 0; i < 23; i++) {
-          const phase = i * 2.4, d = a * 0.15 * Math.sqrt(i)
-          b.oval(at + sin(phase) * d, 0.893 + h - d * 0.118, 0.78 + cos(phase) * d,
-            0.032, 0.026, dir > 0 ? 0.031 : 0.063, dir > 0 ? 0x573727 : 0xe8ad59, [0, phase, 0])
-        }
-        b.rod([at, 0.885 + h, 0.78], [at + dir * 0.076, 1.057 + h, 0.693], 0.015, ash, 5, 0.009)
+        stock(b, dir > 0 ? 'pepper' : 'ginger', () => {
+          b.lathe(at, 0.868, 0.78, [[0, a * 0.77], [0.089, a], [h - 0.073, a * 0.942],
+            [h - 0.044, a * 1.043], [h, a], [h, a * 0.87], [h - 0.042, a * 0.83]], 0xd6b081, 12, 1.18, 0.119)
+          b.cyl(at, 0.856 + h, 0.78, a * 0.801, a * 0.8, 0.043, dir > 0 ? 0x42251c : 0x94602c, 10)
+          for (let i = 0; i < 23; i++) {
+            const phase = i * 2.4, d = a * 0.15 * Math.sqrt(i)
+            b.oval(at + sin(phase) * d, 0.893 + h - d * 0.118, 0.78 + cos(phase) * d,
+              0.032, 0.026, dir > 0 ? 0.031 : 0.063, dir > 0 ? 0x573727 : 0xe8ad59, [0, phase, 0])
+          }
+          b.rod([at, 0.885 + h, 0.78], [at + dir * 0.076, 1.057 + h, 0.693], 0.015, ash, 5, 0.009)
+        })
       }
       continue
     }
     const pear = j === 1
     const dye = pear ? 0xb8bc50 : j === 0 ? 0xb8281b : 0xd88927
     hamper(b, X, 0.867, 0.763, width, 0.325)
-    mark(b, X, 1.102, 0.763, width, pear ? foods.pears : foods.apples)
-    for (let i = 0; i < 17; i++) {
-      const a = i * 2.4, radius = Math.sqrt(i / 17)
-      const y = 1.187 - radius * 0.159 + r() * 0.032
-      orchard(b, X + sin(a) * radius * width * 0.8, y, 0.762 + cos(a) * radius * 0.243,
-        0.132 + r() * 0.028, tint(dye, 0.71 + r() * 0.67), pear, a, !!(i % 3))
-    }
+    stock(b, pear ? 'pears' : 'apples', () => {
+      for (let i = 0; i < 17; i++) {
+        const a = i * 2.4, radius = Math.sqrt(i / 17)
+        const y = 1.187 - radius * 0.159 + r() * 0.032
+        orchard(b, X + sin(a) * radius * width * 0.8, y, 0.762 + cos(a) * radius * 0.243,
+          0.132 + r() * 0.028, tint(dye, 0.71 + r() * 0.67), pear, a, !!(i % 3))
+      }
+    }, { color: dye })
   }
 }
 

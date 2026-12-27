@@ -5,6 +5,7 @@ import { rng } from '../motion.js'
 import { Batch, raw, tint } from '../players/geometry.js'
 import { wind, breeze, gustGLSL } from '../world/air.js'
 import { mark } from '../things/labels.js'
+import { Ware } from '../things/ware.js'
 import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
 import { prepareCreatures } from '../creatures/index.js'
@@ -539,6 +540,7 @@ function cloth(group) {
   ]) {
     // The vertical samples cover only the outside posts.
     for (const s of sides) {
+      mark(group, x + n * 0.19, 1.45, z - n * 1.483 * s, 0.31, new Ware('hung', x * 7 + s, { trade: 'Mercer', wealth: 0.8, color: 0x22465f }), 0.76)
       hang(x, z, n, s, s, true, 1.52, 0.621)
       if (s === n) hang(x, z, n, s, 3 * s, false, 0.52, 0.503)
     }

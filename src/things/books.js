@@ -22,7 +22,7 @@ export function card(book) {
   if (!made.has(book.id)) {
     const where = [book.place, book.year].filter(Boolean).join(', ')
     made.set(book.id, {
-      kind: ['Book', book.format, where].filter(Boolean).join(' · '),
+      kind: (book.format === 'broadside' ? ['Broadside ballad', where] : ['Book', book.format, where]).filter(Boolean).join(' · '),
       name: book.title,
       also: book.original && book.original !== book.title ? spelt(book.original) : '',
       by: [book.author, book.printer, book.stc].filter(Boolean).join('. ') + '.',
@@ -51,3 +51,24 @@ export const byId = (id) => {
   return book ? card(book) : null
 }
 export const titles = () => list.map((b) => title(b.title))
+
+// Books for a shop to sell, for stock() to label what it draws (stock.js).
+// `box` is the room the drawn book takes, and its longest side is its height.
+export const printed = (seed, { w, h, d }) => bookFor(seed, Math.max(w, h, d), 'stall')
+// The same book as a pile of folded sheets, and its title page put up on a
+// post to say that it may be had.
+const states = new Map()
+const as = (book, state, kind) => {
+  const key = book.book.id + ':' + state
+  if (!states.has(key)) states.set(key, Object.assign(Object.create(book), { state, kind: book.kind.replace(/^Book/, kind) }))
+  return states.get(key)
+}
+export const unbound = (seed, { w, h, d }) => as(bookFor(seed, Math.max(w, d), 'stall'), 'sheets', 'Book in sheets')
+export const bill = (seed) => as(bookFor(seed, 0.23, 'stall'), 'bill', 'Title page')
+// A ballad on a stall or a post, one of those in the list. It is a single
+// sheet, so it is never on a shelf among the books.
+const ballads = list.filter((b) => b.format === 'broadside')
+export const ballad = (seed) => {
+  const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
+  return card(ballads[Math.floor((v - Math.floor(v)) * ballads.length)])
+}

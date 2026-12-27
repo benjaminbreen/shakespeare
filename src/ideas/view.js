@@ -35,10 +35,12 @@ export function ideasView({ press, choose }) {
     press()
   }
   el.addEventListener('click', (e) => {
+    // A source opens in a window of its own.
+    if (e.target.closest('a')) return
     const b = e.target.closest('button')
     if (b?.dataset.n) return choose(+b.dataset.n)
     if (b?.dataset.key) return press(b.dataset.key)
-    press()
+    if (el.dataset.mode !== 'item') press()
   })
   let fade = 0, shownText = '', shownAt = '', shownTitle = ''
   const standing = (r) => {
@@ -87,6 +89,21 @@ export function ideasView({ press, choose }) {
       text.innerHTML = `<p class="m-first">${words(thought, 0.45)}</p>`
       standing(r)
       hint([['F', 'Look closer', 'KeyF'], ['Esc', 'Leave', 'Escape']])
+    },
+    // Something for sale. The description, then the entry it goes by.
+    item({ kind, name, also, by, text: say, entry, price, guess, next, beside }) {
+      open('item')
+      el.classList.toggle('beside', !!beside)
+      who.textContent = kind
+      standing(null)
+      const p = (c, s) => (s ? `<p class="${c}">${s}</p>` : '')
+      text.innerHTML =
+        p('m-first', esc(name)) + p('i-also', esc(also || '')) + p('i-by', esc(by || '')) +
+        say.map((t) => p('i-text', esc(t))).join('') + p('i-price', esc(price || '')) +
+        (entry
+          ? `<div class="i-entry"><p class="i-said">“${esc(entry.said)}”</p>${p('i-plain', esc(entry.plain))}<p class="i-from">${esc([entry.who, entry.place, entry.year].filter(Boolean).join(', '))}${entry.near ? ', the nearest found' : ''}. <a href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">${esc(entry.source)}</a></p></div>`
+          : '') + p('i-guess', esc(guess || ''))
+      hint([...next.map((label, i) => ['FE'[i], label, 'Key' + 'FE'[i]]), ['Esc', 'Leave', 'Escape']])
     },
     hold(k) {
       hold.style.transform = `scaleX(${k.toFixed(3)})`

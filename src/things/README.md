@@ -8,7 +8,7 @@ A place decides where an object starts and how it is drawn. Its kind determines 
 | A loose cask, crate or stool | Register it once on the site root. Leave its original spot out of the fixed collision boxes. | Local contact checks and a movement step while awake |
 | A small barrel or hand tool | Add a starting position in [street-tools.js](../play/street-tools.js). Keep a leaning tool beside its support in the list. | Pickup, grip, release, flight and contact with people and loose loads |
 
-Use [physical.js](physical.js) for shared properties and [catalogue.js](catalogue.js) for pointer notes. A kind can have both a loose and a portable form. Keep decorative copies in their original material batches.
+Use [physical.js](physical.js) for shared properties and [catalogue.js](catalogue.js) for pointer notes. Things for sale have their own, in [Goods.md](Goods.md). A kind can have both a loose and a portable form. Keep decorative copies in their original material batches.
 
 ## Place a loose object
 

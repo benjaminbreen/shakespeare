@@ -29,6 +29,7 @@ export function turned(b, x, y, z, shape, color, skin, n, scale = 1, height = sc
   if (b.boards && (skin === 'metal' || skin === 'glaze') && shape[0][0] === 0 && shape[0][1] > 0) {
     shadowOnBoard(b, x, y, z, 2 * shape[0][1] * scale)
   }
+  n = b.round?.(n) ?? n
   const geo = rings(shape, n)
   b.add(geo, x, y, z, scale, height, scale, color, null, skin)
   const { color: rgb } = b.bins.get(skin)

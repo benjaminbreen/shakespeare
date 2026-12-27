@@ -4,7 +4,8 @@ import { fitting, coffer } from '../things/fittings.js'
 import * as T from 'three'
 import { rng } from '../motion.js'
 import { mul, texture } from '../rose/fabric.js'
-import { mark } from '../things/labels.js'
+import { mark, fronted } from '../things/labels.js'
+import { Ware } from '../things/ware.js'
 import { foods, wares } from '../things/catalogue.js'
 import { bookFor, byId } from '../things/books.js'
 import { greyhoundShop } from '../west/greyhound.js'
@@ -258,20 +259,21 @@ export function kit(b, o) {
       a,
     )
   }
+  const at = (x, y, z) => o.seed + x * 911 + y * 53 + z * 17
   const jug = (x, y, z, s = 1, c = honey, onShelf = false) =>
     setItem(b, o, 'jug', x, y, z, () => {
       pitcher(b, x, y, z, s, c, onShelf)
-      return mark(b, x, y + 0.13 * s, z, 0.13 * s, foods.jug)
+      return mark(b, x, y + 0.13 * s, z, 0.13 * s, new Ware('jug', at(x, y, z), { color: c }))
     }, { r: .096 * s, h: .268 * s, color: c })
   const bowl = (x, y, z, r, c = earth, food = null, onShelf = false, contents) =>
     setItem(b, o, 'bowl', x, y, z, () => {
       dish(b, x, y, z, r, c, food, onShelf)
-      return contents?.() || mark(b, x, y + 0.04, z, r * 1.05, foods.bowl)
+      return contents?.() || mark(b, x, y + 0.04, z, r * 1.05, new Ware('bowl', at(x, y, z), { color: c }))
     }, { r, h: .6 * r, color: c })
   const cup = (x, y, z, c = tin) =>
     setItem(b, o, 'cup', x, y, z, () => {
       beaker(b, x, y, z, c, c === tin || c === 0xc1c2b7)
-      return mark(b, x, y + 0.06, z, 0.07, foods.cup)
+      return mark(b, x, y + 0.06, z, 0.07, new Ware('cup', at(x, y, z), { color: c, form: c === tin || c === 0xc1c2b7 ? 'pewter' : '' }))
     }, { color: c })
   const tub = (x, z, s = 1, y = 0) => {
     const d = 0.64 * s,
@@ -583,7 +585,7 @@ function stationer(m) {
     for (let i = 0; i < n; i++)
       b.local(x, y + i * 0.049, z, (R() - 0.5) * 0.39, () => {
         const c = pick(leather)
-        mark(b, 0, 0.025, 0, 0.13, bookFor(o.seed + x * 911 + y * 53 + z * 17 + i * 7.7, 0.27))
+        fronted(b, mark(b, 0, 0.025, 0, 0.13, bookFor(o.seed + x * 911 + y * 53 + z * 17 + i * 7.7, 0.27)))
         box(0, 0.025, 0, 0.194, 0.036, 0.261, linen, 'base')
         box(0.095, 0.025, 0, 0.019, 0.043, 0.271, c, 'base')
         for (const h of [0.004, 0.045]) box(0, h, 0, 0.204, 0.007, 0.28, c, 'base')
@@ -609,7 +611,7 @@ function stationer(m) {
         c = pick(leather),
         fore = R() > 0.32
       box(x + a * 0.5, y + h / 2, z - 0.117, a - 0.006, h, 0.234, c, 'base')
-      mark(b, x + a * 0.5, y + h / 2, z - 0.03, a * 0.5 + 0.014, bookFor(o.seed + x * 911 + y * 53 + w * 29, h), h / 2 - a * 0.5)
+      fronted(b, mark(b, x + a * 0.5, y + h / 2, z - 0.03, a * 0.5 + 0.014, bookFor(o.seed + x * 911 + y * 53 + w * 29, h), h / 2 - a * 0.5))
       if (fore) {
         b.wall(
           [x + a * 0.14, z + 0.007],
