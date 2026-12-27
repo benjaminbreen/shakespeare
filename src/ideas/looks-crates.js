@@ -82,13 +82,14 @@ export const crates = {
   ]),
   crateSheets: crate('your own book', ['book', 'verse'], 'Your own poem, and a great many copies of it.', [
     {
+      id: 'muses',
       see: 'Your name is not on the first page. The printer’s name is there, and the sign of the bookseller’s shop, which is a white greyhound.',
       like: [
         ['a monument that will last'],
         ['herrings packed in a barrel', 'They are laid flat and packed tight, as herrings are in a barrel.'],
         ['bricks', 'There are enough of them to build a small wall.'],
       ],
-      line: 'Not marble, nor the gilded monuments of princes shall outlive this powerful rhyme.', from: 'son', tags: ['time', 'writing'],
+      line: 'Wise words taught in numbers for to run, recorded by the Muses, live for ay.', from: 'ruins', tags: ['time', 'writing', 'verse'],
     },
   ]),
   crateLion: crate('the lion', ['lion', 'stage'], 'As bold as a lion.', [
@@ -126,13 +127,14 @@ export const crates = {
   ]),
   crateStraw: crate('the straw', ['straw', 'nothing'], 'There is nothing in it but straw.', [
     {
+      id: 'purse',
       see: 'You search right down to the bottom. Under the straw there is only more straw.',
       like: [
-        ['an answer that makes a king angry'],
+        ['a poor man’s purse'],
         ['a pedlar’s bargain', 'A pedlar nails up the box, and you find out later what you have bought.'],
         ['a long speech that says nothing', 'You listen to the very end of a long speech, and nothing has been said.'],
       ],
-      line: 'Nothing will come of nothing: speak again.', from: 'lr', tags: ['king', 'daughter', 'nothing'],
+      line: 'The affinity which hath been ever between nothing, and the poverty of men, maketh the one hardly to be discerned from the other.', from: 'nothing', tags: ['money', 'nothing', 'comedy'],
     },
   ]),
 }

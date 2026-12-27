@@ -4,6 +4,11 @@ import { save } from '../world/save.js'
 import { clock } from '../world/clock.js'
 import { subjects } from './looks.js'
 
+// A look is remembered by its number, or by its own `id` if it has one. A look
+// that is given a new line is given an id, so that a player who had the old line
+// is offered it again.
+export const nameOf = (key, i) => key + '-' + (subjects[key].looks[i]?.id ?? i)
+
 export function memory(store = save.section('ideas'), time = clock) {
   const state = { first: {}, looks: {}, rest: {}, talks: {}, used: 0, listened: 0, ...store.read() }
   const keep = () => store.write(state)
@@ -33,17 +38,17 @@ export function memory(store = save.section('ideas'), time = clock) {
       for (const [i, q] of subjects[key].looks.entries()) {
         if ((q.hour && !q.hour.includes(period)) || (q.rain && weather !== 2)) continue
         if (m && q.fits && !q.fits(m)) continue
-        const was = state.looks[key + '-' + i]
+        const was = state.looks[nameOf(key, i)]
         if (!was) return i
         if (was.best || was.day === day) continue
         again ??= i
       }
       return again
     },
-    tried: (key, i) => state.looks[key + '-' + i]?.tried || [],
+    tried: (key, i) => state.looks[nameOf(key, i)]?.tried || [],
     // `choice` is a likeness by its number, or null when he only looked.
     looked(key, i, choice) {
-      const q = (state.looks[key + '-' + i] ??= { tried: [] })
+      const q = (state.looks[nameOf(key, i)] ??= { tried: [] })
       q.day = time.day()
       if (choice === 0) q.best = 1
       else if (choice && !q.tried.includes(choice)) q.tried.push(choice)

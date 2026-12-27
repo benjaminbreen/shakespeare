@@ -33,6 +33,12 @@ for (const t of talks)
   }
 assert(ideas.length > 500, 'ideas: ' + ideas.length)
 
+// The other person in a scene asks for each line in the right words, which are
+// looked up by the answer it came from. Reword an answer in looks.js or a talk
+// and its row in parts.js has to follow.
+const unasked = ideas.filter((e) => e.rarity === 'special' && /What was it he said|What did they say to you/.test(partOf(e).cue))
+assert.equal(unasked.length, 0, 'No cue in src/writing/parts.js for: ' + unasked.map((e) => e.title).join(', '))
+
 const bad = /undefined|null|\{|\}|  | ,|\bthe (?:an?|the|my|your)\b|\ban? (?:an?|the|my)\b|\ba [aeio][a-z]|\ban [bcdfgjklmnpqrstvwxz]|\.\.|\?\?|[.?!],/i
 const fine = /\ba (?:one|once|uni|use)|\ban hour|the a’|for a (?:a|the)/i
 let made = 0

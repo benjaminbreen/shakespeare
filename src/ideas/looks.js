@@ -2,15 +2,18 @@
 //
 // Each subject has a first thought, which is what anyone would say, and one
 // or more looks. A look is a detail he sees by staying (`see`) and three
-// things it could be like. One of the three (`best`, always listed first
-// here and shuffled on the page) is where a line of Shakespeare's comes
-// from. The other two still make a better idea than the first thought.
+// things it could be like. The first of the three here (they are shuffled on
+// the page) brings a line with it: one of Shakespeare's, or one from a book
+// that he could have read by then. The other two still make a better idea than
+// the first thought.
 //
-// The lines in `line` are Shakespeare's own, from the Project Gutenberg text
-// of the complete works, and tests/world/ideas.mjs checks each one against
-// its record there. Everything else is written for the game. The first
-// thoughts are mostly proverbs in use in the sixteenth century. That any
-// line began in a London street in October 1593 is invented.
+// `from` names the source of `line`, in `works` below or in shelf.js. The most
+// famous lines of Shakespeare's are left out on purpose, since everybody has
+// them already: look for something in the books of the time first. Every line is
+// checked against its source by tests/world/ideas.mjs. Everything else is
+// written for the game. The first thoughts are mostly proverbs in use in the
+// sixteenth century. That any line of his began in a London street in October
+// 1593 is invented.
 import { among, inTheOpen } from './stages/pen.js'
 import { crates } from './looks-crates.js'
 
@@ -57,6 +60,7 @@ export const works = {
 // frame: how much of the world to take in round it, in metres, when its own
 //   size would not do
 // hour, rain: when a look can be had. 0 morning, 1 evening, 2 night.
+// id: a name for a look whose line has been changed (memory.js)
 export const subjects = {
   ...crates,
   snail: {
@@ -75,23 +79,25 @@ export const subjects = {
       },
       {
         show: 'snailRest', frame: 0.22,
-        see: 'He has crossed half a leaf since you came, and left a shining trail behind him. Now he has stopped to rest.',
+        id: 'horns',
+        see: 'He has crossed half a leaf since you came, and left a shining trail behind him. He finds his way with his two horns.',
         like: [
-          ['a boy walking to school'],
+          ['a man who feels his way in the dark'],
           ['an alderman in a procession', 'An alderman in a procession goes just as slowly, and expects everyone to wait.'],
           ['the Fleet river', 'The Fleet is so choked with filth that it hardly moves either.'],
         ],
-        line: 'Then the whining schoolboy, with his satchel and shining morning face, creeping like snail unwillingly to school.', from: 'ayl', tags: ['childhood', 'comedy'],
+        line: 'What need the snail care for eyes, when he feels the way with his two horns?', from: 'wilton', tags: ['night', 'nature', 'comedy'],
       },
       {
         frame: 0.19,
+        id: 'wife',
         see: 'He carries his house on his back. Nobody can turn him out of it.',
         like: [
-          ['an old man who should have kept his house'],
+          ['a wife who is told to stay at home'],
           ['a man who owes no rent', 'He is better off than most of the parish, who must pay their rent every quarter.'],
           ['a soldier in heavy armour, safe and slow', 'A soldier in full armour is as safe as that, and nearly as slow.'],
         ],
-        line: 'Why, to put’s head in; not to give it away to his daughters, and leave his horns without a case.', from: 'lr', tags: ['king', 'folly', 'tragedy'],
+        line: 'Phidias, when he should paint a woman, painted her sitting under a snail’s shell; signifying that she should go like a snail, which carrieth his house upon his back.', from: 'marriage', tags: ['marriage', 'comedy'],
       },
     ],
   },
@@ -233,13 +239,14 @@ export const subjects = {
     looks: [
       {
         show: 'fishing', fits: (m) => !!m.body?.sits && m.beast?.ledge?.kind === 'board',
+        id: 'wet',
         see: 'She puts a paw out to the fish and takes it back. She wants it, but she does not want to wet her foot.',
         like: [
-          ['a man who wants a crown and dares not take it'],
+          ['a man who wants a thing and will not work for it'],
           ['a buyer at a stall', 'A buyer asks the price, goes away, and comes back to ask it again.'],
           ['a shy man who comes to propose and goes home', 'A shy man comes to the door to propose, and goes home again without knocking.'],
         ],
-        line: 'Letting “I dare not” wait upon “I would,” like the poor cat i’ th’ adage?', from: 'mac', tags: ['ambition', 'marriage', 'tragedy'],
+        line: 'As cat would fain eat fish, yet loath her foot to wet: so liest thou still and wish.', from: 'howell', tags: ['folly', 'comedy'],
       },
       {
         show: 'sitting', fits: (m) => !!m.body?.sits,
@@ -285,13 +292,14 @@ export const subjects = {
     first: ['A man may lead a horse to the water, but he cannot make him drink.', 'Never look a given horse in the mouth.'],
     looks: [
       {
-        see: 'He is an ordinary horse, worth about four pounds. In a battle a man might give everything he had for him.',
+        id: 'jade',
+        see: 'He is an ordinary horse, worth about four pounds. While he is warm he trots well enough, and a buyer may not see that he is lame.',
         like: [
-          ['a king who has lost his horse in a battle'],
-          ['an old coat', 'Nobody values an old coat until the snow comes.'],
-          ['a second son whom nobody notices', 'Nobody takes much notice of a second son until the first one falls sick.'],
+          ['a man who is too angry to feel that he is hurt'],
+          ['a suitor', 'A suitor is also at his best on the day that her father looks him over.'],
+          ['a cheap hat', 'A cheap hat also looks well enough until the first rain.'],
         ],
-        line: 'A horse! A horse! My kingdom for a horse!', from: 'r3', tags: ['king', 'war', 'history'],
+        line: 'You shall have a lame jade bridle and brag it up and down Smithfield, when he is a little chafed, as though he could stand on no ground for lustiness.', from: 'percival', tags: ['anger', 'market', 'comedy'],
       },
       {
         // One that is standing, and nobody on his back.
@@ -356,13 +364,14 @@ export const subjects = {
     looks: [
       {
         show: 'crowing',
+        id: 'judgement',
         see: 'He crows, and then looks about him as if he had made the sun come up.',
         like: [
-          ['a trumpet that wakes the day'],
+          ['the trumpet on Judgement Day'],
           ['an author who is proud of himself', 'Some authors believe that nothing good was written before them.'],
           ['an usher', 'A gentleman usher calls out a lord’s name as proudly as if it were his own.'],
         ],
-        line: 'The cock, that is the trumpet to the morn, doth with his lofty and shrill-sounding throat awake the god of day.', from: 'ham', tags: ['ghost', 'morning', 'tragedy'],
+        line: 'The waking cock that early crows to wear the night away, puts in my mind the trump that blows before the latter day.', from: 'gascoigne', tags: ['death', 'morning', 'tragedy'],
       },
     ],
   },
@@ -403,13 +412,14 @@ export const subjects = {
     first: ['The crow thinks her own bird the fairest.'],
     looks: [
       {
+        id: 'unlucky',
         see: 'It has croaked four times from the roof, and each time the sound was lower.',
         like: [
           ['a bad omen over a house'],
           ['a creditor under your window', 'A creditor waits under your window and calls your name again and again.'],
           ['a bass singer', 'A bass singer tries one low note after another before the service.'],
         ],
-        line: 'The raven himself is hoarse that croaks the fatal entrance of Duncan under my battlements.', from: 'mac', tags: ['murder', 'omen', 'tragedy'],
+        line: 'There are three unlucky beasts which do portend and foreshow of mischief ensuing: a howling dog, a screeching owl, a croaking raven.', from: 'change', tags: ['murder', 'omen', 'tragedy'],
       },
     ],
   },
@@ -518,13 +528,14 @@ export const subjects = {
     looks: [
       {
         show: 'toadEye',
-        see: 'His skin is ugly, and people say that it is poisonous. Then he opens his eye, and it shines like gold.',
+        id: 'stone',
+        see: 'His skin is ugly, and his eye shines like gold. People say that he is poisonous, and that there is a stone in his head which cures poison.',
         like: [
-          ['bad luck that does you good'],
+          ['a good medicine with a bad taste'],
           ['a miser with gold hidden in the house', 'A miser looks poor and ragged, and has gold hidden in the house.'],
           ['an old book', 'A book in a dirty cover may have the best poem in the shop.'],
         ],
-        line: 'Sweet are the uses of adversity, which, like the toad, ugly and venomous, wears yet a precious jewel in his head.', from: 'ayl', tags: ['exile', 'fortune', 'comedy'],
+        line: 'A toad stone … touching any part be venomed, hurt, or stung with rat, spider, wasp, or any other venomous beast, ceases the pain or swelling thereof.', from: 'lupton', tags: ['medicine', 'poison', 'comedy'],
       },
     ],
   },
@@ -565,13 +576,14 @@ export const subjects = {
     looks: [
       {
         show: 'ratStill',
+        id: 'hatto',
         see: 'It has stopped behind the sack with one foot lifted, and is listening to you.',
         like: [
-          ['a man hiding behind a curtain'],
+          ['a judgement on a rich man who let the poor starve'],
           ['a thief', 'A thief stands as still as that when he hears the watchman.'],
           ['a maidservant who hears her own name', 'A maidservant stops outside a door like that when she hears her own name.'],
         ],
-        line: 'How now? A rat? … Dead for a ducat, dead!', from: 'ham', cut: true, tags: ['murder', 'secret', 'tragedy'],
+        line: 'God raised so many rats about him, that they drove him from house to house to save his life.', from: 'pilkington', tags: ['famine', 'punishment', 'tragedy'],
       },
     ],
   },
@@ -663,13 +675,14 @@ export const subjects = {
     looks: [
       {
         show: 'beggar', frame: 0.8,
+        id: 'winter',
         see: 'Both arms are wrapped round a torn coat to keep it shut. It does not stop the shivering.',
         like: [
-          ['the poor, whom a king never thinks about'],
+          ['a hard winter, which everyone can see coming'],
           ['an old church', 'The wind blows through that coat as it blows through a church with broken windows.'],
           ['a rich man who has lost his money', 'A rich man could lose his money, and be standing here by the winter.'],
         ],
-        line: 'Poor naked wretches, wheresoe’er you are, that bide the pelting of this pitiless storm.', from: 'lr', tags: ['king', 'storm', 'tragedy'],
+        line: 'Through extreme cold poor men shall die at rich men’s doors: pity shall be exiled … and hospitality banished.', from: 'weather', tags: ['winter', 'storm', 'tragedy'],
       },
     ],
   },
@@ -679,13 +692,14 @@ export const subjects = {
     looks: [
       {
         show: 'soldier', frame: 0.66,
+        id: 'fray',
         see: 'For a penny he will show you his scar. For twopence he will tell you how he got it.',
         like: [
-          ['an old man remembering a battle'],
+          ['a cheat who was never in the war'],
           ['a relic', 'Before the abbeys were shut, monks took money to show a saint’s bone, and told its story too.'],
           ['a gentleman with a new coat of arms', 'A man may buy himself a coat of arms, and a story to go with it.'],
         ],
-        line: 'Then will he strip his sleeve and show his scars, and say, “These wounds I had on Crispian’s day.”', from: 'h5', tags: ['war', 'england', 'history'],
+        line: 'Peradventure some will show you some outward wound, which he got at some drunken fray.', from: 'harman', tags: ['war', 'theft', 'comedy'],
       },
     ],
   },
@@ -711,13 +725,14 @@ export const subjects = {
     looks: [
       {
         show: 'sexton', frame: 0.84,
+        id: 'spade',
         see: 'He has dug up a skull. He goes on singing while he rubs the earth off it.',
         like: [
-          ['a prince, holding the skull of a man he knew'],
+          ['a host who is getting a room ready for a guest'],
           ['a gardener', 'A gardener digs as cheerfully as that, and sings at his work.'],
-          ['an innkeeper with a bed ready for everyone who comes', 'An innkeeper has a bed ready for everyone who comes, and so does a sexton.'],
+          ['a man who has found a coin', 'He looks as pleased as a man who has found a coin in the road.'],
         ],
-        line: 'Alas, poor Yorick. I knew him, Horatio, a fellow of infinite jest, of most excellent fancy.', from: 'ham', tags: ['death', 'grief', 'tragedy'],
+        line: 'A pickaxe and a spade, and eke a shrouding sheet, a house of clay for to be made for such a guest most meet.', from: 'vaux', tags: ['death', 'song', 'tragedy'],
       },
     ],
   },
@@ -727,13 +742,14 @@ export const subjects = {
     looks: [
       {
         show: 'gallant', frame: 0.74,
+        id: 'midas',
         see: 'He sold a field to pay for those sleeves, and a wood to pay for the hat. He looks to see that they still sit well.',
         like: [
-          ['men who sell their land to go to war'],
+          ['a king’s favourite, who struts about the Court'],
           ['a snail with his house on his back', 'A snail also carries everything he owns on his back.'],
           ['a bill of sale', 'His clothes are a list of everything that he has sold.'],
         ],
-        line: 'Bearing their birthrights proudly on their backs, to make a hazard of new fortunes here.', from: 'jn', tags: ['war', 'folly', 'history'],
+        line: 'He wears a lord’s revenue on his back, and Midas-like he jets it in the court.', from: 'edward', tags: ['court', 'pride', 'history'],
       },
     ],
   },
@@ -743,13 +759,14 @@ export const subjects = {
     looks: [
       {
         show: 'boy', frame: 0.6,
+        id: 'domitian',
         see: 'He is holding a fly by one wing. He does not mean to be cruel. He only wants to see what it will do.',
         like: [
-          ['the gods, who play with us'],
+          ['an emperor with nothing to do'],
           ['a physician', 'A physician may try a new medicine on a poor man first, to see what it does.'],
           ['a schoolmaster with a sentence', 'A schoolmaster takes a sentence apart until there is no life left in it.'],
         ],
-        line: 'As flies to wanton boys are we to the gods, they kill us for their sport.', from: 'lr', tags: ['fate', 'death', 'tragedy'],
+        line: 'The Emperor Domitian … made him nets to catch flies, lest haply he might be found idle.', from: 'morando', tags: ['king', 'folly', 'history'],
       },
     ],
   },
@@ -807,13 +824,14 @@ export const subjects = {
     looks: [
       {
         show: 'lawyer', frame: 0.7,
+        id: 'cony',
         see: 'The deed is written on the skin of a lamb. He points to the line that takes away somebody’s house.',
         like: [
-          ['a rebel who hates lawyers'],
+          ['a cheat who looks out for countrymen'],
           ['a wolf', 'A wolf takes a lamb. This man has used a lamb’s skin to take a house.'],
           ['a surgeon before he cuts', 'A surgeon also shows you the place before he cuts.'],
         ],
-        line: 'The first thing we do, let’s kill all the lawyers.', from: '2h6', tags: ['rebellion', 'comedy', 'history'],
+        line: 'Men of law feed on poor men’s purses, and make their country clients oftentimes simple conies.', from: 'cony', tags: ['theft', 'law', 'comedy'],
       },
     ],
   },
@@ -913,13 +931,14 @@ export const subjects = {
     looks: [
       {
         show: 'herbs',
+        id: 'song',
         see: 'People carry rosemary at weddings and at burials, to show that they will remember. It is all sold from the same bunch.',
         like: [
-          ['a girl mad with grief, giving out flowers'],
+          ['a love song, in which each flower has a meaning'],
           ['a black doublet', 'A black doublet will also do for a wedding or a burial.'],
           ['a fiddler who plays at weddings and burials', 'A fiddler is hired for weddings and for wakes, and plays the same tunes slower.'],
         ],
-        line: 'There’s rosemary, that’s for remembrance; pray love, remember.', from: 'ham', tags: ['grief', 'madness', 'tragedy'],
+        line: 'Rosemary is for remembrance, between us day and night, wishing that I might always have you present in my sight.', from: 'delights', tags: ['love', 'song', 'comedy'],
       },
     ],
   },
@@ -945,13 +964,14 @@ export const subjects = {
     looks: [
       {
         show: 'ale',
-        see: 'One cup makes a man want to dance. A few more, and he cannot stand up.',
+        id: 'ape',
+        see: 'One cup makes a man want to dance. A few more, and he wants to fight.',
         like: [
-          ['a friend who leads you on and lets you fall'],
+          ['an ape, and after that a lion'],
           ['a patron who praises you and does not pay', 'A patron encourages you to write, and then does not pay you.'],
           ['the stage', 'The stage lets a man talk like a king, and pays him less than a cook.'],
         ],
-        line: 'It provokes the desire, but it takes away the performance.', from: 'mac', tags: ['drink', 'comedy', 'tragedy'],
+        line: 'The first is ape drunk, and he leaps, and sings, and hollows, and danceth for the heavens: the second is lion drunk, and he flings the pots about the house.', from: 'pierce', tags: ['drink', 'comedy'],
       },
     ],
   },
@@ -961,23 +981,25 @@ export const subjects = {
     looks: [
       {
         show: 'horn', fits: (m) => m.face !== undefined,
-        see: 'It is a small flame, but you can see it from the far end of the lane.',
+        id: 'scholar',
+        see: 'It is a small flame, and it lights only the things that are close to it.',
         like: [
-          ['a good deed in a wicked world'],
+          ['a scholar who reads all night and never goes out'],
           ['an alehouse', 'The lantern at an alehouse brings men in from all the streets near it.'],
           ['a wife who waits for her husband', 'A wife leaves a light in the window until her husband comes home.'],
         ],
-        line: 'How far that little candle throws his beams! So shines a good deed in a naughty world.', from: 'mv', tags: ['goodness', 'night', 'comedy'],
+        line: 'Simple are you that think to see more at the candle snuff than the sunbeams.', from: 'sappho', tags: ['learning', 'court', 'comedy'],
       },
       {
         show: 'light',
+        id: 'socket',
         see: 'You light a candle end from it. The flame is weak, and any draught could put it out.',
         like: [
-          ['a player’s short hour on the stage'],
-          ['an old man', 'An old man may be well in the morning and dead by night.'],
+          ['a man’s life, which is soon over'],
+          ['a friend at Court', 'A friend at Court is a help to you until the wind changes.'],
           ['a rumour passed from one man to another', 'You can pass on a flame and still have it yourself, and it is the same with a rumour.'],
         ],
-        line: 'Out, out, brief candle! Life’s but a walking shadow; a poor player, that struts and frets his hour upon the stage, and then is heard no more.', from: 'mac', tags: ['death', 'theatre', 'tragedy'],
+        line: 'As candle clear doth burn to socket in small time, so age to earth must needs return, when youth hath past his prime.', from: 'churchyard', tags: ['death', 'age', 'tragedy'],
       },
     ],
   },
@@ -986,13 +1008,14 @@ export const subjects = {
     first: ['The moon is made of a green cheese.'],
     looks: [
       {
-        see: 'The moon has changed its shape since Thursday. It changes every night, so a man should not swear by it.',
+        id: 'settled',
+        see: 'The moon has changed its shape since Thursday. People call it fickle, but it does the same thing every month.',
         like: [
-          ['a lover who may change his mind'],
+          ['a faithful woman whom people call fickle'],
           ['a fashion', 'The fashion in sleeves changes every month as well.'],
           ['a company of players in a bad winter', 'A company grows and shrinks too. In a bad winter half of the men leave.'],
         ],
-        line: 'O swear not by the moon, th’inconstant moon, that monthly changes in her circled orb.', from: 'rom', tags: ['love', 'night', 'tragedy'],
+        line: 'Is she inconstant that keepeth a settled course, which since her first creation altereth not one minute in her moving?', from: 'endymion', tags: ['love', 'night', 'comedy'],
       },
     ],
   },
@@ -1002,13 +1025,14 @@ export const subjects = {
     looks: [
       {
         show: 'camel',
+        id: 'prophecy',
         see: 'That cloud has one great hump. A moment ago it had two, and a neck.',
         like: [
-          ['a camel'],
-          ['a weasel', 'It is long and low in the back, so a weasel would do as well.'],
-          ['a whale', 'It is big enough to be a whale. If a prince said so, everyone would agree with him.'],
+          ['a prophecy, in which a man sees what he wants to see'],
+          ['a camel', 'It has the hump of a camel, and a moment ago it had the neck as well.'],
+          ['a whale', 'It is big enough to be a whale, and in a minute it may look like one.'],
         ],
-        line: 'Do you see yonder cloud that’s almost in shape of a camel?', from: 'ham', tags: ['prince', 'madness', 'comedy'],
+        line: 'Simple men, who fixing their eyes upon flitting and removing clouds … sometimes imagine them to be great mountains, sometime dragons, sometime castles, sometime bears.', from: 'howard', tags: ['omen', 'folly', 'comedy'],
       },
       {
         show: 'castle',
@@ -1022,13 +1046,14 @@ export const subjects = {
       },
       {
         show: 'city',
+        id: 'city',
         see: 'A minute ago the clouds looked like a whole city. Now there is only sky.',
         like: [
-          ['a play, when it is over'],
+          ['a wonder that people swear they saw in the sky'],
           ['a promise', 'A promise of money looks solid until you try to spend it.'],
           ['a dream, after breakfast', 'You wake from a dream and know all of it, and by breakfast it is gone.'],
         ],
-        line: 'And, like this insubstantial pageant faded, leave not a rack behind.', from: 'tmp', tags: ['theatre', 'time', 'dream'],
+        line: 'The sights of armies fighting in the air, of castles, cities, and towns, with whole countries, having in them hills, valleys, rivers, woods.', from: 'fulke', tags: ['omen', 'dream', 'war'],
       },
     ],
   },
@@ -1052,22 +1077,24 @@ export const subjects = {
     first: ['After rain comes fair weather.'],
     looks: [
       {
-        see: 'The rain falls as softly on you as it does on the Queen.',
+        id: 'marble',
+        see: 'It is soft rain, and it does not seem to do any harm. But rain as soft as this has worn holes in the steps of old churches.',
         like: [
-          ['mercy, which is given freely'],
-          ['gossip', 'Gossip gets into every house, however tightly the doors are shut.'],
-          ['a tax that falls on everyone', 'A tax falls on rich and poor alike, and the poor feel it more.'],
+          ['a woman who keeps asking until she gets her answer'],
+          ['gossip', 'Gossip is soft too, and it can wear away a good name.'],
+          ['small debts', 'No one of them hurts much, and together they can ruin you.'],
         ],
-        line: 'It droppeth as the gentle rain from heaven upon the place beneath.', from: 'mv', tags: ['mercy', 'law', 'comedy'],
+        line: 'The soft drops of rain pierce the hard marble, many strokes overthrow the tallest oak.', from: 'euphues', tags: ['love', 'patience', 'comedy'],
       },
       {
-        see: 'It rained on the way here, and it will rain on the way home. You find that you are walking in time to it.',
+        id: 'almanac',
+        see: 'The almanac promised a fair day, and here is the rain.',
         like: [
-          ['a clown’s sad song'],
-          ['a long marriage', 'A long marriage has many wet days, and people learn to put up with them.'],
+          ['a storm between a man and his wife'],
+          ['a friend who promised to lend you money', 'A friend promises to lend you money, and on the day he has none.'],
           ['a Lent sermon', 'A Lent sermon is long and grey, and we are told that it does us good.'],
         ],
-        line: 'With hey, ho, the wind and the rain … for the rain it raineth every day.', from: 'tn', cut: true, tags: ['song', 'melancholy', 'comedy'],
+        line: 'Divers great storms are this year to be feared, especially in houses where the wives wear the breeches.', from: 'weather', tags: ['marriage', 'storm', 'comedy'],
       },
     ],
   },
@@ -1076,23 +1103,25 @@ export const subjects = {
     first: ['Time and tide tarry for no man.'],
     looks: [
       {
+        id: 'tower',
         see: 'An hour ago the tide would have carried him down to Greenwich. He waited too long, and now he must row against it.',
         like: [
-          ['a chance that must be taken at once'],
+          ['a princess who is taken to the Tower and begs for an hour more'],
           ['a feast to which a guest comes late', 'A guest who comes late to a feast gets only the cheese.'],
           ['an offer of marriage', 'A man waits too long to propose, and she marries someone else.'],
         ],
-        line: 'There is a tide in the affairs of men, which, taken at the flood, leads on to fortune.', from: 'jc', tags: ['war', 'fortune', 'tragedy'],
+        line: 'The barge being prepared for her, and the tide now ready, which tarrieth for nobody.', from: 'holinshed', tags: ['queen', 'prison', 'history'],
       },
       {
         hour: [1],
+        id: 'cydnus',
         see: 'The evening sun shines on the oars, and for a moment a cheap wherry looks as if it were made of gold.',
         like: [
           ['a queen in a golden barge'],
           ['a poor girl on her wedding day', 'A poor girl looks like a great lady on her wedding day.'],
           ['a player’s crown', 'A player’s crown is only gilded tin, and from the yard it looks real.'],
         ],
-        line: 'The barge she sat in, like a burnished throne, burned on the water.', from: 'ant', tags: ['queen', 'love', 'tragedy'],
+        line: 'To take her barge in the river of Cydnus, the poop whereof was of gold, the sails of purple, and the oars of silver.', from: 'north', tags: ['queen', 'love', 'tragedy'],
       },
     ],
   },
@@ -1208,13 +1237,14 @@ export const subjects = {
     first: ['London, thou art the flower of cities all.'],
     looks: [
       {
-        see: 'From here you can hide the whole city behind one hand, with St Paul’s and everyone you know.',
+        id: 'market',
+        see: 'From here you can see the whole city at once, with St Paul’s in the middle of it and church towers all round.',
         like: [
-          ['a dream that will vanish one day'],
+          ['a shop that sells everything there is'],
           ['a hungry belly that is never full', 'Every cow and sheep on these roads is walking to London to be eaten.'],
           ['a quarrel next door', 'A quarrel in the next house is like that. You know that it is going on, and you are not part of it.'],
         ],
-        line: 'The cloud-capp’d towers, the gorgeous palaces, the solemn temples, the great globe itself, yea, all which it inherit, shall dissolve.', from: 'tmp', tags: ['time', 'dream', 'ruin'],
+        line: 'What can there be in any place under the heavens, that is not in this noble city, either to be bought or borrowed?', from: 'england', tags: ['market', 'money', 'comedy'],
       },
     ],
   },
@@ -1224,13 +1254,14 @@ export const subjects = {
     looks: [
       {
         show: 'fall',
+        id: 'leaves',
         see: 'The leaves are falling one at a time. By All Hallows the boughs will be bare.',
         like: [
-          ['a ruined abbey'],
+          ['a person whom you should not trust'],
           ['your own head', 'Your own hair is going the same way.'],
           ['a playhouse', 'A playhouse in plague time is as empty as a bare tree.'],
         ],
-        line: 'Bare ruined choirs, where late the sweet birds sang.', from: 'son', tags: ['time', 'ruin', 'verse'],
+        line: 'He that trusteth to a woman … is as safe as he that hangeth by the leaves of a tree in the end of autumn when the leaves begin to fall.', from: 'academy', tags: ['love', 'betrayal', 'comedy'],
       },
     ],
   },
@@ -1240,13 +1271,14 @@ export const subjects = {
     looks: [
       {
         show: 'corner',
+        id: 'verulam',
         see: 'There was a garden bed here once, with bricks round it. Nobody has looked after it, and the weeds have covered it.',
         like: [
-          ['the world, to a man in grief'],
+          ['a Roman city that has turned into a field'],
           ['an old man’s memory', 'An old man can find one corner of a memory, and not the rest.'],
           ['a play that a clown has spoiled', 'A clown who adds his own jokes can bury a play in the same way.'],
         ],
-        line: '’Tis an unweeded garden that grows to seed; things rank and gross in nature possess it merely.', from: 'ham', tags: ['melancholy', 'court', 'tragedy'],
+        line: 'Verlame I was; what boots it that I was, sith now I am but weeds and wasteful grass?', from: 'ruins', tags: ['ruin', 'time', 'tragedy'],
       },
     ],
   },
@@ -1271,16 +1303,37 @@ export const subjects = {
     first: ['As white as snow.'],
     looks: [
       {
-        see: 'Sheets, shirts and a smock have been hung out to dry, and nobody is watching them.',
+        id: 'hedge', show: 'linen',
+        see: 'Good sheets and a shirt have been hung out to dry, and nobody is watching them.',
         like: [
           ['an easy day for a thief'],
           ['ghosts, if you saw them in the dark', 'In the dark those sheets would look like ghosts.'],
-          ['a family', 'You could count the whole family by the shirts that they have hung out.'],
+          ['a family', 'You could count the beds in the house by the sheets on the line.'],
         ],
-        line: 'The white sheet bleaching on the hedge, with, hey! the sweet birds, O, how they sing!', from: 'wt', tags: ['theft', 'song', 'comedy'],
+        line: 'When we come back again into the country, we will steal some linen clothes off some hedge.', from: 'harman', tags: ['theft', 'comedy'],
       },
       {
-        show: 'buck',
+        id: 'plague', show: 'linen',
+        see: 'It is a plague year, and people are afraid of old linen. You do not know who slept in these sheets last.',
+        like: [
+          ['the bed of a man with the plague'],
+          ['a letter', 'When you are afraid of bad news, you leave the letter shut.'],
+          ['a stranger at the door', 'You do not know where a stranger has been, and you talk to him from the window.'],
+        ],
+        line: 'The contagion suspected to remain in clothes, either woollen or linen, cannot well be avoided by better means, than by fire and water, by often washing and airing.', from: 'orders', tags: ['plague', 'fear', 'tragedy'],
+      },
+      {
+        id: 'shroud', show: 'linen',
+        see: 'They are good sheets for a bed. When they are too old to mend, somebody will be buried in one.',
+        like: [
+          ['a bed, which is like a grave'],
+          ['a marriage', 'A bride brings her sheets with her, and some of them will last longer than she does.'],
+          ['an old servant', 'An old servant is also kept at work until he is worn out.'],
+        ],
+        line: 'My bed itself is like the grave, my sheets the winding sheet.', from: 'gascoigne', tags: ['death', 'night', 'tragedy'],
+      },
+      {
+        id: 1, show: 'buck',
         see: 'The basket for dirty linen has a pole through it, so that two men can carry it. It is big enough to hide a man.',
         like: [
           ['a fat lover who has to escape'],
@@ -1297,13 +1350,14 @@ export const subjects = {
     looks: [
       {
         show: 'sheet',
+        id: 'muse',
         see: 'It is a clean sheet of paper. Nothing has been written on it yet.',
         like: [
-          ['a poet, who makes something out of nothing'],
+          ['a poet who does not know how to begin'],
           ['fresh snow', 'It is like fresh snow in a yard. You do not want to be the first to spoil it.'],
           ['a witness in court, who will not speak', 'A witness who will not speak tells you as little as this does.'],
         ],
-        line: 'The poet’s pen turns them to shapes, and gives to airy nothing a local habitation and a name.', from: 'mnd', tags: ['poet', 'dream', 'comedy'],
+        line: 'Biting my tongue and pen, beating myself for spite: “Fool,” said my Muse to me, “look in thy heart and write.”', from: 'astrophel', tags: ['poet', 'love', 'verse'],
       },
     ],
   },
@@ -1361,13 +1415,14 @@ export const subjects = {
     looks: [
       {
         frame: 1.5,
+        id: 'weeks',
         see: 'A red cross a foot high is painted on the door, and it is locked from the outside. There is plague in the house, and nobody may leave.',
         like: [
-          ['a messenger who could not get out'],
+          ['a prison for six weeks'],
           ['a playhouse', 'The playhouses are locked for the same reason.'],
           ['a ship with sickness aboard', 'A ship with sickness aboard has to wait outside the harbour.'],
         ],
-        line: 'Where the infectious pestilence did reign, seal’d up the doors, and would not let us forth.', from: 'rom', tags: ['plague', 'fate', 'tragedy'],
+        line: 'To be closed up on all parts during the time of restraint, viz. six weeks after the sickness be ceased in the same house.', from: 'orders', tags: ['plague', 'prison', 'tragedy'],
       },
     ],
   },
@@ -1393,13 +1448,14 @@ export const subjects = {
     looks: [
       {
         show: 'pebble',
+        id: 'boaster',
         see: 'The bowl was rolling straight to the jack until it hit this small stone and turned aside. Bowlers call that a rub.',
         like: [
-          ['a thought that stops a man'],
+          ['a man whose boasting is interrupted'],
           ['a bill in Parliament', 'A bill in Parliament may be stopped by one small objection.'],
           ['one wrong word in a line', 'One wrong word in a line can stop you writing for a whole day.'],
         ],
-        line: 'To sleep, perchance to dream—ay, there’s the rub.', from: 'ham', tags: ['death', 'dream', 'tragedy'],
+        line: 'His tongue let to run at liberty uncontrolled, like a bowl that runneth in a smooth alley without any rub.', from: 'ireland', tags: ['folly', 'game', 'comedy'],
       },
     ],
   },
@@ -1409,13 +1465,14 @@ export const subjects = {
     looks: [
       {
         show: 'player', frame: 0.8,
+        id: 'alms',
         see: 'The playhouses are shut, and he has no work. He bows to you as if he were the Duke of Milan, and asks for twopence.',
         like: [
-          ['any man, who plays many parts in his life'],
+          ['a beggar who behaves like a lord'],
           ['a king in exile, who has to borrow money', 'A king who has lost his throne keeps his manners, and has to borrow money.'],
           ['a scarecrow', 'He is dressed in a lord’s old clothes, and so are some scarecrows.'],
         ],
-        line: 'And one man in his time plays many parts, his acts being seven ages.', from: 'ayl', tags: ['theatre', 'time', 'comedy'],
+        line: 'They look askance over the shoulder at every man, of whom the Sunday before they begged an alms.', from: 'gosson', tags: ['theatre', 'pride', 'comedy'],
       },
     ],
   },
@@ -1425,13 +1482,14 @@ export const subjects = {
     looks: [
       {
         frame: 0.8,
+        id: 'stage',
         see: 'She is sixty, and her gown is heavy with gold and pearls. She has to stand, and she must not look tired.',
         like: [
-          ['a king who cannot sleep for worry'],
+          ['a player on a stage, with everyone watching'],
           ['a painting', 'No painter is allowed to show her as old as she is.'],
-          ['a boy who plays a queen in a heavy gown', 'A boy who plays a queen must also stand still in a heavy gown.'],
+          ['a saint carried in a procession', 'In Spain they dress the image of a saint in gold, and people kneel when it goes by.'],
         ],
-        line: 'Uneasy lies the head that wears a crown.', from: '2h4', tags: ['king', 'age', 'history'],
+        line: 'We princes, I tell you, are set on stages, in the sight and view of all the world duly observed.', from: 'princes', tags: ['king', 'theatre', 'history'],
       },
     ],
   },

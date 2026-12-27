@@ -4,6 +4,7 @@ import { price } from './life/trade.js'
 import { acts, direct, doors, marks as places, poses, readStage, thingNames, writeStage } from './staging.js'
 import { uid } from './ledger.js'
 import { marks, rankNames, tier } from './inspirations.js'
+import { onShelf } from '../ideas/shelf.js'
 import { isShakespeare } from './parts.js'
 import { scoreScene, yardReaction } from './score.js'
 import { airs, arrangement, music, musicLabel, phraseGuide, setGesture, spoken, tuneSelect } from './tunes.js'
@@ -342,7 +343,7 @@ export function rehearse({ root, state, scene, play, collect, spend, change, edi
     const yard = takes() > 0 || heard.has(line) ? yardReaction(line, { book: state.book, play }) : ''
     return [
       e ? `<b>${marks[tier(e)] || '·'}</b> ${esc(e.title)}` : '',
-      isShakespeare(line, e) ? 'Shakespeare’s words' : '',
+      isShakespeare(line, e) ? esc(onShelf(e.source)?.[0] || 'Shakespeare’s words') : '',
       yard ? `<b data-yard="${yard}">${took[yard]}</b>` : '',
     ]
       .filter(Boolean)

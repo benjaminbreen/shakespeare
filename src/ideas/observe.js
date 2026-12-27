@@ -2,11 +2,14 @@
 //
 // The camera goes in. The first thought comes at once, and anyone might have
 // it. If he stays, a detail shows itself, and the camera moves nearer to it.
-// Then he is asked what it is like, and one of the three answers is where a
-// line of his own comes from. What the words say must be there to be seen:
-// a look can name a scene (stages/), which puts it in the picture.
+// Then he is asked what it is like, and one of the three answers brings a line
+// with it, from his own work or from another book of the time. What the words
+// say must be there to be seen: a look can name a scene (stages/), which puts
+// it in the picture.
 import { closeShot, skyShot } from './shot.js'
 import { subjects, works } from './looks.js'
+import { shelf } from './shelf.js'
+import { nameOf } from './memory.js'
 import { ranks } from './ranks.js'
 import { glide } from '../game/camera.js'
 import { near } from '../things/labels.js'
@@ -73,7 +76,7 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
     }
     now = {
       q, s, i, look, at, scene, stage: 'thought', t: 0, held: 0, rank: fresh ? 0 : -1,
-      id: 'look-' + q.key + '-' + (i ?? 0), text: s.first[0], title: capital(s.name), source: 'What anyone would say',
+      id: 'look-' + nameOf(q.key, i ?? 0), text: s.first[0], title: capital(s.name), source: 'What anyone would say',
       // Small goods on a stall do not hide a man.
       shot: (q.sky ? skyShot : closeShot)({ at, toward: q.toward, from: g.p, walled, aspect: g.aspect(), still, beside: beside(q), others: q.sky ? [] : near(q.m.x, q.m.z, 3).filter((m) => !m.who && !(m.box && Math.max(...m.box) < 0.6) && m.thing.name !== 'William Shakespeare' && hypot(m.x - q.m.x, m.z - q.m.z) > 0.2) }),
       choice: 1, tried: i === null ? [] : memory.tried(q.key, i), lost: 0,
@@ -112,7 +115,7 @@ export function observer({ g, memory, view, keepIdea, speak, follow, calm, walle
     now.title = capital(now.s.name) + ': ' + label
     memory.looked(now.q.key, now.i, k)
     if (k === 0) {
-      const [play, date] = works[now.look.from]
+      const [play, date] = works[now.look.from] || shelf[now.look.from]
       now.rank = 2
       now.text = '“' + now.look.line + '”'
       now.source = play + ', ' + date

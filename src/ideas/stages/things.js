@@ -4,8 +4,9 @@ import * as T from 'three'
 import { held } from './hand.js'
 import { LEFT, V, ease, clamp } from './act.js'
 import { steam, rise } from './props.js'
+import { near } from '../../things/labels.js'
 import { lerp } from '../../creatures/small/kit.js'
-import { falseApple, ageing, halfOnion, rosemary, brokenLoaf, cupOfAle, cleanSheet, markedCloth, pail, pikeAndRoach, marigold, bedCorner, buckBasket, fallingLeaves } from './goods.js'
+import { falseApple, ageing, halfOnion, rosemary, brokenLoaf, cupOfAle, cleanSheet, markedCloth, pail, pikeAndRoach, marigold, bedCorner, buckBasket, hungLinen, fallingLeaves } from './goods.js'
 
 const { sin, cos, PI, min, max, hypot, atan2 } = Math
 const on = (stage, since) => (stage === 'thought' ? 0 : stage === 'like' ? since : 99)
@@ -242,6 +243,29 @@ const buck = beside(() => {
   return { group, near: 0.7, turn: 0.35, hidden: true, view: (stage, { x, y, z, yaw }) => ({ x, y: y + 0.42, z, foot: y, frame: stage === 'thought' ? 2.1 : 1.15, face: yaw, level: 0.3 }) }
 })
 
+// Sheets on the cord, before whatever else is hanging there. The same line may
+// have several labels along it, and this goes to the middle of them.
+const linen = ({ m, g, root }) => {
+  const group = hungLinen(), toward = atan2(g.p.x - m.x, g.p.z - m.z)
+  const along = m.who ? [m] : near(m.x, m.z, 2.6).filter((o) => o.thing.name === m.thing.name && Math.abs(o.y - m.y) < 0.4), mean = (k) => along.reduce((s, o) => s + o[k], 0) / along.length
+  const face = m.who || m.face === undefined ? toward : cos(toward - m.face) < 0 ? m.face + PI : m.face
+  const off = m.who ? 0.8 : 0.3, x = mean('x') + sin(face) * off, z = mean('z') + cos(face) * off
+  const ground = g.place.groundAt?.(x, z) ?? 0, y = max(ground + 1.8, m.who ? 0 : m.y + 0.42)
+  group.position.set(x, y, z)
+  group.rotation.y = face
+  root.add(group)
+  let t = 0
+  return {
+    hidden: true, face,
+    step(dt) {
+      t += dt
+      group.stir(t)
+    },
+    view: (stage) => ({ x: x + cos(face) * 0.06, y: y - 0.56, z: z - sin(face) * 0.06, foot: y - 1.2, frame: stage === 'thought' ? 2.1 : 1.6, face }),
+    dispose: () => clear(group),
+  }
+}
+
 // Leaves let go of the tree, one after another.
 const fall = ({ m, g, root }) => {
   const n = 30, group = fallingLeaves(n, [0xe0b52e, 0xd98a22, 0xb9601c, 0xe8c84c, 0xa8a03a])
@@ -295,4 +319,4 @@ const crate = ({ m }) => {
   }
 }
 
-export const things = { crate, apple, seasons, onion, herbs, bread, ale, sheet, cloth, drop, slab, opening, corner, buck, fall }
+export const things = { crate, apple, seasons, onion, herbs, bread, ale, sheet, cloth, drop, slab, opening, corner, buck, linen, fall }

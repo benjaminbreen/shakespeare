@@ -711,6 +711,89 @@ export function buckBasket() {
   return g
 }
 
+// ---- Linen on a cord: a shirt, a good sheet and part of another. The cord is
+// at the origin and the linen hangs from it, stirring in the wind. A sheet was
+// made of breadths sewn side by side, so there is a seam down it.
+export function hungLinen() {
+  const g = new T.Group(), sag = (x) => -0.05 * (1 - (x / 1.9) ** 2)
+  const cloth = (breadths) => {
+    const page = document.createElement('canvas')
+    page.width = page.height = 1024
+    const c = page.getContext('2d')
+    c.fillStyle = '#efe9da'
+    c.fillRect(0, 0, 1024, 1024)
+    // The weave, with a thicker thread here and there.
+    for (let i = 0; i < 1024; i += 3) {
+      c.fillStyle = `rgba(120,104,74,${0.02 + 0.05 * chance(i)})`
+      c.fillRect(i, 0, 1, 1024)
+      c.fillRect(0, i, 1024, 1)
+    }
+    for (let i = 1; i < breadths; i++) {
+      const x = (1024 * i) / breadths
+      c.fillStyle = 'rgba(104,88,60,.34)'
+      c.fillRect(x - 1.5, 0, 3, 1024)
+      c.fillStyle = 'rgba(255,253,246,.5)'
+      c.fillRect(x + 2, 0, 5, 1024)
+    }
+    // A narrow hem at each end.
+    c.fillStyle = 'rgba(104,88,60,.32)'
+    for (const y of [16, 1006]) c.fillRect(0, y, 1024, 2)
+    const map = new T.CanvasTexture(page)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 8
+    return new T.MeshPhongMaterial({ map, side: T.DoubleSide, shininess: 3, specular: 0x14120e })
+  }
+  // One piece, doubled over the cord: `front` metres fall before it, `back`
+  // behind it.
+  const sheets = [[-0.3, 1.24, 1.16, 0.98, 2, 0.4], [1.04, 0.72, 0.98, 1.05, 1, 2.6]].map(([left, w, front, back, breadths, phase]) => {
+    const geometry = new T.PlaneGeometry(1, 1, 72, 64), p = geometry.attributes.position, flat = Float32Array.from(p.array)
+    const mesh = own(new T.Mesh(geometry, cloth(breadths)))
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.frustumCulled = false
+    mesh.stir = (t) => {
+      for (let i = 0; i < p.count; i++) {
+        const u = flat[i * 3] + 0.5, d = (0.5 - flat[i * 3 + 1]) * (front + back) - back, down = sqrt(d * d + 0.0002) - 0.014, low = ease(0, 0.9, down)
+        const x = left + w * (0.5 + (u - 0.5) * (1 - 0.05 * low)), side = d / sqrt(d * d + 0.0004)
+        const fold = (0.01 + 0.03 * low) * (sin(x * 10.5 + phase) + 0.5 * sin(x * 19 + phase * 3 + down) + 0.25 * sin(x * 33 + phase))
+        const blow = down * (0.05 + 0.035 * sin(t * 0.8 + phase)) + 0.02 * low * sin(t * 1.9 + x * 3.2 - down * 4)
+        p.setXYZ(i, x + 0.012 * low * sin(t * 1.1 + phase), sag(x) + 0.012 - down + 0.012 * low * sin(x * 5 + phase), side * 0.013 + fold * (side > 0 ? 1 : 0.8) + blow + side * 0.02 * low)
+      }
+      p.needsUpdate = true
+      geometry.computeVertexNormals()
+    }
+    g.add(mesh)
+    return mesh
+  })
+  // The shirt is pegged by the shoulders, with its sleeves hanging.
+  const shirt = new T.Group()
+  shirt.position.set(-0.68, sag(-0.68), 0)
+  shirt.add(grown((k) => {
+    const weave = (u, v) => mix(0xe9e0cc, 0xcfc3a6, 0.35 * lumps(u * 9, v * 9, 3) + 0.3 * max(0, sin(u * tau * 7 + v * 2)) * v)
+    surf(k, (u, v) => {
+      const a = u * tau, wide = lerp(0.2, 0.27, ease(0.05, 1, v)), deep = lerp(0.012, 0.05, ease(0, 0.6, v)), neck = 0.075 * exp(-((cos(a) * 3.1) ** 2)) * (1 - v)
+      return [cos(a) * wide, 0.01 - v * 0.86 - neck, sin(a) * deep + 0.012 * v * sin(cos(a) * 17 + 1) * (sin(a) > 0 ? 1 : -1)]
+    }, 84, 34, weave)
+    for (const d of [-1, 1]) {
+      const path = [[d * 0.15, -0.045, 0], [d * 0.225, -0.09, 0.004], [d * 0.262, -0.25, 0.012], [d * 0.272, -0.46, 0.018], [d * 0.262, -0.62, 0.014]]
+      rod(k, path, [0.05, 0.072, 0.082, 0.078, 0.036], 26, 26, weave, { flat: 0.42 })
+      rod(k, [[d * 0.262, -0.61, 0.014], [d * 0.261, -0.655, 0.014]], [0.037, 0.04], 22, 3, 0xe6dcc6, { flat: 0.5 })
+      rod(k, [[d * 0.261, -0.65, 0.014], [d * 0.26, -0.688, 0.015]], [0.04, 0.058], 30, 4, 0xefe8d8, { flat: 0.55 })
+    }
+  }, 0.4))
+  g.add(shirt)
+  g.add(grown((k) => {
+    rod(k, [-1.9, -1.2, -0.6, 0, 0.6, 1.2, 1.9].map((x) => [x, sag(x), 0]), 0.006, 7, 40, (u, v) => mix(0x9a8a68, 0x6e6044, 0.5 + 0.5 * sin(v * 900 + u * tau)), { nap: 'horn' })
+    // Cleft pegs.
+    for (const x of [-0.84, -0.52, -0.24, 0.3, 0.88, 1.1, 1.7]) for (const z of [-0.011, 0.011]) rod(k, [[x, sag(x) + 0.03, z * 0.5], [x, sag(x) - 0.012, z * 1.3], [x + 0.002, sag(x) - 0.062, z * 2]], [0.008, 0.0075, 0.005], 7, 6, 0x8e7650, { nap: 'horn' })
+  }))
+  g.stir = (t) => {
+    for (const mesh of sheets) mesh.stir(t)
+    shirt.rotation.x = -0.05 - 0.035 * sin(t * 0.9 + 1)
+  }
+  g.stir(0)
+  return g
+}
+
 // ---- A few leaves coming down. `n` of them, tumbling.
 export function fallingLeaves(n, tones = [0xc9a227, 0xb87a1e, 0x9a5a1c, 0xd2b23c, 0x7a7a2c]) {
   const g = new T.Group()

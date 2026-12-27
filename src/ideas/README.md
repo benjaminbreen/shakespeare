@@ -14,12 +14,13 @@ Will gathers ideas by looking at things and by listening to people, all on one b
 | `listen.js` | Finds two people for a talk, brings them together and runs the listening |
 | `shot.js` | Where the camera stands |
 | `view.js`, `ideas.css` | The words on the screen |
+| `shelf.js` | The books other than Shakespeare’s that a look can quote |
 | `memory.js` | What he has looked at and heard, saved in the browser |
 | `ranks.js` | The three ranks |
 
 ## Looking
 
-A thing is known by its card in `src/things/`: its kind and name are tested against `is` in `looks.js`. Each subject has a first thought, which is what anyone would say, and one or more looks. A look has a detail and three things it could be like. The first of the three is where the Shakespeare line comes from. They are shuffled on the page. The other two make a Distinctive idea.
+A thing is known by its card in `src/things/`: its kind and name are tested against `is` in `looks.js`. Each subject has a first thought, which is what anyone would say, and one or more looks. A look has a detail and three things it could be like. The first of the three brings a line with it, either Shakespeare’s or one from another book of the time. They are shuffled on the page. The other two make a Distinctive idea.
 
 Signs over doors are left out, so that a painted crow is not a crow.
 
@@ -44,15 +45,22 @@ A talk marked `secret` stops if Will comes at them from the front or runs. In th
 
 Some talks belong to a place, and are marked `by`. The pump at St Helen’s, the two Italian merchants, Crosby Place and Windsor each give `talks()` for their own people.
 
+## Changing one
+
+A look that is given a new line needs an `id`. A kept game remembers a look by its number, or by its `id` if it has one, so a new `id` offers it again to a player who had the old line. When an answer is reworded, change its row in `src/writing/parts.js` too, and keep the old name after an `=`.
+
 ## Adding one
 
 1. Add the subject to `looks.js` or the talk to `talks.js`.
-2. A line given as Shakespeare’s needs its passage in `tests/world/ideas-sources.json`, under the short name of the play.
-3. Say plainly what is seen and why. The detail and each answer must make sense on one reading, without knowing the play the line comes from. The answer stands alone once it is picked, so make it a full sentence.
-4. Take a picture of the close view by day and at night, and read the words against it.
-5. Run `node tests/world/ideas.mjs`.
-6. To have it spoken, see `scripts/audio/README.md`. Until then it is only shown.
+2. Choose the line. Look first in what was printed, sung or ordered by October 1593: pamphlets, sermons, ballads, almanacs, plague orders, plays, poems. Leave out the lines of Shakespeare’s that everybody knows. A less familiar line of his is welcome.
+   - A line of Shakespeare’s needs its passage in `tests/world/ideas-sources.json`, under the short name of the play.
+   - A line from another book needs the book in `shelf.js`, and the words as they were printed in `tests/world/shelf-sources.json`, with the book’s number in Early English Books. The look gives them in modern spelling.
+3. Write the question that leads to the line in a scene, in `cues` in `src/writing/parts.js`. It is looked up by the first answer, word for word.
+4. Say plainly what is seen and why. The detail and each answer must make sense on one reading, without knowing the play the line comes from. The answer stands alone once it is picked, so make it a full sentence.
+5. Take a picture of the close view by day and at night, and read the words against it.
+6. Run `node tests/world/ideas.mjs` and `node tests/writing/scenes.mjs`.
+7. To have it spoken, see `scripts/audio/README.md`. Until then it is only shown.
 
 ## What is invented
 
-The talks and the details are written for this game. The quotations are Shakespeare’s and are checked against the Project Gutenberg text, with three exceptions in `elsewhere` in `talks.js`: *Sir Thomas More*, Shakespeare’s will and *Greene’s Groatsworth of Wit*. Most first thoughts are proverbs of the time. That any line of his began in a London street in October 1593 is invented. The dates given for the plays are the usual estimates.
+The talks and the details are written for this game. The quotations from Shakespeare are checked against the Project Gutenberg text, and those from other books against the text of the first editions in Early English Books. Three in `elsewhere` in `talks.js` are not checked: *Sir Thomas More*, Shakespeare’s will and *Greene’s Groatsworth of Wit*. Most first thoughts are proverbs of the time. That any line of his began in a London street in October 1593 is invented. The dates given for the plays are the usual estimates.
