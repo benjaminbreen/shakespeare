@@ -13,6 +13,7 @@ import { show } from '../things/fine/show.js'
 import { Ware } from '../things/ware.js'
 import { canRead, read } from '../reading/reader.js'
 import { air, closeUp } from '../world/radiance.js'
+import { lookingIn } from '../world/cutaway.js'
 
 const { max, min, hypot } = Math
 export const isItem = (thing) => thing instanceof Ware || !!thing?.book
@@ -121,21 +122,25 @@ export function items({ g, view, gives, think, walled, still }) {
 export function facing(g, cam, at, seen) {
   const { p } = g
   const room = (q) => g.place.roomAt?.(q.x, q.z) || null, here = room(p)
-  const found = []
+  const found = [], above = lookingIn(), a = g.will.root.rotation.y, sin = Math.sin(a), cos = Math.cos(a)
   for (const m of near(p.x, p.z, 3)) {
     if (!isItem(m.thing) || m.who || m.y - p.y > 2.2 || m.y < p.y) continue
     // From before it, and not through the wall behind.
     if (m.face !== undefined && Math.sin(m.face) * (p.x - m.x) + Math.cos(m.face) * (p.z - m.z) < 0.1) continue
     at.set(m.x, m.y, m.z).project(cam)
-    if (at.z > 1 || Math.abs(at.x) > 0.3 || Math.abs(at.y) > 0.6) continue
+    if (at.z > 1) continue
+    // With the camera behind him it is what is in the middle of the picture.
+    // From above it is what he is turned towards.
+    const away = hypot(m.x - p.x, m.z - p.z), turned = above ? 1 - (sin * (m.x - p.x) + cos * (m.z - p.z)) / max(away, 0.1) : 0
+    if (above ? turned > 0.4 : Math.abs(at.x) > 0.3 || Math.abs(at.y) > 0.6) continue
     // What is in another room is not his to look at, unless he is in the
     // street and it faces him from a window.
     if (room(m) !== here && (here || m.face === undefined)) continue
-    const d = hypot(m.x - p.x, m.z - p.z), off = hypot(at.x * 1.6, at.y) + d * 0.22
-    found.push({ off, d, m })
+    const off = (above ? turned : hypot(at.x * 1.6, at.y)) + away * 0.22
+    found.push({ off, d: away, m })
   }
   // It may be behind a post or a shut leaf, and the next to it in plain sight.
-  const best = found.sort((a, b) => a.off - b.off).slice(0, 6).find((q) => seen(q.m))
+  const best = found.sort((a, b) => a.off - b.off).slice(0, 6).find((q) => above || seen(q.m))
   if (!best) return null
   const name = best.m.thing.name
   const said = best.m.thing.book ? name : name.charAt(0).toLowerCase() + name.slice(1)

@@ -255,7 +255,9 @@ function cleanupFlight(f, skipped) {
   G.avatarShade.visible = !G.first
   G.mode = ''
   if (!skipped) {
-    landing = { glide: 0.18, aloft: f.end?.aloft ?? 0 }
+    // Into a room the view goes down through the open roof.
+    const him = inRoom() && !G.first
+    landing = { glide: him ? 0.9 : 0.18, him, aloft: f.end?.aloft ?? 0 }
   } else {
     landing = { glide: 0, aloft: f.end?.aloft ?? 0 }
   }
