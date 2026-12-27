@@ -6,6 +6,7 @@
 import { Color, DoubleSide, MeshLambertMaterial } from 'three'
 import { paneSample } from '../places/glazing.js'
 import { lift } from '../world/photographs.js'
+import { skins, layers } from '../places/skins.js'
 import { Frame, candle, glow, wet, lie, stocks, scale, wallWeather, roofWeather } from '../places/craft.js'
 
 // Anything without a swatch keeps a flat average of its near material.
@@ -27,6 +28,9 @@ const pigment = {
 // flat colour.
 const bands = { plaster: 1, lime: 1, tiles: 2, brick: 3, stone: 4, wood: 5, straw: 6, shingles: 7 }
 const width = 64
+// The place of each band's picture in the stack of them (places/skins.js).
+const sheets = Object.entries(bands).reduce((rest, [key, band]) =>
+  skins[key] < layers.length ? `band < ${band}.5 && band > ${band - 1}.5 ? ${skins[key]}. : ${rest}` : rest, '0.')
 // A coordinate at or past this is a wall or roof swatch, not a pane.
 export const swatches = width
 
@@ -37,24 +41,22 @@ const paneUV = [1, 1]
 export function skylineMaterial() {
   const stock = stocks()
   const surface = new MeshLambertMaterial({
-    vertexColors: true, side: DoubleSide, map: stock.glass.map,
+    vertexColors: true, side: DoubleSide, map: stock.pictures.glass,
   })
-  // Too far off for a lantern to reach, and it needs every texture it has.
+  // Too far off for a lantern to reach.
   surface.defines = { NO_LAMPS: '' }
-  surface.customProgramCacheKey = () => 'skyline-swatches-4'
+  surface.customProgramCacheKey = () => 'skyline-swatches-5'
   surface.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       hours: glow, waterFilm: wet, lie, powder: { value: stock.noise },
-      plasterMap: { value: stock.plaster.map }, tilesMap: { value: stock.tiles.map },
-      brickMap: { value: stock.brick.map }, stoneMap: { value: stock.stone.map },
-      woodMap: { value: stock.wood.map }, strawMap: { value: stock.straw.map },
-      shinglesMap: { value: stock.shingles.map },
+      swatches: { value: stock.swatches }, woodMap: { value: stock.pictures.wood },
     })
     shader.vertexShader = 'varying vec3 mortar;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nmortar = (modelMatrix * vec4(position, 1.)).xyz;')
     shader.fragmentShader = `
       uniform float hours, waterFilm;
-      uniform sampler2D powder, lie, plasterMap, tilesMap, brickMap, stoneMap, woodMap, strawMap, shinglesMap;
+      uniform sampler2D powder, lie, woodMap;
+      uniform mediump sampler2DArray swatches;
       // The mean of what each brick near by is given in places/craft.js.
       vec3 brickTone(vec3 c){c*=vec3(.94,.9,.89);return mix(vec3(dot(c,vec3(.3,.55,.15))),c,.76);}
       varying vec3 mortar;
@@ -76,13 +78,10 @@ export function skylineMaterial() {
           // coordinate are those of the swatch.
           vec2 swatchUV = vec2(vMapUv.x - ${width}. * band, vMapUv.y);
           vec2 sx = dFdx(vMapUv), sy = dFdy(vMapUv);
-          vec3 swatch = band < 1.5 ? textureGrad(plasterMap, swatchUV, sx, sy).rgb
-            : band < 2.5 ? textureGrad(tilesMap, swatchUV, sx, sy).rgb
-            : band < 3.5 ? brickTone(textureGrad(brickMap, swatchUV, sx, sy).rgb)
-            : band < 4.5 ? textureGrad(stoneMap, swatchUV, sx, sy).rgb
-            : band < 5.5 ? textureGrad(woodMap, swatchUV, sx, sy).rgb * ${lift.wood.toFixed(1)}
-            : band < 6.5 ? textureGrad(strawMap, swatchUV, sx, sy).rgb
-            : textureGrad(shinglesMap, swatchUV, sx, sy).rgb;
+          float sheet = ${sheets};
+          vec3 swatch = band > 4.5 && band < 5.5 ? textureGrad(woodMap, swatchUV, sx, sy).rgb * ${lift.wood.toFixed(1)}
+            : textureGrad(swatches, vec3(swatchUV, sheet), sx, sy).rgb;
+          if (band > 2.5 && band < 3.5) swatch = brickTone(swatch);
           diffuseColor.rgb *= swatch;
           float ground = texture2D(lie, vec2((mortar.x + 512.) / 512., .5)).r;
           if (band < 1.5 || (band > 2.5 && band < 4.5)) {

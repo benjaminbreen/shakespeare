@@ -136,7 +136,7 @@ export function* warmUp(frame) {
     work(16)
     yield nap()
   }
-  yield photographsReady()
+  yield photographsReady(renderer)
   frame.set()
   yield
   const asked = new Map()

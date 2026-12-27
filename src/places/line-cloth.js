@@ -9,7 +9,7 @@ import { gustGLSL } from '../world/air.js'
 const { PI, sin, cos } = Math
 
 function looseCloth(clock) {
-  const map = typeof document === 'undefined' ? null : stocks().cloth.map
+  const map = typeof document === 'undefined' ? null : stocks().pictures.cloth
   // A streamed row may be released while the next one is still drawing.
   if (map) map.userData.persistent = true
   const m = new MeshPhongMaterial({ map, side: DoubleSide, vertexColors: true, shininess: 4 })

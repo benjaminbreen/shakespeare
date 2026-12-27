@@ -384,7 +384,7 @@ export function windowLight(parent, o, transform, solids, exposure) {
   const light = new T.ShaderMaterial({
     uniforms: {
       glow, wet, exposure: { value: exposure },
-      map: { value: stocks().glass.map },
+      map: { value: stocks().pictures.glass },
       leadwork: { value: new T.Vector3(...(o.leadwork ?? [2, 1, 0])) },
     },
     transparent: true,

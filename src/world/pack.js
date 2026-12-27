@@ -5,7 +5,8 @@
 //   normals    a byte a part, four to a vertex, the fourth unused. The error
 //              is under half a degree
 //   colours    half floats, so values over 1 are kept and dark timber keeps
-//              its steps: three parts in eight bytes
+//              its steps: three parts in eight bytes, and the number of the
+//              skin in the last two (places/skins.js)
 //   uv         half floats where that is within a quarter of a texel,
 //              dropped where the material reads none, else left alone
 //
@@ -52,8 +53,14 @@ function normals(a, free) {
   return free(new T.BufferAttribute(to, 4, true))
 }
 
-function colours(a, free) {
+// The spare fourth part of a colour, which holds the number of a skin.
+class Fourth extends T.InterleavedBufferAttribute {
+  getX(i) { return whole(this.data.array[i * 4 + 3]) }
+}
+
+function colours(a, free, skin) {
   const from = a.array, to = new Uint16Array(a.count * 4)
+  if (skin) for (let i = 0; i < a.count; i++) to[i * 4 + 3] = half(skin.getX(i))
   for (let i = 0, j = 0; i < from.length; i += 3, j += 4) {
     to[j] = half(from[i])
     to[j + 1] = half(from[i + 1])
@@ -62,7 +69,7 @@ function colours(a, free) {
   const buffer = free(new T.InterleavedBuffer(to, 4))
   // What tells three these sixteen bits are half floats.
   buffer.isFloat16BufferAttribute = true
-  return new Halves(buffer, 3, 0)
+  return [new Halves(buffer, 3, 0), skin && new Fourth(buffer, 1, 3)]
 }
 
 // The width of the widest texture the material lays over its uv.
@@ -70,7 +77,7 @@ function texels(m) {
   let most = 0
   for (const k of maps) {
     const image = m[k]?.image
-    if (image) most = Math.max(most, image.width || 0, image.height || 0)
+    if (image) most = Math.max(most, m[k].userData.width || image.width || 0, image.height || 0)
   }
   return most
 }
@@ -119,13 +126,18 @@ export function cut(a, start, end) {
 // `rewritten` batches are changed later (fittings that open, things picked
 // up), so their copy in memory stays.
 export function pack(geometry, material, rewritten = false) {
-  const { normal, color, uv } = geometry.attributes
+  const { normal, color, uv, skin } = geometry.attributes
   if (geometry.attributes.skinIndex || Object.keys(geometry.morphAttributes).length || Array.isArray(material)) return
   // Bounds come from the positions, which stay.
   const free = rewritten ? (b) => b : (b) => b.onUpload(release)
   if (floats(normal, 3)) geometry.setAttribute('normal', normals(normal, free))
-  if (floats(color, 3)) geometry.setAttribute('color', colours(color, free))
-  if (floats(uv, 2) && !material.isShaderMaterial) {
+  if (floats(color, 3)) {
+    const [tint, number] = colours(color, free, skin)
+    geometry.setAttribute('color', tint)
+    if (number) geometry.setAttribute('skin', number)
+  }
+  if (material.unmapped) geometry.deleteAttribute('uv')
+  else if (floats(uv, 2) && !material.isShaderMaterial) {
     const width = texels(material)
     if (width) geometry.setAttribute('uv', coordinates(uv, width, free))
     else if (!patched(material) && !maps.some((k) => material[k])) geometry.deleteAttribute('uv')

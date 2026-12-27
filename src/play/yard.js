@@ -601,7 +601,7 @@ export function buildYard(context) {
   b.material(
     'binding',
     new T.MeshPhongMaterial({
-      map: stocks().cloth.map,
+      map: stocks().pictures.cloth,
       vertexColors: true,
       emissive: 0x7e430a,
       shininess: 8,

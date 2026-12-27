@@ -74,37 +74,25 @@ export function cutBoards(geometry, stock) {
 
 // Bare tin, brass and worn iron pick up a broad, cool window above a
 // warmer room. The same window appears as a thin line on turned glaze.
-export function finishVessels(mat, noise, evening, glazed) {
-  mat.customProgramCacheKey = () => glazed ? 'lead-glaze' : 'burnished-metal'
-  mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms,{ patina: { value: noise }, evening })
-    s.vertexShader = 'varying vec3 turned;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nturned=position;')
-    s.fragmentShader = 'varying vec3 turned;uniform sampler2D patina;uniform float evening;\n'+
-      s.fragmentShader.replace('#include <specularmap_fragment>',`
-        #include <specularmap_fragment>
-        vec2 coord=vec2(turned.x+.73*turned.z,turned.y);
-        vec2 mottling=vec2(texture2D(patina,coord*.79).r,texture2D(patina,coord*vec2(1.7,7.)).r)-.5;
-        diffuseColor.rgb*=1.+dot(mottling,vec2(.5,.16));
-        specularStrength*=.78+.67*mottling.x;
-      `).replace('#include <opaque_fragment>',`
-        vec3 eye=normalize(vViewPosition);
-        vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-        float rim=1.-clamp(dot(normal,eye),0.,1.);
-        float sky=smoothstep(-.08,.68,ray.y+.13*mottling.x);
-        float lightLine=1.-smoothstep(.013,.105,abs(ray.x+ray.z*.39+.056*mottling.y));
-        vec3 skyColor=mix(vec3(.69,.83,1.),vec3(.48,.25,.094),evening);
-        vec3 light=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse;
-        float visible=clamp(.11+dot(light,vec3(1.65)),.11,1.);
-        ${glazed ? `
-          outgoingLight+=visible*skyColor*(.024*sky+.18*rim*rim*rim+.28*lightLine*sky);
-        ` : `
-          vec3 tint=sqrt(max(vec3(0.),diffuseColor.rgb));
-          outgoingLight*=.74+.23*sky;
-          outgoingLight+=visible*tint*(skyColor*(.31*sky+.36*lightLine*sky+.29*rim*rim)
-              +vec3(.26,.12,.048)*smoothstep(.4,.85,-ray.y));
-        `}
-        #include <opaque_fragment>
-      `)
-  }
-}
+// Both are read by the one material of buildings and wares (skins.js).
+export const vesselTone = `
+          vec2 coord=vec2(turned.x+.73*turned.z,turned.y);
+          mottling=vec2(texture2D(powder,coord*.79).r,texture2D(powder,coord*vec2(1.7,7.)).r)-.5;
+          diffuseColor.rgb*=1.+dot(mottling,vec2(.5,.16));
+          specularStrength*=.78+.67*mottling.x;`
+export const vesselShine = `
+    vec3 eye=normalize(vViewPosition);
+    vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    float rim=1.-clamp(dot(normal,eye),0.,1.);
+    float sky=smoothstep(-.08,.68,ray.y+.13*mottling.x);
+    float lightLine=1.-smoothstep(.013,.105,abs(ray.x+ray.z*.39+.056*mottling.y));
+    vec3 skyColor=mix(vec3(.69,.83,1.),vec3(.48,.25,.094),hours);
+    vec3 light=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse;
+    float visible=clamp(.11+dot(light,vec3(1.65)),.11,1.);
+    if(skin==GLAZE) outgoingLight+=visible*skyColor*(.024*sky+.18*rim*rim*rim+.28*lightLine*sky);
+    else {
+      vec3 tint=sqrt(max(vec3(0.),diffuseColor.rgb));
+      outgoingLight*=.74+.23*sky;
+      outgoingLight+=visible*tint*(skyColor*(.31*sky+.36*lightLine*sky+.29*rim*rim)
+        +vec3(.26,.12,.048)*smoothstep(.4,.85,-ray.y));
+    }`

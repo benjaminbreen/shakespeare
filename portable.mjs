@@ -60,8 +60,8 @@ for (const [source, script, cssSource] of [
   for (const file of Object.keys(images))
     if (
       (file.endsWith('woff2') && source !== 'rose.html') ||
-      // The workshop needs only the photographs, for clothes and for its street.
-      (source === 'lab.html' && !file.startsWith('photo-')) ||
+      // The workshop needs only the photographs and swatches, for clothes and for its street.
+      (source === 'lab.html' && !/^(photo|painted)-/.test(file)) ||
       file === 'plaster.webp'
     )
       delete images[file]

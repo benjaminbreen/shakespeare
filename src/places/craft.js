@@ -1,19 +1,20 @@
 import * as T from 'three'
 import { Frame as Timber, texture, mul } from '../rose/fabric.js'
 import { rng } from '../motion.js'
-import { glassMap, paneSample } from './glazing.js'
+import { glassMap } from './glazing.js'
 import { wind, breeze, indoors, gustGLSL, wakeGLSL, wakeUniforms } from '../world/air.js'
-import { oakMaterial, cutBoards, finishVessels } from './oak.js'
+import { oakMaterial, cutBoards } from './oak.js'
+import { skins, layers, reliefs, skinned, join, rough, photographed } from './skins.js'
 import { mountFittings } from '../things/fittings.js'
 import { shadeMaterial } from './underfoot.js'
 import { flameMaterial } from './wicks.js'
-import { paintSprigs } from './sprigs.js'
+import { stroke, pigment, wave, octaves } from './paint/brush.js'
 import { finishBuild } from '../world/build.js'
 import { pack } from '../world/pack.js'
-import { abed } from '../world/lanterns.js'
-import { lift, swatch } from '../world/photographs.js'
+import { swatch, photograph, photographLayers, flats } from '../world/photographs.js'
 export { wind, breeze, indoors }
 export { mul, texture } from '../rose/fabric.js'
+export { wallWeather, roofWeather, candle } from './skins.js'
 
 // Swatches are seamless at the scale of a course, a board or a length of cloth.
 // The lighting pass adds wear at the foot of the wall in world coordinates.
@@ -28,60 +29,13 @@ export const glow = { value: 0 },
   // with sloping ground replaces the flat default and restores it on leaving.
   lie = { value: new T.DataTexture(new Float32Array(1), 1, 1, T.RedFormat, T.FloatType) }
 lie.value.needsUpdate = true
-function stroke(g, x, y, u, v, c, w = 1) {
-  g.strokeStyle = c
-  g.lineWidth = w
-  g.beginPath()
-  g.moveTo(x, y)
-  g.lineTo(u, v)
-  g.stroke()
-}
-function pigment(g, n, f, r) {
-  const a = g.getImageData(0, 0, n, n),
-    d = a.data
-  for (let y = 0, i = 0; y < n; y++)
-    for (let x = 0; x < n; x++, i += 4) {
-      const k = f(x, y, r)
-      d[i] += k * 1.04
-      d[i + 1] += k
-      d[i + 2] += k * 0.87
-    }
-  g.putImageData(a, 0, 0)
-}
-function wave(r, n, sizes) {
-  const v = sizes.map(([a, p]) => ({ a, p, mesh: Float32Array.from({ length: a * a }, () => r() - 0.5) }))
-  const ease = (t) => t * t * (3 - 2 * t)
-  const mix = (a, b, t) => a + (b - a) * t
-  // A swatch is read once at every whole x and y, so each octave's place in
-  // its grid is worked out once for a column and once for a row.
-  for (const octave of v) {
-    const { a } = octave
-    octave.at = Int32Array.from({ length: n }, (_, x) => floor((a * x) / n))
-    octave.ease = Float64Array.from({ length: n }, (_, x) => ease((a * x) / n - floor((a * x) / n)))
-  }
-  return (x, y) => {
-    let sum = 0
-    for (let o = 0; o < v.length; o++) {
-      const octave = v[o],
-        { a, p, mesh } = octave,
-        i = octave.at[x],
-        j = octave.at[y],
-        s = octave.ease[x],
-        t = octave.ease[y],
-        b = (i + 1) % a,
-        c = j * a,
-        d = ((j + 1) % a) * a
-      sum += p * mix(mix(mesh[c + i], mesh[c + b], s), mix(mesh[d + i], mesh[d + b], s), t)
-    }
-    return sum
-  }
-}
 // The cut-out sprigs of sprigs.js, for climbers, the alehouse bush and pot
 // herbs. A sprig is held at the top of its tile, of which the sheet has two
 // rows, and moves more the farther it is from there. It throws its own shape
 // as a shadow.
-function* ivy() {
-  const map = yield* paintSprigs()
+function ivy() {
+  const map = photograph('painted-sprigs.webp', { colour: true, flat: '#00000000', anisotropy: 4 })
+  map.wrapS = map.wrapT = T.ClampToEdgeWrapping
   const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.4 })
   const depth = m.windShadow = new T.MeshDepthMaterial({
     depthPacking: T.RGBADepthPacking, map, alphaTest: m.alphaTest, side: T.DoubleSide,
@@ -173,29 +127,20 @@ function noiseMap() {
   return map
 }
 
-function surface(key, relief) {
+function surface(key) {
   if (key === 'glass') return glassMap()
   if (key === 'noise') return noiseMap()
-  const n = key === 'cloth' || key === 'lattice' ? 256 : 768
+  // Only cloth, lattice and the flecks that weather everything are painted as
+  // the game opens. Shingles and thatch are too, but beforehand
+  // (paint/swatches.js), and the rest are photographs.
+  const n = 256
   const r = rng(435 + key.charCodeAt(1) * 7 + key.length * 31)
   const pick = (arr) => arr[floor(r() * arr.length)]
-  // Only shingles, thatch, cloth, lattice and the flecks that weather
-  // everything are still painted. The rest are photographs.
   return texture(n, n, (g) => {
-    const tone = wave(r, n, [
-      [3, 23],
-      [8, 18],
-      [20, 14],
-      [55, 13],
-      [146, 9],
-    ])
+    const tone = wave(r, n, octaves)
     g.fillStyle = '#e7e1d4'
     g.fillRect(0, 0, n, n)
-    if (key === 'noise') {
-      g.fillStyle = '#8e8e8e'
-      g.fillRect(0, 0, n, n)
-      pigment(g, n, (x, y) => tone(x, y) * 2.2 + (r() - 0.5) * 14)
-    } else if (key === 'lattice') {
+    if (key === 'lattice') {
       // An unglazed light: a lattice of riven laths, set diagonally, over
       // the dark of the room. The gaps carry no colour so a lit room can
       // show through them (see the casement shader below).
@@ -213,65 +158,12 @@ function surface(key, relief) {
           g.stroke()
         }
       pigment(g, n, (x, y) => tone(x, y) * 0.6 + (r() - 0.5) * 18)
-    } else if (key === 'cloth' || key === 'straw') {
-      if (key === 'cloth')
-        pigment(
-          g,
-          n,
-          (x, y) => 11 * cos(x * 2.1) + 8 * sin(y * 1.076) + 14 * (r() - 0.5) + 10 * sin((x + y) * 0.54),
-        )
-      else {
-        g.fillStyle = '#aa7739'
-        g.fillRect(0, 0, n, n)
-        for (let k = 0; k < 15500; k++) {
-          const x = r() * n,
-            y = r() * n,
-            l = r() * 142 + 34
-          const c = pick(['#ffebb28f', '#f4c86ea9', '#b58f4799', '#4f25066a', '#ffdfa158'])
-          for (const v of [y, y - n]) stroke(g, x, v, x + 4 * sin(16 * x) + 2, v + l, c, 0.5 + r() * 2)
-        }
-        pigment(g, n, (x, y) => 0.86 * tone(x, y) + 19 * sin(((2 * PI * y) / n) * 4) - 17)
-      }
-    } else {
-      const rows = 13, count = 12, gap = 1.1, high = n / rows
-      g.fillStyle = '#594139'
-      g.fillRect(0, 0, n, n)
-      for (let j = 0; j < rows; j++) {
-        const initial = (-(j % 2) * n) / 19
-        let left = initial
-        for (let k = 0; k < count; k++) {
-          const end = initial + ((k + 1 + (k === count - 1 ? 0 : (r() - 0.5) * 0.16)) * n) / count
-          const w = end - left, y = j * high + gap + (r() - 0.5) * 5
-          const color = pick(['#806346', '#946844', '#65452c', '#876645'])
-          for (const x of [left, left + n, left - n]) {
-            if (x + w < 0 || x > n) continue
-            const l = x + gap, bottom = y + high - gap * 2
-            g.fillStyle = color
-            g.beginPath()
-            g.roundRect(l, y, w - gap * 2, high - gap * 2, 3)
-            g.fill()
-            g.save()
-            g.clip()
-            const wash = g.createLinearGradient(x, y, x, bottom)
-            wash.addColorStop(0, '#150e0b00')
-            wash.addColorStop(0.17, '#ead19d0d')
-            wash.addColorStop(0.56, '#43201108')
-            wash.addColorStop(0.92, '#120b08b0')
-            wash.addColorStop(1, '#21130993')
-            g.fillStyle = wash
-            g.fillRect(x, y, w, high)
-            for (let q = 0; q < 24; q++) {
-              const t = r()
-              stroke(g, x + w * t, y + r() * high, x + w * t + 0.17 * w, y + high * r(), q % 2 ? '#fffad90c' : '#200e0509', 2.3)
-            }
-            stroke(g, l + 1, y, l + 1, bottom, '#ffe2ad42', 2.3)
-            g.restore()
-          }
-          left = end
-        }
-      }
-      pigment(g, n, (x, y) => tone(x, y) * 0.82 + (r() - 0.5) * 24)
-    }
+    } else
+      pigment(
+        g,
+        n,
+        (x, y) => 11 * cos(x * 2.1) + 8 * sin(y * 1.076) + 14 * (r() - 0.5) + 10 * sin((x + y) * 0.54),
+      )
   })
 }
 // The timber of a house frame, shared by every district and by the far
@@ -395,16 +287,6 @@ void laid(sampler2D pave,sampler2D relief,sampler2D n,vec2 p,vec2 st,out vec3 st
 }
 `
 
-// Tilt a normal by a height's slope across the screen (three's own bump
-// mapping, which a material without a bump map leaves out).
-const rough = `
-vec3 rough(vec3 at,vec3 n,vec2 slope,float face){
-  vec3 sx=normalize(dFdx(at)),sy=normalize(dFdy(at));
-  vec3 r1=cross(sy,n),r2=cross(n,sx);
-  float det=dot(sx,r1)*face;
-  return normalize(abs(det)*n-sign(det)*(slope.x*r1+slope.y*r2));
-}
-`
 // What lies in still water where the picture has nothing to show in it
 // (finish.js): the haze low down, the sky overhead, and less of either
 // between tall houses. `open` is the share of the sky seen from here.
@@ -421,100 +303,6 @@ vec3 waterLight(vec3 way,float open){
 }
 `
 
-// Rain marks run down across courses. Key the broad stains to the building,
-// not the repeating swatch. A second, steeper grain breaks up the wet line.
-export const wallWeather = `
-vec3 weatherWall(vec3 colour,vec3 p,float ground,sampler2D n,float rain,bool plaster){
-  // Project diagonally as well as down, so sills and horizontal cut
-  // stone have grain in both directions.
-  vec2 uv=vec2(p.x+p.z,p.y+.71*p.z-.43*p.x);
-  float wash=texture2D(n,uv*.163).r-.557;
-  float run=texture2D(n,uv*vec2(.81,.052)).r-.557;
-  float stain=texture2D(n,uv*vec2(.39,.68)).r-.557;
-  float fleck=texture2D(n,uv*2.27).r-.557;
-  float drip=smoothstep(.065,.26,-run-.42*wash+.24*fleck);
-  float level=p.y-ground+.33*stain+.14*fleck;
-  float foot=1.-smoothstep(-.12,max(.22,.86+1.6*wash+.25*drip),level);
-  float green=foot*smoothstep(-.04,.2,stain+fleck*.55);
-  if(plaster){
-    float worn=smoothstep(.16,.32,-.37*run-.6*stain-.53*wash);
-    colour=mix(colour,vec3(.64,.41,.22)*(.75+stain),worn*.48);
-    // Soot gathers under each storey and thins out again above it.
-    float storey=fract((p.y-ground-.12)*.36+.25*run);
-    colour*=1.-.19*smoothstep(.45,.82,storey)*(1.-smoothstep(.82,1.,storey));
-    // Newer limewash over a repair shows paler than the old coat.
-    float mend=smoothstep(.1,.15,texture2D(n,uv*.093+.71).r-.557+.3*stain);
-    colour=mix(colour,colour*1.1+.035,mend*.55);
-    colour*=1.-drip*vec3(.1,.09,.075);
-  }
-  colour*=1.035+vec3(.44,.37,.26)*wash+.31*stain+.21*fleck;
-  colour*=1.-drip*vec3(.22,.187,.15)*(1.+.44*rain);
-  colour*=1.-foot*vec3(.46,.41,.39)-green*vec3(.175,.11,.197);
-  return colour*(1.-rain*.098);
-}
-`
-
-// Old tile and thatch: uneven firing and soot in broad patches, moss in
-// the damp and a yellow-grey lichen where the sun dries it. Keyed to the
-// building, like the wall stains, and shared with the far houses.
-// The roof's own tint (the vertex colour the house design gives it) says how
-// old it is. A light tint is a new roof and keeps the swatch's colour. A
-// dark tint is an old one: soot and weather have taken its red to a dull
-// brown. A tint with more green than red is a roof the moss has taken.
-// The tint itself is multiplied in afterwards, as for every other surface.
-export const roofWeather = `
-vec3 weatherRoof(vec3 colour,vec3 p,sampler2D n,vec3 tint){
-  vec2 uv=p.xz+vec2(.37*p.y,-.21*p.y);
-  float broad=texture2D(n,uv*.071).r-.557;
-  float blot=texture2D(n,uv*.31+.4).r-.557;
-  float speck=texture2D(n,uv*1.9).r-.557;
-  float worn=clamp((.93-dot(tint,vec3(.3333)))*2.9,0.,1.);
-  float green=clamp((tint.g-tint.r)*9.,0.,1.);
-  vec3 dull=vec3(dot(colour,vec3(.4,.42,.18)))*vec3(1.16,1.,.86);
-  colour=mix(colour,dull,worn*.72);
-  float moss=smoothstep(.05,.2,blot+.6*broad+.3*speck+.16*green);
-  float lichen=smoothstep(.07,.16,speck-.5*blot+.05*green);
-  colour*=1.+.55*broad+.2*blot;
-  colour=mix(colour,vec3(.105,.13,.055)*(1.+speck),moss*(.34+.3*green));
-  return mix(colour,vec3(.47,.44,.3),lichen*(.16+.2*green));
-}
-// The tint of the surface being drawn, white where it has none.
-#if defined(USE_COLOR_ALPHA) || defined(USE_COLOR)
-#define ROOF_TINT vColor.rgb
-#else
-#define ROOF_TINT vec3(1.)
-#endif
-`
-
-// The light of a candle or rush in a room behind the window. A room is lit
-// by one or two of them on a table, so the glass is brightest a little below
-// its middle and falls away to a deep amber, no two rooms match, and by night
-// half the households are abed. lanterns.js asks the same of `awake` for the
-// light that a window throws on the street. Needs mortar (world position),
-// lie, hours and fire; gives flame. Shared with the far houses
-// (west/skyline.js).
-export const candle = `
-       float storey=(mortar.y-texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r+.35)/2.9;
-       float wick=fract(floor(storey)*.618034+floor((mortar.x+mortar.z)*.156)*.754878);
-       float awake=1.-.95*smoothstep(.8,.97,hours)*step(${abed},wick);
-       float table=(fract(storey)-.42)/.3;
-       float near=exp(-table*table)*(.55+.45*sin((mortar.x+mortar.z)*1.25+wick*31.));
-       vec3 flame=mix(vec3(1.,.31,.055),vec3(1.,.56,.19),near)*awake
-         *(.02+hours*(.55+.7*fract(wick*7.31))*(.42+1.75*near));`
-// The surfaces that are photographs (world/photographs.js). `deep` is how
-// far the bottom of a joint is darkened, for the light that the slope of its
-// sides cannot show, about the picture's `mean` depth, so that the whole
-// keeps its colour and matches the plain far houses. `rise` steepens the relief or flattens it. The rest is
-// the shine of the raised parts; hollows have little.
-const photographed = {
-  wood: { deep: 0.6, mean: 0.86, rise: 1.15, shine: 16, gloss: 0x2c241b },
-  stone: { deep: 0.3, mean: 0.484, rise: 1, shine: 14, gloss: 0x1c1a16 },
-  plaster: { deep: 0.12, mean: 0.596, rise: 0.9, shine: 12, gloss: 0x12110e },
-  brick: { deep: 0.35, mean: 0.661, rise: 1, shine: 14, gloss: 0x1a1512 },
-  tiles: { deep: 0.4, mean: 0.88, rise: 1, shine: 18, gloss: 0x2a201a },
-  cobble: { deep: 0, mean: 0.662, rise: 1, shine: 26, gloss: 0x8a7b66 },
-  earth: { deep: 0.2, mean: 0.658, rise: 1, shine: 11, gloss: 0x0b0907 },
-}
 function layRelief(s, key) {
   const { deep, mean, rise } = photographed[key]
   s.fragmentShader = 'uniform float closely;\n' + s.fragmentShader
@@ -547,189 +335,46 @@ export function stocks() {
 export function* prepareStocks() {
   if (shelf) return shelf
   const mats = {}
-  for (const key of [
-    'base',
-    'wood',
-    'stone',
-    'plaster',
-    'tiles',
-    'brick',
-    'shingles',
-    'straw',
-    'cloth',
-    'earth',
-    'glass',
-    'lattice',
-    'cobble',
-    'metal',
-  ]) {
-    const photo = photographed[key] ? swatch(key) : null
-    const map = photo ? photo.map : ['base', 'metal'].includes(key) ? null : surface(key)
-    const metal = key === 'metal',
-      glass = key === 'glass',
-      wood = key === 'wood'
-    const m = new T.MeshPhongMaterial({
-      map,
-      side: T.DoubleSide,
-      vertexColors: true,
-      shininess: metal ? 30 : glass ? 43 : 11,
-      specular: metal ? 0x8f795c : glass ? 0x4b655f : wood ? 0x1d120c : 0x0b0907,
-    })
-    if (photo) {
-      m.normalMap = photo.relief
-      m.color.setScalar(lift[key] || 1)
-      Object.assign(m, { shininess: photographed[key].shine, specular: new T.Color(photographed[key].gloss) })
-      showRelief(m, key)
-    } else if (map && !glass) {
-      m.bumpMap = map
-      m.bumpScale = 0.018
-    }
-    mats[key] = m
-    yield
-  }
-  mats.glaze = new T.MeshPhongMaterial({
-    vertexColors: true, side: T.DoubleSide, specular: 0x9b8969, shininess: 58,
-  })
-  mats.relief = mats.cobble.normalMap
-  mats.floor = mats.earth
-  mats.glow = mats.glass.clone()
-  mats.ivy = yield* ivy()
-  mats.scatter = scatter()
-  mats.flame = flameMaterial()
   const noise = surface('noise')
   noise.colorSpace = T.NoColorSpace
   // Soft blots need no sharpening at a glancing angle, and the ground reads
   // this a dozen times at every point.
   noise.anisotropy = 1
-  finishVessels(mats.metal, noise, glow, false)
-  finishVessels(mats.glaze, noise, glow, true)
+  yield
+  // The swatches that repeat, one on another, and the reliefs of the first four.
+  const file = (key) => (photographed[key] ? 'photo-' : 'painted-') + key
+  mats.swatches = photographLayers(layers.map((key) => [file(key) + '.webp', flats[key]]), { colour: true })
+  mats.reliefs = photographLayers(reliefs.map((key) => [file(key) + '-relief.webp', '#8080ff']))
+  const wood = swatch('wood')
+  const glass = surface('glass')
+  yield
+  const cloth = surface('cloth')
+  yield
+  const lattice = surface('lattice')
+  yield
+  const shared = {
+    hours: glow, waterFilm: wet, lie, powder: { value: noise }, swatches: { value: mats.swatches }, reliefs: { value: mats.reliefs },
+    glassMap: { value: glass }, clothMap: { value: cloth }, latticeMap: { value: lattice },
+  }
+  for (const [key, k] of Object.entries(skins)) mats[key] = skinned(shared, wood.map, wood.relief, k)
+  mats.walls = skinned(shared, wood.map, wood.relief)
+  // For what paints with one of these pictures in a shader of its own.
+  mats.pictures = { glass, cloth, wood: wood.map }
+  for (const key of ['earth', 'cobble']) {
+    const { map, relief } = swatch(key), { shine, gloss } = photographed[key]
+    mats[key] = new T.MeshPhongMaterial({
+      map, normalMap: relief, side: T.DoubleSide, vertexColors: true, shininess: shine, specular: gloss,
+    })
+    showRelief(mats[key], key)
+  }
+  mats.relief = mats.cobble.normalMap
+  mats.floor = mats.earth
+  mats.ivy = ivy()
+  mats.scatter = scatter()
+  mats.flame = flameMaterial()
   mats.contactShade = shadeMaterial()
   yield
   mats.oak = oakMaterial()
-  // Limewash inside a dwelling picks up its shade from the joists and
-  // fittings. Keep the rain and mud shader on the walls facing the street.
-  mats.lime = mats.plaster.clone()
-  showRelief(mats.lime, 'plaster')
-  // Worn flags in wet trades and kitchens. Read the same flecks as the
-  // limewash in room space. Each stone has its own rounded, chipped edge.
-  mats.flags = mats.lime.clone()
-  mats.flags.normalMap = null
-  mats.flags.bumpMap = mats.flags.map
-  mats.flags.customProgramCacheKey = () => 'worn-flags'
-  mats.flags.specular.set(0x302821)
-  mats.flags.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec2 flag;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n flag=position.xz*.46;')
-    shader.fragmentShader = 'varying vec2 flag;\n' + shader.fragmentShader
-      .replace('#include <map_fragment>', `
-        vec3 stone=texture2D(map,flag).rgb;
-        vec2 d=abs(vMapUv-.5)-.455;
-        float seam=.045-length(max(d,0.))-min(0.,max(d.x,d.y))+.049*(stone.r-.88);
-        float w=max(.001,fwidth(seam));
-        float slope=smoothstep(.0,.036+w,seam);
-        diffuseColor.rgb*=stone*(.48+.52*smoothstep(-.004,.009+w,seam)+.18*(1.-slope));
-      `)
-      .replace('#include <normal_fragment_maps>', `
-        float depth=stone.r*.25+slope*.56;
-        normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(depth),dFdy(depth)),faceDirection);
-      `)
-  }
-  mats.cloth.specular.set(0x241e19)
-  mats.cloth.shininess = 5
-  mats.cloth.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float edge=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);
-      outgoingLight+=reflectedLight.indirectDiffuse*edge*edge*.46;
-      #include <opaque_fragment>
-    `)
-  }
-  for (const key of ['plaster', 'wood', 'stone', 'brick', 'tiles', 'glass', 'glow', 'lattice', 'straw']) {
-    const mat = mats[key]
-    const wall = key === 'stone' || key === 'brick' || key === 'plaster'
-    mat.customProgramCacheKey = () => key + '-october-9'
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { hours: glow, waterFilm: wet, powder: { value: noise }, lie })
-      s.vertexShader =
-        'varying vec3 mortar;\n' +
-        s.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\nmortar=(modelMatrix*vec4(position,1.)).xyz;',
-        )
-      s.fragmentShader =
-        'uniform sampler2D powder,lie; uniform float hours,waterFilm; varying vec3 mortar;\n' +
-        (key === 'plaster' ? 'float coat;\n' + rough : '') +
-        (wall ? wallWeather : key === 'tiles' || key === 'straw' ? roofWeather : '') +
-        s.fragmentShader.replace(
-          '#include <map_fragment>',
-          wall ? `#include <map_fragment>
-       ${key === 'brick' ? `
-       diffuseColor.rgb*=vec3(.94,.9,.89);
-       diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,.76);` : ''}
-       float ground=texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r;
-       diffuseColor.rgb=weatherWall(diffuseColor.rgb,mortar,ground,powder,waterFilm,${key === 'plaster'});
-       ${key === 'plaster' ? `
-       // Close by, the coat shows the sweep of the trowel, chopped straw in
-       // the daub and hair cracks where a panel has shrunk.
-       float close=1.-smoothstep(.003,.014,fwidth(mortar.x)+fwidth(mortar.y)+fwidth(mortar.z));
-       coat=0.;
-       if(close>0.){
-         vec2 lay=vec2(mortar.x+mortar.z,mortar.y);
-         vec2 swirl=lay+.11*sin(lay.yx*3.1+2.*sin(lay*1.3));
-         float sweep=texture2D(powder,swirl*vec2(1.1,3.7)).r-.557;
-         float chaff=texture2D(powder,vec2(.8*lay.x-.6*lay.y,.6*lay.x+.8*lay.y)*vec2(3.1,11.3)).r-.557;
-         float rent=abs(texture2D(powder,lay*.83+.27).r-.557+.2*sweep);
-         float crack=(1.-smoothstep(.002,.011,rent))*smoothstep(.02,.1,texture2D(powder,lay*.19+.6).r-.557);
-         diffuseColor.rgb*=1.+close*(.34*sweep+.3*max(0.,chaff)-.5*crack);
-         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,.68,.44),close*smoothstep(.15,.21,chaff));
-         coat=close*(.05*sweep-.012*crack);
-       }` : ''}` : `
-       ${key === 'glass' || key === 'glow' ? paneSample + 'diffuseColor.rgb *= panes;' : '#include <map_fragment>'}
-       vec2 strokeUV=vec2(mortar.x+mortar.z,mortar.y);
-       float patchy=texture2D(powder,strokeUV*.163).r-.5;
-       // Sample across long timbers as well as up the wall. The slow
-       // variation survives at a distance and breaks up repeated courses.
-       vec2 grainUV=strokeUV+vec2(.24*mortar.y,.57*mortar.z-.32*mortar.x);
-       float fleck=texture2D(powder,grainUV*2.27).r-.5;
-       float age=texture2D(powder,grainUV*.36).r-.5;
-       float foot=1.-smoothstep(-.06,.92+patchy*1.45,mortar.y-texture2D(lie,vec2((mortar.x+512.)/512.,.5)).r);
-       // Splash and a little green growth at the foot of the wall.
-       diffuseColor.rgb*=vec3(1.+.17*patchy)*(1.-vec3(.5,.43,.52)*foot)*(1.-waterFilm*.098);
-       ${
-         key === 'wood' ?
-          `float grain=texture2D(powder,vMapUv*vec2(7.5,.43)+.22*age).r-.5;
-           diffuseColor.rgb*=1.+grain*.23+age*vec3(.20,.26,.30)+fleck*.09;` : ''
-       }
-       ${key === 'tiles' || key === 'straw' ? 'diffuseColor.rgb=weatherRoof(diffuseColor.rgb,mortar,powder,ROOF_TINT);' : ''}
-     `,
-        )
-      if (key === 'plaster')
-        s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-       if(close>0.) normal=rough(-vViewPosition,normal,vec2(dFdx(coat),dFdy(coat)),faceDirection);`)
-      if (key === 'glass' || key === 'glow' || key === 'lattice')
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          `
-       ${key === 'lattice' ? 'vec3 panes=texture2D(map,vMapUv).rgb;' : ''}
-       float fire=${key === 'glow' ? '1.+1.2*hours' : 'step(.64,fract(sin(floor(mortar.y/2.89)*91.8+floor((mortar.x+mortar.z)*.156))*713.39))'};
-       ${candle}
-       ${
-         key === 'lattice'
-           ? // Light comes through the gaps between the laths, not off them.
-             'outgoingLight+=(1.-smoothstep(.04,.2,panes.g))*flame*fire*smoothstep(0.,.3,hours);'
-           : `vec3 reflectedSky=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-       // A shallow ripple across each sheet scatters the sky reflection.
-       float tilt = .78*(panes.g-.16)+.13*fleck+.48*patchy;
-       float glint=smoothstep(-.18,.54,reflectedSky.y+tilt);
-       vec3 glassSky=mix(vec3(.46,.5,.52),vec3(.74,.7,.6),smoothstep(.06,.42,patchy+.16*reflectedSky.x));
-       float grazing=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
-       outgoingLight+=panes*(glassSky*glint*(1.-hours)+flame*fire);
-       outgoingLight+=glint*(1.-hours)*(.046+.21*grazing)*glassSky*smoothstep(.03,.25,panes.g);`
-       }
-       #include <opaque_fragment>`,
-        )
-      if (photographed[key]) layRelief(s, key)
-    }
-  }
   // Plain paving sheets (Paul's hill, courtyards) share the street muck.
   const cobble = mats.cobble
   cobble.specular.set(0x8a7b66)
@@ -1189,9 +834,11 @@ export class Frame extends Timber {
     for (const f of this.looseItems?.rows || []) for (const part of f.parts) held.add(mats[part.key])
     if (this.looseWood) held.add(mats.wood)
     const n = this.g.children.length
+    const skin = this.fittings ? null : join(this.bins, mats, shared, held)
     this.finish(this.g, mats, cast)
     for (const o of this.g.children.slice(n)) {
       if (this.boards && o.material === shared.oak) cutBoards(o.geometry, this.boards)
+      if (skin && o.material === shared.walls) o.geometry.setAttribute('skin', skin)
       // Packed here, before anything keeps hold of its attributes.
       pack(o.geometry, o.material, !!this.fittings || held.has(o.material))
       // Fill the depth buffer with the room first. The GPU can then
