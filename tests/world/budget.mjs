@@ -8,10 +8,11 @@ for (const ms of [10, 12, 11, 30, 10, 12, 11, 10, 12, 11]) m.add(ms)
 assert.equal(m.median(), 11)
 assert.equal(m.slow(), 30)
 
-const run = (g, ms, frames) => {
+// `ms` is a frame's time, or a function that gives it from the scale.
+const run = (g, ms, frames, work = 0) => {
   const changes = []
   for (let i = 0; i < frames; i++) {
-    const next = g.frame(ms)
+    const next = g.frame(typeof ms === 'function' ? ms(g.scale) : ms, work)
     if (next !== null) changes.push(next)
   }
   return changes
@@ -25,10 +26,37 @@ assert.equal(g.scale, 1)
 // A little over: one step down within about a second.
 g = governor()
 assert.deepEqual(run(g, 20, 45), [0.9])
-// Still over: it keeps stepping, and stops at the floor.
-run(g, 20, 600)
+// Still over, and each step a help: it keeps stepping, and stops at the floor.
+// A slow card, whose time is mostly in the pixels.
+const card = (full) => (scale) => 5 + (full - 5) * scale * scale
+g = governor()
+run(g, card(60), 600)
 assert.equal(g.scale, 0.6)
-assert.deepEqual(run(g, 40, 300), [])
+assert.deepEqual(run(g, card(60), 300), [])
+
+// Fewer pixels were no help: the sharp picture comes back and stays for a
+// minute, and longer after the next vain try.
+g = governor()
+assert.deepEqual(run(g, 33.3, 160), [0.8, 0.6, 1])
+assert.deepEqual(run(g, 33.3, 1600), [])
+assert.deepEqual(run(g, 33.3, 250), [0.8, 0.6, 1])
+assert.deepEqual(run(g, 33.3, 3500), [])
+
+// The page's own work fills the frame. On a screen at sixty hertz 20 ms of it
+// makes a frame of 33, and the card is not to blame. On one of a hundred and
+// twenty the same frame could be 25.
+assert.deepEqual(run(governor(), 33.3, 900, 20), [])
+assert.deepEqual(run(governor(), 50, 900, 36), [])
+g = governor()
+g.frame(8.3)
+assert.deepEqual(run(g, 33.3, 45, 20), [0.8])
+// A little work and a slow card: the pixels are to blame.
+assert.deepEqual(run(governor(), 33.3, 45, 9), [0.8])
+// Lowered for the card's sake, it comes back when only the page is slow.
+g = governor()
+run(g, 26, 29)
+assert.equal(g.scale, 0.8)
+assert.deepEqual(run(g, 33.3, 3000, 24), [0.9, 1])
 
 // Far over: a larger step.
 g = governor()

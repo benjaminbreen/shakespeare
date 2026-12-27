@@ -22,6 +22,8 @@ import { hud, overheard } from './hud.js'
 import { chart } from './map.js'
 
 let last = 0,
+  // How long the last frame kept this thread, milliseconds.
+  worked = 0,
   frames = 0,
   // The paused street has been drawn.
   held = false
@@ -86,7 +88,8 @@ function render(now) {
   }
   held = false
   // A slow run of frames lowers the picture scale a step; see src/world/budget.js.
-  if (last && !document.hidden && pace.frame(now - last) !== null) refit()
+  const began = performance.now()
+  if (last && !document.hidden && pace.frame(now - last, worked) !== null) refit()
   const dt = last ? min(0.065, (now - last) / 1000) : 0.016
   last = now
   G.t += dt
@@ -184,6 +187,7 @@ function render(now) {
     // The menu has the title too, so the loading one does not fade over it.
     if (paused()) $('start').firstElementChild.hidden = true
   }
+  worked = performance.now() - began
   requestAnimationFrame(render)
 }
 
