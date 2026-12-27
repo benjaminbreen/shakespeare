@@ -1,12 +1,18 @@
 // Market standings on the open ground beside the market streets. Each
 // market is a cluster of stalls set in the gaps between the houses nearest
 // its historic place, each facing the nearest street. See notes/grounds.md.
+import { pewterPot } from '../../places/silver.js'
 import { cart } from '../../places/goods.js'
 import { mark, fronted } from '../../things/labels.js'
 import { stocks } from '../../things/stocks.js'
 import { stock, every, dealing } from '../../things/stock.js'
 import { turnips } from '../../places/produce.js'
+import { marketFish, skate } from '../../places/victuals/fish.js'
+import { choppingBlock } from '../../places/victuals/flesh.js'
 import * as fare from '../../places/market-fare.js'
+import * as ware from '../../things/fine/grocery.js'
+import { of } from '../../things/fine/details.js'
+import { path } from '../../places/shapes.js'
 import { colour, note, patch, trestle, penthouse, basket, tub, shade, sides, post } from './kit.js'
 
 const { sin, cos, PI, floor, hypot, atan2, abs, sqrt } = Math
@@ -225,23 +231,43 @@ const keg = every((b, x, y, z, h) => (y ? 'buttertub' : 'keg'), (b, x, y, z, h =
   const w = h * 0.42
   b.cyl(x, y + h * 0.25, z, w, w * 0.86, h * 0.5, tint, 8, null, 'wood')
   b.cyl(x, y + h * 0.75, z, w * 0.86, w, h * 0.5, tint, 8, null, 'wood')
-  for (const k of [0.15, 0.85]) b.cyl(x, y + h * k, z, w * 0.95, w * 0.95, 0.025, colour.iron, 8)
+  if (!b.near) for (const k of [0.15, 0.85]) b.cyl(x, y + h * k, z, w * 0.95, w * 0.95, 0.025, colour.iron, 8)
+  else kegWork(b, x, y, z, h, w, tint)
 })
+// Split hoops, a head with a mark and a bung; or for butter, the head out and
+// the butter showing under a cloth.
+function kegWork(b, x, y, z, h, w, tint) {
+  const n = b.near, butter = n.kind === 'buttertub'
+  ware.casking(b, x, y, z, h, (v) => w * (1 - 0.14 * abs(2 * v - 1)) + 0.002, tint, { iron: ware.chance(x, z) < 0.3, hoops: [0.1, 0.22, 0.78, 0.9], staves: 17, head: !butter, brand: 0.75 })
+  if (!butter) {
+    of(b, 'wood', () => b.cyl(x, y + h * 0.5, z + w, 0.016, 0.019, 0.026, 0x6a4a2c, 14, [PI / 2, 0, 0]))
+    n.tell('A wooden bung is driven into the fullest part of the side.')
+    return
+  }
+  const top = (q) => y + h + 0.004 + 0.03 * (1 - q * q)
+  const L = ware.lot()
+  L.put(ware.ball(() => 1, 24, 8), x, y + h, z, w * 1.6, 0.07, w * 1.6, null, 0xe6c866, (a, u, c) => 1 + 0.04 * sin(a * 40 + c * 9))
+  // Strokes left by the knife that last took from it.
+  for (let i = 0; i < 4; i++) L.line(path(8, (t) => { const X = -w * 0.55 + w * 1.1 * t, Z = (i - 1.5) * w * 0.28; return [x + X, top(Math.hypot(X, Z) / (w * 0.8)) + 0.002, z + Z + 0.01 * sin(t * 5 + i)] }), 0.0024, i % 2 ? 0xc9a648 : 0xf2dc8a, 4)
+  L.draw(b, 'wax')
+  ware.spill(b, 'baysalt', x, y + h + 0.026, z, w * 0.5, 14, 0.4)
+  of(b, 'linen', () => {
+    for (let i = 0; i < 6; i++) {
+      const a = -2.4 + i * 0.22, c = a + 0.22, p = (t, q, v) => [x + sin(t) * q, y + h + v, z + cos(t) * q]
+      b.face(p(a, w * 0.75, 0.016), p(c, w * 0.75, 0.016), p(c, w * 0.9, 0.017), p(a, w * 0.9, 0.017), 0xd8cfb4, 'base')
+      b.face(p(a, w * 0.9, 0.017), p(c, w * 0.9, 0.017), p(c, w * 1.04, -0.05 - 0.01 * sin(i)), p(a, w * 1.04, -0.05 - 0.01 * sin(i + 1)), 0xcfc6aa, 'base')
+    }
+  })
+  n.tell('Salt butter, with the marks of the knife in it and a cloth turned back.')
+}
 
 // Eggs bedded in straw in a flat basket.
 const eggs = every('eggs', (b, x, y, z, r, n = 9) => {
   fare.eggsInStraw(b, x, y, z, Array.from({ length: n }, () => (r() < 0.5 ? 0xf2dfbc : 0xd9b48a)))
 })
 
-// A fish: a long body and a forked tail, laid on its side.
-const oneFish = every('fish', (b, x, y, z, a, len, tint) => {
-  const c = cos(a), s = sin(a)
-  b.ball(x, y + 0.025, z, len * 0.24, 0.05, len, tint, [0, a, 0], 6)
-  const tx = x - s * len * 0.5, tz = z - c * len * 0.5
-  const ex = x - s * len * 0.68, ez = z - c * len * 0.68
-  b.face([tx, y + 0.03, tz], [ex - c * 0.06, y + 0.03, ez + s * 0.06], [ex + c * 0.06, y + 0.03, ez - s * 0.06], [ex + c * 0.06, y + 0.03, ez - s * 0.06], shade(tint, 0.8), 'base')
-  b.face([tx, y + 0.03, tz], [ex + c * 0.06, y + 0.03, ez - s * 0.06], [ex - c * 0.06, y + 0.03, ez + s * 0.06], [ex - c * 0.06, y + 0.03, ez + s * 0.06], shade(tint, 0.8), 'base')
-})
+// A fish laid on its side.
+const oneFish = every('fish', (b, x, y, z, a, len, tint) => marketFish(b, x, y + 0.025, z, a, len, tint))
 
 // A beam scale hung from a post, with a set of weights on the board.
 const scale = every('scales', (b, x, z, T) => {
@@ -257,12 +283,7 @@ const scale = every('scales', (b, x, z, T) => {
 })
 
 // A butcher's block on three legs, a cleaver stood in it.
-const block = every('chopping', (b, x, z) => {
-  b.cyl(x, 0.62, z, 0.3, 0.32, 0.32, 0x7a5e44, 8, null, 'wood')
-  for (const t of [0, 2.1, 4.2]) b.rod([x + 0.22 * cos(t), 0.46, z + 0.22 * sin(t)], [x + 0.32 * cos(t), 0, z + 0.32 * sin(t)], 0.04, 0x5e4632, 4)
-  b.box(x + 0.05, 0.88, z, 0.03, 0.17, 0.26, 0xa0a4a4, [0, 0.4, 0.12], 'base')
-  b.box(x + 0.03, 1.0, z + 0.14, 0.05, 0.05, 0.2, 0x4d3c2e, [0.5, 0.4, 0.12], 'base')
-})
+const block = every('chopping', choppingBlock)
 
 function flesh({ b, r, T }) {
   // A rail on the back poles with hooks and hanging meat.
@@ -312,7 +333,7 @@ function cook({ b, r, T }) {
   b.rod([-1.6, 0.98, 0], [-1.6, 0.98, 0.8], 0.012, colour.iron, 3)
   stock(b, 'roastgoose', () => fare.roastGoose(b, -1.6, 0.98, 0.4))
   // Pewter pots for ale.
-  for (const x of [1.25, 1.4]) stock(b, 'pewterpot', () => b.cyl(x, T + 0.08, 0.3, 0.05, 0.06, 0.16, 0x9a9890, 8))
+  for (const x of [1.25, 1.4]) stock(b, 'pewterpot', () => pewterPot(b, x, T, 0.3))
 }
 function meal({ b, r, T }) {
   // Sacks before the board, two tied and two open on meal and corn; the
@@ -345,12 +366,13 @@ function herbs({ b, r, T }) {
       }
     })
   }
+  const form = ware.herbForms[floor(r() * 4)]
   stock(b, 'herbs', () => {
     for (let x = -1.1; x <= 1.1; x += 0.22) {
       const k = 0.8 + 0.4 * r()
-      fare.herbBunch(b, x, T, 0.31, (r() - 0.5) * 0.4, k)
+      fare.herbBunch(b, x, T, 0.31, (r() - 0.5) * 0.4, k, form)
     }
-  })
+  }, { form })
   for (let k = 0; k < 4; k++) stock(b, 'coleworts', () => b.oval(-1.0 + k * 0.5 + r() * 0.2, 0.14, 0.75 + r() * 0.2, 0.3, 0.26, 0.3, shade(0x7f9a52, 0.85 + 0.25 * r()), [0, r(), 0]))
   stock(b, 'turnips', () => {
     for (let k = 0; k < 6; k++) {
@@ -420,12 +442,14 @@ function fishBoard({ b, r, T }) {
   const tint = fishes[floor(r() * fishes.length)]
   for (let i = 0; i < 12; i++) {
     const x = -1.0 + (i % 6) * 0.38, z = -0.2 + floor(i / 6) * 0.42
-    oneFish(b, x, T, z, (i % 2 ? 0 : PI) + (r() - 0.5) * 0.2, 0.34, shade(tint, 0.9 + 0.2 * r()))
+    const turn = (i % 2 ? 0 : PI) + (r() - 0.5) * 0.2, c = shade(tint, 0.9 + 0.2 * r())
+    // The end of the board is the skate's.
+    if (i < 10) oneFish(b, x, T, z, turn, 0.34, c)
   }
   // A basket of fish, a skate on the board, a tub of water.
   basket({ b }, -0.9, 0, 0.8, 0.3, 0.3, 0, null, r)
   for (let k = 0; k < 4; k++) oneFish(b, -0.9 + (r() - 0.5) * 0.25, 0.3, 0.8 + (r() - 0.5) * 0.25, r() * 6, 0.28, shade(fishes[k % 5], 0.9 + 0.2 * r()))
-  stock(b, 'skate', () => b.ball(0.95, T + 0.02, 0.3, 0.5, 0.03, 0.42, 0x8a7f6a, [0, PI / 4, 0], 6))
+  stock(b, 'skate', () => skate(b, 0.95, T + 0.004, 0.3, PI / 4))
   tub({ b }, 1.2, 0, 0.8, 0.32, 0.5, 0x5d4c3a, 0x4a5650)
 }
 function salt({ b, r, T }) {
@@ -448,8 +472,14 @@ function onions({ b, r, T }) {
   // Ropes of onions hung from the rail, more in baskets.
   b.beam([-1.3, 1.95, -0.85], [1.3, 1.95, -0.85], 0.07, 0.07, colour.oakGrey)
   for (let x = -1.05; x <= 1.1; x += 0.35) stock(b, 'onions', () => {
-    b.rod([x, 1.95, -0.85], [x, 1.1, -0.85], 0.02, 0xc8a050, 3)
-    for (let y = 1.15; y < 1.85; y += 0.13) b.oval(x + (r() - 0.5) * 0.06, y, -0.82, 0.1, 0.09, 0.1, shade(0xa8783e, 0.85 + 0.3 * r()), [0, y * 7, 0])
+    if (b.near) ware.plait(b, x, 1.93, -0.85, 0.83, 0xb99e62, 0.011)
+    else b.rod([x, 1.95, -0.85], [x, 1.1, -0.85], 0.02, 0xc8a050, 3)
+    for (let y = 1.15; y < 1.85; y += 0.13) {
+      const X = x + (r() - 0.5) * 0.06, color = shade(0xa8783e, 0.85 + 0.3 * r())
+      if (!b.near) b.oval(X, y, -0.82, 0.1, 0.09, 0.1, color, [0, y * 7, 0])
+      else ware.onion(b, X, y - 0.045, -0.82, 1.32, color, { tie: [x, y + 0.075, -0.84], turn: y * 7, peel: b.near.some(0.15) })
+    }
+    if (b.near) b.near.tell('The dried necks are plaited together, with a loop at the top to hang them by.')
   })
   for (let i = 0; i < 3; i++) stock(b, 'onionsack', () => basket({ b }, -0.8 + i * 0.8, T, 0, 0.26, 0.16, 0, 0xb08a4a, r, 7, 0.09), { form: 'basket' })
   for (let i = 0; i < 2; i++) sack(b, -0.5 + i * 1, 0.8, 0.55, 0xbd9765, r, i ? 0xb8742e : null, 'onionsack')

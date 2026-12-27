@@ -1,11 +1,13 @@
 // Harrison sold books in Paul's Cross Churchyard. The arrangement of this
 // shop is conjectural. Sources and the proposed use of each room in Greyhound.md.
+import { wrappedPaper } from '../places/room-goods.js'
 import * as T from 'three'
 import { texture, mul } from '../rose/fabric.js'
 import { rng } from '../motion.js'
 import { byId, bookFor } from '../things/books.js'
 import { wares } from '../things/catalogue.js'
 import { mark } from '../things/labels.js'
+import { stock as sell } from '../things/stock.js'
 
 const { sin, cos, PI } = Math
 const oak = 0x965736,
@@ -594,7 +596,7 @@ export function* greyhoundShop(m) {
         if (k >= 2) return stock(y, k, width)
         for (let i = 0; i < 6; i++) {
           const x = (i - 2.5) * 0.413
-          parcel(x, y, 0.008, 0.34, 0.355, 0.134 + 0.126 * R(), (R() - 0.5) * 0.08, (i + k) % 4 === 1)
+          parcel(x, y, 0.008, 0.34, 0.355, 0.134 + 0.126 * R(), (R() - 0.5) * 0.08, (i + k) % 4 === 1, null, true)
         }
       },
       angle,
@@ -622,8 +624,14 @@ export function* greyhoundShop(m) {
       b.face(loose[n - 1], loose[n], edge[n], edge[n - 1], col, 'base', null, [0.62, 0.83, 1, 0.91])
     }
   }
-  function parcel(x, y, z, w, d, depth, angle = 0, tied = true, cover) {
-    b.local(x, y, z, angle, () => {
+  // One on a shelf is seen from the front, and one on a table from any side.
+  function parcel(x, y, z, w, d, depth, angle = 0, tied = true, cover, shelved = false) {
+    b.local(x, y, z, angle, () => sell(b, 'paper', () => {
+      if (b.near) {
+        wrappedPaper(b, w, d, depth, { covered: Boolean(cover) })
+        if (cover) wrapper(w, d, depth, cover)
+        return
+      }
       const cut = depth / 5
       for (let k = 0; k < 5; k++) {
         const off = 0.008 * sin(x * 49 + k * 12.1 + y * 9)
@@ -660,8 +668,7 @@ export function* greyhoundShop(m) {
         }
         dot(0, depth + 0.007, 0, 0.018, cord)
       }
-      note(0, depth / 2, 0, w * 0.42, wares.paper)
-    })
+    }, { loose: !shelved }))
   }
   function volume(x, y, z, angle, c) {
     b.local(x, y, z, angle, () => {
@@ -680,29 +687,16 @@ export function* greyhoundShop(m) {
     })
   }
   function quills(x, y, z) {
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [0, 0.055],
-        [0.037, 0.062],
-        [0.065, 0.045],
-        [0.085, 0.049],
-        [0.097, 0.039],
-      ],
-      0x2d514a,
-      12,
-    )
-    band(x, y + 0.098, z, 0.045, 0.007, brass)
-    band(x, y + 0.104, z, 0.033, 0.007, ink)
-    note(x, y + 0.056, z, 0.057, wares.ink)
-    for (const d of sides) {
+    sell(b, 'inkpot', () => {
+      b.lathe(x, y, z, [[0, 0.055], [0.037, 0.062], [0.065, 0.045], [0.085, 0.049], [0.097, 0.039]], 0x2d514a, 12)
+      band(x, y + 0.098, z, 0.045, 0.007, brass)
+      band(x, y + 0.104, z, 0.033, 0.007, ink)
+    }, { loose: true })
+    for (const d of sides) sell(b, 'quill', () => {
       const length = d === 1 ? 0.324 : 0.254
       b.rod([x, y + 0.104, z], [x + d * 0.103, y + 0.104 + length, z], 0.0028, linen, 5)
       b.oval(x + d * 0.088, y + 0.041 + length, z, 0.029, 0.173, 0.009, linen, [0, 0, -d * 0.34])
-      note(x + d * 0.086, y + 0.041 + length, z, 0.049, wares.quill, 0.064)
-    }
+    }, { loose: true })
   }
   // The daybook is open toward the window seat. Ruled in red, a brace in
   // the margin joins both entries to the same twelve pence.
@@ -833,7 +827,7 @@ export function* greyhoundShop(m) {
       const n = (j * 7 + i) % 6
       if (!n) continue
       const cover = n === 2 ? 0x956049 : n === 5 ? 0x627b87 : null
-      parcel((i - 2) * 0.507, y, 0, 0.397, 0.426, 0.139 + n * 0.028, (R() - 0.5) * 0.177, n % 2 === 1, cover)
+      parcel((i - 2) * 0.507, y, 0, 0.397, 0.426, 0.139 + n * 0.028, (R() - 0.5) * 0.177, n % 2 === 1, cover, true)
     }
   })
   m.crate(-3.015, -6.662, 1.309, 0.739, 0.611, PI / 2)

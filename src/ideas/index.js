@@ -27,6 +27,7 @@ import { senses, reachOf } from './senses.js'
 import { glows } from './glow.js'
 import { observer } from './observe.js'
 import { items, facing, isItem } from './item.js'
+import { prepare as prepareGoods } from '../things/fine/show.js'
 import { listener } from './listen.js'
 import { ideasView } from './view.js'
 import { subjects, subjectOf } from './looks.js'
@@ -113,6 +114,7 @@ export function installIdeas() {
 
   function update(dt) {
     settle()
+    prepareGoods(scene)
     const { p } = G
     const act = parts.find((x) => x.on)
     if (life) {
@@ -133,7 +135,7 @@ export function installIdeas() {
       target = null
       // The light that drew him goes, and a thin line stays for a while.
       const seen = act.on && act.at
-      glow.update(dt, seen ? [{ key: 'seen', kind: 'look', x: seen.m.x, y: seen.m.y, z: seen.m.z, r: seen.m.r, tall: seen.m.tall, strength: seen.line * S.interface.glow, quiet: true }] : [], G.p)
+      glow.update(dt, seen && !seen.fine ? [{ key: 'seen', kind: 'look', x: seen.m.x, y: seen.m.y, z: seen.m.z, r: seen.m.r, tall: seen.m.tall, strength: seen.line * S.interface.glow, quiet: true }] : [], G.p)
       tend([], g)
       return
     }
@@ -216,11 +218,21 @@ export function installIdeas() {
     isItem,
     item: (m) => item.start({ m }),
     // For the checks: one of each kind of thing for sale that stands here.
+    // `loose` counts those that cannot be drawn afresh for a close look.
     itemKinds() {
       const out = {}
-      for (const m of nearThings(G.p.x, G.p.z, 400)) if (isItem(m.thing)) out[m.thing.ware || m.thing.state || 'book'] ||= { name: m.thing.name, face: m.face, at: [m.x, m.y, m.z] }
+      for (const m of nearThings(G.p.x, G.p.z, 400)) {
+        if (!isItem(m.thing)) continue
+        const kind = m.thing.ware || m.thing.state || 'book', was = out[kind], loose = m.again || m.thing.book ? 0 : 1
+        if (!was || (was.loose === was.count && !loose)) out[kind] = { name: m.thing.name, face: m.face, at: [m.x, m.y, m.z], count: was?.count || 0, loose: was?.loose || 0 }
+        out[kind].count++
+        out[kind].loose += loose
+      }
       return out
     },
+    // For the checks: every thing of a kind, and a window of a trade.
+    itemsOf: (kind) => nearThings(G.p.x, G.p.z, 400).filter((m) => isItem(m.thing) && (m.thing.ware || 'book') === kind).map((m) => ({ name: m.thing.name, face: m.face, at: [m.x, m.y, m.z], loose: !m.again })),
+    bench: async (...a) => (await import('./bench.js')).bench(scene, { ...G.p }, ...a),
     // For the checks: the thing for sale nearest a point, looked at if `open`.
     nearItem(x, y, z, open = false) {
       const m = nearThings(x, z, 1).filter((m) => isItem(m.thing)).sort((a, b) => hypot(a.x - x, a.y - y, a.z - z) - hypot(b.x - x, b.y - y, b.z - z))[0]

@@ -16,9 +16,10 @@ export function oakMaterial() {
   m.onBeforeCompile = s => {
     s.vertexShader = 'attribute vec4 edges; varying vec4 cut;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ncut=edges*0.000244140625;')
-    s.fragmentShader = 'varying vec4 cut;\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec4 cut; uniform float closely;\n' + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec3 oak=texture2D(map,vMapUv).rgb;
+        if(closely>0.) oak=clamp(oak+(texture2D(map,vMapUv*vec2(3.9,5.3)+.37).rgb-.5)*vec3(.42,.7,.4)*closely,0.,1.);
         vec2 cuts=min(cut.xy,cut.zw);
         float edge=min(cuts.x,cuts.y);
         float width=max(.00025,fwidth(edge));

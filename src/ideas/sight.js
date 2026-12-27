@@ -65,7 +65,7 @@ function gather(root, x, y, z, reach, leave) {
 // size `r`: whatever is drawn wholly inside a little more than that. What it
 // stands on is larger, and is left out.
 export function sized(root, m) {
-  const wide = m.r * 1.4, tall = (m.tall || m.r) * 1.4, face = m.face ?? 0, ca = cos(face), sa = sin(face)
+  const wide = m.r * 1.4, tall = (m.tall || m.r) * 1.4, face = m.face ?? m.turn ?? 0, ca = cos(face), sa = sin(face)
   const outside = (c) => {
     for (let i = 0; i < 9; i += 3) if (hypot(c[i] - m.x, c[i + 2] - m.z) > wide || abs(c[i + 1] - m.y) > tall) return true
     return false
@@ -104,6 +104,44 @@ function first(tris, x, y, z, dx, dy, dz) {
   return best
 }
 
+// A side of something slender that stands up: a post, a bar, or the stay that
+// holds a board level. A close look leaves these out where they cross it, so
+// they are not counted as hiding anything.
+function slender(c) {
+  let long = 0, rise = 0, short = 9
+  for (const [a, b] of [[0, 3], [3, 6], [6, 0]]) {
+    const n = hypot(c[a] - c[b], c[a + 1] - c[b + 1], c[a + 2] - c[b + 2])
+    if (n > long) (long = n), (rise = abs(c[a + 1] - c[b + 1]))
+    short = min(short, n)
+  }
+  return long > 0.3 && short < 0.21 && short < long * 0.4 && rise > long * 0.5
+}
+
+// Points on a thing, from its middle towards its edges.
+const spots = ({ x, y, z, box: [w, h], face = 0 }) => [-0.42, -0.25, -0.08, 0.08, 0.25, 0.42].flatMap((u) => [-0.36, 0.05, 0.42].map((s) => [x + u * w * cos(face), y + s * h, z - u * w * sin(face)]))
+
+// Of `list`, triangles with their corners in `at`, those of every slender
+// thing that stands between one of the `eyes` and the thing `m`.
+export function between(list, eyes, m) {
+  const thin = list.filter((t) => slender(t.at)), points = spots(m), mark = (c, k) => [0, 1, 2].map((j) => Math.round(c[k + j] * 400)).join()
+  const found = new Set(thin.filter((t) => eyes.some((e) => points.some((p) => first(t.at, ...p, e[0] - p[0], e[1] - p[1], e[2] - p[2]) < 1))))
+  if (!found.size) return []
+  // The other sides of the same post share its corners.
+  const corners = new Map()
+  for (const t of thin) for (const k of [0, 3, 6]) corners.set(mark(t.at, k), [...(corners.get(mark(t.at, k)) || []), t])
+  for (const t of found) for (const k of [0, 3, 6]) for (const q of corners.get(mark(t.at, k))) found.add(q)
+  // And so does whatever is nailed or carved close about it.
+  const near = 0.035, lo = [], hi = [], posts = []
+  for (const t of found) posts.push([0, 1, 2].map((j) => [min(t.at[j], t.at[3 + j], t.at[6 + j]), max(t.at[j], t.at[3 + j], t.at[6 + j])]))
+  for (const p of posts) {
+    let i = lo.findIndex((_, k) => p.every(([a, b], j) => a < hi[k][j] + 0.004 && b > lo[k][j] - 0.004))
+    if (i < 0) i = lo.push(p.map((q) => q[0])) - 1, hi.push(p.map((q) => q[1]))
+    p.forEach(([a, b], j) => ((lo[i][j] = min(lo[i][j], a)), (hi[i][j] = max(hi[i][j], b))))
+  }
+  for (const t of list) if (lo.some((l, i) => [0, 1, 2, 3, 4, 5, 6, 7, 8].every((k) => t.at[k] > l[k % 3] - near && t.at[k] < hi[i][k % 3] + near))) found.add(t)
+  return [...found]
+}
+
 // For a thing at (x, y, z) that takes up `box` [across, up, deep] and faces
 // `face`. The answer is a function of the side the eye stands on, how far
 // above and how far off: { d, hidden }, the best distance no farther than
@@ -119,10 +157,8 @@ export function sightOf(root, { x, y, z, box: [w, h, d], face = 0 }, reach = 2.4
     }
     return true
   }
-  const tris = gather(root, x, y, z, reach, own)
-  // The middle of it, and points towards its edges.
-  const points = []
-  for (const u of [-0.4, 0, 0.4]) for (const s of [-0.36, 0.05, 0.42]) points.push([x + u * w * ca, y + s * h, z - u * w * sa])
+  const tris = gather(root, x, y, z, reach, (c) => own(c) || slender(c))
+  const points = spots({ x, y, z, box: [w, h], face })
   return (a, level, want, least = 0) => {
     const dx = sin(a) * cos(level) * want, dy = sin(level) * want, dz = cos(a) * cos(level) * want
     const hits = points.map((p) => first(tris, ...p, x + dx - p[0], y + dy - p[1], z + dz - p[2]))

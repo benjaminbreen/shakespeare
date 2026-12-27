@@ -1,8 +1,13 @@
 import { raw } from '../players/geometry.js'
+import { slabFish, redHerring } from './victuals/fish.js'
+import { tinted, tone } from './shapes.js'
+import * as ware from '../things/fine/grocery.js'
+import { of, on, snail } from '../things/fine/details.js'
 
 // Rings for the equator, shoulder and crown of each fruit. Width is one
 // diameter. A single mesh for each shape is stamped into the stall batch.
 const { sin, cos, PI, min, max } = Math
+const TAU = PI * 2
 function fruit(bottom, sections, crown) {
   const pos = [0, bottom, 0], index = [], tints = [0.42, 0.26, 0.22]
   const n = 14
@@ -78,17 +83,31 @@ function turnip() {
   return { mesh: raw(pos, new Float32Array(2 * pos.length / 3), index), tints }
 }
 const root = turnip()
+// A heap of these is cut less finely than one thing by itself.
+function coarsely(b, k, draw) {
+  const was = b.near?.fine
+  if (b.near) b.near.fine *= k
+  draw()
+  if (b.near) b.near.fine = was
+}
 export function turnips(b, x, y, z, size, color, angle, lean) {
-  b.add(root.mesh, x, y, z, size, size, size, color, [lean, angle, 0])
-  const c = b.bins.get('base').color
-  for (let i = 0, k = c.length - root.tints.length; i < root.tints.length; i++, k++) c[k] *= root.tints[i]
+  coarsely(b, 0.22, () => tinted(b, root.mesh, root.tints, x, y, z, [size, size, size], color, [lean, angle, 0]))
+  if (!b.near) return
+  // Earth from the field still on it, and the fine hairs of the tail.
+  const n = b.near.r, down = -0.84 * size
+  ware.soil(b, x, y - size * 0.05, z, size * 0.47, 14, [x, y + down * cos(lean) * 0.8, z + down * sin(lean) * 0.8])
+  b.near.tell('Earth still clings to the roots, and the fine hairs are left on the tails.')
+  if (b.near.some(0.08)) {
+    on(b, [x, y + size * 0.36 * cos(lean), z + size * 0.36 * sin(lean) + size * 0.3], [0, 0.8, 0.6], n() * TAU, () => snail(b))
+    b.near.tell('A snail has come to market on one of them.')
+  }
 }
 
 // A colewort: a tight head in seven loose leaves, each cupped round it with
 // a pale rib and a frilled, rolled edge.
 function colewort() {
   const pos = [], index = [], tints = []
-  const head = [[-0.3, 0.2], [-0.12, 0.4], [0.12, 0.44], [0.32, 0.3], [0.41, 0.08]]
+  const head = [[-0.3, 0.2], [-0.12, 0.4], [0.12, 0.44], [0.32, 0.3], [0.41, 0.08], [0.43, 0.002]]
   const n = 9
   for (let j = 0; j < head.length; j++)
     for (let i = 0; i < n; i++) {
@@ -123,19 +142,48 @@ function colewort() {
 }
 const cabbage = colewort()
 export function cole(b, x, y, z, size, color, angle, lean = 0) {
-  b.add(cabbage.mesh, x, y, z, size, size, size, color, [lean, angle, 0])
-  const c = b.bins.get('base').color
-  for (let i = 0, k = c.length - cabbage.tints.length; i < cabbage.tints.length; i++, k++) c[k] *= cabbage.tints[i]
+  coarsely(b, 0.35, () => tinted(b, cabbage.mesh, cabbage.tints, x, y, z, [size, size, size], color, [lean, angle, 0]))
+  if (!b.near) return
+  leaves(b, x, y, z, size, color, angle)
+}
+// Veined outer leaves hanging loose, their edges crinkled, and what has been
+// eating them.
+function leaves(b, x, y, z, size, color, angle) {
+  const n = b.near.r, L = ware.lot(), V = ware.lot()
+  for (let k = 0; k < 3; k++) {
+    const a = angle + k * 2.2 + n() * 0.8, out = [sin(a), cos(a)]
+    const from = [x + out[0] * size * 0.2, y - size * 0.22, z + out[1] * size * 0.2]
+    const to = [x + out[0] * size * (0.6 + 0.12 * n()), y - size * (0.12 - 0.2 * n()), z + out[1] * size * (0.6 + 0.12 * n())]
+    const side = [out[1] * size * 0.24, 0, -out[0] * size * 0.24], pale = k ? 1 : 1.12
+    L.leaf(from, to, side, tone(0x6e8a48, pale * (0.85 + 0.3 * n())), { cup: size * 0.08, frill: 0.22, steps: 9, rib: 1.2 })
+    const at = (t) => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t + 0.0016, from[2] + (to[2] - from[2]) * t]
+    V.line([at(0), at(0.5), at(0.92)], (t) => size * 0.016 * (1 - t) + 0.0005, 0xc4d0a0, 5)
+    for (let i = 1; i < 6; i++)
+      for (const s of [-1, 1]) {
+        const p = at(i / 6.5), q = at(i / 6.5 + 0.17)
+        V.line([p, [q[0] + side[0] * s * 0.7, q[1] + size * 0.05, q[2] + side[2] * s * 0.7]], size * 0.004, 0xb2c290, 3)
+      }
+    if (k === 0 && b.near.some(0.35)) {
+      for (let i = 0; i < 4; i++) {
+        const p = at(0.45 + 0.12 * i), s = (n() - 0.5) * 1.2, d = 0.005 + 0.007 * n()
+        of(b, 'plain', () => b.ball(p[0] + side[0] * s, p[1] + size * 0.05 * s * s, p[2] + side[2] * s, d, 0.0016, d * 0.8, 0x2a2a14))
+      }
+      b.near.tell('Caterpillars have eaten holes in one of the outer leaves.')
+    } else if (k === 1 && b.near.some(0.15)) {
+      on(b, at(0.55), [0, 1, 0], n() * TAU, () => snail(b))
+      b.near.tell('A snail is making its way across a leaf.')
+    }
+  }
+  L.draw(b, 'leaf')
+  V.draw(b, 'leaf')
 }
 
+// The cheek of an apple is stronger than a pear's.
+for (const [{ tints }, s] of [[apple, 1], [pear, 0.39]]) tints.forEach((t, i) => (tints[i] = min(1.82, 1 + s * (t - 1))))
 export function orchard(b, x, y, z, size, color, long, angle, leaf = false) {
   const { mesh, tints } = long ? pear : apple
   const lean = (long ? 0.57 : 0.33) * sin(angle * 8.15 + z * 31)
-  b.add(mesh, x, y, z, size, size, size, color, [0, angle, lean])
-  const c = b.bins.get('base').color
-  const s = long ? 0.39 : 1
-  for (let i = 0, k = c.length - tints.length; i < tints.length; i++, k++)
-    c[k] *= min(1.82, 1 + s * (tints[i] - 1))
+  coarsely(b, 0.3, () => tinted(b, mesh, tints, x, y, z, [size, size, size], color, [0, angle, lean]))
   const u = cos(angle) * size, v = -sin(angle) * size
   const a = long ? 0.695 : 0.314, d = long ? 0.104 : -0.018
   const along = d * cos(lean) - a * sin(lean)
@@ -144,62 +192,24 @@ export function orchard(b, x, y, z, size, color, long, angle, leaf = false) {
   const q = 0.084 - 0.24 * sin(lean)
   const tip = [x0 + q * u, h + 0.24 * size * cos(lean), z0 + q * v]
   b.rod([x0, h - 0.021 * size, z0], tip, 0.03 * size, 0x644121, 3, 0.021 * size)
-  if (leaf) {
+  if (b.near) {
+    // The end of the stalk is bent over where it was snapped from the spur.
+    const n = b.near.r
+    b.rod(tip, [tip[0] + (n() - 0.5) * size * 0.14, tip[1] + size * 0.015, tip[2] + (n() - 0.5) * size * 0.14], 0.019 * size, 0x644121, 6, 0.028 * size)
+    ware.fruitMarks(b, x, y, z, size, color, long, tip)
+    if (b.near.some(0.3)) ware.fruitEye(b, [x + sin(angle * 3) * size * 0.3, y - size * 0.22, z + size * 0.37], [sin(angle * 3) * 0.6, -0.4, 0.8])
+  }
+  if (leaf && b.near) ware.fruitLeaf(b, tip, -angle, size * 0.6)
+  else if (leaf) {
     const blade = (f, d, drop) => [tip[0] + u * f - d * v, tip[1] - drop * size, tip[2] + v * f + d * u]
     b.face(blade(0, 0, 0.04), blade(0.25, -0.128, -0.04), blade(0.55, 0, 0.176), blade(0.28, 0.095, 0.116),
       0x789647, 'base', null, [0.36, 1.31, 0.83, 0.53])
   }
 }
 
-// A fish lies on its side. The back is dark, the belly almost white.
-// The same sections can hang from a line with a smoked, amber skin.
-function catchShape() {
-  const pos = [], index = [], fresh = [], smoked = []
-  const profiles = [
-    [-0.212, 0.014, 0.008], [-0.15, 0.021, 0.013], [-0.062, 0.049, 0.028],
-    [0.042, 0.071, 0.041], [0.137, 0.066, 0.042], [0.205, 0.046, 0.034], [0.264, 0.006, 0.005],
-  ]
-  const n = 10
-  for (let j = 0; j < profiles.length; j++) {
-    const [z, w, h] = profiles[j]
-    for (let k = 0; k < n; k++) {
-      const angle = 2 * PI * k / n, a = sin(angle)
-      const i = j * n + k, next = j * n + (k + 1) % n
-      pos.push(w * a, h * cos(angle), z)
-      const light = 0.83 + 0.17 * cos(angle) + 0.03 * sin(k * 2 + j * 3)
-      const cold = a < -0.45 ? [0.047, 0.143, 0.164] : a < 0.21 ? [0.296, 0.533, 0.541] : [0.861, 0.854, 0.716]
-      const warm = a < -0.45 ? [0.201, 0.065, 0.023] : a < 0.21 ? [0.565, 0.227, 0.069] : [0.86, 0.535, 0.251]
-      for (let t = 0; t < 3; t++) {
-        fresh.push(cold[t] * light)
-        smoked.push(warm[t] * light)
-      }
-      if (j) index.push(i - n, i, next, i - n, next, next - n)
-    }
-  }
-  return { mesh: raw(pos, new Float32Array(2 * pos.length / 3), index), fresh, smoked }
-}
-const catchModel = catchShape()
-
 export function fish(b, smoked = false) {
-  const ink = smoked ? 0x803e20 : 0x345257
-  const gleam = smoked ? 0xfbc47b : 0xd1e5e0
-  b.add(catchModel.mesh, 0, 0, 0, 1, 1, 1, 0xffffff)
-  const rgb = b.bins.get('base').color, dye = smoked ? catchModel.smoked : catchModel.fresh
-  for (let i = 0, k = rgb.length - dye.length; i < dye.length; i++) rgb[k++] *= dye[i]
-  for (const s of [-1, 1]) {
-    b.face([-s * 0.001, 0.001, -0.156], [s * 0.017, 0.006, -0.175],
-      [s * 0.067, 0.013, -0.271], [0, 0.003, -0.224], ink, 'base', null, [0.63, 1.31, 1.08, 0.56])
-    b.face([s * 0.045, 0.031, 0.126], [s * 0.059, 0.024, 0.083],
-      [s * 0.098, 0.034, 0.026], [s * 0.054, 0.036, 0.066], ink, 'base')
-  }
-  for (let i = 0; i < 6; i++) {
-    const z = 0.114 - 0.031 * i, w = 0.011 + 0.004 * sin(i)
-    const y = 0.044 + 0.004 * sin(0.8 * i + 0.96) - 0.009 * (i / 5) ** 2
-    b.face([-w, y, z], [w * 0.2, y, z + 0.008], [2 * w, y - 0.006, z - 0.012],
-      [w * 0.2, y, z], gleam, 'base', null, [0.27, 1.28, 0.56, 0.65])
-  }
-  b.oval(-0.007, 0.035, 0.19, 0.034, 0.009, 0.034, gleam)
-  b.oval(-0.007, 0.038, 0.19, 0.021, 0.008, 0.021, 0x251e18)
+  if (smoked) redHerring(b)
+  else slabFish(b)
 }
 
 // One dry leaf: heart-shaped, folded along the rib, its tip curled down.

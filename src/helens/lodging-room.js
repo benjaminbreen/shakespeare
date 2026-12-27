@@ -1,3 +1,4 @@
+import { draftMarks } from '../places/room-goods.js'
 import { setItem } from '../things/ware-batch.js'
 import { firewood } from '../things/ware-model.js'
 import { fitting } from '../things/fittings.js'
@@ -14,6 +15,7 @@ import { blaze } from '../places/hearth.js'
 import { candleFlame } from '../places/wicks.js'
 import { rng } from '../motion.js'
 import { mark } from '../things/labels.js'
+import { stock } from '../things/stock.js'
 import { wares } from '../things/catalogue.js'
 import { bookFor } from '../things/books.js'
 
@@ -240,9 +242,8 @@ function desk(b, R, lamp, owner) {
         0,
       ])
     }
-    b.local(-0.031, 0.821, 0.052, 0.056, () => {
+    b.local(-0.031, 0.821, 0.052, 0.056, () => stock(b, 'paper', () => {
       // Two loose leaves, a copy with folded corner and a half-empty sheet.
-      mark(b, -0.03, 0.01, -0.01, 0.24, wares.paper)
       b.box(-0.041, 0.002, -0.038, 0.383, 0.004, 0.5, 0xdac396, [0, -0.177, 0])
       b.box(-0.025, 0.005, 0.009, 0.349, 0.003, 0.468, 0xf1dfb9, [0, 0.032, 0])
       b.face(
@@ -262,7 +263,8 @@ function desk(b, R, lamp, owner) {
         0xdcb88c,
         'base',
       )
-    })
+      if (b.near) draftMarks(b, 0.0102)
+    }, { loose: true }))
     b.local(0.491, 0.821, -0.108, -0.241, () => {
       b.box(0, 0.007, 0, 0.213, 0.014, 0.252, 0xe3ceab)
       b.box(0.01, 0.017, -0.002, 0.193, 0.006, 0.219, 0xf6e7bd)
@@ -276,27 +278,27 @@ function desk(b, R, lamp, owner) {
       lamp(-.49,-.053,candle(b,-.49,.819,-.053,.173))
       return mark(b,-.49,.99,-.053,.07,wares.candle,.09)
     },{h:.28})
-    turned(b,
-      0.253,
-      0.818,
-      -0.136,
-      [
-        [0, 0.042],
-        [0.021, 0.062],
-        [0.073, 0.061],
-        [0.092, 0.042],
-        [0.108, 0.034],
-        [0.11, 0.046],
-        [0.131, 0.045],
-        [0.128, 0.031],
-        [0.113, 0.031],
-      ],
-      0x273538, 'glaze', 18,
-    )
-    b.cyl(0.253, 0.927, -0.136, 0.033, 0.033, 0.003, black)
-    mark(b, 0.253, 0.875, -0.136, 0.075, wares.ink)
-    for (const k of [0.3, 0.55, 0.8]) mark(b, 0.253 + 0.191 * k, 0.912 + 0.468 * k, -0.136 - 0.092 * k, 0.055, wares.quill)
-    birdQuill(b, [0.253, 0.912, -0.136], [0.444, 1.38, -0.228])
+    stock(b, 'inkpot', () => {
+      turned(b,
+        0.253,
+        0.818,
+        -0.136,
+        [
+          [0, 0.042],
+          [0.021, 0.062],
+          [0.073, 0.061],
+          [0.092, 0.042],
+          [0.108, 0.034],
+          [0.11, 0.046],
+          [0.131, 0.045],
+          [0.128, 0.031],
+          [0.113, 0.031],
+        ],
+        0x273538, 'glaze', 18,
+      )
+      b.cyl(0.253, 0.927, -0.136, 0.033, 0.033, 0.003, black)
+    }, { loose: true })
+    stock(b, 'quill', () => birdQuill(b, [0.253, 0.912, -0.136], [0.444, 1.38, -0.228]), { loose: true })
     b.local(0.299, 0.821, 0.132, 0.37, () => {
       b.box(0, 0.007, 0, 0.025, 0.013, 0.119, 0x582f21)
       b.box(0, 0.009, -0.105, 0.02, 0.005, 0.097, 0xb3b7b0)

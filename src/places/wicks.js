@@ -1,15 +1,31 @@
-import { DoubleSide, MeshBasicMaterial } from 'three'
+import { Color, DoubleSide, MeshBasicMaterial } from 'three'
 import { wind, wakeUniforms, wakeGLSL } from '../world/air.js'
 import { S } from '../settings.js'
 import { glow } from './craft.js'
 
-// One warm base and a narrow tip. Store height above the wick and fraction
-// of the flame in the unused UVs. Lantern glass and coals in the same batch
-// keep positive texture coordinates and never bend.
+const tint = new Color()
+
+// How wide a flame is at each height, as shares of its height, and its colour
+// there: dim round the wick, amber at the belly, near white above it, and
+// amber again at the tip.
+const FLAME = [
+  [0, 0.05, 0x6d5a78], [0.07, 0.13, 0xd98a3c], [0.2, 0.2, 0xffc05a], [0.36, 0.212, 0xffe49a],
+  [0.54, 0.165, 0xfff6d2], [0.72, 0.1, 0xffefb8], [0.88, 0.043, 0xffcf78], [1, 0.004, 0xffa94a],
+]
+// Store height above the wick and fraction of the flame in the unused UVs.
+// Lantern glass and coals in the same batch keep positive texture
+// coordinates and never bend. A close look leaves the flame as it is.
 export function candleFlame(b, x, y, z, h) {
+  if (b.near) return
   const start = b.bins.get('flame')?.pos.length || 0
-  b.cyl(x, y + h * 0.16, z, h * 0.229, h * 0.093, h * 0.32, 0xffd473, 7, null, 'flame')
-  b.cyl(x, y + h * 0.66, z, h * 0.016, h * 0.229, h * 0.68, 0xfff7d0, 7, null, 'flame')
+  for (let i = 1; i < FLAME.length; i++) {
+    const [a, wide, low] = FLAME[i - 1], [c, thin, high] = FLAME[i]
+    const first = b.bins.get('flame')?.pos.length || 0
+    b.cyl(x, y + (h * (a + c)) / 2, z, h * thin, h * wide, h * (c - a), low, 9, null, 'flame')
+    const { pos, color } = b.bins.get('flame')
+    const to = tint.set(high), top = [to.r, to.g, to.b], middle = b.frame.elements[13] + y + (h * (a + c)) / 2
+    for (let k = first; k < pos.length; k += 3) if (pos[k + 1] > middle) for (let q = 0; q < 3; q++) color[k + q] = top[q]
+  }
   const { pos, uv } = b.bins.get('flame')
   const floor = b.frame.elements[13] + y
   for (let i = start; i < pos.length; i += 3) {

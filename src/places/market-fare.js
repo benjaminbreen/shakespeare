@@ -3,6 +3,10 @@
 // and stamped into the stall's batch with a colour at every point.
 import * as T from 'three'
 import { raw } from '../players/geometry.js'
+import { tinted, tone, path, tipped, grid, tube as pipe } from './shapes.js'
+import * as ware from '../things/fine/grocery.js'
+import { of, on, strokes, merchant, seal } from '../things/fine/details.js'
+import { layEggs } from './victuals/dairy.js'
 
 const { sin, cos, abs, sign, min, max, sqrt, hypot, round, floor, exp, PI } = Math
 const TAU = 2 * PI
@@ -57,9 +61,7 @@ function model(build) {
 }
 
 function stamp(b, { mesh, tints }, x, y, z, { turn, size = 1, sx = size, sy = size, sz = size, k = 1, color = 0xffffff, skin = 'base' } = {}) {
-  b.add(mesh, x, y, z, sx, sy, sz, color, typeof turn === 'number' ? [0, turn, 0] : turn, skin)
-  const c = b.bins.get(skin).color
-  for (let i = 0, j = c.length - tints.length; i < tints.length; i++, j++) c[j] *= tints[i] * k
+  tinted(b, mesh, tints, x, y, z, [sx, sy, sz], color, typeof turn === 'number' ? [0, turn, 0] : turn, skin, k)
 }
 
 // A rod or limb through a line of points, with a radius at each. `flat`
@@ -108,345 +110,20 @@ function lump(part, [cx, cy, cz], [rx, ry, rz], nu, nv, color, { e1 = 1, e2 = 1,
   })
 }
 
-// ---- bread
-
-// A crusted dome. The base is pale where it lay on the oven floor and the
-// cuts have opened to show a paler crumb.
-function bake(long) {
-  const R = 0.1, H = long ? 0.103 : 0.118, mid = 0.038
-  const sx = long ? 1.65 : 1, sz = long ? 0.66 : 1
-  const floorC = lin(0xd2a86c), side = lin(0xb0702f), top = lin(0x7b421a), crumb = lin(0xcf9f5c), lip = lin(0x5e3012)
-  const uneven = (a) => 1 + 0.04 * sin(3 * a + 1) + 0.025 * sin(5 * a + 2)
-  const height = (x, z) => {
-    const c = min(1, hypot(x / sx, z / sz) / R) ** (1 / 0.6)
-    return mid + (H - mid) * sqrt(max(0, 1 - c * c)) ** 0.9
-  }
-  return model((part) => {
-    part(20, 9, (u, v) => {
-      const a = u * TAU, p = (v - 0.5) * PI, s = sin(p)
-      const r = R * abs(cos(p)) ** 0.6 * uneven(a)
-      const x = r * sin(a) * sx, z = r * cos(a) * sz
-      const y = s > 0 ? mid + (H - mid) * s ** 0.9 : mid * (1 - (-s) ** 0.45)
-      const h = y / H
-      const c = h < 0.35 ? mix(floorC, side, (h - 0.08) / 0.27) : mix(side, top, (h - 0.45) / 0.45)
-      return [x, y, z, dim(c, 1 + 0.2 * noise(x * 1.7, y, z * 1.7))]
-    })
-    const cuts = long
-      ? [-0.066, 0, 0.066].map((o) => [[o - 0.018, -0.038], [o + 0.018, 0.038]])
-      : [[[-0.056, -0.009], [0.056, 0.01]], [[0.01, -0.056], [-0.009, 0.056]]]
-    for (const [[ax, az], [bx, bz]] of cuts) {
-      const len = hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len
-      part(8, 4, (u, v) => {
-        const across = v * 2 - 1, w = 0.0095 * sin(PI * u) ** 0.7 * across
-        const x = ax + (bx - ax) * u + nx * w, z = az + (bz - az) * u + nz * w
-        const raise = [-0.001, 0.0022, 0.0006, 0.0022, -0.001][round(v * 4)]
-        return [x, height(x, z) + raise, z, round(v * 4) % 4 === 0 ? top : round(v * 4) === 2 ? crumb : mix(crumb, lip, 0.45)]
-      })
-    }
-  })
-}
-const cob = bake(false), bloomer = bake(true)
-export const bread = (b, x, y, z, turn, k, long) => stamp(b, long ? bloomer : cob, x, y, z, { turn, k })
-
-// ---- pie
-
-// A raised coffin: walls leaning out, a pinched rim and a lid with a vent
-// and pastry leaves.
-const coffin = model((part) => {
-  const pale = lin(0xbf8a48), gold = lin(0xc08236), brown = lin(0x7c4317), dark = lin(0x2a170a)
-  part(32, 4, (u, v) => {
-    const a = u * TAU, y = v * 0.092
-    const r = 0.136 + 0.016 * v + 0.004 * sin(PI * v) + 0.0012 * sin(a * 12) * v
-    const c = mix(pale, gold, v * 1.4)
-    return [r * sin(a), y, r * cos(a), dim(mix(c, brown, (v - 0.75) * 2), (v ? 1 : 0.6) * (1 + 0.14 * noise(a * 0.11, y, 0)))]
-  })
-  part(60, 4, (u, v) => {
-    const a = u * TAU, pinch = sin(a * 12), t = v * PI
-    const r = 0.153 - 0.016 * (1 - cos(t)) / 2 * 1.5 + 0.003 * pinch * sin(t)
-    const y = 0.09 + 0.018 * sin(t) * (1 + 0.16 * pinch)
-    return [r * sin(a), y, r * cos(a), dim(mix(gold, brown, 0.35 + 0.65 * sin(t) * (0.6 + 0.4 * pinch)), 1 + 0.06 * pinch)]
-  })
-  const lid = (r) => 0.094 + 0.018 * (1 - (r / 0.131) ** 2)
-  part(28, 4, (u, v) => {
-    const a = u * TAU, r = 0.131 * (1 - v), y = lid(r)
-    return [r * sin(a), y, r * cos(a), dim(mix(brown, gold, v * 2.2), 1.04 + 0.16 * noise(r * sin(a), 0, r * cos(a)))]
-  })
-  part(12, 3, (u, v) => {
-    const a = u * TAU, r = [0.022, 0.015, 0.0095, 0][round(v * 3)]
-    const y = [0.111, 0.119, 0.114, 0.1135][round(v * 3)]
-    return [r * sin(a), y, r * cos(a), v > 0.5 ? dark : mix(gold, brown, 0.3)]
-  })
-  for (const turn of [0.5, 2.6, 4.7])
-    part(6, 4, (u, v) => {
-      const w = v * 2 - 1, long = 0.028 + 0.064 * u, wide = 0.024 * sin(PI * u) ** 0.75 * w
-      const x = long * sin(turn) + wide * cos(turn), z = long * cos(turn) - wide * sin(turn)
-      const rib = w ? 0 : 1
-      return [x, lid(hypot(x, z)) + 0.0015 + (1 - w * w) * 0.005 * sin(PI * u) - rib * 0.002, z, dim(gold, rib ? 0.75 : 1.22)]
-    })
-})
-export const pie = (b, x, y, z, turn, k) => stamp(b, coffin, x, y, z, { turn, k })
+export { bread, pie } from './victuals/bread.js'
 
 // ---- meat
 
-// A roast goose on its back along the spit, the neck end towards +z.
-const roast = model((part) => {
-  const under = lin(0x70330d), gold = lin(0xb0621c), top = lin(0x7e380b), bone = lin(0xd6bc8e), twine = lin(0x8a6a3e)
-  const skin = (y, k = 1) => dim(y > 0 ? mix(gold, top, y / 0.085) : mix(gold, under, -y / 0.07), k)
-  const girth = (t) => sin(PI * t) ** 0.6 * (0.84 + 0.2 * sin(PI * min(1, t * 0.9)))
-  part(20, 12, (u, v) => {
-    const a = u * TAU, r = girth(v), z = -0.165 + 0.335 * v
-    // The breast is high and divided along the keel.
-    const up = max(0, cos(a)), keel = 1 - 0.09 * exp(-((sin(a) * 4) ** 2)) * up
-    const x = 0.102 * r * sin(a), y = 0.087 * r * cos(a) * (1 + 0.16 * up * v) * keel
-    return [x, y, z, skin(y, 1 + 0.2 * noise(x, y, z))]
-  })
-  for (const s of [-1, 1]) {
-    const c = (u, v) => dim(mix(gold, top, v), 0.9 + 0.2 * sin(u * TAU))
-    tube(part, [[0.052 * s, -0.015, -0.012], [0.084 * s, -0.004, -0.054], [0.082 * s, 0.022, -0.11], [0.054 * s, 0.05, -0.165], [0.042 * s, 0.062, -0.19]], [0.015, 0.046, 0.033, 0.016, 0.011], 9, c)
-    tube(part, [[0.043 * s, 0.061, -0.188], [0.033 * s, 0.072, -0.212], [0.031 * s, 0.075, -0.222], [0.03 * s, 0.076, -0.228]], [0.009, 0.008, 0.013, 0], 7, bone)
-    tube(part, [[0.07 * s, 0.022, 0.13], [0.104 * s, 0.006, 0.09], [0.113 * s, -0.01, 0.035], [0.1 * s, -0.016, -0.008], [0.082 * s, -0.012, -0.03]], [0.014, 0.027, 0.02, 0.011, 0.002], 8, (u, v) => skin(0.02, 0.85 + 0.3 * sin(u * TAU)), 0.7)
-  }
-  // The neck skin folded over, the pope's nose and the trussing thread.
-  tube(part, [[0, 0.008, 0.15], [0, 0.012, 0.172], [0, 0.006, 0.19], [0, -0.004, 0.198]], [0.044, 0.03, 0.02, 0], 9, skin(0.03, 0.8))
-  tube(part, [[0, -0.01, -0.15], [0, -0.004, -0.172], [0, 0.008, -0.192]], [0.028, 0.02, 0], 8, skin(-0.02))
-  for (const z of [-0.045, 0.075]) {
-    const r = girth((z + 0.165) / 0.335)
-    tube(part, Array.from({ length: 19 }, (_, i) => {
-      const a = i / 18 * TAU
-      return [0.104 * r * sin(a), 0.093 * r * cos(a) * (1 + (cos(a) > 0 ? 0.11 * cos(a) : 0)), z + 0.012 * cos(a)]
-    }), Array(19).fill(0.0017), 4, twine)
-  }
-})
-export const roastGoose = (b, x, y, z) => stamp(b, roast, x, y, z)
-
-// A leg of mutton, hung from the shank: origin at the bone end, the rump
-// below. A cap of fat lies over the outer side.
-const haunch = model((part) => {
-  const red = lin(0x8a2a24), deep = lin(0x631a18), fat = lin(0xe2cda4), bone = lin(0xe6d8bc)
-  const rows = [[-0.085, 0.022], [-0.115, 0.031], [-0.155, 0.043], [-0.2, 0.072], [-0.25, 0.098], [-0.31, 0.112], [-0.37, 0.108], [-0.42, 0.088], [-0.45, 0.066], [-0.453, 0]]
-  part(20, rows.length - 1, (u, v) => {
-    const j = round(v * (rows.length - 1)), a = u * TAU
-    const [y, r] = rows[j]
-    const x = r * sin(a) * (1 + 0.04 * sin(y * 40)), z = r * 0.82 * cos(a), h = 0.012 * sin(a) * sin(PI * v)
-    // The fat stops in an uneven edge; seams of it run through the lean.
-    const cover = cos(a - 1.9) - 0.62 + 0.3 * sin(y * 37 + a * 3) * sin(a * 2)
-    let c = mix(red, deep, noise(x, y, z) * 0.9 + 0.2)
-    if (j >= rows.length - 3) c = mix(red, deep, 0.15 + 0.4 * sin(a * 3))
-    else c = mix(c, fat, cover * 3.2)
-    if (j === rows.length - 3) c = mix(c, fat, 0.75)
-    if (j < 2) c = mix(c, fat, 0.5)
-    return [x + h, y, z, c]
-  })
-  tube(part, [[0, -0.002, 0], [0, -0.008, 0], [0, -0.022, 0], [0, -0.035, 0], [0, -0.095, 0]], [0, 0.021, 0.023, 0.013, 0.016], 9, bone)
-})
-export const legOfMutton = (b, x, y, z, o) => stamp(b, haunch, x, y, z, o)
-
-// A forequarter of beef hung hock up: origin at the hock, ribs on +z.
-const quarter = model((part) => {
-  const red = lin(0x7d211c), deep = lin(0x4f100f), fat = lin(0xdcc498), bone = lin(0xe9dcc0)
-  // y, half width, half depth, lean to the side
-  const rows = [[0, 0, 0, 0], [-0.015, 0.038, 0.03, 0], [-0.08, 0.046, 0.038, 0.004], [-0.17, 0.09, 0.07, 0.012], [-0.27, 0.152, 0.098, 0.02], [-0.38, 0.166, 0.092, 0.012], [-0.48, 0.138, 0.07, 0], [-0.58, 0.148, 0.068, -0.012], [-0.69, 0.16, 0.066, -0.018], [-0.79, 0.15, 0.058, -0.02], [-0.87, 0.118, 0.044, -0.012], [-0.91, 0.07, 0.028, 0], [-0.925, 0, 0, 0.01]]
-  const at = (y) => {
-    let j = 1
-    while (j < rows.length - 1 && rows[j][0] > y) j++
-    const a = rows[j - 1], b = rows[j], t = (a[0] - y) / (a[0] - b[0])
-    return a.map((v, i) => v + (b[i] - v) * t)
-  }
-  const face = (x, y) => {
-    const [, w, d, lean] = at(y), s = (x - lean) / (w || 1)
-    return d * sqrt(max(0, 1 - s * s)) ** 0.8
-  }
-  part(22, rows.length - 1, (u, v) => {
-    const j = round(v * (rows.length - 1)), a = u * TAU
-    const [y, w, d, lean] = rows[j]
-    const x = lean + w * sp(sin(a), 0.85), z = d * sp(cos(a), 0.85)
-    // Fat over the back, thick at the haunch; marbling on the inner face.
-    const back = -cos(a) - 0.15 + 0.35 * sin(y * 23 + a * 2)
-    let c = mix(red, deep, noise(x, y * 0.6, z) * 1.2 + 0.25)
-    c = mix(c, fat, max(back * 2.5, (noise(x * 0.8, y * 1.3, z) - 0.45) * 2))
-    if (j < 3) c = mix(c, fat, 0.55)
-    return [x, y, z, c]
-  })
-  for (let k = 0; k < 6; k++) {
-    const y0 = -0.43 - 0.07 * k
-    const pts = [0, 1, 2, 3, 4, 5].map((i) => {
-      const t = i / 5, [, w, , lean] = at(y0)
-      const x = lean - w * 0.55 + w * 1.45 * t, y = y0 - 0.055 * t * t
-      return [x, y, face(x, y) - 0.004]
-    })
-    tube(part, pts, [0.002, 0.007, 0.008, 0.008, 0.006, 0.002], 6, mix(bone, red, 0.38 + 0.03 * k))
-  }
-  // The cut shank bone.
-  tube(part, [[0, 0.012, 0], [0, 0.008, 0], [0, -0.04, 0]], [0, 0.022, 0.02], 8, bone)
-})
-export const sideOfBeef = (b, x, y, z, o) => stamp(b, quarter, x, y, z, o)
-
-// A flitch: a flat side of pig. The face towards +z is streaked, the back is
-// rind. Origin at the middle of the top edge.
-const flitch = model((part) => {
-  const rind = lin(0x6a421f), fat = lin(0xc4a876), pink = lin(0x84483a), dark = lin(0x6b3529)
-  const width = (t) => 0.145 + 0.02 * sin(t * 3.4 + 0.4) + 0.008 * sin(t * 13) - 0.04 * max(0, 0.16 - t) / 0.16
-  const edge = (s, t) => [s * width(t) + 0.008 * sin(t * 6), -0.7 * t - (t === 1 ? 0.022 * sin(s * 4 + 1) : 0)]
-  // Back fat down one side, then the lean of the loin and the belly with a
-  // thin seam between, and a little fat again at the other edge.
-  const bands = [[0, rind], [0.05, rind], [0.07, fat], [0.23, fat], [0.27, pink], [0.36, dark], [0.46, pink], [0.55, pink], [0.57, fat], [0.6, fat], [0.62, pink], [0.72, dark], [0.86, pink], [0.89, fat], [0.96, fat], [1, rind]]
-  part(bands.length - 1, 10, (u, v) => {
-    const i = round(u * (bands.length - 1)), [at, c] = bands[i]
-    const s = at * 2 - 1 + (i && i < bands.length - 1 ? 0.09 * sin(v * 9 + at * 8) + 0.04 * sin(v * 23 + at * 21) : 0)
-    const [x, y] = edge(s, v)
-    const salt = 1 + 0.16 * noise(x, y * 0.5, at) - (v === 0 || v === 1 ? 0.35 : 0)
-    return [x, y, 0.036 - 0.012 * abs(at * 2 - 1) ** 4, dim(c, salt)]
-  })
-  part(6, 10, (u, v) => {
-    const [x, y] = edge(u * 2 - 1, v)
-    return [x, y, -0.036 + 0.01 * abs(u * 2 - 1) ** 4, dim(rind, 1 + 0.2 * noise(x, y, 0))]
-  })
-  // The edge all round, with a line of lean between the rind and the fat.
-  const round4 = [
-    ...Array.from({ length: 10 }, (_, i) => [-1, i / 10]),
-    ...Array.from({ length: 6 }, (_, i) => [i / 3 - 1, 1]),
-    ...Array.from({ length: 10 }, (_, i) => [1, 1 - i / 10]),
-    ...Array.from({ length: 6 }, (_, i) => [1 - i / 3, 0]),
-    [-1, 0],
-  ]
-  const depth = [[0.026, fat], [0.008, fat], [0.002, pink], [-0.012, pink], [-0.018, fat], [-0.026, rind]]
-  part(round4.length - 1, depth.length - 1, (u, v) => {
-    const i = round(u * (round4.length - 1)), [z, c] = depth[round(v * (depth.length - 1))]
-    const [s, t] = round4[i], [x, y] = edge(s, t)
-    return [x, y, z, dim(c, 1 + 0.12 * sin(i * 2.3))]
-  })
-  tube(part, [[-0.014, -0.02, 0.038], [-0.006, 0.035, 0], [0.008, 0.035, 0], [0.016, -0.02, 0.038]], [0.004, 0.004, 0.004, 0.004], 5, lin(0x9a7444))
-})
-export const baconFlitch = (b, x, y, z, o) => stamp(b, flitch, x, y, z, o)
+export { roastGoose } from './victuals/flesh.js'
+export { legOfMutton, sideOfBeef, baconFlitch } from './victuals/flesh.js'
 
 // ---- birds
 
-// A bird hung by its feet, origin between them. `plumage` takes the colour
-// of its skin or feathers; `trim` has its own colours.
-function fowl(goose, plucked) {
-  const s = goose ? 1.3 : 1
-  const neck = goose ? 0.34 : 0.16
-  const leg = lin(goose ? 0xc4722a : 0xb3934e), beak = lin(goose ? 0xd08130 : 0xbfa268), red = lin(0x8c2a20)
-  const low = -0.46 * s - neck
-  const plumage = model((part) => {
-    const rows = [[-0.14, 0], [-0.165, 0.38], [-0.21, 0.74], [-0.27, 0.96], [-0.33, 1], [-0.39, 0.88], [-0.44, 0.6], [-0.47, 0.3], [-0.48, 0]]
-    const shadeAt = (x, y, z) => dim(white, 1 + (plucked ? 0.07 : 0.16) * noise(x * 1.4, y * 1.4, z * 1.4) - 0.14 * max(0, -z / (0.09 * s)))
-    part(14, rows.length - 1, (u, v) => {
-      const [y, r] = rows[round(v * (rows.length - 1))], a = u * TAU
-      const x = 0.105 * s * r * sin(a), z = 0.088 * s * r * cos(a)
-      return [x, y * s, z, shadeAt(x, y, z)]
-    })
-    for (const d of [-1, 1]) {
-      // A thigh, then the wing lying along the side, shoulder lowest.
-      tube(part, [[d * 0.05 * s, -0.24 * s, 0], [d * 0.058 * s, -0.17 * s, 0.004], [d * 0.056 * s, -0.125 * s, 0]], [0.042 * s, 0.028 * s, 0.012 * s], 7, dim(white, 0.92))
-      const wing = [[d * 0.07 * s, -0.445 * s, 0.01], [d * 0.107 * s, -0.385 * s, 0.012], [d * 0.118 * s, -0.3 * s, 0.006], [d * 0.109 * s, -0.22 * s, -0.012], [d * 0.085 * s, -0.14 * s, -0.035]]
-      tube(part, wing, [0.012, 0.052 * s, 0.06 * s, 0.04 * s, 0.002], 8, (u, v) => dim(white, 0.9 + 0.08 * sin(u * TAU * 2 + v * 9)), 0.32)
-      if (!plucked)
-        for (const [at, wide, long] of [[-0.39, 0.048, 0.07], [-0.32, 0.056, 0.085], [-0.245, 0.042, 0.11]])
-          part(10, 2, (u, v) => {
-            const w = u * 2 - 1, tip = v * long * s * (1 + (round(u * 10) % 2 ? -0.28 : 0.08))
-            const y = at * s + tip + 0.018 * s * w * w
-            return [d * (0.126 - 0.02 * w * w - 0.016 * v * (at > -0.3 ? 1.6 : 0.5)) * s, y, w * wide * s + 0.004, dim(white, [0.62, 1.02, 0.74][round(v * 2)])]
-          })
-    }
-    // The tail, uppermost.
-    part(10, 2, (u, v) => {
-      const w = u * 2 - 1, spread = 0.02 + v * (plucked ? 0.014 : 0.06)
-      const y = -0.165 * s + v * s * (plucked ? 0.04 : 0.085) * (1 - 0.3 * w * w) * (round(u * 10) % 2 ? 0.82 : 1)
-      return [w * spread * s, y, -0.035 * s - 0.02 * v * s + 0.012 * w * w, dim(white, 0.95 - 0.25 * v)]
-    })
-    tube(part, [[0, -0.43 * s, 0], [0, -0.47 * s - neck * 0.25, -0.006], [0, -0.46 * s - neck * 0.6, 0], [0.008, low + 0.015, 0.018], [0.018, low - 0.02, 0.035]],
-      [0.044 * s, 0.025 * s, 0.018 * s, 0.019 * s, 0.022 * s], 9, (u, v) => dim(white, 0.94 + 0.08 * sin(v * 20)))
-    lump(part, [0.02, low - 0.033, 0.043], [0.028 * s, 0.033 * s, 0.033 * s], 10, 6, white)
-  })
-  const trim = model((part) => {
-    for (const d of [-1, 1]) {
-      tube(part, [[d * 0.056 * s, -0.135 * s, 0], [d * 0.046 * s, -0.075 * s, 0.002], [d * 0.033, -0.012, 0.002], [d * 0.036, 0.006, 0.004]], [0.012 * s, 0.009 * s, 0.009 * s, 0.006], 6, leg)
-      for (const [tx, tz] of [[-0.02, 0.03], [0.006, 0.042], [0.028, 0.02]])
-        tube(part, [[d * 0.034, -0.008, 0.002], [d * 0.034 + tx * 0.6 * s, 0.006, tz * 0.6 * s], [d * 0.034 + tx * s, -0.004, tz * s]], [0.006, 0.0045, 0.001], 4, leg)
-      lump(part, [0.02 + d * 0.026 * s, low - 0.03, 0.05], [0.004, 0.004, 0.004], 6, 4, lin(0x1c120c))
-    }
-    // The cord round both shanks.
-    tube(part, Array.from({ length: 13 }, (_, i) => [0.048 * cos(i / 12 * TAU), -0.028 + 0.004 * sin(i), 0.016 * sin(i / 12 * TAU)]), Array(13).fill(0.0045), 4, lin(0x9a7444))
-    tube(part, [[0, -0.028, 0], [0, 0.015, 0], [0, 0.052, 0]], [0.0045, 0.0045, 0.0045], 4, lin(0x9a7444))
-    const bill = goose ? 0.066 : 0.042
-    tube(part, [[0.022, low - 0.044, 0.062], [0.024, low - 0.06, 0.068 + bill * 0.45], [0.025, low - 0.072, 0.068 + bill]], [(goose ? 0.018 : 0.012), (goose ? 0.012 : 0.006), 0.001], 7, beak, goose ? 1 : 0.8)
-    if (goose) return
-    // Comb along the crown and wattles under the beak.
-    part(10, 1, (u, v) => {
-      const a = 0.25 + u * 1.9, tooth = round(u * 10) % 2 ? 1 : 0.5
-      const r = 0.031 + v * 0.02 * tooth * sin(PI * (0.1 + 0.8 * u))
-      return [0.021, low - 0.033 + r * sin(a), 0.043 + r * cos(a) * 1.05, red]
-    })
-    for (const d of [-1, 1]) lump(part, [0.022 + d * 0.008, low - 0.078, 0.064], [0.006, 0.02, 0.011], 7, 5, red)
-  })
-  return { plumage, trim }
-}
-const birds = {
-  fowl: [fowl(false, false), fowl(false, true)],
-  goose: [fowl(true, false), fowl(true, true)],
-}
-export function hungBird(b, x, y, z, color, goose, plucked, turn) {
-  const bird = birds[goose ? 'goose' : 'fowl'][plucked ? 1 : 0]
-  stamp(b, bird.plumage, x, y, z, { color, turn })
-  stamp(b, bird.trim, x, y, z, { turn })
-}
-
-// A plucked bird laid on its back, legs drawn towards +z. Origin on the board.
-const dressedBird = model((part) => {
-  const shadeAt = (x, y, z) => dim(white, 0.82 + 3 * max(0, y) + 0.08 * noise(x * 1.5, y, z * 1.5))
-  part(16, 10, (u, v) => {
-    const a = u * TAU, r = sin(PI * v) ** 0.65 * (1.06 - 0.22 * v)
-    const up = max(0, cos(a)), x = 0.1 * r * sin(a), y = 0.066 * r * cos(a) * (cos(a) > 0 ? 1.12 : 1), z = -0.14 + 0.27 * v
-    return [x, 0.068 + y - 0.008 * exp(-((sin(a) * 4) ** 2)) * up * r, z, shadeAt(x, y, z)]
-  })
-  for (const d of [-1, 1]) {
-    tube(part, [[d * 0.05, 0.075, 0.02], [d * 0.08, 0.085, 0.072], [d * 0.066, 0.095, 0.122], [d * 0.04, 0.088, 0.17], [d * 0.033, 0.084, 0.19]], [0.015, 0.038, 0.026, 0.012, 0.009], 8, dim(white, 0.95))
-    tube(part, [[d * 0.033, 0.084, 0.188], [d * 0.026, 0.078, 0.225], [d * 0.022, 0.068, 0.24]], [0.008, 0.007, 0], 6, [0.8, 0.62, 0.3])
-    tube(part, [[d * 0.07, 0.078, -0.1], [d * 0.104, 0.07, -0.05], [d * 0.108, 0.055, 0.005], [d * 0.088, 0.048, 0.045]], [0.012, 0.024, 0.016, 0.003], 7, dim(white, 0.9), 0.7)
-  }
-  tube(part, [[0, 0.06, -0.125], [0, 0.04, -0.162], [0.02, 0.022, -0.182]], [0.032, 0.018, 0.012], 7, dim(white, 0.9))
-})
-export const layBird = (b, x, y, z, color, turn) => stamp(b, dressedBird, x, y, z, { color, turn })
+export { hungBird, layBird } from './victuals/poultry.js'
 
 // ---- dairy
 
-// A pressed wheel with soft edges, a sunken top and the weave of its cloth.
-// `cut` leaves out a wedge facing +z.
-function wheel(cut) {
-  const rind = lin(0xc99f52), top = lin(0xd4b066), paste = lin(0xf0d992)
-  const rows = [[0, 0], [0, 0.86], [0.08, 0.965], [0.22, 1], [0.5, 1.025], [0.8, 1], [0.93, 0.965], [1, 0.87], [0.945, 0.55], [0.935, 0]]
-  const from = cut ? 0.42 : 0, sweep = TAU - 2 * from
-  return model((part) => {
-    const nu = 32
-    part(nu, rows.length - 1, (u, v) => {
-      const a = from + u * sweep, j = round(v * (rows.length - 1)), [h, r] = rows[j]
-      const weave = j > 6 ? 0.07 * (round(u * nu) % 2 ? 1 : -1) * (j % 2 ? 1 : -0.6) : 0
-      const c = j > 6 ? top : rind
-      return [r * sin(a), h, r * cos(a), dim(c, (j < 2 ? 0.75 : 1) + weave + 0.13 * noise(sin(a) * r * 0.2, h * 0.1, cos(a) * r * 0.2) - (j === 7 ? 0.16 : 0))]
-    })
-    if (!cut) return
-    for (const a of [from, TAU - from])
-      part(2, rows.length - 1, (u, v) => {
-        const j = round(v * (rows.length - 1)), [h, r] = rows[j], k = round(u * 2)
-        const y = j < 2 ? 0.02 * j : j > 7 ? rows[j][0] : h
-        const out = [0, 0.93, 1][k] * r
-        return [out * sin(a), y, out * cos(a), k === 2 ? rind : dim(paste, k ? 1 : 0.9)]
-      })
-  })
-}
-const whole = wheel(false), broached = wheel(true)
-export const cheeseWheel = (b, x, y, z, radius, high, k, turn, cut) =>
-  stamp(b, cut ? broached : whole, x, y, z, { sx: radius, sy: high, sz: radius, k, turn })
-
-// A block of butter with rounded edges, patted into ridges, one end cut.
-const block = model((part) => {
-  const butter = lin(0xecd278)
-  lump(part, [0, 0.045, 0], [0.1, 0.045, 0.065], 32, 16, (x, y) => dim(butter, y < -0.02 ? 0.82 : 1 + 0.05 * sin(x * 190) * (y > 0.02 ? 1 : 0)), {
-    e1: 0.3, e2: 0.22, bump: (x, y, z) => (y > 0.025 ? 0.025 * sin(x * 190) : 0) + 0.015 * noise(x, y, z),
-  })
-})
-export const butterBlock = (b, x, y, z, turn) => stamp(b, block, x, y, z, { turn })
+export { cheeseWheel, butterBlock } from './victuals/dairy.js'
 
 // ---- baskets, eggs and vessels
 
@@ -494,21 +171,13 @@ const litter = model((part) => {
     })
   }
 })
-// An egg lying along z, one end more pointed.
-const egg = model((part) => {
-  part(9, 6, (u, v) => {
-    const a = u * TAU, p = (v - 0.5) * PI, z = 0.036 * sin(p)
-    const r = 0.026 * cos(p) * (1 - 0.14 * sin(p))
-    return [r * sin(a), r * cos(a), z, dim(white, 0.86 + 0.14 * max(0, cos(a)))]
-  })
-})
+// The same baskets, woven for a close look.
+const woven = (b, x, y, z, bottom, top, high) => ware.weave(b, x, y, z, [bottom, bottom], [top, top], high, 0xa87c44, { stakes: 27, bow: 0.04 })
 export function eggsInStraw(b, x, y, z, colors) {
-  stamp(b, eggBasket, x, y, z)
+  if (b.near) woven(b, x, y, z, 0.19, 0.215, 0.1)
+  else stamp(b, eggBasket, x, y, z)
   stamp(b, litter, x, y, z)
-  colors.forEach((color, i) => {
-    const t = i * 2.4, d = 0.14 * sqrt(i / colors.length)
-    stamp(b, egg, x + cos(t) * d, y + 0.128 + 0.004 * sin(i * 2), z + sin(t) * d, { color, turn: [0.14 * sin(i * 3), t, 0] })
-  })
+  layEggs(b, x, y, z, colors)
 }
 
 // Carrots and parsnips lie along z, the cut leaf stalks at the -z end. Gerard
@@ -534,9 +203,19 @@ function taproot(parsnip) {
   })
 }
 const carrot = taproot(false), parsnip = taproot(true)
-export const rootCrop = (b, x, y, z, turn, pale, k = 1, size = 1) =>
+export function rootCrop(b, x, y, z, turn, pale, k = 1, size = 1) {
+  if (!b.near) return stamp(b, pale ? parsnip : carrot, x, y, z, { turn, k, size })
+  const was = b.near.fine
+  b.near.fine *= 0.2
   stamp(b, pale ? parsnip : carrot, x, y, z, { turn, k, size })
+  b.near.fine = was
+  // Earth in the creases and fine side roots, thickest towards the tip.
+  const t = typeof turn === 'number' ? turn : 0, along = (d) => [x + Math.sin(t) * d * size, y, z + Math.cos(t) * d * size]
+  ware.soil(b, ...along(0.01 + 0.04 * b.near.r()), 0.019 * size, 4, along(0.11))
+  if (b.near.some(0.15)) b.near.tell('Earth is still caught on the roots, and fine hairs trail from the tips.')
+}
 export function basketOfRoots(b, x, y, z, turn = 0) {
+  if (b.near) return woven(b, x, y, z, 0.26, 0.3, 0.15)
   stamp(b, rootBasket, x, y, z, { turn })
 }
 
@@ -561,7 +240,18 @@ const posy = model((part) => {
   }
   tube(part, Array.from({ length: 11 }, (_, i) => [0.018 * cos(i / 10 * TAU), 0.023 + 0.016 * sin(i / 10 * TAU), -0.062]), Array(11).fill(0.004), 4, lin(0x9a7444))
 })
-export const herbBunch = (b, x, y, z, turn, k) => stamp(b, posy, x, y, z, { turn, k })
+export function herbBunch(b, x, y, z, turn, k, form) {
+  if (!b.near) return stamp(b, posy, x, y, z, { turn, k })
+  const n = b.near.r, kinds = ware.herbKinds(form), kind = kinds[abs(round(x / 0.22)) % kinds.length]
+  const at = (u, v, w) => [x + u * cos(turn) + w * sin(turn), y + v, z - u * sin(turn) + w * cos(turn)]
+  ware.sprigs(b, kind, Array.from({ length: 7 }, (_, i) => {
+    const a = i * 2.4, d = 0.022 * sqrt((i + 0.5) / 7)
+    const X = d * sin(a), Y = 0.024 + d * cos(a) * 0.8
+    return [at(X * 1.4, Y, -0.125 - 0.012 * n()), at(X * 2.6 + 0.014 * (n() - 0.5), max(0.012, Y + (Y - 0.024) * 1.1), 0.055 + 0.045 * n())]
+  }))
+  ware.tie(b, at(0, 0.024, -0.064), [sin(turn), 0, cos(turn)], 0.017)
+  b.near.tell('Each bunch is tied near the cut ends with a few turns of rush.')
+}
 
 // The bed of soil and small roots under the ones on top.
 const bedding = model((part) => {
@@ -571,7 +261,15 @@ const bedding = model((part) => {
     return [r * sin(a), y, r * cos(a), dim(lin(0x6a4a2c), 0.8 + 0.3 * noise(a, r, 1))]
   })
 })
-export const rootBed = (b, x, y, z) => stamp(b, bedding, x, y, z)
+export function rootBed(b, x, y, z) {
+  if (!b.near) return stamp(b, bedding, x, y, z)
+  of(b, 'clay', () => stamp(b, bedding, x, y - 0.012, z))
+  // Dry earth and grit shaken off the roots.
+  for (let i = 0; i < 40; i++) {
+    const t = i * 2.4, d = 0.27 * sqrt((i + 0.5) / 40)
+    ware.soil(b, x + sin(t) * d, y + 0.11 + 0.055 * sqrt(1 - d / 0.285), z + cos(t) * d, 0.03, 6)
+  }
+}
 
 // A coopered measure: upright staves, two hoops and a thick lip. Origin at
 // its foot; 0.24 across the radius and 0.3 high.
@@ -610,9 +308,23 @@ function filling(high) {
 }
 const level = filling(0.008), heaped = filling(0.095)
 export function measure(b, x, y, z, color, heap) {
+  const was = b.near?.fine
+  if (b.near) b.near.fine *= 0.3
   stamp(b, stavesModel, x, y, z, { skin: 'wood' })
   stamp(b, hoops, x, y, z)
   stamp(b, heap ? heaped : level, x, y, z, { color })
+  if (!b.near) return
+  b.near.fine = was
+  const n = b.near.r, salt = color > 0xd8d8d0, high = heap ? 0.095 : 0.008
+  ware.pile(b, salt ? 'baysalt' : 'corn', x, z, 0.212, (q) => y + 0.296 + high * (1 - q ** 1.4), 1, 1.7)
+  // The nails through the hoops, and the City’s seal by the lip.
+  of(b, 'iron', () => {
+    for (let i = 0; i < 12; i++) for (const v of [0.045, 0.245]) b.ball(x + sin((i / 12) * TAU) * 0.255, y + v, z + cos((i / 12) * TAU) * 0.255, 0.009, 0.009, 0.009, 0x6a625a)
+  })
+  ware.facing(b, [x + 0.04, y + 0.15, z + 0.2425], 0.17, () => strokes(b, merchant(n), { size: 0.085, thick: 0.006, color: 0x2a180e }))
+  ware.facing(b, [x - 0.09, y + 0.275, z + 0.2215], -0.39, () => seal(b, 0.014, { lead: true, device: 1 }))
+  b.near.tell('A lead seal with a crown is fixed by the lip, and a mark is burnt into the side.')
+  ware.spill(b, salt ? 'baysalt' : 'corn', x + 0.05, y, z + 0.27, 0.09, 30, 1.2)
 }
 
 // ---- wool, sacks and hides
@@ -640,7 +352,84 @@ const fleeceModel = model((part) => {
   tube(part, band, band.map((_, i) => 0.02 + 0.004 * sin(i * 2.2)), 6, (u, v) => dim([1, 0.93, 0.79], 0.82 + 0.22 * sin(u * TAU * 2 + v * 80)))
   tube(part, [[0, 0.283, 0.03], [0.035, 0.32, 0.05], [0.07, 0.303, 0.085], [0.1, 0.27, 0.12]], [0.024, 0.02, 0.013, 0.003], 6, [1, 0.93, 0.79])
 })
-export const fleece = (b, x, y, z, color, turn) => stamp(b, fleeceModel, x, y, z, { color, turn })
+export const fleece = (b, x, y, z, color, turn) => (b.near ? b.local(x, y, z, turn, () => fineFleece(b, color)) : stamp(b, fleeceModel, x, y, z, { color, turn }))
+
+// A lock of wool from `at`, lying along `way` and lifting clear at the tip.
+function lock(b, at, way, out, long, thick, color) {
+  const n = b.near, bend = n.between(-0.5, 0.5), side = [way[1] * out[2] - way[2] * out[1], way[2] * out[0] - way[0] * out[2], way[0] * out[1] - way[1] * out[0]]
+  const wave = n.between(0, TAU)
+  pipe(b, path(7, (t) => {
+    const s = long * (bend * t * t + 0.09 * sin(t * 11 + wave)), up = thick * (0.15 + 1.1 * t * t)
+    return [0, 1, 2].map((k) => at[k] + way[k] * long * t + side[k] * s + out[k] * up)
+  }), (t) => thick * (0.5 + 1.5 * t * (1 - t)) * (1 - t ** 3) + 0.0008, color, 'base', 6)
+}
+// Seen closely, the roll is covered in its locks, which lie over each other
+// from the band outwards, and is bound with a rope twisted out of itself.
+function fineFleece(b, color) {
+  const n = b.near, seed = n.between(0, 90)
+  const chance = (i, j, k = 0) => abs(sin((i * 12.99 + j * 78.23 + k * 37.7 + seed) * 43.7) * 4375.5) % 1
+  const waist = (x) => 1 - 0.2 * exp(-(x * x) / 0.0022)
+  const skin = (t, p, up = 0) => {
+    const x = 0.265 * sp(sin(p), 0.6), w = waist(x) * (1 + 0.06 * noise(x * 0.3, sin(t) * 0.05, cos(t) * 0.05))
+    const c = cos(p) ** 0.55, y = (0.15 * w + up) * c * sin(t)
+    return [x + up * sin(p), y * (y < -0.09 ? 0.86 : 1) + 0.148, (0.19 * w + up) * c * cos(t)]
+  }
+  // How high the wool lies there, 0 to 1. A lock is wide at the root, and
+  // narrows and waves to a tip that lies on the next.
+  const row = 0.032
+  const locks = (t, p) => {
+    const along = (abs(p) / (PI / 2)) * 0.4, half = p < 0 ? 40 : 0
+    let best = 0.08
+    for (let i = floor(along / row) - 2; i <= along / row + 0.5; i++) {
+      if (i < 0) continue
+      const count = max(6, round((TAU * 0.172 * cos(min(1.45, (i * row * PI) / 0.8)) ** 0.55) / 0.036))
+      const turn = (t / TAU) * count + chance(i, half)
+      for (const j of [floor(turn), floor(turn) - 1, floor(turn) + 1]) {
+        const id = ((j % count) + count) % count, a = chance(i, id, half), c = chance(i, id, half + 1)
+        const q = (along / row - i - 0.8 * a) / (1.7 + 0.9 * c)
+        if (q < 0 || q > 1) continue
+        const across = turn - j - 0.5 - 0.5 * (c - 0.5) - (0.5 * (a - 0.5) * q + 0.13 * sin(q * 9 + c * 20)) * q
+        const wide = 0.72 * (1 - q ** 2.4) * (0.55 + 0.45 * min(1, q * 5)), side = across / (wide + 1e-4)
+        if (abs(side) > 1) continue
+        best = max(best, (0.34 + 0.55 * q + 0.16 * a) * sqrt(1 - side * side) ** 0.8 * (1 + 0.07 * sin(q * 42 + a * 9 + across * 6)))
+      }
+    }
+    return min(1.1, best)
+  }
+  const was = n.fine, fine = min(1, was)
+  n.fine = 0.01
+  const nu = round(214 * sqrt(fine)), nv = round(140 * sqrt(fine)), high = new Map()
+  const at = (u, v) => {
+    const key = round(u * nu) % nu * 1000 + round(v * nv)
+    if (!high.has(key)) high.set(key, locks(u * TAU, (v - 0.5) * PI * 0.998))
+    return high.get(key)
+  }
+  grid(b, nu, nv, (u, v) => skin(u * TAU, (v - 0.5) * PI * 0.998, 0.021 * at(u, v) - 0.012), color, 'base', { round: true, shade: (u, v) => 0.5 + 0.56 * at(u, v) })
+  // Two strands turned about each other.
+  for (const s of [0, PI]) pipe(b, path(130, (t) => {
+    const a = t * TAU, k = a * 13 + s
+    return [0.011 * sin(k), 0.148 + (0.126 + 0.011 * cos(k)) * sin(a), (0.158 + 0.011 * cos(k)) * cos(a)]
+  }), 0.0125, tone(color, 1.03), 'base', 9)
+  n.fine = was
+  n.tell('The locks are long and crimped, white at the tips and yellow with grease lower down.')
+  if (n.some(0.6)) {
+    of(b, 'straw', () => {
+      for (let i = 0; i < 7; i++) {
+        const t = n.between(0.4, 2), p = n.between(-0.9, 0.9), at = skin(t, p, 1.07)
+        pipe(b, [at, [at[0] + n.between(-0.03, 0.03), at[1] + n.between(0, 0.012), at[2] + n.between(-0.02, 0.02)]], 0.0009, 0xb89a52, 'base', 4)
+      }
+    })
+    n.tell('Bits of straw and a burr have come in with it from the field.')
+    const at = skin(1.05, 0.55, 1.06)
+    of(b, 'plain', () => {
+      b.ball(...at, 0.007, 0.007, 0.007, 0x7d6a3a, null, 8)
+      for (let i = 0; i < 40; i++) {
+        const h = n.between(-1, 1), a = n.between(0, TAU), q = sqrt(1 - h * h)
+        pipe(b, [at, [at[0] + 0.0105 * q * cos(a), at[1] + 0.0105 * h, at[2] + 0.0105 * q * sin(a)]], 0.0004, 0x8f7a45, 'base', 3)
+      }
+    })
+  }
+}
 
 // A woolpack: a long canvas bag stuffed tight, sewn along the top and ends,
 // its corners tied off into ears to lift it by. Origin at the ground.
@@ -668,7 +457,46 @@ const packModel = model((part) => {
       tube(part, [at(0.5), at(0.6)], [0.026, 0.026], 9, thread)
     }
 })
-export const woolpack = (b, x, y, z, color, turn) => stamp(b, packModel, x, y, z, { color, turn, skin: 'cloth' })
+export function woolpack(b, x, y, z, color, turn) {
+  stamp(b, packModel, x, y, z, { color, turn, skin: 'cloth' })
+  if (!b.near) return
+  const n = b.near
+  b.local(x, y, z, turn, () => {
+    // The long side, for what is painted and sewn on it.
+    const side = (X, Y, off = 0.002) => [X, Y, 0.36 * (1 + 0.028 * noise(X * 0.16, (Y - 0.35) * 0.2, 0.36 * 0.16) - 0.035 * exp(-(((abs(X) - 0.2) / 0.05) ** 2)) * max(0, noise((Y - 0.35) * 0.1, 0.036, X * 0.1) + 0.2)) + off]
+    const red = n.some(0.5), mark = red ? 0x8c3a24 : 0x2c2622, cx = n.between(-0.06, 0.06)
+    of(b, 'plain', () => {
+      const brush = (line, size, X, Y) => {
+        for (let i = 1; i < line.length; i++) pipe(b, path(6, (t) => side(X + size * (line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t), Y - size * (line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t), 0)), 0.0055, mark, 'base', 5)
+      }
+      for (const line of merchant(n.r)) brush(line, 0.27, cx, 0.37)
+      for (let i = 0; i < 4 + floor(n.between(0, 3)); i++) brush([[0, 0], [0.12, 1]], 0.06, 0.27 + i * 0.022, 0.22)
+    })
+    n.tell(`The owner’s mark is painted on the canvas in ${red ? 'red ochre' : 'black'}, with strokes for the number of the pack.`)
+    // Sewn down the side where two breadths of canvas meet.
+    of(b, 'cord', () => {
+      for (const X of [-0.31]) {
+        pipe(b, path(20, (t) => side(X, 0.11 + 0.48 * t, 0.001)), 0.0028, tone(color, 0.8), 'base', 5)
+        for (let i = 0; i < 24; i++) pipe(b, [side(X - 0.008, 0.115 + i * 0.02), side(X, 0.12 + i * 0.02, 0.0045), side(X + 0.008, 0.125 + i * 0.02)], 0.0014, 0x6d5434, 'base', 4)
+      }
+    })
+    // Wool drawn out through a slit, for a buyer to try.
+    if (n.some(0.7)) {
+      const X = n.between(0.1, 0.2), Y = 0.55
+      of(b, 'fleece', () => {
+        const was = n.fine
+        n.fine = 0.01
+        for (let i = 0; i < 30; i++) lock(b, side(X + n.between(-0.035, 0.035), Y + n.between(-0.006, 0.006), -0.006), [n.between(-0.5, 0.5), -n.between(0.2, 0.9), n.between(0.15, 0.6)], [0, 0.3, 0.95], n.between(0.03, 0.065), n.between(0.005, 0.009), tone(0xeadcb8, n.between(0.88, 1.08)))
+        n.fine = was
+      })
+      n.tell('Someone has cut a slit and drawn out a lock to try the wool.')
+    }
+    // The seal of the staple, on the tie of one ear.
+    const ear = [0.485, 0.665, 0.29]
+    of(b, 'cord', () => pipe(b, [ear, [0.5, 0.64, 0.335], [0.497, 0.59, 0.352]], 0.0018, 0x8d6c46, 'base', 5))
+    on(b, [0.497, 0.572, 0.356], [0, 0, 1], 0, () => seal(b, 0.019, { lead: true, device: 1 }))
+  })
+}
 
 // A full sack, unit high and 0.26 across the radius: slumped, creased and
 // either tied at the neck or rolled down on what is in it.
@@ -716,9 +544,37 @@ const contents = model((part) => {
 })
 export function fullSack(b, x, z, width, high, color, turn, fill, cord) {
   const size = { sx: width / 0.26, sz: width / 0.26, sy: high, turn }
+  const was = b.near?.fine
+  if (b.near) b.near.fine *= 0.3
   stamp(b, fill == null ? tied : slack, x, 0, z, { ...size, color, skin: 'cloth' })
   if (fill == null) stamp(b, tie, x, 0, z, { ...size, color: cord })
   else stamp(b, contents, x, 0, z, { ...size, color: fill })
+  if (!b.near) return
+  b.near.fine = was
+  const n = b.near, onions = n.kind === 'onionsack'
+  // A point on the cloth, a round from the front and v of the way up.
+  const open = fill != null
+  const rows = [[0, 0.86], [0.08, 1.02], [0.26, 1.06], [0.45, 0.99], [0.62, open ? 0.9 : 0.87], [0.76, open ? 0.87 : 0.68], [0.85, open ? 0.9 : 0.44]]
+  const face = (a, v) => {
+    let i = 1
+    while (i < rows.length - 1 && rows[i][0] < v) i++
+    const [h0, q0] = rows[i - 1], [h1, q1] = rows[i], m = a - turn, neck = !open && v > 0.6 ? min(1, (v - 0.6) / 0.25) : 0
+    const fold = 0.055 * sin(m * 3 + v * 7) * sin(PI * min(1, v * 1.1)) + 0.14 * neck * sin(m * 7 + v * 3) + 0.035 * sin(m * 5 - v * 13)
+    const q = width * (q0 + (q1 - q0) * min(1, max(0, (v - h0) / (h1 - h0)))) * (1 + fold) + 0.006
+    return [[x + sin(a) * q, v * high, z + cos(a) * q], [sin(a), 0, cos(a)]]
+  }
+  if (open) {
+    const top = (q) => high * (0.836 + 0.085 * (1 - q * q))
+    const what = onions ? 'onions' : n.kind === 'baysalt' ? 'baysalt' : (fill >> 16) < 0xe0 ? 'corn' : 'meal'
+    if (onions) {
+      for (let i = 0; i < 14; i++) {
+        const a = i * 2.4, d = sqrt((i + 0.4) / 14) * width * 0.72
+        ware.onion(b, x + sin(a) * d, top(d / width) - 0.02, z + cos(a) * d, 1.1 + 0.3 * n.r(), tone(fill, 0.8 + 0.4 * n.r()), { turn: n.r() * 6, peel: i % 5 === 0 })
+      }
+      n.tell('The onions still have their dry roots and papery coats.')
+    } else ware.pile(b, what, x, z, width * 0.86, top, 1, what === 'meal' ? 1.8 : 1.6)
+  }
+  ware.sackThings(b, open && !onions ? (fill >> 16) < 0xe0 ? 'corn' : n.kind === 'baysalt' ? 'baysalt' : 'meal' : null, x, 0, z, width, high, face, color)
 }
 
 // A dressed hide laid on the board, the grain side up, and hanging over its front edge.
@@ -756,30 +612,7 @@ export const drapedHide = (b, x, y, z, color, i) => stamp(b, hides[i % 3], x, y,
 
 // ---- coop
 
-// A sitting hen, facing +z. `plumage` takes its colour.
-const hen = {
-  plumage: model((part) => {
-    lump(part, [0, 0.1, -0.01], [0.085, 0.085, 0.12], 12, 8, (x, y, z) => dim(white, 0.9 + 1.4 * y + 0.12 * noise(x, y, z)), {
-      bump: (x, y, z) => (z < 0 ? max(0, y) * -z * 18 : 0),
-    })
-    tube(part, [[0, 0.13, 0.06], [0, 0.19, 0.095], [0, 0.232, 0.108]], [0.05, 0.03, 0.026], 8, white)
-    lump(part, [0, 0.24, 0.112], [0.027, 0.028, 0.032], 8, 5, white)
-    part(8, 2, (u, v) => {
-      const w = u * 2 - 1, spread = v * 0.045
-      return [w * spread, 0.14 + v * 0.11 * (1 - 0.3 * w * w), -0.1 - v * 0.045, dim(white, 0.85 - 0.25 * v)]
-    })
-  }),
-  trim: model((part) => {
-    tube(part, [[0, 0.238, 0.14], [0, 0.23, 0.158], [0, 0.222, 0.17]], [0.01, 0.005, 0], 6, lin(0xbf9a58))
-    part(8, 1, (u, v) => [0, 0.262 + v * (round(u * 8) % 2 ? 0.026 : 0.008), 0.088 + 0.048 * u, lin(0x8c2a20)])
-    lump(part, [0, 0.212, 0.138], [0.006, 0.013, 0.007], 6, 4, lin(0x8c2a20))
-    for (const d of [-1, 1]) lump(part, [d * 0.026, 0.247, 0.124], [0.0045, 0.0045, 0.0045], 6, 4, lin(0x1c120c))
-  }),
-}
-export function sittingHen(b, x, y, z, color, turn) {
-  stamp(b, hen.plumage, x, y, z, { color, turn })
-  stamp(b, hen.trim, x, y, z, { turn })
-}
+export { sittingHen } from './victuals/poultry.js'
 
 // A crate of laths on a board floor, 0.9 by 0.55 by 0.6, open to the eye
 // between them. Origin at the ground, middle.

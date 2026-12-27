@@ -1,6 +1,8 @@
 // Street furniture in metres. The cart handles and counter face local +Z.
 // Everything bakes into the surrounding street's ordinary Frame materials.
+import { foldedCloth, boltCloth, hungCloth } from './cloth-near.js'
 import { turned, pitcher, beaker } from './turnery.js'
+import { wheel as fineWheel } from '../things/fine/draw.js'
 import { orchard, cole, turnips } from './produce.js'
 export { fish } from './produce.js'
 import { fabric } from './line-cloth.js'
@@ -10,6 +12,8 @@ import { tint } from '../players/geometry.js'
 import { mark } from '../things/labels.js'
 import { stock, dealing } from '../things/stock.js'
 import { foods, wares } from '../things/catalogue.js'
+
+import * as ware from '../things/fine/grocery.js'
 
 const { sin, cos, PI, floor } = Math
 const sides = [-1, 1]
@@ -278,6 +282,8 @@ function greengrocer(b, r) {
 // selvedge where the two edges overlap. Keep the end returns on the same
 // cloth batch as the counter.
 export function foldedWool(b, x, y, z, w, h, d, color) {
+  // Close to, the same folded length as in the shop windows, in the same place.
+  if (b.near) return foldedCloth({ b, r: b.near.r, trade: 'Draper' }, x, y - h / 2, z, w, h, d, color)
   b.box(x, y, z - h * 0.27, w, h, d - 0.54 * h, color, null, 'cloth')
   const edge = (k, t) => [x + k * w / 2, y + 0.5 * h * cos(t * PI),
     z + d / 2 - h * 0.535 + h * 0.5 * sin(t * PI)]
@@ -294,6 +300,7 @@ function drape(b, x, y, low, c) {
     const fold = sin(PI * (u * 3 + t * 0.22)) * 0.037
     return [x + (u - 0.5) * (0.353 - 0.018 * t), y - (y - low - fold * 0.42) * t, lip + 0.007 + (0.044 + fold) * t]
   }
+  if (b.near) return hungCloth({ b, trade: 'Draper' }, at, y, c, 0xe8b258)
   b.face([x - 0.176, y, 0.003], [x + 0.176, y, 0.003], at(1, 0), at(0, 0), c, 'cloth')
   const edge = [0, 0.36, 0.694, 0.722, 0.831, 0.91, 0.953, 1]
   for (let j = 0; j < 8; j++) {
@@ -326,6 +333,7 @@ function mercer(b, dye, r) {
     const h = 0.75 + r() * 0.26
     const roll = pick(r, dyes)
     stock(b, 'bolt', () => {
+      if (b.near) return boltCloth({ b, r: b.near.r, trade: 'Draper' }, x, y, 0.198, h, 0.132, roll, 0, { flat: 1 })
       b.cyl(x, y + h / 2, 0.198, 0.132, 0.132, h, roll, 12, null, 'cloth')
       b.cyl(x, y + h, 0.198, 0.049, 0.049, 0.025, oak, 8, null, 'wood')
       // A short overlap at the outside edge and two ties hold the bolt.
@@ -408,7 +416,8 @@ export function quayWares(b, x, w, fruit, seed) {
           b.lathe(at, 0.868, 0.78, [[0, a * 0.77], [0.089, a], [h - 0.073, a * 0.942],
             [h - 0.044, a * 1.043], [h, a], [h, a * 0.87], [h - 0.042, a * 0.83]], 0xd6b081, 12, 1.18, 0.119)
           b.cyl(at, 0.856 + h, 0.78, a * 0.801, a * 0.8, 0.043, dir > 0 ? 0x42251c : 0x94602c, 10)
-          for (let i = 0; i < 23; i++) {
+          if (b.near) ware.pile(b, dir > 0 ? 'pepper' : 'ginger', at, 0.78, a * 0.82, (q) => 0.884 + h - a * 0.3 * q * q, 1, 1.3)
+          else for (let i = 0; i < 23; i++) {
             const phase = i * 2.4, d = a * 0.15 * Math.sqrt(i)
             b.oval(at + sin(phase) * d, 0.893 + h - d * 0.118, 0.78 + cos(phase) * d,
               0.032, 0.026, dir > 0 ? 0.031 : 0.063, dir > 0 ? 0x573727 : 0xe8ad59, [0, phase, 0])
@@ -446,26 +455,43 @@ export function balance(b, x, y, z) {
       const a = j * PI * 2 / 3
       b.rod([u, h, z], [u + 0.153 * sin(a), h - 0.308, z + 0.153 * cos(a)], 0.0035, thread, 4)
     }
-    turned(b, u, h - 0.361, z, pan, brass, 'metal', 14)
+    if (b.near) fineWheel(b, u, h - 0.361, z, pan, brass, 'metal', 1, 1, 1, null, 36)
+    else turned(b, u, h - 0.361, z, pan, brass, 'metal', 14)
+  }
+  if (!b.near) return
+  if (b.near.some(0.7)) {
+    b.cyl(x - 0.261, y - 0.537, z, 0.034, 0.041, 0.044, 0x8b8a85, 20, null, 'metal')
+    b.cyl(x - 0.261, y - 0.51, z, 0.009, 0.012, 0.012, 0x8b8a85, 10, null, 'metal')
+    b.near.tell('A lead weight has been left in one pan.')
   }
 }
 
 export function garland(b, x, y, z, seed, clock) {
-  const r = random(seed)
   const end = [x, y - 0.147, z]
   b.rod([x, y, z], end, 0.008, hemp, 4)
-  mark(b, x, y - 0.334, z, 0.17, foods.herbs)
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.4, d = 0.03 + 0.127 * r()
-    const h = 0.173 + r() * 0.198, u = sin(a), v = cos(a)
-    const at = (t, w) => [x + u * d * t + w * v, end[1] - h * t, z + v * d * t - w * u]
-    const c = pick(r, [0x71822f, 0x98ae52, 0x596831, 0x678849])
-    fabric(b, [at(1, 0), at(0.67, 0.032), at(0.13, 0.001), end], c, 0, 0.04, h * 0.43, 0,
-      [0.59, 1.22, 0.82, 0.42], clock)
-    fabric(b, [at(0.67, -0.032), at(1, 0), end, at(0.13, -0.001)], c, 0, 0.04, h * 0.43, 0,
-      [0.85, 0.5, 0.45, 0.83], clock)
-  }
-  b.cyl(x, end[1] - 0.01, z, 0.046, 0.045, 0.024, 0xad5530, 7)
+  const form = ware.herbForms[seed & 3]
+  stock(b, 'herbs', () => {
+    const r = random(seed), sprays = []
+    for (let i = 0; i < 18; i++) {
+      const a = i * 2.4, d = 0.03 + 0.127 * r()
+      const h = 0.173 + r() * 0.198, u = sin(a), v = cos(a)
+      const at = (t, w) => [x + u * d * t + w * v, end[1] - h * t, z + v * d * t - w * u]
+      const c = pick(r, [0x71822f, 0x98ae52, 0x596831, 0x678849])
+      // Close to, sprigs with their own leaves hang where the blades did.
+      if (b.near) { sprays.push([end, at(0.95, 0)]); continue }
+      fabric(b, [at(1, 0), at(0.67, 0.032), at(0.13, 0.001), end], c, 0, 0.04, h * 0.43, 0,
+        [0.59, 1.22, 0.82, 0.42], clock)
+      fabric(b, [at(0.67, -0.032), at(1, 0), end, at(0.13, -0.001)], c, 0, 0.04, h * 0.43, 0,
+        [0.85, 0.5, 0.45, 0.83], clock)
+    }
+    if (b.near) {
+      const kinds = ware.herbKinds(form)
+      kinds.forEach((kind, k) => ware.sprigs(b, kind, sprays.filter((_, i) => i % kinds.length === k)))
+      ware.tie(b, [x, end[1] - 0.014, z], [0, 1, 0], 0.02)
+      b.near.tell('The stalks are tied together with a few turns of rush.')
+    }
+    b.cyl(x, end[1] - 0.01, z, 0.046, 0.045, 0.024, 0xad5530, 7)
+  }, { form })
 }
 
 // A bush of ivy over the serving ledge. The sill and both brackets sit

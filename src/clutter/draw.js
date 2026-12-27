@@ -20,13 +20,16 @@ const soon = 58, near = 46, far = 54, gone = 120
 // Draw one square's fixed pieces into a frame, whose own numbers are the
 // ground's. Timber is the common case.
 export function stand(b, ground, square) {
-  const box = b.box
+  const had = Object.hasOwn(b, 'box'), box = b.box
   b.box = (x, y, z, w, h, d, k, t, s = 'wood', uv) => box.call(b, x, y, z, w, h, d, k, t, s, uv)
   for (const q of square.put) {
     const y = q.level ?? ground.lie(q.x + sin(q.a) * 0.4, q.z + cos(q.a) * 0.4)[0]
     b.local(q.x, y, q.z, q.a, () => q.draw(b, 0, rng(floor(q.x * 131 + q.z * 977) >>> 0)))
   }
-  b.box = box
+  // Leave no box of the frame’s own behind, or nothing drawn in it can be
+  // looked at closely (things/fine/draw.js).
+  if (had) b.box = box
+  else delete b.box
 }
 // A few straws or an end of rope are not worth a drawing call apiece: draw
 // what little was made of one material with the plain one.

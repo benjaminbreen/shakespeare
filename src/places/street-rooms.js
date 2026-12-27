@@ -13,7 +13,10 @@ import { carving, field } from './joinery.js'
 import { plate } from './plate.js'
 import { orchard } from './produce.js'
 import { scales, splitLoaf, standingCup } from './turnery.js'
+import { stoneTray } from './silver.js'
+import { foldedLetter } from './stationery.js'
 import { panel } from './house-cloth.js'
+import { foldedCloth } from './cloth-near.js'
 import { newTrades, shelfPiece, counterPiece } from './trade-goods.js'
 
 const { PI, sin, cos, min, max, floor, abs } = Math
@@ -351,22 +354,21 @@ function home(m) {
 }
 
 function letter({ box, b, band }) {
-  box(0, 0.002, 0.064, 0.337, 0.004, 0.218, cream, 'base')
-  panel(b, 11, [[-0.168,0.005,-0.045],[0.168,0.005,-0.045],[0.168,0.005,0.173],[-0.168,0.005,0.173]])
-  box(-0.07, 0.009, 0.132, 0.179, 0.009, 0.097, 0xf6d79e, 'base', [0, -0.156, 0])
-  band(-0.07, 0.016, 0.132, 0.024, 0.008, red)
-  band(-0.07, 0.021, 0.132, 0.017, 0.002, 0x731f18)
-  b.lathe(0.172, 0, -0.132, [[0, 0.057], [0.071, 0.048], [0.083, 0.027], [0.094, 0.029], [0.094, 0.02]], ink)
-  b.rod([0.171, 0.008, 0.148], [0.261, 0.025, -0.159], 0.003, ash, 5)
-  for (let i = 0; i < 16; i++) {
-    const u = i / 16, x = 0.202 + u * 0.059, z = 0.042 - u * 0.201
-    const d = 0.028 * sin(PI * u)
-    b.rod([x - d, 0.015 + u * 0.01, z - 0.036], [x, 0.015 + u * 0.01, z], 0.0061, cream, 4)
-    b.rod([x + d, 0.015 + u * 0.01, z - 0.029], [x, 0.015 + u * 0.01, z], 0.0058, cream, 4)
-  }
-  mark(b, 0.218, 0.025, 0, 0.08, wares.quill)
-  mark(b, 0.17, 0.05, -0.132, 0.058, wares.ink)
-  mark(b, 0, 0.01, 0.065, 0.148, wares.paper)
+  sell(b, 'letter', () => {
+    box(0, 0.002, 0.064, 0.337, 0.004, 0.218, cream, 'base')
+    panel(b, 11, [[-0.168,0.005,-0.045],[0.168,0.005,-0.045],[0.168,0.005,0.173],[-0.168,0.005,0.173]])
+    foldedLetter(b, -0.07, 0.005, 0.122, -0.156)
+  })
+  sell(b, 'inkpot', () => b.lathe(0.172, 0, -0.132, [[0, 0.057], [0.071, 0.048], [0.083, 0.027], [0.094, 0.029], [0.094, 0.02]], ink))
+  sell(b, 'quill', () => {
+    b.rod([0.171, 0.008, 0.148], [0.261, 0.025, -0.159], 0.003, ash, 5)
+    for (let i = 0; i < 16; i++) {
+      const u = i / 16, x = 0.202 + u * 0.059, z = 0.042 - u * 0.201
+      const d = 0.028 * sin(PI * u)
+      b.rod([x - d, 0.015 + u * 0.01, z - 0.036], [x, 0.015 + u * 0.01, z], 0.0061, cream, 4)
+      b.rod([x + d, 0.015 + u * 0.01, z - 0.029], [x, 0.015 + u * 0.01, z], 0.0058, cream, 4)
+    }
+  })
 }
 
 function shop(m) {
@@ -489,6 +491,7 @@ function spine(m, x, y, z, w, h, color) {
 
 const fold = (m, x, y, z, w, color) => sell(m.b, 'piece', () => length(m, x, y, z, w, color), { color })
 function length({ box, b }, x, y, z, w, color) {
+  if (b.near) return foldedCloth({ b, r: b.near.r, trade: 'Draper' }, x, y, z + 0.019, w, 0.082, 0.344, color, { tapes: both.map((s) => x + s * (w / 2 - 0.041) - x) })
   box(x, y + 0.041, z, w, 0.082, 0.306, color, 'cloth')
   b.cyl(x, y + 0.041, z + 0.15, 0.041, 0.041, w, color, 8, [0, 0, PI / 2], 'cloth')
   for (const s of both) box(x + s * (w / 2 - 0.041), y + 0.041, z, 0.014, 0.087, 0.397, cream, 'cloth')
@@ -608,18 +611,7 @@ function display(m) {
     case 'goldsmith': {
       sell(b, 'scales', () => scales(m))
       // A tray of loose stones and a short strand of pearls.
-      b.local(-s * 0.546, 0, 0.058, 0.103, () => sell(b, 'jewels', () => {
-        box(0, 0.016, 0, 0.267, 0.033, 0.34, brass, 'metal')
-        box(0, 0.034, 0, 0.246, 0.009, 0.319, 0x5d1e2b, 'cloth')
-        for (let i = 0; i < 22; i++) {
-          const t = i * PI * 2 / 22
-          b.ball(0.079 * cos(t), 0.051, 0.104 * sin(t), 0.024, 0.024, 0.024, cream, null, 6)
-        }
-        for (const j of [-1, 0, 1]) {
-          b.cyl(0, 0.044, j * 0.052, 0.026, 0.024, 0.014, gold, 8, null, 'metal')
-          b.oval(0, 0.055, j * 0.052, 0.031, 0.019, 0.041, j === 0 ? 0xa72135 : 0x047460)
-        }
-      }))
+      b.local(-s * 0.546, 0, 0.058, 0.103, () => sell(b, 'jewels', () => stoneTray(m)))
       goblet(m, s * 0.555, 0, 0.145, gold, false, () => {
         for (let i = 0; i < 8; i++)
           b.oval(s * 0.555 + 0.088 * cos(i * PI / 4), 0.17, 0.145 + 0.088 * sin(i * PI / 4),

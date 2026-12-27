@@ -7,15 +7,24 @@
 // street, z = 0 the face of the wall.
 import { Vector3 } from 'three'
 import { rng } from '../motion.js'
-import { TAU, tone, grid, soft, revolve, tube, ring, path, tipped, glove, heap } from './shapes.js'
+import { TAU, tone, grid, soft, revolve, tube, ring, path, tipped, glove, gloveTie, heap } from './shapes.js'
 import { turned, scales, splitLoaf } from './turnery.js'
+import { brownLoaf, manchetLoaf } from './victuals/bread.js'
+import { coarser } from './victuals/kit.js'
 import { balance } from './goods.js'
 import { plate } from './plate.js'
+import { quires, goose, inkhorn as inkpot, pounce, parchmentBond, writingSlope, ledgerFittings } from './stationery.js'
+import { penknife } from './ironware.js'
+import { silverSpoon, goldChain, ringRoll } from './silver.js'
+import { jug, bottle, chafing, pipkin, pile, dish, greens, browns } from './earthenware.js'
 import { orchard } from './produce.js'
 import { panel as print } from './house-cloth.js'
 import { unmark } from '../things/labels.js'
 import { stock, each, dealing } from '../things/stock.js'
 import { printed, unbound, bill, ballad } from '../things/books.js'
+import { of, on, stitches, cord, tassel, strokes, tally, merchant, strip, scatter, fly, wasp, sewn, seal } from '../things/fine/details.js'
+import * as ware from '../things/fine/grocery.js'
+import { onCloth, clothStuff, foldedCloth, boltCloth } from './cloth-near.js'
 
 const { sin, cos, abs, floor, ceil, round, min, max, sqrt, hypot, PI } = Math
 const pick = (r, a) => a[floor(r() * a.length)]
@@ -43,15 +52,29 @@ function bays(c, typical, keep = c.full, l = c.l, h = c.h) {
   const edge = min(0.17, typical * 0.45)
   // A very wide front is not stocked any fuller, only spread further.
   const n = max(1, floor(min(wide, 2.25) / typical + r() * 0.5))
-  const sizes = Array.from({ length: n }, () => 0.7 + 0.6 * r())
-  const total = sizes.reduce((a, s) => a + s, 0)
-  let x = l + 0.03
-  const all = sizes.map((s, i) => {
-    const w = (s / total) * wide
-    const out = { x: max(l + edge, min(h - edge, x + w / 2)), w, i }
-    x += w
-    return out
-  })
+  // They are set out between the posts of the window, not behind them, unless
+  // they are too wide for that.
+  const all = [], posts = (c.posts || []).filter((x) => x > l + 0.12 && x < h - 0.12)
+  const ends = [l + 0.03, ...(typical < (wide / (posts.length + 1)) * 1.1 ? posts : []), h - 0.03]
+  for (let k = 1; k < ends.length; k++) {
+    const from = ends[k - 1], to = ends[k], till = (x) => round((n * (x - ends[0])) / wide)
+    const sizes = Array.from({ length: till(to) - till(from) }, () => 0.7 + 0.6 * r())
+    const total = sizes.reduce((a, s) => a + s, 0)
+    let x = from
+    for (const s of sizes) {
+      const w = (s / total) * (to - from)
+      all.push({ x: max(from - 0.03 + edge, min(to + 0.03 - edge, x + w / 2)), w, i: all.length })
+      x += w
+    }
+  }
+  // A wide place with a post before it is cut down to its larger side.
+  if (ends.length === 2) for (const q of all) for (const X of posts) {
+    const from = q.x - q.w / 2, to = q.x + q.w / 2
+    if (X <= from || X >= to) continue
+    const [a, z] = X - from > to - X ? [from, X] : [X, to]
+    q.x = (a + z) / 2
+    q.w = z - a
+  }
   const kept = all.filter(() => r() < keep * c.thin)
   return kept.length ? kept : [pick(r, all)]
 }
@@ -78,43 +101,17 @@ function lath(c, t, x0 = c.l + 0.04, x1 = c.h - 0.04) {
   if (!c.rail) c.b.box((x0 + x1) / 2, t.top + 0.012, t.z - 0.02, x1 - x0, 0.026, 0.02, oak, null, 'wood')
 }
 
+// Large things with much on them are cut less finely, to keep them light.
+const lightly = (k, draw) => (c, ...a) => {
+  const near = c.b.near, was = near?.fine
+  if (near) near.fine *= k
+  draw(c, ...a)
+  if (near) near.fine = was
+}
+
 // ---- cloth
 
-// Folded cloth, one skin: each fold shows round at the front, and the top
-// settles a little between its edges.
-const folded = each((c) => ({ Broker: 'oldcloth', Weaver: 'web' })[c.trade] || 'piece', (c, x, y, z, w, h, d, color, { layers = 2, turn = 0, skin = 'cloth' } = {}) => {
-  const { b, r } = c
-  layers = max(2, min(5, round(h / 0.024)))
-  const t = h / layers, phase = r() * 6
-  const section = [[0.002, -0.5], [0, 0.34]]
-  for (let k = 0; k < layers; k++) {
-    const stick = (r() - 0.5) * 0.04
-    section.push([k * t + t * 0.14, 0.45 + stick], [k * t + t * 0.5, 0.5 + stick], [k * t + t * 0.86, 0.45 + stick])
-    if (k < layers - 1) section.push([(k + 1) * t, 0.36])
-  }
-  section.push([h, 0.34], [h * 1.02, 0], [h, -0.45], [h * 0.6, -0.5], [0.002, -0.5])
-  const across = [-0.5, -0.5, -0.47, -0.25, 0, 0.25, 0.47, 0.5, 0.5]
-  const ca = cos(turn), sa = sin(turn)
-  grid(b, across.length - 1, section.length - 1, (u, v) => {
-    const i = round(u * (across.length - 1))
-    let [Y, Z] = section[round(v * (section.length - 1))]
-    Z *= d
-    // The outermost column closes the end.
-    if (i === 0 || i === across.length - 1) {
-      Y = h * 0.5 + (Y - h * 0.5) * 0.25
-      Z *= 0.86
-    } else if (abs(across[i]) > 0.48) Y = h * 0.5 + (Y - h * 0.5) * 0.84
-    const X = across[i] * w
-    const sag = Y / h * 0.008 * (sin(X * 17 + phase) + sin(Z * 23 + phase * 2) - 1)
-    return [x + X * ca + Z * sa, y + max(0.001, Y + sag), z - X * sa + Z * ca]
-  }, color, skin, {
-    size: [w, d * 2],
-    shade: (u, v) => {
-      const [Y, Z] = section[round(v * (section.length - 1))]
-      return Z > 0.33 && Z < 0.4 && Y > 0 && Y < h ? 0.62 : 0.94 + 0.12 * (Y / h)
-    },
-  })
-})
+const folded = each((c) => ({ Broker: 'oldcloth', Weaver: 'web' })[c.trade] || 'piece', foldedCloth)
 // A length laid on the board and let fall over its front edge.
 const over = each((c) => (c.trade === 'Broker' ? 'oldcloth' : 'hung'), (c, x, w, color, { from = 0.32, drop = between(c.r, 0.16, 0.42), stripe, y = c.low } = {}) => {
   const { b, r, lip } = c
@@ -122,8 +119,9 @@ const over = each((c) => (c.trade === 'Broker' ? 'oldcloth' : 'hung'), (c, x, w,
   const flat = lip - z0, turn = 0.05, total = flat + turn + drop
   // Three rows on the board, five round the edge and the rest falling.
   const along = (j) => j < 3 ? (flat * j) / 3 : j < 8 ? flat + (turn * (j - 3)) / 4 : flat + turn + (drop * (j - 7)) / 8
-  grid(b, 12, 15, (u, v) => {
-    const s = along(round(v * 15))
+  const rows = b.near ? 36 : 15, step = (v) => (b.near ? v * total : along(round(v * 15)))
+  const cloth = (u, v) => {
+    const s = step(v)
     const fall = max(0, s - flat - turn) / drop
     const wave = sin(u * folds * TAU + phase)
     const gather = 1 - 0.16 * fall * (1 - fall * 0.5)
@@ -135,20 +133,36 @@ const over = each((c) => (c.trade === 'Broker' ? 'oldcloth' : 'hung'), (c, x, w,
     }
     const hem = fall * 0.028 * sin(u * 7 + phase)
     return [X, y - 0.02 - fall * (drop - 0.02) + hem, lip + 0.034 + (0.032 + 0.026 * wave) * sqrt(fall)]
-  }, color, 'cloth', {
+  }
+  of(b, b.near ? clothStuff(c) : b.stuff, () => grid(b, 12, rows, cloth, color, 'cloth', {
     size: [w, total],
     shade: (u, v) => {
-      const fall = max(0, along(round(v * 15)) - flat - turn) / drop
-      const band = stripe && round(v * 15) === 13
+      const fall = max(0, step(v) - flat - turn) / drop
+      const band = stripe && (b.near ? abs(step(v) - flat - turn - drop * 0.75) < drop / 18 : round(v * 15) === 13)
       return (band ? 1.7 : 1) * (0.94 + 0.2 * fall * sin(u * folds * TAU + phase))
     },
-  })
+  }))
+  if (!b.near) return
+  const top = (X, f) => {
+    const s = max(0, min(flat, (f + 0.5) * flat))
+    return [x + X, y + 0.012 + 0.007 * sin((X / w + 0.5) * folds * TAU + phase) * (s / (flat || 1)), z0 + s]
+  }
+  const front = (X, k) => {
+    const u = X / w + 0.5, wave = sin(u * folds * TAU + phase), fall = max(0.02, min(1, 1 - k))
+    return [x + X * (1 - 0.16 * fall * (1 - fall * 0.5)), y - 0.02 - fall * (drop - 0.02) + fall * 0.028 * sin(u * 7 + phase), lip + 0.034 + (0.032 + 0.026 * wave) * sqrt(fall)]
+  }
+  if (c.trade !== 'Broker' && b.near.some(0.85)) {
+    const list = b.near.pick([linen, weld, crimson, sable, green].filter((n) => n !== color))
+    for (const u of [1 / 12, 11 / 12]) strip(b, path(rows, (v) => { const p = cloth(u, v); return [p[0], p[1] + 0.0016, p[2] + 0.0016] }), 0.009, list, [1, 0, 0], 0.0004)
+    b.near.tell('A selvage in another colour runs down each edge.')
+  }
+  onCloth(c, top, front, w, color, { tied: false, edge: false })
 })
 // A length thrown over the pole, the long end to the street.
 const swag = each('hung', (c, x, w, color, front, behind = front * between(c.r, 0.35, 0.7)) => {
   const { b, r } = c, t = hanging(c)
   const phase = r() * 6, folds = between(r, 1.6, 2.8), total = front + behind
-  grid(b, 12, 14, (u, v) => {
+  of(b, b.near ? clothStuff(c) : b.stuff, () => grid(b, 12, 14, (u, v) => {
     const s = v * total - behind
     const out = abs(s), side = s > 0 ? 1 : -1
     const k = min(1, out / 0.07), fall = out / (s > 0 ? front : behind)
@@ -161,22 +175,36 @@ const swag = each('hung', (c, x, w, color, front, behind = front * between(c.r, 
   }, color, 'cloth', {
     size: [w, total],
     shade: (u) => 0.95 + 0.38 * sin(u * folds * TAU + phase + 1),
-  })
+  }))
+  if (!b.near) return
+  // A place on the side to the street, `down` below the pole.
+  const face = (u, down, out = 0.002) => {
+    const k = min(1, down / 0.07), fall = down / front, wave = sin(u * folds * TAU + phase + 1)
+    return [x + (u - 0.5) * w * (0.7 + 0.3 * min(1, fall * 1.6)) + 0.012 * fall * sin(phase),
+      t.top + 0.028 * (1 - k * k) - down + 0.022 * sin(u * 5 + phase) * fall,
+      t.z + (c.rail ? 0.03 * k + 0.008 : 0.036 * k) + 0.032 * wave * k * (0.4 + fall) + out]
+  }
+  const list = b.near.pick([linen, weld, crimson, sable].filter((n) => n !== color))
+  if (b.near.some(0.8)) {
+    for (const u of [0.035, 0.965]) strip(b, path(20, (q) => face(u, q * front)), 0.008, list, [1, 0, 0], 0.0005)
+    b.near.tell('A selvage in another colour runs down each edge.')
+  }
+  if (b.near.some(0.5)) {
+    const u = b.near.pick([0.18, 0.8]), at = face(u, front * 0.72, 0.012)
+    cord(b, [face(u, front * 0.72 - 0.05), at], 0.001, 0xbc9763)
+    on(b, at, [0, 0.1, 1], 0, () => seal(b, 0.014, { lead: true, device: b.near.pick([0, 1, 2, 3]) }))
+    b.near.tell('A lead cloth-seal hangs on a cord from the length.')
+  }
+  if (b.near.some(0.6)) {
+    // The end, left in a fringe of its own threads.
+    for (let i = 0; i <= 60; i++) {
+      const p = face(i / 60, front, 0), long = b.near.between(0.008, 0.02)
+      b.rod(p, [p[0] + b.near.between(-0.003, 0.003), p[1] - long, p[2]], 0.0007, i % 4 ? color : tone(color, 1.35), 3)
+    }
+    b.near.tell('The cut end is frayed into a short fringe.')
+  }
 })
-// A bolt stood on end. Cloth is wound on a flat board, so it is broad from
-// the front and thin from the side.
-const bolt = each('bolt', (c, x, y, z, h, rad, color, lean = 0) => {
-  const { b, r } = c, phase = r() * 6, flat = 0.56
-  revolve(b, x, y, z, [[0, rad * 0.9, 0.6], [0.012, rad], [h * 0.3, rad * 1.03], [h * 0.7, rad * 0.99],
-    [h - 0.012, rad], [h, rad * 0.88, 0.8], [h - 0.006, rad * 0.62, 0.55], [h + 0.004, rad * 0.55, 1.1],
-    [h - 0.004, rad * 0.28, 0.5], [h + 0.006, 0.016, 0.9]], color, 'cloth', 14, { lean, fold: 0.022, phase, sz: flat })
-  b.box(x + lean * h, y + h + 0.012, z, rad * 1.1, 0.026, 0.016, oak, null, 'wood')
-  const a0 = between(r, -0.7, -0.1)
-  grid(b, 5, 8, (u, v) => {
-    const a = a0 + u * 1.2, k = rad + 0.004 + 0.02 * u * u + 0.005 * sin(v * 9 + phase) * u
-    return [x + sin(a) * k + lean * v * h, y + 0.006 + v * (h - 0.02) - 0.04 * u * v, z + cos(a) * k * flat + 0.004]
-  }, color, 'cloth', { size: [rad * 1.2, h], shade: (u) => 1.18 - 0.34 * u * u })
-})
+const bolt = each('bolt', boltCloth)
 // The loose end of a bolt, let down from its top in soft folds and left to
 // lie on the board.
 function tail(c, x, z, h, wide, color, to) {
@@ -196,21 +224,118 @@ function tail(c, x, z, h, wide, color, to) {
 const lying = each((c) => (c.trade === 'Weaver' ? 'web' : 'roll'), (c, x, y, z, rad, long, color) => {
   const { b } = c
   tipped(b, x, y + rad * 0.94, z, PI / 2, 0, 0, () => {
-    revolve(b, 0, -long / 2, 0, [[0, 0.01, 0.7], [0, rad * 0.5, 0.9], [0.004, rad * 0.9, 0.8], [0.02, rad],
+    // Close by, the end is flat and every turn of the cloth shows in it.
+    if (b.near) of(b, clothStuff(c), () => {
+      revolve(b, 0, -long / 2, 0, [[0, 0.01, 0.7], [0.004, rad * 0.9, 0.8], [0.02, rad], [long / 2, rad * 1.02], [long - 0.012, rad], [long - 0.002, rad * 0.965], [long, rad * 0.9], [long, 0.004]], color, 'cloth', 14)
+      const turns = rad / 0.0065
+      for (const [k, wide, light] of [[0, 0.0013, 0.42], [0.5, 0.0019, 1.12]]) tube(b, path(150, (t) => {
+        const a = (t * turns + k) * TAU, q = rad * (0.955 - 0.86 * t) + 0.0012 * sin(a * 2 + 9 * t)
+        return [sin(a) * q, long / 2 + 0.0002 + (k ? 0.0004 : 0), cos(a) * q]
+      }), wide, tone(color, light), 'cloth', 3)
+    })
+    else of(b, b.stuff, () => revolve(b, 0, -long / 2, 0, [[0, 0.01, 0.7], [0, rad * 0.5, 0.9], [0.004, rad * 0.9, 0.8], [0.02, rad],
       [long / 2, rad * 1.03], [long - 0.02, rad], [long - 0.004, rad * 0.92, 0.75], [long, rad * 0.72, 1.2],
       [long - 0.006, rad * 0.62, 0.5], [long + 0.002, rad * 0.44, 1.2], [long - 0.006, rad * 0.32, 0.5], [long + 0.002, 0.008]],
-    color, 'cloth', 14)
+    color, 'cloth', 14))
+    // The heart of the roll is closed.
+    if (b.near) b.ball(0, long / 2, 0, 0.012, 0.003, 0.012, tone(color, 0.4), null, 8)
   })
+  if (!b.near) return
+  const Y = y + rad * 0.94
+  const round1 = (a, f, out = 0) => [x + sin(a) * (rad * 1.02 + out), Y + cos(a) * (rad * 1.02 + out), z + f * long]
+  // Across the top of the roll is a place a little round from the crown.
+  onCloth(c, (X, f) => round1(max(-1.3, min(1.3, X / rad)), f * 0.96, 0.001), (X, k) => [x + X * 0.7, Y - rad * 0.8 + k * rad * 1.3, z + long / 2 + 0.004], rad * 2.1, color, { tied: false, edge: false })
+  if (b.near.some(0.5)) {
+    for (const f of [-0.28, 0.26]) {
+      strip(b, path(64, (t) => round1(t * TAU, f, 0.0006 - rad * 0.006)), 0.01, hemp, [0, 0, 1], 0.0007)
+      const k = round1(0.25, f, 0.003)
+      b.ball(...k, 0.01, 0.006, 0.01, hemp, null, 8)
+      for (const e of [-1, 1]) strip(b, [k, round1(0.38, f + e * 0.022, 0.002), round1(0.52, f + e * 0.04, 0.001)], 0.005, hemp, [0, 0, 1], 0.0005)
+    }
+    b.near.tell('The roll is tied in two places.')
+  }
 })
-// Small stiff rolls of lace, with a toothed end hanging out.
+// Lace wound on a spool or on a card, with the loose end run out on the
+// board: two sound edges, openwork between and a scalloped end.
 const lace = each('lace', (c, x, y, z, color = linen) => {
-  const { b } = c
-  b.cyl(x, y + 0.036, z, 0.036, 0.036, 0.07, color, 10, [0, 0, PI / 2], 'cloth')
-  for (const s of [-1, 1]) b.cyl(x + s * 0.04, y + 0.038, z, 0.038, 0.038, 0.006, oak, 10, [0, 0, PI / 2], 'wood')
-  b.box(x, y + 0.004, z + 0.065, 0.062, 0.004, 0.066, color, null, 'cloth')
-  for (let i = 0; i < 5; i++)
-    b.face([x - 0.031 + i * 0.0124, y + 0.006, z + 0.098], [x - 0.0248 + i * 0.0124, y + 0.006, z + 0.114],
-      [x - 0.0248 + i * 0.0124, y + 0.006, z + 0.114], [x - 0.0186 + i * 0.0124, y + 0.006, z + 0.098], color, 'base')
+  const { b, r } = c
+  const card = r() < 0.45, work = floor(r() * 3), R = 0.0372
+  // The way the lace runs: over the spool or card, down and along the board.
+  const run = card
+    ? [[0.0088, -0.04], [0.009, 0.02], [0.0084, 0.042], [0.0028, 0.052], [0.0026, 0.085], [0.0028, 0.114]]
+    : [-0.9, -0.3, 0.3, 0.9, 1.45, 1.95].map((q) => [0.036 + cos(q) * R, sin(q) * R]).concat([[0.008, 0.047], [0.0028, 0.062], [0.0028, 0.114]])
+  const lengths = run.slice(1).reduce((all, p, i) => [...all, all[i] + hypot(p[0] - run[i][0], p[1] - run[i][1])], [0]), long = lengths.at(-1)
+  // u is across it, from -1 to 1, and s is how far along.
+  const at = (u, s, up = 0) => {
+    let i = 1
+    while (i < run.length - 1 && lengths[i] < s) i++
+    const t = max(0, min(1.2, (s - lengths[i - 1]) / (lengths[i] - lengths[i - 1])))
+    return [x + u * 0.031, y + span(run[i - 1][0], run[i][0], t) + up, z + span(run[i - 1][1], run[i][1], t)]
+  }
+  if (card) {
+    b.box(x, y + 0.0042, z - 0.004, 0.082, 0.0075, 0.094, 0xcbb98e)
+  } else {
+    b.cyl(x, y + 0.036, z, 0.034, 0.034, 0.07, tone(color, 0.55), 8, [0, 0, PI / 2], 'cloth')
+    for (const s of [-1, 1]) b.cyl(x + s * 0.04, y + 0.038, z, 0.039, 0.039, 0.006, oak, 8, [0, 0, PI / 2], 'wood')
+  }
+  if (!b.near) {
+    grid(b, 4, 7, (u, v) => at(u * 2 - 1, v * long, 0.0004), color, 'cloth', { shade: (u, v) => ((round(u * 4) + round(v * 7)) % 2 ? 0.66 : 1.12) })
+    for (let i = 0; i < 4; i++)
+      b.face(at(-1 + i / 2, long), at(-0.75 + i / 2, long + 0.014), at(-0.75 + i / 2, long + 0.014), at(-0.5 + i / 2, long), color, 'base')
+    return
+  }
+  // Behind the threads, the dark of the board or of the turns below.
+  if (card) of(b, 'plain', () => grid(b, 2, 8, (u, v) => at(u * 2 - 1, v * 0.082, -0.0006), tone(color, 0.5)))
+  const gilt = color !== linen && work !== 1
+  const line = (pts, thick = 0.00075, col = color) => tube(b, pts, thick, col, 'base', 3)
+  of(b, 'linen', () => {
+    for (const u of [-1, -0.88, 0.88, 1]) line(path(26, (t) => at(u, t * long, 0.0008)), abs(u) === 1 ? 0.0011 : 0.0007)
+    const cell = 0.0155, rows = floor(long / cell), step = long / rows
+    for (let j = 0; j < rows; j++) {
+      const s = (j + 0.5) * step
+      if (work === 0) {
+        // Wheels of six spokes, joined edge to edge.
+        for (const u of [-0.47, 0.47]) {
+          line(path(12, (t) => at(u + sin(t * TAU) * 0.36, s + cos(t * TAU) * step * 0.45, 0.001)), 0.0008)
+          for (let k = 0; k < 3; k++) {
+            const q = (k / 3) * PI
+            line([at(u - sin(q) * 0.34, s - cos(q) * step * 0.43, 0.001), at(u + sin(q) * 0.34, s + cos(q) * step * 0.43, 0.001)], 0.0005)
+          }
+          b.ball(...at(u, s, 0.0012), 0.0028, 0.0018, 0.0028, color)
+        }
+        line([at(-0.11, s, 0.001), at(0.11, s, 0.001)])
+      } else if (work === 1) {
+        // A net of diamonds, knotted where the bars cross.
+        for (const e of [-1, 1]) for (const k of [-0.5, 0.5]) line(path(4, (t) => at(k - 0.38 * e + 0.76 * e * t, s - step / 2 + step * t, 0.001)), 0.0007)
+        for (const u of [-0.5, 0, 0.5]) b.ball(...at(u, u ? s : s - step / 2, 0.0012), 0.0032, 0.002, 0.0032, color)
+      } else {
+        // Fans one above another, with a bar between.
+        for (const u of [-0.45, 0.45]) {
+          line(path(8, (t) => at(u - cos(t * PI) * 0.4, s - step * 0.4 + sin(t * PI) * step * 0.75, 0.001)), 0.0008)
+          for (const k of [-0.28, 0, 0.28]) line([at(u, s - step * 0.4, 0.001), at(u + k, s + step * (k ? 0.14 : 0.33), 0.001)], 0.0005)
+        }
+        line([at(-0.88, s - step / 2, 0.001), at(0.88, s - step / 2, 0.001)], 0.0006)
+      }
+    }
+    // The edge: scallops, each with a picot or two.
+    for (let i = 0; i < 4; i++) {
+      const u = -0.75 + i / 2
+      line(path(10, (t) => at(u - cos(t * PI) * 0.25, long + sin(t * PI) * 0.013, 0.0008)), 0.001)
+      for (const k of [-0.13, 0, 0.13]) b.ball(...at(u + k, long + (k ? 0.0125 : 0.0148), 0.0008), 0.0026, 0.0018, 0.0026, color)
+    }
+  })
+  if (gilt) {
+    of(b, 'metal', () => line(path(60, (t) => at(0.68 * (1 + 0.14 * sin(t * 70)), t * long, 0.0016)), 0.0006, 0xd6b45a))
+    b.near.tell('A gilt thread is worked down one side of the lace.')
+  } else b.near.tell(['The openwork is small wheels, with a scalloped edge.', 'The openwork is a knotted net, with a scalloped edge.', 'The openwork is rows of little fans, with a scalloped edge.'][work])
+  if (b.near.some(0.45)) {
+    const head = at(0.3, long - 0.008, 0.005)
+    of(b, 'metal', () => {
+      b.rod([head[0] - 0.012, y + 0.002, head[2] + 0.004], head, 0.0006, 0xc79a45, 5)
+      b.ball(...head, 0.0036, 0.0034, 0.0036, 0xc79a45)
+    })
+    b.near.tell('A brass pin holds down the loose end.')
+  }
 })
 // A bound book lying flat, its leaves to the street and its spine within.
 const book = each((c, x, y, z, w, h, d, cover) => (c.trade === 'Mercer' && cover === leather ? 'ledger' : 'book'), (c, x, y, z, w, h, d, cover, turn = 0) => {
@@ -221,6 +346,7 @@ const book = each((c, x, y, z, w, h, d, cover) => (c.trade === 'Mercer' && cover
     b.box(0, h / 2, 0, w - 0.016, h - 0.014, d - 0.012, paper)
     for (let k = 1; k < 4; k++) b.box(0, 0.007 + k * (h - 0.014) / 4, d / 2 - 0.0055, w - 0.018, 0.0016, 0.001, 0x9c8d6c)
     b.box(w * 0.22, h / 2, d / 2 - 0.004, 0.012, h + 0.002, 0.004, leather)
+    if (c.trade === 'Mercer' && cover === leather) ledgerFittings(b, w, h, d)
   })
 }, (c, x, y, z, w, h, d, cover) => (c.trade === 'Mercer' && cover === leather ? {} : { thing: printed }))
 // Shears lying open.
@@ -233,6 +359,18 @@ const shears = each('shears', (c, x, y, z, turn) => {
       ring(b, s * 0.038, 0, 0.092, 0.024, 0.0055, iron, 'metal', 8, true)
     }
     b.cyl(0, 0.004, 0, 0.007, 0.007, 0.012, brass, 6, null, 'metal')
+    if (!b.near) return
+    of(b, 'metal', () => {
+      // The steel laid along each edge, the rivet and the cutler's mark.
+      for (const s of [-1, 1]) b.beam([-s * 0.003, 0.001 * s + 0.004, -0.006], [-s * 0.037, 0.001 * s + 0.004, -0.128], 0.0018, 0.0022, 0xd6d4cc, 'metal')
+      b.ball(0, 0.011, 0, 0.008, 0.004, 0.008, 0xd9b765)
+    })
+    on(b, [-0.0085, 0.0095, -0.031], [0, 1, 0], -1.31, () => strokes(b, merchant(b.near.r), { size: 0.009, thick: 0.0007, color: 0x1c1a19 }))
+    b.near.tell('A maker’s mark is struck into one blade.')
+    if (b.near.some(0.5)) {
+      cord(b, [[0.012, 0.012, -0.004], [0, 0.0135, 0.006], [-0.016, 0.006, 0.016], [-0.03, -0.004, 0.035], [-0.05, -0.006, 0.03]], 0.0007, b.near.pick([linen, crimson, woad]))
+      b.near.tell('A snipped thread is caught by the rivet.')
+    }
   })
 })
 
@@ -354,40 +492,208 @@ function draper(c, v) {
   if (v === 2) {
     // The ell wand and the shears.
     const z = c.lip - 0.05, x = between(r, c.l + 0.5, c.h - 0.5)
-    as(c, 'rod', () => b.cyl(x, c.low + 0.008, z, 0.008, 0.008, min(0.9, c.h - c.l - 0.2), ash, 6, [0, 0, PI / 2], 'wood'))
+    as(c, 'rod', () => {
+      const long = min(0.9, c.h - c.l - 0.2)
+      b.cyl(x, c.low + 0.008, z, 0.008, 0.008, long, ash, 6, [0, 0, PI / 2], 'wood')
+      if (!b.near) return
+      const L = ware.lot(), Y = c.low + 0.008
+      // Nails of the yard, two and a quarter inches, cut round the wand.
+      for (let i = 1, X = x - long / 2 + 0.057; X < x + long / 2 - 0.02; i++, X += 0.057)
+        L.line(path(14, (t) => [X, Y + cos(t * TAU) * 0.0083, z + sin(t * TAU) * 0.0083]), i % 4 ? 0.0009 : 0.0019, 0x3a2414, 4)
+      L.draw(b, 'wood')
+      of(b, 'metal', () => {
+        for (const k of [-1, 1]) b.cyl(x + k * (long / 2 - 0.012), Y, z, 0.0092, 0.0092, 0.026, brass, 14, [0, 0, PI / 2])
+      })
+      b.near.tell('The nails of the measure are cut round the wand, every fourth one deeper.')
+      if (b.near.some(0.6)) {
+        of(b, 'plain', () => b.ball(x - long * 0.18, Y + 0.0078, z, 0.012, 0.0018, 0.009, 0x6a1c18))
+        b.near.tell('A dab of red on it shows where the measure was tried.')
+      }
+    })
   }
   if (c.shelf && !poor)
     for (const s of bays(c, 0.45, c.full * 0.75))
       folded(c, s.x, onShelf(c), -0.24, min(0.4, s.w - 0.04), min(shelfRoom(c), between(r, 0.06, 0.17)), 0.27, dye(), { layers: 3 })
 }
 
-// A hat. Its crown sits on y and the brim spreads from there.
+// A hat. Its crown sits on y and the brim spreads from there. The forms are
+// the tall sugar-loaf, the low crown with a wide brim, the gathered bonnet,
+// the flat knitted cap and the night cap.
+const crowns = {
+  tall: [[0.003, 0.01, 0.5], [0.004, 0.088, 0.55], [0.012, 0.089, 0.8], [0.06, 0.079], [0.11, 0.067], [0.142, 0.056, 1.1], [0.16, 0.036, 1.15], [0.164, 0, 1.1]],
+  broad: [[0.003, 0.01, 0.5], [0.004, 0.088, 0.55], [0.012, 0.087, 0.8], [0.052, 0.084], [0.083, 0.072, 1.1], [0.098, 0.044, 1.2], [0.101, 0]],
+  bonnet: [[0.002, 0.01, 0.5], [0, 0.086, 0.6], [0.02, 0.083, 0.6], [0.033, 0.124], [0.058, 0.133, 1.1], [0.083, 0.102, 1.2], [0.092, 0.05, 0.9], [0.087, 0.014, 0.6], [0.091, 0]],
+  cap: [[0.002, 0.01, 0.5], [0, 0.092, 0.6], [0.006, 0.099], [0.027, 0.097, 1.05], [0.031, 0.083, 0.6], [0.046, 0.11], [0.07, 0.108, 1.1], [0.083, 0.078, 1.15], [0.086, 0, 1.1]],
+  nightcap: [[0.002, 0.01, 0.5], [0, 0.089, 0.6], [0.004, 0.095], [0.028, 0.093, 1.05], [0.031, 0.084, 0.6], [0.058, 0.082], [0.084, 0.065, 1.1], [0.098, 0.036, 1.15], [0.102, 0, 1.1]],
+}
 const hat = each('hat', (c, x, y, z, kind, color) => {
   const { b, r } = c
-  const felt = kind === 'cap' || kind === 'bonnet' ? 'cloth' : 'base'
-  if (kind === 'tall') {
-    revolve(b, x, y, z, [[0.004, 0.084, 0.55], [0.002, 0.142, 1.05], [0.012, 0.14, 1.2], [0.018, 0.09, 0.7],
-      [0.04, 0.084], [0.11, 0.07], [0.145, 0.058, 1.1], [0.16, 0.036, 1.15], [0.163, 0, 1.1]], color, felt, 14)
-  } else if (kind === 'broad') {
-    revolve(b, x, y, z, [[0.0, 0.082, 0.55], [-0.006, 0.172, 1], [0.006, 0.17, 1.2], [0.018, 0.088, 0.7],
-      [0.05, 0.083], [0.085, 0.072, 1.1], [0.1, 0.045, 1.2], [0.102, 0]], color, felt, 14, { sz: 0.92 })
-  } else if (kind === 'bonnet') {
-    revolve(b, x, y, z, [[0.0, 0.078, 0.6], [0.004, 0.092], [0.02, 0.082, 0.6], [0.032, 0.128], [0.056, 0.132, 1.1],
-      [0.078, 0.095, 1.2], [0.084, 0.04, 0.9], [0.09, 0.012], [0.094, 0]], color, felt, 14, { fold: 0.035, phase: r() * 6 })
-  } else {
-    revolve(b, x, y, z, [[0.0, 0.082, 0.55], [0.0, 0.096, 1], [0.03, 0.098, 1.1], [0.036, 0.088, 0.7],
-      [0.075, 0.078], [0.098, 0.05, 1.15], [0.104, 0, 1.2]], color, felt, 12)
+  const trim = pick(r, [weld, crimson, sable, linen, tawny]), lining = pick(r, [crimson, green, weld, woad])
+  const way = floor(r() * 5), tallness = between(r, 0.86, 1.14), wide = between(r, 0.9, 1.08)
+  const side = (r() < 0.5 ? -1 : 1) * between(r, 0.6, 1.25), up = r() < 0.4, plume = r() < 0.36, cock = r() < 0.45
+  const phase = r() * 6
+  const brimmed = kind === 'tall' || kind === 'broad'
+  const sz = kind === 'broad' ? 0.94 : 1
+  const rows = crowns[kind].map(([h, rad, sh], i) => [i > 2 && kind === 'tall' ? h * tallness : h, rad, sh])
+  const radiusAt = (h) => {
+    for (let i = 2; i < rows.length; i++) if (rows[i][0] >= h) return span(rows[i - 1][1], rows[i][1], (h - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0] || 1))
+    return rows[2][1]
   }
-  if (kind === 'cap') return
-  const at = kind === 'bonnet' ? 0.03 : 0.028, rad = kind === 'tall' ? 0.087 : 0.088
-  ring(b, x, y + at, z, rad, 0.006, pick(r, [weld, crimson, sable, linen]), 'base', 14, true)
-  if (r() < 0.3) {
-    const col = pick(r, [linen, crimson, weld, sable])
-    grid(b, 2, 7, (u, v) => [x + 0.085 + v * 0.05 + (u - 0.5) * 0.05 * sin(PI * min(1, v * 0.95 + 0.04)),
-      y + at + v * 0.16 - v * v * 0.04, z + 0.04 + 0.01 * v], col)
+  of(b, 'felt', () => revolve(b, x, y, z, rows, color, 'base', b.near ? 9 : 11, { sz, fold: kind === 'bonnet' ? 0.075 : 0, phase, lean: kind === 'bonnet' ? side * 0.14 : 0 }))
+  // The brim, turned up at one side on some to show its lining.
+  const rin = 0.085, rout = (kind === 'tall' ? 0.132 : 0.168) * wide
+  const rim = (a, f) => {
+    const lift = up ? max(0, cos(a - side)) ** 3 : 0
+    const R = rin + (rout - rin) * f * (1 - 0.3 * lift)
+    return [x + sin(a) * R, y + 0.066 * lift * f ** 1.3 + 0.003 * sin(a * 2 + phase) * f, z + cos(a) * R * sz]
+  }
+  if (brimmed) of(b, 'felt', () => {
+    const lift = (p, h) => [p[0], p[1] + h, p[2]]
+    grid(b, b.near ? 22 : 14, b.near ? 3 : 2, (u, v) => { const j = round(v * (b.near ? 3 : 2)) + (b.near || !v ? 0 : 1); return lift(rim(u * TAU, [1, 0.99, 0.55, 0][j]), [0.004, 0.009, 0.01, 0.012][j]) }, color, 'base', { round: true, shade: (u, v) => (v < 0.2 ? 1.2 : v > 0.9 ? 0.72 : 1) })
+    if (b.near || up) grid(b, b.near ? 22 : 14, 2, (u, v) => { const j = round(v * 2); return lift(rim(u * TAU, [0, 0.55, 1][j]), [0.003, 0.001, 0.004][j]) }, up ? lining : color, 'base', { round: true, shade: (u, v) => 0.72 + 0.2 * v })
+  })
+  const bh = kind === 'bonnet' ? 0.052 : 0.028, br = radiusAt(bh) * (kind === 'bonnet' ? 1.03 : 1) + 0.002
+  const bx = x + (kind === 'bonnet' ? side * 0.14 * bh : 0)
+  const around = (a, h = bh, out = 0) => [bx + sin(a) * (radiusAt(h) + 0.002 + out), y + h, z + cos(a) * (radiusAt(h) + 0.002 + out) * sz]
+  const flat = way > 2
+  if (brimmed) {
+    const bandColor = way === 1 ? (r() < 0.6 ? sable : linen) : way === 4 ? leather : trim
+    if (!b.near) {
+      if (way === 0 || way === 2) ring(b, bx, y + bh, z, br, 0.0055, bandColor, 'base', 11, true)
+      else grid(b, 12, 1, (u, v) => around(u * TAU, bh - 0.009 + v * 0.018, 0.001), bandColor, 'base', { round: true })
+      if (way === 3) b.box(bx + sin(side * 0.5) * (br + 0.004), y + bh, z + cos(side * 0.5) * br * sz + 0.004, 0.022, 0.022, 0.004, brass, [0, side * 0.5, 0], 'metal')
+    } else if (way === 0 || way === 2) {
+      // A twisted cord of two, or a plait of three.
+      const n = way === 0 ? 2 : 3
+      for (let k = 0; k < n; k++)
+        cord(b, path(60, (t) => {
+          const q = t * TAU * (way === 0 ? 20 : 12) + (k * TAU) / n
+          return around(t * TAU, bh + 0.0036 * sin(q), 0.0026 + 0.0022 * cos(way === 0 ? q : q * 2))
+        }), way === 0 ? 0.0032 : 0.0026, k && way === 2 ? tone(trim, 0.7) : trim)
+      b.near.tell(way === 0 ? 'The band is a twisted cord.' : 'The band is plaited silk, in three strands.')
+    } else {
+      of(b, way === 4 ? 'leather' : 'silk', () => grid(b, 34, 3, (u, v) => {
+        const crape = way === 1 ? 0.0024 * sin(u * 150 + v * 9) + 0.0014 * sin(u * 61 - v * 21) : 0
+        return around(u * TAU, bh - 0.01 + v * 0.02 + crape * 0.5, 0.0014 + crape + (v > 0 && v < 1 ? 0.0012 : 0))
+      }, bandColor, 'base', { round: true, shade: (u, v) => (way === 1 ? 0.85 + 0.3 * abs(sin(u * 75 + v * 4)) : v > 0.2 && v < 0.8 ? 1 : 0.75) }))
+      if (way === 1) {
+        for (const k of [-1, 1]) of(b, 'silk', () => strip(b, path(6, (t) => around(side + k * 0.06 + k * t * 0.2, bh - t * 0.02, 0.005 + t * 0.012)), 0.012, bandColor, [1, 0, 0]))
+        b.near.tell('A band of crinkled cypress is tied round the crown.')
+      }
+      if (way === 3) {
+        const a = side * 0.5
+        on(b, around(a, bh, 0.006), [sin(a), 0.2, cos(a)], 0, () => of(b, 'metal', () => {
+          for (const s of [-1, 1]) b.rod([-0.013, 0, s * 0.012], [0.013, 0, s * 0.012], 0.0022, brass, 6), b.rod([s * 0.013, 0, -0.012], [s * 0.013, 0, 0.012], 0.0022, brass, 6)
+          b.rod([-0.013, 0.002, 0], [0.01, 0.002, 0.001], 0.0014, brass, 5)
+        }))
+        b.near.tell('The band is fastened with a brass buckle.')
+      }
+      if (way === 4) {
+        for (let k = 0; k < 26; k++) {
+          const a = (k / 26) * TAU
+          of(b, 'metal', () => b.ball(...around(a, bh, 0.0032), 0.0085, 0.0085, 0.0085, 0xc99f45))
+        }
+        b.near.tell('The leather band is set with gilt studs.')
+      }
+    }
+  }
+  if (kind === 'cap') of(b, 'felt', () => b.ball(x, y + 0.089, z, 0.022, 0.014, 0.022, color))
+  if (plume && kind !== 'cap' && kind !== 'nightcap') {
+    // An ostrich feather curls over; a cock's stands in a sickle.
+    const col = cock ? pick(r, [0x233a30, 0x2b2623, 0x6b3a26]) : pick(r, [linen, crimson, weld, sable])
+    const a = side, tall = cock ? 0.17 : 0.13
+    const spine = (t) => {
+      const out = radiusAt(bh) + 0.014 + (cock ? 0.02 * t + 0.035 * t * t : 0.03 * t)
+      const swing = a + (a > 0 ? 1 : -1) * t * t * (cock ? 1.15 : 0.9)
+      return [bx + sin(swing) * out, y + bh + tall * sin(t * (cock ? 2.1 : 2.3)), z + cos(swing) * out * sz]
+    }
+    const half = (t) => (cock ? 0.02 : 0.034) * sin(PI * min(1, t * 0.86 + 0.08))
+    if (!b.near) grid(b, 2, 7, (u, v) => { const p = spine(v); return [p[0] + (u - 0.5) * 2 * half(v), p[1], p[2] + 0.002] }, col)
+    else of(b, 'feather', () => {
+      const n = b.near.level < 1 ? 18 : 34
+      tube(b, path(14, spine), (v) => 0.0019 * (1 - v) + 0.0004, tone(col, 1.25), 'base', 5)
+      for (let i = 1; i < n; i++) {
+        const t = i / n, p = spine(t), q = spine(min(1, t + 0.02))
+        const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = hypot(...d) || 1
+        // Out to each side of the quill, leaning towards its tip.
+        for (const k of [-1, 1]) {
+          const s = [(-d[1] / l) * k, (d[0] / l) * k], w = half(t) * (0.8 + 0.4 * b.near.r())
+          const lean = cock ? 0.8 : 0.5 + 0.3 * sin(i * 7), curl = cock ? 0.004 : 0.024
+          tube(b, path(2, (e) => [p[0] + (s[0] * e + (d[0] / l) * lean * e) * w, p[1] + (s[1] * e + (d[1] / l) * lean * e) * w - curl * e * e, p[2] + (d[2] / l) * w * lean * e + 0.006 * e * e * sin(i * 3)]),
+            (v) => (cock ? 0.0013 : 0.001) * (1 - v * 0.7), i % 7 ? col : tone(col, 1.3), 'base', 3)
+        }
+      }
+      b.near.tell(cock ? 'A cock’s tail feather is stuck in the band.' : 'An ostrich feather curls from the band.')
+    })
+  }
+  if (b.near) {
+    if (brimmed && up) b.near.tell('The brim is turned up on one side to show the lining.')
+    if (brimmed && b.near.some(0.45)) {
+      sewn(b, path(64, (t) => { const p = rim(t * TAU, 0.91); return [p[0], p[1] + 0.0115, p[2]] }), tone(color, 1.9), 0.0007)
+      b.near.tell('The brim is stitched round near its edge.')
+    }
+    if (brimmed && b.near.some(0.3)) {
+      // The price chalked on the brim, in tallies. A guess at a shopman’s way.
+      const p = rim(-side * 0.35, 0.56)
+      on(b, [p[0], p[1] + 0.012, p[2]], [0, 1, 0], -side * 0.35, () => strokes(b, tally(b.near.pick([3, 4, 6, 7])), { size: 0.024, thick: 0.0018, color: 0xe6e0d0 }))
+      b.near.tell('A price is scored in chalk on the brim.')
+    }
+    if (kind !== 'cap' && kind !== 'nightcap' && b.near.some(0.3)) {
+      const a = -side * 0.55, p = around(a, bh, 0.008)
+      on(b, p, [sin(a), 0.15, cos(a)], 0, () => of(b, 'metal', () => {
+        b.lathe(0, 0, 0, [[0, 0], [0, 0.012], [0.003, 0.0125], [0.004, 0.009], [0.002, 0]], 0xc99f45)
+        for (let k = 0; k < 8; k++) b.ball(sin((k / 8) * TAU) * 0.0105, 0.004, cos((k / 8) * TAU) * 0.0105, 0.004, 0.004, 0.004, 0xe0b95c)
+        of(b, 'glaze', () => b.ball(0, 0.004, 0, 0.0095, 0.007, 0.0095, b.near.pick([0x7a1c24, 0x1f4a3a, 0xd8d0c0])))
+      }))
+      b.near.tell('A small brooch with a set stone is pinned to the hat.')
+    }
+    if (kind === 'nightcap') {
+      // Four gores, the seams laid over with silk. Some have sprigs.
+      const sewn = b.near.pick([0xc79a3a, 0xd9ceb2, 0x8f3527])
+      for (let k = 0; k < 4; k++) {
+        const a = k * PI / 2 + PI / 4
+        stitches(b, path(12, (t) => { const h = span(0.033, 0.099, t); return around(a, h, 0.0012) }), { long: 0.0035, gap: 0.002, thick: 0.0008, color: sewn })
+      }
+      if (b.near.some(0.5)) {
+        for (let k = -1; k <= 1; k++) {
+          const a = k * 0.55, h = 0.058 + 0.008 * abs(k), p = around(a, h, 0.001)
+          on(b, p, [sin(a), 0.3, cos(a)], 0, () => of(b, 'cord', () => {
+            for (let j = 0; j < 5; j++) b.ball(sin((j / 5) * TAU) * 0.0055, 0.001, cos((j / 5) * TAU) * 0.0055, 0.0065, 0.0025, 0.0065, sewn)
+            b.ball(0, 0.002, 0, 0.004, 0.003, 0.004, 0x50663a)
+          }))
+        }
+        b.near.tell('Small flowers are worked in silk between the seams.')
+      } else b.near.tell('The night cap is sewn in four parts, with silk over the seams.')
+    }
+    if (kind === 'cap' && b.near.some(0.6)) {
+      stitches(b, path(40, (t) => [x + sin(t * TAU) * 0.099, y + 0.018, z + cos(t * TAU) * 0.099]), { long: 0.003, gap: 0.003, thick: 0.0007, color: tone(color, 1.6) })
+      b.near.tell('The turned edge of the cap is run round with thread.')
+    }
+    if (c.trade === 'Broker' && brimmed && b.near.some(0.6)) {
+      const a = side * 0.2, h = 0.062, p = around(a, h, 0.0006)
+      on(b, p, [sin(a), 0.25, cos(a)], 0, () => of(b, 'cord', () => {
+        for (let k = -3; k <= 3; k++) b.rod([-0.009, 0.0006, k * 0.0028], [0.009, 0.0006, k * 0.0028], 0.0009, trim, 4), b.rod([k * 0.0028, 0.001, -0.009], [k * 0.0028, 0.001, 0.009], 0.0008, tone(trim, 0.75), 4)
+      }))
+      b.near.tell('A moth hole in the crown has been darned in another colour.')
+    } else if (brimmed && b.near.some(0.08)) {
+      // A sprig of rosemary, worn for remembrance and at weddings.
+      const a = -side * 0.2
+      of(b, 'leaf', () => {
+        for (let k = 0; k < 2; k++) {
+          const tip = around(a + k * 0.14 - 0.07, 0.085 - k * 0.012, 0.016)
+          const foot = around(a, bh, 0.006)
+          b.rod(foot, tip, 0.0011, 0x6b5a3a, 4)
+          for (let j = 1; j < 11; j++) {
+            const p = [0, 1, 2].map((q) => span(foot[q], tip[q], j / 11))
+            for (const s of [-1, 1]) b.rod(p, [p[0] + s * 0.008, p[1] + 0.006, p[2] + 0.002], 0.0011, j % 2 ? 0x5d7048 : 0x748a5c, 4)
+          }
+        }
+      })
+      b.near.tell('Someone has stuck a sprig of rosemary in the band.')
+    }
   }
 }, (c, x, y, z, kind, color) => ({ form: kind, color }))
-const hatKinds = ['tall', 'broad', 'bonnet', 'cap']
+const hatKinds = ['tall', 'broad', 'bonnet', 'cap', 'nightcap']
 const felts = [0x2b2623, 0x3d3029, 0x6a4a33, 0x55514b, 0x7d2b27, 0x2f4158, 0x8a7350]
 // A wooden block on a turned foot, for a hat to stand on.
 function hatStand(c, x, z, h, kind, color) {
@@ -395,50 +701,238 @@ function hatStand(c, x, z, h, kind, color) {
   revolve(b, x, c.low, z, [[0, 0.01], [0, 0.062, 0.8], [0.016, 0.06], [0.026, 0.018, 0.8], [h - 0.02, 0.016], [h, 0.078], [h + 0.05, 0.07], [h + 0.07, 0]], ash, 'wood', 8)
   hat(c, x, c.low + h, z, kind, color)
 }
-// A hank of ribbon or laces over the pole.
+// A hank of ribbon, inkle tape or braided lace over the pole.
 const hank = each('hank', (c, x, top, z, long, color, strands = 4) => {
   const { b, r } = c
+  const form = floor(r() * 3), second = pick(r, [linen, crimson, weld, woad, sable])
+  const fall = []
   for (let k = 0; k < strands; k++) {
-    const off = (k - (strands - 1) / 2) * 0.009, l = long * between(r, 0.86, 1), phase = r() * 6
-    tube(b, path(7, (t) => {
+    const off = (k - (strands - 1) / 2) * (form === 2 ? 0.009 : 0.013), l = long * between(r, 0.86, 1), phase = r() * 6
+    fall.push({ pts: (n) => path(n, (t) => {
       const s = sin(PI * t)
       return [x + off + (t - 0.5) * 0.012 + 0.008 * sin(phase + t * 5) * s,
         top + 0.02 - 0.02 * abs(2 * t - 1) - l * (1 - abs(2 * t - 1) ** 1.6),
-        z + (t - 0.5) * 0.04]
-    }), 0.006, color, 'cloth', 4, (u, v) => 1.15 - 0.3 * v)
+        z + (t - 0.5) * 0.04 + (k % 2) * 0.003]
+    }) })
   }
-  ring(b, x, top - 0.07, z, 0.022, 0.006, hemp, 'base', 8, true)
+  fall.forEach(({ pts }, k) => {
+    const col = form === 1 && k % 2 ? second : color
+    if (form === 2) {
+      if (!b.near) tube(b, pts(7), 0.0055, col, 'cloth', 4, (u, v) => 1.15 - 0.3 * v)
+      else of(b, 'cord', () => {
+        // A flat lace of three strands, plaited.
+        const line = pts(14)
+        for (let j = 0; j < 3; j++) tube(b, path(90, (t) => {
+          const p = along(line, t), q = t * 150 + (j * TAU) / 3
+          return [p[0] + 0.0042 * sin(q), p[1], p[2] + 0.0018 * sin(q * 2)]
+        }), 0.0022, j ? col : tone(col, 1.2), 'base', 3)
+      })
+      return
+    }
+    if (!b.near) strip(b, pts(6), form ? 0.011 : 0.014, col, [1, 0, 0], 0.0012, (u, v) => 1.15 - 0.3 * v, 4)
+    else of(b, form ? 'linen' : 'silk', () => {
+      const w = form ? 0.011 : 0.0135
+      strip(b, pts(20), w, col, [1, 0, 0], 0.0007, (u, v) => 0.92 + 0.22 * sin(v * 17 + k))
+      // The selvages, or the stripes woven into inkle.
+      for (const e of form ? [-0.28, 0, 0.28] : [-0.46, 0.46]) strip(b, pts(20).map((p) => [p[0] + e * w, p[1], p[2] + 0.0009]), 0.0011, form ? second : tone(col, 1.35), [1, 0, 0], 0.0004)
+    })
+  })
+  if (!b.near) return ring(b, x, top - 0.07, z, 0.022, 0.006, hemp, 'base', 8, true)
+  const wide = strands * 0.0075 + 0.008
+  of(b, 'cord', () => {
+    for (const k of [0, 0.006]) tube(b, path(24, (t) => [x + sin(t * TAU) * wide, top - 0.066 - k, z + cos(t * TAU) * 0.024]), 0.0022, hemp, 'base', 4)
+  })
+  if (b.near.some(0.5)) {
+    const at = [x + wide * 0.4, top - 0.1, z + 0.028]
+    cord(b, [[x + wide * 0.3, top - 0.069, z + 0.025], [at[0], at[1] + 0.016, at[2]]], 0.0007, hemp)
+    of(b, 'paper', () => b.box(...at, 0.024, 0.032, 0.001, paper))
+    on(b, [at[0], at[1], at[2] + 0.001], [0, 0, 1], 0, () => strokes(b, merchant(b.near.r), { size: 0.02, thick: 0.0012 }))
+    b.near.tell('A paper ticket with a merchant’s mark hangs from the tie.')
+  }
+  b.near.tell(form === 0 ? 'The ribbon has a brighter edge down each side.' : form === 1 ? 'The tapes are inkle, with stripes woven along them.' : 'These are flat braids of three strands.')
 })
-// Points: laces with metal tags, tied in a bunch.
+// The place a part of the way along a line of points.
+function along(pts, t) {
+  const i = min(pts.length - 2, floor(t * (pts.length - 1))), f = t * (pts.length - 1) - i
+  return [0, 1, 2].map((k) => span(pts[i][k], pts[i + 1][k], f))
+}
+const partway = (a, c, t) => [span(a[0], c[0], t), span(a[1], c[1], t), span(a[2], c[2], t)]
+// Points: laces with metal tags, a dozen tied in a bunch.
 const points = each('points', (c, x, top, z, long) => {
   const { b, r } = c
-  const color = pick(r, [sable, crimson, linen, woad, tawny])
-  for (let k = 0; k < 8; k++) {
-    const dx = (r() - 0.5) * 0.07, dz = (r() - 0.5) * 0.04, l = long * between(r, 0.75, 1)
-    tube(b, [[x, top - 0.02, z], [x + dx * 0.5, top - l * 0.45, z + dz], [x + dx, top - l, z + dz]], 0.0035, color, 'base', 3)
-    b.rod([x + dx, top - l, z + dz], [x + dx * 1.04, top - l - 0.028, z + dz], 0.0045, brass, 4, 0.002)
-  }
-  b.cyl(x, top - 0.035, z, 0.012, 0.012, 0.022, color, 6, null, 'cloth')
+  const color = pick(r, [sable, crimson, linen, woad, tawny, leather]), form = color === leather ? 2 : floor(r() * 2)
+  const laces = []
+  for (let k = 0; k < 12; k++) laces.push({ dx: (k - 5.5) * 0.0065 + (r() - 0.5) * 0.014, dz: (r() - 0.5) * 0.034, l: long * between(r, 0.78, 1), phase: r() * 6 })
+  laces.forEach(({ dx, dz, l, phase }, k) => {
+    const at = (t) => [x + dx * t ** 0.7 + 0.004 * sin(phase + t * 6) * t, top - 0.02 - (l - 0.02) * t, z + dz * t ** 0.7]
+    const end = at(1), tip = [end[0] + dx * 0.04, end[1] - 0.024, end[2]]
+    if (!b.near) {
+      if (k % 3 === 2) return
+      tube(b, [at(0), at(0.45), end], 0.0028, color, 'base', 3)
+      b.rod(end, tip, 0.0026, brass, 4, 0.0012)
+      return
+    }
+    of(b, form === 2 ? 'leather' : form ? 'silk' : 'cord', () => {
+      if (form === 0) for (const e of [0, PI]) tube(b, path(44, (t) => { const p = at(t), q = t * 105 + e; return [p[0] + 0.0012 * sin(q), p[1], p[2] + 0.0012 * cos(q)] }), 0.0012, e ? tone(color, 1.18) : color, 'base', 3)
+      else strip(b, path(14, at), form === 2 ? 0.0034 : 0.0052, color, [cos(phase * 0.5), 0, sin(phase * 0.5)], form === 2 ? 0.0012 : 0.0005, (u, v) => 0.9 + 0.2 * sin(v * 13 + k))
+    })
+    // The aglet: thin brass crimped round the lace, a little wider at the top.
+    of(b, 'metal', () => {
+      const tarnish = b.near.some(0.3) ? 0x8a6b33 : 0xc79a45
+      b.rod(end, tip, 0.0021, tarnish, 8, 0.0011)
+      for (const q of [0.1, 0.26]) b.rod(partway(end, tip, q), partway(end, tip, q + 0.06), 0.0025, tone(tarnish, 0.8), 8)
+    })
+  })
+  // The head of the bunch, bound round with thread.
+  if (!b.near) b.cyl(x, top - 0.03, z, 0.01, 0.01, 0.02, color, 6, null, 'cloth')
+  else of(b, 'cord', () => {
+    b.cyl(x, top - 0.03, z, 0.0075, 0.009, 0.026, color, 10)
+    for (let i = 0; i < 6; i++) tube(b, path(20, (t) => [x + sin(t * TAU) * 0.0092, top - 0.027 - i * 0.0028, z + cos(t * TAU) * 0.0092]), 0.0012, linen, 'base', 4)
+    tube(b, [[x + 0.004, top - 0.043, z + 0.009], [x + 0.014, top - 0.07, z + 0.02], [x + 0.012, top - 0.1, z + 0.022]], 0.0008, linen, 'base', 4)
+  })
   b.rod([x, top + 0.012, z], [x, top - 0.03, z], 0.004, hemp, 4)
+  if (b.near) {
+    b.near.tell('A dozen are bound together at the head with thread.')
+    b.near.tell(form === 2 ? 'The points are thin thongs of leather, each tagged with brass.' : form ? 'These are ribbon points, each with a crimped brass tag.' : 'Each lace is twisted of two strands and tagged with brass.')
+  }
 })
+// A purse, its neck near y + 0.09 for the strings it hangs by: a drawn pouch
+// with tassels, one framed on a metal bar, a small netted one, or one of
+// pinked leather with a flap.
 const purse = each('purse', (c, x, y, z, color, size = 1) => {
   const { b, r } = c
-  revolve(b, x, y, z, [[0, 0.01], [0.004, 0.05 * size], [0.03 * size, 0.062 * size], [0.065 * size, 0.048 * size],
-    [0.088 * size, 0.018 * size, 0.6], [0.102 * size, 0.026 * size, 1.1], [0.11 * size, 0.022 * size]], color, 'cloth', 9,
-  { sz: 0.62, fold: 0.07, phase: r() * 6 })
-  ring(b, x, y + 0.088 * size, z, 0.02 * size, 0.004, brass, 'base', 7, true)
-  for (const s of [-1, 1]) tube(b, [[x + s * 0.02 * size, y + 0.09 * size, z], [x + s * 0.05 * size, y + 0.07 * size, z + 0.025], [x + s * 0.066 * size, y + 0.01, z + 0.05 * size]], 0.0035, weld, 'base', 3)
+  const form = floor(r() * 4), phase = r() * 6
+  const second = pick(r, [weld, crimson, linen, sable, green].filter((q) => q !== color))
+  const s = size
+  const string = (pts, col = second, thick = 0.0025) => (b.near ? cord(b, pts, thick * 0.75, col) : tube(b, pts, thick, col, 'base', 3))
+  if (form === 1) {
+    // Framed: the bag hangs from a bar of iron or brass.
+    const metal = r() < 0.5 ? brass : iron
+    const rows = [[0.002, 0.02], [0.004, 0.058], [0.02, 0.07], [0.05, 0.06], [0.078, 0.044], [0.09, 0.046, 0.7]]
+    revolve(b, x, y, z, rows.map(([h, q, sh]) => [h * s, q * s, sh]), color, 'cloth', 10, { sz: 0.4, fold: 0.04, phase })
+    const bar = path(10, (t) => [x + (t - 0.5) * 0.11 * s, y + (0.092 + 0.012 * sin(PI * t)) * s, z])
+    tube(b, bar, 0.0045 * s, metal, 'metal', 4)
+    for (const e of [-1, 1]) b.ball(x + e * 0.055 * s, y + 0.092 * s, z, 0.012, 0.012, 0.012, metal, null, 6)
+    b.ball(x, y + 0.11 * s, z, 0.011, 0.016, 0.011, metal, null, 6)
+    if (b.near) {
+      of(b, 'metal', () => {
+        for (let i = 1; i < 9; i++) b.ball(x + (i / 9 - 0.5) * 0.11 * s, y + (0.092 + 0.012 * sin((PI * i) / 9)) * s, z + 0.005 * s, 0.0036, 0.0036, 0.003, metal === brass ? 0xe0b95c : 0x9a948c)
+      })
+      for (const e of [-1, 1]) tassel(b, x + e * 0.05 * s, y + 0.038 * s, z + 0.03 * s, 0.035 * s, second)
+      b.near.tell(`The mouth is set on a frame of ${metal === brass ? 'brass' : 'iron'}, with a knob to open it.`)
+    } else for (const e of [-1, 1]) b.rod([x + e * 0.05 * s, y + 0.036 * s, z + 0.03 * s], [x + e * 0.054 * s, y + 0.004, z + 0.036 * s], 0.005, second, 4, 0.008)
+  } else if (form === 2) {
+    // Netted silk, small and long, with a tassel under it.
+    const up = 0.014
+    const rows = [[0.002, 0.008], [0.012, 0.03], [0.032, 0.041], [0.052, 0.036], [0.066, 0.022], [0.072, 0.014, 0.6], [0.084, 0.022, 1.1]]
+    const rad = (h) => { for (let i = 1; i < rows.length; i++) if (rows[i][0] >= h) return span(rows[i - 1][1], rows[i][1], (h - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0])); return rows.at(-1)[1] }
+    of(b, 'silk', () => revolve(b, x, y + up * s, z, rows.map(([h, q, sh]) => [h * s, q * s, sh]), color, 'cloth', 10, { phase }))
+    if (b.near) {
+      for (const e of [-1, 1]) for (let k = 0; k < 12; k++)
+        cord(b, path(12, (t) => {
+          const h = 0.004 + 0.066 * t, a = (k / 12) * TAU + e * t * 2.6, q = (rad(h) + 0.0011) * s
+          return [x + sin(a) * q, y + (up + h) * s, z + cos(a) * q]
+        }), 0.0009 * s, second)
+      tassel(b, x, y + (up + 0.006) * s, z + 0.004, 0.03 * s, second)
+      b.near.tell('It is netted of silk in a diamond mesh, with a tassel below.')
+    } else b.ball(x, y + 0.008, z, 0.018, 0.016, 0.018, second, null, 6)
+    for (const e of [-1, 1]) {
+      string([[x, y + 0.087 * s, z + 0.02 * s], [x + e * 0.022 * s, y + 0.07 * s, z + 0.038 * s], [x + e * 0.03 * s, y + 0.04 * s, z + 0.046 * s], [x + e * 0.031 * s, y + 0.008, z + 0.049 * s]], second, 0.0022)
+      b.ball(x + e * 0.031 * s, y + 0.008, z + 0.049 * s, 0.0085, 0.0085, 0.0085, second, null, 6)
+    }
+  } else {
+    // A drawn pouch of leather or cloth, or a flat one with a flap.
+    const rows = form === 0 ? [[0.002, 0.012], [0.005, 0.05], [0.028, 0.064], [0.058, 0.053], [0.078, 0.028], [0.089, 0.019, 0.6], [0.098, 0.027, 1.1], [0.108, 0.03], [0.104, 0.021, 0.35], [0.094, 0.003, 0.2]]
+      : [[0.002, 0.03], [0.004, 0.056], [0.024, 0.064], [0.06, 0.056], [0.084, 0.044], [0.09, 0.038, 0.6], [0.094, 0.024, 0.5], [0.095, 0.003, 0.4]]
+    const sz = form === 0 ? 0.62 : 0.42
+    revolve(b, x, y, z, rows.map(([h, q, sh]) => [h * s, q * s, sh]), color, 'cloth', 10, { sz, fold: form === 0 ? 0.075 : 0.02, phase })
+    const rad = (h) => { for (let i = 1; i < 6; i++) if (rows[i][0] >= h) return span(rows[i - 1][1], rows[i][1], (h - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0])); return rows[5][1] }
+    const face = (a, h, out = 0.0015) => [x + sin(a) * (rad(h) + out) * s, y + h * s, z + cos(a) * (rad(h) + out) * s * sz]
+    if (form === 0) {
+      tube(b, path(14, (t) => [x + sin(t * TAU) * 0.0215 * s, y + 0.089 * s, z + cos(t * TAU) * 0.014 * s]), 0.0028, second, 'base', 3)
+      for (const e of [-1, 1]) {
+        string([face(e * 0.2, 0.088, 0.004), face(e * 0.55, 0.066, 0.006), face(e * 0.75, 0.036, 0.009), [x + e * 0.056 * s, y + 0.012, z + 0.05 * s], [x + e * 0.064 * s, y + 0.008, z + 0.062 * s]])
+        if (b.near) tassel(b, x + e * 0.065 * s, y + 0.022 * s, z + 0.064 * s, 0.03 * s, second)
+        else b.ball(x + e * 0.064 * s, y + 0.008, z + 0.062 * s, 0.015, 0.015, 0.015, second, null, 6)
+      }
+      if (b.near) b.near.tell('Two drawstrings hang from the neck, each ending in a tassel.')
+    } else {
+      // The flap comes down from the mouth, scalloped, and buttons shut.
+      grid(b, 12, 3, (u, v) => face((u - 0.5) * 2.1, 0.09 - v * (0.032 + 0.008 * abs(sin(u * PI * 4))), 0.0035),
+        tone(color, 0.8), 'cloth', { shade: (u, v) => (v > 0.8 ? 0.75 : 1) })
+      b.ball(...face(0, 0.06, 0.007), 0.011 * s, 0.011 * s, 0.007, second, null, 6)
+      for (const e of [-1, 1]) {
+        const end = [x + e * 0.064 * s, y + 0.014, z + 0.022 * s]
+        string([face(e * 1.3, 0.082, 0.002), face(e * 1.4, 0.056, 0.01), [end[0], y + 0.034 * s, end[2]], end], tone(color, 0.65), 0.002)
+        b.ball(...end, 0.008, 0.009, 0.008, tone(color, 0.65), null, 6)
+      }
+      if (b.near) {
+        // Holes punched in rows, and a flower pricked in the middle.
+        for (const [h, n] of [[0.02, 11], [0.031, 10]])
+          for (let i = 0; i < n; i++) b.ball(...face(((i + 0.5) / n - 0.5) * 2, h, 0.0004), 0.0042, 0.0042, 0.0042, i % 2 ? 0x1d1410 : 0x32241a)
+        for (let j = 0; j < 6; j++) b.ball(...face(sin((j / 6) * TAU) * 0.2, 0.046 + cos((j / 6) * TAU) * 0.008, 0.0004), 0.0036, 0.0036, 0.0036, 0x1d1410)
+        stitches(b, path(30, (t) => face((t - 0.5) * 2, 0.064 - 0.006 * abs(sin(t * PI * 4)), 0.0045)), { long: 0.0028, gap: 0.0022, color: second })
+        b.near.tell('The leather is pinked with rows of small holes below a scalloped flap.')
+      }
+    }
+    if (b.near && b.near.some(0.25)) {
+      of(b, 'metal', () => b.cyl(x + 0.075 * s, y + 0.0015, z + 0.032, 0.011, 0.011, 0.002, 0xb9bab6, 16))
+      b.near.tell('A silver coin lies on the board beside it.')
+    }
+  }
 }, (c, x, y, z, color) => ({ color }))
 const kid = [0xc9a878, 0xd8c49c, 0x9a7048, 0x5a3f2e, 0x2f2825]
-// A paper stuck with rows of pins.
+// A paper stuck with rows of brass pins. Each pin goes down through a fold at
+// the head and comes up through another near the point.
 const pins = each('pins', (c, x, y, z, turn) => {
-  const { b } = c
+  const { b, r } = c
+  const sheet = pick(r, [0xc9b78f, 0xbda878, 0xc4b59a]), two = r() < 0.55, ink = r() < 0.5 ? 0x1f1a18 : 0x8c2a20
   b.local(x, y, z, turn, () => {
-    b.box(0, 0.004, 0, 0.11, 0.007, 0.075, paper)
-    for (let i = 0; i < 6; i++) {
-      const u = -0.042 + i * 0.017
-      b.box(u, 0.009, -0.004, 0.0024, 0.003, 0.05, 0xc9c5ba, null, 'metal')
-      b.box(u, 0.01, -0.03, 0.006, 0.005, 0.006, 0xd8d0ba, null, 'metal')
+    b.box(0, 0.0015, 0, 0.12, 0.003, 0.092, sheet)
+    const rows = two ? [-0.027, 0.029] : [0.004]
+    rows.forEach((at) => {
+      const half = 0.0115
+      for (const k of [-half, half]) {
+        b.box(0, 0.0038, at + k, 0.116, 0.0028, 0.0055, tone(sheet, 0.93))
+        if (b.near) b.box(0, 0.0054, at + k - 0.0016, 0.116, 0.0008, 0.0016, tone(sheet, 1.08))
+      }
+      const n = b.near ? 17 : 5
+      const gone = b.near && b.near.some(0.55) ? floor(b.near.r() * (n - 4)) : -9, many = gone < 0 ? 0 : 1 + floor(b.near.r() * 3)
+      for (let i = 0; i < n; i++) {
+        const u = -0.051 + (i * 0.102) / (n - 1) + (b.near ? (b.near.r() - 0.5) * 0.0016 : 0)
+        const lean = b.near ? (b.near.r() - 0.5) * 0.0026 : 0
+        const head = at - half - 0.0055, point = at + half + 0.0075
+        if (i >= gone && i < gone + many) {
+          // The holes where pins have been sold.
+          for (const k of [-half, half]) of(b, 'plain', () => b.ball(u, 0.0056, at + k, 0.0022, 0.0006, 0.0022, 0x3a2c20))
+          continue
+        }
+        const metal = b.near && b.near.some(0.06) ? 0x8d6c33 : 0xd6aa52
+        if (!b.near) {
+          b.box(u, 0.0055, (head + point) / 2, 0.0018, 0.0018, point - head, metal, null, 'metal')
+          b.box(u, 0.006, head, 0.0045, 0.0045, 0.0045, metal, null, 'metal')
+          continue
+        }
+        of(b, 'metal', () => {
+          b.rod([u - lean, 0.0064, head], [u + lean, 0.0064, point - 0.005], 0.00065, metal, 5)
+          b.rod([u + lean, 0.0064, point - 0.005], [u + lean * 1.3, 0.0052, point], 0.00065, metal, 5, 0.0001)
+          // The head is a second wire wound twice round and struck.
+          b.ball(u - lean, 0.0064, head, 0.0033, 0.003, 0.0031, metal)
+          if (b.near.level === 1) tube(b, path(8, (t) => [u - lean + sin(t * TAU) * 0.0012, 0.0064 + cos(t * TAU) * 0.0012, head + 0.0019]), 0.00045, tone(metal, 0.8), 'base', 3)
+        })
+      }
+      if (gone >= 0) b.near.tell('A few pins are gone from a row, leaving their holes in the paper.')
+    })
+    if (b.near) {
+      on(b, [two ? 0 : 0.036, 0.0032, two ? 0.001 : -0.032], [0, 1, 0], 0, () => strokes(b, merchant(b.near.r), { size: two ? 0.016 : 0.019, thick: 0.0012, color: ink }))
+      b.near.tell(`A maker’s mark is stamped on the paper in ${ink === 0x1f1a18 ? 'black' : 'red'}.`)
+      if (b.near.some(0.2)) {
+        of(b, 'metal', () => {
+          tube(b, [[0.028, 0.0045, 0.043], [0.038, 0.004, 0.045], [0.048, 0.0045, 0.043], [0.056, 0.008, 0.039]], 0.0007, 0xc79a45, 'base', 4)
+          b.ball(0.028, 0.0048, 0.043, 0.0034, 0.0032, 0.0032, 0xc79a45)
+        })
+        b.near.tell('One bent pin lies loose at the edge of the paper.')
+      }
     }
   })
 })
@@ -452,7 +946,10 @@ function haberdasher(c, v) {
     if (k < 0.34) {
       const col = pick(r, kid)
       for (let j = 0, n = w > 0.24 && r() < 0.6 ? 2 : 1; j < n; j++)
-        as(c, 'gloves', () => { for (const s of [-1, 1]) glove(b, x + s * 0.072, c.low + j * 0.02, z - j * 0.015, s * 0.14, col) }, { color: col })
+        as(c, 'gloves', () => {
+          for (const s of [-1, 1]) glove(b, x + s * 0.072, c.low + j * 0.02, z - j * 0.015, s * 0.14, col)
+          if (b.near && b.near.some(0.5)) gloveTie(b, x, c.low + j * 0.02, z - j * 0.015 - 0.085, 0.072, b.near.pick([crimson, woad, green, sable]))
+        }, { color: col })
     } else if (k < 0.62) for (let j = -1; j <= 1; j += 2) purse(c, x + j * 0.064, c.low, z + (r() - 0.5) * 0.05, pick(r, [leather, sable, crimson, green, 0x8a6a40]), between(r, 0.85, 1.1))
     else if (k < 0.82) for (let j = 0, n = 2 + floor(r() * 2); j < n; j++) pins(c, x + (r() - 0.5) * 0.08, c.low + j * 0.009, z + (r() - 0.5) * 0.09, (r() - 0.5) * 0.7)
     else for (let j = 0; j < 4; j++) lace(c, x + (j % 2 - 0.5) * 0.1, c.low, z - 0.07 + floor(j / 2) * 0.11, some())
@@ -512,44 +1009,272 @@ function garment(c, x, y, z, rows, color, phase, thick = 0.035) {
     shade: (u, v) => 0.9 + 0.2 * sin(u * TAU * 5 + phase) * min(1, v * 1.5) - 0.08 * (1 - v),
   })
 }
-const doublet = each('doublet', (c, x, y, z, color, s = 1) => {
+// A sleeve, a leg or a finger of cloth along a line. Its rings are turned
+// from one fixed side, so it does not pinch where the line runs upright.
+function limb(b, pts, radius, color, skin = 'cloth', n = 9, shade, squash = 1) {
+  const last = pts.length - 1
+  grid(b, n, last, (u, v) => {
+    const j = round(v * last), p = pts[j], a = pts[max(0, j - 1)], d = pts[min(last, j + 1)]
+    const t = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], l = hypot(...t) || 1
+    const sl = hypot(t[1], t[0]) || 1, side = [-t[1] / sl, t[0] / sl, 0]
+    const over = [(t[1] * side[2] - t[2] * side[1]) / l, (t[2] * side[0] - t[0] * side[2]) / l, (t[0] * side[1] - t[1] * side[0]) / l]
+    const g = u * TAU, rad = typeof radius === 'function' ? radius(v) : radius
+    return [0, 1, 2].map((k) => p[k] + rad * (cos(g) * side[k] - sin(g) * over[k] * squash))
+  }, color, skin, { round: true, shade, size: [0.2, 0.4] })
+}
+// A line of points made closer, for a limb.
+const finer = (pts, n) => path(n, (t) => along(pts, t))
+// A doublet: plain and braided, slashed to show a lining, pinked, or with a
+// low belly. All have wings at the shoulders and tabs below the waist.
+const doublet = each('doublet', lightly(0.5, (c, x, y, z, color, s = 1) => {
   const { b, r } = c
-  const trim = pick(r, [sable, linen, tawny, weld])
-  garment(c, x, y, z, [[0, 0.03 * s], [0.012 * s, 0.085 * s], [0.05 * s, 0.155 * s], [0.13 * s, 0.135 * s],
-    [0.26 * s, 0.11 * s], [0.34 * s, 0.098 * s, 0.004], [0.355 * s, 0.112 * s, 0.004], [0.43 * s, 0.138 * s, 0.016]], color, r() * 6, 0.04 * s)
-  ring(b, x, y + 0.004, z, 0.033 * s, 0.01, color, 'cloth', 8, true)
-  for (const k of [-1, 1]) {
-    const pts = [[x + k * 0.125 * s, y - 0.055 * s, z], [x + k * 0.19 * s, y - 0.13 * s, z + 0.012],
-      [x + k * 0.205 * s, y - 0.25 * s, z + 0.02], [x + k * 0.195 * s, y - 0.37 * s, z + 0.025]]
-    tube(b, pts, (t) => (0.052 - 0.028 * t) * s, color, 'cloth', 8, (u, v) => 0.9 + 0.12 * sin(v * 9))
-    ring(b, x + k * 0.195 * s, y - 0.37 * s, z + 0.025, 0.022 * s, 0.006, linen, 'cloth', 8, true)
+  const trim = pick(r, [sable, linen, tawny, weld]), under = pick(r, [linen, weld, crimson, sable].filter((q) => q !== color))
+  const form = floor(r() * 4), phase = r() * 6
+  const belly = form === 3 ? 0.03 : 0.006
+  const rows = [[0, 0.03 * s], [0.012 * s, 0.082 * s], [0.045 * s, 0.14 * s], [0.13 * s, 0.128 * s], [0.24 * s, 0.108 * s], [0.335 * s, 0.096 * s, 0.003], [0.358 * s, 0.099 * s, 0.003]]
+  // A place on the front, X from the middle and `drop` below the neck.
+  const front = (X, drop, out = 0.002) => {
+    let i = 1
+    while (i < rows.length - 1 && rows[i][0] < drop) i++
+    const k = max(0, min(1, (drop - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0])))
+    const half = span(rows[i - 1][1], rows[i][1], k), d = drop / s
+    const sin_ = max(-0.97, min(0.97, X / half)), cz = sqrt(1 - sin_ * sin_)
+    const swell = belly * s * max(0, 1 - (X / (0.07 * s)) ** 2) * max(0, 1 - ((d - 0.28) / 0.11) ** 2)
+    return [x + X, y - drop, z + cz * (0.04 * s * (0.3 + min(1, drop * 5))) + swell + out]
   }
-  for (let i = 0; i < 9; i++) b.ball(x, y - (0.05 + i * 0.033) * s, z + 0.042 * s - 0.008 * s * sin(i * 0.35), 0.013, 0.013, 0.012, trim, null, 6)
-  tube(b, path(10, (t) => [x + (t - 0.5) * 0.21 * s, y - 0.34 * s, z + 0.043 * s * sin(PI * t) + 0.004]), 0.007 * s, trim, 'cloth', 4)
-}, (c, x, y, z, color) => ({ color }))
+  grid(b, 24, 14, (u, v) => {
+    const drop = v * 0.358 * s, a = u * TAU
+    let i = 1
+    while (i < rows.length - 1 && rows[i][0] < drop) i++
+    const k = max(0, min(1, (drop - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0])))
+    const half = span(rows[i - 1][1], rows[i][1], k)
+    if (cos(a) > 0.2) return front(half * sin(a), drop, 0)
+    return [x + sin(a) * half, y - drop, z + cos(a) * 0.04 * s * (0.3 + min(1, drop * 5))]
+  }, color, 'cloth', { round: true, size: [0.5, 0.36], shade: (u, v) => 0.93 + 0.1 * cos(u * TAU) - 0.06 * sin(u * TAU * 5 + phase) * v })
+  // The tabs of the skirt, one by one.
+  const tabs = 9
+  for (let i = 0; i < tabs; i++) {
+    const a = (i / tabs) * TAU + 0.02
+    const at = (u, v) => {
+      const g = a + (u - 0.5) * (TAU / tabs) * (0.94 - 0.2 * v * v), half = (0.101 + 0.028 * v) * s
+      return [x + sin(g) * half, y - (0.352 + 0.062 * v * (1 - 0.18 * (u * 2 - 1) ** 2)) * s, z + cos(g) * (0.042 + 0.012 * v) * s]
+    }
+    grid(b, 2, 2, at, color, 'cloth', { shade: (u, v) => (v > 0.9 ? 0.8 : 0.96) + 0.08 * u })
+    if (b.near && cos(a) > 0) sewn(b, [...path(4, (t) => at(0.08, t * 0.9)), ...path(4, (t) => at(0.08 + 0.84 * t, 0.9)), ...path(4, (t) => at(0.92, 0.9 - 0.9 * t))].map((p) => [p[0], p[1], p[2] + 0.0012]), tone(color, 1.7), 0.0006)
+  }
+  // The girdle seam, the collar band and a narrow edge of linen.
+  tube(b, path(14, (t) => front((t - 0.5) * 0.19 * s, 0.345 * s, 0.003)), 0.005 * s, tone(color, 0.72), 'cloth', 3)
+  revolve(b, x, y - 0.012 * s, z, [[0, 0.034 * s], [0.03 * s, 0.031 * s]], color, 'cloth', 10, { sz: 0.8 })
+  ring(b, x, y + 0.018 * s, z, 0.029 * s, 0.0035, linen, 'cloth', 10, true)
+  for (const k of [-1, 1]) {
+    const arm = [[x + k * 0.118 * s, y - 0.05 * s, z], [x + k * 0.17 * s, y - 0.105 * s, z + 0.012], [x + k * 0.197 * s, y - 0.2 * s, z + 0.02],
+      [x + k * 0.204 * s, y - 0.29 * s, z + 0.024], [x + k * 0.196 * s, y - 0.37 * s, z + 0.028]]
+    const thick = (t) => (0.047 - 0.025 * t) * s
+    limb(b, b.near ? finer(arm, 16) : arm, thick, color, 'cloth', 9, (u, v) => 0.92 + 0.1 * sin(v * 9))
+    limb(b, [arm[4], [arm[4][0] + k * 0.001, arm[4][1] - 0.014 * s, arm[4][2]]], 0.024 * s, linen, 'cloth', 9)
+    // The wing stands out over the head of the sleeve.
+    tube(b, path(10, (t) => { const q = (t - 0.5) * 2.7; return [x + k * (0.11 + 0.052 * cos(q * 0.7)) * s, y - (0.062 - 0.035 * sin(q * 0.75) + 0.0) * s, z + 0.047 * s * sin(q)] }), (t) => (0.004 + 0.009 * sin(t * PI)) * s, trim === linen ? color : trim, 'cloth', 5)
+    if (b.near) {
+      for (let i = 0; i < 6; i++) {
+        const p = along(arm, 0.62 + i * 0.062)
+        b.ball(p[0] - k * thick(0.7 + i * 0.05) * 0.2, p[1], p[2] + thick(0.62 + i * 0.062) + 0.001, 0.008 * s, 0.008 * s, 0.006, trim, null, 8)
+      }
+    }
+  }
+  // Small covered buttons close set from the neck to the waist.
+  const n = b.near ? 17 : 8
+  for (let i = 0; i < n; i++) {
+    const p = front(0, (0.025 + (i * 0.31) / (n - 1)) * s, 0.004)
+    b.ball(p[0], p[1], p[2], (b.near ? 0.01 : 0.013) * s, (b.near ? 0.01 : 0.013) * s, 0.009, trim, null, b.near ? 8 : 6)
+  }
+  if (form === 1) {
+    // Slashes down the breast, with the lining pulled through.
+    for (const k of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const line = path(8, (t) => front(k * (0.026 + i * 0.02 - 0.004 * t) * s, (0.07 + 0.16 * t + 0.006 * i) * s, 0.002))
+      tube(b, line, (v) => 0.0005 + (b.near ? 0.0038 : 0.0032) * sin(v * PI) * s, under, 'cloth', 3)
+    }
+  } else if (form === 2) {
+    const rowsOf = b.near ? 7 : 3
+    for (const k of [-1, 1]) for (let i = 0; i < rowsOf; i++) for (let j = 0; j < (b.near ? 5 : 2); j++) {
+      const p = front(k * (0.02 + j * (b.near ? 0.017 : 0.04) + (i % 2) * 0.008) * s, (0.07 + i * (b.near ? 0.036 : 0.08)) * s, 0.0006)
+      b.ball(p[0], p[1], p[2], 0.0046 * s, 0.0046 * s, 0.0016, tone(color, 0.35), null, 6)
+    }
+  } else {
+    for (const k of [-1, 1]) for (const at of form === 0 ? [0.022, 0.06] : [0.022])
+      tube(b, path(10, (t) => front(k * (at + 0.012 * sin(t * PI)) * s, (0.05 + 0.29 * t) * s, 0.0025)), 0.003 * s, trim === linen ? tone(color, 0.6) : trim, 'base', 3)
+  }
+  if (b.near) {
+    // Eyelets at the waist for the points that hold up the hose.
+    for (let i = -4; i <= 4; i++) if (i) of(b, 'cord', () => {
+      const p = front(i * 0.018 * s, 0.331 * s, 0.003)
+      tube(b, path(8, (t) => [p[0] + sin(t * TAU) * 0.0034, p[1] + cos(t * TAU) * 0.0034, p[2]]), 0.0012, linen, 'base', 3)
+      b.ball(p[0], p[1], p[2] - 0.0006, 0.0042, 0.0042, 0.0012, 0x1d1410, null, 6)
+    })
+    b.near.tell(['Braid is laid down the breast beside the buttons.', 'The breast is slashed to show a lining of another colour.', 'The breast is pinked with rows of small holes.', 'It is padded low in front, in the peascod fashion.'][form])
+    b.near.tell('Wings stand out at the shoulders and a row of tabs below the waist.')
+    if (c.trade === 'Broker' && b.near.some(0.5)) {
+      const p = front(0.05 * s, 0.2 * s, 0.003)
+      grid(b, 3, 3, (u, v) => front(0.035 * s + u * 0.038 * s, (0.18 + v * 0.04) * s, 0.003), tone(color, 0.72), 'cloth')
+      stitches(b, [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([u, v]) => front(0.037 * s + u * 0.034 * s, (0.183 + v * 0.034) * s, 0.0045)), { long: 0.004, gap: 0.003, thick: 0.0008, color: linen })
+    }
+  }
+}), (c, x, y, z, color) => ({ color }))
 // A peg or hook and a string up to the pole.
 function hook(c, x, y, t) {
   const { b } = c
   b.rod([x, t.top, t.z], [x, y - 0.01, t.z], 0.004, iron, 4)
   b.beam([x - 0.08, y - 0.028, t.z], [x + 0.08, y - 0.028, t.z], 0.012, 0.016, ash, 'wood')
 }
-const hose = each('hose', (c, x, y, z, color, long) => {
+// Hose: breeches sewn to the stockings, round paned trunk hose over them,
+// or full venetians to the knee.
+const hose = each('hose', lightly(0.6, (c, x, y, z, color, long) => {
   const { b, r } = c
-  const sway = (r() - 0.5) * 0.04
-  soft(b, x, y - 0.075, z, 0.21, 0.17, 0.07, color, 'cloth', { e1: 0.6, e2: 0.5, lump: 0.04, phase: r() * 6 })
+  const sway = (r() - 0.5) * 0.03, form = floor(r() * 3), phase = r() * 6
+  const under = pick(r, [linen, weld, crimson, sable, tawny].filter((q) => q !== color))
+  const knee = long * 0.6
+  // The waistband, with its row of eyelets.
+  revolve(b, x, y - 0.045, z, [[0, 0.09], [0.045, 0.086]], tone(color, 0.86), 'cloth', 12, { sz: 0.42 })
   for (const k of [-1, 1]) {
-    const pts = [[x + k * 0.052, y - 0.11, z], [x + k * 0.064, y - long * 0.45, z + 0.012], [x + k * 0.06 + sway, y - long * 0.72, z],
-      [x + k * 0.066 + sway, y - long * 0.94, z], [x + k * 0.1 + sway, y - long, z + 0.012]]
-    tube(b, pts, (t) => 0.048 - 0.024 * t + 0.008 * sin(t * 9) * (1 - t), color, 'cloth', 8)
+    const cx = x + k * 0.052
+    if (form === 0) {
+      revolve(b, cx, y - 0.17, z, [[0, 0.04, 0.75], [0.012, 0.052], [0.07, 0.062], [0.125, 0.05]], color, 'cloth', 11, { sz: 0.7, fold: 0.05, phase })
+    } else if (form === 1) {
+      // Trunk hose: the lining shows between the panes.
+      const rows = [[0, 0.036], [0.01, 0.064], [0.055, 0.082], [0.1, 0.07], [0.135, 0.046]]
+      revolve(b, cx, y - 0.175, z, rows.map(([h, q]) => [h, q * 0.9]), under, 'cloth', 11, { sz: 0.72, fold: 0.05, phase })
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU + 0.3
+        grid(b, 1, 6, (u, v) => {
+          const j = v * 4, m = min(3, floor(j)), f = j - m, q = span(rows[m][1], rows[m + 1][1], f) + 0.001, h = span(rows[m][0], rows[m + 1][0], f), g = a + (u - 0.5) * 0.52
+          return [cx + sin(g) * q, y - 0.175 + h, z + cos(g) * q * 0.72]
+        }, color, 'cloth', { shade: (u) => 0.92 + 0.14 * u })
+      }
+      tube(b, path(14, (t) => [cx + sin(t * TAU) * 0.035, y - 0.175, z + cos(t * TAU) * 0.026]), 0.006, tone(color, 0.8), 'cloth', 3)
+    } else {
+      // Venetians, full at the hip and close at the knee.
+      limb(b, finer([[x + k * 0.046, y - 0.045, z], [x + k * 0.063, y - 0.14, z], [x + k * 0.063 + sway * 0.4, y - knee * 0.72, z], [x + k * 0.058 + sway * 0.6, y - knee, z]], 12),
+        (t) => 0.043 + 0.018 * sin(min(1, t * 1.3) * PI) - 0.014 * t, color, 'cloth', 11, (u) => 0.94 + 0.1 * sin(u * TAU * 4 + phase), 0.75)
+      for (let i = 0; i < (b.near ? 4 : 2); i++) b.ball(x + k * 0.092 + sway * 0.6, y - knee + 0.012 + i * (b.near ? 0.016 : 0.03), z + 0.012, 0.009, 0.009, 0.009, under, null, 6)
+    }
+    // The stocking, from the thigh to the toe.
+    const stock_ = form === 1 && b.near ? tone(color, 1.12) : color
+    const leg = [[x + k * 0.053, y - (form === 2 ? knee - 0.01 : 0.16), z], [x + k * 0.062 + sway * 0.4, y - long * 0.6, z + 0.004],
+      [x + k * 0.064 + sway * 0.7, y - long * 0.73, z - 0.004], [x + k * 0.064 + sway, y - long * 0.9, z], [x + k * 0.066 + sway, y - long * 0.945, z + 0.008],
+      [x + k * 0.088 + sway, y - long * 0.985, z + 0.022], [x + k * 0.112 + sway, y - long, z + 0.03]]
+    limb(b, b.near ? finer(leg, 18) : leg, (t) => (t < 0.3 ? 0.034 - 0.04 * t : t < 0.5 ? 0.022 + 0.04 * (t - 0.3) : max(0.013, 0.03 - 0.03 * (t - 0.5))) * (t > 0.97 ? 0.6 : 1), stock_, 'cloth', 9, null, 0.7)
+    // The garter below the knee.
+    tube(b, path(10, (t) => [x + k * 0.063 + sway * 0.55 + sin(t * TAU) * 0.0285, y - knee - 0.028, z + cos(t * TAU) * 0.022]), 0.0038, under, 'cloth', 3)
+    if (b.near) {
+      const gx = x + k * 0.063 + sway * 0.55, gy = y - knee - 0.028
+      for (const e of [-1, 1]) strip(b, [[gx + k * 0.022, gy, z + 0.018], [gx + k * 0.032 + e * 0.006, gy - 0.02, z + 0.024], [gx + k * 0.03 + e * 0.014, gy - 0.05, z + 0.022]], 0.009, under, [1, 0, 0], 0.0006)
+      b.ball(gx + k * 0.022, gy, z + 0.02, 0.012, 0.01, 0.009, under, null, 8)
+    }
   }
-})
+  if (b.near) {
+    of(b, 'cord', () => {
+      for (let i = -3; i <= 3; i++) b.ball(x + i * 0.022, y - 0.018, z + 0.037 * sqrt(1 - (i * 0.022 / 0.09) ** 2) + 0.001, 0.005, 0.005, 0.002, linen, null, 6)
+    })
+    b.near.tell(['Full breeches are sewn to the stockings, with eyelets round the waist.', 'The trunk hose are cut in panes, with the lining showing between.', 'The venetians button at the side of each knee.'][form])
+    if (b.near.some(0.45)) {
+      // Clocks worked up the ankles of the stockings.
+      const silk = b.near.pick([weld, linen, crimson].filter((q) => q !== color))
+      for (const k of [-1, 1]) {
+        const at = (t, e) => [x + k * 0.064 + sway * (0.7 + 0.3 * t) + e * (1 - t) * 0.01, y - long * (0.93 - 0.13 * t), z + 0.0135 + 0.002 * t]
+        for (const e of [-1, 0, 1]) sewn(b, path(14, (t) => at(t * (e ? 0.6 : 1), e)), silk, 0.0009)
+      }
+      b.near.tell('Clocks are worked in silk up the ankles.')
+    } else b.near.tell('Ribbon garters are tied below each knee.')
+  }
+}))
+// A boot of the time: close to the leg, wrinkled at the ankle, seamed up the
+// back, on a thin flat sole. Some tops are wide and turned down, some are
+// short buskins, and some old legs have been given new feet.
 function boot(c, x, y, z, turn, color) {
-  const { b } = c
+  const { b } = c, q = b.near
+  const k = abs(sin((b.frame.elements[12] + b.frame.elements[14] * 3.1) * 7.3 + z * 83 + y * 191)) * 977 % 1
+  const form = floor(k * 3), foot = form === 2 ? tone(color, 1.3) : color
+  const was = q?.fine
+  if (q) q.fine *= 0.3
   b.local(x, y, z, turn, () => {
-    soft(b, 0, 0.03, 0.045, 0.082, 0.064, 0.19, color, 'base', { e1: 0.8, e2: 0.7, floorAt: -0.7, n: 10 })
-    revolve(b, 0, 0.02, -0.01, [[0, 0.044], [0.07, 0.04, 0.85], [0.17, 0.05], [0.22, 0.047], [0.235, 0.06, 1.15], [0.2, 0.064, 1.3], [0.232, 0.05, 0.4], [0.18, 0.001, 0.3]],
-      color, 'base', 10, { lean: -0.06 })
+    soft(b, 0, 0.03, 0.045, 0.078, 0.056, 0.19, foot, 'base', { e1: 0.85, e2: 0.75, floorAt: -0.8, n: q ? 14 : 10 })
+    soft(b, 0, 0.0075, 0.045, 0.08, 0.007, 0.192, 0x3a2a1c, 'base', { e1: 0.3, e2: 0.75, n: 10 })
+    const top = form === 1 ? 0.15 : 0.22
+    // [height, radius], creased above the ankle.
+    const rows = [[0.02, 0.037], [0.043, 0.0345], [0.052, 0.037], [0.061, 0.034], [0.07, 0.036], [0.079, 0.0345],
+      [0.1, 0.037], [0.13, 0.044], [0.165, 0.039], [top, 0.043]].filter(([h]) => h <= top)
+    revolve(b, 0, 0, -0.01, [...rows.map(([h, r]) => [h, r]), [top + 0.002, 0.038, 0.45], [top - 0.04, 0.001, 0.3]],
+      color, 'base', q ? 14 : 10, q ? { fold: 0.025, phase: k * 40 } : {})
+    // Turned down wide at the head, the paler flesh side out.
+    const cuff = form === 1 ? [] : [[top - 0.056, 0.058], [top - 0.05, 0.06, 0.8], [top - 0.02, 0.052], [top + 0.006, 0.046], [top + 0.006, 0.041, 0.6]]
+    if (cuff.length) revolve(b, 0, 0, -0.01, cuff, tone(color, 1.3), 'base', q ? 14 : 10)
+    if (!q) return
+    // A point on the leg, `a` round from the front.
+    const leg = (a, h, out = 0.0012) => {
+      let i = 1
+      while (i < rows.length - 1 && rows[i][0] < h) i++
+      const r = span(rows[i - 1][1], rows[i][1], max(0, min(1, (h - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0]))))
+      return [sin(a) * (r + out), h, -0.01 + cos(a) * (r + out)]
+    }
+    const seam = form === 1 ? top - 0.004 : top - 0.06
+    sewn(b, path(36, (t) => leg(PI, 0.035 + (seam - 0.035) * t)), tone(color, 0.7), 0.0011)
+    q.tell('One seam runs up the back of the leg.')
+    if (form === 2) {
+      sewn(b, path(30, (t) => leg(t * TAU, 0.04, 0.0016)), 0xc9b88e, 0.0008)
+      q.tell('New feet have been sewn to the old legs.')
+    } else if (form === 0) {
+      q.tell('The wide tops are turned down, showing the pale side of the leather.')
+    } else {
+      sewn(b, path(30, (t) => leg(t * TAU, top - 0.008, 0.0002)), tone(color, 0.7), 0.0009)
+      q.tell('They are short buskins, reaching only to the calf.')
+    }
+    if (q.some(0.4)) {
+      // A patch over the toe joint, lying on the shape of the foot.
+      const patch = (u, v) => {
+        const X = (u - 0.5) * 0.034, Z = 0.077 + v * 0.03
+        const cp = min(1, (abs(X / 0.039) ** (2 / 0.75) + abs((Z - 0.045) / 0.095) ** (2 / 0.75)) ** (0.75 / 2 / 0.85))
+        return [X, 0.031 + 0.028 * sqrt(1 - cp * cp) ** 0.85 + 0.0006, Z]
+      }
+      grid(b, 6, 6, patch, tone(foot, 0.72))
+      sewn(b, [...path(8, (t) => patch(t, 0)), ...path(8, (t) => patch(1, t)), ...path(8, (t) => patch(1 - t, 1)), ...path(8, (t) => patch(0, 1 - t))].map((p) => [p[0], p[1] + 0.0008, p[2]]), tone(foot, 1.5), 0.0005)
+      q.tell('A patch covers a worn place over the toes.')
+    }
   })
+  if (q) q.fine = was
+}
+
+// What shows on a gown or a petticoat that has had one owner already.
+function wornGown(c, x, y, z, long, color) {
+  const { b } = c, q = b.near
+  const front = (X, drop, out = 0.004) => [x + X, y - drop, z + 0.035 + 0.018 * min(1, drop / long) + out]
+  if (q.some(0.6)) {
+    // Faced down the front with fur.
+    const fur = q.pick([0x6a4a33, 0x8a8178, 0x2b2623])
+    of(b, 'fleece', () => {
+      for (const s of [-1, 1]) tube(b, path(14, (t) => front(s * (0.012 + 0.05 * t), 0.03 + (long - 0.05) * t, 0.008 + 0.01 * t)), 0.011, fur, 'base', 6)
+    })
+    q.tell('The gown is faced down the front with fur.')
+  } else {
+    for (const s of [-1, 1]) sewn(b, path(40, (t) => front(s * (0.012 + 0.05 * t), 0.03 + (long - 0.05) * t, 0.012 + 0.01 * t)), linen, 0.0016)
+    q.tell('It is edged down the front with a stitched braid.')
+  }
+  if (q.some(0.5)) darn(b, front(q.between(-0.07, 0.07), long * q.between(0.68, 0.85), 0.03), color)
+}
+function wornPetticoat(c, x, y, z, long, color) {
+  const { b } = c, q = b.near, guard = q.pick([linen, sable, weld, crimson].filter((n) => n !== color))
+  const at = (a, drop, half) => [x + sin(a) * half, y - drop, z + cos(a) * (0.072 + 0.035 * drop / long)]
+  for (const k of [0.84, 0.9]) strip(b, path(24, (t) => at((t - 0.5) * 2.2, long * k, 0.195 * (0.55 + 0.45 * k))), 0.008, guard, [0, 1, 0], 0.001)
+  q.tell('Two bands of another colour are sewn above the hem.')
+  if (q.some(0.55)) darn(b, at(q.between(-0.4, 0.4), long * q.between(0.45, 0.7), 0.13), color)
+}
+// A hole darned across in a thread that does not quite match.
+function darn(b, p, color) {
+  of(b, 'cord', () => {
+    for (let k = -3; k <= 3; k++) {
+      b.rod([p[0] - 0.014, p[1] + k * 0.0042, p[2]], [p[0] + 0.014, p[1] + k * 0.0042, p[2]], 0.0013, tone(color, 1.6), 4)
+      b.rod([p[0] + k * 0.0042, p[1] - 0.014, p[2] + 0.0014], [p[0] + k * 0.0042, p[1] + 0.014, p[2] + 0.0014], 0.0012, tone(color, 0.65), 4)
+    }
+  })
+  b.near.tell('A hole has been darned in a thread that does not match.')
 }
 
 function broker(c, v) {
@@ -578,14 +1303,16 @@ function broker(c, v) {
           garment(c, x, y, z, [[0, 0.03], [0.02, 0.1], [0.06, 0.15], [0.14, 0.11], [long * 0.34, 0.082], [long * 0.55, 0.125, 0.02],
             [long * 0.8, 0.16, 0.028], [long, 0.19, 0.034]], color, phase())
           ring(b, x, y - long * 0.34, z, 0.066, 0.009, pick(r, [sable, leather, tawny]), 'cloth', 12, true)
-          for (const s of [-1, 1]) tube(b, [[x + s * 0.12, y - 0.06, z], [x + s * 0.17, y - long * 0.3, z + 0.015], [x + s * 0.16, y - long * 0.52, z + 0.02]],
-            (q) => 0.042 - 0.016 * q, color, 'cloth', 7)
+          for (const s of [-1, 1]) limb(b, finer([[x + s * 0.12, y - 0.06, z], [x + s * 0.17, y - long * 0.3, z + 0.015], [x + s * 0.16, y - long * 0.52, z + 0.02]], b.near ? 10 : 4),
+            (q) => 0.042 - 0.016 * q, color, 'cloth', 8)
+          if (b.near) wornGown(c, x, y, z, long, color)
         }, { form: 'gown', color })
       } else if (kind === 1) {
         const long = min(room - 0.01, between(r, 0.55, 0.85))
         as(c, 'garment', () => {
           garment(c, x, y, z, [[0, 0.02], [0.015, 0.075], [0.06, 0.11, 0.012], [0.18, 0.13, 0.02], [long * 0.6, 0.165, 0.03], [long, 0.2, 0.038]], color, phase())
           ring(b, x, y - 0.02, z, 0.07, 0.016, color, 'cloth', 10, true)
+          if (b.near) wornPetticoat(c, x, y, z, long, color)
         }, { form: 'petticoat', color })
       } else if (kind === 2) hose(c, x, y, z, color, min(room - 0.05, between(r, 0.55, 0.8)))
       else {
@@ -644,25 +1371,79 @@ const cut = each('cut', (c, x, y, z, turn, shape, color) => {
   const { b } = c
   b.local(x, y, z, turn, () => {
     const n = shape.length
-    grid(b, n, 3, (u, v) => {
+    of(b, 'felt', () => grid(b, n, 3, (u, v) => {
       const [px, pz] = shape[round(u * n) % n].map((q) => q * 1.3), j = round(v * 3)
       const k = j < 2 ? 1 : j === 2 ? 0.94 : 0
       return [px * k, [0.001, 0.009, 0.011, 0.011][j], pz * k]
-    }, color, 'cloth', { size: [0.8, 0.1], shade: (u, v) => (v < 0.2 ? 0.55 : v < 0.5 ? 0.8 : 1.05) })
+    }, color, 'cloth', { size: [0.8, 0.1], shade: (u, v) => (v < 0.2 ? 0.55 : v < 0.5 ? 0.8 : 1.05) }))
+    if (!b.near) return
+    // The seam allowance marked in chalk, and a pin or two through it.
+    const inner = (k) => shape[k % n].map((q) => q * 1.3 * 0.84)
+    for (let k = 0; k < n; k++) {
+      const [x0, z0] = inner(k), [x1, z1] = inner(k + 1), l = hypot(x1 - x0, z1 - z0), parts = floor(l / 0.012) || 1
+      for (let i = 0; i < parts; i++) b.rod([x0 + (x1 - x0) * (i / parts), 0.0122, z0 + (z1 - z0) * (i / parts)], [x0 + (x1 - x0) * ((i + 0.6) / parts), 0.0122, z0 + (z1 - z0) * ((i + 0.6) / parts)], 0.0009, 0xe9e4d4, 3)
+    }
+    for (let i = 0; i < 2; i++) {
+      const [px, pz] = inner(1 + i * 4)
+      of(b, 'metal', () => {
+        b.rod([px - 0.016, 0.0124, pz], [px + 0.016, 0.0124, pz + 0.004], 0.0006, 0xc79a45, 5)
+        b.ball(px - 0.016, 0.0126, pz, 0.0034, 0.0032, 0.0032, 0xc79a45)
+      })
+    }
+    b.near.tell('The seams are marked in chalk and the pieces pinned.')
   })
 })
 const forepart = [[-0.11, -0.14], [-0.03, -0.165], [0.01, -0.12], [0.09, -0.11], [0.1, -0.03], [0.075, 0.05], [0.095, 0.15], [-0.015, 0.17], [-0.1, 0.13], [-0.085, 0.01]]
 const sleeve = [[-0.04, -0.17], [0.05, -0.15], [0.085, -0.05], [0.04, 0.04], [0.025, 0.16], [-0.02, 0.165], [-0.045, 0.05], [-0.07, -0.08]]
 function scrap(c, x, y, z, color) {
   const { b, r } = c
-  const a = r() * TAU, long = between(r, 0.05, 0.14)
-  tube(b, path(5, (t) => [x + (t - 0.5) * long * cos(a), y + 0.006 + 0.006 * sin(t * 5), z + (t - 0.5) * long * sin(a) + 0.014 * sin(t * 6)]),
-    (t) => 0.006 * (0.4 + sin(PI * t)), color, 'cloth', 4)
+  const a = r() * TAU, long = between(r, 0.05, 0.14), wide = between(r, 0.008, 0.022), point = r() < 0.5
+  const at = (t) => [x + (t - 0.5) * long * cos(a), y + 0.0025 + 0.004 * abs(sin(t * 5)), z + (t - 0.5) * long * sin(a) + 0.01 * sin(t * 6)]
+  grid(b, 2, 5, (u, v) => {
+    const p = at(v), w = wide * (point ? 1 - 0.85 * v : 1 - 0.3 * sin(v * 9) ** 2) * (u - 0.5)
+    return [p[0] - w * sin(a), p[1] + 0.002 * (u - 0.5), p[2] + w * cos(a)]
+  }, color, 'cloth')
+  if (b.near) for (let i = 0; i < 5; i++) {
+    const p = at(point ? 0 : 1), s = (i - 2) * 0.0035
+    b.rod([p[0] - s * sin(a), p[1], p[2] + s * cos(a)], [p[0] - s * 1.7 * sin(a) + (point ? -1 : 1) * 0.012 * cos(a), y + 0.001, p[2] + s * 1.7 * cos(a) + (point ? -1 : 1) * 0.012 * sin(a)], 0.0005, tone(color, 1.4), 3)
+  }
 }
+// Thread wound on a turned bobbin, or in a ball, which was called a bottom.
 const spool = each('thread', (c, x, y, z, color, s = 1) => {
-  const { b } = c
-  for (const k of [0.004, 0.066]) b.cyl(x, y + k * s, z, 0.028 * s, 0.028 * s, 0.008 * s, ash, 8, null, 'wood')
-  revolve(b, x, y, z, [[0.008 * s, 0.016 * s], [0.02 * s, 0.026 * s, 1.1], [0.05 * s, 0.026 * s], [0.062 * s, 0.016 * s]], color, 'cloth', 8)
+  const { b, r } = c
+  const ball = r() < 0.34, tall = between(r, 0.9, 1.2), phase = r() * 6
+  const wood = pick(r, [ash, 0x9a6a3e, 0xd8ccaa])
+  if (ball) {
+    const R = 0.027 * s, cy = y + R * 0.94
+    soft(b, x, cy, z, R * 2, R * 1.9, R * 2, color, 'cloth', { e1: 1, e2: 1, n: 8, m: 3 })
+    if (!b.near) return
+    // Turns laid over one another at a slant.
+    for (let k = 0; k < 9; k++) {
+      const tilt = 0.5 + 0.9 * sin(k * 2.3 + phase), round1 = k * 1.9
+      of(b, 'cord', () => tube(b, path(24, (t) => {
+        const a = t * TAU, u = cos(a), v = sin(a) * cos(tilt), w = sin(a) * sin(tilt), q = R * (1.01 + 0.012 * (k % 3))
+        return [x + (u * cos(round1) + w * sin(round1)) * q, cy + v * q * 0.95, z + (-u * sin(round1) + w * cos(round1)) * q]
+      }), 0.0011 * s, tone(color, k % 2 ? 1.14 : 0.9), 'base', 3))
+    }
+  } else {
+    const h = 0.07 * s * tall
+    revolve(b, x, y, z, [[0, 0.004], [0, 0.022 * s], [0.007 * s, 0.022 * s], [0.012 * s, 0.009 * s], [h - 0.012 * s, 0.008 * s], [h - 0.007 * s, 0.019 * s], [h, 0.017 * s], [h + 0.004 * s, 0.006 * s], [h + 0.016 * s, 0.008 * s], [h + 0.02 * s, 0]], wood, 'wood', 8)
+    const full = (t) => 0.0135 * s + 0.0085 * s * sin(PI * (0.08 + 0.84 * t))
+    revolve(b, x, y, z, [0, 0.2, 0.5, 0.8, 1].map((t) => [0.011 * s + (h - 0.022 * s) * t, full(t)]), color, 'cloth', 9)
+    if (!b.near) return
+    for (const way of [1, -1])
+      of(b, 'cord', () => tube(b, path(110, (t) => {
+        const a = way * t * TAU * 9 + phase, at = way > 0 ? t : 1 - t, q = full(at) + 0.0006
+        return [x + sin(a) * q, y + 0.012 * s + (h - 0.024 * s) * at, z + cos(a) * q]
+      }), 0.0007 * s, tone(color, way > 0 ? 1.18 : 0.86), 'base', 3))
+  }
+  if (b.near) {
+    cord(b, [[x + 0.018 * s, y + 0.022 * s, z + 0.014 * s], [x + 0.03 * s, y + 0.004, z + 0.026], [x + 0.044, y + 0.0015, z + 0.02 * sin(phase)], [x + 0.058, y + 0.0015, z + 0.035]], 0.0007, color)
+    if (b.near.some(0.3)) {
+      of(b, 'metal', () => b.rod([x - 0.022 * s, y + 0.032 * s, z + 0.022 * s], [x + 0.012 * s, y + 0.046 * s, z + 0.022 * s], 0.0007, 0xc8c6bd, 6, 0.0002))
+      b.near.tell('A needle has been left stuck through the thread.')
+    } else b.near.tell(ball ? 'The thread is wound crosswise into a ball.' : 'The thread is wound on a turned bobbin.')
+  }
 }, (c, x, y, z, color) => ({ color }))
 
 function tailor(c, v) {
@@ -676,10 +1457,12 @@ function tailor(c, v) {
     const narrow = c.lip - c.back < 0.62 ? PI / 2 : turn
     const col = dye()
     cut(c, s.x, c.low, z, narrow, r() < 0.5 ? forepart : sleeve, col)
-    shears(c, s.x + 0.03, c.low + 0.012, z + 0.02, between(r, -1, 1))
-    b.box(s.x - 0.08, c.low + 0.018, z + 0.04, 0.04, 0.012, 0.035, 0xe6e0d0, [0, r() * 3, 0])
+    const way = between(r, -1, 1)
+    shears(c, s.x + 0.03, c.low + 0.012, z + 0.02, way)
     tube(b, path(6, (q) => [s.x - 0.05 + q * 0.09, c.low + 0.012, z - 0.04 + 0.018 * sin(q * 4)]), 0.0016, 0xe6e0d0, 'base', 3)
     as(c, 'scraps', () => {
+      // The chalk lies beside the shears, clear of the handles.
+      soft(b, s.x + 0.03 + 0.1 * cos(way), c.low + 0.0175, z + 0.02 - 0.1 * sin(way), 0.034, 0.012, 0.026, 0xe6e0d0, 'base', { e1: 0.5, e2: 0.6, turn: r() * 3, lump: 0.05 })
       for (let k = 0, n = 2 + floor(r() * 5); k < n; k++)
         scrap(c, s.x + (r() - 0.5) * min(w, 0.4), c.low, deep(c, between(r, 0.7, 1), 0.14), r() < 0.7 ? col : dye())
     })
@@ -722,7 +1505,19 @@ function tailor(c, v) {
         soft(b, s.x + 0.11, c.low + 0.03, deep(c, 0.8, 0.09), 0.085, 0.06, 0.085, crimson, 'cloth', { e1: 0.9, e2: 1 })
         for (let k = 0; k < 7; k++) {
           const x = s.x + 0.11 + 0.028 * sin(k * 2.4), z = deep(c, 0.8, 0.09) + 0.024 * cos(k * 2.4)
-          b.rod([x, c.low + 0.05, z], [x + 0.006 * sin(k), c.low + 0.082, z], 0.0016, 0xd0ccc0, 3)
+          b.rod([x, c.low + 0.05, z], [x + 0.006 * sin(k), c.low + (b.near ? 0.072 : 0.082), z], b.near ? 0.0006 : 0.0016, 0xd0ccc0, 3)
+          if (b.near) of(b, 'metal', () => b.ball(x + 0.006 * sin(k), c.low + 0.072, z, 0.0042, 0.004, 0.0042, k % 3 ? 0xc79a45 : 0xd9ceb2))
+        }
+        if (b.near) {
+          const X = s.x - 0.06, Z = deep(c, 0.6, 0.16), Y = c.low + 0.073
+          sewn(b, path(40, (t) => [X + 0.085 * cos(t * TAU), c.low + 0.0365, Z + 0.062 * sin(t * TAU)]), linen, 0.0011)
+          sewn(b, path(20, (t) => [X - 0.08 + 0.16 * t, Y + 0.0008 - 0.012 * (2 * t - 1) ** 4, Z]), linen, 0.0009)
+          for (const e of [-1, 1]) tassel(b, X + e * 0.098, c.low + 0.042, Z + 0.01, 0.034, c.trade === 'Tailor' ? crimson : sable)
+          if (b.near.some(0.6)) {
+            // Singed where the hot iron has stood on it.
+            of(b, 'plain', () => b.ball(X - 0.024, Y - 0.0025, Z + 0.014, 0.036, 0.004, 0.022, 0x33241a, [0, 0.5, 0]), b.ball(X - 0.008, Y - 0.002, Z + 0.02, 0.018, 0.003, 0.014, 0x4a3222))
+            b.near.tell('A scorch mark shows where the hot iron has stood.')
+          } else b.near.tell('The seams of the pressing cushion are sewn round with strong thread.')
         }
       })
     }
@@ -736,20 +1531,45 @@ function tailor(c, v) {
 }
 
 // A skein of yarn twisted on itself, hung or laid down.
-const skein = each('yarn', (c, x, y, z, long, color, thick = 0.028) => {
+const skein = each('yarn', lightly(0.3, (c, x, y, z, long, color, thick = 0.028) => {
   const { b, r } = c
   const phase = r() * 6
   for (const k of [0, PI]) {
-    tube(b, path(9, (t) => {
+    const ply = (t) => {
       const wide = thick * 1.05 * sin(PI * min(0.93, max(0.07, t)))
       return [x + wide * cos(t * 7 + k + phase), y - t * long, z + wide * sin(t * 7 + k + phase)]
-    }), (t) => thick * (0.45 + 0.55 * sin(PI * t) ** 0.5), color, 'cloth', 4, (u, v) => 0.86 + 0.24 * sin(v * 22 + k))
+    }
+    const fat = (t) => thick * (0.45 + 0.55 * sin(PI * t) ** 0.5)
+    if (!b.near) {
+      limb(b, path(9, ply), fat, color, 'cloth', 6, (u, v) => 0.86 + 0.24 * sin(v * 22 + k))
+      continue
+    }
+    // Each half of the twist is a bundle of separate threads.
+    of(b, 'cord', () => {
+      for (let i = 0; i < 7; i++) tube(b, path(14, (t) => {
+        const p = ply(t), a = (i / 7) * TAU + t * 9, q = fat(t) * 0.78
+        return [p[0] + cos(a) * q, p[1], p[2] + sin(a) * q]
+      }), fat(0.5) * 0.33, tone(color, 0.86 + 0.07 * (i % 4)), 'base', 3)
+    })
   }
-  ring(b, x, y + 0.012, z, 0.016, 0.006, color, 'cloth', 6)
-})
+  // The loop at the head, and the tie that keeps the count.
+  of(b, b.near ? 'cord' : 'wool', () => ring(b, x, y + 0.012, z, 0.016, b.near ? 0.0045 : 0.006, color, 'cloth', b.near ? 14 : 6))
+  if (!b.near) return
+  const tie = b.near.pick([linen, madder, woad, hemp].filter((q) => q !== color))
+  cord(b, path(18, (t) => [x + sin(t * TAU) * thick * 1.75, y - long * 0.34 + 0.003 * sin(t * TAU * 2), z + cos(t * TAU) * thick * 1.75]), 0.0019, tie)
+  for (const e of [-1, 1]) cord(b, [[x + 0.006 * e, y - long * 0.34, z + thick * 1.75], [x + 0.014 * e, y - long * 0.34 - 0.018, z + thick * 1.85]], 0.0014, tie)
+  b.near.tell('The threads are tied round in one place to keep the count.')
+  if (b.near.some(0.3)) {
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.3, t = 0.55 + 0.04 * i, at = [x + thick * 1.6 * sin(a * 0.3), y - long * t, z + thick * 1.6]
+      b.rod(at, [at[0] + 0.006 * sin(a), at[1] + 0.004 * cos(a * 2), at[2] + 0.002], 0.0006, straw, 3)
+    }
+    b.near.tell('Bits of straw are still caught in the yarn.')
+  }
+}))
 const yarns = [0xd6c9a6, 0x9b8a6a, madder, woad, weld, green, russet, grey, tawny]
 // A table loom for tape and narrow cloth.
-const loom = each('loom', (c, x, w, z, d, color) => {
+const loom = each('loom', lightly(0.2, (c, x, w, z, d, color) => {
   const { b, r } = c, y = c.low
   const h = min(0.34, clear(c, z - d / 2) - 0.04)
   for (const k of [-1, 1]) {
@@ -776,18 +1596,61 @@ const loom = each('loom', (c, x, w, z, d, color) => {
   })
   b.box(x + w * 0.18, y + 0.158, z + 0.045, 0.13, 0.016, 0.028, ash, [0, 0.2, 0], 'wood')
   b.box(x + w * 0.18, y + 0.168, z + 0.045, 0.06, 0.008, 0.02, second, [0, 0.2, 0])
-})
+}))
 // A shallow basket. The weave is in the shading of its own rings.
 const basket = each('basket', (c, x, y, z, rx, rz, h, color = 0xab7e42) => {
   const { b } = c
+  // Some bellied, some straight, and some with a handle at each end.
+  const bow = ware.chance(x, z, y) * 0.1, handled = ware.chance(z, x) < 0.35
+  if (handled)
+    for (const k of [-1, 1])
+      tube(b, path(6, (t) => [x + k * (rx + 0.016 * sin(PI * t)), y + h + 0.026 * sin(PI * t), z + (t - 0.5) * rz * 0.7]), 0.0065, tone(color, 0.85), 'base', 4)
+  if (b.near) return wicker(b, x, y, z, rx, rz, h, color, bow)
   grid(b, 20, 4, (u, v) => {
     const j = round(v * 4), a = u * TAU
-    const k = 0.78 + 0.22 * sqrt(v) + ((round(u * 20) + j) % 2 ? 0.03 : -0.015)
+    const k = 0.78 + 0.22 * sqrt(v) + bow * sin(PI * v) + ((round(u * 20) + j) % 2 ? 0.03 : -0.015)
     return [x + sin(a) * rx * k, y + v * h, z + cos(a) * rz * k]
   }, color, 'base', { round: true, shade: (u, v) => ((round(u * 20) + round(v * 4)) % 2 ? 1.12 : 0.74) })
   tube(b, path(14, (t) => [x + sin(t * TAU) * rx, y + h, z + cos(t * TAU) * rz]), 0.012, color, 'base', 4,
     (u, v) => (round(v * 14) % 2 ? 1.2 : 0.85))
 })
+
+// The same basket woven for a close look, with what has happened to it.
+function wicker(b, x, y, z, rx, rz, h, color, bow) {
+  b.stuff = 'straw'
+  ware.weave(b, x, y, z, [rx * 0.78, rz * 0.78], [rx, rz], h, color, { bow })
+  const r = b.near.r
+  const at = (a, v, out = 0) => {
+    const k = 0.78 + 0.22 * v + bow * sin(PI * v)
+    return [x + sin(a) * (rx * k + out), y + h * v, z + cos(a) * (rz * k + out)]
+  }
+  if (b.near.some(0.3)) {
+    // Mended with new rods, still pale.
+    const a0 = (r() - 0.5) * 1.6, L = ware.lot()
+    for (let j = 0; j < 3; j++) {
+      const v = 0.3 + j * 0.17
+      L.line(path(14, (t) => at(a0 - 0.3 + 0.6 * t, v + 0.02 * sin(t * 9 + j), 0.0062 * abs(sin(t * 11 + j)) + 0.002)), 0.0034, 0xe0c890, 5)
+    }
+    L.draw(b, 'straw')
+    b.near.tell('A broken place in the side has been mended with new, pale rods.')
+  } else if (b.near.some(0.3)) {
+    const a0 = (r() - 0.5) * 1.8, p = at(a0, 0.6, 0.003), L = ware.lot()
+    L.line([p, at(a0 + 0.06, 0.66, 0.018), at(a0 + 0.1, 0.8, 0.028)], 0.0028, 0xc8a466, 5)
+    L.draw(b, 'straw')
+    b.near.tell('One rod has sprung out of the weave.')
+  }
+  if (b.near.some(0.25)) {
+    // A rag tag on the rim with the owner’s score.
+    const a0 = (r() - 0.5) * 1.2, p = at(a0, 1.02, 0.008)
+    cord(b, [p, at(a0, 0.86, 0.012), at(a0, 0.74, 0.012)], 0.0009, hemp)
+    ware.facing(b, at(a0, 0.6, 0.012), a0, () => {
+      of(b, 'wood', () => b.box(0, 0, 0, 0.026, 0.004, 0.042, 0xb89262))
+      on(b, [0, 0.0024, 0], [0, 1, 0], 0, () => strokes(b, tally(2 + floor(r() * 4)), { size: 0.018, thick: 0.0013, color: 0x2a1c12 }))
+    })
+    b.near.tell('A wooden tally with a few scores cut on it hangs from the rim.')
+  }
+  b.stuff = undefined
+}
 
 function weaver(c, v) {
   const { b, r, poor } = c
@@ -843,37 +1706,198 @@ function weaver(c, v) {
 const sugar = each('sugar', (c, x, y, z, s, bare) => {
   const { b, r } = c
   const blue = pick(r, [0x566173, 0x4d5a70, 0x66707c])
-  const white = 0xe9e3d3
-  revolve(b, x, y, z, [[0, 0.02], [0, 0.074 * s, 0.7], [0.012, 0.078 * s], [0.11 * s, 0.064 * s], [0.21 * s, 0.043 * s], [0.212 * s, 0.038 * s, 0.9]], blue, 'base', 14)
-  const top = bare ? white : blue
-  revolve(b, x, y, z, [[0.2 * s, 0.04 * s], [0.26 * s, 0.03 * s, 1.05], [0.3 * s, 0.019 * s, 1.08], [0.318 * s, 0.009 * s], [0.323 * s, 0]], top, 'base', 14)
-  if (bare) ring(b, x, y + 0.212 * s, z, 0.043 * s, 0.005, blue, 'base', 14, true)
-  else ring(b, x, y + 0.2 * s, z, 0.047 * s, 0.0032, hemp, 'base', 14, true)
+  // Coarser sugar is brown. Some have had the top knocked off, some are squat.
+  const k = ware.chance(x, z, y), white = ware.chance(z, x) < 0.3 ? 0xd9c39a : 0xe9e3d3
+  const snapped = bare && k < 0.45, wide = k > 0.75 ? 1.14 : 1, tall = k > 0.75 ? s * 0.84 : s
+  const wrap = [[0, 0.02], [0, 0.074, 0.7], [0.012, 0.078], [0.11, 0.064], [0.21, 0.043], [0.212, 0.038, 0.9]].map(([h, q, t]) => [h * tall, q * s * wide, t])
+  const top = (snapped
+    ? [[0.2, 0.04], [0.235, 0.036], [0.262, 0.031, 1.05], [0.264, 0, 0.9]]
+    : [[0.2, 0.04], [0.254, 0.031, 1.05], [0.292, 0.022, 1.08], [0.314, 0.012], [0.323, 0]]).map(([h, q, t]) => [h * tall, q * s * wide, t])
+  revolve(b, x, y, z, wrap, blue, 'base', 14)
+  revolve(b, x, y, z, top, bare ? white : blue, 'base', 14)
+  if (bare) ring(b, x, y + 0.212 * tall, z, 0.043 * s * wide, 0.005, blue, 'base', 14, true)
+  else ring(b, x, y + 0.2 * tall, z, 0.047 * s * wide, 0.0032, hemp, 'base', 14, true)
+  if (!b.near) return
+  const n = b.near.r
+  // The radius of the loaf at a height.
+  const line = [...wrap.slice(1, -1), ...top]
+  const radius = (h) => {
+    let i = 1
+    while (i < line.length - 1 && line[i][0] < h) i++
+    const [h0, q0] = line[i - 1], [h1, q1] = line[i]
+    return q0 + (q1 - q0) * min(1, max(0, (h - h0) / (h1 - h0 || 1)))
+  }
+  const on_ = (a, h, out = 0.001) => [x + sin(a) * (radius(h) + out), y + h, z + cos(a) * (radius(h) + out)]
+  const L = ware.lot()
+  // The creases in the paper, and its edge lapped over at one side.
+  for (let i = 0; i < 9; i++) {
+    const a = n() * TAU, h0 = (0.02 + 0.1 * n()) * tall, h1 = h0 + (0.03 + 0.08 * n()) * tall
+    L.line(path(5, (t) => on_(a + 0.3 * (t - 0.5), h0 + (min(h1, 0.198 * tall) - h0) * t, 0)), (t) => 0.0002 + 0.0006 * sin(PI * t), tone(blue, i % 2 ? 0.86 : 1.14), 3)
+  }
+  const lap = (n() - 0.5) * 1.4
+  L.line(path(10, (t) => on_(lap + 0.5 * t, (0.008 + 0.19 * t) * tall, 0.0006)), 0.0013, tone(blue, 1.4), 4)
+  // The top of the paper folded down in points.
+  of(b, 'paper', () => {
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + 0.2, h = (bare ? 0.209 : 0.197) * tall, deep_ = (0.024 + 0.016 * n()) * tall
+      const tip = on_(a + 0.3, h - deep_, 0.0018)
+      b.face(on_(a + 0.55, h, 0.0022), on_(a - 0.1, h, 0.0022), tip, tip, tone(blue, 1.04 + 0.14 * (i % 2)), 'base')
+    }
+  })
+  // The string, twice round and knotted.
+  const tie = (0.095 + 0.03 * n()) * tall
+  for (const d of [0, 0.006]) L.line(path(36, (t) => on_(t * TAU, tie + d + 0.003 * sin(t * TAU), 0.0016)), 0.0016, hemp, 5)
+  const knot = (n() - 0.5) * 0.9
+  L.put(ware.smooth[0], ...on_(knot, tie + 0.003, 0.003), 0.008, 0.007, 0.006, null, hemp)
+  for (const d of [-1, 1]) L.line([on_(knot, tie + 0.003, 0.004), on_(knot + d * 0.2, tie - 0.012, 0.007), on_(knot + d * 0.24, tie - 0.035, 0.004)], 0.0012, hemp, 4)
+  L.draw(b, 'paper')
+  if (snapped) {
+    ware.broken(b, x, y + 0.264 * tall, z, 0.031 * s * wide, white)
+    const side = b.near.pick([-1, 1])
+    ware.nippers(b, x + side * (0.078 * s * wide + 0.03), y, z + 0.015, side * 0.35)
+    scatter(b, n, { x: x + side * 0.08, y, z: z + 0.055, wide: 0.032, n: 16, size: 0.0035, color: white, stuff: 'sugar' })
+    b.near.tell('The top has been nipped off, and iron nippers lie beside the loaf.')
+  } else if (bare) {
+    ware.crystals(b, x, y, z, 0.214 * tall, 0.318 * tall, radius, white, 150)
+    b.near.tell(white === 0xd9c39a ? 'The bare top is a brownish sugar, the coarser kind.' : 'The bare top sparkles with coarse white grains.')
+  }
+  if (b.near.some(0.35)) {
+    const a = (n() - 0.5) * 0.7
+    ware.facing(b, on_(a, 0.055 * tall, 0.0016), a, () => strokes(b, merchant(n), { size: 0.038, thick: 0.0024, color: 0x1f1a20 }))
+    b.near.tell('A merchant’s mark is inked on the blue paper.')
+  }
+  const settled = n()
+  if (settled < 0.22) {
+    const a = (n() - 0.5) * 1.2, h = (0.165 + 0.02 * n()) * tall
+    on(b, on_(a, h, 0), [sin(a), 0.35, cos(a)], n() * TAU, () => (settled < 0.08 ? wasp : fly)(b))
+    b.near.tell(settled < 0.08 ? 'A wasp is crawling on the paper.' : 'A fly has settled on the paper.')
+  }
 })
 // An open sack, its mouth rolled down, heaped with what it holds.
 const openSack = each((c, x, y, z, rad, h, what) => what[2], (c, x, y, z, rad, h, what) => {
   const { b, r } = c
   const cloth = pick(r, [0xb2946a, 0xc6ac7d, 0x9c805a])
   const phase = r() * 6
-  revolve(b, x, y, z, [[0, rad * 0.55, 0.45], [0.01, rad * 0.92, 0.7], [h * 0.3, rad * 1.1], [h * 0.68, rad], [h * 0.92, rad * 0.9]], cloth, 'cloth', 12, { fold: 0.04, phase })
+  const shape = [[0, rad * 0.55, 0.45], [0.01, rad * 0.92, 0.7], [h * 0.3, rad * 1.1], [h * 0.68, rad], [h * 0.92, rad * 0.9]]
+  revolve(b, x, y, z, shape, cloth, 'cloth', 12, { fold: 0.04, phase })
   tube(b, path(20, (t) => [x + sin(t * TAU) * rad * 0.93, y + h * 0.93 + 0.008 * sin(t * TAU * 3 + phase), z + cos(t * TAU) * rad * 0.93]),
     0.022, cloth, 'cloth', 4, (u) => 0.85 + 0.3 * sin(u * TAU))
-  const [color, grain] = what
-  heap(b, x, y + h * 0.9, z, rad * 0.93, 0.075, color, grain, phase)
+  const [color, grain, kind] = what
+  if (!b.near) return heap(b, x, y + h * 0.9, z, rad * 0.93, 0.075, color, grain, phase)
+  ware.pile(b, kind, x, z, rad * 0.92, (q) => y + h * 0.9 + 0.07 * (1 - q ** 1.7))
+  // The rolled edge is hemmed.
+  stitches(b, path(40, (t) => [x + sin(t * TAU) * (rad * 0.93 + 0.022), y + h * 0.93 + 0.006, z + cos(t * TAU) * (rad * 0.93 + 0.022)]), { color: tone(cloth, 0.6), thick: 0.0008, long: 0.006, gap: 0.005 })
+  // A point on the cloth, a round from the front and v of the way up.
+  const face = (a, v) => {
+    let i = 1
+    while (i < shape.length - 1 && shape[i][0] < v * h) i++
+    const [h0, q0] = shape[i - 1], [h1, q1] = shape[i], t = min(1, max(0, (v * h - h0) / (h1 - h0)))
+    const fold = (j) => 1 + 0.04 * sin(a * 5 + phase + j * 0.7)
+    const q = q0 * fold(i - 1) * (1 - t) + q1 * fold(i) * t + 0.0035
+    return [[x + sin(a) * q, y + v * h, z + cos(a) * q], [sin(a), 0, cos(a)]]
+  }
+  ware.sackThings(b, kind, x, y, z, rad, h, face, cloth)
 })
-const stuffs = [[0x3a2c24, 0.014, 'pepper'], [0x2b1a1d, 0.014, 'currants'], [0xd8ccaa, 0.012, 'rice'], [0xb79c70, 0.03, 'ginger'], [0x4d2c20, 0.022, 'raisins']]
+const stuffs = [[0x3a2c24, 0.014, 'pepper'], [0x2b1a1d, 0.014, 'currants'], [0xd8ccaa, 0.012, 'rice'], [0xb79c70, 0.03, 'ginger'], [0x4d2c20, 0.022, 'raisins'], [0x2e1820, 0.028, 'prunes']]
+const spiceNames = ['cloves', 'mace', 'pepper', 'saffron', 'nutmegs', 'cinnamon']
+const spiceIn = (x, y, z) => spiceNames[floor(ware.chance(x, y, z) * 6)]
 const spicebox = each('spice', (c, x, y, z, s) => {
   const { b, r } = c
   const color = pick(r, [0xa9743f, 0x8a5730, 0xbd9058, 0x7c4a35])
-  if (r() < 0.55) {
-    revolve(b, x, y, z, [[0, 0.01], [0, 0.066 * s, 0.6], [0.012, 0.072 * s], [0.085 * s, 0.072 * s], [0.088 * s, 0.078 * s, 0.7], [0.108 * s, 0.078 * s, 1.1], [0.116 * s, 0.062 * s], [0.118 * s, 0]], color, 'wood', 12)
+  const round_ = r() < 0.55, open = ware.chance(z, x, 3) < 0.3, what = spiceIn(x, y, z)
+  if (b.near) return ware.spiceBox(b, x, y, z, s, what, color, round_, open)
+  const dust = { cloves: 0x4a2a18, mace: 0xc4662a, pepper: 0x34271f, saffron: 0xa62c16, nutmegs: 0x8a6440, cinnamon: 0x8d4b28 }[what]
+  // A lid taken off leans against the side.
+  const lean = (side, fn) => tipped(b, x + side * 0.1 * s, y + 0.07 * s, z + 0.01, 0, 0, -side * 1.18, fn)
+  const side = ware.chance(x, z, 9) < 0.5 ? -1 : 1
+  if (round_) {
+    const lid = (X, Y, Z) => revolve(b, X, Y, Z, [[0, 0.078 * s, 0.7], [0.02 * s, 0.078 * s, 1.1], [0.028 * s, 0.062 * s], [0.03 * s, 0]], color, 'wood', 12)
+    revolve(b, x, y, z, [[0, 0.01], [0, 0.066 * s, 0.6], [0.012, 0.072 * s], [0.088 * s, 0.072 * s]], color, 'wood', 12)
     for (const k of [0.022, 0.066]) ring(b, x, y + k * s, z, 0.0725 * s, 0.003, 0x4d3626, 'base', 12, true)
+    if (open) revolve(b, x, y + 0.072 * s, z, [[0, 0.07 * s], [0.016 * s, 0.069 * s, 0.6], [0.03 * s, 0]], dust, 'base', 12), lean(side, () => lid(0, 0, 0))
+    else lid(x, y + 0.088 * s, z)
   } else {
+    const lid = (X, Y, Z) => soft(b, X, Y, Z, 0.158 * s, 0.026 * s, 0.138 * s, tone(color, 0.82), 'wood', { e1: 0.2, e2: 0.15, n: 8, m: 4 })
     soft(b, x, y + 0.042 * s, z, 0.15 * s, 0.084 * s, 0.13 * s, color, 'wood', { e1: 0.15, e2: 0.15, n: 8, m: 4 })
-    soft(b, x, y + 0.096 * s, z, 0.158 * s, 0.026 * s, 0.138 * s, tone(color, 0.82), 'wood', { e1: 0.2, e2: 0.15, n: 8, m: 4 })
-    b.ball(x, y + 0.114 * s, z, 0.022, 0.018, 0.022, brass, null, 6)
+    if (open) soft(b, x, y + 0.086 * s, z, 0.13 * s, 0.022 * s, 0.11 * s, dust, 'base', { e1: 1, e2: 0.4, n: 8, m: 3 }), lean(side, () => lid(0, 0, 0))
+    else {
+      lid(x, y + 0.096 * s, z)
+      b.ball(x, y + 0.114 * s, z, 0.02, 0.016, 0.02, tone(color, 0.55), null, 6)
+    }
   }
-})
+}, (c, x, y, z) => ({ what: spiceIn(x, y, z) }))
+// Spice weighed out and twisted up in paper, the mouths towards the buyer.
+function spiceTwists(c, sx) {
+  const { b, r } = c
+  as(c, 'cones', () => {
+    for (let j = 0; j < 4; j++) {
+      const x = sx + (j % 2 - 0.5) * 0.09, z = deep(c, 0.8, 0.2) + floor(j / 2) * 0.07 - 0.04
+      const turn = (r() - 0.5) * 1.2, open = ware.chance(x, z) < 0.35
+      const inside = [0x4a2a18, 0xc4662a, 0x34271f, 0xa62c16, 0x8d4b28][floor(ware.chance(z, x) * 5)]
+      const shape = open
+        ? [[0, 0.001], [0.01, 0.004], [0.05, 0.02], [0.105, 0.032], [0.112, 0.03, 0.7]]
+        : [[0, 0.001], [0.01, 0.004], [0.05, 0.02], [0.105, 0.032], [0.109, 0.028, 1.1], [0.11, 0, 0.92]]
+      tipped(b, x, c.low + 0.028, z, PI / 2, turn, 0, () => {
+        revolve(b, 0, -0.06, 0, shape, paper, 'base', 8)
+        if (open) revolve(b, 0, -0.06, 0, [[0.1, 0.031], [0.102, 0.022, 0.6], [0.11, 0, 1]], inside, 'base', 8)
+        if (b.near) twist(b, shape, paper, open, inside)
+      })
+    }
+  })
+}
+// What a twist of paper has on it: along +y, its top towards -z.
+function twist(b, shape, color, open, inside) {
+  const n = b.near.r
+  const radius = (h) => {
+    let i = 1
+    while (i < shape.length - 1 && shape[i][0] < h + 0.06) i++
+    const [h0, q0] = shape[i - 1], [h1, q1] = shape[i]
+    return q0 + (q1 - q0) * min(1, max(0, (h + 0.06 - h0) / (h1 - h0 || 1)))
+  }
+  const at = (a, h, out = 0.0005) => [sin(a) * (radius(h) + out), h, cos(a) * (radius(h) + out)]
+  const L = ware.lot()
+  // The tail screwed up tight.
+  for (const k of [0, PI])
+    L.line(path(14, (t) => [sin(t * 9 + k) * 0.0022 * (1 - t * 0.6), -0.058 - 0.02 * t, cos(t * 9 + k) * 0.0022 * (1 - t * 0.6)]), (t) => 0.0021 - 0.0014 * t, color, 4)
+  // The edge of the sheet winding round.
+  L.line(path(24, (t) => at(PI - 1.6 + 2.8 * t, -0.052 + 0.092 * t, 0.0008)), 0.0009, tone(color, 1.22), 4)
+  if (open) L.line(path(24, (t) => at(t * TAU, 0.05 + 0.004 * sin(t * TAU * 3), 0.0004)), 0.0011, tone(color, 1.15), 4)
+  if (!open) {
+    // The mouth folded over in two flaps and tucked in.
+    const e = radius(0.045)
+    of(b, 'paper', () => {
+      b.face([e * 0.92, 0.0512, -e * 0.3], [-e * 0.92, 0.0512, -e * 0.3], [0, 0.0515, e * 0.45], [0, 0.0515, e * 0.45], tone(color, 1.07), 'base')
+      b.face([-e * 0.92, 0.0512, -e * 0.3], [e * 0.92, 0.0512, -e * 0.3], [0, 0.0514, -e * 0.95], [0, 0.0514, -e * 0.95], tone(color, 0.96), 'base')
+    })
+    L.line([[-e * 0.92, 0.052, -e * 0.3], [0, 0.0522, e * 0.45], [e * 0.92, 0.052, -e * 0.3], [-e * 0.92, 0.052, -e * 0.3]], 0.0007, tone(color, 0.72), 3)
+  }
+  const tied = b.near.some(0.5)
+  if (tied) {
+    for (const d of [0, 0.004]) L.line(path(24, (t) => at(t * TAU, 0.008 + d, 0.0012)), 0.001, b.near.pick([0x8a5a3a, 0x6a3a30, hemp]), 4)
+    for (const d of [-1, 1]) L.line([at(PI, 0.01, 0.002), at(PI + d * 0.3, 0.022, 0.006), at(PI + d * 0.55, 0.026, 0.002)], 0.0008, 0x8a5a3a, 3)
+  }
+  L.draw(b, 'paper')
+  if (b.near.some(0.45)) {
+    // Waste paper from a printer.
+    const P = ware.lot()
+    for (let row = 0; row < 9; row++) {
+      const h = -0.034 + row * 0.0075 + (row > 4 ? 0.004 : 0)
+      for (let a = PI - 0.75; a < PI + 0.7; a += 0.11 + 0.1 * n())
+        P.line([at(a, h, 0.0004), at(a + 0.07, h + 0.0004, 0.0004)], 0.0007 + 0.0004 * n(), 0x2a2420, 3)
+    }
+    P.draw(b, 'plain')
+    b.near.tell('One twist is made from a printed leaf, with its lines of type still on it.')
+  }
+  if (open) {
+    const G = ware.lot()
+    for (let i = 0; i < 40; i++) {
+      const a = i * 2.4, d = 0.026 * sqrt((i + 0.5) / 40), k = 0.003 + 0.003 * n()
+      G.put(ware.wrinkled[i % 3], sin(a) * d, 0.043 + 0.008 * (1 - d / 0.026) + 0.004 * n(), cos(a) * d, k, k, k, [n() * 3, n() * 3, 0], tone(inside, 0.8 + 0.6 * n()))
+    }
+    for (let i = 0; i < 14; i++) G.put(ware.wrinkled[i % 3], (n() - 0.5) * 0.04, 0.06 + 0.02 * n(), 0.026 + 0.002 * n(), 0.004, 0.004, 0.004, null, tone(inside, 0.9 + 0.3 * n()))
+    G.draw(b, 'leather')
+  }
+}
 
 function grocer(c, v) {
   const { b, r, poor } = c
@@ -922,13 +1946,7 @@ function grocer(c, v) {
       else if (k < 0.85) sack(s)
       else {
         // Paper cones of spice twisted shut.
-        as(c, 'cones', () => {
-          for (let j = 0; j < 4; j++) {
-            const x = s.x + (j % 2 - 0.5) * 0.09, z = deep(c, 0.8, 0.2) + floor(j / 2) * 0.07 - 0.04
-            tipped(b, x, c.low + 0.028, z, PI / 2, (r() - 0.5) * 1.2, 0, () =>
-              revolve(b, 0, -0.06, 0, [[0, 0.004], [0.04, 0.02], [0.095, 0.032], [0.1, 0.02, 0.7], [0.12, 0.008, 1.2]], paper, 'base', 8))
-          }
-        })
+        spiceTwists(c, s.x)
       }
     }
   })
@@ -946,29 +1964,211 @@ const dips = each('candles', (c, x0, x1, y, z, long) => {
   const { b, r } = c
   b.cyl((x0 + x1) / 2, y, z, 0.008, 0.008, x1 - x0 + 0.04, ash, 5, [0, 0, PI / 2], 'wood')
   const color = pick(r, tallow)
+  // Thin ones, middling ones and stout.
+  const rad = [0.0092, 0.011, 0.0128][floor(ware.chance(x0, y, z) * 3)]
+  const L = b.near && ware.lot(), W = b.near && ware.lot()
+  const count = floor((x1 - x0) / 0.034 + 1e-6) + 1
+  const gnaw = b.near && b.near.some(0.35) ? floor(b.near.r() * count) : -1
   for (let x = x0, i = 0; x <= x1; x += 0.034, i++) {
     if (r() < 0.04) continue
-    const l = long * between(r, 0.94, 1.02), Z = z + (i % 2 ? 0.014 : -0.014), rad = 0.011
-    b.rod([x, y, z], [x, y - 0.04, Z], 0.0016, 0x8a7a5c, 3)
-    b.cyl(x, y - 0.04 - l / 2, Z, rad * 0.7, rad * 1.12, l, color, 6)
+    const l = long * between(r, 0.94, 1.02), Z = z + (i % 2 ? 0.014 : -0.014)
+    if (!b.near) {
+      b.rod([x, y, z], [x, y - 0.04, Z], 0.0016, 0x8a7a5c, 3)
+      b.cyl(x, y - 0.04 - l / 2, Z, rad * 0.7, rad * 1.12, l, color, 6)
+      continue
+    }
+    // The wick looped over the rod and twisted down to the candle.
+    for (const k of [-1, 1])
+      W.line(path(12, (t) => {
+        const a = t * PI * 1.1
+        if (t < 0.6) return [x + k * 0.0026 * (1 - t), y + 0.0095 * cos(a * 1.6), z + 0.0095 * sin(a * 1.6) * (i % 2 ? 1 : -1)]
+        const q = (t - 0.6) / 0.4
+        return [x + k * 0.0016 * cos(q * 7), y - 0.0095 - 0.0315 * q, z + (Z - z) * q]
+      }), 0.0009, 0xb6a888, 3)
+    ware.dip(b, L, [x, y - 0.04, Z], l, rad, color, { drips: b.near.some(0.45) ? 1 + floor(b.near.r() * 3) : 0, gnawed: i === gnaw, sides: 12, steps: 24 })
   }
+  if (!b.near) return
+  L.draw(b, 'wax')
+  W.draw(b, 'cord')
+  b.near.tell('Each wick is looped over the rod, and the tallow has run and set in drops.')
+  if (gnaw >= 0) b.near.tell('Something with small teeth has gnawed one of the candles.')
 })
 const soap = each('soap', (c, x, y, z, rows) => {
   const { b, r } = c
   const color = pick(r, [0xb6a06a, 0x8d8a5e, 0xc7b589, 0x6e6550])
+  // Square cakes, long bars or round ones.
+  const form = floor(ware.chance(x, y, z) * 3)
+  const [w, h, d] = [[0.072, 0.047, 0.11], [0.06, 0.042, 0.135], [0.074, 0.044, 0.082]][form]
+  const e2 = form === 2 ? 0.75 : 0.25
+  const n = b.near
+  const L = n && ware.lot(), device = n && floor(n.r() * 3), wrapped = n && n.some(0.5) ? floor(n.r() * 3) : -1
+  let at = 0
   for (let j = 0; j < rows; j++)
-    for (let k = 0; k < 3 - (j % 3); k++)
-      soft(b, x + (k - (2 - (j % 3)) / 2) * 0.078 + (r() - 0.5) * 0.008, y + 0.024 + j * 0.047, z + (r() - 0.5) * 0.01,
-        0.072, 0.047, 0.11, color, 'base', { e1: 0.3, e2: 0.25, n: 8, m: 4, turn: (r() - 0.5) * 0.1 })
+    for (let k = 0; k < 3 - (j % 3); k++, at++) {
+      const X = x + (k - (2 - (j % 3)) / 2) * 0.078 + (r() - 0.5) * 0.008, Y = y + 0.024 + j * 0.047, Z = z + (r() - 0.5) * 0.01
+      const turn = (r() - 0.5) * 0.1
+      if (!n) {
+        soft(b, X, Y - (0.047 - h) / 2, Z, w, h, d, color, 'base', { e1: 0.3, e2, n: 8, m: 4, turn })
+        continue
+      }
+      const Yc = Y - (0.047 - h) / 2, shade = tone(color, 0.92 + 0.16 * n.r()), phase = n.r() * 40
+      // Edges crumbled where they have knocked together.
+      const worn = (p, q, t) => 1 - 0.16 * max(0, ware.chance(floor(p * 9), floor(q * 7), floor(t * 9) + phase) - 0.7) * (abs(p) + abs(q) + abs(t) > 1 ? 1 : 0)
+      const shape = form === 2 ? ware.ball(() => 1.25, 28, 14) : ware.block
+      const rubbed = { p: shape.p.map(([p, q, t]) => [p, form === 2 ? max(-0.4, min(0.4, q)) / 0.8 : q, t].map((v) => v * worn(p, q, t))), f: shape.f }
+      L.put(rubbed, X, Yc, Z, w, h, d, [0, turn, 0], shade, (p, q, t) => 0.95 + 0.1 * ware.chance(floor(p * 13), floor(q * 11), floor(t * 13)))
+      const top = at >= (rows > 1 ? 3 : 0) || j === rows - 1
+      if (at === wrapped) {
+        const C = ware.lot()
+        for (const s of [-1, 1]) C.line(path(30, (t) => [X + sin(t * TAU) * (w / 2 + 0.0015) * abs(sin(t * TAU)) ** -0.6, Yc + cos(t * TAU) * (h / 2 + 0.0015) * abs(cos(t * TAU) || 1e-3) ** -0.6, Z + s * 0.012]), 0.0014, hemp, 4)
+        C.draw(b, 'cord')
+      } else if (top) ware.soapStamp(b, X, Yc + h / 2 - 0.0004, Z + (form === 1 ? 0.02 : 0), turn + (n.r() - 0.5) * 0.3, device, shade)
+    }
+  if (!n) return
+  L.draw(b, 'wax')
+  scatter(b, n.r, { x, y, z: z + d / 2 + 0.012, wide: 0.07, n: 18, size: 0.0028, color, stuff: 'wax' })
+  n.tell(device === 0 ? 'Each cake is stamped with a rose.' : device === 1 ? 'Each cake is stamped with a cross in a ring.' : 'Each cake is stamped with three towers.')
+  if (wrapped >= 0) n.tell('One cake is tied round with two turns of thread.')
 })
 const barrel = each('firkin', (c, x, y, z, rad, h) => {
   const { b } = c
+  // Bound with split hazel, or for the dearer sort with iron.
+  const iron_ = ware.chance(x, z) < 0.35
   revolve(b, x, y, z, [[0, 0.01], [0, rad * 0.82, 0.6], [0.02, rad * 0.86], [h * 0.5, rad], [h - 0.02, rad * 0.86], [h, rad * 0.82, 0.8], [h - 0.014, rad * 0.74, 0.7], [h - 0.012, 0, 0.9]], 0xa67a4c, 'wood', 14)
-  for (const t of [0.1, 0.27, 0.73, 0.9])
-    ring(b, x, y + h * t, z, rad * (t < 0.2 || t > 0.8 ? 0.9 : 0.956), 0.008, 0x58422c, 'base', 14, true)
+  if (!b.near)
+    for (const t of [0.1, 0.27, 0.73, 0.9])
+      ring(b, x, y + h * t, z, rad * (t < 0.2 || t > 0.8 ? 0.9 : 0.956), 0.008, iron_ ? 0x4c4742 : 0x58422c, 'base', 14, true)
   b.rod([x, y + h * 0.2, z + rad * 0.9], [x, y + h * 0.2, z + rad + 0.04], 0.012, oak, 6)
   b.box(x, y + h * 0.2 + 0.016, z + rad + 0.03, 0.04, 0.012, 0.012, oak, null, 'wood')
+  if (!b.near) return
+  const n = b.near.r
+  const profile = [[0, 0.83], [0.06, 0.875], [0.5, 1], [0.94, 0.875], [1, 0.83]]
+  const at = (v) => {
+    let i = 1
+    while (i < 4 && profile[i][0] < v) i++
+    const [v0, q0] = profile[i - 1], [v1, q1] = profile[i]
+    return rad * (q0 + (q1 - q0) * (v - v0) / (v1 - v0)) + 0.0014 * sin(PI * v)
+  }
+  ware.casking(b, x, y, z, h, at, 0xa67a4c, { iron: iron_, brand: 0.7 })
+  // Soft soap that has run from the tap and dried.
+  const L = ware.lot()
+  L.line(path(8, (t) => { const v = 0.19 - 0.15 * t; return [x + 0.004 * sin(t * 7), y + h * v, z + at(v) + 0.0015] }), (t) => 0.0022 + 0.002 * t * t, 0xc4a86a, 6)
+  // A tide of dried soap round the foot.
+  L.line(path(40, (t) => { const v = 0.05 + 0.012 * sin(t * 31) + 0.008 * sin(t * 13); return [x + sin(t * TAU) * at(v), y + h * v, z + cos(t * TAU) * at(v)] }), (t) => 0.0012 + 0.0008 * sin(t * 47) ** 2, 0xb8a070, 4)
+  L.draw(b, 'glaze')
+  of(b, 'glaze', () => b.ball(x, y + 0.004, z + rad + 0.028, 0.038, 0.007, 0.028, 0xc4a86a))
+  b.near.tell(iron_ ? 'The cask is bound with riveted iron hoops, and one stave is newer than the rest.' : 'The hoops are split hazel with the bark left on, notched and tied.')
+  b.near.tell('Soap has crept from the tap and left a little pool.')
 })
+
+// A pound of candles tied up, the wicks towards us.
+function tiedCandles(c, sx, Z, l, color) {
+  const { b } = c
+  as(c, 'bundle', () => {
+    const n = b.near, gnaw = n && n.some(0.4) ? floor(n.r() * 4) : -1
+    for (let j = 0; j < 9 && !n; j++) {
+      const row = j < 4 ? 0 : j < 7 ? 1 : 2, q = j - [0, 4, 7][row]
+      b.cyl(sx + (q - (3 - row) / 2) * 0.025, c.low + 0.013 + row * 0.022, Z, 0.012, 0.012, l, color, 6, [PI / 2, 0, 0])
+    }
+    if (n) tipped(b, sx, c.low + 0.013, Z + l / 2, PI / 2, 0, 0, () => {
+      // Here +y is towards the buyer and +z is down.
+      const L = ware.lot(), W = ware.lot()
+      for (let j = 0; j < 9; j++) {
+        const row = j < 4 ? 0 : j < 7 ? 1 : 2, q = j - [0, 4, 7][row]
+        const X = (q - (3 - row) / 2) * 0.025 + (n.r() - 0.5) * 0.002, Y = -row * 0.022, out = (n.r() - 0.5) * 0.012
+        ware.dip(b, L, [X, out, Y], l, 0.0108, tone(color, 0.94 + 0.12 * n.r()), { gnawed: j === gnaw, sides: 14, steps: 22, drips: n.some(0.25) ? 1 : 0 })
+        W.line([[X, out, Y], [X + (n.r() - 0.5) * 0.005, out + 0.008, Y - 0.002], [X + (n.r() - 0.5) * 0.012, out + 0.012, Y - 0.008 * n.r()]], 0.0011, 0xc0b293, 4)
+      }
+      L.draw(b, 'wax')
+      W.draw(b, 'cord')
+    })
+    for (const e of [-0.3, 0.3]) ring(b, sx, c.low + 0.028, Z + e * l, 0.05, 0.003, hemp, 'base', 10)
+    if (!n) return
+    if (gnaw >= 0) {
+      of(b, 'plain', () => {
+        for (let i = 0; i < 5; i++) b.ball(sx + 0.06 + 0.02 * n.r(), c.low + 0.002, Z + (n.r() - 0.3) * 0.05, 0.007, 0.0028, 0.003, 0x2b221a, [0, n.r() * 3, 0])
+      })
+      n.tell('Mice have been at one of them.')
+    }
+    if (n.some(0.55)) {
+      ware.priceMark(b, sx + n.pick([-0.02, 0.02]), c.low + 0.074, Z + l * 0.1, 0.2, false, 1 + floor(n.r() * 4))
+      n.tell('A slip of paper on a stick is scored with the price.')
+    } else n.tell('The two bands of twine are all that hold the pound together.')
+  })
+}
+// Rushes dipped in fat, tied up.
+function rushes(c, sx, z) {
+  const { b, r } = c
+  as(c, 'rushlights', () => {
+    const n = b.near, L = n && ware.lot()
+    for (let j = 0; j < 12; j++) {
+      const from = [sx - 0.1 + r() * 0.02, c.low + 0.008 + (j % 3) * 0.008, z - 0.04 + (j % 5) * 0.012]
+      const to = [sx + 0.11, c.low + 0.008 + (j % 4) * 0.007, z - 0.03 + (j % 6) * 0.011]
+      if (!n) {
+        b.rod(from, to, 0.004, j % 2 ? 0xc9b47a : 0xa89058, 3)
+        continue
+      }
+      // Each rush of the street is three, with the pith showing along it.
+      for (let k = 0; k < 3; k++) {
+        const s = () => (n.r() - 0.5) * 0.012
+        const A = [from[0] + s() * 2, max(c.low + 0.003, from[1] + s()), from[2] + s()], B = [to[0] + s() * 2, max(c.low + 0.003, to[1] + s()), to[2] + s()]
+        const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + s() * 0.3, (A[2] + B[2]) / 2 + s() * 0.4]
+        const green = n.r() < 0.25
+        L.line([A, mid, B], 0.0023, green ? 0x9a9452 : n.r() < 0.5 ? 0xd2c08a : 0xb8a066, 5)
+        L.line([[A[0], A[1] + 0.0021, A[2]], [mid[0], mid[1] + 0.0021, mid[2]], [B[0], B[1] + 0.0021, B[2]]], 0.0007, 0xeee6cc, 3)
+        if (n.r() < 0.07) L.line([B, [B[0] + 0.006, B[1], B[2]]], 0.0021, 0x2a2018, 5)
+        else if (n.r() < 0.2) L.put(ware.smooth[0], ...mid, 0.007, 0.006, 0.006, null, 0xdcd0a4)
+      }
+    }
+    if (n) {
+      for (const k of [-0.045, 0.055])
+        for (let t = 0; t < 3; t++) L.line(path(24, (u) => [sx + k + t * 0.0035, c.low + 0.016 + 0.019 * sin(u * TAU), z + 0.038 * cos(u * TAU)]), 0.0015, 0x8a7240, 4)
+      L.draw(b, 'straw')
+      n.tell('Each rush is peeled but for a strip of green down one side, to stiffen it.')
+    } else ring(b, sx, c.low + 0.02, z, 0.03, 0.004, hemp, 'base', 8)
+  })
+}
+// An earthen crock: open, lidded with a board, or tied over with cloth or
+// bladder.
+function crockPot(c, x, y, z, s) {
+  const { b, r } = c
+  as(c, 'crock', () => {
+    const color = pick(r, [0x8c4c2e, 0x6b4a32, 0x70683c])
+    const form = floor(ware.chance(x, y, z) * 4)
+    turned(b, x, y, z, crock, color, 'glaze', 10, s)
+    if (form === 1) turned(b, x, y, z, [[1.25, 0], [1.26, 0.66], [1.32, 0.64], [1.35, 0]], 0xa47c4c, 'wood', 10, s)
+    else if (form > 1) {
+      const skin = form === 2 ? 0xcfc4a4 : 0xb99a78
+      revolve(b, x, y, z, [[1.14 * s, 0.6 * s, 0.7], [1.2 * s, 0.68 * s], [1.3 * s, 0.66 * s], [1.34 * s, 0.4 * s], [1.3 * s, 0]], skin, 'base', 10, { fold: 0.05 })
+      ring(b, x, y + 1.17 * s, z, 0.625 * s, 0.022 * s, hemp, 'base', 12, true)
+    }
+    if (!b.near) return
+    const n = b.near.r, L = ware.lot()
+    // Where the glaze has run short of the foot, and a drop of it.
+    const face = (a, v, q) => [x + sin(a) * q * s, y + v * s, z + cos(a) * q * s]
+    const bare = 0xb0704a
+    revolve(b, x, y, z, [[0.004 * s, 0.63 * s, 0.7], [0.05 * s, 0.728 * s], [0.13 * s, 0.762 * s]], bare, 'base', 12)
+    for (let i = 0; i < 5; i++) {
+      const a = (n() - 0.5) * 2.6, long = 0.04 + 0.07 * n()
+      L.line(path(6, (t) => { const v = 0.15 - long * t; return face(a, v, 0.766 - (0.13 - v) * 0.6) }), (t) => (0.024 - 0.012 * t + 0.01 * t ** 6) * s, color, 8)
+    }
+    L.draw(b, 'glaze')
+    if (b.near.some(0.6)) {
+      const a = 0.25 + (n() - 0.5) * 0.5
+      for (let i = 0; i < 4; i++) of(b, 'clay', () => tube(b, path(10, (t) => face(a + (t - 0.5) * (0.22 - i * 0.04), 0.09 + 0.028 * i + 0.028 * sin(PI * t), 0.76 + 0.02 * i)), 0.0006, tone(color, 0.45), 'base', 4))
+      b.near.tell('The potter’s fingerprint is pressed into the clay near the foot.')
+    }
+    if (form > 1) {
+      const T = ware.lot()
+      for (const d of [-1, 1]) T.line([face(d * 0.1, 1.17, 0.66), face(d * 0.25, 1.05, 0.78), face(d * 0.28, 0.82, 0.93)], 0.0011, hemp, 4)
+      T.draw(b, 'cord')
+      b.near.tell(form === 2 ? 'A cloth is tied down over the mouth with twine.' : 'A bladder is stretched over the mouth and tied, to keep out the air.')
+    } else if (form === 1) {
+      of(b, 'wood', () => b.ball(x, y + 1.36 * s, z, 0.2 * s, 0.09 * s, 0.2 * s, 0x6b4a2c))
+      b.near.tell('A round of board covers the mouth.')
+    }
+  })
+}
 
 function chandler(c, v) {
   const { b, r, poor } = c
@@ -1001,26 +2201,16 @@ function chandler(c, v) {
     else if (k === 1) {
       // Candles tied in pounds.
       const color = pick(r, tallow), l = min(0.24, c.lip - c.back - 0.1), Z = deep(c, 0.8, l)
-      as(c, 'bundle', () => {
-        for (let j = 0; j < 9; j++) {
-          const row = j < 4 ? 0 : j < 7 ? 1 : 2, n = 4 - row, q = j - [0, 4, 7][row]
-          b.cyl(s.x + (q - (n - 1) / 2) * 0.025, c.low + 0.013 + row * 0.022, Z, 0.012, 0.012, l, color, 6, [PI / 2, 0, 0])
-        }
-        for (const e of [-0.3, 0.3]) ring(b, s.x, c.low + 0.028, Z + e * l, 0.05, 0.003, hemp, 'base', 10)
-      })
+      tiedCandles(c, s.x, Z, l, color)
     } else {
       // Rushlights and a bundle of wicks.
-      as(c, 'rushlights', () => {
-        for (let j = 0; j < 12; j++) b.rod([s.x - 0.1 + r() * 0.02, c.low + 0.008 + (j % 3) * 0.008, z - 0.04 + (j % 5) * 0.012],
-          [s.x + 0.11, c.low + 0.008 + (j % 4) * 0.007, z - 0.03 + (j % 6) * 0.011], 0.004, j % 2 ? 0xc9b47a : 0xa89058, 3)
-        ring(b, s.x, c.low + 0.02, z, 0.03, 0.004, hemp, 'base', 8)
-      })
+      rushes(c, s.x, z)
     }
   })
   if (c.shelf)
     for (const s of bays(c, 0.34, c.full * 0.65)) {
       if (r() < 0.5) soap(c, s.x, onShelf(c), -0.24, min(2, 1 + floor(r() * 2)))
-      else as(c, 'crock', () => turned(b, s.x, onShelf(c), -0.24, crock, pick(r, [0x8c4c2e, 0x6b4a32, 0x70683c]), 'glaze', 10, min(0.11, shelfRoom(c) * 0.6)))
+      else crockPot(c, s.x, onShelf(c), -0.24, min(0.11, shelfRoom(c) * 0.6))
     }
 }
 const crock = [[0, 0.62, 0.5], [0.05, 0.72], [0.5, 0.9], [1.0, 0.72], [1.15, 0.5, 0.7], [1.25, 0.62, 1.2], [1.27, 0.5], [1.2, 0, 0.3]]
@@ -1029,28 +2219,16 @@ const crock = [[0, 0.62, 0.5], [0.05, 0.72], [0.5, 0.9], [1.0, 0.72], [1.15, 0.5
 const penny = each('loaf', (c, x, y, z, s) => {
   splitLoaf(c.b, x, y, z, 0.078 * s, true)
 })
-// A great brown household loaf, floured, slashed across.
+// A great brown household loaf, coarse, crossed or torn from its neighbour.
 const brown = each('brown', (c, x, y, z, rad) => {
   const { b, r } = c
-  const color = pick(r, [0x8a5229, 0x9a6232, 0x7b4a2a, 0x955628])
-  soft(b, x, y + rad * 0.39, z, rad * 2, rad * 1.08, rad * 1.94, color, 'base', {
-    e1: 0.82, e2: 1, n: 16, m: 8, floorAt: -0.72, lump: 0.028, phase: r() * 6,
-    shade: (u, v) => 0.62 + 0.56 * v + 0.06 * sin(u * 50) * sin(v * 23),
-  })
-  const a = r() * PI
-  for (const off of [-0.34, 0.34]) {
-    tube(b, path(6, (t) => {
-      const s = (t - 0.5) * 1.3, X = cos(a) * s - sin(a) * off, Z = sin(a) * s + cos(a) * off
-      const q = max(0, 1 - X * X - Z * Z)
-      return [x + X * rad, y + rad * (0.392 + 0.54 * q ** 0.41), z + Z * rad * 0.97]
-    }), (t) => rad * 0.06 * sin(PI * t) + 0.001, 0xd2a46a, 'base', 4)
-  }
+  brownLoaf(b, x, y, z, rad, pick(r, [0x8a5229, 0x9a6232, 0x7b4a2a, 0x955628]))
+  r()
 })
-// The fine white manchet, small, with a nipped crown.
+// The fine white manchet, small: slashed round, nipped or cut.
 const manchet = each('manchet', (c, x, y, z, s) => {
   const { b, r } = c
-  const color = pick(r, [0xd39a55, 0xc98a45, 0xdcab68])
-  revolve(b, x, y, z, [[0, 0.02 * s, 0.5], [0.004, 0.04 * s, 0.7], [0.022 * s, 0.052 * s], [0.038 * s, 0.043 * s, 1.1], [0.044 * s, 0.03 * s, 0.75], [0.058 * s, 0.022 * s, 1.15], [0.064 * s, 0, 1.2]], color, 'base', 9)
+  manchetLoaf(b, x, y, z, s, pick(r, [0xd39a55, 0xc98a45, 0xdcab68]))
 })
 function crumbs(c, x, z, wide) {
   const { b, r } = c
@@ -1082,13 +2260,13 @@ function baker(c, v) {
     } else if (k === 1) {
       const rx = min(0.2, w / 2), rz = min(0.17, depth / 2 - 0.05), z = deep(c, 0.7, rz * 2)
       as(c, 'manchets', () => {
-        basket(c, s.x, c.low, z, rx, rz, 0.085)
+        coarser(b, 0.5, () => basket(c, s.x, c.low, z, rx, rz, 0.085))
         const n = v === 2 ? floor(r() * 3) : 7 + floor(r() * 7)
-        for (let i = 0; i < n; i++) {
+        coarser(b, 0.4, () => { for (let i = 0; i < n; i++) {
           const row = i < 8 ? 0 : 1, a = i * 2.4
           const q = row ? 0.34 : sqrt((i + 0.4) / 8)
           manchet(c, s.x + sin(a) * q * (rx - 0.05), c.low + 0.05 + row * 0.048, z + cos(a) * q * (rz - 0.05), between(r, 0.94, 1.08))
-        }
+        } })
       })
     } else {
       const rad = min(between(r, 0.105, 0.14), w / 2, depth / 2 - 0.05)
@@ -1127,7 +2305,17 @@ const heapOf = each((c, x, y, z, rx, rz, kind) => kind + 's', (c, x, y, z, rx, r
   const room = max(1, round((2.6 * rx * rz) / (size * size * 0.8)))
   const n = min(most, room)
   if (!n) return
-  soft(b, x, y, z, rx * 1.7, size * 0.8, rz * 1.7, tone(body, 0.6), 'base', { e1: 1, e2: 1, n: 10, m: 4, floorAt: -0.1 })
+  if (b.near) {
+    // Straw under them, to keep them from bruising.
+    const L = ware.lot(), n_ = b.near.r
+    for (let i = 0; i < 150; i++) {
+      const a = n_() * TAU, q = sqrt(n_()), t = n_() * TAU, h = y + size * 0.36 * max(0, 1 - q * q) + 0.003 + 0.006 * n_()
+      const A = [x + sin(a) * q * rx * 0.86, h, z + cos(a) * q * rz * 0.86]
+      L.line([A, [A[0] + sin(t) * 0.018, h + 0.004 * n_(), A[2] + cos(t) * 0.018], [A[0] + sin(t) * 0.036, h - 0.004, A[2] + cos(t) * 0.036]], 0.0014, tone(0xc4a056, 0.7 + 0.55 * n_()), 3)
+    }
+    L.draw(b, 'straw')
+  }
+  soft(b, x, y, z, rx * 1.7, size * 0.8, rz * 1.7, b.near ? 0x6e5228 : tone(body, 0.6), 'base', { e1: 1, e2: 1, n: 10, m: 4, floorAt: -0.1 })
   const turn = r() * TAU
   for (let i = 0; i < n; i++) {
     const a = turn + i * 2.4, d = sqrt((i + 0.35) / max(n, room * 0.6))
@@ -1138,27 +2326,44 @@ const heapOf = each((c, x, y, z, rx, rz, kind) => kind + 's', (c, x, y, z, rx, r
           const col = tone(skin[r() < 0.65 ? 0 : 1], between(r, 0.8, 1.12))
           orchard(b, X, Y, Z, size * between(r, 0.93, 1.06), col, kind === 'pear', r() * TAU, r() < 0.12)
         } else if (kind === 'walnut') {
-          soft(b, X, Y - 0.008, Z, size, size * 0.9, size * 0.92, tone(0xa17c48, between(r, 0.75, 1.1)), 'base', { e1: 0.9, e2: 1, n: 7, m: 4, lump: 0.08, phase: r() * 6, turn: r() * 3 })
+          const col = tone(0xa17c48, between(r, 0.75, 1.1)), phase = r() * 6, turn_ = r() * 3
+          if (!b.near) soft(b, X, Y - 0.008, Z, size, size * 0.9, size * 0.92, col, 'base', { e1: 0.9, e2: 1, n: 7, m: 4, lump: 0.08, phase, turn: turn_ })
+          else {
+            const cracked = i === n - 1 && b.near.some(0.7)
+            ware.walnut(b, X, Y - 0.008, Z, size, col, turn_, cracked)
+            if (cracked) b.near.tell('One shell is broken open and shows the wrinkled kernel.')
+          }
         } else {
-          soft(b, X, Y - 0.008, Z, size, size * 0.86, size, tone(0x855a34, between(r, 0.75, 1.15)), 'base', { e1: 0.9, e2: 1, n: 7, m: 3 })
+          const col = tone(0x855a34, between(r, 0.75, 1.15))
+          if (!b.near) soft(b, X, Y - 0.008, Z, size, size * 0.86, size, col, 'base', { e1: 0.9, e2: 1, n: 7, m: 3 })
           for (let k = 0; k < 4; k++) {
             const a = k * PI / 2 + r()
-            b.rod([X, Y + size * 0.3 - 0.008, Z], [X + 0.012 * sin(a), Y + size * 0.56 - 0.008, Z + 0.012 * cos(a)], 0.0032, 0x49301f, 3, 0.001)
+            if (!b.near) b.rod([X, Y + size * 0.3 - 0.008, Z], [X + 0.012 * sin(a), Y + size * 0.56 - 0.008, Z + 0.012 * cos(a)], 0.0032, 0x49301f, 3, 0.001)
+          }
+          if (b.near) {
+            ware.medlar(b, X, Y - 0.008, Z, size, col, b.near.r() * TAU, b.near.between(0.05, 0.6))
+            b.near.tell('Each medlar ends in an open crown of five dry points.')
           }
         }
     }
 })
-function onion(c, x, y, z, s, color) {
-  revolve(c.b, x, y, z, [[0, 0.006, 0.6], [0.008 * s, 0.028 * s, 0.85], [0.03 * s, 0.038 * s], [0.052 * s, 0.03 * s, 1.15], [0.066 * s, 0.009 * s, 1.1], [0.09 * s, 0.004, 1.2]], color, 'base', 6)
+function onion(c, x, y, z, s, color, tie, flat = 1) {
+  const { b } = c
+  if (b.near) return ware.onion(b, x, y, z, s, color, { tie, flat, turn: b.near.r() * TAU, peel: b.near.some(0.12) })
+  revolve(b, x, y, z, [[0, 0.006, 0.6], [0.008 * s * flat, 0.028 * s, 0.85], [0.03 * s * flat, 0.038 * s], [0.052 * s * flat, 0.03 * s, 1.15], [0.066 * s * flat, 0.009 * s, 1.1], [0.09 * s, 0.004, 1.2]], color, 'base', 6)
 }
 const onionRope = each('onions', (c, x, top, z, n) => {
   const { b, r } = c
   const color = pick(r, [0xb1702f, 0xc28b45, 0x8e4a33])
-  b.rod([x, top + 0.008, z], [x, top - 0.045 * n - 0.03, z], 0.008, straw, 4)
+  // Round ones or flat ones.
+  const flat = ware.chance(x, top, z) < 0.4 ? 0.8 : 1
+  if (b.near) ware.plait(b, x, top + 0.008, z, 0.045 * n + 0.038)
+  else b.rod([x, top + 0.008, z], [x, top - 0.045 * n - 0.03, z], 0.008, straw, 4)
   for (let i = 0; i < n; i++) {
-    const s = i % 2 ? 1 : -1
-    onion(c, x + s * 0.027, top - 0.11 - i * 0.042, z + 0.016 * sin(i * 2.1) + 0.006, between(r, 0.85, 1.08), tone(color, between(r, 0.85, 1.15)))
+    const s = i % 2 ? 1 : -1, Y = top - 0.11 - i * 0.042
+    onion(c, x + s * 0.027, Y, z + 0.016 * sin(i * 2.1) + 0.006, between(r, 0.85, 1.08), tone(color, between(r, 0.85, 1.15)), [x + s * 0.004, Y + 0.082, z + 0.004], flat)
   }
+  if (b.near) b.near.tell('The dried necks are plaited together, with a loop at the top to hang them by.')
 })
 
 function fruiterer(c, v) {
@@ -1199,50 +2404,16 @@ function fruiterer(c, v) {
 
 // ---- potter, goldsmith
 
-// Heights and radii in metres, for a full-sized pot.
-const jug = [[0, 0.01, 0.5], [0, 0.056, 0.45], [0.012, 0.062, 0.7], [0.07, 0.092], [0.13, 0.086], [0.18, 0.052], [0.215, 0.043, 0.8], [0.255, 0.056, 1.3], [0.256, 0.046], [0.23, 0.036, 0.3], [0.19, 0, 0.1]]
-const bottle = [[0, 0.01, 0.5], [0, 0.048, 0.5], [0.02, 0.06, 0.8], [0.08, 0.082], [0.15, 0.072], [0.19, 0.03, 0.8], [0.225, 0.019], [0.232, 0.028, 1.3], [0.246, 0.02], [0.24, 0, 0.3]]
-const dishShape = [[0, 0.01, 0.5], [0, 0.066, 0.5], [0.006, 0.074, 0.8], [0.024, 0.122], [0.033, 0.132, 1.35], [0.031, 0.116], [0.016, 0.082, 0.75], [0.012, 0, 0.9]]
-const porringer = [[0, 0.01, 0.5], [0, 0.038, 0.5], [0.012, 0.055], [0.05, 0.078], [0.062, 0.078, 1.35], [0.056, 0.068, 0.8], [0.022, 0.048, 0.5], [0.018, 0, 0.6]]
-const chafer = [[0, 0.01], [0, 0.074, 0.55], [0.012, 0.076], [0.03, 0.04, 0.85], [0.062, 0.034], [0.085, 0.07, 0.8], [0.112, 0.112], [0.132, 0.114, 1.35], [0.126, 0.096, 0.6], [0.098, 0.05, 0.4], [0.094, 0, 0.5]]
-const greens = [0x4f6b32, 0x64793a, 0x3f5c38], browns = [0x6e4226, 0x8a5830, 0x5c3a28], reds = [0x9c5535, 0xab6a40]
-function handle(c, x, y, z, s, side, color, from = 0.215, to = 0.1) {
-  tube(c.b, path(8, (t) => [x + side * s * (0.046 + 0.026 * t + 0.064 * sin(PI * t)), y + s * (from + (to - from) * t + 0.012 * sin(PI * t)), z]),
-    0.012 * s, color, 'glaze', 5)
-}
+const dishShape = 0, porringer = 1
 const pot = each((c, x, y, z, s, kind) => kind, (c, x, y, z, s, kind) => {
-  const { b, r } = c
-  const side = r() < 0.5 ? -1 : 1
-  if (kind === 'jug') {
-    const color = pick(r, r() < 0.62 ? greens : reds)
-    turned(b, x, y, z, jug, color, 'glaze', 12, s)
-    handle(c, x, y, z, s, side, color)
-  } else if (kind === 'bottle') {
-    const color = pick(r, [0x8d6b47, 0x7a5a3c, 0x9b8260])
-    turned(b, x, y, z, bottle, color, 'glaze', 12, s)
-    handle(c, x, y, z, s * 0.85, side, color, 0.25, 0.17)
-  } else if (kind === 'chafer') {
-    const color = pick(r, [...greens, ...browns])
-    turned(b, x, y, z, chafer, color, 'glaze', 12, s)
-    for (let i = 0; i < 3; i++) b.ball(x + 0.108 * s * sin(i * TAU / 3 + 0.3), y + 0.142 * s, z + 0.108 * s * cos(i * TAU / 3 + 0.3), 0.03 * s, 0.032 * s, 0.03 * s, color, null, 6)
-    for (const k of [-1, 1]) ring(b, x + k * 0.12 * s, y + 0.11 * s, z, 0.027 * s, 0.009 * s, color, 'glaze', 8)
-    for (let i = -1; i <= 1; i++) b.oval(x + i * 0.028 * s, y + 0.046 * s, z + 0.037 * s, 0.016 * s, 0.024 * s, 0.006, 0x2a1a10)
-  } else {
-    // A pipkin on three feet with a hollow handle.
-    const color = pick(r, reds)
-    turned(b, x, y + 0.028 * s, z, crock, color, 'glaze', 12, 0.072 * s)
-    for (let i = 0; i < 3; i++) b.rod([x + 0.035 * s * sin(i * 2.1), y + 0.04 * s, z + 0.035 * s * cos(i * 2.1)], [x + 0.052 * s * sin(i * 2.1), y, z + 0.052 * s * cos(i * 2.1)], 0.011 * s, color, 5, 0.008 * s)
-    b.rod([x + side * 0.055 * s, y + 0.09 * s, z], [x + side * 0.13 * s, y + 0.125 * s, z + 0.02], 0.013 * s, color, 6, 0.018 * s)
-  }
+  const side = c.r() < 0.5 ? -1 : 1
+  if (kind === 'jug') jug(c, x, y, z, s, side)
+  else if (kind === 'bottle') bottle(c, x, y, z, s, side)
+  else if (kind === 'chafer') chafing(c, x, y, z, s)
+  else pipkin(c, x, y, z, s, side)
 })
-const stack = each((c, x, y, z, n, s, kind) => (kind === porringer ? 'porringers' : 'dishes'), (c, x, y, z, n, s, kind) => {
-  const { b, r } = c
-  const color = pick(r, r() < 0.5 ? browns : reds), green_ = pick(r, greens)
-  for (let i = 0; i < n; i++) {
-    const rise = kind === porringer ? 0.03 : 0.019
-    turned(b, x + (r() - 0.5) * 0.012, y + i * rise * s, z + (r() - 0.5) * 0.012, kind, i % 4 === 1 ? green_ : color, 'glaze', 12, s)
-  }
-}, (c, x, y, z, n) => ({ n }))
+const stack = each((c, x, y, z, n, s, kind) => (kind === porringer ? 'porringers' : 'dishes'), (c, x, y, z, n, s, kind) => pile(c, x, y, z, n, s, kind === porringer ? 'porringers' : 'dishes'),
+  (c, x, y, z, n) => ({ n }))
 
 function potter(c, v) {
   const { b, r, poor } = c
@@ -1275,7 +2446,7 @@ function potter(c, v) {
   if (c.shelf) {
     const room = shelfRoom(c)
     for (const s of bays(c, 0.28, c.full * 0.85)) {
-      if (r() < 0.28 && room > 0.27) as(c, 'dishes', () => tipped(b, s.x, onShelf(c) + 0.128, -0.33, PI / 2 - 0.2, 0, 0, () => turned(b, 0, 0, 0, dishShape, pick(r, [...greens, ...browns, 0xb9853c]), 'glaze', 14, 0.95)))
+      if (r() < 0.28 && room > 0.27) as(c, 'dishes', () => tipped(b, s.x, onShelf(c) + 0.128, -0.33, PI / 2 - 0.2, 0, 0, () => dish(b, 0, 0, 0, 0.95, pick(r, [...greens, ...browns, 0xb9853c]), floor(r() * 3))))
       else if (r() < 0.6) pot(c, s.x, onShelf(c), -0.23, min(0.9, room / 0.27), pick(r, ['jug', 'bottle']))
       else stack(c, s.x, onShelf(c), -0.23, 1 + floor(r() * 3), min(0.95, s.w / 0.27, room / 0.13), r() < 0.5 ? porringer : dishShape)
     }
@@ -1284,40 +2455,11 @@ function potter(c, v) {
 
 const silver = 0xd4d4cc, gilt = 0xd9a84e
 const metals = (r) => (r() < 0.42 ? gilt : r() < 0.7 ? 0xc3c2ba : silver)
-const spoon = each('spoon', (c, x, y, z, turn, color) => {
-  const { b } = c
-  b.local(x, y, z, turn, () => {
-    soft(b, 0, 0.008, 0.052, 0.038, 0.013, 0.055, color, 'metal', { e1: 1, e2: 1, n: 8, m: 4 })
-    tube(b, [[0, 0.007, 0.028], [0, 0.006, -0.02], [0, 0.006, -0.085]], 0.004, color, 'metal', 4)
-    b.ball(0, 0.008, -0.092, 0.013, 0.013, 0.016, gilt, null, 6)
-  })
-})
+const spoon = each('spoon', silverSpoon)
 // A chain hung in a loop from two points of the pole.
-const chain = each('chain', (c, x, top, z, wide, drop, color) => {
-  const { b } = c
-  const n = ceil((wide + drop * 2) / 0.028)
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, a = (t - 0.5) * 2
-    const X = x + a * wide / 2, Y = top - drop * (1 - a * a)
-    const slope = Math.atan2(drop * 2 * a, wide / 2)
-    tipped(b, X, Y, z + (i % 2 ? 0.003 : -0.003), 0, 0, slope, () => {
-      tube(b, path(5, (q) => i % 2
-        ? [0.018 * cos(q * TAU), 0.009 * sin(q * TAU), 0]
-        : [0.018 * cos(q * TAU), 0, 0.009 * sin(q * TAU)]), 0.0032, color, 'metal', 3)
-    })
-  }
-})
+const chain = each('chain', goldChain)
 // Rings threaded on a roll of dark leather.
-const rings = each('rings', (c, x, y, z, w) => {
-  const { b, r } = c
-  b.cyl(x, y + 0.026, z, 0.022, 0.022, w, 0x3b1e22, 8, [0, 0, PI / 2], 'cloth')
-  for (const k of [-1, 1]) b.cyl(x + k * w / 2, y + 0.026, z, 0.028, 0.028, 0.012, oak, 8, [0, 0, PI / 2], 'wood')
-  for (let u = -w / 2 + 0.03; u < w / 2 - 0.02; u += between(r, 0.036, 0.056)) {
-    const color = metals(r)
-    tube(b, path(7, (t) => [x + u, y + 0.026 + 0.027 * sin(t * TAU), z + 0.027 * cos(t * TAU)]), 0.0046, color, 'metal', 3)
-    if (r() < 0.6) b.ball(x + u, y + 0.055, z, 0.012, 0.011, 0.012, pick(r, [0x8a1f28, 0x2c4f7a, 0x2f6a44, 0xe8e2d4]), null, 6)
-  }
-})
+const rings = each('rings', (c, x, y, z, w) => ringRoll(c, x, y, z, w, metals))
 const darkCloth = (c, x, w, z, d, color) =>
   soft(c.b, x, c.low + 0.006, z, w, 0.012, d, color, 'cloth', { e1: 0.6, e2: 0.12, n: 12, m: 3, lump: 0.015 })
 
@@ -1339,7 +2481,7 @@ function goldsmith(c, v) {
       if (depth > 0.66 && r() < 0.4) piece(s.x + 0.08, c.low, c.lip - 0.1, 0.7, 2, 0.2)
     }
     if (c.shelf) for (const s of bays(c, 0.3, c.full * 0.75)) {
-      if (r() < 0.35 && shelfRoom(c) > 0.3) as(c, 'charger', () => tipped(b, s.x, onShelf(c) + 0.14, -0.31, PI / 2 - 0.22, 0, 0, () => plate(b, 0, -0.03, 0, 0.72, metals(r), 2, 1.15)))
+      if (r() < 0.35 && shelfRoom(c) > 0.3) as(c, 'charger', () => plate(b, s.x, onShelf(c), -0.31, 0.72, metals(r), 3))
       else piece(s.x, onShelf(c), -0.23, between(r, 0.8, 1), pick(r, [0, 1, 2]), shelfRoom(c) - 0.02)
     }
   } else if (v === 1) {
@@ -1385,19 +2527,8 @@ function goldsmith(c, v) {
 // ---- stationer, scrivener
 
 // A pile of unbound sheets, each quire a little askew.
-const sheets = each((c) => (c.trade === 'Stationer' ? 'sheets' : 'paper'), (c, x, y, z, w, d, h) => {
-  const { b, r } = c
-  const n = max(2, ceil(h / 0.012)), t = h / n
-  for (let i = 0; i < n; i++)
-    b.box(x + (r() - 0.5) * 0.014, y + t * (i + 0.5), z + (r() - 0.5) * 0.012, w, t * 0.84, d, tone(paper, between(r, 0.86, 1.06)), [0, (r() - 0.5) * 0.09, 0])
-  inked(c, x, y + h + 0.0005, z, w, d)
-}, (c) => (c.trade === 'Stationer' ? { thing: unbound } : {}))
-// Lines of writing or print on a sheet lying flat.
-function inked(c, x, y, z, w, d) {
-  const { b, r } = c
-  for (let v = -d / 2 + 0.03; v < d / 2 - 0.02; v += 0.019)
-    b.box(x - (r() < 0.2 ? w * 0.08 : 0), y, z + v, w * (r() < 0.2 ? 0.56 : 0.74), 0.0008, 0.0046, 0x5c5143)
-}
+const sheets = each((c) => (c.trade === 'Stationer' ? 'sheets' : 'paper'), (c, x, y, z, w, d, h) => quires(c, x, y, z, w, d, h, c.trade === 'Stationer'),
+  (c) => (c.trade === 'Stationer' ? { thing: unbound } : {}))
 // A printed sheet over a line, or pinned up, its foot curling forward.
 const broadside = each('ballad', (c, x, top, z, w, h, turn) => {
   const { b, r } = c
@@ -1406,7 +2537,11 @@ const broadside = each('ballad', (c, x, top, z, w, h, turn) => {
     const at = (u, v) => [u * w / 2 + skew * v, -v * h, curl * v * v]
     print(b, 5, [at(-1, 0), at(1, 0), at(1, 0.6), at(-1, 0.6)], 0, 1, 0, 0.6)
     print(b, 5, [at(-1, 0.6), at(1, 0.6), at(1, 1), at(-1, 1)], 0, 1, 0.6, 1)
-    b.box(0, -0.006, 0.006, 0.014, 0.036, 0.014, ash, null, 'wood')
+    // Held by one split peg, or a peg at each corner.
+    const pegs = r() < 0.35 ? [-0.34, 0.34] : [0]
+    for (const u of pegs) for (const s of [-1, 1]) b.box(u * w + s * 0.0042, -0.006, 0.006, 0.0062, 0.038, 0.013, tone(ash, 0.9 + 0.1 * s), [0, 0, s * 0.04], 'wood')
+    // A corner that has turned over.
+    if (r() < 0.3) b.face(at(0.62, 1), at(1, 1), [w / 2 + skew, -h * 0.9, curl * 0.8 + 0.012], [w * 0.33 + skew, -h * 0.93, curl * 0.86 + 0.016], tone(paper, 0.82), 'base')
   })
 }, (c) => ({ thing: c.bills ? bill : ballad }))
 function line(c, y, z) {
@@ -1419,64 +2554,12 @@ const quillPot = each('quill', (c, x, y, z) => {
   turned(b, x, y, z, crock, pick(r, [0x6b4a32, 0x4f6b32, 0x8a7a5a]), 'glaze', 10, 0.05)
   for (let i = 0, n = 3 + floor(r() * 4); i < n; i++) quill(c, x, y + 0.045, z, x + 0.07 * sin(i * 2.4) + 0.02, y + between(r, 0.2, 0.27), z + 0.035 * cos(i * 2.4))
 })
-// A goose feather with the lower barbs stripped off. One side of the vane is
-// broader than the other, and it is nicked and bent back at the end.
-const quill = each('quill', (c, x, y, z, u, v, w) => {
-  const { b } = c, long = hypot(u - x, v - y, w - z), bend = 0.05 * long
-  const at = (t) => [span(x, u, t), span(y, v, t), span(z, w, t) + bend * sin(PI * t)]
-  tube(b, path(7, at), (t) => 0.0027 * (1 - 0.75 * t), 0xe3d8b4, 'base', 5, (a, t) => (t < 0.05 ? 0.35 : 1))
-  // Across the stem, in the plane that faces the street.
-  const run = [u - x, v - y], len = hypot(...run) || 1, side = [run[1] / len, -run[0] / len]
-  for (const k of [-1, 1]) grid(b, 3, 14, (s, t) => {
-    const q = 0.36 + 0.64 * t, p = at(min(1, q)), full = sin(PI * min(1, 0.12 + 0.93 * t)) ** 0.55
-    const out = s * (k > 0 ? 0.0165 : 0.0085) * full * (1 - 0.12 * (round(t * 14) % 4 === 3 ? s : 0)), back = s * 0.018
-    return [p[0] + k * side[0] * out + (run[0] / len) * back, p[1] + k * side[1] * out + (run[1] / len) * back, p[2] - s * s * 0.0035 + 0.0008]
-  }, 0xece6d6, 'base', { shade: (s, t) => 0.86 + 0.16 * (round(t * 14) % 2) - 0.12 * s })
-})
-const inkhorn = each('ink', (c, x, y, z) => {
-  const { b } = c
-  b.box(x, y + 0.008, z, 0.09, 0.016, 0.06, oak, null, 'wood')
-  tube(b, path(7, (t) => [x - 0.028 * sin(t * 2.2), y + 0.09 - t * 0.075, z]), (t) => 0.021 * (1 - t) + 0.004, 0x3b3128, 'glaze', 7)
-  b.cyl(x, y + 0.092, z, 0.023, 0.023, 0.01, brass, 8, null, 'metal')
-  b.cyl(x, y + 0.099, z, 0.012, 0.012, 0.004, 0x140f0c, 8)
-})
+const quill = each('quill', goose)
+const inkhorn = each('ink', inkpot)
 // A folded bond with its tag and seal.
-const bond = each('bond', (c, x, y, z, turn, lay) => {
-  const { b, r } = c
-  b.local(x, y, z, turn, () => {
-    const w = between(r, 0.08, 0.11), h = between(r, 0.1, 0.15)
-    const col = tone(paper, between(r, 0.88, 1.05))
-    if (lay) {
-      soft(b, 0, 0.008, 0, w, 0.016, h, col, 'base', { e1: 0.4, e2: 0.12, n: 8, m: 2 })
-      b.box(0.01, 0.018, h * 0.45, 0.016, 0.003, 0.07, linen)
-      b.cyl(0.01, 0.019, h * 0.45 + 0.036, 0.018, 0.018, 0.009, 0x8a241e, 9)
-    } else {
-      soft(b, 0, -h / 2 - 0.015, 0, w, h, 0.012, col, 'base', { e1: 0.14, e2: 0.5, n: 8, m: 4 })
-      for (let i = 0; i < 4; i++) b.box(-0.004, -0.04 - i * 0.017, 0.0068, w * 0.66, 0.0035, 0.001, 0x6a5e4e)
-      b.box(0.012, -h - 0.04, 0.002, 0.014, 0.055, 0.003, linen)
-      b.cyl(0.012, -h - 0.07, 0.003, 0.019, 0.019, 0.009, 0x8a241e, 9, [PI / 2, 0, 0])
-      b.rod([0, 0.004, 0], [0, -0.022, 0], 0.0025, hemp, 3)
-    }
-  })
-})
+const bond = each('bond', parchmentBond)
 // A sloped desk with a lip, a sheet on it and a pen across.
-const slope = each('desk', (c, x, z, w, d) => {
-  const { b, r } = c
-  const y = c.low, hb = 0.13, hf = 0.045
-  const a = [x - w / 2, x + w / 2]
-  const wood = pick(r, [0x8a5b36, 0x6e4a2e, 0x9c6e42])
-  b.face([a[0], y + hf, z + d / 2], [a[1], y + hf, z + d / 2], [a[1], y + hb, z - d / 2], [a[0], y + hb, z - d / 2], wood, 'wood')
-  b.face([a[0], y, z + d / 2], [a[1], y, z + d / 2], [a[1], y + hf, z + d / 2], [a[0], y + hf, z + d / 2], wood, 'wood')
-  b.face([a[0], y, z - d / 2], [a[1], y, z - d / 2], [a[1], y + hb, z - d / 2], [a[0], y + hb, z - d / 2], wood, 'wood')
-  for (const u of a) b.face([u, y, z + d / 2], [u, y, z - d / 2], [u, y + hb, z - d / 2], [u, y + hf, z + d / 2], tone(wood, 0.8), 'wood')
-  const tilt = Math.atan2(hb - hf, d)
-  tipped(b, x, y + (hf + hb) / 2 + 0.004, z, tilt, 0, 0, () => {
-    b.box(0, 0, 0, w * 0.6, 0.003, d * 0.72, paper)
-    inked(c, 0, 0.002, -d * 0.08, w * 0.6, d * 0.5)
-    b.box(0, 0.006, d / 2 - 0.012, w, 0.014, 0.014, wood, null, 'wood')
-    quill(c, w * 0.1, 0.008, d * 0.2, w * 0.42, 0.03, -d * 0.2)
-  })
-})
+const slope = each('desk', writingSlope)
 
 const covers = [0x6e4630, 0x8a3b2e, 0xc9b78e, 0x54371f, 0x39484a, 0xa5763f]
 function stationer(c, v) {
@@ -1558,11 +2641,8 @@ function scrivener(c, v) {
       as(c, 'quill', () => {
         for (let i = 0; i < 3; i++) quill(c, s.x - 0.07, c.low + 0.008, z + i * 0.025, s.x + 0.1, c.low + 0.016, z + i * 0.037 - 0.03)
       })
-      as(c, 'sand', () => turned(b, s.x - 0.06, c.low, z - 0.08, crock, 0x8a7a5a, 'glaze', 10, 0.038))
-      as(c, 'penknife', () => {
-        b.box(s.x + 0.04, c.low + 0.008, z + 0.09, 0.09, 0.012, 0.016, oak, null, 'wood')
-        b.box(s.x + 0.11, c.low + 0.008, z + 0.09, 0.055, 0.004, 0.012, 0xa9adb0, null, 'metal')
-      })
+      as(c, 'sand', () => pounce(c, s.x - 0.06, c.low, z - 0.08))
+      as(c, 'penknife', () => penknife(b, s.x, c.low, z + 0.09))
     }
   }
   if (v !== 0 || r() < 0.3) {
@@ -1612,7 +2692,15 @@ export function windowGoods(b, shop, space) {
     // It is a plague year. Some men have little to show.
     const full = poor ? between(r, 0.5, 0.78) : r() < 0.12 ? between(r, 0.5, 0.7) : between(r, 0.92, 1.2)
     const made = []
-    dealing({ trade, wealth }, () => draw({ ...space, b, r, poor, wealth, full, thin, made, trade }, way))
+    // A thing drawn again by itself is trimmed as the window was.
+    const frame = b.frame
+    const fit = () => {
+      const now = b.frame
+      b.frame = frame
+      within(b, space, new Map())
+      b.frame = now
+    }
+    dealing({ trade, wealth, fit }, () => draw({ ...space, b, r, poor, wealth, full, thin, made, trade }, way))
     if (thin < 0.2 || triangles(b, before) <= most) break
     made.forEach(unmark)
     restore(b, before)

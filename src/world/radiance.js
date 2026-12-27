@@ -40,7 +40,12 @@ const val = (value) => ({ value })
 const noShadow = new T.DepthTexture(1, 1)
 noShadow.compareFunction = T.LessEqualCompare
 noShadow.needsUpdate = true
+// A thing Will is looking at closely: where it is, and half the width of the
+// sun's shadow map about it, 0 when there is none (src/ideas/item.js). The
+// photographed surfaces then show a finer grain than their pictures hold.
+export const closeUp = { x: 0, y: 0, z: 0, r: 0 }
 export const air = {
+  closely: val(0),
   // xyz: the centre of the box. w: how strongly it is felt, 0 for off.
   airBox: val(new T.Vector4(0, 0, 0, 0)),
   airSky: val(null),

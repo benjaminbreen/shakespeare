@@ -5,6 +5,7 @@ import * as T from 'three'
 import { frame, toWorld } from '../world/thames.js'
 import { fitting } from './fittings.js'
 import { unmark } from './labels.js'
+import { labelled } from './stock.js'
 import { read, changed, cut } from '../world/pack.js'
 
 const { abs, sin, cos, round, PI } = Math
@@ -63,7 +64,7 @@ function pending() {
 }
 
 function capture(b, o, kind, x, y, z, draw, opts) {
-  if (!o?.objectsRoot) return draw()
+  if (!o?.objectsRoot) return kind === 'table' ? draw() : labelled(b, draw, o)
   const p = new T.Vector3(x, y, z).applyMatrix4(b.frame)
   const a = Math.atan2(b.frame.elements[8], b.frame.elements[10])
   const [X, Z] = o.onBankside ? toWorld(p.x, p.z) : [p.x, p.z]
@@ -97,7 +98,7 @@ function capture(b, o, kind, x, y, z, draw, opts) {
   const bins = new Map()
   const lamps = o.lamps?.length
   for (const [key, bin] of b.bins) bins.set(key, [bin.pos.length / 3, bin.index.length])
-  const mark = draw()
+  const mark = kind === 'table' ? draw() : labelled(b, draw, o)
   if (mark?.thing) f.mark = mark
   if (kind === 'candle' && o.lamps?.length > lamps) f.lamp = o.lamps[lamps]
   for (const [key, bin] of b.bins) {

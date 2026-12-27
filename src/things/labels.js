@@ -16,7 +16,7 @@ const v = new Vector3()
 // reach of the thing in metres and tall is half its height when it stands
 // taller than it is wide. thing is its catalogue entry.
 export function mark(b, x, y, z, r, thing, tall = 0) {
-  if (!thing) return null
+  if (!thing || b?.near) return null
   v.set(x, y, z)
   if (b?.frame) v.applyMatrix4(b.frame)
   // A jug in the catalogue is any jug. One that is marked is a jug by itself.
@@ -77,12 +77,16 @@ function placed(m) {
   if (m.look) out.look = m.look
   if (m.reach) out.reach = m.reach
   if (m.box) out.box = m.box
-  if (m.face !== undefined) {
-    v.set(Math.sin(m.face), 0, Math.cos(m.face))
+  if (m.again) out.again = m.again
+  if (m.box) out.root = m.root
+  // `turn` is how a thing with no front is turned.
+  for (const k of ['face', 'turn']) {
+    if (m[k] === undefined) continue
+    v.set(Math.sin(m[k]), 0, Math.cos(m[k]))
     if (m.root) v.transformDirection(m.root.matrixWorld)
-    out.face = Math.atan2(v.x, v.z)
-    if (m.both) out.both = true
+    out[k] = Math.atan2(v.x, v.z)
   }
+  if (m.face !== undefined && m.both) out.both = true
   return out
 }
 // Everything now in the world, in world coordinates.

@@ -13,7 +13,7 @@ import { finishingPass } from './finish.js'
 import { heightAt } from './world/ground.js'
 import { birds, seabirds } from './creatures/flying.js'
 import { vantage } from './world/vantage.js'
-import { radiance } from './world/radiance.js'
+import { radiance, closeUp } from './world/radiance.js'
 import { survey, kindle } from './world/lanterns.js'
 import { unroll } from './world/unroll.js'
 import { frame, haze as londonHaze, riverInSight, midstream, toWorld } from './world/thames.js'
@@ -528,12 +528,20 @@ gl_Position.z=${farPlane};}`,
     if (high > 0.02) target.set(vantage.x, 0, vantage.z)
     // Keep the upstairs casements in the same fine shadow grid as Will.
     const interior = !!room
-    const radius = interior ? 18 : 31 + Math.round(34 * high)
+    // About a small thing seen closely the grid is fine enough for the
+    // shadow of a pin.
+    const small = closeUp.r > 0
+    const radius = small ? closeUp.r : interior ? 18 : 31 + Math.round(34 * high)
+    if (small) target.set(closeUp.x, closeUp.y, closeUp.z)
+    let moved = false
     if (light.shadow.camera.right !== radius) {
+      moved = true
+      light.shadow.normalBias = small ? 0.0012 : 0.016
+      light.shadow.bias = small ? -0.000012 : -0.00019
       Object.assign(light.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius})
       light.shadow.camera.updateProjectionMatrix()
     }
-    target.y = interior ? cam.position.y : 1.7 + heightAt(target.x, target.z)
+    if (!small) target.y = interior ? cam.position.y : 1.7 + heightAt(target.x, target.z)
     across.crossVectors(light.shadow.camera.up, u.sunDir.value).normalize()
     above.crossVectors(u.sunDir.value, across)
     const pitch = (2 * light.shadow.camera.right) / light.shadow.mapSize.x
@@ -553,7 +561,7 @@ gl_Position.z=${farPlane};}`,
     shadowTurn = !shadowTurn
     const hurried = shadowEye.distanceToSquared(cam.position) > 0.045 ** 2
     shadowEye.copy(cam.position)
-    const shadowDue = shadowTurn || hurried || !light.shadow.map || shadowAt.distanceToSquared(target) > 9
+    const shadowDue = shadowTurn || moved || hurried || !light.shadow.map || shadowAt.distanceToSquared(target) > 9
     if (shadowDue) shadowAt.copy(target)
     if (district) district.light(t, cam, lamps)
     else

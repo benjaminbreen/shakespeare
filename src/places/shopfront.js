@@ -121,6 +121,20 @@ function clerestory(b, m, p, l, h) {
 // How high the front of the shop reaches, for whatever goes above it.
 export const headOf = (p) => p.high + (p.upper ? 0.15 + (p.uh ?? 0.33) + 0.06 : 0.14)
 
+// How an opening from l to h is divided: into how many lights, and which of
+// them, the first or the last, has its leaf shut.
+function lights(p, l, h) {
+  const w = h - l
+  const n = p.division === 'open' ? 1 : max(w < 1.15 ? 1 : 2, min(5, round(w / (p.division === 'arched' ? 0.72 : 0.86))))
+  return { n, light: w / n, idle: p.idle != null && n > 1 && !p.shutUp ? (p.idle < 0.5 ? 0 : n - 1) : -1 }
+}
+// The part of it where goods can be seen, and where its posts stand.
+export function showing(p, l, h) {
+  const { n, light, idle } = lights(p, l, h)
+  const posts = Array.from({ length: n - 1 }, (_, i) => l + (i + 1) * light)
+  return [idle === 0 ? l + light : l, idle === n - 1 && idle > 0 ? h - light : h, posts]
+}
+
 // The opening from l to h: the dark of the shop behind it, its frame and
 // how it is divided. Shop windows were not glazed.
 export function opening(b, m, p, l, h) {
@@ -133,7 +147,8 @@ export function opening(b, m, p, l, h) {
   }
   for (const y of [low, high]) b.face([l, y, -0.44], [h, y, -0.44], [h, y, 0.053], [l, y, 0.053], tint(m.frame, y === high ? 0.55 : 1))
   rect(x, high + 0.057, 0.029, w + 0.235, 0.148, 0.25, m.oak)
-  rect(x, low - 0.051, 0.022, w + 0.21, 0.145, 0.212, m.oak)
+  // The sill lies just under the board, so that thin wares are not sunk in it.
+  rect(x, low - 0.0715, 0.022, w + 0.21, 0.145, 0.212, m.oak)
   if (p.wealth > 0.66) {
     // Carved at the head of each post and along the beam.
     for (const X of [l, h]) for (const [y, a, d] of [[high - 0.07, 0.17, 0.25], [high - 0.13, 0.15, 0.225], [low + 0.09, 0.15, 0.225]])
@@ -153,26 +168,26 @@ export function opening(b, m, p, l, h) {
     rect(x, low + H * 0.52, 0.066, w + 0.06, 0.085, 0.034, tint(m.oak, 1.15))
     return
   }
-  const n = p.division === 'open' ? 1 : max(w < 1.15 ? 1 : 2, min(5, round(w / (p.division === 'arched' ? 0.72 : 0.86))))
-  const light = w / n
+  const { n, light, idle } = lights(p, l, h)
+  // Bars and lattice fill the upper part only. The goods stand under them.
+  const sill = low + H * 0.5, up = (sill + high) / 2
   for (let i = 1; i < n; i++) {
     const X = l + i * light
     rect(X, mid, 0, 0.07, H, 0.092, p.division === 'arched' ? wood : m.oak)
     line(X - 0.024, low, X - 0.024, high, 0.048, 0.011, tint(wood, 1.4))
   }
-  const idle = p.idle != null && n > 1 ? floor(p.idle * n) : -1
   for (let i = 0; i < n; i++) {
     const x0 = l + i * light + (i ? 0.035 : 0.05), x1 = l + (i + 1) * light - (i < n - 1 ? 0.035 : 0.05)
     if (i === idle) shut({ rect }, x0, x1, low, high, wood)
     else if (p.division === 'arched') head(b, x0, x1, high, p, wood)
     else if (p.division === 'bars' && (i === (p.hand > 0 ? n - 1 : 0) || w < 1.6)) {
-      // Square bars set cornerwise in the head and the sill.
+      // Square bars set cornerwise in the head and a rail.
       const k = max(3, round((x1 - x0) / 0.125))
-      for (let j = 1; j < k; j++) b.box(span(x0, x1, j / k), mid, 0.004, 0.032, H, 0.032, wood, [0, PI / 4, 0], 'wood')
-      rect((x0 + x1) / 2, low + H * 0.55, 0.004, x1 - x0, 0.04, 0.03, wood)
+      for (let j = 1; j < k; j++) b.box(span(x0, x1, j / k), up, 0.004, 0.032, high - sill, 0.032, wood, [0, PI / 4, 0], 'wood')
+      rect((x0 + x1) / 2, sill, 0.004, x1 - x0, 0.045, 0.045, wood)
     } else if (p.division === 'lattice' && n > 1 && i === (p.hand > 0 ? n - 1 : 0)) {
-      plane(x0, x1, low, high, 0.012, 0xb9a88c, 'lattice', [(x1 - x0) / 0.62, H / 0.62])
-      for (const y of [low + 0.03, low + H * 0.5, high - 0.03]) rect((x0 + x1) / 2, y, 0.022, x1 - x0, 0.05, 0.04, wood)
+      plane(x0, x1, sill, high, 0.012, 0xb9a88c, 'lattice', [(x1 - x0) / 0.62, (high - sill) / 0.62])
+      for (const y of [sill, high - 0.03]) rect((x0 + x1) / 2, y, 0.022, x1 - x0, 0.05, 0.04, wood)
     }
   }
 }

@@ -517,9 +517,17 @@ const photographed = {
 }
 function layRelief(s, key) {
   const { deep, mean, rise } = photographed[key]
+  s.fragmentShader = 'uniform float closely;\n' + s.fragmentShader
   s.fragmentShader = s.fragmentShader
     .replace('#include <map_fragment>', `#include <map_fragment>
        vec3 laid=texture2D(normalMap,vNormalMapUv).rgb;
+       if(closely>0.){
+         vec2 finer=vMapUv*vec2(4.37,5.71)+.31;
+         vec3 mean=textureLod(map,vMapUv,7.).rgb, more=texture2D(normalMap,finer).rgb;
+         diffuseColor.rgb*=mix(vec3(1.),clamp(texture2D(map,finer).rgb/max(mean,.02),.45,1.7),.62*closely);
+         laid.rg+=(more.rg-.5)*.7*closely;
+         laid.b*=mix(1.,more.b,.5*closely);
+       }
        diffuseColor.rgb*=1.+${deep.toFixed(3)}*(laid.b-${mean.toFixed(3)});`)
     .replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
        specularStrength*=.2+.8*laid.b;`)

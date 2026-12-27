@@ -16,7 +16,7 @@ import { plate } from './plate.js'
 import { pitcher, turned } from './turnery.js'
 import { scale, timber } from './craft.js'
 import { facade } from './facade.js'
-import { cover, opening, shelter, stallBoard, tenancy, wainscot } from './shopfront.js'
+import { cover, opening, shelter, showing, stallBoard, tenancy, wainscot } from './shopfront.js'
 import { windowGoods } from './window-goods.js'
 import { stock } from '../things/stock.js'
 
@@ -435,17 +435,17 @@ function shopWindow(b, m, r, l, h, seed) {
   const p = m.tenant
   opening(b, m, p, l, h)
   stallBoard(b, m, p, l, h)
-  goods(b, { ...m, seed }, r, l, h)
+  goods(b, { ...m, seed }, r, ...showing(p, l, h))
   // A house with a ledge over its window has its roof from entries.js.
   if (m.entry && !m.entry.shutter && l === m.entry.start) return
   cover(b, p.cover, { x: (l + h) / 2, w: h - l + 0.24, ...shelter(p), seed, wealth: p.wealth, slope: p.slope, tone: p.tone, colour: p.wood, oak: m.oak })
 }
-export function goods(b, m, r, l, h) {
+export function goods(b, m, r, l, h, posts = []) {
   const { plane, rect } = facade(b)
   const { low, high, lip, rail, shelf } = m.tenant
   const w = h - l, x = (l + h) / 2
   if (windowGoods(b, { trade: m.trade, name: m.entry?.name ?? m.name, seed: m.seed, wealth: m.tenant.wealth },
-    { l: l + 0.05, h: h - 0.05, low: low + 0.011, high, lip, back: -0.4, rail, shelf: shelf && shelf - 0.017 })) return
+    { l: l + 0.05, h: h - 0.05, low: low + 0.011, high, lip, back: -0.4, rail, shelf: shelf && shelf - 0.017, posts })) return
   const cloth = m.trade === 'mercer' || (r() < 0.48 && !newTrades.includes(m.trade))
   const skin = cloth ? 'cloth' : 'wood'
   const mercer = ['mercer', 'weaver', 'cloth'].includes(m.trade)

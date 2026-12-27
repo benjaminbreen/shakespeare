@@ -81,7 +81,7 @@ export class Batch {
   round(n) {
     return this.fine && n > 6 ? Math.min(28, Math.round(n * 1.7)) : n
   }
-  ball(x, y, z, w, h, d, c, r, n = 8) {
+  ball(x, y, z, w, h, d, c, r, n = 8, s) {
     n = this.round(n)
     this.add(
       unit('s' + n, () => new T.SphereGeometry(0.5, n, Math.max(4, n / 2))),
@@ -93,6 +93,7 @@ export class Batch {
       d,
       c,
       r,
+      s,
     )
   }
   oval(x, y, z, w, h, d, c, r) {
@@ -132,12 +133,12 @@ export class Batch {
       s,
     )
   }
-  rod(a, b, r, c, n = 6, top = r) {
+  rod(a, b, r, c, n = 6, top = r, s) {
     const v = vec(...a),
       t = vec(...b),
       point = v.clone().lerp(t, 0.5)
     const q = new T.Quaternion().setFromUnitVectors(vec(0, 1, 0), t.clone().sub(v).normalize())
-    this.cyl(...point, top, r, v.distanceTo(t), c, n, q)
+    this.cyl(...point, top, r, v.distanceTo(t), c, n, q, s)
   }
   // Vary the section of clothing, jars, and carved mouldings over their height.
   lathe(x, y, z, profile, c, n = 12, depth = 1, fold = 0) {

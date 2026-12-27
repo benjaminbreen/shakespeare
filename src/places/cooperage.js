@@ -2,6 +2,7 @@
 // a cart tipped up by a wall, under a spout. The casks Will can take hold of
 // have a finer model (street-cargo.js). `rot` turns either from upright: the
 // axis of a cask and of a wheel stands along y until then.
+import { tinted } from './shapes.js'
 import { BufferGeometry, Euler, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
 import { turned } from './turnery.js'
 
@@ -60,9 +61,7 @@ const boards = (() => {
 export function cask(b, x, y, z, radius, length, colour, rot = null, skin = 'wood') {
   within(b, x, y, z, rot, () => {
     turned(b, 0, 0, 0, barrel, colour, skin, 14, radius, length)
-    b.add(boards.geo, 0, 0, 0, radius, length, radius, colour, null, skin)
-    const { color } = b.bins.get(skin), from = color.length - 3 * boards.shade.length
-    boards.shade.forEach((k, i) => { for (let c = 0; c < 3; c++) color[from + 3 * i + c] *= k })
+    tinted(b, boards.geo, boards.tints ??= boards.shade.flatMap((k) => [k, k, k]), 0, 0, 0, [radius, length, radius], colour, null, skin)
   })
 }
 

@@ -1,10 +1,16 @@
 import { setItem, setTable } from '../things/ware-batch.js'
+import { by } from './silver.js'
+import { tallow, candlesticks, wrappedPaper } from './room-goods.js'
+import { bearded } from './earthenware.js'
+import { wall, strap } from './wheelwork.js'
 import { firewood } from '../things/ware-model.js'
 import { fitting, coffer } from '../things/fittings.js'
 import * as T from 'three'
 import { rng } from '../motion.js'
 import { mul, texture } from '../rose/fabric.js'
 import { mark, fronted } from '../things/labels.js'
+import { stock } from '../things/stock.js'
+import * as ware from '../things/fine/grocery.js'
 import { Ware } from '../things/ware.js'
 import { foods, wares } from '../things/catalogue.js'
 import { bookFor, byId } from '../things/books.js'
@@ -21,7 +27,7 @@ import { tavern } from '../south/pauls-head.js'
 // All dimensions in metres. The front door is at (0,0), with the room
 // extending along -Z. Furniture registers its bounds in this coordinate
 // system before the house rotates into its place on the street.
-const { PI, sin, cos, floor } = Math
+const { PI, sin, cos, floor, abs } = Math
 const oak = 0x86502b,
   edge = 0xaa6c36,
   chestnut = 0x613523,
@@ -107,27 +113,12 @@ export function kit(b, o) {
   const candlestick = (x, y, z, h, power) => {
     turned(
       b, x, y, z,
-      [
-        [0, 0.103],
-        [0.014, 0.106],
-        [0.031, 0.081],
-        [0.042, 0.039],
-        [0.072, 0.024],
-        [0.142, 0.022],
-        [0.162, 0.049],
-        [0.185, 0.024],
-        [0.229, 0.024],
-        [0.237, 0.091],
-        [0.26, 0.092],
-        [0.26, 0.077],
-        [0.248, 0.056],
-        [0.258, 0.039],
-        [0.29, 0.037],
-      ],
+      candlesticks[Math.floor(by(x, y, z) * candlesticks.length)],
       brass, 'metal', 12,
     )
-    band(x, y + 0.148, z, 0.041, 0.023, honey)
+    if (by(x, y, z) < 1 / 3) band(x, y + 0.148, z, 0.041, 0.023, honey)
     b.cyl(x, y + 0.286 + h / 2, z, 0.021, 0.024, h, 0xffdb91, 10)
+    if (b.near) tallow(b, x, y + 0.286, z, h, 0.0222, y + 0.249)
     const a = y + 0.286 + h
     b.rod([x, a - 0.01, z], [x + 0.003, a + 0.024, z], 0.003, ink, 5)
     for (let i = 0; i < 3; i++) {
@@ -317,27 +308,28 @@ export function kit(b, o) {
     if (!y) o.block(x, z, d, d)
   }
   const herbs = (x, y, z, n = 7) => {
-    mark(b, x, y - 0.12, z, 0.2, foods.herbs)
-    const rr = rng((R() * 2147483647) | 0)
+    const form = ware.herbForms[abs(Math.round(x * 7 + z * 3)) % 4]
+    stock(b, 'herbs', () => {
+    const rr = rng((R() * 2147483647) | 0), sprays = []
     b.rod([x, y + 0.085, z], [x, 2.93, z], 0.006, ash, 5)
     for (let k = 0; k < n; k++) {
       const a = k * 2.4,
         ox = x + 0.135 * sin(a) * rr(),
         oz = z + 0.135 * cos(a) * rr()
       b.rod([x, y + 0.09, z], [ox, y - 0.24, oz], 0.004, willow, 4)
-      for (let j = 0; j < 3; j++)
-        b.oval(
-          ox,
-          y - 0.091 * j,
-          oz,
-          0.052,
-          0.094 + rr() * 0.094,
-          0.045,
-          pick([willow, leaf, 0x5b6625, 0x9d933b]),
-          [rr() - 0.5, a, rr() - 0.5],
-        )
+      if (b.near) sprays.push([[x, y + 0.02, z], [ox, y - 0.28, oz]])
+      for (let j = 0; j < 3; j++) {
+        // Rolled either way, so both drawings use the same numbers.
+        const long = 0.094 + rr() * 0.094, c = pick([willow, leaf, 0x5b6625, 0x9d933b]), tilt = [rr() - 0.5, a, rr() - 0.5]
+        if (!b.near) b.oval(ox, y - 0.091 * j, oz, 0.052, long, 0.045, c, tilt)
+      }
     }
     band(x, y + 0.012, z, 0.041, 0.018, ash)
+    if (b.near) {
+      const kinds = ware.herbKinds(form)
+      kinds.forEach((kind, k) => ware.sprigs(b, kind, sprays.filter((_, i) => i % kinds.length === k)))
+    }
+    }, { form })
   }
   return {
     b,
@@ -702,17 +694,14 @@ function stationer(m) {
   )
   candle(x + 0.364, y, -0.112 + z, 0.285, 1.65)
   crate(flip * (L - 0.627), -D * 0.48, 1.11, 0.715, 0.65, PI / 2)
-  for (let i = 0; i < 5; i++)
-    box(flip * (L - 0.627), 0.682 + i * 0.065, -D * 0.48, 0.428, 0.063, 0.55, linen, 'base', [
-      0,
-      R() * 0.17,
-      0,
-    ])
+  stock(b, 'paper', () => {
+    if (!b.near) for (let i = 0; i < 5; i++) box(flip * (L - 0.627), 0.682 + i * 0.065, -D * 0.48, 0.428, 0.063, 0.55, linen, 'base', [0, R() * 0.17, 0])
+    else b.local(flip * (L - 0.627), 0.682 - 0.0315, -D * 0.48, 0.06, () => wrappedPaper(b, 0.428, 0.55, 0.325))
+  })
   stool(x - 1.186, z - 0.977)
   hang(-flip * 1.821, -1.66, 2.13, 2.27)
   const focus = [x, y + 0.274, z - 0.06]
   mark(b, ...focus, 0.24, byId('venus-and-adonis-1593'))
-  mark(b, flip * (L - 0.627), 0.84, -D * 0.48, 0.3, wares.paper)
   return {
     title: 'Venus and Adonis',
     detail:
@@ -1091,7 +1080,7 @@ function bartmann(m, x, y, z) {
     return mark(m.b, x, y + 0.14, z, 0.16, foods.jug)
   }, { h: .185, r: .072, color: 0x8e5334 })
 }
-function beardedJug(b, x, y, z) {
+export function beardedJug(b, x, y, z) {
   const clay = 0x8e5334,
     relief = 0xb87a49
   turned(
@@ -1112,6 +1101,14 @@ function beardedJug(b, x, y, z) {
     ],
     clay, 'glaze', 24,
   )
+  if (b.near) {
+    // The mask and badge finely moulded, and the handle in one curve.
+    const R = wall([[0, 0.037], [0.018, 0.037], [0.021, 0.044], [0.064, 0.066], [0.088, 0.067], [0.124, 0.052], [0.145, 0.028], [0.165, 0.028], [0.176, 0.032], [0.185, 0.032]])
+    bearded(b, x, y, z, R, 0.74, clay)
+    strap(b, x, y, z, 1, [[0.027, 0.163], [0.078, 0.176], [0.096, 0.108], [R(0.072) - 0.004, 0.072]], 0.009, 0.006, clay, 'glaze', { n: 16, m: 8 })
+    b.near.tell('A bearded face is moulded on the shoulder, over a rose badge.')
+    return
+  }
   for (const [h, d] of [
     [0.016, 0.042],
     [0.075, 0.068],
@@ -1317,9 +1314,10 @@ function farm(m) {
           jug(dx, h, 0, 0.79 + 0.26 * R(), pick([earth, honey, leaf]), true)
           continue
         }
-        band(dx, h + 0.064, 0, r, 0.128, j ? 0xe3b05c : butter, 14)
-        mark(b, dx, h + 0.07, 0, r, j ? foods.cheese : foods.butter)
-        band(dx, h + 0.126, 0, r * 0.942, 0.014, j ? 0xf1c670 : 0xf5d092, 14)
+        stock(b, j ? 'cheese' : 'butter', () => {
+          band(dx, h + 0.064, 0, r, 0.128, j ? 0xe3b05c : butter, 14)
+          band(dx, h + 0.126, 0, r * 0.942, 0.014, j ? 0xf1c670 : 0xf5d092, 14)
+        })
       }
     },
     flip * PI * 0.5,

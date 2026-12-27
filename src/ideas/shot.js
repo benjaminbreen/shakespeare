@@ -130,6 +130,8 @@ export function closeShot({ at, from, walled, aspect, still, others = [], beside
   return {
     away,
     hidden: best.hidden,
+    // Where the eye may come to as it drifts round.
+    eyes: [-0.09, 0, 0.09].map((k) => [first.x + sin(best.a + k) * cos(level) * away, first.y + sin(level) * away, first.z + cos(best.a + k) * cos(level) * away]),
     // Each frame: it keeps with the thing, drifts round it a little and
     // moves in, so that the picture is never quite still.
     step(dt) {

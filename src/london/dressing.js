@@ -26,6 +26,7 @@ import { mark, fronted } from '../things/labels.js'
 import { stock } from '../things/stock.js'
 import { ballad } from '../things/books.js'
 import { stocks } from '../things/stocks.js'
+import * as ware from '../things/fine/grocery.js'
 import { signFor, wares } from '../things/catalogue.js'
 import { circuit, monuments } from './plan.js'
 import { boroughBuildings } from './borough.js'
@@ -261,6 +262,14 @@ export function sites(bank) {
   return (sitesCache[key] = out)
 }
 
+// Timber is the common case here. Paint, iron and stone are named. A method
+// of the class, so that a close look can put its own box over it (fine/draw.js).
+class Timber extends Frame {
+  box(x, y, z, w, h, d, c, r, s = 'wood', uv) {
+    return super.box(x, y, z, w, h, d, c, r, s, uv)
+  }
+}
+
 export function dressing(cell) {
   const { x: cx, z: cz, size = 40, lots, roads, height } = cell
   if (!lots?.length) return null
@@ -269,10 +278,7 @@ export function dressing(cell) {
   const fixed = sites(bank)
   const group = new T.Group()
   group.name = 'Street dressing'
-  const b = new Frame(group)
-  // Timber is the common case here. Paint, iron and stone are named.
-  const box = b.box.bind(b)
-  b.box = (x, y, z, w, h, d, c, r, s = 'wood', uv) => box(x, y, z, w, h, d, c, r, s, uv)
+  const b = new Timber(group)
   const R = rng((round(cx) * 7919) ^ (round(cz) * 104729) ^ 0x51ee7)
 
   // Road segments touching the cell.
@@ -1172,6 +1178,7 @@ function conduit(b, H, y, which, w) {
     if (abs(x) < 0.7) continue
     const gt = y(x, tz)
     stock(b, 'tankard', () => {
+      if (b.near) return ware.tankard(b, x, gt - 0.02, tz, 0.16, 0.062, 0.79, 0x6d5135, false)
       b.lathe(x, gt - 0.02, tz, [[0, 0.16], [0.4, 0.13], [0.7, 0.08], [0.78, 0.06]], 0x6d5135, 8, 1)
       for (const k of [0.1, 0.4, 0.66]) b.cyl(x, gt + k, tz, 0.16 - k * 0.11, 0.16 - k * 0.11, 0.03, 0x3d3128, 8)
       b.rod([x - 0.05, gt + 0.78, tz], [x + 0.05, gt + 0.78, tz], 0.012, 0x5d4a38, 4)

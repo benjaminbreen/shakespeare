@@ -9,6 +9,8 @@ import { fabric, linen } from '../places/line-cloth.js'
 import { rng } from '../motion.js'
 import { streetGust } from '../world/air.js'
 import { mark, fronted } from '../things/labels.js'
+import { stock } from '../things/stock.js'
+import { grid, tube } from '../places/shapes.js'
 import { wares } from '../things/catalogue.js'
 import { ivy, vine } from '../places/climber.js'
 import { herbPot } from '../places/pots.js'
@@ -75,13 +77,12 @@ function leaf(b, p, a, w, l, c, tilt = 0.12) {
 // fold instead of crossing the gaps between neighbouring lengths of cloth.
 function silks(b, x, r, hue) {
   b.local(x, 0, 0, 0, () => {
-    mark(b, 0, 2.3, 0.3, 0.55, wares.silk, 0.3)
     for (const m of sides) {
       b.rod([m * 0.49, 2.86, -0.05], [m * 0.49, 2.86, 0.48], 0.036, oak)
       b.ball(m * 0.49, 2.86, 0.485, 0.091, 0.09, 0.085, brass, null, 5)
     }
     b.rod([-0.6, 2.858, 0.397], [0.6, 2.858, 0.397], 0.036, oak)
-    for (let j = 0; j < 2; j++) {
+    for (let j = 0; j < 2; j++) stock(b, 'hung', () => {
       const high = 2.882,
         len = (j ? 0.96 : 1.46) + 0.39 * r(),
         w = j ? 0.398 : 0.441
@@ -94,6 +95,20 @@ function silks(b, x, r, hue) {
       const tint = dye[(hue + j) % dye.length],
         edge = j ? 0xffd688 : 0xf2bd4c
       const bands = [0, 0.072, 0.086, 0.141, 0.444, 0.845, 0.86, 0.914, 0.952, 0.971, 1]
+      // Close by it is one smooth length, with its bands woven in and a fringe
+      // of twisted threads.
+      if (b.near) {
+        for (let k = 0; k < bands.length - 1; k++) {
+          const low = bands[k], tall = bands[k + 1] - low
+          grid(b, 24, max(1, Math.round(tall * 24)), (s, q) => point(s, low + tall * q), k === 1 || k === 5 || k === 8 ? edge : tint, 'cloth')
+        }
+        for (let i = 0; i < 46 * b.near.fine; i++) {
+          const s = (i + 0.5) / (46 * b.near.fine), q = point(s, 0.999)
+          tube(b, [q, [q[0] + 0.003 * sin(i * 2.3), q[1] - 0.024, q[2]], [q[0] + 0.005 * sin(i * 4.1), q[1] - 0.045 - 0.008 * sin(i * 1.7), q[2] + 0.002]], 0.0011, edge)
+        }
+        b.near.tell('It is striped across in the weaving, and the ends of the warp are left as a fringe.')
+        return
+      }
       for (let i = 0; i < 8; i++) {
         const a = i / 8,
           c = (i + 1) / 8
@@ -109,7 +124,7 @@ function silks(b, x, r, hue) {
         fabric(b, [[q[0], q[1] - d, q[2]], [Q[0], Q[1] - d, Q[2]], Q, q],
           edge, a * w, u * w, (len + d) * 0.72, len * 0.72)
       }
-    }
+    }, { trade: 'Mercer', wealth: 0.7, color: dye[(hue + j) % dye.length] })
   })
 }
 

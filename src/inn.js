@@ -1,4 +1,5 @@
 import { setItem, setTable } from './things/ware-batch.js'
+import { tallow } from './places/room-goods.js'
 import { firewood } from './things/ware-model.js'
 import { fitting } from './things/fittings.js'
 import * as T from 'three'
@@ -199,6 +200,7 @@ export function inn(scene, block) {
   function candlestick(x, y, z, tall) {
     turned(b, x, y, z, stand, brass, 'metal', 12)
     b.cyl(x, y + 0.144 + tall / 2, z, 0.022, 0.024, tall, 0xffdfa1, 11)
+    if (b.near) tallow(b, x, y + 0.144, z, tall, 0.0232, y + 0.128)
     b.cyl(x, y + 0.146 + tall, z, 0.003, 0.003, 0.022, black, 5)
     b.ball(x + 0.018, y + 0.124 + tall, z + 0.012, 0.009, 0.051, 0.01, 0xffeabb, null, 6)
     candleFlame(b, x, y + .156 + tall, z, .061)

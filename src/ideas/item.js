@@ -4,13 +4,15 @@
 // (src/reading). It is had as often as the player likes. If Will has a
 // thought still to have about such a thing, it can be gone on to from here.
 import { closeShot } from './shot.js'
-import { sightOf, sized } from './sight.js'
+import { between, sightOf, sized } from './sight.js'
 import { opened } from './stages/books.js'
 import { glide } from '../game/camera.js'
 import { scene } from '../game/stage.js'
 import { near } from '../things/labels.js'
+import { show } from '../things/fine/show.js'
 import { Ware } from '../things/ware.js'
 import { canRead, read } from '../reading/reader.js'
+import { air, closeUp } from '../world/radiance.js'
 
 const { max, min, hypot } = Math
 export const isItem = (thing) => thing instanceof Ware || !!thing?.book
@@ -53,6 +55,12 @@ export function items({ g, view, gives, think, walled, still }) {
         sees: book ? null : sightOf(scene, it),
       }),
     }
+    // The thing itself is drawn afresh, finely, and what lies by it.
+    if (!book) {
+      now.fine = show(scene, m, min(0.9, v.frame), g.p, 12, (street) => between(street, now.shot.eyes, it))
+      Object.assign(closeUp, { x: m.x, y: m.y, z: m.z, r: max(1.4, v.frame * 2.4) })
+      air.closely.value = 1
+    }
     // What can be done next, in order: F for the first and E for the second.
     now.next = [
       canRead(m.thing.book) && { label: 'Read it', run: () => (finish({ quick: true }), read(m.thing.book)) },
@@ -60,15 +68,20 @@ export function items({ g, view, gives, think, walled, still }) {
     ].filter(Boolean)
     g.sense = 'look'
     step(0)
-    view.item({ ...wordsOf(m.thing), beside, next: now.next.map((n) => n.label) })
+    const words = wordsOf(m.thing)
+    if (now.fine?.seen.length) words.text = [...words.text, now.fine.seen.join(' ')]
+    view.item({ ...words, beside, next: now.next.map((n) => n.label) })
   }
   function step(dt) {
     g.composition = now.shot.step(dt)
     now.book?.step(dt, { stage: 'thought', since: now.t })
+    now.fine?.step()
   }
   function finish({ quick = false } = {}) {
     if (!now) return
     now.book?.dispose()
+    now.fine?.dispose()
+    closeUp.r = air.closely.value = 0
     now = null
     g.sense = ''
     if (!quick) glide(0.8)
@@ -95,12 +108,12 @@ export function items({ g, view, gives, think, walled, still }) {
       step(dt)
     },
     get at() {
-      return now && !now.book ? { m: now.q.m, line: 0.42 * min(1, max(0, 1.9 - now.t) / 1.2) } : null
+      return now && !now.book ? { m: now.q.m, line: 0.42 * min(1, max(0, 1.9 - now.t) / 1.2), fine: !!now.fine } : null
     },
     get on() {
       return !!now
     },
-    state: () => now && { item: now.q.m.thing.name, away: now.shot.away, hidden: now.shot.hidden, next: now.next.map((n) => n.label) },
+    state: () => now && { item: now.q.m.thing.name, away: now.shot.away, hidden: now.shot.hidden, fine: now.fine?.triangles(), next: now.next.map((n) => n.label) },
   }
 }
 

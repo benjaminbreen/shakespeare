@@ -5,7 +5,7 @@
 import { Color } from 'three'
 import { goldsmiths } from '../world/parcels.js'
 import { goods } from '../places/building.js'
-import { cover, opening, stallBoard, tenancy, wainscot } from '../places/shopfront.js'
+import { cover, opening, showing, stallBoard, tenancy, wainscot } from '../places/shopfront.js'
 import { glazing, paneUV } from '../places/glazing.js'
 import { mul } from '../places/craft.js'
 import { rng } from '../motion.js'
@@ -171,7 +171,7 @@ function shop(b, w, n) {
     const shut = n === 3 || n === 10
     opening(b, m, { ...p, shutUp: shut }, l, h)
     stallBoard(b, m, p, l, h)
-    if (!shut) goods(b, m, rng(seed), l, h)
+    if (!shut) goods(b, m, rng(seed), ...showing(p, l, h))
     // Inside the shop the plate sits in a deep boarded case. The light
     // over the shelves shines through a row of small leaded panes.
     board(b, 0, 1.015, -0.566, width + 0.07, 2.03, 0.059, p.wood)

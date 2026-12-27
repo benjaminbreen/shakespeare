@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { orchard } from '../places/produce.js'
+import * as ware from '../things/fine/grocery.js'
 import { heightAt } from '../world/ground.js'
 import { rng } from '../motion.js'
 import { Batch, raw, tint } from '../players/geometry.js'
 import { wind, breeze, gustGLSL } from '../world/air.js'
 import { mark } from '../things/labels.js'
+import { stock } from '../things/stock.js'
 import { Ware } from '../things/ware.js'
 import { foods } from '../things/catalogue.js'
 import { S } from '../settings.js'
@@ -540,7 +542,8 @@ function cloth(group) {
   ]) {
     // The vertical samples cover only the outside posts.
     for (const s of sides) {
-      mark(group, x + n * 0.19, 1.45, z - n * 1.483 * s, 0.31, new Ware('hung', x * 7 + s, { trade: 'Mercer', wealth: 0.8, color: 0x22465f }), 0.76)
+      const silk = mark(group, x + n * 0.19, 1.45, z - n * 1.483 * s, 0.31, new Ware('hung', x * 7 + s, { trade: 'Mercer', wealth: 0.8, color: 0x22465f }), 0.76)
+      Object.assign(silk, { face: n * s > 0 ? Math.PI : 0, both: true })
       hang(x, z, n, s, s, true, 1.52, 0.621)
       if (s === n) hang(x, z, n, s, 3 * s, false, 0.52, 0.503)
     }
@@ -574,25 +577,31 @@ function provisions(group, r) {
   b.root = group
   function braid(x, z, type) {
     const h = 2.237 - 0.261 * z
-    mark(b, x, h - 0.3, z, 0.17, type ? foods.garlic : foods.onions, 0.2)
     const count = 6 + floor(r() * 4)
     const len = 0.059 * count + 0.072
-    b.rod([x, h, z], [x, h - len, z], 0.009, 0x986839, 5)
+    if (b.near) ware.plait(b, x, h, z, len, 0x986839, 0.01)
+    else b.rod([x, h, z], [x, h - len, z], 0.009, 0x986839, 5)
     for (let i = 0; i < count; i++) {
       const a = 2.39 * i,
         g = h - 0.168 - i * 0.055
       const X = x + 0.037 * sin(a),
         Z = z + 0.037 * cos(a)
       const shade = tint(type ? 0xf6d896 : 0xe49c44, 0.75 + r() * 0.31)
+      if (b.near) {
+        // Garlic is paler than the colour the street uses for it.
+        const tie = [x, g + 0.078, z]
+        if (type) ware.garlicHead(b, X, g - 0.042, Z, 1.6, tint(0xe8dcc6, 0.85 + 0.2 * b.near.r()), { tie, turn: a, split: i === count - 1 && b.near.some(0.4) })
+        else ware.onion(b, X, g - 0.043, Z, 1.18, shade, { tie, turn: a, peel: b.near.some(0.12) })
+        continue
+      }
       b.rod([X, g, Z], [x, g + 0.078, z], 0.012, 0x8f7744, 4, 0.005)
       b.ball(X, g, Z, 0.09, 0.079, 0.089, shade, [0.14, 0, 0], 7)
       b.rod([X, g + 0.028, Z], [X, g + 0.067, Z], 0.027, shade, 5, 0.006)
       b.rod([X, g - 0.031, Z], [X - 0.002, g - 0.051, Z + 0.009], 0.012, 0xb18d50, 4, 0.003)
     }
   }
-  function herbs(x, z) {
-    const y = 2.156 - 0.245 * z
-    mark(b, x, y - 0.22, z, 0.2, foods.herbs)
+  function herbs(x, z, form) {
+    const y = 2.156 - 0.245 * z, sprays = []
     b.rod([x, y + 0.12, z], [x, y - 0.12, z], 0.013, 0x9e743e, 5)
     for (let i = 0; i < 16; i++) {
       const a = (tau * i) / 16,
@@ -605,15 +614,29 @@ function provisions(group, r) {
         z + 0.119 * sin(a) * f + k * 0.04 * cos(a),
       ]
       const points = [...stem, ...leaf(0.57, 1), ...leaf(1.18), ...leaf(0.73, -1)]
+      if (b.near) { sprays.push([stem, points.slice(6, 9)]); continue }
       const geo = raw(points, [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3])
       b.add(geo, 0, 0, 0, 1, 1, 1, col)
       geo.dispose()
+    }
+    if (b.near) {
+      const kinds = ware.herbKinds(form)
+      kinds.forEach((kind, k) => ware.sprigs(b, kind, sprays.filter((_, i) => i % kinds.length === k)))
+      b.near.tell('The stalks are tied together with a few turns of rush.')
     }
     b.cyl(x, y - 0.092, z, 0.045, 0.045, 0.036, 0xddbd67, 8)
   }
   function basket(x, z) {
     const straw = 0xc99553
-    mark(b, x, 0.3, z, 0.33, foods.apples)
+    if (b.near) ware.weave(b, x, 0.012, z, [0.19, 0.19], [0.296, 0.296], 0.31, 0xa57a45, { floor: true, stakes: 25, bow: 0.03 })
+    else wall()
+    for (let k = 0; k < 19; k++) {
+      const a = tau * k * 0.618,
+        rad = 0.241 * sqrt(k / 19)
+      orchard(b, x + rad * cos(a), 0.416 - rad * 0.34, z + rad * sin(a),
+        0.106, r() > 0.54 ? 0xca4925 : 0xd7af45, false, a)
+    }
+    function wall() {
     b.cyl(x, 0.151, z, 0.29, 0.185, 0.298, 0x75431e, 14)
     for (let i = 0; i < 14; i++) {
       const a = (tau * i) / 14
@@ -629,11 +652,6 @@ function provisions(group, r) {
       const rad = 0.189 + j * 0.011
       b.cyl(x, 0.02 + j * 0.032, z, rad + 0.009, rad + 0.003, 0.025, tint(straw, 0.74 + 0.32 * r()), 14)
     }
-    for (let k = 0; k < 19; k++) {
-      const a = tau * k * 0.618,
-        rad = 0.241 * sqrt(k / 19)
-      orchard(b, x + rad * cos(a), 0.416 - rad * 0.34, z + rad * sin(a),
-        0.106, r() > 0.54 ? 0xca4925 : 0xd7af45, false, a)
     }
   }
   for (const [x, z, n] of [
@@ -642,11 +660,11 @@ function provisions(group, r) {
   ])
     b.local(x, 0, z, n * PI * 0.5, () => {
       for (const s of sides) {
-        braid(s * 1.293, 0.409, s > 0)
-        braid(s * 1.301, 0.084, s < 0)
-        herbs(s * 1.312, -0.196)
+        for (const [u, v, garlic] of [[1.293, 0.409, s > 0], [1.301, 0.084, s < 0]]) stock(b, garlic ? 'garlic' : 'onions', () => braid(s * u, v, garlic))
+        const form = ware.herbForms[(s > 0 ? 1 : 0) + (n > 0 ? 2 : 0)]
+        stock(b, 'herbs', () => herbs(s * 1.312, -0.196, form), { form })
       }
-      basket(0.862, 0.362)
+      stock(b, 'apples', () => basket(0.862, 0.362))
     })
   const base = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   b.finish(group, { base })

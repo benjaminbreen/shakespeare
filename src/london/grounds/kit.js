@@ -3,6 +3,7 @@
 // draw calls. Sizes are in metres; y is the height of the ground under the
 // piece unless said otherwise.
 import { mark } from '../../things/labels.js'
+import * as ware from '../../things/fine/grocery.js'
 
 const { sin, cos, PI, floor, hypot, atan2, max, min } = Math
 export const sides = [-1, 1]
@@ -161,6 +162,7 @@ export function penthouse(S, u, v, a, w, d, tint, hi = 2.35, lo = 2.0, { sag = 0
 
 // A wicker basket with a heap of something round in it.
 export function basket(S, x, y, z, r0, h, tint, fill, rnd, n = 9, size = 0.08) {
+  if (S.b.near) return closeBasket(S.b, x, y, z, r0, h, fill, rnd, n, size)
   S.b.cyl(x, y + h / 2, z, r0, r0 * 0.82, h, 0xa57a45, 9, null, 'wood')
   S.b.cyl(x, y + h + 0.005, z, r0 * 1.03, r0 * 1.03, 0.025, 0x8c6236, 9, null, 'wood')
   if (fill == null) return
@@ -168,6 +170,34 @@ export function basket(S, x, y, z, r0, h, tint, fill, rnd, n = 9, size = 0.08) {
     const t = i * 2.4, d = r0 * 0.75 * Math.sqrt(i / n)
     S.b.oval(x + cos(t) * d, y + h + size * 0.4 + (1 - d / r0) * size, z + sin(t) * d, size, size * 0.9, size, shade(fill, 0.85 + 0.3 * rnd()), [0, t, 0])
   }
+}
+
+// The same basket woven, and what is in it one by one.
+function closeBasket(b, x, y, z, r0, h, fill, rnd, n, size) {
+  // The street's basket swells a little over its foot.
+  if (h > 0.02) ware.weave(b, x, y, z, [r0 * 0.82, r0 * 0.82], [r0, r0], h, 0xa57a45, { stakes: 27, bow: 0.05 })
+  if (fill == null) return
+  const L = ware.lot(), r = b.near.r, onions = b.near.kind === 'onionsack'
+  for (let i = 0; i < n; i++) {
+    const t = i * 2.4, d = r0 * 0.75 * Math.sqrt(i / n)
+    const X = x + cos(t) * d, Y = y + h + size * 0.1 + (1 - d / r0) * size * 0.55, Z = z + sin(t) * d, color = shade(fill, 0.85 + 0.3 * rnd())
+    if (onions) ware.onion(b, X, Y - size * 0.45, Z, size * 13.5, color, { turn: t, peel: i % 4 === 0 })
+    else ware.orange(L, X, Y, Z, size * 1.02, color, r)
+  }
+  // More under them, filling the basket.
+  if (!onions) for (let i = 0; i < 10; i++) {
+    const t = i * 2.4 + 2, d = r0 * 0.5 * Math.sqrt((i + 0.5) / 10)
+    ware.orange(L, x + cos(t) * d, y + h + size * 0.2, z + sin(t) * d, size, shade(fill, 0.85), r)
+  }
+  for (let i = 0; i < 14; i++) {
+    const t = i * 2.4 + 1, d = r0 * 0.7 * Math.sqrt((i + 0.5) / 14)
+    const X = x + cos(t) * d, Z = z + sin(t) * d, color = shade(fill, 0.75)
+    if (onions) ware.onion(b, X, y + h - size * 0.8, Z, size * 14, color, { turn: t * 2 })
+    else ware.orange(L, X, y + h - size * 0.25, Z, size, color, r)
+  }
+  if (onions) return b.near.tell('The onions still have their dry roots and papery coats.')
+  L.draw(b, 'fruit')
+  b.near.tell('Each orange has a pitted skin and the dry green star of its stalk.')
 }
 
 // A coopered tub.
