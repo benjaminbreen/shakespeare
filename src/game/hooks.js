@@ -224,6 +224,8 @@ export function startHooks() {
       notes: G.writing?.count(),
       rose: inRose(),
       scale: pace.scale,
+      every: pace.every,
+      eased: pace.eased,
       t: G.t,
       heard,
       read,

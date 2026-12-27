@@ -819,7 +819,8 @@ export function finishingPass(renderer, light) {
       pollSlot(coverSlot)
       const r = coverSlot.ready
       const hit = Boolean(r && drawn - r.frame <= 30 && r.value !== null && r.value < r.away - r.margin)
-      if (!coverSlot.sync) {
+      // Reading back holds up the page, and an answer serves for some frames.
+      if (!coverSlot.sync && !(r && drawn - r.frame < 5)) {
         const at = sight(x, y)
         if (at) sampleTarget(at[0], at[1], coverSlot, { away, margin, frame: drawn, near: seen.near, far: seen.far, alongZ: along.z })
       }

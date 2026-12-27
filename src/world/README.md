@@ -65,7 +65,7 @@ Solid things are drawn in five bands by distance, nearest first, so less is draw
 
 The player’s view keeps depth the other way round, in floating point ([true-depth.js](true-depth.js)), so timbers and windows across the river do not flicker against their walls. A shader in the main scene that writes its own `gl_Position.z` takes `farPlane` or `atLens` from there. The mirror of the river is cut off at the waterline (`clipBelow` in [river.js](../river.js)).
 
-[budget.js](budget.js) keeps the pace by drawing fewer pixels, and only when the graphics card is what is slow. On a screen with more pixels than the picture is given, a card with room to spare is tried at more. Cards known by name to be quick also have four samples to an edge and a sun shadow of 4096 pixels.
+[budget.js](budget.js) keeps the pace. A screen that runs at 120 is drawn on every beat, or on every second one when that cannot be held. If sixty a second cannot be held either, the sun's shadows are drawn half as fine, and then fewer pixels are drawn, if the graphics card is what is slow. Cards known by name to be quick also have four samples to an edge and a sun shadow of 4096 pixels.
 
 ## Checks
 

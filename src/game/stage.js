@@ -7,15 +7,15 @@ import { clock } from '../world/clock.js'
 import { listen } from '../sound.js'
 import { S } from '../settings.js'
 import { G, $, params, min } from './session.js'
-import { governor, judge } from '../world/budget.js'
+import { card, governor, judge } from '../world/budget.js'
 import { vitality } from '../world/vitality.js'
 
 export const world = $('world')
 export let scene, cam, renderer, draw
 export let lite = S.picture.quality === 'light'
-// Holds the pace by drawing fewer pixels when frames run slow. The checks
-// step time by hand and always draw at full scale.
-export const pace = governor({ on: S.picture.steady && !params.has('check') })
+// Holds the pace when frames run slow. The checks step time by hand, and always
+// draw every frame at full scale.
+export const pace = governor({ floor: 0.7, on: S.picture.steady && !params.has('check'), fine: () => !+S.picture.shadowDetail && card.shadows > 2048 })
 
 function fail(s) {
   $('start').style.opacity = 1
@@ -29,9 +29,6 @@ export function resize() {
   const w = Math.max(innerWidth, 1),
     h = Math.max(innerHeight, 1)
   const full = min(devicePixelRatio, 1.65, Math.sqrt((lite ? 1060000 : 2430000) / (w * h)))
-  // A dense screen can show more than that, if the card turns out to have room.
-  const more = lite || touch ? full : min(devicePixelRatio, 2, Math.sqrt(4200000 / (w * h)))
-  pace.most = more > full * 1.05 ? more / full : 1
   const ratio = full * S.picture.scale * pace.scale
   // setPixelRatio calls setSize itself. Size the backing store just once,
   // and leave it intact on a settings change that kept the resolution.
@@ -45,6 +42,7 @@ export function resize() {
 // Read the graphics setting again and size the picture to suit.
 export function refit() {
   lite = S.picture.quality === 'light'
+  card.eased = pace.eased
   resize()
 }
 

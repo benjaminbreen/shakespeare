@@ -48,8 +48,10 @@ assert.deepEqual(run(g, 33.3, 3500), [])
 assert.deepEqual(run(governor(), 33.3, 900, 20), [])
 assert.deepEqual(run(governor(), 50, 900, 36), [])
 g = governor()
-g.frame(8.3)
-assert.deepEqual(run(g, 33.3, 45, 20), [0.8])
+run(g, 8.3, 45)
+assert.deepEqual(run(g, 33.3, 23, 20), [1])
+assert.equal(g.every, 2)
+assert.deepEqual(run(g, 33.3, 23, 20), [0.8])
 // A little work and a slow card: the pixels are to blame.
 assert.deepEqual(run(governor(), 33.3, 45, 9), [0.8])
 // Lowered for the card's sake, it comes back when only the page is slow.
@@ -63,8 +65,11 @@ g = governor()
 assert.deepEqual(run(g, 30, 45), [0.8])
 
 // Room again: it climbs back slowly, one step every few seconds.
-const up = run(g, 9, 2000)
-assert.deepEqual(up, [0.9, 1])
+// The quick frames show the screen to be a fast one, so for a while every second
+// beat is drawn, and at the end each one.
+const up = run(g, 9, 3000)
+assert.deepEqual(up, [0.8, 0.9, 1, 1])
+assert.equal(g.every, 1)
 assert.ok(run(governor(), 9, 2000).length === 0, 'full scale stays put')
 
 // A screen at sixty hertz never reports a frame under 16.7. The scale
@@ -101,14 +106,39 @@ g = governor()
 for (let i = 0; i < 400; i++) g.frame(i % 50 ? 12 : 900)
 assert.equal(g.scale, 1)
 
-// A screen with more pixels than the picture: a card with room is tried at
-// more than full scale, and one without comes back to full.
-g = governor({ most: 1.3 })
-assert.deepEqual(run(g, BUDGET, 3000), [1.3])
-assert.deepEqual(run(g, 22, 60), [1])
-g = governor({ most: 1.3 })
-assert.deepEqual(run(g, (scale) => (scale > 1 ? 24 : BUDGET), 700), [1.3, 1])
-assert.deepEqual(run(governor(), BUDGET, 3000), [])
+// A screen at 120. On time, every beat is drawn.
+const beat = 8.33
+g = governor()
+assert.deepEqual(run(g, beat, 3000), [])
+assert.equal(g.every, 1)
+assert.equal(g.least, 0)
+// Some beats missed: every second one is drawn, at full scale. It is not tried
+// again while the page takes longer than a beat over a frame.
+g = governor()
+let odd = 0
+const uneven = () => (g.every > 1 ? beat * 2 : odd++ % 2 ? beat : beat * 2)
+for (let i = 0; i < 4000; i++) g.frame(uneven(), 5, 9)
+assert.deepEqual([g.every, g.scale], [2, 1])
+assert(g.least > beat && g.least < beat * 2)
+// With time to spare it is tried again, and kept if it holds.
+for (let i = 0; i < 500; i++) g.frame(beat * g.every, 4, 6)
+assert.equal(g.every, 1)
+// Sixty cannot be held either: coarser shadows first, then fewer pixels.
+g = governor({ fine: () => true })
+for (let i = 0; i < 45; i++) g.frame(i % 4 ? beat * 3 : beat, 5, 9)
+assert.deepEqual([g.every, g.eased, g.scale], [2, false, 1])
+run(g, beat * 3, 31, 5)
+assert.deepEqual([g.every, g.eased, g.scale], [2, true, 1])
+run(g, beat * 3, 31, 5)
+assert.deepEqual([g.every, g.eased, g.scale], [2, true, 0.9])
+// A screen at ninety has no slower beat to go to that is near sixty. Pixels are
+// given up only when sixty itself is not held.
+g = governor()
+for (let i = 0; i < 900; i++) g.frame(i % 2 ? 22.2 : 11.1)
+assert.deepEqual([g.every, g.scale], [1, 1])
+for (let i = 0; i < 45; i++) g.frame(i % 6 ? 22.2 : 11.1)
+assert.equal(g.every, 1)
+assert(g.scale < 1)
 
 // Turned off, it holds full scale.
 g = governor()

@@ -195,7 +195,7 @@ function clipBelow(mirror, y) {
 }
 
 // The width of the sun's shadow map.
-const shadowDetail = () => +S.picture.shadowDetail || card.shadows
+const shadowDetail = () => +S.picture.shadowDetail || (card.eased ? 2048 : card.shadows)
 
 export function day(scene, renderer) {
   const light = new T.DirectionalLight(0xffe6bb, 2.1)
