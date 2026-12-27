@@ -37,6 +37,8 @@ function run(seed, length) {
     game.caption()
     for (const s of game.folk) {
       assert(isFinite(s.x + s.z + s.angle))
+      // At home until the afternoon.
+      if (s.away) continue
       if ((s.x < -8.9 && Math.abs(s.z - 5.05) < 3.4) || (s.x > 8.9 && Math.abs(s.z + 1.7) < 3.4))
         entered.add(s.name)
       const a = stays[s.name]

@@ -32,7 +32,7 @@ import { rng } from '../motion.js'
 const { sin, cos, hypot, atan2, floor, min, max, PI } = Math
 // How many may be guests at once, besides those of the crowd who are near
 // Will (src/town/crowd/throng.js), and how far from him they are kept.
-export const budget = { people: 48, range: 90 }
+export const budget = { people: 28, range: 90 }
 const remember = streetMemories(save)
 const pick = (list, u) => list[floor(u * list.length) % list.length]
 
@@ -501,15 +501,16 @@ export function townsfolk(given, options = {}) {
     for (const post of found) {
       const kind = wanted(post, hour, rain)
       if (!kind) continue
-      // Those Will can see from where he stands come first, and the
-      // grounds' places near him before any door.
+      // Those Will can see from where he stands come first, the grounds'
+      // places near him before any door, and a real householder on record
+      // before an invented one.
       const d = hypot(post.x - will.x, post.z - will.z)
       if (post.ground && d > 70) continue
       const seen = d < 12 || (d < 75 && (post.seenAt === t && post.seen !== undefined ? post.seen : (post.seenAt = t, (post.seen = sight(will, post)))))
-      want.push([d * (seen ? 1 : 3) * (post.ground ? 0.45 : 1), post, kind])
+      want.push([d * (seen ? 1 : 3) * (post.ground ? 0.45 : 1) * (holds(post, kind) ? 0.35 : 1), post, kind])
     }
     want.sort((a, b) => a[0] - b[0])
-    const room = hour === 2 ? 8 : hour === 1 ? 20 : 31
+    const room = hour === 2 ? 6 : hour === 1 ? 13 : 17
     const keepIds = new Set()
     for (const [d, post, kind] of want.slice(0, room)) {
       const key = post.key + '/' + kind
@@ -565,7 +566,7 @@ export function townsfolk(given, options = {}) {
     for (const [kind, w] of list) if ((r -= w) < 0) return { kind, district, name }
     return { kind: list[0][0], district, name }
   }
-  const walkersWanted = () => (hour === 2 ? 4 : hour === 1 ? 9 : 15) * (raining() ? 0.6 : 1)
+  const walkersWanted = () => (hour === 2 ? 3 : hour === 1 ? 6 : 8) * (raining() ? 0.6 : 1)
   function walking() {
     let n = 0
     for (const p of live.values()) if (p.street.path) n++

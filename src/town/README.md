@@ -60,7 +60,7 @@ Run `node tests/world/stride.mjs` to check the walk, sprint, reversal, jump land
 
 ## The crowd
 
-The people who fill a street live in [crowd/throng.js](crowd/throng.js), up to 380 of them within 126 metres of Will, or 170 where the picture is set to light. They are moved there by simple rules, and are not in the population. Within 16 metres of Will one of them is made a guest of the town (`admit`), with the same looks, place, pace and errand, and can then be bumped, spoken to and robbed. Beyond 20 metres the guest is put away and goes on as before in the crowd. There are at most 22 such guests, the nearest first.
+The people who fill a street live in [crowd/throng.js](crowd/throng.js), up to 170 of them within 126 metres of Will, or 90 where the picture is set to light. They are moved there by simple rules, and are not in the population. Within 16 metres of Will one of them is made a guest of the town (`admit`), with the same looks, place, pace and errand, and can then be bumped, spoken to and robbed. Beyond 20 metres the guest is put away and goes on as before in the crowd. There are at most 10 such guests, the nearest first.
 
 A place asks for a crowd with `town.fill(host)`. The top of throng.js says what the host gives. [src/london/folk/crowds.js](../london/folk/crowds.js) makes one for the City and Southwark and [src/places/passers.js](../places/passers.js) for everywhere else.
 
@@ -91,7 +91,7 @@ town({
     title, job,         // 'Ballad singer', 'ballad'; job picks trade poses and voice.stir
     humour,             // proud, quick, merry, bold or wry: sets the walking pace
     friend,             // name of the person they greet and turn to at a 'talk' stop
-    until,              // last hour they are out (0, 1 or 2); default 2
+    from, until,        // first and last hour they are out (0, 1 or 2); default 0 and 2
     stops,              // [{ x, z, a, seconds, action, load }], see workday.js
     topic,              // record id behind their lines, for the Notebook
     memory,             // optional; otherwise kept in memories[name]
@@ -256,7 +256,7 @@ The game saves visits, favours and offences by resident id in the `neighbours` s
 
 The costume mesh can include a basket, bundle or stick. For jobs that supply their own wares, water or books, `forWork` clears these optional items before building the mesh. A Character Lab recipe keeps the original choices.
 
-Overheard lines show in one caption for every place, under the picture (`overheard` in [hud.js](../game/hud.js)).
+Overheard lines show in one caption for every place, under the picture (`overheard` in [hud.js](../game/hud.js)). The caption gives way to a message and to the name of a key, unless the words are for Will.
 
 ## Checks
 

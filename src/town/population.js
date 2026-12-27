@@ -79,6 +79,7 @@ export function population({
   const folk = residents.slice(1)
   const passing = people.slice(residents.length)
   for (const s of passing) s.away = true
+  for (const s of folk) if (s.from > 0) s.away = true
   const byName = Object.fromEntries(folk.map((s) => [s.name, s]))
 
   // Zones. The first is the ground: its people are held inside `bounds`
@@ -146,7 +147,7 @@ export function population({
   const cues = []
 
   // The hours: 0 morning, 1 evening, 2 night. A person whose `until` is
-  // earlier than the hour stays at home.
+  // earlier than the hour stays at home, and so does one whose `from` is later.
   function day(hour) {
     period = hour
     layout = arrange(period)
@@ -156,7 +157,7 @@ export function population({
     sim.locks.clear()
     for (const s of residents) {
       // Will is away only while he is elsewhere or aboard (index.js).
-      s.away = s.index ? s.until < period : !!s.away
+      s.away = s.index ? s.until < period || s.from > period : !!s.away
       if (!s.away && !(s.storey || s.y > 0 || s.motion?.climb || s.motion?.swim)) {
         const p = roadOf(s).outside(s, s.r + 0.015)
         s.x = p.x

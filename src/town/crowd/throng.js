@@ -30,7 +30,7 @@ const { abs, atan2, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math
 // How far off the street is peopled, how many people that may be (fewer
 // where the picture is set to light), and how near one of them must come to
 // be made a guest, and go to be made one no longer.
-export const span = { fill: 126, far: 108, most: 380, mostLight: 170, near: 16, leave: 20, guests: 22 }
+export const span = { fill: 126, far: 108, most: 170, mostLight: 90, near: 16, leave: 20, guests: 10 }
 // The share of a dry morning's people who are out at dusk and at night.
 export const busyness = [1, 0.3, 0.022]
 export const inRain = 0.5
@@ -330,7 +330,7 @@ export function throng(host, seed = 1593) {
   function arrive(node, still) {
     const where = {
       x: node.x, z: node.z, name: streets.name(node.x, node.z), busy: node.busy, room: node.room, still, hour, rain: host.rain(),
-      ring: still && !hour && node.room > 3 && node.busy > 2 && !host.rain() && rings().every((p) => hypot(p.x - node.x, p.z - node.z) > 90),
+      ring: still && !hour && node.room > 3 && node.busy > 1 && !host.rain() && rings().every((p) => hypot(p.x - node.x, p.z - node.z) > 90),
     }
     const made = host.party(where, random)
     if (!made?.rows.length) return 0
@@ -410,7 +410,7 @@ export function throng(host, seed = 1593) {
       // Nobody turns up where he can see them. When he has only just come,
       // the street is full already, with a clear space about him.
       if (arriving ? hypot(node.x - eye.x, node.z - eye.z) < 6 : !unseen(node.x, node.z)) continue
-      const market = node.busy > 4 ? 0.46 : node.busy > 2 ? 0.34 : 0.2
+      const market = node.busy > 1.65 ? 0.46 : node.busy > 1 ? 0.34 : 0.2
       arrive(node, random() < (node.room < 2.6 ? 0.5 : 1) * market)
       if (performance.now() > until) return
     }

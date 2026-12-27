@@ -3,7 +3,7 @@
 // as Will walks, the pool's members are given roads, doors, sills and yards
 // near him, and taken back from those he has left behind.
 //
-//   teams    2 carts, 1 pack horse, 2 riders (src/creatures/traffic.js)
+//   teams    1 cart, 1 pack horse, 1 rider (src/creatures/traffic.js)
 //   droves   two at most: one towards Smithfield, one from it
 //   dogs     2 curs, a mastiff, a spaniel and the two drovers' dogs
 //   cats     6, each with a sitting and a standing body
@@ -84,7 +84,7 @@ export function streetAnimals(ctx, map, host) {
     routes: [],
     narrows,
     standing: [],
-    teams: { cart: 2, pack: 1, rider: 2 },
+    teams: { cart: 1, pack: 1, rider: 1 },
     coarse: coarse.horse,
     sidestep: 4,
     extra: () => extra,

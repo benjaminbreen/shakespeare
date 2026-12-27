@@ -194,13 +194,13 @@ export const cityAnimals = {
   ],
   // A late cart left standing on the wharf after dark.
   standing: [{ kind: 'cart', at: [-250.5, -198.5], a: Math.PI * 0.5, hours: [2] }],
-  teams: { cart: 4, pack: 2, rider: 2 },
+  teams: { cart: 2, pack: 1, rider: 1 },
   // Hens and geese by the poulterers' stalls in the Poultry, and a few pigs
   // rooting in the dead end of the lane off the hill street.
   stock: [
-    { kind: 'hen', n: 7, area: [-5.3, -3.3, 95, 104] },
-    { kind: 'goose', n: 4, area: [3.3, 5.1, 97, 106] },
-    { kind: 'pig', n: 3, area: [-167.2, -165.9, -190, -182] },
+    { kind: 'hen', n: 4, area: [-5.3, -3.3, 95, 104] },
+    { kind: 'goose', n: 3, area: [3.3, 5.1, 97, 106] },
+    { kind: 'pig', n: 2, area: [-167.2, -165.9, -190, -182] },
   ],
   // A stray nosing about the west end of Cheapside, and a cat on a sill.
   dogs: [{ at: [4.5, -33], r: 5, n: 1 }],
@@ -302,10 +302,10 @@ const marketGround = [
   [2.35, 21.1],
   [-2.83, 4.71],
 ]
-export function flock(root, r, grounds = marketGround, count = 15) {
+export function flock(root, r, grounds = marketGround, count = 10) {
   const model = herd(root, 'Cheapside • pigeons')
   const birds = Array.from({ length: count }, (_, i) => {
-    const j = count !== 15 ? (i % 2 === 0 ? 0 : 1) : i < 6 ? 0 : i < 10 ? 1 : i < 13 ? 3 : 4
+    const j = grounds !== marketGround ? (i % 2 === 0 ? 0 : 1) : i < 4 ? 0 : i < 7 ? 1 : i < 9 ? 3 : 4
     const [x, z] = grounds[j],
       a = ((i * 0.382) % 1) * tau,
       v = 0.43 + r() * 0.58

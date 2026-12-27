@@ -755,6 +755,15 @@ const original = new Map(`
   Lancelot Clement Joyce Barnaby Jack Hob
 `.trim().split(/\s+/).map((name, i) => [name, i + 1]))
 
+// The street is not peopled by everyone at once. These come out at four in the
+// afternoon, and those go home then. Before four that leaves about forty.
+// Whoever has a part in the ballad and the cut purse, sells in the market, or is
+// sent for from the writing desk is out all morning.
+const afternoon = new Set(
+  'John Hal Nick Stephen Wat Hugh Isabel Dorcas Hodge Francis Jane Doll Maud Meg Philip Bet Ursula Gilbert Matthew Blanche Tobias'.split(' '),
+)
+const homeByFour = new Set('Tom Agnes Ralph Luke Edmund Judith'.split(' '))
+
 export function roster(seed, wardrobe, memories) {
   const people = []
   for (const [name, title, job, template, friend, humour, until, stops] of neighbours) {
@@ -834,7 +843,8 @@ export function roster(seed, wardrobe, memories) {
       job,
       humour,
       friend,
-      until,
+      from: afternoon.has(name) ? 1 : 0,
+      until: homeByFour.has(name) ? 0 : until,
       stops,
       memory,
       loaded: name !== 'Hal' && job !== 'water',

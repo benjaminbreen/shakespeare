@@ -26,6 +26,10 @@ import { hitch, trough, notes } from './works.js'
 
 const { abs, atan2, ceil, cos, floor, hypot, imul, max, min, sin, PI } = Math
 export const size = 40
+// How much of it there is, 1 for a street with something at every few paces:
+// what stands at the walls, the loads at shop doors, things set down in the
+// open, and litter.
+export const plenty = { walls: 0.6, doors: 0.5, open: 0.4, litter: 0.5 }
 
 const mix = (i, j, salt) => {
   let h = imul(i ^ 0x5bd1, 0x27d4eb2d) ^ imul(j ^ 0x3c6e, 0x165667b1) ^ imul(salt, 0x9e3779b1)
@@ -236,7 +240,7 @@ export function furniture(ground) {
       if (total > 0) {
         const often = c.use === 'house' ? 0.5 + 0.3 * (1 - c.wealth) : c.use === 'barn' ? 0.7 : 0.38
         for (let n = 1 + floor(run.length / 6.5); n > 0; n--) {
-          if (r() > often) continue
+          if (r() > often * plenty.walls) continue
           for (let tries = 0; tries < 5; tries++) {
             let left = r() * total
             const k = table[max(0, odds.findIndex((v) => (left -= v) < 0))], [w, d] = k.size
@@ -266,7 +270,7 @@ export function furniture(ground) {
 
     // 6. Loads at the shop doors, clear of what stands at the wall.
     for (const h of houses) {
-      if (!inside(h.x, h.z) || h.shut || h.front === 'site') continue
+      if (!inside(h.x, h.z) || h.shut || h.front === 'site' || r() > plenty.doors) continue
       const round = ground.round(h.x, h.z)
       for (const piece of wares(r, h, round)) {
         const reach = piece.deep ?? piece.r
@@ -286,7 +290,7 @@ export function furniture(ground) {
     const untidy = (n) => 1.15 - 0.75 * n.wealth - 0.3 * n.rural
     for (const run of runs) {
       const home = sweepings(run.c)
-      for (let n = floor((run.length / 5.5) * untidy(run.c) + r()); n > 0; n--)
+      for (let n = floor((run.length / 5.5) * untidy(run.c) * plenty.litter + r()); n > 0; n--)
         beside(run, pick(run.at), r() - 0.5, 0.2 + 1.1 * r() * r() + (run.q.house ? 0.55 : 0), litter(r, home))
     }
     // And on the open ground, thicker where people stand about.
@@ -303,7 +307,7 @@ export function furniture(ground) {
       if (!foot) continue
       const round = ground.round(x, z), what = kind(x, z, round)
       const thick = (foot === 'stone' ? 0.42 : foot === 'dirt' ? 0.8 : 0.3) * untidy(round) * (what === 'market' || what === 'fish' || what === 'flesh' ? 2 : 1)
-      if (r() < thick) strew(x, z, litter(r, what))
+      if (r() < thick * plenty.litter) strew(x, z, litter(r, what))
     }
 
     // 8. What people have set down: two or three things together in open
@@ -321,13 +325,13 @@ export function furniture(ground) {
     }
     const fittings = [...ground.fittings(x0, x0 + size, z0, z0 + size)]
     for (const q of fittings)
-      if (r() < min(0.8, 4 / fittings.length)) together(q.x, q.z, q.r, 1 + floor(r() * 2.4), { ...ground.round(q.x, q.z), stone: false })
+      if (r() < min(0.8, 4 / fittings.length) * plenty.open) together(q.x, q.z, q.r, 1 + floor(r() * 2.4), { ...ground.round(q.x, q.z), stone: false })
     for (let n = 0, made = 0; n < 14 && made < 2; n++) {
       const x = x0 + r() * size, z = z0 + r() * size
       if (!ground.way(x, z) || ground.solid(x, z, 1.9) || taken.some((q) => hypot(q.x - x, q.z - z) < q.r + 2.5)) continue
       const round = ground.round(x, z), stone = runs.some((run) => run.c.use === 'stone' && hypot(run.middle.x - x, run.middle.z - z) < 18)
       made++
-      if (r() < 0.55) together(x, z, 0.2, 2 + floor(r() * 2), { ...round, stone })
+      if (r() < 0.55 * plenty.open) together(x, z, 0.2, 2 + floor(r() * 2), { ...round, stone })
     }
 
     // 9. Hollows in bare earth, trodden wet, and what gathers in them.

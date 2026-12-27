@@ -178,10 +178,10 @@ assert(keepers.some((p) => p.title === 'Butcher'), 'no butcher at Eastcheap')
 for (const p of keepers) assert(Math.hypot(p.x - p.street.post.x, p.z - p.street.post.z) < 3, p.title + ' has wandered from the stall')
 assert(buyers.length >= 3, 'only ' + buyers.length + ' buyers at Eastcheap')
 const before = layer.debug().tally.bought
-run(50)
+run(100)
 const bought = layer.debug().tally.bought - before
 assert(bought >= 2, 'nobody bought anything at Eastcheap')
-console.log('Eastcheap:', keepers.length, 'at the stalls (' + [...new Set(keepers.map((p) => p.title))].join(', ') + '),', buyers.length, 'buyers,', bought, 'bargains in 50 s')
+console.log('Eastcheap:', keepers.length, 'at the stalls (' + [...new Set(keepers.map((p) => p.title))].join(', ') + '),', buyers.length, 'buyers,', bought, 'bargains in 100 s')
 
 // A hawker who cries by a kept stall is driven off.
 {

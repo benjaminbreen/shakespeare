@@ -14,30 +14,30 @@ const { floor, hypot, max, min } = Math
 // People to a hundred square metres, and how far either side of the line
 // they spread where it is not the street's own half width.
 const streets = {
-  Cheapside: [6.6, 9.5],
-  'Little Conduit': [4.6, 7],
-  'St Michael le Querne': [2.6, 6],
-  'Paul’s Churchyard': [3.1, 14],
-  'Paul’s bookshops': [3, 9],
-  'South churchyard': [1.3, 11],
-  Poultry: [4.8, 7],
-  'Stocks Market': [4.6, 8],
-  Cornhill: [4, 7],
-  'North of Cheap': [1.2], 'Behind the goldsmiths': [1.1], 'North of St Michael': [1],
-  'Gracechurch Street': [5, 5], 'New Fish Street': [5.4, 5], 'Great Eastcheap': [3.6, 5], 'Little Eastcheap': [3.4, 4],
-  'London Bridge': [7.5, 3], 'Thames Street': [2.6, 4], 'The quays': [1.8, 5], 'Old Fish Street': [2.4, 4],
-  'Bread Street': [1.9], 'Friday Street': [1.7], 'Watling Street': [1.6], 'Bow Lane': [1.5], 'Lombard Street': [2.2],
-  'Bishopsgate Street': [6.4, 6.5], 'Great St Helen’s': [0.45, 4], 'The close': [0.35, 3], 'Crosby Place': [0.3], 'The Magpie': [0],
-  'Fleet Street': [2.6], 'Ludgate Hill': [2.6], 'Newgate Street': [2.8], Holborn: [2], 'Leadenhall Street': [2.6],
-  'Aldgate Street': [2.4], 'Billingsgate': [3], 'Pudding Lane': [1.6], 'Paternoster Row': [1.9], 'West Smithfield': [1.4, 9],
-  'Long Southwark': [3.2, 5.5], 'Tooley Street': [2.2, 4], 'St Olave’s Street': [2], 'The market': [2.4, 5], 'St Saviour’s': [1.6, 4],
-  Bankside: [3, 4.5], 'Clink Street': [1.6, 3], 'Rose Alley': [1.2, 2.6], 'Bear Garden': [0.8, 3], 'Maiden Lane': [0.8, 2.5],
-  'Gravel Lane': [0.5, 2.5], 'Palace yards': [0.6, 2.5], 'Winchester yard': [0.4, 2.5], 'Stable yard': [0.7, 3],
-  'Spital Fields': [2.6, 4.5], Shacklewell: [1.2, 2.6], 'Stoke Newington': [1.7, 3.2],
+  Cheapside: [2.2, 9.5],
+  'Little Conduit': [1.78, 7],
+  'St Michael le Querne': [1.2, 6],
+  'Paul’s Churchyard': [1.37, 14],
+  'Paul’s bookshops': [1.34, 9],
+  'South churchyard': [0.69, 11],
+  Poultry: [1.83, 7],
+  'Stocks Market': [1.78, 8],
+  Cornhill: [1.63, 7],
+  'North of Cheap': [0.64], 'Behind the goldsmiths': [0.6], 'North of St Michael': [0.55],
+  'Gracechurch Street': [1.88, 5], 'New Fish Street': [1.97, 5], 'Great Eastcheap': [1.52, 5], 'Little Eastcheap': [1.46, 4],
+  'London Bridge': [2.35, 3], 'Thames Street': [1.2, 4], 'The quays': [0.9, 5], 'Old Fish Street': [1.13, 4],
+  'Bread Street': [0.94], 'Friday Street': [0.86], 'Watling Street': [0.82], 'Bow Lane': [0.78], 'Lombard Street': [1.06],
+  'Bishopsgate Street': [2.17, 6.5], 'Great St Helen’s': [0.26, 4], 'The close': [0.25, 3], 'Crosby Place': [0.25], 'The Magpie': [0],
+  'Fleet Street': [1.2], 'Ludgate Hill': [1.2], 'Newgate Street': [1.27], Holborn: [0.98], 'Leadenhall Street': [1.2],
+  'Aldgate Street': [1.13], 'Billingsgate': [1.34], 'Pudding Lane': [0.82], 'Paternoster Row': [0.94], 'West Smithfield': [0.73, 9],
+  'Long Southwark': [1.4, 5.5], 'Tooley Street': [1.06, 4], 'St Olave’s Street': [0.98], 'The market': [1.13, 5], 'St Saviour’s': [0.82, 4],
+  Bankside: [1.34, 4.5], 'Clink Street': [0.82, 3], 'Rose Alley': [0.64, 2.6], 'Bear Garden': [0.45, 3], 'Maiden Lane': [0.45, 2.5],
+  'Gravel Lane': [0.29, 2.5], 'Palace yards': [0.35, 2.5], 'Winchester yard': [0.25, 2.5], 'Stable yard': [0.4, 3],
+  'Spital Fields': [1.2, 4.5], Shacklewell: [0.64, 2.6], 'Stoke Newington': [0.86, 3.2],
 }
 // Nobody passes through these on the way to somewhere else.
 const quiet = /yard$|Yard|yards|gardens?$|Gardens|Churchyard$|churchyard$|stairs$|Stairs$|Crow$|cellars$|passage$|Green$|Fields$|Rose$|St Mary’s$|The Wall$/
-const ordinary = (width) => (width >= 7 ? 1.9 : width >= 5.5 ? 1.5 : width >= 4 ? 0.85 : 0.5)
+const ordinary = (width) => (width >= 7 ? 0.94 : width >= 5.5 ? 0.78 : width >= 4 ? 0.47 : 0.29)
 
 export function streetsOf(id) {
   const cell = 16, bins = new Map()

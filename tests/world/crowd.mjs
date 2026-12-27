@@ -12,11 +12,11 @@ const game = await start({ out: 'review/crowd', size: [480, 300], hmr: false, hz
 // Where Will stands, which way he looks, and the fewest people a dry
 // morning may have there.
 const places = [
-  ['Cheapside', 'city', 2, 60, 0, 220],
-  ['Paul’s Cross churchyard', 'city', 10, -110, 180, 120],
-  ['London Bridge', 'city', -262, -5, 270, 70],
-  ['Bankside', 'bank', -361, -70, 0, 60],
-  ['Bishopsgate Street', 'helen', -62, 35, 0, 40],
+  ['Cheapside', 'city', 2, 60, 0, 90],
+  ['Paul’s Cross churchyard', 'city', 10, -110, 180, 45],
+  ['London Bridge', 'city', -262, -5, 270, 45],
+  ['Bankside', 'bank', -361, -70, 0, 25],
+  ['Bishopsgate Street', 'helen', -62, 35, 0, 7],
 ].filter(([name]) => !process.argv[2] || name.startsWith(process.argv[2]))
 const wrong = []
 
