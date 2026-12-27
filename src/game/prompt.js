@@ -39,12 +39,14 @@ export function nearest() {
 }
 
 // Put it on the screen. `waits` holds both back while something more
-// pressing is being said.
-export function prompt(waits) {
+// pressing is being said. While a message is up (`later`) neither key is named
+// under the picture or by the thing, though both work. The round button keeps
+// its words, since they say what a touch will do.
+export function prompt(waits, later) {
   // A note that is asking what he should do has the screen to itself.
   const which = (G.prompt = waits || G.picked?.() ? '' : nearest())
-  $('use').toggleAttribute('data-waits', which !== 'E')
-  G.ideas?.label(which === 'F')
+  $('use').toggleAttribute('data-waits', which !== 'E' || later)
+  G.ideas?.label(which === 'F' && !later)
   const act = $('act'),
     words = which === 'E' ? offer.label : which === 'F' ? G.ideas.near.label : ''
   const away = !!(G.mode || G.hidden || G.thief?.busy || (!which && (G.ride || G.mount || G.walker?.motion.swim)))

@@ -8,7 +8,7 @@ import { cam } from './stage.js'
 import { help } from './panels.js'
 import { pause, paused } from './front.js'
 import { heartHud } from './hearts.js'
-import { notices, say } from './notices.js'
+import { notices, say, telling } from './notices.js'
 import { offer, prompt, nearest } from './prompt.js'
 
 // Seconds of play for which the title stands before it gives way.
@@ -427,7 +427,7 @@ function courseHud() {
   const stalking = !!hint && hint === theft && !offer.theft
   const waits = !!hint && !heist && (pressing || stalking)
   if (hint && !pressing && !waits && nearest()) hint = null
-  prompt(waits)
+  prompt(waits, telling())
   if (errand.hidden !== !heist) errand.hidden = !heist
   if (heist && errand.lastChild.textContent !== heist.objective)
     errand.lastChild.textContent = heist.objective
@@ -465,12 +465,17 @@ function courseHud() {
 
 // What Will overhears in the street, the same in every place: the line
 // the town says he hears best (src/town/), under the picture, with the
-// speaker's name before it.
-let heard = -1
+// speaker's name before it. It is shown when nothing else is: a message goes
+// before it, and so does the name of a key, unless the words are for Will. A
+// line that has once given way does not come back.
+let heard = -1,
+  missed = -1
 export function overheard(s) {
   const echo = $('echo')
-  echo.hidden = !s
-  if (!s || s.speech.id === heard) return
+  const early = s && (telling() || (s.speech.to?.id !== 'will' && (G.prompt || !$('cue').hidden)))
+  if (s && early && s.speech.id === heard) missed = heard
+  echo.hidden = !s || early || s.speech.id === missed
+  if (echo.hidden || s.speech.id === heard) return
   heard = s.speech.id
   $('voice').textContent = s.name
   $('words').textContent = s.speech.line

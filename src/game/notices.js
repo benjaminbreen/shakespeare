@@ -115,5 +115,9 @@ export function notices(dt, standing) {
   else if (waiting.length && !(G.mode && waiting[0].mode !== G.mode)) next()
 }
 
+// Whether a message is up. What people say in the street and the name of a key
+// wait until it has gone.
+export const telling = () => !!now && drawn === now
+
 // For the checks.
 export const noticeState = () => ({ now: now && words(now), waiting: waiting.map(words), shown: drawn && words(drawn) })
