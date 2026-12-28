@@ -1,6 +1,7 @@
 // Shakespeare in Trouble. The game starts here, one step at a time, in the
 // order the parts depend on each other. The state they share is in
 // game/session.js.
+import { inject } from '@vercel/analytics'
 import { startStage, startSky, startHearing, drawHud } from './game/stage.js'
 import { startWill, shadeWill } from './game/player.js'
 import { startTravel, bound } from './game/travel.js'
@@ -82,3 +83,6 @@ function* boot() {
   startLoop()
 }
 drive(boot(), workAhead)
+
+// Initialize Vercel Web Analytics
+inject()

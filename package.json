@@ -16,10 +16,11 @@
     "check": "node tests/all.mjs"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "three": "0.182.0"
   },
   "devDependencies": {
-    "vite": "7.3.8",
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "vite": "7.3.8"
   }
 }
